@@ -21,6 +21,22 @@ export type ForkHandoverSend = {
   purpose: BotRequestPurpose
 }
 
+/** A runtime with no Orca store yet, or a profile whose fork store is not loaded, has no filed chats.
+ *  A fork store that failed to load is not this: its error refuses the request. */
+function forkSettingsIfReady(
+  runtime: OrcaRuntimeService
+): ReturnType<typeof forkSettingsOf> | null {
+  try {
+    return forkSettingsOf(runtime)
+  } catch (error) {
+    const message = error instanceof Error ? error.message : ''
+    if (message === 'runtime_unavailable' || message === 'fork_store_not_loaded') {
+      return null
+    }
+    throw error
+  }
+}
+
 /** The project a request from this chat belongs to, or null for one filed nowhere. Refuses a handoff
  *  or question to a bot not assigned to that project; status brings no job and is never refused. */
 export function forkHandoverProject(
@@ -30,7 +46,11 @@ export function forkHandoverProject(
   if (!sessionId || isBotGroupMemberSession(sessionId)) {
     return null
   }
-  const { store, catalog } = forkSettingsOf(runtime)
+  const settings = forkSettingsIfReady(runtime)
+  if (!settings) {
+    return null
+  }
+  const { store, catalog } = settings
   const filing = readBotChatProject(catalog, createChatOrcaSessionIdResolver()(sessionId))
   if (!filing || purpose === 'status') {
     return filing?.projectId ?? null
