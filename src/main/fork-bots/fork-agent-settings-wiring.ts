@@ -1,11 +1,17 @@
 // Agents take on their bot's settings (plan 5.4, decision 9). Orca's bots wiring gives a bot's
 // instructions only to chats in the bot's home; this adds, for an agent a bot's chat started, the
-// bot's agent rules on every turn. The agent's bot is found from durable records (fork-session-bot).
+// bot's agent rules on every turn and its skills at launch. The agent's bot is found from durable
+// records (fork-session-bot).
 import type {
   StructuredAgentSessionTurnContext,
   StructuredAgentSessionTurnContextPlan as TurnPlan
 } from '../native-chat/agent-session-wire/structured-agent-session-turn-context'
 import { getActiveForkStore } from '../fork-store/fork-store'
+import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/agent-session-record'
+import type { Bot } from '../../shared/bot-types'
+import type { Repo } from '../../shared/repository/repo-types'
+import { NO_LINKED_SKILLS, type LinkedSkills } from '../native-chat/native-chat-skill-roots'
+import { forkAgentLinkedSkills } from './fork-agent-skills'
 import type { OrchestrationDb } from '../runtime/orchestration/db/orchestration-db'
 import { botAgentRulesNote, readBotAgentRules } from './fork-bot-agent-rules'
 import { withTurnNote } from './fork-project-turn-context'
@@ -16,6 +22,12 @@ import {
 } from './fork-session-bot'
 
 type PlanReads = Pick<StructuredAgentSessionTurnContext, 'plan' | 'launchUpdate'>
+type LinkedSkillsRead = (record: AgentSessionRecord) => Promise<LinkedSkills>
+type ForkWiring = {
+  turnContext: PlanReads
+  resolveSessionLinkedSkills: LinkedSkillsRead
+  prepareSessionLinkedSkills: LinkedSkillsRead
+}
 
 /** The rules note for an agent's turn; null for a bot's own chat, any other chat, or no rules. */
 export function forkAgentRulesFor(sessionId: string): string | null {
@@ -52,10 +64,42 @@ function withAgentRules<T extends PlanReads>(context: T): T {
 }
 
 /** The bots wiring with the bot's settings carried to the agents its chats start. */
-export function withForkAgentSettings<W extends { turnContext: PlanReads }>(
+export function withForkAgentSettings<W extends ForkWiring>(
   wiring: W,
-  deps: ForkSessionBotDeps
+  deps: Omit<ForkSessionBotDeps, 'bots'> & {
+    bots: () => readonly Bot[]
+    repos: () => readonly Repo[]
+  }
 ): W {
+  const agentBot = (record: AgentSessionRecord): Bot | null => {
+    try {
+      const found = forkBotOfSession(record.sessionId)
+      return found?.agent ? (deps.bots().find((bot) => bot.id === found.botId) ?? null) : null
+    } catch (error) {
+      console.warn("[fork-bots] could not tell a session's bot at launch", error)
+      return null
+    }
+  }
+  /** An agent's launch loads its bot's skills; any other session's goes as before. */
+  const skillsOf =
+    (inner: LinkedSkillsRead): LinkedSkillsRead =>
+    async (record) => {
+      const bot = agentBot(record)
+      if (!bot) {
+        return inner(record)
+      }
+      try {
+        return await forkAgentLinkedSkills(bot, deps.repos())
+      } catch (error) {
+        // The agent starts without them, as a bot chat does when its folder can't be prepared.
+        console.warn(
+          "[fork-bots] an agent's skills from its bot could not be linked",
+          bot.id,
+          error
+        )
+        return NO_LINKED_SKILLS
+      }
+    }
   installForkSessionBots({
     ...deps,
     db: () => {
@@ -67,7 +111,12 @@ export function withForkAgentSettings<W extends { turnContext: PlanReads }>(
       }
     }
   })
-  return { ...wiring, turnContext: withAgentRules(wiring.turnContext) }
+  return {
+    ...wiring,
+    turnContext: withAgentRules(wiring.turnContext),
+    resolveSessionLinkedSkills: skillsOf(wiring.resolveSessionLinkedSkills),
+    prepareSessionLinkedSkills: skillsOf(wiring.prepareSessionLinkedSkills)
+  }
 }
 
 /** A terminal worker's brief with its bot's agent rules: a terminal agent has no per-turn context,

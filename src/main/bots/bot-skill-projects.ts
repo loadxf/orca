@@ -224,12 +224,14 @@ export async function linkedSkillListing(
 export async function linkedSkillProjects(
   bot: Pick<Bot, 'skillProjects'> & Partial<Pick<Bot, 'id'>>,
   repos: readonly Repo[],
-  folder: string
+  folder: string,
+  /** Linked too, outside any project's list: a bot's own skills, for the agents it starts. */
+  alsoLink: readonly ScannedSkill[] = []
 ): Promise<LinkedSkills> {
   // Rejects when the folder can't be brought up to date, so no caller takes a partial list.
   const scanned = await serialized(folder, async () => {
     const projects = await scanLinkedProjects(bot.skillProjects ?? [], repos, bot.id)
-    const links = skillLinks(projects.flatMap((project) => project.skills))
+    const links = skillLinks([...alsoLink, ...projects.flatMap((project) => project.skills)])
     await syncLinks(join(folder, 'skills'), links)
     await syncLinks(join(folder, '.claude', 'skills'), links)
     return projects
