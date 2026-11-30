@@ -19,7 +19,6 @@ import { buildBotSidebarTree } from './bot-sidebar-tree'
 
 const HOUR = 3_600_000
 const NOW = 240 * HOUR
-const DAYS_AGO_5 = NOW - 120 * HOUR
 const DAYS_AGO_4 = NOW - 96 * HOUR
 const DAYS_AGO_3 = NOW - 72 * HOUR
 
@@ -176,41 +175,6 @@ describe('fold: chats that claim a workspace id two physical workspaces share', 
       expect(result.times.get('chat-b')).toBe(Math.max(bAt, DAYS_AGO_4) + OLDER_BOT_CHAT_AGE_MS)
     }
   )
-
-  // Chat B has no tab, so it lists no row; its shown worker is still evidence of a second host.
-  const withHiddenB = (bRuns: Run[]): BotChatTreeRead =>
-    read(
-      [{ id: 'a', chatId: 'chat-a', worktreeId: 'w', at: DAYS_AGO_3 }, ...bRuns],
-      CHATS.map((chat) => (chat.chatId === 'chat-b' ? { ...chat, tab: false } : chat))
-    )
-
-  it('takes host evidence from a chat the sidebar does not list', () => {
-    const tree = withHiddenB([
-      { id: 'b', chatId: 'chat-b', worktreeId: 'w', at: DAYS_AGO_4, hostEnvironmentId: 'env-r' }
-    ])
-    const result = sidebar(tree, [{ id: 'w', host: 'local' }])
-    expect(result.recent).toEqual(['home', 'chat-a'])
-    expect(result.older).toEqual(['chat-c', 'chat-d'])
-    expect(result.times.has('chat-b')).toBe(false)
-  })
-
-  it('lets the chat fold when the hidden chat ran on the same host', () => {
-    const tree = withHiddenB([{ id: 'b', chatId: 'chat-b', worktreeId: 'w', at: DAYS_AGO_4 }])
-    const result = sidebar(tree, [{ id: 'w', host: 'local' }])
-    expect(result.older).toEqual(['chat-a', 'chat-c', 'chat-d'])
-  })
-
-  it('takes no evidence from a worker past the shown finished page', () => {
-    // B's remote run is its oldest of three: past the two finished rows the read shows.
-    const tree = withHiddenB([
-      { id: 'b1', chatId: 'chat-b', worktreeId: 'w', at: DAYS_AGO_5, hostEnvironmentId: 'env-r' },
-      { id: 'b2', chatId: 'chat-b', worktreeId: 'x', at: DAYS_AGO_4 },
-      { id: 'b3', chatId: 'chat-b', worktreeId: 'y', at: DAYS_AGO_4 }
-    ])
-    expect(tree.chats.find((chat) => chat.chatId === 'chat-b')!.finished).toHaveLength(2)
-    const result = sidebar(tree, [{ id: 'w', host: 'local' }])
-    expect(result.older).toEqual(['chat-a', 'chat-c', 'chat-d'])
-  })
 
   it('holds a claimant whose worker record could not be read', () => {
     // A's record is missing (the batch read failed): its row is a fallback, still placed on the twin.

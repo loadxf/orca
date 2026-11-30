@@ -14,7 +14,8 @@ import {
 } from '../../../../shared/bots/bot-chat-tree'
 import {
   botLiveWorkspaceIds,
-  botSidebarListedChats
+  botSidebarListedChats,
+  orderBotChatsByRecency
 } from '../../../../shared/bots/bot-sidebar-chat-groups'
 import {
   botSidebarWorkerPagingLabel,
@@ -70,7 +71,8 @@ export function BotSidebarChats({
   onOpen: () => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const { chats, workspaceChats } = tree
+  const { workspaceChats } = tree
+  const chats = useMemo(() => orderBotChatsByRecency(tree.chats), [tree.chats])
   // Only this bot's chats' folds, so a fold anywhere else re-renders nothing here.
   // Only the chats it lists, keyed once per chat list, not on every store write the selector runs for.
   const listed = useMemo(() => botSidebarListedChats(chats), [chats])

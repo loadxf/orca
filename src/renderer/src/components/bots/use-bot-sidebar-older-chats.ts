@@ -7,6 +7,7 @@ import { selectFrontTab } from '@/store/slices/tabs/active-tab-selection'
 import type { Bot } from '../../../../shared/bot-types'
 import {
   botSidebarChatFoldTimes,
+  BOT_SIDEBAR_RECENT_CHATS_LIMIT,
   splitOlderBotSidebarChats,
   type OlderBotSidebarChats
 } from '../../../../shared/bots/bot-sidebar-older-chats'
@@ -234,7 +235,13 @@ export function useBotSidebarOlderChats(input: {
     // No fresh read, or the owner over or in the list (or not yet sampled on mount): only what was folded
     // before stays folded, and with nothing drawn before, nothing folds.
     const keepFoldedOnly = !fresh || input.held ? (shown ?? new Set<string>()) : null
-    return splitOlderBotSidebarChats(views, foldTimes, now, keepFoldedOnly)
+    return splitOlderBotSidebarChats(
+      views,
+      foldTimes,
+      now,
+      keepFoldedOnly,
+      BOT_SIDEBAR_RECENT_CHATS_LIMIT
+    )
   }, [entryKey, fresh, input.held, now, views, foldTimes])
   const olderKey = split.older.map((view) => view.chat.chatId).join('\n')
   useEffect(() => {

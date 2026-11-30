@@ -2,13 +2,19 @@ import { CHAT_TREE_CAPS, type BotChatTreeChat, type BotChatTreeWorker } from './
 
 export type BotSidebarChatGroup<T> = { chat: BotChatTreeChat; workspaces: T[] }
 
-/** The chats the sidebar lists: only those with an open tab; an older host doesn't say, so its open chats all list. */
+/** The chats the sidebar lists: every chat of the bot, in the order given. The full list is
+ *  unbounded (Slack and Linear threads, automation runs), so `splitOlderBotSidebarChats` caps it. */
 export function botSidebarListedChats(chats: readonly BotChatTreeChat[]): BotChatTreeChat[] {
-  return chats.filter((chat) => !chat.closed && chat.tab !== false)
+  return [...chats]
 }
 
-/** The sidebar's chats (those with an open tab) in the panel's order, each with the bot workspaces its
- *  workers have, live ones first. One no chat has goes under Home Chat; one whose chat has no tab is left out. */
+/** A bot's chats newest first, as the desktop sidebar lists them under the bot. */
+export function orderBotChatsByRecency(chats: readonly BotChatTreeChat[]): BotChatTreeChat[] {
+  return chats.toSorted((a, b) => b.lastActiveAt - a.lastActiveAt)
+}
+
+/** The sidebar's chats in the given order after Home, each with the bot workspaces its workers have,
+ *  live ones first. One no chat has goes under Home Chat. */
 export function groupBotWorkspacesByChat<T extends { id: string }>(
   chats: readonly BotChatTreeChat[],
   workspaces: readonly T[],
