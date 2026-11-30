@@ -18,7 +18,8 @@ import { readForkBotsSettings } from '../../../fork-bots/fork-bots-settings'
 import { getActiveForkStoreFor, type ForkStore } from '../../../fork-store/fork-store'
 import { defineMethod, type RpcContext } from '../core'
 
-function forkSettingsOf(runtime: RpcContext['runtime']): {
+/** The fork store and this computer's projects and bots, as a call's runtime has them. */
+export function forkSettingsOf(runtime: RpcContext['runtime']): {
   store: ForkStore
   catalog: ForkBotsHost
 } {
