@@ -149,7 +149,7 @@ export class ForkStore {
     for (const [from, to] of remappedProjectIds) {
       this.rekeyProject(from, to)
     }
-    this.document.projects = currentProjects.map((project) => structuredClone(project))
+    this.document.projects = currentProjects.map(projectIdentity)
     this.scheduleSave()
     return remappedProjectIds
   }
@@ -180,6 +180,18 @@ export class ForkStore {
     this.saving = this.saving
       .catch(() => undefined)
       .then(() => writePluginFileAtomically(file, `${JSON.stringify(this.document, null, 2)}\n`))
+  }
+}
+
+/** Only what Orca's id-change matching reads; the full record carries icons and is large. */
+function projectIdentity(project: Project): Project {
+  return {
+    id: project.id,
+    displayName: project.displayName,
+    badgeColor: '',
+    sourceRepoIds: [...project.sourceRepoIds],
+    createdAt: project.createdAt,
+    updatedAt: project.updatedAt
   }
 }
 
