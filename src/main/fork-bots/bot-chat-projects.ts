@@ -59,3 +59,11 @@ export function setBotChatProject(
   }
   notifyForkBotsChanged()
 }
+
+/** The project a chat (its /clear root) is filed under, and the bot it was filed for; null if none. */
+export function readBotChatProject(
+  catalog: ProjectCatalog,
+  chatId: string
+): { projectId: string; botId: string } | null {
+  return listBotChatProjects(catalog).find((filing) => filing.chatId === chatId) ?? null
+}
