@@ -12,3 +12,6 @@ export type SetBotChatProjectArgs = {
   /** Null removes the chat from its project. */
   projectId: string | null
 }
+
+/** A bot chat and the pane whose status is its own. */
+export type BotChatPane = { chatId: string; paneKey: string }

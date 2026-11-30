@@ -1,18 +1,19 @@
-// `fork.bots.chatPanes`: every chat's pane for each bot on the host, so a folded bot row can count its
-// unread chats from the window's read state without reading its chats tree.
+// `fork.bots.chatPanes`: every chat and its pane for each bot on the host, so a folded bot row or a
+// project header can count unread chats from the window's read state without reading chat trees.
 import { buildBotChatBase, readBotChatInputs } from '../bots/bot-chat-tree-base'
 import type { BotChatTreeHost } from '../bots/bot-chat-tree-host'
+import type { BotChatPane } from '../../shared/fork-bots/bot-chat-project-types'
 
 export async function readBotChatPanes(
   host: BotChatTreeHost,
   botIds?: readonly string[]
-): Promise<Record<string, string[]>> {
+): Promise<Record<string, BotChatPane[]>> {
   const store = await host.sessionRecords()
   if (!store) {
     return {}
   }
   const named = botIds ? new Set(botIds) : null
-  const byBot: Record<string, string[]> = {}
+  const byBot: Record<string, BotChatPane[]> = {}
   for (const bot of host.bots()) {
     if (named && !named.has(bot.id)) {
       continue
@@ -26,7 +27,10 @@ export async function readBotChatPanes(
           inputs,
           store.listRecords()
         )
-    byBot[bot.id] = [...build.chats.values()].map((chat) => chat.paneKey)
+    byBot[bot.id] = [...build.chats.values()].map((chat) => ({
+      chatId: chat.chatId,
+      paneKey: chat.paneKey
+    }))
   }
   return byBot
 }

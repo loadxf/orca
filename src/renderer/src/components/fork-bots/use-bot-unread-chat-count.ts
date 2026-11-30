@@ -1,14 +1,23 @@
+import { useMemo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useAppStore } from '@/store'
+import type { AppState } from '@/store/types'
 import { createBotHostPerBotRead } from '@/lib/bot-host-per-bot-read'
 import type { BotRef } from '@/lib/bot-hosts'
 import { BOT_CHATS_OWN_MAX_IDS } from '../../../../shared/rpc-contract/bots-params'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
+import type { BotChatPane } from '../../../../shared/fork-bots/bot-chat-project-types'
+import { useBotChatProjectFilings } from './use-bot-chat-projects'
 
-const samePanes = (a: readonly string[], b: readonly string[]): boolean =>
-  a.length === b.length && a.every((pane, index) => pane === b[index])
+const samePanes = (a: readonly BotChatPane[], b: readonly BotChatPane[]): boolean =>
+  a.length === b.length &&
+  a.every((chat, index) => chat.chatId === b[index]?.chatId && chat.paneKey === b[index]?.paneKey)
 
-// Every chat's pane per bot, read once per host and again for the bots a chat change names.
-const chatPanes = createBotHostPerBotRead<readonly string[], { panes: Record<string, string[]> }>({
+// Every chat and its pane per bot, read once per host and again for the bots a chat change names.
+const chatPanes = createBotHostPerBotRead<
+  readonly BotChatPane[],
+  { panes: Record<string, BotChatPane[]> }
+>({
   method: 'fork.bots.chatPanes',
   kinds: ['chats', 'threads', 'bot'],
   pick: (answer) => answer.panes,
@@ -18,12 +27,11 @@ const chatPanes = createBotHostPerBotRead<readonly string[], { panes: Record<str
 
 const NO_PANES: readonly string[] = []
 
-/** How many of the bot's chats are unread, read as the bot's chat rows read it: the chat's turn ended
- *  after this window last acknowledged its pane. 0 until the panes are read. */
-export function useBotUnreadChatCount(bot: BotRef | null): number {
-  const panes = chatPanes.useValue(bot) ?? NO_PANES
+/** Unread as the bot's chat rows read it: the chat's turn ended after this window last acknowledged
+ *  its pane. */
+function useUnreadPaneCount(panes: readonly string[]): number {
   const unread = useAppStore(
-    useShallow((s) =>
+    useShallow((s: AppState) =>
       panes.map((pane) => {
         const entry = s.agentStatusByPaneKey.get(pane)
         return (
@@ -34,4 +42,30 @@ export function useBotUnreadChatCount(bot: BotRef | null): number {
     )
   )
   return unread.filter(Boolean).length
+}
+
+/** How many of the bot's chats are unread; 0 until its chats are read. */
+export function useBotUnreadChatCount(bot: BotRef | null): number {
+  const chats = chatPanes.useValue(bot)
+  const panes = useMemo(() => chats?.map((chat) => chat.paneKey) ?? NO_PANES, [chats])
+  return useUnreadPaneCount(panes)
+}
+
+/** How many chats filed under the project are unread. Filed chats are this computer's bots'. */
+export function useProjectUnreadChatCount(projectId: string | null): number {
+  const byBot = chatPanes.useHost(LOCAL_EXECUTION_HOST_ID)
+  const filings = useBotChatProjectFilings()
+  const panes = useMemo(() => {
+    if (!projectId || !byBot) {
+      return NO_PANES
+    }
+    return [...filings.values()].flatMap((filing) => {
+      if (filing.projectId !== projectId) {
+        return []
+      }
+      const chat = byBot[filing.botId]?.find((entry) => entry.chatId === filing.chatId)
+      return chat ? [chat.paneKey] : []
+    })
+  }, [projectId, byBot, filings])
+  return useUnreadPaneCount(panes)
 }
