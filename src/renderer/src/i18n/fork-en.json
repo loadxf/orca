@@ -5,6 +5,9 @@
         "agentsRunning": "Agents running",
         "moveToProject": "Move to project",
         "removeFromProject": "Remove from project"
+      },
+      "projectChats": {
+        "rowLabel": "{{title}}, with {{bot}}"
       }
     }
   }

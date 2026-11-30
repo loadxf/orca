@@ -62,6 +62,10 @@ export function estimateRenderRowSize(
   if (row?.type === 'pending-creation') {
     return PENDING_CREATION_ROW_HEIGHT + 6
   }
+  if (row?.type === 'fork-project-chats') {
+    // One 24 px line per filed chat; the row measures itself once drawn.
+    return row.filings.length * 26 + 4
+  }
   if (row?.type === 'folder-workspace') {
     return FOLDER_WORKSPACE_ROW_HEIGHT
   }

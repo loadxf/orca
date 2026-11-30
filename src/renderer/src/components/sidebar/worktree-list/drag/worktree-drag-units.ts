@@ -22,6 +22,7 @@ type WorktreeDragUnitRow =
       sectionKey: string
     }
   | { type: 'imported-worktrees-card' }
+  | { type: 'fork-project-chats' }
   | { type: 'new-external-worktrees-inbox' }
   | { type: 'pending-creation' }
   | { type: 'folder-workspace' }
@@ -52,6 +53,7 @@ export function getWorktreeDragUnitGroups(
     if (
       row.type === 'host-header' ||
       row.type === 'imported-worktrees-card' ||
+      row.type === 'fork-project-chats' ||
       row.type === 'new-external-worktrees-inbox' ||
       row.type === 'pending-creation' ||
       row.type === 'folder-workspace'

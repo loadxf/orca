@@ -69,6 +69,9 @@ function getRowHostId(row: Row, defaultHostId: ExecutionHostId): ExecutionHostId
       return getFolderWorkspaceHostId(row.folderWorkspace, row.projectGroup, defaultHostId)
     case 'header':
       return row.repo ? getRepoExecutionHostIdOrDefault(row.repo, defaultHostId) : null
+    // Fork-owned: inserted after host sections are built, so it never reaches here.
+    case 'fork-project-chats':
+      return null
   }
 }
 
