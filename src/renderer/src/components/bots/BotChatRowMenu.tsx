@@ -27,7 +27,8 @@ import {
 } from '@/lib/agent-session/chat-deletion/orca-chat-delete'
 import type { Bot } from '../../../../shared/bot-types'
 import { botChatOffersDelete, type BotChatTreeChat } from '../../../../shared/bots/bot-chat-tree'
-import { BotChatProjectMenuItems } from '../fork-bots/BotChatProjectMenuItems'
+import { BotChatProjectMenuItems, botChatCanBeFiled } from '../fork-bots/BotChatProjectMenuItems'
+import { botChatDragProps } from '../fork-bots/bot-chat-project-drop'
 
 type MenuKind = 'dropdown' | 'context'
 
@@ -119,7 +120,9 @@ export function BotChatContextMenu({
   }
   return (
     <ContextMenu>
-      <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
+      <ContextMenuTrigger asChild {...botChatDragProps(bot, chat, botChatCanBeFiled(bot, chat))}>
+        {children}
+      </ContextMenuTrigger>
       <ContextMenuContent className="w-44">
         <BotChatMenuItems bot={bot} chat={chat} kind="context" onOpen={onOpen} />
       </ContextMenuContent>

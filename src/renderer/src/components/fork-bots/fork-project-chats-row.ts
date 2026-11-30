@@ -11,6 +11,7 @@ import {
   isLocalExecutionHost
 } from '../../../../shared/execution-host/execution-host'
 import { useBotChatProjectFilings } from './use-bot-chat-projects'
+import { useBotChatProjectDrop } from './bot-chat-project-drop'
 import type { ForkProjectChatsRow } from '../../../../shared/fork-bots/fork-project-chats-row-type'
 
 /** Puts each expanded local project's filed chats right under its header, before its workspaces. */
@@ -59,6 +60,8 @@ export function useForkProjectChatRows(
   groupBy: WorktreeGroupBy,
   collapsedGroups: ReadonlySet<string>
 ): HostSectionRow[] {
+  // The project list owns the headers chats are dropped on.
+  useBotChatProjectDrop()
   const filings = useBotChatProjectFilings()
   const setups = useAppStore((state) => state.projectHostSetups)
   const filingsByProject = useMemo(() => {
