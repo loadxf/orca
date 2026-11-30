@@ -84,8 +84,11 @@ async function readJsonObject(path: string): Promise<Record<string, unknown>> {
   let text: string
   try {
     text = await readFile(path, 'utf8')
-  } catch {
-    // slop-ok: no such file means no plugins installed or none set; anything else reads the same way.
+  } catch (error) {
+    // slop-ok: a missing file is no plugins installed or none set; other failures are logged.
+    if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) {
+      console.warn('[fork-bots] a Claude Code plugin file could not be read', path, error)
+    }
     return {}
   }
   try {
