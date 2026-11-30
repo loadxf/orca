@@ -10,7 +10,15 @@
         "rowLabel": "{{title}}, with {{bot}}"
       },
       "unreadChats_one": "{{count}} unread chat",
-      "unreadChats_other": "{{count}} unread chats"
+      "unreadChats_other": "{{count}} unread chats",
+      "defaultComputer": {
+        "label": "Default computer",
+        "descriptionMany": "Projects use this computer for their bots unless they name their own. Bots run on this computer only for now.",
+        "descriptionOne": "Orca knows one computer, so projects use it for their bots."
+      },
+      "computer": {
+        "notForBotsYet": "{{computer}} (not available for bots yet)"
+      }
     }
   }
 }

@@ -2,8 +2,9 @@
 export const FORK_CALLER_TOKEN_PARAM = 'forkCallerToken'
 
 /**
- * Commands that read or change bots' memory or chats. An agent calling one must prove its bot and
- * chat with a caller token; the person, in the app or on a phone, needs none.
+ * Commands that read or change bots' memory or chats, or change the owner-only bots settings. An
+ * agent calling one must prove its bot and chat with a caller token; the person, in the app or on a
+ * phone, needs none.
  */
 export const FORK_GATED_RPC_METHODS: ReadonlySet<string> = new Set([
   'bots.memory.forget',
@@ -14,5 +15,6 @@ export const FORK_GATED_RPC_METHODS: ReadonlySet<string> = new Set([
   'bots.chats.search',
   'bots.chatTree',
   'bots.chats.own',
-  'bots.fork.chatPanes'
+  'bots.fork.chatPanes',
+  'bots.fork.setDefaultComputer'
 ])

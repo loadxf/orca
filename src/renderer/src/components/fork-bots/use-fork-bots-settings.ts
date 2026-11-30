@@ -1,0 +1,52 @@
+// The owner's fork bots settings, read from this computer's runtime and kept current with its changes.
+import { useSyncExternalStore } from 'react'
+import { toast } from 'sonner'
+import { ownBotHost } from '@/lib/bot-hosts'
+import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import { botErrorMessage } from '../bots/bot-presentation'
+import type { ForkBotsSettings } from '../../../../shared/fork-bots/fork-bots-settings-types'
+
+let settings: ForkBotsSettings | null = null
+let started = false
+const listeners = new Set<() => void>()
+
+async function refresh(): Promise<void> {
+  try {
+    settings = await callRuntimeRpc<ForkBotsSettings>(ownBotHost().target, 'bots.fork.settings')
+  } catch (error) {
+    toast.error(botErrorMessage(error))
+    return
+  }
+  for (const listener of listeners) {
+    listener()
+  }
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener)
+  if (!started) {
+    started = true
+    window.api.forkBots?.onChanged(() => void refresh())
+    void refresh()
+  }
+  return () => listeners.delete(listener)
+}
+
+const read = (): ForkBotsSettings | null => settings
+
+/** Null until the first read answers. */
+export function useForkBotsSettings(): ForkBotsSettings | null {
+  return useSyncExternalStore(subscribe, read, read)
+}
+
+/** Sends one owner change; the host refuses it from a bot, and a refusal shows as a toast. */
+export async function writeForkBotsSetting(method: string, params: unknown): Promise<boolean> {
+  try {
+    await callRuntimeRpc(ownBotHost().target, method, params)
+  } catch (error) {
+    toast.error(botErrorMessage(error))
+    return false
+  }
+  await refresh()
+  return true
+}
