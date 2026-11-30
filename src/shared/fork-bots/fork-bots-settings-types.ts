@@ -1,4 +1,5 @@
 import type { ExecutionHostId } from '../execution-host/execution-host'
+import type { ForkReportsToOverride } from './fork-hierarchy'
 
 /** The most bots one project holds: the limit of its room. */
 export const MAX_PROJECT_BOTS = 32
@@ -11,6 +12,8 @@ export type ForkBotsSettings = {
   defaultComputer: ExecutionHostId
   /** Each project's settings, by project id; a project with none set is absent. */
   projects: Record<string, ForkProjectBotsSettings>
+  /** Each bot's default "reports to" (plan 8.1), by bot id; a bot with none is absent. */
+  botReportsTo: Record<string, string>
 }
 
 /** What the owner set on one project's Bots section (plan 6.2). */
@@ -21,4 +24,8 @@ export type ForkProjectBotsSettings = {
   botIds: string[]
   /** What every assigned bot is told when it works on the project; empty when none. */
   instructions: string
+  /** One of the assigned bots, or null for none. */
+  leaderBotId: string | null
+  /** The project's own "reports to" for an assigned bot, over its default; absent: the default. */
+  reportsTo: Record<string, ForkReportsToOverride>
 }

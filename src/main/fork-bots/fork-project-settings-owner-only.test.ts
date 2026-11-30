@@ -11,6 +11,12 @@ import {
   type ForkBotsHost
 } from './fork-project-bots'
 import { readProjectInstructions, setProjectInstructions } from './fork-project-instructions'
+import {
+  readProjectHierarchy,
+  setBotReportsTo,
+  setProjectLeader,
+  setProjectReportsTo
+} from './fork-project-hierarchy'
 
 const PROJECT_ID = 'github:acme/app'
 
@@ -102,5 +108,50 @@ describe('project settings are the owner’s only', () => {
 
     setProjectInstructions(store, host, OWNER, { projectId: PROJECT_ID, text: 'Write tests.' })
     expect(readProjectInstructions(store, PROJECT_ID)).toBe('Write tests.')
+  })
+
+  it('refuses a bot, its agents and unproven callers on the leader and reporting lines', () => {
+    const store = ForkStore.inMemory()
+    setProjectBots(store, host, OWNER, { projectId: PROJECT_ID, botIds: ['bot-a', 'bot-b'] })
+    setProjectLeader(store, host, OWNER, { projectId: PROJECT_ID, botId: 'bot-a' })
+    setProjectReportsTo(store, host, OWNER, {
+      projectId: PROJECT_ID,
+      botId: 'bot-b',
+      reportsTo: { botId: 'bot-a' }
+    })
+
+    for (const caller of BOT_CALLERS) {
+      expect(() =>
+        setProjectLeader(store, host, caller, { projectId: PROJECT_ID, botId: 'bot-b' })
+      ).toThrow(FORK_OWNER_ONLY)
+      expect(() =>
+        setProjectLeader(store, host, caller, { projectId: PROJECT_ID, botId: null })
+      ).toThrow(FORK_OWNER_ONLY)
+      expect(() =>
+        setProjectReportsTo(store, host, caller, {
+          projectId: PROJECT_ID,
+          botId: 'bot-b',
+          reportsTo: 'none'
+        })
+      ).toThrow(FORK_OWNER_ONLY)
+      expect(() =>
+        setBotReportsTo(store, host, caller, { botId: 'bot-a', reportsTo: 'bot-b' })
+      ).toThrow(FORK_OWNER_ONLY)
+    }
+    expect(readProjectHierarchy(store, host, PROJECT_ID)).toEqual({
+      leaderBotId: 'bot-a',
+      reportsTo: { 'bot-b': 'bot-a' }
+    })
+
+    setProjectLeader(store, host, OWNER, { projectId: PROJECT_ID, botId: 'bot-b' })
+    setProjectReportsTo(store, host, OWNER, {
+      projectId: PROJECT_ID,
+      botId: 'bot-a',
+      reportsTo: { botId: 'bot-b' }
+    })
+    expect(readProjectHierarchy(store, host, PROJECT_ID)).toEqual({
+      leaderBotId: 'bot-b',
+      reportsTo: { 'bot-a': 'bot-b' }
+    })
   })
 })

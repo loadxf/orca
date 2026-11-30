@@ -40,7 +40,12 @@
         "title": "Projects",
         "foot": "The same as each project’s assigned bots. Only you can change these; a bot cannot.",
         "notHere": "On {{computer}}: not available for bots yet",
-        "full": "Has {{max}} bots, the most a project holds"
+        "full": "Has {{max}} bots, the most a project holds",
+        "leads": "Leads this project",
+        "reportsTo": "Reports to {{bot}}",
+        "reportsToYou": "Reports to you",
+        "defaultReportsTo": "Reports to",
+        "defaultReportsToDetail": "Unless a project sets another"
       },
       "projectJoin": {
         "heading": "Join project",
@@ -48,6 +53,18 @@
         "body": "Approving adds {{bot}} to {{project}}’s assigned bots and files this conversation there.",
         "approve": "Approve",
         "approved": "Joined"
+      },
+      "hierarchy": {
+        "noOne": "No one (you)",
+        "leads": "Leader",
+        "tree": "Hierarchy as a tree",
+        "you": "You",
+        "reportsToOf": "{{bot}} reports to",
+        "default": "Default: {{bot}}",
+        "title": "Hierarchy",
+        "description": "Bots hand work down to the bots that report to them and report up to the bot they report to. A line set here replaces the bot’s default for this project.",
+        "leader": "Leader",
+        "noLeader": "No leader"
       }
     }
   }

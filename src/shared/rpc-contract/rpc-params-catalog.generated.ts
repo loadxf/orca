@@ -48,10 +48,13 @@ import {
 } from '../browser/client-hosting/desktop-browser-bridge-protocol'
 import {
   ForkSetBotProject,
+  ForkSetBotReportsTo,
   ForkSetDefaultComputer,
   ForkSetProjectBots,
   ForkSetProjectComputer,
-  ForkSetProjectInstructions
+  ForkSetProjectInstructions,
+  ForkSetProjectLeader,
+  ForkSetProjectReportsTo
 } from '../fork-bots/fork-bots-settings-params'
 import { ForkFileChat } from '../fork-bots/fork-file-chat-types'
 import { ForkApproveProjectJoin } from '../fork-bots/fork-project-join-card'
@@ -1367,10 +1370,13 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.fork.chatPanes': BotChatsOwn,
   'bots.fork.fileChat': ForkFileChat,
   'bots.fork.setBotProject': ForkSetBotProject,
+  'bots.fork.setBotReportsTo': ForkSetBotReportsTo,
   'bots.fork.setDefaultComputer': ForkSetDefaultComputer,
   'bots.fork.setProjectBots': ForkSetProjectBots,
   'bots.fork.setProjectComputer': ForkSetProjectComputer,
   'bots.fork.setProjectInstructions': ForkSetProjectInstructions,
+  'bots.fork.setProjectLeader': ForkSetProjectLeader,
+  'bots.fork.setProjectReportsTo': ForkSetProjectReportsTo,
   'bots.fork.settings': null,
   'bots.github.setDefaultBot': BotGitHubDefaultBot,
   'bots.github.state': null,

@@ -23,6 +23,7 @@ import { useForkBotsSettings, writeForkBotsSetting } from './use-fork-bots-setti
 import { useForkComputers } from './use-fork-computers'
 import { ForkProjectAssignedBots } from './ForkProjectAssignedBots'
 import { ForkProjectInstructions } from './ForkProjectInstructions'
+import { ForkProjectHierarchy } from './ForkProjectHierarchy'
 
 // The option that clears the project's choice, so it follows the default computer.
 const DEFAULT_VALUE = '__default_computer__'
@@ -124,6 +125,7 @@ export function ForkProjectBotsSection({
             projectId={project.id}
             assigned={settings.projects[project.id]?.botIds ?? []}
           />
+          <ForkProjectHierarchy projectId={project.id} settings={settings} />
           <ForkProjectInstructions
             projectId={project.id}
             saved={settings.projects[project.id]?.instructions ?? ''}

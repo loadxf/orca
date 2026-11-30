@@ -31,3 +31,21 @@ export const ForkSetProjectInstructions = lazyZodSchema(() =>
 export const ForkSetBotProject = lazyZodSchema(() =>
   z.object({ botId: z.string().min(1).max(256), projectId: ProjectId, assigned: z.boolean() })
 )
+
+const botId = () => z.string().min(1).max(256)
+
+export const ForkSetProjectLeader = lazyZodSchema(() =>
+  z.object({ projectId: ProjectId, botId: botId().nullable() })
+)
+
+export const ForkSetProjectReportsTo = lazyZodSchema(() =>
+  z.object({
+    projectId: ProjectId,
+    botId: botId(),
+    reportsTo: z.union([z.literal('default'), z.literal('none'), z.object({ botId: botId() })])
+  })
+)
+
+export const ForkSetBotReportsTo = lazyZodSchema(() =>
+  z.object({ botId: botId(), reportsTo: botId().nullable() })
+)

@@ -15,7 +15,9 @@ export const PROJECT_NOT_ON_THIS_COMPUTER = 'project_not_on_this_computer'
 export const BOT_NOT_ON_THIS_COMPUTER = 'bot_not_on_this_computer'
 
 /** The projects and this computer's bots. */
-export type ForkBotsHost = ProjectCatalog & { getBots(): readonly { id: string }[] }
+export type ForkBotsHost = ProjectCatalog & {
+  getBots(): readonly { id: string; name?: string }[]
+}
 
 /** The assigned bot ids as stored, including any since deleted. */
 export function readProjectBotIds(store: ForkStore, projectId: string): string[] {

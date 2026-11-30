@@ -39,12 +39,19 @@ export function useForkBotsSettings(): ForkBotsSettings | null {
   return useSyncExternalStore(subscribe, read, read)
 }
 
+/** The fork's setters refuse with `<code>: <sentence for the owner>`, such as a hierarchy loop. */
+function forkRefusalText(error: unknown): string | null {
+  const match = error instanceof Error ? /^[a-z]+(?:_[a-z]+)+: (.+)$/s.exec(error.message) : null
+  const text = match?.[1]
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : null
+}
+
 /** Sends one owner change; the host refuses it from a bot, and a refusal shows as a toast. */
 export async function writeForkBotsSetting(method: string, params: unknown): Promise<boolean> {
   try {
     await callRuntimeRpc(ownBotHost().target, method, params)
   } catch (error) {
-    toast.error(botErrorMessage(error))
+    toast.error(forkRefusalText(error) ?? botErrorMessage(error))
     return false
   }
   await refresh()

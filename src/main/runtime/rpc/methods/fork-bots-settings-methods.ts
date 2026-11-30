@@ -1,9 +1,12 @@
 import {
   ForkSetBotProject,
+  ForkSetBotReportsTo,
   ForkSetDefaultComputer,
   ForkSetProjectBots,
   ForkSetProjectComputer,
-  ForkSetProjectInstructions
+  ForkSetProjectInstructions,
+  ForkSetProjectLeader,
+  ForkSetProjectReportsTo
 } from '../../../../shared/fork-bots/fork-bots-settings-params'
 import type { ForkBotsSettings } from '../../../../shared/fork-bots/fork-bots-settings-types'
 import {
@@ -12,6 +15,11 @@ import {
   type ForkBotsHost
 } from '../../../fork-bots/fork-project-bots'
 import { setProjectInstructions } from '../../../fork-bots/fork-project-instructions'
+import {
+  setBotReportsTo,
+  setProjectLeader,
+  setProjectReportsTo
+} from '../../../fork-bots/fork-project-hierarchy'
 import { forkCallerOf } from '../../../fork-bots/fork-caller'
 import { setDefaultComputer, setProjectComputer } from '../../../fork-bots/fork-computers'
 import { readForkBotsSettings } from '../../../fork-bots/fork-bots-settings'
@@ -93,6 +101,36 @@ export const FORK_BOTS_SETTINGS_METHODS = [
     handler: (params, context) => {
       const { store, catalog } = forkSettingsOf(context.runtime)
       setBotProject(store, catalog, forkCallerOf(context), params)
+      return { ok: true }
+    }
+  }),
+  defineMethod({
+    name: 'bots.fork.setProjectLeader',
+    permission: 'settings-write',
+    params: ForkSetProjectLeader,
+    handler: (params, context) => {
+      const { store, catalog } = forkSettingsOf(context.runtime)
+      setProjectLeader(store, catalog, forkCallerOf(context), params)
+      return { ok: true }
+    }
+  }),
+  defineMethod({
+    name: 'bots.fork.setProjectReportsTo',
+    permission: 'settings-write',
+    params: ForkSetProjectReportsTo,
+    handler: (params, context) => {
+      const { store, catalog } = forkSettingsOf(context.runtime)
+      setProjectReportsTo(store, catalog, forkCallerOf(context), params)
+      return { ok: true }
+    }
+  }),
+  defineMethod({
+    name: 'bots.fork.setBotReportsTo',
+    permission: 'settings-write',
+    params: ForkSetBotReportsTo,
+    handler: (params, context) => {
+      const { store, catalog } = forkSettingsOf(context.runtime)
+      setBotReportsTo(store, catalog, forkCallerOf(context), params)
       return { ok: true }
     }
   })

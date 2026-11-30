@@ -7,31 +7,44 @@ import type { ForkStore } from '../fork-store/fork-store'
 import { readDefaultComputer, readProjectComputerChoice } from './fork-computers'
 import { readProjectBotIds, type ForkBotsHost } from './fork-project-bots'
 import { readProjectInstructions } from './fork-project-instructions'
+import { readBotReportsTo, readProjectHierarchySettings } from './fork-project-hierarchy'
 
 function readProjectBotsSettings(
   store: ForkStore,
+  host: ForkBotsHost,
   projectId: string,
   liveBots: ReadonlySet<string>
 ): ForkProjectBotsSettings {
   return {
     computer: readProjectComputerChoice(store, projectId),
     botIds: readProjectBotIds(store, projectId).filter((id) => liveBots.has(id)),
-    instructions: readProjectInstructions(store, projectId)
+    instructions: readProjectInstructions(store, projectId),
+    ...readProjectHierarchySettings(store, host, projectId)
   }
 }
 
 function isUnset(settings: ForkProjectBotsSettings): boolean {
-  return settings.computer === null && settings.botIds.length === 0 && settings.instructions === ''
+  return (
+    settings.computer === null &&
+    settings.botIds.length === 0 &&
+    settings.instructions === '' &&
+    settings.leaderBotId === null &&
+    Object.keys(settings.reportsTo).length === 0
+  )
 }
 
 export function readForkBotsSettings(store: ForkStore, host: ForkBotsHost): ForkBotsSettings {
   const liveBots = new Set(host.getBots().map((bot) => bot.id))
   const projects: ForkBotsSettings['projects'] = {}
   for (const project of host.getProjects()) {
-    const settings = readProjectBotsSettings(store, project.id, liveBots)
+    const settings = readProjectBotsSettings(store, host, project.id, liveBots)
     if (!isUnset(settings)) {
       projects[project.id] = settings
     }
   }
-  return { defaultComputer: readDefaultComputer(store), projects }
+  return {
+    defaultComputer: readDefaultComputer(store),
+    projects,
+    botReportsTo: readBotReportsTo(store, host)
+  }
 }
