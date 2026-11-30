@@ -29,6 +29,7 @@ import { BOT_CREATE_METHOD } from './bots-create'
 import { BOT_AGENT_CHOICES_METHOD } from './bots-agent-choices'
 import { BOT_CHATS_METHODS, botChatsSummary, readBotChats } from './bots-chats'
 import { BOT_CHAT_TREE_METHODS } from './bots-chat-tree'
+import { FORK_BOT_METHODS } from './fork-bots-methods'
 import { BOT_MEMORY_METHODS } from './bots-memory'
 import { BOT_KICKOFF_METHODS } from './bots-kickoff'
 import { namedOrCallerBot } from './bots-caller-bot'
@@ -185,6 +186,7 @@ export const BOT_METHODS = [
   BOT_AGENT_CHOICES_METHOD,
   ...BOT_CHATS_METHODS,
   ...BOT_CHAT_TREE_METHODS,
+  ...FORK_BOT_METHODS,
   ...BOT_MEMORY_METHODS,
   defineMethod({
     name: 'bots.update',

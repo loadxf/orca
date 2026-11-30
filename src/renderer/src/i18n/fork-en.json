@@ -8,7 +8,9 @@
       },
       "projectChats": {
         "rowLabel": "{{title}}, with {{bot}}"
-      }
+      },
+      "unreadChats_one": "{{count}} unread chat",
+      "unreadChats_other": "{{count}} unread chats"
     }
   }
 }

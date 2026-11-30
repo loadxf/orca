@@ -26,6 +26,8 @@ import { BotUpNextCount } from './BotUpNextCount'
 import { revealBotUpNext } from './bot-up-next-reveal'
 import { setBotPurpose } from './bot-purpose-cache'
 import { botSidebarEntryKey } from './bot-sidebar-entry-keys'
+import { UnreadCountBubble } from '../fork-bots/UnreadCountBubble'
+import { useBotUnreadChatCount } from '../fork-bots/use-bot-unread-chat-count'
 
 type BotRowFold = {
   folded: boolean
@@ -63,6 +65,7 @@ export function BotRow({
   const { workspaceId, status, hostLabel, offline, description, line, limit, now } = details
   const isUnread = home.isUnread && !offline
   const upNextNew = useBotUpNextUnseen(bot)
+  const unreadChats = useBotUnreadChatCount(offline ? null : bot)
   const hostPill = hostLabel ? <BotRowHostIcon label={hostLabel} /> : null
   // The Bots search matches purposes from what each listed row shows; it never reads SOUL.md.
   const purposeKey = botSidebarEntryKey(bot)
@@ -105,6 +108,7 @@ export function BotRow({
       // One line, as Capy's: picture and name. Times sit on the chats; the second line stays only
       // to say the bot's computer is down or which computer it is on.
       age={null}
+      nameEnd={<UnreadCountBubble count={unreadChats} />}
       line={
         hostPill || offline ? (
           <BotRowLineView
