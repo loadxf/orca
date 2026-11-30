@@ -51,14 +51,29 @@ export function resolveForkCaller(
   return { kind: 'unknown' }
 }
 
-// Kept beside each call's context rather than on it, so Orca's context type stays upstream's.
-const callerOfContext = new WeakMap<RpcContext, ForkCaller>()
+// Kept on the call's context under a private key, so Orca's context type stays upstream's. Enumerable,
+// so the copies the dispatcher hands handlers (`{ ...context, ... }`) carry it.
+const FORK_CALLER = Symbol('forkCaller')
 
-export function setForkCaller(context: RpcContext, caller: ForkCaller): void {
-  callerOfContext.set(context, caller)
+export function setForkCaller(context: Pick<RpcContext, 'caller'>, caller: ForkCaller): void {
+  Object.defineProperty(context, FORK_CALLER, { value: caller, enumerable: true })
 }
 
-/** Who a call is from; a context the dispatcher never judged (a direct call) is the owner's. */
-export function forkCallerOf(context: RpcContext): ForkCaller {
-  return callerOfContext.get(context) ?? { kind: 'owner' }
+function isForkCaller(value: unknown): value is ForkCaller {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'kind' in value &&
+    (value.kind === 'owner' || value.kind === 'bot' || value.kind === 'unknown')
+  )
+}
+
+/** Who a call is from. A context the dispatcher never judged is the owner's only when no agent made
+ *  it: an agent's call that lost its judgment proves nothing. */
+export function forkCallerOf(context: Pick<RpcContext, 'caller'>): ForkCaller {
+  const judged: unknown = Object.getOwnPropertyDescriptor(context, FORK_CALLER)?.value
+  if (isForkCaller(judged)) {
+    return judged
+  }
+  return isAgentRpcCaller(context.caller) ? { kind: 'unknown' } : { kind: 'owner' }
 }

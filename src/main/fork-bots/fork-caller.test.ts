@@ -7,7 +7,12 @@ import {
   DESKTOP_RPC_CALLER,
   LOCAL_CLI_RPC_CALLER
 } from '../runtime/rpc/callers/rpc-caller-identity'
-import { FORK_CALLER_TOKEN_REQUIRED, resolveForkCaller } from './fork-caller'
+import {
+  FORK_CALLER_TOKEN_REQUIRED,
+  forkCallerOf,
+  resolveForkCaller,
+  setForkCaller
+} from './fork-caller'
 import { forkCallerTokens } from './fork-caller-tokens'
 
 const GATED = [...FORK_GATED_RPC_METHODS]
@@ -52,5 +57,29 @@ describe('fork caller tokens on gated commands', () => {
     expect(() =>
       resolveForkCaller('bots.chats', { [FORK_CALLER_TOKEN_PARAM]: worker }, LOCAL_CLI_RPC_CALLER)
     ).toThrow(FORK_CALLER_TOKEN_REQUIRED)
+  })
+
+  it('keeps who called on the copy of the call context a handler gets', () => {
+    const token = forkCallerTokens.mint({ botId: 'bot-c', sessionId: 'chat-3', agent: false })
+    const context = { caller: LOCAL_CLI_RPC_CALLER }
+    setForkCaller(
+      context,
+      resolveForkCaller(
+        'bots.fork.setProjectBots',
+        { [FORK_CALLER_TOKEN_PARAM]: token },
+        LOCAL_CLI_RPC_CALLER
+      )
+    )
+    // The dispatcher calls handlers with `{ ...context, ... }`.
+    const handed = { ...context, requestId: 'r1' }
+    expect(forkCallerOf(handed)).toEqual({
+      kind: 'bot',
+      botId: 'bot-c',
+      sessionId: 'chat-3',
+      agent: false
+    })
+    // An agent's call nobody judged proves nothing; only the person's is the owner's.
+    expect(forkCallerOf({ caller: LOCAL_CLI_RPC_CALLER })).toEqual({ kind: 'unknown' })
+    expect(forkCallerOf({ caller: DESKTOP_RPC_CALLER })).toEqual({ kind: 'owner' })
   })
 })
