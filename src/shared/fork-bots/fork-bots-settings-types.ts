@@ -27,6 +27,8 @@ export type ForkBotsSettings = {
   botCodexPluginsOff: string[]
   /** Each bot's memory sharing (plan 9.1), by bot id; a bot sharing with all bots is absent. */
   botMemorySharing: Record<string, ForkMemorySharing>
+  /** Bots that do not share memory with the agents they start (plan 9.1). */
+  botMemoryAgentsOff: string[]
 }
 
 /** One skill of a project a bot links for skills, by the project's repo and the skill's name. */

@@ -5,7 +5,7 @@
 import type { OrchestrationEntryCaller } from '../runtime/orchestration/addressing/orchestration-caller-identity'
 import { getActiveForkStore, type ForkStore } from '../fork-store/fork-store'
 import { withForkCodexPlugins } from './fork-bot-plugins'
-import { readBotMemorySharing } from './fork-memory-sharing'
+import { readBotMemoryAgentsOn, readBotMemorySharing } from './fork-memory-sharing'
 import { forkBotOfSession } from './fork-session-bot'
 
 export const FORK_AGENT_NOT_FENCEABLE = 'fork_agent_not_fenceable'
@@ -13,9 +13,10 @@ export const FORK_AGENT_NOT_FENCEABLE = 'fork_agent_not_fenceable'
 const REASON =
   "this bot's memory sharing is restricted, so it can start only Claude Code chat agents on this computer, which Orca can keep out of other bots' memory"
 
-/** Whether the bot's sharing limits the agents it may start: any setting but "all bots". */
+/** Whether the bot's sharing limits the agents it may start: any setting but "all bots", or not
+ *  sharing with the agents it starts. */
 export function forkBotSharingRestricted(store: ForkStore, botId: string): boolean {
-  return readBotMemorySharing(store, botId).mode !== 'all'
+  return readBotMemorySharing(store, botId).mode !== 'all' || !readBotMemoryAgentsOn(store, botId)
 }
 
 export type ForkAgentStart = {

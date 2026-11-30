@@ -112,7 +112,9 @@
         "botRow": "Bot",
         "projectRow": "Project: the bots assigned to it now",
         "effectsTitle": "Saving also changes:",
-        "noEffects": "Saving changes no other bot’s setting."
+        "noEffects": "Saving changes no other bot’s setting.",
+        "agents": "Share with the agents it starts",
+        "agentsDetail": "Off: agents {{bot}} starts cannot read its memory or what other bots share with it, and it can start only Claude Code chat agents."
       }
     }
   }

@@ -90,7 +90,11 @@ export function forkMayReadBot(
     case 'unknown':
       return readBotMemorySharing(store, botId).mode === 'all'
     case 'bot':
-      return botsShareMemory(store, host, caller.botId, botId)
+      // An agent reads through its bot, and only while the bot shares with the agents it starts.
+      return (
+        (!caller.agent || readBotMemoryAgentsOn(store, caller.botId)) &&
+        botsShareMemory(store, host, caller.botId, botId)
+      )
   }
 }
 
@@ -120,6 +124,42 @@ export function readAllBotMemorySharing(
     }
   }
   return all
+}
+
+const MEMORY_AGENTS_OFF_KIND = 'bot-memory-agents-off'
+
+/** "Share with the agents I start" (plan 9.1): on unless the owner switched it off. */
+export function readBotMemoryAgentsOn(store: ForkStore, botId: string): boolean {
+  return store.read(MEMORY_AGENTS_OFF_KIND, botId) === undefined
+}
+
+export function readAllBotMemoryAgentsOff(
+  store: ForkStore,
+  host: Pick<ForkBotsHost, 'getBots'>
+): string[] {
+  const live = new Set(host.getBots().map((bot) => bot.id))
+  return store
+    .list(MEMORY_AGENTS_OFF_KIND)
+    .map((record) => record.key)
+    .filter((botId) => live.has(botId))
+}
+
+export function setBotMemoryAgents(
+  store: ForkStore,
+  host: Pick<ForkBotsHost, 'getBots'>,
+  caller: ForkCaller,
+  args: { botId: string; on: boolean }
+): void {
+  assertForkOwner(caller, "a bot's memory sharing")
+  if (!host.getBots().some((bot) => bot.id === args.botId)) {
+    throw new Error(`${BOT_NOT_FOUND}: there is no such bot on this computer.`)
+  }
+  if (args.on) {
+    store.delete(MEMORY_AGENTS_OFF_KIND, args.botId)
+  } else {
+    store.write(MEMORY_AGENTS_OFF_KIND, args.botId, { off: true })
+  }
+  notifyForkBotsChanged()
 }
 
 export const FORK_PROJECT_NOT_FOUND = 'project_not_found'

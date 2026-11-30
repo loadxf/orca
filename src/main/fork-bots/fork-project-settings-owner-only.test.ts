@@ -6,7 +6,12 @@ import { ForkStore } from '../fork-store/fork-store'
 import type { ForkCaller } from './fork-caller'
 import { FORK_OWNER_ONLY } from './fork-owner-only'
 import { readBotAgentRules, setBotAgentRules } from './fork-bot-agent-rules'
-import { readBotMemorySharing, setBotMemorySharing } from './fork-memory-sharing'
+import {
+  readBotMemoryAgentsOn,
+  readBotMemorySharing,
+  setBotMemoryAgents,
+  setBotMemorySharing
+} from './fork-memory-sharing'
 import {
   readAssignedBots,
   setBotProject,
@@ -196,8 +201,12 @@ describe('project settings are the owner’s only', () => {
         expect(() =>
           setBotMemorySharing(store, host, caller, { botId, mode: 'all', bots: [], projects: [] })
         ).toThrow(FORK_OWNER_ONLY)
+        expect(() => setBotMemoryAgents(store, host, caller, { botId, on: false })).toThrow(
+          FORK_OWNER_ONLY
+        )
       }
     }
+    expect(readBotMemoryAgentsOn(store, 'bot-a')).toBe(true)
     expect(readBotMemorySharing(store, 'bot-a').mode).toBe('none')
     expect(readBotMemorySharing(store, 'bot-b').mode).toBe('all')
 

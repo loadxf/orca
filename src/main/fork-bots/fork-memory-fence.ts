@@ -48,6 +48,12 @@ function folderRules(folder: string): string[] {
   return [`Read(${path}/**)`, `Edit(${path}/**)`]
 }
 
+/** An agent kept out of its own bot's memory still works in the bot's folder: only the memory goes. */
+function memoryRules(home: string): string[] {
+  const memory = claudeRulePath(join(home, 'MEMORY.md'))
+  return [`Read(${memory})`, `Edit(${memory})`, ...folderRules(join(home, 'memory'))]
+}
+
 /** The deny rules for one Claude session working for `reader`'s bot; empty when it may read every
  *  bot's memory. */
 export function forkFenceRules(input: ForkFenceInput): string[] {
@@ -69,12 +75,14 @@ export function forkFenceRules(input: ForkFenceInput): string[] {
   const rules: string[] = []
   for (const bot of fenced) {
     const home = homeOf(bot)
-    rules.push(...folderRules(home))
+    // Only an agent whose bot does not share with its agents is fenced from its own bot.
+    const isOwn = bot.id === input.reader.botId
+    rules.push(...(isOwn ? memoryRules(home) : folderRules(home)))
     const logs = claudeLogFolderName(home)
     for (const projects of input.claudeProjectsDirs) {
       rules.push(...folderRules(join(projects, logs)))
       // Chats run in a folder inside the home log beside it; not when that would catch the reader's own.
-      if (!ownLogs?.startsWith(`${logs}-`)) {
+      if (isOwn || !ownLogs?.startsWith(`${logs}-`)) {
         rules.push(...folderRules(join(projects, `${logs}-*`)))
       }
     }

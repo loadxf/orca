@@ -212,6 +212,25 @@ export function ForkBotMemorySharing({
             ))
           ]
         : null}
+      <SettingsInsetRow
+        title={t('fork.bots.memorySharing.agents', 'Share with the agents it starts')}
+        detail={t(
+          'fork.bots.memorySharing.agentsDetail',
+          'Off: agents {{bot}} starts cannot read its memory or what other bots share with it, and it can start only Claude Code chat agents.',
+          { bot: bot.name }
+        )}
+        end={
+          <Switch
+            size="compact"
+            className="after:absolute after:-inset-2"
+            checked={!settings.botMemoryAgentsOff.includes(bot.id)}
+            aria-label={t('fork.bots.memorySharing.agents', 'Share with the agents it starts')}
+            onCheckedChange={(on) =>
+              void writeForkBotsSetting('bots.fork.setBotMemoryAgents', { botId: bot.id, on })
+            }
+          />
+        }
+      />
       {changed ? (
         <div data-settings-row="" className="space-y-2 px-3 py-3">
           <p className="text-xs text-muted-foreground">

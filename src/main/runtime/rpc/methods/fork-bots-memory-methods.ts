@@ -1,6 +1,9 @@
-import { ForkSetBotMemorySharing } from '../../../../shared/fork-bots/fork-bots-settings-params'
+import {
+  ForkSetBotMemoryAgents,
+  ForkSetBotMemorySharing
+} from '../../../../shared/fork-bots/fork-bots-settings-params'
 import { forkCallerOf } from '../../../fork-bots/fork-caller'
-import { setBotMemorySharing } from '../../../fork-bots/fork-memory-sharing'
+import { setBotMemoryAgents, setBotMemorySharing } from '../../../fork-bots/fork-memory-sharing'
 import { defineMethod } from '../core'
 import { forkSettingsOf } from './fork-bots-settings-methods'
 
@@ -13,6 +16,16 @@ export const FORK_BOTS_MEMORY_METHODS = [
     handler: (params, context) => {
       const { store, catalog } = forkSettingsOf(context.runtime)
       setBotMemorySharing(store, catalog, forkCallerOf(context), params)
+      return { ok: true }
+    }
+  }),
+  defineMethod({
+    name: 'bots.fork.setBotMemoryAgents',
+    permission: 'settings-write',
+    params: ForkSetBotMemoryAgents,
+    handler: (params, context) => {
+      const { store, catalog } = forkSettingsOf(context.runtime)
+      setBotMemoryAgents(store, catalog, forkCallerOf(context), params)
       return { ok: true }
     }
   })
