@@ -87,12 +87,12 @@ function enforcementNote(t: Translate, bot: Bot): string {
   return bot.agent === 'claude'
     ? t(
         'fork.bots.memorySharing.footClaude',
-        'Orca’s own commands follow this. {{bot}}’s file tools, and its agents’, are kept out of the folders and chat logs of bots it does not share with. On Windows its shell commands are not: a script it runs can still read another bot’s memory. With any choice but All bots, it can start only Claude Code chat agents.',
+        'Orca’s own commands follow this. {{bot}}’s file tools, and its agents’, are kept out of the folders and chat logs of bots it does not share with. On Windows its shell commands are not: a script it runs can still read another bot’s memory. With any choice but All bots, or with its agents left out, it can start only Claude Code chat agents.',
         { bot: bot.name }
       )
     : t(
         'fork.bots.memorySharing.footOther',
-        'Orca’s own commands follow this. {{bot}} is not powered by Claude Code, so Orca cannot keep its own file reads out of other bots’ folders: it can still read another bot’s memory files directly. With any choice but All bots, it can start only Claude Code chat agents, which Orca does keep out.',
+        'Orca’s own commands follow this. {{bot}} is not powered by Claude Code, so Orca cannot keep its own file reads out of other bots’ folders: it can still read another bot’s memory files directly. With any choice but All bots, or with its agents left out, it can start only Claude Code chat agents, which Orca does keep out.',
         { bot: bot.name }
       )
 }
@@ -216,8 +216,7 @@ export function ForkBotMemorySharing({
         title={t('fork.bots.memorySharing.agents', 'Share with the agents it starts')}
         detail={t(
           'fork.bots.memorySharing.agentsDetail',
-          'Off: agents {{bot}} starts cannot read its memory or what other bots share with it, and it can start only Claude Code chat agents.',
-          { bot: bot.name }
+          'Off: they cannot read its memory, or memory shared with it.'
         )}
         end={
           <Switch
