@@ -74,6 +74,7 @@
     "check:runtime-electron-ratchet": "node config/scripts/static-analysis/process-boundaries/check-runtime-electron-ratchet.mjs",
     "check:focus-read-ratchet": "node config/scripts/static-analysis/ratchets/renderer-state/check-focus-read-ratchet.mjs",
     "check:layout-writer-ratchets": "node config/scripts/static-analysis/ratchets/renderer-state/check-layout-writer-ratchets.mjs",
+    "check:fork-commits": "node config/scripts/git/fork-commit-ids/check-fork-commit-ids.mjs",
     "check:readme-local-links": "node config/scripts/static-analysis/repository-layout/check-readme-local-links.mjs",
     "check:has-restyle-scope": "node config/scripts/static-analysis/renderer-styles/check-has-restyle-scope.mjs",
     "check:daemon-protocol-crossing": "node config/scripts/daemon-protocol/admission/check-daemon-protocol-crossing.mjs",
