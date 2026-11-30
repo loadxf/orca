@@ -43,7 +43,7 @@ import {
   withNativeChatVisualsEnv
 } from '../../../native-chat/conversation-files/native-chat-visuals-delivery'
 import { linkedSkillsSection } from '../../../native-chat/native-chat-skill-roots'
-import { withForkCodexPlugins } from '../../../fork-bots/fork-bot-plugins'
+import { withForkCodexAgentLaunch } from '../../../fork-bots/fork-fenceable-agents'
 import {
   nothingExchangedOn,
   type SavedProviderTurnReads
@@ -245,7 +245,7 @@ export function codexStructuredLaunchPart(
                 )
             }
           : {}),
-        ...withForkCodexPlugins(record.sessionId, threadConfig),
+        ...withForkCodexAgentLaunch(record.sessionId, threadConfig),
         ...(basis.readOnly && threadConfig ? { readOnly: basis.readOnly } : {})
       },
       env: withNativeChatVisualsEnv(
