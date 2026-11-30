@@ -147,7 +147,13 @@ describe('a bot status to another bot is recorded on its item, not delivered', (
   })
 
   it('refuses a status to a bot waiting on your answer, naming reply --id', async () => {
-    const asked = await mail.sent(RANGER_THREAD, { to: 'bot:Docs', type: 'question', body: 'b' })
+    // Into Docs' own chat: by default a bot's question now opens a new chat on the receiving bot.
+    const asked = await mail.sent(RANGER_THREAD, {
+      to: 'bot:Docs',
+      type: 'question',
+      body: 'b',
+      chat: DOCS_CHAT
+    })
     // An immediate acceptance doesn't end the wait for the result.
     await mail.reply(DOCS_CHAT, { id: asked.message.id, body: 'on it' })
     await expect(
@@ -257,8 +263,19 @@ describe('a bot status to another bot is recorded on its item, not delivered', (
       .get(askId) as { to_handle: string; thread_id: string }
 
   it('keeps two open asks apart: a refusal names its own ask, and each closes only on its own result', async () => {
-    const question = await mail.sent(RANGER_THREAD, { to: 'bot:Docs', type: 'question', body: 'q' })
-    const handoff = await mail.sent(RANGER_THREAD, { to: 'bot:Docs', type: 'handoff', body: 'h' })
+    // Both into Docs' own chat: by default a bot's request now opens a new chat on the receiving bot.
+    const question = await mail.sent(RANGER_THREAD, {
+      to: 'bot:Docs',
+      type: 'question',
+      body: 'q',
+      chat: DOCS_CHAT
+    })
+    const handoff = await mail.sent(RANGER_THREAD, {
+      to: 'bot:Docs',
+      type: 'handoff',
+      body: 'h',
+      chat: DOCS_CHAT
+    })
     await mail.reply(DOCS_CHAT, { id: question.message.id, body: 'yes, Windows too' })
     const qReply = replyTo(question.message.id)
     const asker = qReply.to_handle
