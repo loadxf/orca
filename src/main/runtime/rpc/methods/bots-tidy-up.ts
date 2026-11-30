@@ -11,6 +11,8 @@ import { tidyUpTurnedOff } from '../../../bots/bot-memory-tidy-up-failures'
 import { runtimeTidyUpRunner } from '../../../bots/bot-memory-tidy-up-runtime'
 import { botRunFailure } from '../../../bots/bot-run-failure-code'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
+import { forkCallerOf } from '../../../fork-bots/fork-caller'
+import { forkMemoryChanger } from '../../../fork-bots/fork-memory-access'
 
 function botById(context: RpcContext, botId: string) {
   context.runtime.bots.assertEnabled()
@@ -66,6 +68,7 @@ export const BOT_TIDY_UP_METHODS = [
     params: BotTidyUpAct,
     handler: (params, context) => {
       botById(context, params.botId)
+      forkMemoryChanger(forkCallerOf(context), params.botId)
       const outcome = runtimeTidyUpRunner(context.runtime).tidyNow(params.botId)
       if ('refused' in outcome) {
         throw new InvalidArgumentError(`tidy_now_${outcome.refused}`)
@@ -79,6 +82,7 @@ export const BOT_TIDY_UP_METHODS = [
     params: BotTidyUpUndo,
     handler: async (params, context) => {
       const bot = botById(context, params.botId)
+      forkMemoryChanger(forkCallerOf(context), bot.id)
       // A summary the client shows that a newer run has since replaced: it reloads, undoes nothing.
       if (tidyUpState(context.runtime.lookAround.get(bot.id)).last?.rowId !== params.rowId) {
         throw new InvalidArgumentError('tidy_up_stale')
