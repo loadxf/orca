@@ -115,6 +115,14 @@
         "noEffects": "Saving changes no other bot’s setting.",
         "agents": "Share with the agents it starts",
         "agentsDetail": "Off: they cannot read its memory, or memory shared with it."
+      },
+      "projectMemory": {
+        "willDrop": "Turning this off takes the project out of the chosen projects of: {{bots}}.",
+        "willAdd": "Turning this on sets these bots to share with the project’s bots: {{bots}}.",
+        "nothingToDrop": "Its bots share with all bots or with the bots on their projects; change that on each bot’s page.",
+        "closed": "Set to No bots, so left as they are: {{bots}}. Open one on its own page.",
+        "label": "Share memory among its bots",
+        "description": "Writes each assigned bot’s own memory sharing; each bot’s page shows the result."
       }
     }
   }

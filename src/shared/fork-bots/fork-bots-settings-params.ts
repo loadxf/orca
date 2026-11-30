@@ -85,6 +85,10 @@ export const ForkSetBotMemoryAgents = lazyZodSchema(() =>
   z.object({ botId: botId(), on: z.boolean() })
 )
 
+export const ForkSetProjectMemorySharing = lazyZodSchema(() =>
+  z.object({ projectId: ProjectId, on: z.boolean() })
+)
+
 export const ForkReadBotMemory = lazyZodSchema(() => z.object({ botId: botId() }))
 
 export const ForkSetBotAgentRules = lazyZodSchema(() =>

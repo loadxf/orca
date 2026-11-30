@@ -11,6 +11,7 @@ import {
   MEMORY_SHARING_KIND,
   readBotMemorySharing,
   setBotMemorySharing,
+  setProjectMemorySharing,
   startBotWithNoSharing
 } from './fork-memory-sharing'
 import { setProjectBots, type ForkBotsHost } from './fork-project-bots'
@@ -147,6 +148,22 @@ describe('memory sharing', () => {
     for (const reader of ['bot-a', 'bot-c']) {
       expect(forkMayReadBot(store, host, bot(reader), 'bot-b')).toBe(false)
     }
+    // The project's memory shortcut writes the bots' own settings, and leaves "no bots" as it is.
+    setProjectBots(store, host, OWNER, {
+      projectId: PROJECT_ID,
+      botIds: ['bot-a', 'bot-b', 'bot-c']
+    })
+    setBotMemorySharing(store, host, OWNER, {
+      botId: 'bot-c',
+      mode: 'chosen',
+      bots: [],
+      projects: []
+    })
+    setProjectMemorySharing(store, host, OWNER, { projectId: PROJECT_ID, on: true })
+    expect(readBotMemorySharing(store, 'bot-c').projects).toEqual([PROJECT_ID])
+    expect(readBotMemorySharing(store, 'bot-b').mode).toBe('none')
+    expect(forkMayReadBot(store, host, bot('bot-c'), 'bot-a')).toBe(true)
+    expect(forkMayReadBot(store, host, bot('bot-c'), 'bot-b')).toBe(false)
   })
 
   it('a bot created by a bot starts with no sharing', () => {

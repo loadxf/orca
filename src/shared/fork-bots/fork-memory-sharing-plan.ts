@@ -56,3 +56,52 @@ export function planMemorySharingChange(args: {
   }
   return plan
 }
+
+/** Whether a bot's own setting already lets in every bot assigned to the project. */
+function sharesWithProject(sharing: ForkMemorySharing, projectId: string): boolean {
+  return (
+    sharing.mode === 'all' ||
+    sharing.mode === 'project' ||
+    (sharing.mode === 'chosen' && sharing.projects.includes(projectId))
+  )
+}
+
+/** The project's memory shortcut (plan 6.2): the same per-bot settings, written for each assigned bot.
+ *  On adds the project to a bot on "chosen" (one on "all bots" or "same project" already shares with
+ *  the project's bots); off takes it out again. A bot on "no bots" is never opened (decision 26): it is
+ *  listed in `closed` for the owner to open on its own page. */
+export function planProjectMemoryShortcut(args: {
+  projectId: string
+  botIds: readonly string[]
+  current: (botId: string) => ForkMemorySharing
+  on: boolean
+}): { plan: ForkMemorySharingPlan; closed: string[] } {
+  const plan: ForkMemorySharingPlan = new Map()
+  const closed: string[] = []
+  for (const botId of args.botIds) {
+    const sharing = args.current(botId)
+    if (sharing.mode === 'none') {
+      closed.push(botId)
+    } else if (args.on && !sharesWithProject(sharing, args.projectId)) {
+      plan.set(botId, { ...sharing, projects: [...sharing.projects, args.projectId] })
+    } else if (!args.on && sharing.mode === 'chosen' && sharing.projects.includes(args.projectId)) {
+      plan.set(botId, {
+        ...sharing,
+        projects: sharing.projects.filter((projectId) => projectId !== args.projectId)
+      })
+    }
+  }
+  return { plan, closed }
+}
+
+/** On when every assigned bot not on "no bots" lets in the project's bots. */
+export function projectSharesMemory(args: {
+  projectId: string
+  botIds: readonly string[]
+  current: (botId: string) => ForkMemorySharing
+}): boolean {
+  const open = args.botIds.filter((botId) => args.current(botId).mode !== 'none')
+  return (
+    open.length > 1 && open.every((botId) => sharesWithProject(args.current(botId), args.projectId))
+  )
+}

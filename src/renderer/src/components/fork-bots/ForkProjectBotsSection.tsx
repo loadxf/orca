@@ -1,5 +1,5 @@
-// Project Settings › Bots (plan 6.2): the project's computer, assigned bots and instructions. Only
-// the owner changes these; the host refuses a bot's own session.
+// Project Settings › Bots (plan 6.2): the project's computer, assigned bots, hierarchy, instructions and
+// the memory shortcut. Only the owner changes these; the host refuses a bot's own session.
 import { useMemo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useAppStore } from '@/store'
@@ -24,6 +24,7 @@ import { useForkComputers } from './use-fork-computers'
 import { ForkProjectAssignedBots } from './ForkProjectAssignedBots'
 import { ForkProjectInstructions } from './ForkProjectInstructions'
 import { ForkProjectHierarchy } from './ForkProjectHierarchy'
+import { ForkProjectMemoryShortcut } from './ForkProjectMemoryShortcut'
 
 // The option that clears the project's choice, so it follows the default computer.
 const DEFAULT_VALUE = '__default_computer__'
@@ -126,6 +127,7 @@ export function ForkProjectBotsSection({
             assigned={settings.projects[project.id]?.botIds ?? []}
           />
           <ForkProjectHierarchy projectId={project.id} settings={settings} />
+          <ForkProjectMemoryShortcut projectId={project.id} settings={settings} />
           <ForkProjectInstructions
             projectId={project.id}
             saved={settings.projects[project.id]?.instructions ?? ''}

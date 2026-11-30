@@ -61,6 +61,7 @@ import {
   ForkSetProjectComputer,
   ForkSetProjectInstructions,
   ForkSetProjectLeader,
+  ForkSetProjectMemorySharing,
   ForkSetProjectReportsTo
 } from '../fork-bots/fork-bots-settings-params'
 import { ForkFileChat } from '../fork-bots/fork-file-chat-types'
@@ -1390,6 +1391,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.fork.setProjectComputer': ForkSetProjectComputer,
   'bots.fork.setProjectInstructions': ForkSetProjectInstructions,
   'bots.fork.setProjectLeader': ForkSetProjectLeader,
+  'bots.fork.setProjectMemorySharing': ForkSetProjectMemorySharing,
   'bots.fork.setProjectReportsTo': ForkSetProjectReportsTo,
   'bots.fork.settings': null,
   'bots.github.setDefaultBot': BotGitHubDefaultBot,

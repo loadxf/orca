@@ -10,7 +10,8 @@ import {
   readBotMemoryAgentsOn,
   readBotMemorySharing,
   setBotMemoryAgents,
-  setBotMemorySharing
+  setBotMemorySharing,
+  setProjectMemorySharing
 } from './fork-memory-sharing'
 import {
   readAssignedBots,
@@ -205,6 +206,9 @@ describe('project settings are the owner’s only', () => {
           FORK_OWNER_ONLY
         )
       }
+      expect(() =>
+        setProjectMemorySharing(store, host, caller, { projectId: PROJECT_ID, on: true })
+      ).toThrow(FORK_OWNER_ONLY)
     }
     expect(readBotMemoryAgentsOn(store, 'bot-a')).toBe(true)
     expect(readBotMemorySharing(store, 'bot-a').mode).toBe('none')

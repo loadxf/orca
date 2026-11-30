@@ -1,10 +1,15 @@
 import {
   ForkReadBotMemory,
   ForkSetBotMemoryAgents,
-  ForkSetBotMemorySharing
+  ForkSetBotMemorySharing,
+  ForkSetProjectMemorySharing
 } from '../../../../shared/fork-bots/fork-bots-settings-params'
 import { forkCallerOf } from '../../../fork-bots/fork-caller'
-import { setBotMemoryAgents, setBotMemorySharing } from '../../../fork-bots/fork-memory-sharing'
+import {
+  setBotMemoryAgents,
+  setBotMemorySharing,
+  setProjectMemorySharing
+} from '../../../fork-bots/fork-memory-sharing'
 import { join } from 'node:path'
 import { botHomeFolder, localBotHomeFilesystem } from '../../../bots/bot-home'
 import { sharedMemoryNote } from '../../../fork-bots/fork-shared-memory'
@@ -47,6 +52,16 @@ export const FORK_BOTS_MEMORY_METHODS = [
     handler: (params, context) => {
       const { store, catalog } = forkSettingsOf(context.runtime)
       setBotMemoryAgents(store, catalog, forkCallerOf(context), params)
+      return { ok: true }
+    }
+  }),
+  defineMethod({
+    name: 'bots.fork.setProjectMemorySharing',
+    permission: 'settings-write',
+    params: ForkSetProjectMemorySharing,
+    handler: (params, context) => {
+      const { store, catalog } = forkSettingsOf(context.runtime)
+      setProjectMemorySharing(store, catalog, forkCallerOf(context), params)
       return { ok: true }
     }
   })

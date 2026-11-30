@@ -7,7 +7,10 @@ import {
   type ForkMemorySharing,
   type ForkMemorySharingMode
 } from '../../shared/fork-bots/fork-memory-sharing-types'
-import { planMemorySharingChange } from '../../shared/fork-bots/fork-memory-sharing-plan'
+import {
+  planMemorySharingChange,
+  planProjectMemoryShortcut
+} from '../../shared/fork-bots/fork-memory-sharing-plan'
 import type { ForkStore } from '../fork-store/fork-store'
 import type { ForkCaller } from './fork-caller'
 import { notifyForkBotsChanged } from './fork-bots-changed'
@@ -197,5 +200,28 @@ export function setBotMemorySharing(
  *  by having a new bot made with the default. Only the owner opens it later. */
 export function startBotWithNoSharing(store: ForkStore, botId: string): void {
   store.write(MEMORY_SHARING_KIND, botId, { mode: 'none', bots: [], projects: [] })
+  notifyForkBotsChanged()
+}
+
+/** The project's memory shortcut (plan 6.2), owner-only: it writes each assigned bot's own setting. */
+export function setProjectMemorySharing(
+  store: ForkStore,
+  host: ForkBotsHost,
+  caller: ForkCaller,
+  args: { projectId: string; on: boolean }
+): void {
+  assertForkOwner(caller, "a project's memory sharing")
+  if (!host.getProjects().some((project) => project.id === args.projectId)) {
+    throw new Error(`${FORK_PROJECT_NOT_FOUND}: there is no such project.`)
+  }
+  const { plan } = planProjectMemoryShortcut({
+    projectId: args.projectId,
+    botIds: readAssignedBots(store, host, args.projectId),
+    current: (botId) => readBotMemorySharing(store, botId),
+    on: args.on
+  })
+  for (const [botId, sharing] of plan) {
+    store.write(MEMORY_SHARING_KIND, botId, sharing)
+  }
   notifyForkBotsChanged()
 }
