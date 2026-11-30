@@ -1,0 +1,94 @@
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import type { Project } from '../../shared/project/project-types'
+import { ForkStore, forkStoreFile, loadForkStore } from './fork-store'
+import {
+  carryForkProjectAfterTransfer,
+  copyForkProjectRecords,
+  removeForkProjectRecords
+} from './fork-store-project-carry'
+
+function project(id: string, sourceRepoIds: string[], updatedAt = 1): Project {
+  return { id, displayName: id, badgeColor: '', sourceRepoIds, createdAt: 1, updatedAt }
+}
+
+function memoryStore(): ForkStore {
+  return ForkStore.inMemory()
+}
+
+describe('fork store project data', () => {
+  it('follows the project when Orca replaces its id', () => {
+    const store = memoryStore()
+    store.followProjects([project('repo:r1', ['r1']), project('repo:r2', ['r2'])])
+    store.write('project-settings', 'repo:r1', { instructions: 'ship it' }, 'repo:r1')
+    store.write('chat-project', 'chat-a', { filedAt: 5 }, 'repo:r1')
+    store.write('chat-project', 'chat-b', { filedAt: 6 }, 'repo:r2')
+
+    const remapped = store.followProjects([
+      project('github:acme/app', ['r1'], 2),
+      project('repo:r2', ['r2'])
+    ])
+
+    expect([...remapped]).toEqual([['repo:r1', 'github:acme/app']])
+    expect(store.read('project-settings', 'repo:r1')).toBeUndefined()
+    expect(store.read('project-settings', 'github:acme/app')).toEqual({ instructions: 'ship it' })
+    expect(store.list('chat-project')).toEqual([
+      { key: 'chat-a', projectId: 'github:acme/app', value: { filedAt: 5 } },
+      { key: 'chat-b', projectId: 'repo:r2', value: { filedAt: 6 } }
+    ])
+  })
+
+  it('carries a moved project into the other profile and out of the source', () => {
+    const source = memoryStore()
+    const target = memoryStore()
+    source.write('project-settings', 'p-src', { leader: 'bot-1' }, 'p-src')
+    source.write('chat-project', 'chat-a', {}, 'p-src')
+    source.write('chat-project', 'chat-z', {}, 'p-other')
+
+    expect(copyForkProjectRecords(source, target, 'p-src', 'p-dst')).toBe(2)
+    removeForkProjectRecords(source, 'p-src')
+
+    expect(target.read('project-settings', 'p-dst')).toEqual({ leader: 'bot-1' })
+    expect(target.list('chat-project')).toEqual([{ key: 'chat-a', projectId: 'p-dst', value: {} }])
+    expect(source.listForProject('p-src')).toEqual([])
+    expect(source.list('chat-project')).toEqual([
+      { key: 'chat-z', projectId: 'p-other', value: {} }
+    ])
+  })
+
+  it('moves the saved project data between profile files after a transfer', async () => {
+    const userDataPath = mkdtempSync(join(tmpdir(), 'orca-fork-store-'))
+    try {
+      for (const profileId of ['source', 'target']) {
+        mkdirSync(join(userDataPath, 'profiles', profileId), { recursive: true })
+      }
+      const source = await loadForkStore('source', userDataPath)
+      source.followProjects([project('p-src', ['repo-1'])])
+      source.write('project-settings', 'p-src', { leader: 'bot-1' }, 'p-src')
+      await source.flush()
+
+      await carryForkProjectAfterTransfer({
+        userDataPath,
+        activeProfileId: 'some-other-profile',
+        result: {
+          status: 'transferred',
+          mode: 'move',
+          sourceProfileId: 'source',
+          targetProfileId: 'target',
+          sourceRepoId: 'repo-1',
+          targetRepoId: 'repo-2',
+          targetProjectId: 'p-dst'
+        }
+      })
+
+      const target = await ForkStore.load(forkStoreFile('target', userDataPath))
+      const reloadedSource = await ForkStore.load(forkStoreFile('source', userDataPath))
+      expect(target.read('project-settings', 'p-dst')).toEqual({ leader: 'bot-1' })
+      expect(reloadedSource.listForProject('p-src')).toEqual([])
+    } finally {
+      rmSync(userDataPath, { recursive: true, force: true })
+    }
+  })
+})

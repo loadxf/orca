@@ -1,0 +1,231 @@
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import type { Project } from '../../shared/project/project-types'
+import { carryProjectStateThroughIdentityChange } from '../../shared/project/catalog/project-identity-succession'
+import {
+  getOrcaProfileDirectory,
+  getProfileUserDataPath
+} from '../orca-profiles/profile-storage-paths'
+import { writePluginFileAtomically } from '../plugins/installation/plugin-atomic-file-write'
+import { isDefinitiveAbsence } from '../../shared/errors/definitive-filesystem-absence'
+
+// Fork data lives in its own file in the profile folder: upstream builds opening the same profile
+// never see or drop it, deleting the profile deletes it, and it moves with projects (fork-store-project-carry).
+const FORK_STORE_FILE_NAME = 'orca-fork.json'
+const FORK_STORE_VERSION = 1
+
+export function forkStoreFile(profileId: string, userDataPath = getProfileUserDataPath()): string {
+  return join(getOrcaProfileDirectory(profileId, userDataPath), FORK_STORE_FILE_NAME)
+}
+
+export type ForkRecord = { key: string; projectId: string | null; value: unknown }
+
+type StoredRecord = { projectId: string | null; value: unknown }
+
+type ForkStoreDocument = {
+  version: number
+  records: Record<string, Record<string, StoredRecord>>
+  /** The projects this store last saw, so it can follow Orca's project id changes. */
+  projects: Project[]
+}
+
+function emptyDocument(): ForkStoreDocument {
+  return { version: FORK_STORE_VERSION, records: {}, projects: [] }
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function parseDocument(text: string, file: string): ForkStoreDocument {
+  const parsed: unknown = JSON.parse(text)
+  if (
+    !isObject(parsed) ||
+    parsed.version !== FORK_STORE_VERSION ||
+    !isObject(parsed.records) ||
+    !Array.isArray(parsed.projects)
+  ) {
+    throw new Error(`Unrecognized fork store file: ${file}`)
+  }
+  const records: ForkStoreDocument['records'] = {}
+  for (const [kind, entries] of Object.entries(parsed.records)) {
+    if (!isObject(entries)) {
+      throw new Error(`Unrecognized fork store file: ${file}`)
+    }
+    records[kind] = {}
+    for (const [key, entry] of Object.entries(entries)) {
+      if (!isObject(entry) || !(entry.projectId === null || typeof entry.projectId === 'string')) {
+        throw new Error(`Unrecognized fork store file: ${file}`)
+      }
+      records[kind][key] = { projectId: entry.projectId, value: entry.value }
+    }
+  }
+  const projects = parsed.projects.filter(
+    (project): project is Project =>
+      isObject(project) && typeof project.id === 'string' && Array.isArray(project.sourceRepoIds)
+  )
+  return { version: FORK_STORE_VERSION, records, projects }
+}
+
+/**
+ * Small fork-owned data, held in memory and saved whole after each change. Typed callers own each
+ * `kind`. A record tied to a project names it in `projectId`, so it follows the project through id
+ * changes and transfers; a record whose key is the project id is rekeyed with it.
+ */
+export class ForkStore {
+  private saving: Promise<void> = Promise.resolve()
+
+  private constructor(
+    readonly file: string | null,
+    private document: ForkStoreDocument
+  ) {}
+
+  /** A store that is never saved, for checks of the record rules. */
+  static inMemory(): ForkStore {
+    return new ForkStore(null, emptyDocument())
+  }
+
+  static async load(file: string): Promise<ForkStore> {
+    let text: string
+    try {
+      text = await readFile(file, 'utf8')
+    } catch (error) {
+      if (isDefinitiveAbsence(error)) {
+        return new ForkStore(file, emptyDocument())
+      }
+      throw error
+    }
+    return new ForkStore(file, parseDocument(text, file))
+  }
+
+  read(kind: string, key: string): unknown {
+    return this.document.records[kind]?.[key]?.value
+  }
+
+  write(kind: string, key: string, value: unknown, projectId: string | null = null): void {
+    const entries = (this.document.records[kind] ??= {})
+    entries[key] = { projectId, value: structuredClone(value) }
+    this.scheduleSave()
+  }
+
+  delete(kind: string, key: string): void {
+    const entries = this.document.records[kind]
+    if (entries && key in entries) {
+      delete entries[key]
+      this.scheduleSave()
+    }
+  }
+
+  list(kind: string): ForkRecord[] {
+    return Object.entries(this.document.records[kind] ?? {})
+      .map(([key, entry]) => ({ key, projectId: entry.projectId, value: entry.value }))
+      .sort((left, right) => (left.key < right.key ? -1 : left.key > right.key ? 1 : 0))
+  }
+
+  listForProject(projectId: string): (ForkRecord & { kind: string })[] {
+    return Object.entries(this.document.records).flatMap(([kind, entries]) =>
+      Object.entries(entries)
+        .filter(([, entry]) => entry.projectId === projectId)
+        .map(([key, entry]) => ({ kind, key, projectId, value: entry.value }))
+    )
+  }
+
+  /** The project this store last saw registered from `repoId`. */
+  projectIdOfRepo(repoId: string): string | null {
+    return (
+      this.document.projects.find((project) => project.sourceRepoIds.includes(repoId))?.id ?? null
+    )
+  }
+
+  /**
+   * Follows Orca's project id changes (repo -> git -> GitHub identity promotion) with the same
+   * matching Orca uses, against the projects this store last saw. Returns old id -> new id.
+   */
+  followProjects(currentProjects: readonly Project[]): ReadonlyMap<string, string> {
+    const { remappedProjectIds } = carryProjectStateThroughIdentityChange(
+      currentProjects,
+      this.document.projects
+    )
+    for (const [from, to] of remappedProjectIds) {
+      this.rekeyProject(from, to)
+    }
+    this.document.projects = currentProjects.map((project) => structuredClone(project))
+    this.scheduleSave()
+    return remappedProjectIds
+  }
+
+  private rekeyProject(from: string, to: string): void {
+    for (const entries of Object.values(this.document.records)) {
+      for (const [key, entry] of Object.entries(entries)) {
+        if (entry.projectId !== from) {
+          continue
+        }
+        delete entries[key]
+        entries[key === from ? to : key] = { ...entry, projectId: to }
+      }
+    }
+  }
+
+  /** Resolves once every change made so far is on disk; rejects if the latest save failed. */
+  flush(): Promise<void> {
+    return this.saving
+  }
+
+  private scheduleSave(): void {
+    const file = this.file
+    if (!file) {
+      return
+    }
+    // Each save writes the whole current document, so a failed one is repaired by the next.
+    this.saving = this.saving
+      .catch(() => undefined)
+      .then(() => writePluginFileAtomically(file, `${JSON.stringify(this.document, null, 2)}\n`))
+  }
+}
+
+export function loadForkStore(
+  profileId: string,
+  userDataPath = getProfileUserDataPath()
+): Promise<ForkStore> {
+  return ForkStore.load(forkStoreFile(profileId, userDataPath))
+}
+
+let activeForkStore: ForkStore | null = null
+let activeForkStoreError: unknown = null
+let followedProjectsSignature: string | null = null
+
+/**
+ * Startup: switching profile relaunches Orca, so one store per process. An unreadable file must not
+ * stop Orca starting; fork features then fail with its error instead.
+ */
+export async function loadActiveForkStore(profileId: string): Promise<void> {
+  try {
+    activeForkStore = await loadForkStore(profileId)
+  } catch (error) {
+    activeForkStoreError = error
+    console.error(
+      '[fork-store] Could not read the fork store; fork features are unavailable.',
+      error
+    )
+  }
+}
+
+export function getActiveForkStore(): ForkStore {
+  if (!activeForkStore) {
+    throw activeForkStoreError ?? new Error('fork_store_not_loaded')
+  }
+  return activeForkStore
+}
+
+/** The active store, after following any project id change since the last call. */
+export function getActiveForkStoreFor(projects: readonly Project[]): ForkStore {
+  const store = getActiveForkStore()
+  const signature = projects
+    .map((project) => `${project.id}:${project.sourceRepoIds.join(',')}`)
+    .join('|')
+  if (signature !== followedProjectsSignature) {
+    store.followProjects(projects)
+    followedProjectsSignature = signature
+  }
+  return store
+}

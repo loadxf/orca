@@ -43,6 +43,7 @@ import { cancelOrcaCloudSignIn } from '../../orca-profiles/cloud-auth/profile-cl
 import { profileIdFromArgs } from './orca-profile-id-arg'
 import { transferProjectArgsFromUnknown } from './orca-profile-project-transfer-args'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import { carryForkProjectAfterTransfer } from '../../fork-store/fork-store-project-carry'
 
 export type RegisterOrcaProfileHandlersOptions = {
   onBeforeRelaunch?: () => void | Promise<void>
@@ -186,6 +187,11 @@ export function registerOrcaProfileActionHandlers(
             scheduleProfileRelaunch('profile-transfer', event.sender)
           }
         )
+        await carryForkProjectAfterTransfer({
+          userDataPath: getProfileUserDataPath(),
+          activeProfileId: current.activeProfileId,
+          result
+        })
         if (result.status === 'transferred') {
           await runBeforeProfileRelaunch(options.onBeforeRelaunch)
           try {
@@ -198,16 +204,24 @@ export function registerOrcaProfileActionHandlers(
         }
         return result
       }
+      let result: TransferOrcaProfileProjectResult
       if (args.sourceProfileId !== current.activeProfileId) {
         await store.flushPendingOrThrowAsync({ drainToStableGeneration: false })
-        return transferOrcaProfileProject(args, getProfileUserDataPath())
+        result = transferOrcaProfileProject(args, getProfileUserDataPath())
+      } else {
+        const maintenance = await flushActiveProfileBeforeFileMutation(store)
+        try {
+          result = transferOrcaProfileProject(args, getProfileUserDataPath())
+        } finally {
+          await maintenance.resume()
+        }
       }
-      const maintenance = await flushActiveProfileBeforeFileMutation(store)
-      try {
-        return transferOrcaProfileProject(args, getProfileUserDataPath())
-      } finally {
-        await maintenance.resume()
-      }
+      await carryForkProjectAfterTransfer({
+        userDataPath: getProfileUserDataPath(),
+        activeProfileId: current.activeProfileId,
+        result
+      })
+      return result
     }
   )
 
