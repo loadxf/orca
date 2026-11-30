@@ -10,7 +10,8 @@ import {
   forkMayReadBot,
   MEMORY_SHARING_KIND,
   readBotMemorySharing,
-  setBotMemorySharing
+  setBotMemorySharing,
+  startBotWithNoSharing
 } from './fork-memory-sharing'
 import { setProjectBots, type ForkBotsHost } from './fork-project-bots'
 
@@ -144,6 +145,16 @@ describe('memory sharing', () => {
     expect(readBotMemorySharing(store, 'bot-b').mode).toBe('none')
     for (const reader of ['bot-a', 'bot-c']) {
       expect(forkMayReadBot(store, host, bot(reader), 'bot-b')).toBe(false)
+    }
+  })
+
+  it('a bot created by a bot starts with no sharing', () => {
+    const store = ForkStore.inMemory()
+    startBotWithNoSharing(store, 'bot-c')
+    expect(readBotMemorySharing(store, 'bot-c').mode).toBe('none')
+    for (const reader of ['bot-a', 'bot-b']) {
+      expect(forkMayReadBot(store, host, bot(reader), 'bot-c')).toBe(false)
+      expect(forkMayReadBot(store, host, bot('bot-c'), reader)).toBe(false)
     }
   })
 })

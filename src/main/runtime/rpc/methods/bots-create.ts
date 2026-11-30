@@ -9,6 +9,8 @@ import { createBotFromShare } from '../../../bots/sharing/bot-share-create'
 import { botTemplateCreation, createBotFromTemplate } from '../../../bots/bot-template-create'
 import { botShareCreateDeps } from './bots-share-create-deps'
 import { defineMethod, InvalidArgumentError } from '../core'
+import { startBotWithNoSharing } from '../../../fork-bots/fork-memory-sharing'
+import { forkSettingsOf } from './fork-bots-settings-methods'
 
 export const BOT_CREATE_METHOD = defineMethod({
   name: 'bots.create',
@@ -50,6 +52,7 @@ export const BOT_CREATE_METHOD = defineMethod({
         return { bot: made.bot }
       }
       bot = made.bot!
+      startBotWithNoSharing(forkSettingsOf(runtime).store, bot.id)
     } else if (fromTemplate) {
       bot = await createBotFromTemplate(botShareCreateDeps(runtime), { ...params, fromTemplate })
     } else {

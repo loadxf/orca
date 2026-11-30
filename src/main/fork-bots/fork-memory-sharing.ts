@@ -192,3 +192,10 @@ export function setBotMemorySharing(
   }
   notifyForkBotsChanged()
 }
+
+/** Plan 5.2: a bot a bot proposed starts on "no bots", so a bot cannot reach memory it may not read
+ *  by having a new bot made with the default. Only the owner opens it later. */
+export function startBotWithNoSharing(store: ForkStore, botId: string): void {
+  store.write(MEMORY_SHARING_KIND, botId, { mode: 'none', bots: [], projects: [] })
+  notifyForkBotsChanged()
+}
