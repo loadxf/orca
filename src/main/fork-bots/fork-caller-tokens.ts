@@ -40,12 +40,42 @@ class ForkCallerTokens {
     return token ? { [FORK_CALLER_TOKEN_ENV]: token } : {}
   }
 
+  private readonly botOfDispatch = new Map<string, string>()
+
+  /** The grant minted for a session, if any. */
+  grantOfSession(sessionId: string | null | undefined): ForkCallerGrant | null {
+    const token = sessionId ? this.tokenOfSession.get(sessionId) : undefined
+    return this.resolve(token)
+  }
+
+  /** A worker start: when the Dispatch's creator chat is a bot's, its worker will carry that bot. */
+  noteDispatch(dispatchId: string, creatorSessionId: string | null | undefined): void {
+    const creator = this.grantOfSession(creatorSessionId)
+    if (creator) {
+      this.botOfDispatch.set(dispatchId, creator.botId)
+    }
+  }
+
+  /** The worker's chat session, before it launches: it gets its creator's bot, marked as an agent. */
+  mintForDispatchWorker(dispatchId: string, sessionId: string): void {
+    const botId = this.botOfDispatch.get(dispatchId)
+    if (botId) {
+      this.botOfDispatch.delete(dispatchId)
+      this.mint({ botId, sessionId, agent: true })
+    }
+  }
+
   /** Every token minted for the bot stops working (the bot was deleted). */
   revokeBot(botId: string): void {
     for (const [hash, grant] of this.grants) {
       if (grant.botId === botId) {
         this.grants.delete(hash)
         this.tokenOfSession.delete(grant.sessionId)
+      }
+    }
+    for (const [dispatchId, owner] of this.botOfDispatch) {
+      if (owner === botId) {
+        this.botOfDispatch.delete(dispatchId)
       }
     }
   }

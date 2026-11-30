@@ -13,6 +13,7 @@ import { qualifyLiveWorkerFollowUp } from './admission/worker-start-authority'
 import { prepareRetainedWorkerChat } from '../follow-up/worker-follow-up-placement'
 import { assertWorkerFollowUpUnclaimed } from '../../../../../orchestration/db/dispatch-context/worker-follow-up-lineage'
 import type { WorkerEffect } from './placement/worker-placement-topology'
+import { forkCallerTokens } from '../../../../../../fork-bots/fork-caller-tokens'
 
 export function createLocalWorkerStartDispatch(
   {
@@ -149,5 +150,7 @@ export function createLocalWorkerStartDispatch(
     ...(params.forQuestion ? { forMessageId: params.forQuestion } : {}),
     ...(chatLineage ? { chatLineage } : {})
   })
+  // Fork: a bot chat's worker carries the bot's caller token.
+  forkCallerTokens.noteDispatch(started.dispatch.id, started.dispatch.creator_orca_session_id)
   return { run, started, retained, effects }
 }

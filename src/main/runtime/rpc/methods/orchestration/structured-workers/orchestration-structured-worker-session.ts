@@ -45,6 +45,7 @@ import {
   type StructuredWorkerIdentity
 } from '../../../../orchestration/terminal-authority/structured-sessions/structured-worker-identity'
 import { createStructuredAgentSessionForWorktree } from '../../structured-sessions/creation/structured-agent-session-create'
+import { forkCallerTokens } from '../../../../../fork-bots/fork-caller-tokens'
 
 // The worker's handle, keyed by its root session: a reused worker outlives the Dispatch that created it.
 // Its mail waits on journal edges only while mail is parked, through that mail's own watch.
@@ -141,6 +142,7 @@ export async function createStructuredWorkerSession(args: {
   options?: Readonly<Record<string, string>>
 }> {
   const sessionId = randomUUID()
+  forkCallerTokens.mintForDispatchWorker(args.dispatchId, sessionId)
   // Register before attach builds child env or missing ORCA_TERMINAL_HANDLE can misroute orchestration to the coordinator.
   // Assert the provisional local scope against the created record; discard non-local sessions.
   const identity = structuredWorkerIdentities.register({
