@@ -47,6 +47,7 @@ import {
   DesktopBrowserBridgeResultParams
 } from '../browser/client-hosting/desktop-browser-bridge-protocol'
 import {
+  ForkSetBotProject,
   ForkSetDefaultComputer,
   ForkSetProjectBots,
   ForkSetProjectComputer,
@@ -1361,6 +1362,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.createOffer': BotCreateOfferRequest,
   'bots.delete': BotDelete,
   'bots.fork.chatPanes': BotChatsOwn,
+  'bots.fork.setBotProject': ForkSetBotProject,
   'bots.fork.setDefaultComputer': ForkSetDefaultComputer,
   'bots.fork.setProjectBots': ForkSetProjectBots,
   'bots.fork.setProjectComputer': ForkSetProjectComputer,

@@ -1,11 +1,16 @@
 import {
+  ForkSetBotProject,
   ForkSetDefaultComputer,
   ForkSetProjectBots,
   ForkSetProjectComputer,
   ForkSetProjectInstructions
 } from '../../../../shared/fork-bots/fork-bots-settings-params'
 import type { ForkBotsSettings } from '../../../../shared/fork-bots/fork-bots-settings-types'
-import { setProjectBots, type ForkBotsHost } from '../../../fork-bots/fork-project-bots'
+import {
+  setBotProject,
+  setProjectBots,
+  type ForkBotsHost
+} from '../../../fork-bots/fork-project-bots'
 import { setProjectInstructions } from '../../../fork-bots/fork-project-instructions'
 import { forkCallerOf } from '../../../fork-bots/fork-caller'
 import { setDefaultComputer, setProjectComputer } from '../../../fork-bots/fork-computers'
@@ -77,6 +82,16 @@ export const FORK_BOTS_SETTINGS_METHODS = [
     handler: (params, context) => {
       const { store, catalog } = forkSettingsOf(context.runtime)
       setProjectInstructions(store, catalog, forkCallerOf(context), params)
+      return { ok: true }
+    }
+  }),
+  defineMethod({
+    name: 'bots.fork.setBotProject',
+    permission: 'settings-write',
+    params: ForkSetBotProject,
+    handler: (params, context) => {
+      const { store, catalog } = forkSettingsOf(context.runtime)
+      setBotProject(store, catalog, forkCallerOf(context), params)
       return { ok: true }
     }
   })

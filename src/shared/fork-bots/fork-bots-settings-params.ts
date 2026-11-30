@@ -27,3 +27,7 @@ export const ForkSetProjectInstructions = lazyZodSchema(() =>
     text: z.string().max(MAX_PROJECT_INSTRUCTIONS_LENGTH * 2)
   })
 )
+
+export const ForkSetBotProject = lazyZodSchema(() =>
+  z.object({ botId: z.string().min(1).max(256), projectId: ProjectId, assigned: z.boolean() })
+)

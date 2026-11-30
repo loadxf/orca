@@ -4,7 +4,12 @@ import type { Project, ProjectHostSetup } from '../../shared/project/project-typ
 import { ForkStore } from '../fork-store/fork-store'
 import type { ForkCaller } from './fork-caller'
 import { FORK_OWNER_ONLY } from './fork-owner-only'
-import { readAssignedBots, setProjectBots, type ForkBotsHost } from './fork-project-bots'
+import {
+  readAssignedBots,
+  setBotProject,
+  setProjectBots,
+  type ForkBotsHost
+} from './fork-project-bots'
 import { readProjectInstructions, setProjectInstructions } from './fork-project-instructions'
 
 const PROJECT_ID = 'github:acme/app'
@@ -55,6 +60,21 @@ describe('project settings are the owner’s only', () => {
       ).toThrow(FORK_OWNER_ONLY)
       expect(() =>
         setProjectBots(store, host, caller, { projectId: PROJECT_ID, botIds: [] })
+      ).toThrow(FORK_OWNER_ONLY)
+      // From the bot's side: a bot adding itself, or dropping itself, is the same change.
+      expect(() =>
+        setBotProject(store, host, caller, {
+          botId: 'bot-b',
+          projectId: PROJECT_ID,
+          assigned: true
+        })
+      ).toThrow(FORK_OWNER_ONLY)
+      expect(() =>
+        setBotProject(store, host, caller, {
+          botId: 'bot-a',
+          projectId: PROJECT_ID,
+          assigned: false
+        })
       ).toThrow(FORK_OWNER_ONLY)
     }
     expect(readAssignedBots(store, host, PROJECT_ID)).toEqual(['bot-a'])

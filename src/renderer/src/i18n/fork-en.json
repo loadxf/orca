@@ -35,6 +35,12 @@
         "instructionsPlaceholder": "For example: open a draft pull request for every change.",
         "instructionsRevert": "Revert",
         "instructionsSave": "Save"
+      },
+      "botProjects": {
+        "title": "Projects",
+        "foot": "The same as each project’s assigned bots. Only you can change these; a bot cannot.",
+        "notHere": "On {{computer}}: not available for bots yet",
+        "full": "Has {{max}} bots, the most a project holds"
       }
     }
   }

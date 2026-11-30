@@ -67,3 +67,29 @@ export function setProjectBots(
   store.write(PROJECT_BOTS_KIND, args.projectId, { botIds }, args.projectId)
   notifyForkBotsChanged()
 }
+
+/** The projects the bot is assigned to, among those whose bots work here. */
+export function readBotProjectIds(store: ForkStore, host: ForkBotsHost, botId: string): string[] {
+  return host
+    .getProjects()
+    .filter((project) => readAssignedBots(store, host, project.id).includes(botId))
+    .map((project) => project.id)
+}
+
+/** Assigns or unassigns one bot on one project: the same list the project's settings edit. */
+export function setBotProject(
+  store: ForkStore,
+  host: ForkBotsHost,
+  caller: ForkCaller,
+  args: { botId: string; projectId: string; assigned: boolean }
+): void {
+  assertForkOwner(caller, "a bot's projects")
+  const live = new Set(host.getBots().map((bot) => bot.id))
+  const others = readProjectBotIds(store, args.projectId).filter(
+    (id) => id !== args.botId && live.has(id)
+  )
+  setProjectBots(store, host, caller, {
+    projectId: args.projectId,
+    botIds: args.assigned ? [...others, args.botId] : others
+  })
+}
