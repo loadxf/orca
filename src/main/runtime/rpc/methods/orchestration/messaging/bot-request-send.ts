@@ -169,7 +169,7 @@ async function admitBotRequestMail(
     return { bot, purpose: params.type }
   }
   const { bot: target, purpose } = check()
-  const chain = botRequestChain(db, acting.sessionId, acting.turn, { runtime, target, purpose })
+  const chain = botRequestChain(db, acting, { runtime, target, purpose })
   const groupScope = isBotGroupMemberSession(acting.sessionId)
     ? await runtimeBotGroups(runtime).peerScope(acting.sessionId, target.id, acting.turn.rootItemId)
     : null

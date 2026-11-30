@@ -11,6 +11,13 @@ import { createChatOrcaSessionIdResolver } from '../runtime/orchestration/addres
 import { forkSettingsOf } from '../runtime/rpc/methods/fork-bots-settings-methods'
 import { readBotChatProject, setBotChatProject } from './bot-chat-projects'
 import { readAssignedBots } from './fork-project-bots'
+import type { OrchestrationDb } from '../runtime/orchestration/db/orchestration-db'
+import {
+  assertHandoverWithinLimits,
+  continuedHandoverPlace,
+  type HandoverPlace,
+  type HandoverSender
+} from './fork-handover-limits'
 
 export const HANDOVER_BOT_NOT_ON_PROJECT = 'handover_bot_not_on_project'
 
@@ -70,6 +77,20 @@ export function forkHandoverProject(
     HANDOVER_BOT_NOT_ON_PROJECT,
     `${target.name} is not on ${projectName}, the project this chat is filed under, so nothing was sent. Hand it to one of ${projectName}'s bots (${others.length > 0 ? others.join(', ') : 'none yet'}), or ask your owner to add ${target.name} to ${projectName}.`
   )
+}
+
+/** The fork's rules on one bot request (plan 8.2, 8.3): the project it belongs to, and the chain it
+ *  continues, refused past the chain's depth or budget. */
+export function forkHandover(
+  db: OrchestrationDb,
+  sender: HandoverSender,
+  read: HandoverPlace,
+  send: ForkHandoverSend
+): HandoverPlace & { projectId: string | null } {
+  const projectId = forkHandoverProject(sender.sessionId, send)
+  const place = continuedHandoverPlace(db, sender, read)
+  assertHandoverWithinLimits(db, place, send.purpose)
+  return { ...place, projectId }
 }
 
 /** Files the new chat a request opened under the sending chat's project. */
