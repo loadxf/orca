@@ -1,6 +1,7 @@
 // Settings › Bots: the computer bots' projects use unless a project names its own (plan 6.1).
 import { useTranslate } from '@/i18n/use-translate'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
+import { HostCombobox } from '../host-picker/HostCombobox'
 import { SettingsRow } from '../settings/form-controls/SettingsFormControls'
 import { useForkBotsSettings, writeForkBotsSetting } from './use-fork-bots-settings'
 import { useForkComputers } from './use-fork-computers'
@@ -25,36 +26,25 @@ export function ForkDefaultComputerSetting(): React.JSX.Element {
             )
       }
       control={
-        <Select
-          value={settings?.defaultComputer}
+        <HostCombobox
+          value={settings?.defaultComputer ?? LOCAL_EXECUTION_HOST_ID}
           disabled={!settings || computers.list.length < 2}
-          onValueChange={(computer) =>
+          onChange={(computer) =>
             void writeForkBotsSetting('bots.fork.setDefaultComputer', { computer })
           }
-        >
-          <SelectTrigger size="sm" className="min-w-44" aria-label={label}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {computers.list.map((computer) => (
-              <SelectItem
-                key={computer.hostId}
-                value={computer.hostId}
-                disabled={!computer.runsBots}
-              >
-                {computer.runsBots
-                  ? computer.label
-                  : t(
-                      'fork.bots.computer.notForBotsYet',
-                      '{{computer}} (not available for bots yet)',
-                      {
-                        computer: computer.label
-                      }
-                    )}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          options={computers.list.map((computer) => ({
+            id: computer.hostId,
+            label: computer.runsBots
+              ? computer.label
+              : t('fork.bots.computer.notForBotsYet', '{{computer}} (not available for bots yet)', {
+                  computer: computer.label
+                }),
+            disabled: !computer.runsBots
+          }))}
+          ariaLabel={label}
+          size="sm"
+          className="min-w-44"
+        />
       }
     />
   )
