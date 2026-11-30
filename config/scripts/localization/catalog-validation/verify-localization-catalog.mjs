@@ -8,6 +8,12 @@ import ts from 'typescript-api'
 
 import { LOCALIZATION_SURFACES, readLocalizationSurface } from './localization-surfaces.mjs'
 import {
+  FORK_ENGLISH_CATALOG_PATH,
+  isForkKey,
+  mergeForkEnglishCatalog,
+  readForkEnglishCatalog
+} from './fork-english-catalog.mjs'
+import {
   collectGenericTermRegressions,
   collectGlossaryViolations,
   reportGlossaryProblems
@@ -535,7 +541,12 @@ export async function main(
   if (reportDottedCatalogKeys('en.json', catalog) !== 0) {
     return 1
   }
-  let catalogKeys = new Set(flattenCatalogKeys(catalog))
+  const forkCatalog = surface.forkEnglishCatalog ? await readForkEnglishCatalog(root) : undefined
+  const englishKeys = () =>
+    new Set(
+      flattenCatalogKeys(forkCatalog ? mergeForkEnglishCatalog(catalog, forkCatalog) : catalog)
+    )
+  let catalogKeys = englishKeys()
   const references =
     sharedReferences ?? (await collectLocalizationReferences(root, surface.sourceRoots))
 
@@ -548,9 +559,21 @@ export async function main(
   if (missing.length > 0) {
     const missingFallbacks = referencesMissingFallbacks(missing)
     if (options.fix && missingFallbacks.length === 0) {
-      const added = applyMissingEnglishEntries(catalog, missing)
+      const forkMissing = forkCatalog ? missing.filter((reference) => isForkKey(reference.key)) : []
+      const added =
+        applyMissingEnglishEntries(
+          catalog,
+          missing.filter((reference) => !forkMissing.includes(reference))
+        ) + (forkCatalog ? applyMissingEnglishEntries(forkCatalog, forkMissing) : 0)
       await fs.writeFile(catalogPath, `${JSON.stringify(catalog, null, 2)}\n`, 'utf8')
-      catalogKeys = new Set(flattenCatalogKeys(catalog))
+      if (forkCatalog) {
+        await fs.writeFile(
+          path.join(root, FORK_ENGLISH_CATALOG_PATH),
+          `${JSON.stringify(forkCatalog, null, 2)}\n`,
+          'utf8'
+        )
+      }
+      catalogKeys = englishKeys()
       console.log(`Added ${added} missing localization key(s) to en.json.`)
     } else {
       if (options.fix && missingFallbacks.length > 0) {

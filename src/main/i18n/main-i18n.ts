@@ -2,6 +2,7 @@ import { getSystemLanguageDetection } from './system-language'
 import type { i18n as I18nInstance } from 'i18next'
 
 import { createOrcaI18n } from '../../shared/i18n/orca-i18n-instance'
+import forkEnglish from '../../renderer/src/i18n/fork-en.json'
 import {
   DEFAULT_UI_LOCALE,
   resolveUiLocale,
@@ -34,7 +35,8 @@ const LAZY_LOCALE_LOADER_MAP = new Map<string, () => Promise<{ default: Record<s
 // Initializes synchronously, so startup dialogs can translate before settings load.
 const orcaI18n = createOrcaI18n({
   loadCatalog: (language) => LAZY_LOCALE_LOADER_MAP.get(language)?.().then((mod) => mod.default),
-  englishResources: {}
+  // Fork copy is small and has no upstream catalog; plural forms need it as a resource.
+  englishResources: forkEnglish
 })
 
 export const mainI18n: I18nInstance = orcaI18n.i18n

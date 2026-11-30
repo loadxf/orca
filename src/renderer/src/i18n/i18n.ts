@@ -2,6 +2,7 @@ import type { TOptions } from 'i18next'
 import { initReactI18next } from 'react-i18next'
 
 import enRuntimeRequired from './en-runtime-required.json'
+import forkEnglish from './fork-en.json'
 import deCatalogUrl from './locales/de.json?url'
 import esCatalogUrl from './locales/es.json?url'
 import frCatalogUrl from './locales/fr.json?url'
@@ -71,7 +72,8 @@ function loadLocaleCatalog(language: string): Promise<Record<string, unknown>> |
 const orcaI18n = createOrcaI18n({
   loadCatalog: loadLocaleCatalog,
   // Inline defaults cover most English; sync:localization-runtime-catalog retains plural/dynamic/edited entries. en.json remains the translator source for lazy catalogs.
-  englishResources: enRuntimeRequired,
+  // fork-en.json holds only the fork-owned `fork` namespace, so a shallow merge cannot shadow upstream copy.
+  englishResources: { ...enRuntimeRequired, ...forkEnglish },
   modules: [initReactI18next],
   initOptions: { react: { useSuspense: false } }
 })

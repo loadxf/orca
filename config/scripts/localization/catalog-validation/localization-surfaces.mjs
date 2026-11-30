@@ -41,6 +41,8 @@ export const LOCALIZATION_SURFACES = {
     runtimeRequiredPath: path.join('src', 'renderer', 'src', 'i18n', 'en-runtime-required.json'),
     // Desktop runtimes load built-in catalogs as-is; plural forms CLDR adds beyond `_other` are committed.
     fillsPluralForms: true,
+    // Fork-owned English copy (fork-english-catalog.mjs) counts as part of en.json here.
+    forkEnglishCatalog: true,
     syncCatalogCommand: 'pnpm run sync:localization-catalog',
     syncRuntimeCatalogCommand: 'pnpm run sync:localization-runtime-catalog'
   },
