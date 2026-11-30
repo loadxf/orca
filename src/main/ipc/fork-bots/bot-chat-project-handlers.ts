@@ -5,10 +5,10 @@ import type { BotChatProjectFiling } from '../../../shared/fork-bots/bot-chat-pr
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
 import {
   listBotChatProjects,
-  onBotChatProjectsChanged,
   setBotChatProject,
   type ProjectCatalog
 } from '../../fork-bots/bot-chat-projects'
+import { onForkBotsChanged } from '../../fork-bots/fork-bots-changed'
 
 const SetArgs = lazyZodSchema(() =>
   z.object({
@@ -31,7 +31,7 @@ export function registerForkBotsHandlers(
     setBotChatProject(catalog, SetArgs.parse(rawArgs))
   })
   stopBroadcast?.()
-  stopBroadcast = onBotChatProjectsChanged(() => {
+  stopBroadcast = onForkBotsChanged(() => {
     for (const window of BrowserWindow.getAllWindows()) {
       if (!window.isDestroyed()) {
         window.webContents.send('forkBots:changed')

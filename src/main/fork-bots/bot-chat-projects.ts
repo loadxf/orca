@@ -2,6 +2,7 @@ import type { Project, ProjectHostSetup } from '../../shared/project/project-typ
 import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
 import type { BotChatProjectFiling } from '../../shared/fork-bots/bot-chat-project-types'
 import { getActiveForkStoreFor } from '../fork-store/fork-store'
+import { notifyForkBotsChanged } from './fork-bots-changed'
 
 const KIND = 'bot-chat-project'
 
@@ -21,13 +22,6 @@ function isStoredFiling(value: unknown): value is StoredFiling {
     'filedAt' in value &&
     typeof value.filedAt === 'number'
   )
-}
-
-const listeners = new Set<() => void>()
-
-export function onBotChatProjectsChanged(listener: () => void): () => void {
-  listeners.add(listener)
-  return () => listeners.delete(listener)
 }
 
 /** First version: bots run on this computer, so a chat can be filed only under a project set up here. */
@@ -63,7 +57,5 @@ export function setBotChatProject(
     const filing: StoredFiling = { botId: args.botId, filedAt: now }
     store.write(KIND, args.chatId, filing, args.projectId)
   }
-  for (const listener of listeners) {
-    listener()
-  }
+  notifyForkBotsChanged()
 }
