@@ -1,3 +1,9 @@
 {
-  "fork": {}
+  "fork": {
+    "bots": {
+      "chats": {
+        "agentsRunning": "Agents running"
+      }
+    }
+  }
 }

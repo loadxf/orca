@@ -1,6 +1,6 @@
 import type React from 'react'
 import { useTranslate } from '@/i18n/use-translate'
-import { clearActivityThread, isClearableActivityThread } from './activity-clear-completed'
+import { canClearActivityThread, clearActivityThread } from './activity-clear-completed'
 import { ActivityStatusGroupHeader } from './activity-thread-controls'
 import { ActivityThreadContextMenu } from './activity-thread-context-menu'
 import { ActivityThreadRow } from './activity-thread-row'
@@ -95,7 +95,7 @@ export function ActivityThreadVirtualRow({
             onJump={onJumpToWorkspace}
             onMarkRead={onMarkThreadRead}
             onMarkUnread={onMarkThreadUnread}
-            onClear={isClearableActivityThread(item.thread) ? clearActivityThread : undefined}
+            onClear={canClearActivityThread(item.thread) ? clearActivityThread : undefined}
             canJump={canJump}
             compactMode={compactMode}
             disableMarkUnread={!canMarkThreadUnread(item.thread)}
