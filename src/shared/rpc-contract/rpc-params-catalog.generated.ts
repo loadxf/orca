@@ -48,6 +48,7 @@ import {
 } from '../browser/client-hosting/desktop-browser-bridge-protocol'
 import {
   ForkSetBotAgentRules,
+  ForkSetBotClaudePlugin,
   ForkSetBotProject,
   ForkSetBotReportsTo,
   ForkSetBotSkill,
@@ -1370,8 +1371,10 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.delete': BotDelete,
   'bots.fork.approveProjectJoin': ForkApproveProjectJoin,
   'bots.fork.chatPanes': BotChatsOwn,
+  'bots.fork.claudePlugins': null,
   'bots.fork.fileChat': ForkFileChat,
   'bots.fork.setBotAgentRules': ForkSetBotAgentRules,
+  'bots.fork.setBotClaudePlugin': ForkSetBotClaudePlugin,
   'bots.fork.setBotProject': ForkSetBotProject,
   'bots.fork.setBotReportsTo': ForkSetBotReportsTo,
   'bots.fork.setBotSkill': ForkSetBotSkill,

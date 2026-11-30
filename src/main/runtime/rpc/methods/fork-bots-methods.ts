@@ -4,6 +4,7 @@ import { readBotChatPanes } from '../../../fork-bots/bot-chat-panes'
 import { defineMethod } from '../core'
 import { FORK_BOTS_FILE_METHODS } from './fork-bots-file-methods'
 import { FORK_BOTS_SETTINGS_METHODS } from './fork-bots-settings-methods'
+import { FORK_BOTS_PLUGIN_METHODS } from './fork-bots-plugin-methods'
 
 /** Fork-owned bots methods. */
 export const FORK_BOT_METHODS = [
@@ -18,5 +19,6 @@ export const FORK_BOT_METHODS = [
     })
   }),
   ...FORK_BOTS_SETTINGS_METHODS,
-  ...FORK_BOTS_FILE_METHODS
+  ...FORK_BOTS_FILE_METHODS,
+  ...FORK_BOTS_PLUGIN_METHODS
 ]

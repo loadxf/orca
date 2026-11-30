@@ -11,6 +11,7 @@ import {
   type ClaudeReadOnlyOptions,
   claudeReadOnlyOptions
 } from '../../claude-structured-read-only-options'
+import { withForkClaudePlugins } from '../../../fork-bots/fork-bot-plugins'
 
 /** What a chat adds over the base launch: its instructions, a read-only session's limits, and a
  *  bot's own tools on top of the owner's (a read-only session gets none, nor one whose managed
@@ -19,6 +20,7 @@ export async function claudeBotSessionOptions(
   basis: {
     instructions(linkedSkills?: string | null): Promise<string | null>
     readOnly?: ReadOnlySessionMode | null
+    record: { sessionId: string }
   },
   linked: readonly LinkedSkillProject[],
   tools: SessionMcpTools,
@@ -38,7 +40,7 @@ export async function claudeBotSessionOptions(
         .filter(Boolean)
         .join('\n\n')
     : own
-  return {
+  const options: Awaited<ReturnType<typeof claudeBotSessionOptions>> = {
     ...(instructions
       ? { systemPrompt: { type: 'preset', preset: 'claude_code', append: instructions } }
       : {}),
@@ -48,4 +50,6 @@ export async function claudeBotSessionOptions(
       ? { mcpServers: claudeLaunchServers(tools), mcpServersDelivery: 'argv' as const }
       : {})
   }
+  // Fork: the bot's plugin switches ride the session's own settings (plan 5.5).
+  return withForkClaudePlugins(basis.record.sessionId, options)
 }

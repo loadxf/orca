@@ -20,6 +20,8 @@ export type ForkBotsSettings = {
   botAgentRules: Record<string, string>
   /** Each bot's linked-project skills switched off (plan 5.3), by bot id; none off is absent. */
   botSkillsOff: Record<string, ForkSkillOff[]>
+  /** Each Claude-powered bot's own choice per plugin id (plan 5.5); a plugin absent follows the account. */
+  botClaudePlugins: Record<string, Record<string, boolean>>
 }
 
 /** One skill of a project a bot links for skills, by the project's repo and the skill's name. */
@@ -37,4 +39,13 @@ export type ForkProjectBotsSettings = {
   leaderBotId: string | null
   /** The project's own "reports to" for an assigned bot, over its default; absent: the default. */
   reportsTo: Record<string, ForkReportsToOverride>
+}
+
+/** A Claude Code plugin installed on this computer, with the account-wide choice. */
+export type ForkClaudePlugin = {
+  /** `name@marketplace`, as Claude Code's `enabledPlugins` names it. */
+  id: string
+  name: string
+  marketplace: string
+  enabled: boolean
 }

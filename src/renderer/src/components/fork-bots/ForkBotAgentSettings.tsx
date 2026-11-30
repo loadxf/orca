@@ -7,6 +7,7 @@ import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execu
 import { MAX_BOT_AGENT_RULES_LENGTH } from '../../../../shared/fork-bots/fork-bots-settings-types'
 import { ForkSavedTextEditor } from './ForkSavedTextEditor'
 import { ForkBotSkillSwitches } from './ForkBotSkillSwitches'
+import { ForkBotPlugins } from './ForkBotPlugins'
 import { useForkBotsSettings, writeForkBotsSetting } from './use-fork-bots-settings'
 
 export function ForkBotAgentSettings({ bot }: { bot: Bot }): React.JSX.Element | null {
@@ -44,6 +45,7 @@ export function ForkBotAgentSettings({ bot }: { bot: Bot }): React.JSX.Element |
         />
       </SettingsInsetGroup>
       <ForkBotSkillSwitches bot={bot} settings={settings} />
+      <ForkBotPlugins bot={bot} settings={settings} />
     </>
   )
 }
