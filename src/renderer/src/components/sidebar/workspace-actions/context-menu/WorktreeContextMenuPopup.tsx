@@ -27,7 +27,6 @@ import {
   WorktreeProjectGroupSubMenu
 } from './WorktreeContextMenuSubMenus'
 import { shouldRevealWorktreeDeveloperMenu } from './worktree-context-menu-policy'
-import { WorktreeHandToBotMenuItem } from '@/components/bots/hand-to-bot/WorktreeHandToBotMenuItem'
 
 export function WorktreeContextMenuPopup({
   model,
@@ -172,9 +171,6 @@ export function WorktreeContextMenuPopup({
             onAssignWorkspaceStatus={handleAssignWorkspaceStatus}
             workspaceStatuses={workspaceStatuses}
           />
-          {!isMultiContext && (
-            <WorktreeHandToBotMenuItem worktree={worktree} disabled={isDeleting} />
-          )}
           {!isMultiContext && (
             <>
               <DropdownMenuSeparator />
