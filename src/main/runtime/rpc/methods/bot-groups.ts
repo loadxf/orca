@@ -11,6 +11,7 @@ import {
 } from '../../../../shared/bots/bot-group'
 import { runtimeBotGroups } from '../../../bots/bot-group-runtime'
 import { defineMethod, type RpcContext } from '../core'
+import { forkProjectRoomEdit } from '../../../fork-bots/fork-project-room-guard'
 
 /** Rooms are run by their human owner, on the desktop or a paired device. */
 export function assertBotGroupOwner(context: Pick<RpcContext, 'caller'>): void {
@@ -60,6 +61,7 @@ export const BOT_GROUP_METHODS = [
     handler: async (params, context) => {
       assertBotGroupOwner(context)
       assertRemoteRosterCaller(context, params.remoteBots)
+      forkProjectRoomEdit(context.runtime, { kind: 'update', ...params })
       return { group: await runtimeBotGroups(context.runtime).update(params) }
     }
   }),
@@ -145,6 +147,7 @@ export const BOT_GROUP_METHODS = [
     params: BotGroupDelete,
     handler: async (params, context) => {
       assertBotGroupOwner(context)
+      forkProjectRoomEdit(context.runtime, { kind: 'delete', groupId: params.groupId })
       await runtimeBotGroups(context.runtime).delete(params.groupId)
       return { deleted: true }
     }

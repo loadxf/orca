@@ -1,4 +1,5 @@
-// The bot chats filed under a project, listed right under its header in the sidebar (fork-owned).
+// A project's room and the bot chats filed under it, listed right under its header in the sidebar
+// (fork-owned).
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import type { VirtualItem } from '@tanstack/react-virtual'
 import { useTranslate } from '@/i18n/use-translate'
@@ -14,6 +15,7 @@ import { openBotSession } from '../bots/bot-session-open'
 import { useBotChatTree } from '../bots/use-bot-chat-tree'
 import { getVirtualRowTransform } from '../sidebar/worktree-list/viewport/virtual-rows'
 import type { ForkProjectChatsRow } from '../../../../shared/fork-bots/fork-project-chats-row-type'
+import { ForkProjectRoomLine } from './ForkProjectRoomLine'
 
 type FiledChat = { bot: Bot; chat: BotChatTreeChat }
 
@@ -107,8 +109,9 @@ function ForkProjectChats({ row }: { row: ForkProjectChatsRow }): React.JSX.Elem
       {filedBots.map(({ bot, chatIds }) => (
         <BotFiledChatsReader key={bot.id} bot={bot} chatIds={chatIds} onChats={onChats} />
       ))}
-      {listed.length > 0 ? (
+      {listed.length > 0 || row.roomGroupId ? (
         <div className="flex flex-col gap-0.5 pb-1 pl-5">
+          {row.roomGroupId ? <ForkProjectRoomLine groupId={row.roomGroupId} /> : null}
           {listed.map(({ bot, chat }) => (
             <FiledChatLine key={chat.chatId} bot={bot} chat={chat} />
           ))}

@@ -9,6 +9,11 @@
       "projectChats": {
         "rowLabel": "{{title}}, with {{bot}}"
       },
+      "projectRoom": {
+        "rowLabel": "{{name}}, the project room",
+        "membersNote": "This is {{project}}'s room. Its bots and the bot that answers you follow the project's settings: change them in Project Settings, under Bots.",
+        "close": "Close"
+      },
       "unreadChats_one": "{{count}} unread chat",
       "unreadChats_other": "{{count}} unread chats",
       "defaultComputer": {

@@ -12,9 +12,12 @@ import {
 } from '../../../../shared/execution-host/execution-host'
 import { useBotChatProjectFilings } from './use-bot-chat-projects'
 import { useBotChatProjectDrop } from './bot-chat-project-drop'
+import { useBotGroups } from '@/lib/bot-group-list'
+import { useForkProjectRooms } from './use-fork-project-rooms'
 import type { ForkProjectChatsRow } from '../../../../shared/fork-bots/fork-project-chats-row-type'
 
-/** Puts each expanded local project's filed chats right under its header, before its workspaces. */
+/** Puts each expanded local project's room and filed chats right under its header, before its
+ *  workspaces. */
 export function withForkProjectChatRows(
   rows: readonly HostSectionRow[],
   input: {
@@ -22,9 +25,13 @@ export function withForkProjectChatRows(
     collapsedGroups: ReadonlySet<string>
     setups: readonly ProjectHostSetup[]
     filingsByProject: ReadonlyMap<string, readonly BotChatProjectFiling[]>
+    roomsByProject: ReadonlyMap<string, string>
   }
 ): HostSectionRow[] {
-  if (input.groupBy !== 'repo' || input.filingsByProject.size === 0) {
+  if (
+    input.groupBy !== 'repo' ||
+    (input.filingsByProject.size === 0 && input.roomsByProject.size === 0)
+  ) {
     return [...rows]
   }
   const result: HostSectionRow[] = []
@@ -41,12 +48,14 @@ export function withForkProjectChatRows(
       continue
     }
     const projectId = getProjectHostSetupForRepo(input.setups, repo).projectId
-    const filings = input.filingsByProject.get(projectId)
-    if (filings && filings.length > 0) {
+    const filings = input.filingsByProject.get(projectId) ?? []
+    const roomGroupId = input.roomsByProject.get(projectId) ?? null
+    if (filings.length > 0 || roomGroupId) {
       const chats: ForkProjectChatsRow = {
         type: 'fork-project-chats',
         key: `fork-chats:${row.key}`,
         projectId,
+        roomGroupId,
         filings
       }
       result.push(chats)
@@ -73,8 +82,34 @@ export function useForkProjectChatRows(
     }
     return byProject
   }, [filings])
+  const rooms = useForkProjectRooms()
+  const groups = useBotGroups()
+  // A retired room (no bots left) is not listed: a project with no bots has no room.
+  const roomsByProject = useMemo(
+    () =>
+      new Map(
+        rooms
+          .filter((room) =>
+            groups.some(
+              (group) =>
+                group.id === room.groupId &&
+                isLocalExecutionHost(group.hostId) &&
+                group.members.length > 0
+            )
+          )
+          .map((room) => [room.projectId, room.groupId])
+      ),
+    [rooms, groups]
+  )
   return useMemo(
-    () => withForkProjectChatRows(rows, { groupBy, collapsedGroups, setups, filingsByProject }),
-    [rows, groupBy, collapsedGroups, setups, filingsByProject]
+    () =>
+      withForkProjectChatRows(rows, {
+        groupBy,
+        collapsedGroups,
+        setups,
+        filingsByProject,
+        roomsByProject
+      }),
+    [rows, groupBy, collapsedGroups, setups, filingsByProject, roomsByProject]
   )
 }

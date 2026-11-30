@@ -9,6 +9,9 @@ import {
   type ProjectCatalog
 } from '../../fork-bots/bot-chat-projects'
 import { onForkBotsChanged } from '../../fork-bots/fork-bots-changed'
+import { readProjectRooms } from '../../fork-bots/fork-project-rooms'
+import { getActiveForkStoreFor } from '../../fork-store/fork-store'
+import type { ForkProjectRoom } from '../../../shared/fork-bots/fork-project-room-types'
 
 const SetArgs = lazyZodSchema(() =>
   z.object({
@@ -30,6 +33,9 @@ export function registerForkBotsHandlers(
   ipc.handle('forkBots:setChatProject', async (_event, rawArgs: unknown): Promise<void> => {
     setBotChatProject(catalog, SetArgs.parse(rawArgs))
   })
+  ipc.handle('forkBots:listProjectRooms', async (): Promise<ForkProjectRoom[]> =>
+    readProjectRooms(getActiveForkStoreFor(catalog.getProjects()))
+  )
   stopBroadcast?.()
   stopBroadcast = onForkBotsChanged(() => {
     for (const window of BrowserWindow.getAllWindows()) {

@@ -30,7 +30,7 @@ export type ForkHandoverSend = {
 
 /** A runtime with no Orca store yet, or a profile whose fork store is not loaded, has no filed chats.
  *  A fork store that failed to load is not this: its error refuses the request. */
-function forkSettingsIfReady(
+export function forkSettingsIfReady(
   runtime: OrcaRuntimeService
 ): ReturnType<typeof forkSettingsOf> | null {
   try {

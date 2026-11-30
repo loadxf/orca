@@ -48,6 +48,7 @@ import { noteGroupTurnMailed } from './bot-group-mention-handoffs'
 import { botGroupRoomChat } from './bot-group-automation-run'
 import { nameBotGroupMemberChats } from './bot-group-member-chat-names'
 import type { BotChatLookup } from '../runtime/integrations/automations/runtime-automation-target'
+import { startForkProjectRooms } from '../fork-bots/fork-project-room-sync'
 
 const runtimes = new WeakMap<OrcaRuntimeService, BotGroupRuntime>()
 /** `homeChat`, also finding the group rooms a bot is a member of, where its automations may run. */
@@ -157,6 +158,7 @@ export function startBotGroupsSoon(runtime: OrcaRuntimeService, isCurrent: () =>
           // Chats made before member chats were named after their room.
           .then(() => nameBotGroupMemberChats(groups, undefined, { kept: true }))
           .catch(warn)
+          .then(() => startForkProjectRooms(groups, isCurrent))
       }
     } catch (error) {
       warn(error)

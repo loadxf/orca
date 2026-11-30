@@ -4,6 +4,7 @@ import type { PreloadApi } from '../../api-types'
 export const forkBotsApi = {
   listChatProjects: () => ipcRenderer.invoke('forkBots:listChatProjects'),
   setChatProject: (args) => ipcRenderer.invoke('forkBots:setChatProject', args),
+  listProjectRooms: () => ipcRenderer.invoke('forkBots:listProjectRooms'),
   onChanged: (callback) => {
     const listener = (): void => callback()
     ipcRenderer.on('forkBots:changed', listener)

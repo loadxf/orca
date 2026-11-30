@@ -14,6 +14,7 @@ import {
 } from '../../../../shared/bots/bot-group-mentions'
 import { toast } from 'sonner'
 import { BotAvatar } from './BotAvatar'
+import { useIsForkProjectRoom } from '../fork-bots/use-fork-project-rooms'
 
 export function BotGroupReplyPicker({
   group,
@@ -30,6 +31,8 @@ export function BotGroupReplyPicker({
     (bot) => bot.hostId === group.hostId && group.members.some((member) => member.botId === bot.id)
   )
   const mode = group.replyMode
+  // A project's room (fork): its leader answers, as the project's settings say.
+  const projectRoom = useIsForkProjectRoom(group.id)
   const label = formatBotGroupAudience(
     botGroupDraftAudience(draft, group, bots),
     group,
@@ -56,6 +59,7 @@ export function BotGroupReplyPicker({
         <Button
           variant="ghost"
           size="xs"
+          disabled={projectRoom}
           aria-label={t('bots.groups.repliesValue', 'Replies: {{value0}}', {
             value0: label
           })}
