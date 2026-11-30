@@ -27,6 +27,7 @@ import {
 } from '@/lib/agent-session/chat-deletion/orca-chat-delete'
 import type { Bot } from '../../../../shared/bot-types'
 import { botChatOffersDelete, type BotChatTreeChat } from '../../../../shared/bots/bot-chat-tree'
+import { BotChatProjectMenuItems } from '../fork-bots/BotChatProjectMenuItems'
 
 type MenuKind = 'dropdown' | 'context'
 
@@ -53,6 +54,7 @@ function BotChatMenuItems({
         <ArrowUpRight className="size-3.5" />
         {t('bots.chats.open', 'Open')}
       </Item>
+      <BotChatProjectMenuItems bot={bot} chat={chat} kind={kind} />
       {botChatOffersDelete(chat) ? (
         <>
           <Separator />

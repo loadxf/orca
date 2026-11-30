@@ -1,0 +1,41 @@
+import { BrowserWindow, ipcMain } from 'electron'
+import { z } from 'zod'
+import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
+import type { BotChatProjectFiling } from '../../../shared/fork-bots/bot-chat-project-types'
+import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import {
+  listBotChatProjects,
+  onBotChatProjectsChanged,
+  setBotChatProject,
+  type ProjectCatalog
+} from '../../fork-bots/bot-chat-projects'
+
+const SetArgs = lazyZodSchema(() =>
+  z.object({
+    chatId: z.string().min(1).max(256),
+    botId: z.string().min(1).max(256),
+    projectId: z.string().min(1).max(512).nullable()
+  })
+)
+
+let stopBroadcast: (() => void) | null = null
+
+export function registerForkBotsHandlers(
+  catalog: ProjectCatalog,
+  ipc: IpcHandleRegistrar = ipcMain
+): void {
+  ipc.handle('forkBots:listChatProjects', async (): Promise<BotChatProjectFiling[]> =>
+    listBotChatProjects(catalog)
+  )
+  ipc.handle('forkBots:setChatProject', async (_event, rawArgs: unknown): Promise<void> => {
+    setBotChatProject(catalog, SetArgs.parse(rawArgs))
+  })
+  stopBroadcast?.()
+  stopBroadcast = onBotChatProjectsChanged(() => {
+    for (const window of BrowserWindow.getAllWindows()) {
+      if (!window.isDestroyed()) {
+        window.webContents.send('forkBots:changed')
+      }
+    }
+  })
+}

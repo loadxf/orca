@@ -2,7 +2,9 @@
   "fork": {
     "bots": {
       "chats": {
-        "agentsRunning": "Agents running"
+        "agentsRunning": "Agents running",
+        "moveToProject": "Move to project",
+        "removeFromProject": "Remove from project"
       }
     }
   }

@@ -1,0 +1,5 @@
+// Separate from the handlers so registering the lazy group does not load them at startup.
+export const FORK_BOTS_IPC_CHANNELS = [
+  'forkBots:listChatProjects',
+  'forkBots:setChatProject'
+] as const

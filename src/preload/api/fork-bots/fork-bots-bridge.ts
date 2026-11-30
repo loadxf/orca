@@ -1,0 +1,12 @@
+import { ipcRenderer } from 'electron'
+import type { PreloadApi } from '../../api-types'
+
+export const forkBotsApi = {
+  listChatProjects: () => ipcRenderer.invoke('forkBots:listChatProjects'),
+  setChatProject: (args) => ipcRenderer.invoke('forkBots:setChatProject', args),
+  onChanged: (callback) => {
+    const listener = (): void => callback()
+    ipcRenderer.on('forkBots:changed', listener)
+    return () => ipcRenderer.removeListener('forkBots:changed', listener)
+  }
+} satisfies PreloadApi['forkBots']

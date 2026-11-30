@@ -87,6 +87,7 @@ import type {
   WorkspacePortsApi
 } from './api/workspaces/workspace-port-api'
 import type { LinkPreviewApi } from './api/link-preview/link-preview-api'
+import type { ForkBotsApi } from './api/fork-bots/fork-bots-api'
 import type { WorkspaceSessionApi } from './api/workspaces/workspace-session-api'
 import type {
   FolderWorkspacesApi,
@@ -112,6 +113,7 @@ export type PreloadApi = {
   workspaceSpace: WorkspaceSpaceApi
   workspacePorts: WorkspacePortsApi
   linkPreview: LinkPreviewApi
+  forkBots: ForkBotsApi
   pty: PtyApi
   feedback: FeedbackApi
   crashReports: CrashReportsApi
