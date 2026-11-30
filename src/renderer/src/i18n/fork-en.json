@@ -79,6 +79,10 @@
         "rules": "Agent rules",
         "rulesDescription": "Every agent {{bot}} starts is given these with each message.",
         "rulesPlaceholder": "For example: run the tests before you report back."
+      },
+      "skillSwitches": {
+        "title": "Skills from linked projects",
+        "foot": "Its chats load only the skills switched on. Only you can change these; a bot cannot. {{bot}}’s own skills are in its folder, which it edits itself, so they have no switch."
       }
     }
   }

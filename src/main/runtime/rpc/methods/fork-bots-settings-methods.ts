@@ -1,5 +1,6 @@
 import {
   ForkSetBotAgentRules,
+  ForkSetBotSkill,
   ForkSetBotProject,
   ForkSetBotReportsTo,
   ForkSetDefaultComputer,
@@ -23,6 +24,8 @@ import {
 } from '../../../fork-bots/fork-project-hierarchy'
 import { forkCallerOf } from '../../../fork-bots/fork-caller'
 import { setBotAgentRules } from '../../../fork-bots/fork-bot-agent-rules'
+import { setBotSkill } from '../../../fork-bots/fork-bot-skill-switches'
+import { relinkBotSkills } from '../../../bots/bot-skill-projects'
 import { setDefaultComputer, setProjectComputer } from '../../../fork-bots/fork-computers'
 import { readForkBotsSettings } from '../../../fork-bots/fork-bots-settings'
 import { getActiveForkStoreFor, type ForkStore } from '../../../fork-store/fork-store'
@@ -143,6 +146,21 @@ export const FORK_BOTS_SETTINGS_METHODS = [
     handler: (params, context) => {
       const { store, catalog } = forkSettingsOf(context.runtime)
       setBotAgentRules(store, catalog, forkCallerOf(context), params)
+      return { ok: true }
+    }
+  }),
+  defineMethod({
+    name: 'bots.fork.setBotSkill',
+    permission: 'settings-write',
+    params: ForkSetBotSkill,
+    handler: async (params, context) => {
+      const { store, catalog } = forkSettingsOf(context.runtime)
+      setBotSkill(store, catalog, forkCallerOf(context), params)
+      const bot = context.runtime.bots.list().find((entry) => entry.id === params.botId)
+      if (bot) {
+        // Its open chats load the change before their next turn, as linking a project does.
+        await relinkBotSkills(bot, context.runtime.listRepos())
+      }
       return { ok: true }
     }
   })

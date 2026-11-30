@@ -18,7 +18,12 @@ export type ForkBotsSettings = {
   botReportsTo: Record<string, string>
   /** Each bot's agent rules (plan 5.3), by bot id; a bot with none is absent. */
   botAgentRules: Record<string, string>
+  /** Each bot's linked-project skills switched off (plan 5.3), by bot id; none off is absent. */
+  botSkillsOff: Record<string, ForkSkillOff[]>
 }
+
+/** One skill of a project a bot links for skills, by the project's repo and the skill's name. */
+export type ForkSkillOff = { repoId: string; skill: string }
 
 /** What the owner set on one project's Bots section (plan 6.2). */
 export type ForkProjectBotsSettings = {

@@ -128,12 +128,12 @@ export function botStructuredSessionWiring(deps: {
       listed: async (botId, projects, sessionId) => {
         const repos = deps.store().getRepos()
         if (!liveSkills.has(sessionId)) {
-          const linked = await linkedSkillListing(projects, repos)
+          const linked = await linkedSkillListing(projects, repos, botId)
           return linkedSkillsSection(linked, linked)
         }
         // The running agent rereads the folder, so it is brought up to date before the names go.
         const linked = await linkedSkillProjects(
-          { skillProjects: [...projects] },
+          { id: botId, skillProjects: [...projects] },
           repos,
           botLinkedSkillsFolder(botId)
         )
