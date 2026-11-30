@@ -47,6 +47,7 @@ import {
   DesktopBrowserBridgeResultParams
 } from '../browser/client-hosting/desktop-browser-bridge-protocol'
 import {
+  ForkReadBotMemory,
   ForkSetBotAgentRules,
   ForkSetBotClaudePlugin,
   ForkSetBotCodexPlugins,
@@ -1438,6 +1439,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.memory.edit': BotMemoryEdit,
   'bots.memory.forget': BotMemoryForget,
   'bots.memory.history': BotChat,
+  'bots.memory.read': ForkReadBotMemory,
   'bots.memory.undo': BotMemoryUndo,
   'bots.offer.answer': BotOfferAnswerParams,
   'bots.request.outcome': BotRequestOutcomeParams,

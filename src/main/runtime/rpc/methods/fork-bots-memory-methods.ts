@@ -1,14 +1,35 @@
 import {
+  ForkReadBotMemory,
   ForkSetBotMemoryAgents,
   ForkSetBotMemorySharing
 } from '../../../../shared/fork-bots/fork-bots-settings-params'
 import { forkCallerOf } from '../../../fork-bots/fork-caller'
 import { setBotMemoryAgents, setBotMemorySharing } from '../../../fork-bots/fork-memory-sharing'
-import { defineMethod } from '../core'
+import { join } from 'node:path'
+import { botHomeFolder, localBotHomeFilesystem } from '../../../bots/bot-home'
+import { sharedMemoryNote } from '../../../fork-bots/fork-shared-memory'
+import { defineMethod, InvalidArgumentError } from '../core'
+import { assertForkReadsBot } from './fork-bots-read-access'
 import { forkSettingsOf } from './fork-bots-settings-methods'
 
 /** Memory sharing per bot (plan 9.1, 9.2), changed only by the owner (decision 12). */
 export const FORK_BOTS_MEMORY_METHODS = [
+  // `orca bot memory read --bot <name>`: another bot's memory as it is shared with the caller (9.4).
+  defineMethod({
+    name: 'bots.memory.read',
+    permission: 'workspace',
+    params: ForkReadBotMemory,
+    handler: async (params, context) => {
+      context.runtime.bots.assertEnabled()
+      const bot = context.runtime.bots.list().find((entry) => entry.id === params.botId)
+      if (!bot) {
+        throw new InvalidArgumentError('bot_not_found')
+      }
+      assertForkReadsBot(context, bot.id)
+      const memory = await localBotHomeFilesystem.readText(join(botHomeFolder(bot), 'MEMORY.md'))
+      return { note: sharedMemoryNote(bot.name, memory) }
+    }
+  }),
   defineMethod({
     name: 'bots.fork.setBotMemorySharing',
     permission: 'settings-write',

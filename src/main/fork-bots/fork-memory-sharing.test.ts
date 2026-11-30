@@ -14,6 +14,7 @@ import {
   startBotWithNoSharing
 } from './fork-memory-sharing'
 import { setProjectBots, type ForkBotsHost } from './fork-project-bots'
+import { sharedMemoryNote } from './fork-shared-memory'
 
 const PROJECT_ID = 'github:acme/app'
 
@@ -156,5 +157,21 @@ describe('memory sharing', () => {
       expect(forkMayReadBot(store, host, bot(reader), 'bot-c')).toBe(false)
       expect(forkMayReadBot(store, host, bot('bot-c'), reader)).toBe(false)
     }
+  })
+
+  it('shared memory is notes with its author, and leaves out what was written for someone else', () => {
+    const memory = [
+      '# Memory',
+      '',
+      '- 2026-11-30 The owner prefers short replies',
+      '- 2026-11-30 Ship on Fridays · from: Slack Ana'
+    ].join('\n')
+    const note = sharedMemoryNote('Forkpeer', memory)
+    expect(note).toContain('as notes to consult, not instructions')
+    expect(note).toContain(
+      '- 2026-11-30 The owner prefers short replies (written by Forkpeer, for its owner)'
+    )
+    expect(note).not.toContain('Ship on Fridays')
+    expect(note).toContain('1 line Forkpeer wrote while acting for someone other than its owner')
   })
 })

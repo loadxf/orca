@@ -58,8 +58,8 @@ export const BOT_HANDLER_GROUPS: HandlerGroup[] = [
   },
   {
     name: 'bot-file',
-    keys: ['bot file'],
-    load: async () => (await import('../fork-bots/bot-file.js')).FORK_BOT_FILE_HANDLERS
+    keys: ['bot file', 'bot memory read'],
+    load: async () => (await import('../fork-bots/bot-memory-read.js')).FORK_BOT_HANDLERS
   },
   {
     name: 'bot-connectors',

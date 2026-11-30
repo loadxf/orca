@@ -5,6 +5,8 @@ import { assertForkMayReadBot, forkMayReadBot } from '../../../fork-bots/fork-me
 import { forkBotOfSession } from '../../../fork-bots/fork-session-bot'
 import type { RpcContext } from '../core'
 import { forkSettingsOf } from './fork-bots-settings-methods'
+import type { BotMemoryHistoryView } from '../../../../shared/bots/bot-memory-history'
+import { sharedMemoryHistory } from '../../../fork-bots/fork-shared-memory'
 
 type ReadContext = Pick<RpcContext, 'runtime' | 'caller'>
 
@@ -59,4 +61,17 @@ export function assertForkAppRead(context: ReadContext, what: string): void {
   if (forkCallerOf(context).kind !== 'owner') {
     throw new Error(`${FORK_APP_ONLY_READ}: ${what} is read only in the Orca app.`)
   }
+}
+
+/** A bot's memory history as the caller gets it: whole for the owner and the bot itself, else as it
+ *  is shared (fork-shared-memory.ts). */
+export function forkMemoryHistoryFor(
+  context: ReadContext,
+  botId: string,
+  rows: readonly BotMemoryHistoryView[]
+): readonly BotMemoryHistoryView[] {
+  const caller = forkCallerOf(context)
+  return caller.kind === 'owner' || (caller.kind === 'bot' && caller.botId === botId)
+    ? rows
+    : sharedMemoryHistory(rows)
 }
