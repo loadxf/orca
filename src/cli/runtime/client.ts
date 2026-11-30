@@ -50,6 +50,7 @@ import {
   buildOrchestrationRecoveryCommand,
   resolveOrchestrationCliExecutable
 } from '../orchestration/recovery/orchestration-recovery-command'
+import { withForkCallerToken } from './fork-caller-token-params'
 
 const LONG_POLL_CLIENT_GRACE_MS = 10_000
 // The host records the launched agent in the caller's chat; older hosts ignore the evidence.
@@ -95,9 +96,10 @@ export class RuntimeClient {
 
   async call<TResult>(
     method: string,
-    params?: unknown,
+    requestParams?: unknown,
     options?: RuntimeCallOptions
   ): Promise<RuntimeRpcSuccess<TResult>> {
+    const params = withForkCallerToken(method, requestParams)
     const effectiveTimeoutMs = options?.timeoutMs ?? this.resolveMethodTimeoutMs(method, params)
     const orchestrationMutation = isOrchestrationMutation(method, params)
     const terminalPromptMutation = isTerminalPromptMutation(method, params)

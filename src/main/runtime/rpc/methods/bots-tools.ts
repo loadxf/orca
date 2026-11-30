@@ -55,6 +55,7 @@ import type { OrcaRuntimeService } from '../../orca-runtime'
 import { appendOrcaChatCard } from '../../orca-chat-card'
 import { defineMethod, InvalidArgumentError } from '../core'
 import { refuseFromLook, targetBot } from './bots-tools-target'
+import { forkCallerTokens } from '../../../fork-bots/fork-caller-tokens'
 
 const botToolSignInFolder = (botId: string): string =>
   join(getProfileUserDataPath(), 'bot-tool-sign-in', botId)
@@ -131,6 +132,7 @@ export async function scrubBotToolSecrets(runtime: OrcaRuntimeService, bot: Bot)
 
 /** Signs a bot's tools out before the bot is deleted; a CLI that can't run doesn't stop the delete. */
 export async function forgetDeletedBotTools(runtime: OrcaRuntimeService, bot: Bot): Promise<void> {
+  forkCallerTokens.revokeBot(bot.id)
   forgetBotToolSignIns(bot.id)
   forgetBotToolsEpoch(botHomeFolder(bot))
   await botToolsHome(runtime, bot)
