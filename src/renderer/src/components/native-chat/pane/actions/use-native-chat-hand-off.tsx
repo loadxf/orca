@@ -18,6 +18,7 @@ import type { AgentSessionContinuationContext } from '../../../../../../shared/a
 import type { NativeChatMessage } from '../../../../../../shared/native-chat/native-chat-types'
 import type { NativeChatStructuredViewProps } from '../../native-chat-view-types'
 import type { NativeChatFileLinkContext } from '../../links/actions/native-chat-file-link-context'
+import { HAND_OFF_TO_AGENT_OFFERED } from '../../../fork-bots/fork-hand-off-policy'
 
 export type NativeChatHandOff = {
   /** This chat can seed another agent from its owning workspace. */
@@ -80,6 +81,7 @@ export function useNativeChatHandOff({
   const request = currentAttempt?.phase === 'prepared' ? currentAttempt.request : null
   // The dialog launches in the chat's workspace, so it must be the same host the chat runs on.
   const available = Boolean(
+    HAND_OFF_TO_AGENT_OFFERED &&
     pane.isVisible &&
     epoch &&
     directory &&
