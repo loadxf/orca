@@ -16,7 +16,7 @@ import {
 } from '../../../../shared/bots/bot-sidebar-workspaces'
 import { BotAvatar } from './BotAvatar'
 import { FOLD_TOGGLE_CLASS } from './BotChatRowControls'
-import { botRowLineAge, BotRowLineView } from './BotRowActivityLine'
+import { BotRowLineView } from './BotRowActivityLine'
 import { BotRowMenuFooter, BotRowMenuItems } from './BotRowContextMenu'
 import { BotSidebarRow } from './BotSidebarRow'
 import { revealBotHome } from './BotHoverNeedsYou'
@@ -63,7 +63,6 @@ export function BotRow({
   const { workspaceId, status, hostLabel, offline, description, line, limit, now } = details
   const isUnread = home.isUnread && !offline
   const upNextNew = useBotUpNextUnseen(bot)
-  const age = offline ? null : botRowLineAge(line, now)
   const hostPill = hostLabel ? <BotRowHostIcon label={hostLabel} /> : null
   // The Bots search matches purposes from what each listed row shows; it never reads SOUL.md.
   const purposeKey = botSidebarEntryKey(bot)
@@ -80,7 +79,7 @@ export function BotRow({
   }
   return (
     <BotSidebarRow
-      avatar={<BotAvatar bot={bot} className="size-8 rounded-md text-sm" />}
+      avatar={<BotAvatar bot={bot} className="size-5 rounded text-2xs" />}
       name={bot.name}
       workspaceId={workspaceId}
       hostId={bot.hostId}
@@ -103,10 +102,11 @@ export function BotRow({
           throw new Error(botErrorMessage(error))
         }
       }}
-      age={age}
+      // One line, as Capy's: picture and name. Times sit on the chats; the second line stays only
+      // to say the bot's computer is down or which computer it is on.
+      age={null}
       line={
-        // Time by the name, Up next count under it; both end where the fold strip starts.
-        line || description || fold || upNextNew > 0 || hostPill || offline ? (
+        hostPill || offline ? (
           <BotRowLineView
             line={line}
             fallback={description}
