@@ -29,7 +29,12 @@
         "notSetUp": "This project is not set up on any computer, so it has no bots.",
         "assignedBots": "Assigned bots",
         "assignedBotsDescription": "The bots that work on this project, up to {{max}}. {{assigned}} assigned.",
-        "noBots": "This computer has no bots yet."
+        "noBots": "This computer has no bots yet.",
+        "instructions": "Instructions",
+        "instructionsDescription": "Every assigned bot is told this when it works on this project.",
+        "instructionsPlaceholder": "For example: open a draft pull request for every change.",
+        "instructionsRevert": "Revert",
+        "instructionsSave": "Save"
       }
     }
   }

@@ -49,7 +49,8 @@ import {
 import {
   ForkSetDefaultComputer,
   ForkSetProjectBots,
-  ForkSetProjectComputer
+  ForkSetProjectComputer,
+  ForkSetProjectInstructions
 } from '../fork-bots/fork-bots-settings-params'
 import { MobileWebBundleChunkParamsSchema } from '../mobile-web-bundle/bundle-rpc-contract'
 import { MobileWebBundleLocaleCatalogParamsSchema } from '../mobile-web-bundle/locale-catalog-contract'
@@ -1363,6 +1364,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.fork.setDefaultComputer': ForkSetDefaultComputer,
   'bots.fork.setProjectBots': ForkSetProjectBots,
   'bots.fork.setProjectComputer': ForkSetProjectComputer,
+  'bots.fork.setProjectInstructions': ForkSetProjectInstructions,
   'bots.fork.settings': null,
   'bots.github.setDefaultBot': BotGitHubDefaultBot,
   'bots.github.state': null,

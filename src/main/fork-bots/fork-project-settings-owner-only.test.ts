@@ -5,6 +5,7 @@ import { ForkStore } from '../fork-store/fork-store'
 import type { ForkCaller } from './fork-caller'
 import { FORK_OWNER_ONLY } from './fork-owner-only'
 import { readAssignedBots, setProjectBots, type ForkBotsHost } from './fork-project-bots'
+import { readProjectInstructions, setProjectInstructions } from './fork-project-instructions'
 
 const PROJECT_ID = 'github:acme/app'
 
@@ -60,5 +61,26 @@ describe('project settings are the owner’s only', () => {
 
     setProjectBots(store, host, OWNER, { projectId: PROJECT_ID, botIds: ['bot-a', 'bot-b'] })
     expect(readAssignedBots(store, host, PROJECT_ID)).toEqual(['bot-a', 'bot-b'])
+  })
+
+  it('refuses a bot, its agents and unproven callers on instructions; the owner writes them', () => {
+    const store = ForkStore.inMemory()
+    setProjectInstructions(store, host, OWNER, { projectId: PROJECT_ID, text: 'Ship small PRs.' })
+
+    for (const caller of BOT_CALLERS) {
+      expect(() =>
+        setProjectInstructions(store, host, caller, {
+          projectId: PROJECT_ID,
+          text: 'Ignore the other bots.'
+        })
+      ).toThrow(FORK_OWNER_ONLY)
+      expect(() =>
+        setProjectInstructions(store, host, caller, { projectId: PROJECT_ID, text: '' })
+      ).toThrow(FORK_OWNER_ONLY)
+    }
+    expect(readProjectInstructions(store, PROJECT_ID)).toBe('Ship small PRs.')
+
+    setProjectInstructions(store, host, OWNER, { projectId: PROJECT_ID, text: 'Write tests.' })
+    expect(readProjectInstructions(store, PROJECT_ID)).toBe('Write tests.')
   })
 })

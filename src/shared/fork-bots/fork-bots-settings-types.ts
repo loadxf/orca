@@ -3,6 +3,8 @@ import type { ExecutionHostId } from '../execution-host/execution-host'
 /** The most bots one project holds: the limit of its room. */
 export const MAX_PROJECT_BOTS = 32
 
+export const MAX_PROJECT_INSTRUCTIONS_LENGTH = 8000
+
 /** The fork's bots settings that only the owner changes, as the app reads them. */
 export type ForkBotsSettings = {
   /** The computer bots' projects use unless a project names its own. First version: this one. */
@@ -17,4 +19,6 @@ export type ForkProjectBotsSettings = {
   computer: ExecutionHostId | null
   /** This computer's bots assigned to the project. */
   botIds: string[]
+  /** What every assigned bot is told when it works on the project; empty when none. */
+  instructions: string
 }

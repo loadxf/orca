@@ -18,5 +18,6 @@ export const FORK_GATED_RPC_METHODS: ReadonlySet<string> = new Set([
   'bots.fork.chatPanes',
   'bots.fork.setDefaultComputer',
   'bots.fork.setProjectComputer',
-  'bots.fork.setProjectBots'
+  'bots.fork.setProjectBots',
+  'bots.fork.setProjectInstructions'
 ])

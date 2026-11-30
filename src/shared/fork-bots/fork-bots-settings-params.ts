@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
-import { MAX_PROJECT_BOTS } from './fork-bots-settings-types'
+import { MAX_PROJECT_BOTS, MAX_PROJECT_INSTRUCTIONS_LENGTH } from './fork-bots-settings-types'
 
 export const ForkSetDefaultComputer = lazyZodSchema(() =>
   z.object({ computer: z.string().min(1).max(512) })
@@ -17,5 +17,13 @@ export const ForkSetProjectBots = lazyZodSchema(() =>
     projectId: ProjectId,
     // Checked against the limit in the host, so an over-full list gets the limit's own error.
     botIds: z.array(z.string().min(1).max(256)).max(MAX_PROJECT_BOTS * 2)
+  })
+)
+
+export const ForkSetProjectInstructions = lazyZodSchema(() =>
+  z.object({
+    projectId: ProjectId,
+    // The host checks the limit itself, so an over-long text gets the limit's own error.
+    text: z.string().max(MAX_PROJECT_INSTRUCTIONS_LENGTH * 2)
   })
 )

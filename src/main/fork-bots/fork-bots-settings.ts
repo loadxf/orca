@@ -6,6 +6,7 @@ import type {
 import type { ForkStore } from '../fork-store/fork-store'
 import { readDefaultComputer, readProjectComputerChoice } from './fork-computers'
 import { readProjectBotIds, type ForkBotsHost } from './fork-project-bots'
+import { readProjectInstructions } from './fork-project-instructions'
 
 function readProjectBotsSettings(
   store: ForkStore,
@@ -14,12 +15,13 @@ function readProjectBotsSettings(
 ): ForkProjectBotsSettings {
   return {
     computer: readProjectComputerChoice(store, projectId),
-    botIds: readProjectBotIds(store, projectId).filter((id) => liveBots.has(id))
+    botIds: readProjectBotIds(store, projectId).filter((id) => liveBots.has(id)),
+    instructions: readProjectInstructions(store, projectId)
   }
 }
 
 function isUnset(settings: ForkProjectBotsSettings): boolean {
-  return settings.computer === null && settings.botIds.length === 0
+  return settings.computer === null && settings.botIds.length === 0 && settings.instructions === ''
 }
 
 export function readForkBotsSettings(store: ForkStore, host: ForkBotsHost): ForkBotsSettings {
