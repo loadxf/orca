@@ -13,6 +13,7 @@ import {
 import { showBotSessionTab } from '../../../../../bots/bot-session-tab-show'
 import { botRequestChatTitle, type BotRequestRecord } from '../../../../../bots/bot-request-view'
 import { OrchestrationError } from '../../../../orchestration/orchestration-error'
+import { fileHandoverChat } from '../../../../../fork-bots/fork-handover'
 import type { OrcaRuntimeService } from '../../../../orca-runtime'
 
 /** The chat `--chat new` starts in the bot's home; it acts for whom the request is for. */
@@ -46,6 +47,8 @@ export async function admitInNewChat(
   bot: Bot,
   record: BotRequestRecord,
   subject: string,
+  /** Fork (plan 8.2): the sending chat's project, which the new chat is filed under. */
+  projectId: string | null,
   reservation: {
     admit: (address: string) => { sent: boolean; receipt: unknown }
     release: () => void
@@ -75,6 +78,7 @@ export async function admitInNewChat(
     await close()
     return admitted.receipt
   }
+  fileHandoverChat(runtime, { botId: bot.id, sessionId }, projectId)
   await showConversationTab(runtime, bot, sessionId)
   return admitted.receipt
 }

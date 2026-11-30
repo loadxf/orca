@@ -1,0 +1,74 @@
+// Plan 8.2 (decision 25): a request one bot sends another from a chat filed under a project stays in
+// that project. It reaches only the project's assigned bots, and a new chat it opens is filed under the
+// same project. Requests from a chat filed nowhere, a group room or another computer go as before.
+import type { Bot } from '../../shared/bot-types'
+import { isBotGroupMemberSession } from '../../shared/bots/bot-group'
+import type { BotRequestPurpose } from '../bots/bot-request-policy'
+import { botOfSession } from '../bots/bot-session-tabs'
+import type { OrcaRuntimeService } from '../runtime/orca-runtime'
+import { OrchestrationError } from '../runtime/orchestration/orchestration-error'
+import { createChatOrcaSessionIdResolver } from '../runtime/orchestration/addressing/session-lineage/canonical-orca-session-id'
+import { forkSettingsOf } from '../runtime/rpc/methods/fork-bots-settings-methods'
+import { readBotChatProject, setBotChatProject } from './bot-chat-projects'
+import { readAssignedBots } from './fork-project-bots'
+
+export const HANDOVER_BOT_NOT_ON_PROJECT = 'handover_bot_not_on_project'
+
+/** What a bot request is, for the project's limits. */
+export type ForkHandoverSend = {
+  runtime: OrcaRuntimeService
+  target: Pick<Bot, 'id' | 'name'>
+  purpose: BotRequestPurpose
+}
+
+/** The project a request from this chat belongs to, or null for one filed nowhere. Refuses a handoff
+ *  or question to a bot not assigned to that project; status brings no job and is never refused. */
+export function forkHandoverProject(
+  sessionId: string | null,
+  { runtime, target, purpose }: ForkHandoverSend
+): string | null {
+  if (!sessionId || isBotGroupMemberSession(sessionId)) {
+    return null
+  }
+  const { store, catalog } = forkSettingsOf(runtime)
+  const filing = readBotChatProject(catalog, createChatOrcaSessionIdResolver()(sessionId))
+  if (!filing || purpose === 'status') {
+    return filing?.projectId ?? null
+  }
+  const assigned = readAssignedBots(store, catalog, filing.projectId)
+  // A bot handing work to its own new chat stays itself, on or off the project.
+  if (assigned.includes(target.id) || botOfSession(runtime.bots, sessionId)?.id === target.id) {
+    return filing.projectId
+  }
+  const project = catalog.getProjects().find((entry) => entry.id === filing.projectId)
+  const projectName = project?.displayName ?? filing.projectId
+  const others = runtime.bots
+    .list()
+    .filter((bot) => assigned.includes(bot.id))
+    .map((bot) => bot.name)
+  throw new OrchestrationError(
+    HANDOVER_BOT_NOT_ON_PROJECT,
+    `${target.name} is not on ${projectName}, the project this chat is filed under, so nothing was sent. Hand it to one of ${projectName}'s bots (${others.length > 0 ? others.join(', ') : 'none yet'}), or ask your owner to add ${target.name} to ${projectName}.`
+  )
+}
+
+/** Files the new chat a request opened under the sending chat's project. */
+export function fileHandoverChat(
+  runtime: OrcaRuntimeService,
+  chat: { botId: string; sessionId: string },
+  projectId: string | null
+): void {
+  if (!projectId) {
+    return
+  }
+  try {
+    setBotChatProject(forkSettingsOf(runtime).catalog, {
+      chatId: chat.sessionId,
+      botId: chat.botId,
+      projectId
+    })
+  } catch (error) {
+    // The request is already delivered; the chat stays unfiled, where the owner can still move it.
+    console.warn('[fork-bots] could not file a handover chat under its project', error)
+  }
+}

@@ -150,7 +150,6 @@ async function admitBotRequestMail(
   asked: Pick<BotRequestRecord, 'askedInConversation'>
 ): Promise<unknown> {
   const { runtime, db, params, receiving, acting } = args
-  const chain = botRequestChain(db, acting.sessionId, acting.turn)
   /** Checked now and again just before storing, after every wait, against the bot as it is then. */
   const check = () => {
     const bot = runtime.bots.list().find((entry) => entry.id === receiving.bot.id)
@@ -170,6 +169,7 @@ async function admitBotRequestMail(
     return { bot, purpose: params.type }
   }
   const { bot: target, purpose } = check()
+  const chain = botRequestChain(db, acting.sessionId, acting.turn, { runtime, target, purpose })
   const groupScope = isBotGroupMemberSession(acting.sessionId)
     ? await runtimeBotGroups(runtime).peerScope(acting.sessionId, target.id, acting.turn.rootItemId)
     : null
@@ -307,7 +307,7 @@ async function admitBotRequestMail(
     if (reservation.kind !== 'reserved') {
       return Promise.resolve(blockedReceipt(reservation).receipt)
     }
-    return admitInNewChat(runtime, target, record, params.subject, {
+    return admitInNewChat(runtime, target, record, params.subject, chain.projectId, {
       admit: (address) => admit(address, true),
       release: () => db.releaseBotRequest(messageId)
     })

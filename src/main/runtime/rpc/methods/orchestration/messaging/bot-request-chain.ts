@@ -3,6 +3,7 @@
 import { createHash } from 'node:crypto'
 import type { BotActingTurn } from '../../../../../bots/bot-request-asker'
 import type { OrchestrationDb } from '../../../../orchestration/db/orchestration-db'
+import { forkHandoverProject, type ForkHandoverSend } from '../../../../../fork-bots/fork-handover'
 
 export type BotRequestChain = {
   /** The new request's hop: 1 from a person's turn, one past the deepest request that woke the turn. */
@@ -11,26 +12,32 @@ export type BotRequestChain = {
   rootKey: string | null
   /** The sending turn, which with a send's target and text names that send; null when no turn does. */
   turnKey: string | null
+  /** Fork (plan 8.2): the project the sending chat is filed under; null for none. */
+  projectId: string | null
 }
 
-/** Read from Orca's records of the waking requests, never from the sender's text. */
+/** Read from Orca's records of the waking requests, never from the sender's text. With `handover`,
+ *  the fork's project rules apply to the send (fork-handover.ts). */
 export function botRequestChain(
   db: OrchestrationDb,
   sessionId: string | null,
-  turn: Pick<BotActingTurn, 'rootItemId' | 'requestIds'>
+  turn: Pick<BotActingTurn, 'rootItemId' | 'requestIds'>,
+  handover?: ForkHandoverSend
 ): BotRequestChain {
+  const projectId = handover ? forkHandoverProject(sessionId, handover) : null
   const turnKey = sessionId && turn.rootItemId ? `${sessionId}:${turn.rootItemId}` : null
   const parents = turn.requestIds.flatMap((id) => {
     const row = db.getBotRequest(id)
     return row ? [row] : []
   })
   if (parents.length === 0) {
-    return { depth: 1, rootKey: turnKey, turnKey }
+    return { depth: 1, rootKey: turnKey, turnKey, projectId }
   }
   return {
     depth: Math.max(...parents.map((row) => row.depth)) + 1,
     rootKey: parents[0].root_key,
-    turnKey
+    turnKey,
+    projectId
   }
 }
 
