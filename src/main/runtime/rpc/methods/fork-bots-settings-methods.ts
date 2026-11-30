@@ -1,9 +1,10 @@
 import {
   ForkSetDefaultComputer,
+  ForkSetProjectBots,
   ForkSetProjectComputer
 } from '../../../../shared/fork-bots/fork-bots-settings-params'
 import type { ForkBotsSettings } from '../../../../shared/fork-bots/fork-bots-settings-types'
-import type { ProjectCatalog } from '../../../fork-bots/bot-chat-projects'
+import { setProjectBots, type ForkBotsHost } from '../../../fork-bots/fork-project-bots'
 import { forkCallerOf } from '../../../fork-bots/fork-caller'
 import { setDefaultComputer, setProjectComputer } from '../../../fork-bots/fork-computers'
 import { readForkBotsSettings } from '../../../fork-bots/fork-bots-settings'
@@ -12,12 +13,13 @@ import { defineMethod, type RpcContext } from '../core'
 
 function forkSettingsOf(runtime: RpcContext['runtime']): {
   store: ForkStore
-  catalog: ProjectCatalog
+  catalog: ForkBotsHost
 } {
   const orcaStore = runtime.requireStore()
-  const catalog: ProjectCatalog = {
+  const catalog: ForkBotsHost = {
     getProjects: () => orcaStore.getProjects?.() ?? [],
-    getProjectHostSetups: () => orcaStore.getProjectHostSetups?.() ?? []
+    getProjectHostSetups: () => orcaStore.getProjectHostSetups?.() ?? [],
+    getBots: () => orcaStore.getBots?.() ?? []
   }
   return { store: getActiveForkStoreFor(catalog.getProjects()), catalog }
 }
@@ -53,6 +55,16 @@ export const FORK_BOTS_SETTINGS_METHODS = [
     handler: (params, context) => {
       const { store, catalog } = forkSettingsOf(context.runtime)
       setProjectComputer(store, catalog, forkCallerOf(context), params)
+      return { ok: true }
+    }
+  }),
+  defineMethod({
+    name: 'bots.fork.setProjectBots',
+    permission: 'settings-write',
+    params: ForkSetProjectBots,
+    handler: (params, context) => {
+      const { store, catalog } = forkSettingsOf(context.runtime)
+      setProjectBots(store, catalog, forkCallerOf(context), params)
       return { ok: true }
     }
   })

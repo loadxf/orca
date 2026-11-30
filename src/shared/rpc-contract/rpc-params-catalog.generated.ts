@@ -48,6 +48,7 @@ import {
 } from '../browser/client-hosting/desktop-browser-bridge-protocol'
 import {
   ForkSetDefaultComputer,
+  ForkSetProjectBots,
   ForkSetProjectComputer
 } from '../fork-bots/fork-bots-settings-params'
 import { MobileWebBundleChunkParamsSchema } from '../mobile-web-bundle/bundle-rpc-contract'
@@ -1360,6 +1361,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.delete': BotDelete,
   'bots.fork.chatPanes': BotChatsOwn,
   'bots.fork.setDefaultComputer': ForkSetDefaultComputer,
+  'bots.fork.setProjectBots': ForkSetProjectBots,
   'bots.fork.setProjectComputer': ForkSetProjectComputer,
   'bots.fork.settings': null,
   'bots.github.setDefaultBot': BotGitHubDefaultBot,

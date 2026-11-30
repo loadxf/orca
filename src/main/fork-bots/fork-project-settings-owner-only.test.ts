@@ -1,0 +1,64 @@
+// Plan section 15: a bot's own session is refused when it tries to change anything set on a project.
+import { describe, expect, it } from 'vitest'
+import type { Project, ProjectHostSetup } from '../../shared/project/project-types'
+import { ForkStore } from '../fork-store/fork-store'
+import type { ForkCaller } from './fork-caller'
+import { FORK_OWNER_ONLY } from './fork-owner-only'
+import { readAssignedBots, setProjectBots, type ForkBotsHost } from './fork-project-bots'
+
+const PROJECT_ID = 'github:acme/app'
+
+const project: Project = {
+  id: PROJECT_ID,
+  displayName: 'app',
+  badgeColor: '',
+  sourceRepoIds: ['repo-1'],
+  createdAt: 1,
+  updatedAt: 1
+}
+
+const localSetup: ProjectHostSetup = {
+  id: 'setup-1',
+  projectId: PROJECT_ID,
+  hostId: 'local',
+  repoId: 'repo-1',
+  path: '/work/app',
+  displayName: 'app',
+  setupState: 'ready',
+  setupMethod: 'legacy-repo',
+  createdAt: 1,
+  updatedAt: 1
+}
+
+const host: ForkBotsHost = {
+  getProjects: () => [project],
+  getProjectHostSetups: () => [localSetup],
+  getBots: () => [{ id: 'bot-a' }, { id: 'bot-b' }]
+}
+
+const OWNER: ForkCaller = { kind: 'owner' }
+const BOT_CALLERS: ForkCaller[] = [
+  { kind: 'bot', botId: 'bot-a', sessionId: 'chat-1', agent: false },
+  { kind: 'bot', botId: 'bot-a', sessionId: 'worker-1', agent: true },
+  { kind: 'unknown' }
+]
+
+describe('project settings are the owner’s only', () => {
+  it('refuses a bot, its agents and unproven callers on assigned bots; the owner changes them', () => {
+    const store = ForkStore.inMemory()
+    setProjectBots(store, host, OWNER, { projectId: PROJECT_ID, botIds: ['bot-a'] })
+
+    for (const caller of BOT_CALLERS) {
+      expect(() =>
+        setProjectBots(store, host, caller, { projectId: PROJECT_ID, botIds: ['bot-a', 'bot-b'] })
+      ).toThrow(FORK_OWNER_ONLY)
+      expect(() =>
+        setProjectBots(store, host, caller, { projectId: PROJECT_ID, botIds: [] })
+      ).toThrow(FORK_OWNER_ONLY)
+    }
+    expect(readAssignedBots(store, host, PROJECT_ID)).toEqual(['bot-a'])
+
+    setProjectBots(store, host, OWNER, { projectId: PROJECT_ID, botIds: ['bot-a', 'bot-b'] })
+    expect(readAssignedBots(store, host, PROJECT_ID)).toEqual(['bot-a', 'bot-b'])
+  })
+})
