@@ -1,5 +1,5 @@
-// A bot's settings › Plugins (plan 5.5): a switch per Claude Code plugin for a Claude-powered bot,
-// passed to its chats at launch. Bots powered by anything else get no per-plugin section.
+// A bot's settings › Plugins (plan 5.5): a switch per Claude Code plugin for a Claude-powered bot, one
+// switch for all plugins for a Codex-powered bot, passed to its chats at launch. Others get none.
 import { useEffect, useState } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
 import { ownBotHost } from '@/lib/bot-hosts'
@@ -93,6 +93,43 @@ function ClaudePluginSwitches({
   )
 }
 
+/** Codex 0.172 acts only on every plugin on or off for a chat, so one switch. */
+function CodexPluginsSwitch({
+  bot,
+  settings
+}: {
+  bot: Bot
+  settings: ForkBotsSettings
+}): React.JSX.Element {
+  const t = useTranslate()
+  const title = t('fork.bots.plugins.codexTitle', 'Codex plugins')
+  return (
+    <SettingsInsetGroup
+      title={title}
+      foot={t(
+        'fork.bots.plugins.codexFoot',
+        'All on or all off for its chats, from when they start: this Codex cannot switch single plugins off for one chat. Only you can change this; a bot cannot.'
+      )}
+    >
+      <SettingsInsetRow
+        title={t('fork.bots.plugins.codexAll', 'Plugins')}
+        detail={t('fork.bots.plugins.codexDetail', 'Every Codex plugin installed on this computer')}
+        end={
+          <Switch
+            size="compact"
+            className="after:absolute after:-inset-2"
+            checked={!settings.botCodexPluginsOff.includes(bot.id)}
+            aria-label={title}
+            onCheckedChange={(on) =>
+              void writeForkBotsSetting('bots.fork.setBotCodexPlugins', { botId: bot.id, on })
+            }
+          />
+        }
+      />
+    </SettingsInsetGroup>
+  )
+}
+
 export function ForkBotPlugins({
   bot,
   settings
@@ -100,5 +137,8 @@ export function ForkBotPlugins({
   bot: Bot
   settings: ForkBotsSettings
 }): React.JSX.Element | null {
-  return bot.agent === 'claude' ? <ClaudePluginSwitches bot={bot} settings={settings} /> : null
+  if (bot.agent === 'claude') {
+    return <ClaudePluginSwitches bot={bot} settings={settings} />
+  }
+  return bot.agent === 'codex' ? <CodexPluginsSwitch bot={bot} settings={settings} /> : null
 }

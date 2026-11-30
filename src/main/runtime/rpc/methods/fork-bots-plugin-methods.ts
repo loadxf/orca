@@ -1,7 +1,14 @@
-import { ForkSetBotClaudePlugin } from '../../../../shared/fork-bots/fork-bots-settings-params'
+import {
+  ForkSetBotClaudePlugin,
+  ForkSetBotCodexPlugins
+} from '../../../../shared/fork-bots/fork-bots-settings-params'
 import type { ForkClaudePlugin } from '../../../../shared/fork-bots/fork-bots-settings-types'
 import { forkCallerOf } from '../../../fork-bots/fork-caller'
-import { listClaudePlugins, setBotClaudePlugin } from '../../../fork-bots/fork-bot-plugins'
+import {
+  listClaudePlugins,
+  setBotClaudePlugin,
+  setBotCodexPlugins
+} from '../../../fork-bots/fork-bot-plugins'
 import { defineMethod } from '../core'
 import { forkSettingsOf } from './fork-bots-settings-methods'
 
@@ -22,6 +29,16 @@ export const FORK_BOTS_PLUGIN_METHODS = [
     handler: (params, context) => {
       const { store, catalog } = forkSettingsOf(context.runtime)
       setBotClaudePlugin(store, catalog, forkCallerOf(context), params)
+      return { ok: true }
+    }
+  }),
+  defineMethod({
+    name: 'bots.fork.setBotCodexPlugins',
+    permission: 'settings-write',
+    params: ForkSetBotCodexPlugins,
+    handler: (params, context) => {
+      const { store, catalog } = forkSettingsOf(context.runtime)
+      setBotCodexPlugins(store, catalog, forkCallerOf(context), params)
       return { ok: true }
     }
   })

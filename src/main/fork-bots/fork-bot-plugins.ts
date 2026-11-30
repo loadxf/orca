@@ -1,7 +1,8 @@
-// Plugin switches per bot (plan 5.5, decision 24). Claude Code: a switch per plugin, passed as the
-// session's own `enabledPlugins` setting at launch, which outranks the account-wide choice both ways
-// and also stops a switched-off plugin's hooks and MCP servers (plan 18 trial 1, Claude Code 2.1.332).
-// Kept in the fork store, owner-only (decision 28).
+// Plugin switches per bot (plan 5.5, decision 24), kept in the fork store, owner-only (decision 28).
+// Claude Code: a switch per plugin, passed as the session's own `enabledPlugins` setting at launch,
+// which outranks the account-wide choice both ways and also stops a switched-off plugin's hooks and
+// MCP servers (plan 18 trial 1, Claude Code 2.1.332). Codex 0.172 acts only on all plugins on or off
+// for a chat (a per-thread `features.plugins`), so a Codex-powered bot gets one switch.
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { ForkClaudePlugin } from '../../shared/fork-bots/fork-bots-settings-types'
@@ -16,6 +17,7 @@ import { assertForkOwner } from './fork-owner-only'
 import { forkBotOfSession } from './fork-session-bot'
 
 const BOT_CLAUDE_PLUGINS_KIND = 'bot-claude-plugins'
+const BOT_CODEX_PLUGINS_OFF_KIND = 'bot-codex-plugins-off'
 
 function booleans(value: unknown): Record<string, boolean> {
   const out: Record<string, boolean> = {}
@@ -149,4 +151,54 @@ export function withForkClaudePlugins<O extends ClaudeSettingsOverlay>(
   const overlay = typeof options.settings === 'object' ? options.settings : {}
   const enabledPlugins = { ...booleans(overlay.enabledPlugins), ...choices }
   return { ...options, settings: { ...overlay, enabledPlugins } }
+}
+
+/** Whether the owner switched every Codex plugin off for the bot's chats. */
+export function readBotCodexPluginsOff(store: ForkStore, botId: string): boolean {
+  return store.read(BOT_CODEX_PLUGINS_OFF_KIND, botId) !== undefined
+}
+
+export function readAllBotCodexPluginsOff(
+  store: ForkStore,
+  host: Pick<ForkBotsHost, 'getBots'>
+): string[] {
+  const live = new Set(host.getBots().map((bot) => bot.id))
+  return store
+    .list(BOT_CODEX_PLUGINS_OFF_KIND)
+    .map((record) => record.key)
+    .filter((botId) => live.has(botId))
+}
+
+export function setBotCodexPlugins(
+  store: ForkStore,
+  host: Pick<ForkBotsHost, 'getBots'>,
+  caller: ForkCaller,
+  args: { botId: string; on: boolean }
+): void {
+  assertForkOwner(caller, "a bot's plugins")
+  assertBot(host, args.botId)
+  if (args.on) {
+    store.delete(BOT_CODEX_PLUGINS_OFF_KIND, args.botId)
+  } else {
+    store.write(BOT_CODEX_PLUGINS_OFF_KIND, args.botId, { off: true })
+  }
+  notifyForkBotsChanged()
+}
+
+/** A Codex launch's thread config, with every plugin off when its bot's switch is off. */
+export function withForkCodexPlugins(
+  sessionId: string,
+  threadConfig: Record<string, unknown> | null
+): { threadConfig?: Record<string, unknown> } {
+  let off = false
+  try {
+    const bot = forkBotOfSession(sessionId)
+    off = bot !== null && !bot.agent && readBotCodexPluginsOff(getActiveForkStore(), bot.botId)
+  } catch (error) {
+    console.warn("[fork-bots] could not read a bot's Codex plugin switch at launch", error)
+  }
+  if (off) {
+    return { threadConfig: { ...threadConfig, 'features.plugins': false } }
+  }
+  return threadConfig ? { threadConfig } : {}
 }

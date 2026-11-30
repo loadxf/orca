@@ -10,7 +10,7 @@ import { readProjectInstructions } from './fork-project-instructions'
 import { readBotReportsTo, readProjectHierarchySettings } from './fork-project-hierarchy'
 import { readAllBotAgentRules } from './fork-bot-agent-rules'
 import { readAllBotSkillsOff } from './fork-bot-skill-switches'
-import { readAllBotClaudePlugins } from './fork-bot-plugins'
+import { readAllBotClaudePlugins, readAllBotCodexPluginsOff } from './fork-bot-plugins'
 
 function readProjectBotsSettings(
   store: ForkStore,
@@ -51,6 +51,7 @@ export function readForkBotsSettings(store: ForkStore, host: ForkBotsHost): Fork
     botReportsTo: readBotReportsTo(store, host),
     botAgentRules: readAllBotAgentRules(store, host),
     botSkillsOff: readAllBotSkillsOff(store, host),
-    botClaudePlugins: readAllBotClaudePlugins(store, host)
+    botClaudePlugins: readAllBotClaudePlugins(store, host),
+    botCodexPluginsOff: readAllBotCodexPluginsOff(store, host)
   }
 }

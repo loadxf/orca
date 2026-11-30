@@ -89,7 +89,11 @@
         "claudeFoot": "Applied when its chats start. A plugin switched off brings none of its skills, hooks or tool servers. Only you can change these; a bot cannot.",
         "followsOn": "{{source}}; on, as your account",
         "followsOff": "{{source}}; off, as your account",
-        "ownChoice": "{{source}}; set for {{bot}}"
+        "ownChoice": "{{source}}; set for {{bot}}",
+        "codexTitle": "Codex plugins",
+        "codexFoot": "All on or all off for its chats, from when they start: this Codex cannot switch single plugins off for one chat. Only you can change this; a bot cannot.",
+        "codexAll": "Plugins",
+        "codexDetail": "Every Codex plugin installed on this computer"
       }
     }
   }

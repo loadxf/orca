@@ -22,6 +22,8 @@ export type ForkBotsSettings = {
   botSkillsOff: Record<string, ForkSkillOff[]>
   /** Each Claude-powered bot's own choice per plugin id (plan 5.5); a plugin absent follows the account. */
   botClaudePlugins: Record<string, Record<string, boolean>>
+  /** Codex-powered bots whose chats run with every Codex plugin off (plan 5.5). */
+  botCodexPluginsOff: string[]
 }
 
 /** One skill of a project a bot links for skills, by the project's repo and the skill's name. */

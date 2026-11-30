@@ -49,6 +49,7 @@ import {
 import {
   ForkSetBotAgentRules,
   ForkSetBotClaudePlugin,
+  ForkSetBotCodexPlugins,
   ForkSetBotProject,
   ForkSetBotReportsTo,
   ForkSetBotSkill,
@@ -1375,6 +1376,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.fork.fileChat': ForkFileChat,
   'bots.fork.setBotAgentRules': ForkSetBotAgentRules,
   'bots.fork.setBotClaudePlugin': ForkSetBotClaudePlugin,
+  'bots.fork.setBotCodexPlugins': ForkSetBotCodexPlugins,
   'bots.fork.setBotProject': ForkSetBotProject,
   'bots.fork.setBotReportsTo': ForkSetBotReportsTo,
   'bots.fork.setBotSkill': ForkSetBotSkill,
