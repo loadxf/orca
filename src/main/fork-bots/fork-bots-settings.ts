@@ -8,6 +8,7 @@ import { readDefaultComputer, readProjectComputerChoice } from './fork-computers
 import { readProjectBotIds, type ForkBotsHost } from './fork-project-bots'
 import { readProjectInstructions } from './fork-project-instructions'
 import { readBotReportsTo, readProjectHierarchySettings } from './fork-project-hierarchy'
+import { readAllBotAgentRules } from './fork-bot-agent-rules'
 
 function readProjectBotsSettings(
   store: ForkStore,
@@ -45,6 +46,7 @@ export function readForkBotsSettings(store: ForkStore, host: ForkBotsHost): Fork
   return {
     defaultComputer: readDefaultComputer(store),
     projects,
-    botReportsTo: readBotReportsTo(store, host)
+    botReportsTo: readBotReportsTo(store, host),
+    botAgentRules: readAllBotAgentRules(store, host)
   }
 }

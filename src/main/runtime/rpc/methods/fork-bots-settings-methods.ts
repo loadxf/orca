@@ -1,4 +1,5 @@
 import {
+  ForkSetBotAgentRules,
   ForkSetBotProject,
   ForkSetBotReportsTo,
   ForkSetDefaultComputer,
@@ -21,6 +22,7 @@ import {
   setProjectReportsTo
 } from '../../../fork-bots/fork-project-hierarchy'
 import { forkCallerOf } from '../../../fork-bots/fork-caller'
+import { setBotAgentRules } from '../../../fork-bots/fork-bot-agent-rules'
 import { setDefaultComputer, setProjectComputer } from '../../../fork-bots/fork-computers'
 import { readForkBotsSettings } from '../../../fork-bots/fork-bots-settings'
 import { getActiveForkStoreFor, type ForkStore } from '../../../fork-store/fork-store'
@@ -131,6 +133,16 @@ export const FORK_BOTS_SETTINGS_METHODS = [
     handler: (params, context) => {
       const { store, catalog } = forkSettingsOf(context.runtime)
       setBotReportsTo(store, catalog, forkCallerOf(context), params)
+      return { ok: true }
+    }
+  }),
+  defineMethod({
+    name: 'bots.fork.setBotAgentRules',
+    permission: 'settings-write',
+    params: ForkSetBotAgentRules,
+    handler: (params, context) => {
+      const { store, catalog } = forkSettingsOf(context.runtime)
+      setBotAgentRules(store, catalog, forkCallerOf(context), params)
       return { ok: true }
     }
   })

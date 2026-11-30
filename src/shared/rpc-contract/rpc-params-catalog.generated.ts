@@ -47,6 +47,7 @@ import {
   DesktopBrowserBridgeResultParams
 } from '../browser/client-hosting/desktop-browser-bridge-protocol'
 import {
+  ForkSetBotAgentRules,
   ForkSetBotProject,
   ForkSetBotReportsTo,
   ForkSetDefaultComputer,
@@ -1369,6 +1370,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.fork.approveProjectJoin': ForkApproveProjectJoin,
   'bots.fork.chatPanes': BotChatsOwn,
   'bots.fork.fileChat': ForkFileChat,
+  'bots.fork.setBotAgentRules': ForkSetBotAgentRules,
   'bots.fork.setBotProject': ForkSetBotProject,
   'bots.fork.setBotReportsTo': ForkSetBotReportsTo,
   'bots.fork.setDefaultComputer': ForkSetDefaultComputer,

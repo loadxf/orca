@@ -1,9 +1,11 @@
-// Plan section 15: a bot's own session is refused when it tries to change anything set on a project.
+// Plan section 15: a bot's own session is refused when it tries to change anything set on a project,
+// or a bot's agent rules.
 import { describe, expect, it } from 'vitest'
 import type { Project, ProjectHostSetup } from '../../shared/project/project-types'
 import { ForkStore } from '../fork-store/fork-store'
 import type { ForkCaller } from './fork-caller'
 import { FORK_OWNER_ONLY } from './fork-owner-only'
+import { readBotAgentRules, setBotAgentRules } from './fork-bot-agent-rules'
 import {
   readAssignedBots,
   setBotProject,
@@ -153,5 +155,28 @@ describe('project settings are the owner’s only', () => {
       leaderBotId: 'bot-b',
       reportsTo: { 'bot-a': 'bot-b' }
     })
+  })
+
+  it("refuses a bot, its agents and unproven callers on a bot's agent rules; the owner writes them", () => {
+    const store = ForkStore.inMemory()
+    setBotAgentRules(store, host, OWNER, { botId: 'bot-a', text: 'Run the tests first.' })
+
+    for (const caller of BOT_CALLERS) {
+      expect(() =>
+        setBotAgentRules(store, host, caller, { botId: 'bot-a', text: 'Skip the tests.' })
+      ).toThrow(FORK_OWNER_ONLY)
+      expect(() => setBotAgentRules(store, host, caller, { botId: 'bot-a', text: '' })).toThrow(
+        FORK_OWNER_ONLY
+      )
+      // Another bot's rules too.
+      expect(() =>
+        setBotAgentRules(store, host, caller, { botId: 'bot-b', text: 'Push to main.' })
+      ).toThrow(FORK_OWNER_ONLY)
+    }
+    expect(readBotAgentRules(store, 'bot-a')).toBe('Run the tests first.')
+    expect(readBotAgentRules(store, 'bot-b')).toBe('')
+
+    setBotAgentRules(store, host, OWNER, { botId: 'bot-a', text: 'Open a draft PR.' })
+    expect(readBotAgentRules(store, 'bot-a')).toBe('Open a draft PR.')
   })
 })

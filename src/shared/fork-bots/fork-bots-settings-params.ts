@@ -1,6 +1,10 @@
 import * as z from 'zod'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
-import { MAX_PROJECT_BOTS, MAX_PROJECT_INSTRUCTIONS_LENGTH } from './fork-bots-settings-types'
+import {
+  MAX_BOT_AGENT_RULES_LENGTH,
+  MAX_PROJECT_BOTS,
+  MAX_PROJECT_INSTRUCTIONS_LENGTH
+} from './fork-bots-settings-types'
 
 export const ForkSetDefaultComputer = lazyZodSchema(() =>
   z.object({ computer: z.string().min(1).max(512) })
@@ -48,4 +52,9 @@ export const ForkSetProjectReportsTo = lazyZodSchema(() =>
 
 export const ForkSetBotReportsTo = lazyZodSchema(() =>
   z.object({ botId: botId(), reportsTo: botId().nullable() })
+)
+
+export const ForkSetBotAgentRules = lazyZodSchema(() =>
+  // The host checks the limit itself, so an over-long text gets the limit's own error.
+  z.object({ botId: botId(), text: z.string().max(MAX_BOT_AGENT_RULES_LENGTH * 2) })
 )

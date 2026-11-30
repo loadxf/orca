@@ -37,9 +37,7 @@
         "noBots": "This computer has no bots yet.",
         "instructions": "Instructions",
         "instructionsDescription": "Every assigned bot is told this when it works on this project.",
-        "instructionsPlaceholder": "For example: open a draft pull request for every change.",
-        "instructionsRevert": "Revert",
-        "instructionsSave": "Save"
+        "instructionsPlaceholder": "For example: open a draft pull request for every change."
       },
       "botProjects": {
         "title": "Projects",
@@ -70,6 +68,17 @@
         "description": "Bots hand work down to the bots that report to them and report up to the bot they report to. A line set here replaces the bot’s default for this project.",
         "leader": "Leader",
         "noLeader": "No leader"
+      },
+      "savedText": {
+        "revert": "Revert",
+        "save": "Save"
+      },
+      "agentSettings": {
+        "title": "Agents it starts",
+        "foot": "Only you can change these; a bot cannot. Agents in a terminal get the rules once, when they start.",
+        "rules": "Agent rules",
+        "rulesDescription": "Every agent {{bot}} starts is given these with each message.",
+        "rulesPlaceholder": "For example: run the tests before you report back."
       }
     }
   }

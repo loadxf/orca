@@ -6,6 +6,8 @@ export const MAX_PROJECT_BOTS = 32
 
 export const MAX_PROJECT_INSTRUCTIONS_LENGTH = 8000
 
+export const MAX_BOT_AGENT_RULES_LENGTH = 8000
+
 /** The fork's bots settings that only the owner changes, as the app reads them. */
 export type ForkBotsSettings = {
   /** The computer bots' projects use unless a project names its own. First version: this one. */
@@ -14,6 +16,8 @@ export type ForkBotsSettings = {
   projects: Record<string, ForkProjectBotsSettings>
   /** Each bot's default "reports to" (plan 8.1), by bot id; a bot with none is absent. */
   botReportsTo: Record<string, string>
+  /** Each bot's agent rules (plan 5.3), by bot id; a bot with none is absent. */
+  botAgentRules: Record<string, string>
 }
 
 /** What the owner set on one project's Bots section (plan 6.2). */

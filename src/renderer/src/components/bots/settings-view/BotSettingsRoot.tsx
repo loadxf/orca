@@ -60,6 +60,7 @@ import type { BotSettingsPage } from './bot-settings-place'
 import { SettingsControlsOffContext, SettingsInsetGroup, SettingsInsetRow } from './BotSettingsRows'
 import { BotItemsSettingsGroup } from './BotItemsSettingsGroup'
 import { ForkBotProjectsGroup } from '../../fork-bots/ForkBotProjectsGroup'
+import { ForkBotAgentSettings } from '../../fork-bots/ForkBotAgentSettings'
 
 type Update = (updates: BotUpdateParams['updates']) => Promise<Bot | null>
 
@@ -386,6 +387,7 @@ export function BotSettingsRoot({
       {home ? <SoulAndMemoryGroup home={home} open={open} /> : null}
       <AccessGroup bot={bot} open={open} />
       <ForkBotProjectsGroup bot={bot} />
+      <ForkBotAgentSettings bot={bot} />
       <BotSharingGroup bot={bot} open={open} />
       <NotificationsGroup bot={bot} update={update} />
       <div>

@@ -43,6 +43,24 @@ function noteFor(
   return note === had ? null : note
 }
 
+/** The turn's plan with `note` after its text; `taken` runs once the agent took the turn. */
+export function withTurnNote(
+  plan: TurnPlan | null,
+  note: string,
+  taken = (): void => {}
+): TurnPlan {
+  return plan
+    ? {
+        ...plan,
+        text: plan.text ? `${plan.text}\n\n${note}` : note,
+        given: (receipt) => {
+          plan.given(receipt)
+          taken()
+        }
+      }
+    : { text: note, given: taken }
+}
+
 /** `context`'s plan reads, each followed by the project note when the session needs it. */
 export function withForkProjectBriefing<T extends PlanReads>(
   context: T,
@@ -61,19 +79,7 @@ export function withForkProjectBriefing<T extends PlanReads>(
     if (note === null) {
       return plan
     }
-    const taken = (): void => {
-      given.set(sessionId, note)
-    }
-    return plan
-      ? {
-          ...plan,
-          text: plan.text ? `${plan.text}\n\n${note}` : note,
-          given: (receipt) => {
-            plan.given(receipt)
-            taken()
-          }
-        }
-      : { text: note, given: taken }
+    return withTurnNote(plan, note, () => given.set(sessionId, note))
   }
   const launchUpdate = context.launchUpdate
   return {
