@@ -7,8 +7,12 @@ import {
   type ForkMemorySharing,
   type ForkMemorySharingMode
 } from '../../shared/fork-bots/fork-memory-sharing-types'
+import { planMemorySharingChange } from '../../shared/fork-bots/fork-memory-sharing-plan'
 import type { ForkStore } from '../fork-store/fork-store'
 import type { ForkCaller } from './fork-caller'
+import { notifyForkBotsChanged } from './fork-bots-changed'
+import { assertForkOwner } from './fork-owner-only'
+import { BOT_NOT_FOUND } from './fork-project-hierarchy'
 import { readAssignedBots, readBotProjectIds, type ForkBotsHost } from './fork-project-bots'
 
 export const MEMORY_SHARING_KIND = 'bot-memory-sharing'
@@ -101,4 +105,50 @@ export function assertForkMayReadBot(
       `${FORK_MEMORY_NOT_SHARED}: that bot's memory and chats are not shared with this bot. Only the owner changes memory sharing, in the Orca app.`
     )
   }
+}
+
+/** Every live bot's stored setting; a bot with none (all bots) is absent. */
+export function readAllBotMemorySharing(
+  store: ForkStore,
+  host: Pick<ForkBotsHost, 'getBots'>
+): Record<string, ForkMemorySharing> {
+  const live = new Set(host.getBots().map((bot) => bot.id))
+  const all: Record<string, ForkMemorySharing> = {}
+  for (const record of store.list(MEMORY_SHARING_KIND)) {
+    if (live.has(record.key)) {
+      all[record.key] = readBotMemorySharing(store, record.key)
+    }
+  }
+  return all
+}
+
+export const FORK_PROJECT_NOT_FOUND = 'project_not_found'
+
+/** Decision 12: only the owner changes a bot's memory sharing. Writes every bot the sync rules
+ *  change (fork-memory-sharing-plan.ts). */
+export function setBotMemorySharing(
+  store: ForkStore,
+  host: ForkBotsHost,
+  caller: ForkCaller,
+  args: ForkMemorySharing & { botId: string }
+): void {
+  assertForkOwner(caller, "a bot's memory sharing")
+  const liveBots = host.getBots().map((bot) => bot.id)
+  if (!liveBots.includes(args.botId)) {
+    throw new Error(`${BOT_NOT_FOUND}: there is no such bot on this computer.`)
+  }
+  const projects = new Set(host.getProjects().map((project) => project.id))
+  if (args.projects.some((projectId) => !projects.has(projectId))) {
+    throw new Error(`${FORK_PROJECT_NOT_FOUND}: one of the chosen projects no longer exists.`)
+  }
+  const plan = planMemorySharingChange({
+    botId: args.botId,
+    next: { mode: args.mode, bots: args.bots, projects: args.projects },
+    current: (botId) => readBotMemorySharing(store, botId),
+    liveBots
+  })
+  for (const [botId, sharing] of plan) {
+    store.write(MEMORY_SHARING_KIND, botId, sharing)
+  }
+  notifyForkBotsChanged()
 }

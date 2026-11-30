@@ -11,6 +11,7 @@ import { readBotReportsTo, readProjectHierarchySettings } from './fork-project-h
 import { readAllBotAgentRules } from './fork-bot-agent-rules'
 import { readAllBotSkillsOff } from './fork-bot-skill-switches'
 import { readAllBotClaudePlugins, readAllBotCodexPluginsOff } from './fork-bot-plugins'
+import { readAllBotMemorySharing } from './fork-memory-sharing'
 
 function readProjectBotsSettings(
   store: ForkStore,
@@ -52,6 +53,7 @@ export function readForkBotsSettings(store: ForkStore, host: ForkBotsHost): Fork
     botAgentRules: readAllBotAgentRules(store, host),
     botSkillsOff: readAllBotSkillsOff(store, host),
     botClaudePlugins: readAllBotClaudePlugins(store, host),
-    botCodexPluginsOff: readAllBotCodexPluginsOff(store, host)
+    botCodexPluginsOff: readAllBotCodexPluginsOff(store, host),
+    botMemorySharing: readAllBotMemorySharing(store, host)
   }
 }

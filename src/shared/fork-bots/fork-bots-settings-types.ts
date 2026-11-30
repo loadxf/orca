@@ -1,5 +1,6 @@
 import type { ExecutionHostId } from '../execution-host/execution-host'
 import type { ForkReportsToOverride } from './fork-hierarchy'
+import type { ForkMemorySharing } from './fork-memory-sharing-types'
 
 /** The most bots one project holds: the limit of its room. */
 export const MAX_PROJECT_BOTS = 32
@@ -24,6 +25,8 @@ export type ForkBotsSettings = {
   botClaudePlugins: Record<string, Record<string, boolean>>
   /** Codex-powered bots whose chats run with every Codex plugin off (plan 5.5). */
   botCodexPluginsOff: string[]
+  /** Each bot's memory sharing (plan 9.1), by bot id; a bot sharing with all bots is absent. */
+  botMemorySharing: Record<string, ForkMemorySharing>
 }
 
 /** One skill of a project a bot links for skills, by the project's repo and the skill's name. */

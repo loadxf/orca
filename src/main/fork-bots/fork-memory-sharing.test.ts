@@ -6,7 +6,12 @@ import type { Project, ProjectHostSetup } from '../../shared/project/project-typ
 import { ForkStore } from '../fork-store/fork-store'
 import type { ForkCaller } from './fork-caller'
 import { FORK_NOT_YOUR_MEMORY, forkMemoryChanger } from './fork-memory-access'
-import { forkMayReadBot, MEMORY_SHARING_KIND } from './fork-memory-sharing'
+import {
+  forkMayReadBot,
+  MEMORY_SHARING_KIND,
+  readBotMemorySharing,
+  setBotMemorySharing
+} from './fork-memory-sharing'
 import { setProjectBots, type ForkBotsHost } from './fork-project-bots'
 
 const PROJECT_ID = 'github:acme/app'
@@ -92,5 +97,53 @@ describe('memory sharing', () => {
     expect(reads(bot('bot-c'), 'bot-b')).toBe(true)
     setProjectBots(store, host, OWNER, { projectId: PROJECT_ID, botIds: ['bot-b'] })
     expect(reads(bot('bot-c'), 'bot-b')).toBe(false)
+  })
+
+  it('choosing a bot by name syncs both sides, and dropping it drops both', () => {
+    const store = ForkStore.inMemory()
+    const set = (botId: string, mode: 'all' | 'chosen' | 'project' | 'none', bots: string[]) =>
+      setBotMemorySharing(store, host, OWNER, { botId, mode, bots, projects: [] })
+    set('bot-b', 'none', [])
+    set('bot-a', 'chosen', ['bot-b'])
+    expect(readBotMemorySharing(store, 'bot-b')).toEqual({
+      mode: 'chosen',
+      bots: ['bot-a'],
+      projects: []
+    })
+    expect(forkMayReadBot(store, host, bot('bot-a'), 'bot-b')).toBe(true)
+    expect(forkMayReadBot(store, host, bot('bot-b'), 'bot-a')).toBe(true)
+    expect(forkMayReadBot(store, host, bot('bot-c'), 'bot-a')).toBe(false)
+
+    set('bot-a', 'chosen', [])
+    expect(readBotMemorySharing(store, 'bot-b').bots).toEqual([])
+    expect(forkMayReadBot(store, host, bot('bot-a'), 'bot-b')).toBe(false)
+  })
+
+  it('“no bots” survives a blanket change elsewhere', () => {
+    const store = ForkStore.inMemory()
+    setProjectBots(store, host, OWNER, { projectId: PROJECT_ID, botIds: ['bot-a', 'bot-b'] })
+    setBotMemorySharing(store, host, OWNER, {
+      botId: 'bot-b',
+      mode: 'none',
+      bots: [],
+      projects: []
+    })
+    setBotMemorySharing(store, host, OWNER, { botId: 'bot-a', mode: 'all', bots: [], projects: [] })
+    setBotMemorySharing(store, host, OWNER, {
+      botId: 'bot-c',
+      mode: 'chosen',
+      bots: [],
+      projects: [PROJECT_ID]
+    })
+    setBotMemorySharing(store, host, OWNER, {
+      botId: 'bot-a',
+      mode: 'project',
+      bots: [],
+      projects: []
+    })
+    expect(readBotMemorySharing(store, 'bot-b').mode).toBe('none')
+    for (const reader of ['bot-a', 'bot-c']) {
+      expect(forkMayReadBot(store, host, bot(reader), 'bot-b')).toBe(false)
+    }
   })
 })

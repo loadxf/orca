@@ -94,6 +94,25 @@
         "codexFoot": "All on or all off for its chats and the Codex agents it starts, from when they start: this Codex cannot switch single plugins off for one chat. Only you can change this; a bot cannot.",
         "codexAll": "Plugins",
         "codexDetail": "Every Codex plugin installed on this computer"
+      },
+      "memorySharing": {
+        "all": "All bots",
+        "chosen": "Chosen bots and projects",
+        "project": "Bots on the same project",
+        "none": "No bots",
+        "effectOpens": "{{other}} changes from No bots to Chosen bots, with {{bot}}.",
+        "effectAdds": "{{other}} adds {{bot}} to the bots it chose.",
+        "effectDrops": "{{other}} drops {{bot}} from the bots it chose.",
+        "footClaude": "Orca’s own commands follow this. {{bot}}’s file tools, and its agents’, are kept out of the folders and chat logs of bots it does not share with. On Windows its shell commands are not: a script it runs can still read another bot’s memory. With any choice but All bots, it can start only Claude Code chat agents.",
+        "footOther": "Orca’s own commands follow this. {{bot}} is not powered by Claude Code, so Orca cannot keep its own file reads out of other bots’ folders: it can still read another bot’s memory files directly. With any choice but All bots, it can start only Claude Code chat agents, which Orca does keep out.",
+        "shareWith": "Share memory with",
+        "title": "Memory sharing",
+        "detail": "Only you can change this; a bot cannot.",
+        "bothWays": "Sharing goes both ways: two bots read each other’s memory only when each one’s choice lets the other in. A bot on No bots stays closed until you choose it here by name.",
+        "botRow": "Bot",
+        "projectRow": "Project: the bots assigned to it now",
+        "effectsTitle": "Saving also changes:",
+        "noEffects": "Saving changes no other bot’s setting."
       }
     }
   }

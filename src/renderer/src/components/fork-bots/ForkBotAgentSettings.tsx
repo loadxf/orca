@@ -8,6 +8,7 @@ import { MAX_BOT_AGENT_RULES_LENGTH } from '../../../../shared/fork-bots/fork-bo
 import { ForkSavedTextEditor } from './ForkSavedTextEditor'
 import { ForkBotSkillSwitches } from './ForkBotSkillSwitches'
 import { ForkBotPlugins } from './ForkBotPlugins'
+import { ForkBotMemorySharing } from './ForkBotMemorySharing'
 import { useForkBotsSettings, writeForkBotsSetting } from './use-fork-bots-settings'
 
 export function ForkBotAgentSettings({ bot }: { bot: Bot }): React.JSX.Element | null {
@@ -18,6 +19,7 @@ export function ForkBotAgentSettings({ bot }: { bot: Bot }): React.JSX.Element |
   }
   return (
     <>
+      <ForkBotMemorySharing bot={bot} settings={settings} />
       <SettingsInsetGroup
         title={t('fork.bots.agentSettings.title', 'Agents it starts')}
         foot={t(

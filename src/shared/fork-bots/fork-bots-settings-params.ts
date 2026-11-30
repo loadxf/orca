@@ -72,6 +72,15 @@ export const ForkSetBotCodexPlugins = lazyZodSchema(() =>
   z.object({ botId: botId(), on: z.boolean() })
 )
 
+export const ForkSetBotMemorySharing = lazyZodSchema(() =>
+  z.object({
+    botId: botId(),
+    mode: z.enum(['all', 'chosen', 'project', 'none']),
+    bots: z.array(botId()).max(500),
+    projects: z.array(z.string().min(1).max(512)).max(500)
+  })
+)
+
 export const ForkSetBotAgentRules = lazyZodSchema(() =>
   // The host checks the limit itself, so an over-long text gets the limit's own error.
   z.object({ botId: botId(), text: z.string().max(MAX_BOT_AGENT_RULES_LENGTH * 2) })

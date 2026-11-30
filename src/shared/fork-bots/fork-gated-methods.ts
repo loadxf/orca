@@ -30,6 +30,7 @@ export const FORK_GATED_RPC_METHODS: ReadonlySet<string> = new Set([
   'bots.fork.setBotSkill',
   'bots.fork.setBotClaudePlugin',
   'bots.fork.setBotCodexPlugins',
+  'bots.fork.setBotMemorySharing',
   'bots.fork.fileChat',
   'bots.fork.approveProjectJoin'
 ])

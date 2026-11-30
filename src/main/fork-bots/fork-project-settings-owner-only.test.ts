@@ -1,11 +1,12 @@
 // Plan section 15: a bot's own session is refused when it tries to change anything set on a project,
-// or a bot's agent rules.
+// a bot's agent rules, or memory sharing.
 import { describe, expect, it } from 'vitest'
 import type { Project, ProjectHostSetup } from '../../shared/project/project-types'
 import { ForkStore } from '../fork-store/fork-store'
 import type { ForkCaller } from './fork-caller'
 import { FORK_OWNER_ONLY } from './fork-owner-only'
 import { readBotAgentRules, setBotAgentRules } from './fork-bot-agent-rules'
+import { readBotMemorySharing, setBotMemorySharing } from './fork-memory-sharing'
 import {
   readAssignedBots,
   setBotProject,
@@ -178,5 +179,29 @@ describe('project settings are the owner’s only', () => {
 
     setBotAgentRules(store, host, OWNER, { botId: 'bot-a', text: 'Open a draft PR.' })
     expect(readBotAgentRules(store, 'bot-a')).toBe('Open a draft PR.')
+  })
+
+  it('refuses a bot, its agents and unproven callers on memory sharing; the owner sets it', () => {
+    const store = ForkStore.inMemory()
+    setBotMemorySharing(store, host, OWNER, {
+      botId: 'bot-a',
+      mode: 'none',
+      bots: [],
+      projects: []
+    })
+
+    for (const caller of BOT_CALLERS) {
+      // A bot opening its own memory, or another bot's.
+      for (const botId of ['bot-a', 'bot-b']) {
+        expect(() =>
+          setBotMemorySharing(store, host, caller, { botId, mode: 'all', bots: [], projects: [] })
+        ).toThrow(FORK_OWNER_ONLY)
+      }
+    }
+    expect(readBotMemorySharing(store, 'bot-a').mode).toBe('none')
+    expect(readBotMemorySharing(store, 'bot-b').mode).toBe('all')
+
+    setBotMemorySharing(store, host, OWNER, { botId: 'bot-a', mode: 'all', bots: [], projects: [] })
+    expect(readBotMemorySharing(store, 'bot-a').mode).toBe('all')
   })
 })
