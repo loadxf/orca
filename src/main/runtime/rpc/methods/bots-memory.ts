@@ -23,6 +23,7 @@ import { readBotChats } from './bots-chats'
 import { defineMethod, InvalidArgumentError } from '../core'
 import { forkCallerOf } from '../../../fork-bots/fork-caller'
 import { forkMemoryChanger } from '../../../fork-bots/fork-memory-access'
+import { assertForkReadsBot } from './fork-bots-read-access'
 
 // Requests waiting on one history read share one view: a stalled disk holds no work per request.
 const historyViews = new WeakMap<
@@ -108,6 +109,7 @@ export const BOT_MEMORY_METHODS = [
       const { runtime } = context
       runtime.bots.assertEnabled()
       const { bot } = namedOrCallerBot(params, context)
+      assertForkReadsBot(context, bot.id)
       const listed = runtime.bots.memory.history(bot.id)
       let view = historyViews.get(listed)
       if (!view) {

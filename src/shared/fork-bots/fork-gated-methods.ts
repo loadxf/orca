@@ -33,3 +33,12 @@ export const FORK_GATED_RPC_METHODS: ReadonlySet<string> = new Set([
   'bots.fork.fileChat',
   'bots.fork.approveProjectJoin'
 ])
+
+/**
+ * Commands any agent may run that answer a bot's chat differently by who asks (the memory sharing
+ * rules): a bot chat's `orca` call carries its token on these too, but none is required.
+ */
+export const FORK_CALLER_AWARE_RPC_METHODS: ReadonlySet<string> = new Set([
+  'agent.read',
+  'bots.roster'
+])

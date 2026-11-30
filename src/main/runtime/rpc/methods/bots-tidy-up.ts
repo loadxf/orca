@@ -13,6 +13,7 @@ import { botRunFailure } from '../../../bots/bot-run-failure-code'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
 import { forkCallerOf } from '../../../fork-bots/fork-caller'
 import { forkMemoryChanger } from '../../../fork-bots/fork-memory-access'
+import { assertForkReadsBot } from './fork-bots-read-access'
 
 function botById(context: RpcContext, botId: string) {
   context.runtime.bots.assertEnabled()
@@ -60,7 +61,10 @@ export const BOT_TIDY_UP_METHODS = [
     name: 'bots.tidyUp.get',
     permission: 'workspace',
     params: BotTidyUpAct,
-    handler: (params, context) => ({ tidyUp: botTidyUpView(context, params.botId) })
+    handler: (params, context) => {
+      assertForkReadsBot(context, params.botId)
+      return { tidyUp: botTidyUpView(context, params.botId) }
+    }
   }),
   defineMethod({
     name: 'bots.tidyUp.now',

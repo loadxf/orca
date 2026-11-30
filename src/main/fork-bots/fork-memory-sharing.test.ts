@@ -2,21 +2,95 @@
 // another bot's memory; choosing a bot by name syncs both sides; "no bots" survives a blanket change
 // elsewhere; a bot created by a bot starts with no sharing.
 import { describe, expect, it } from 'vitest'
+import type { Project, ProjectHostSetup } from '../../shared/project/project-types'
+import { ForkStore } from '../fork-store/fork-store'
 import type { ForkCaller } from './fork-caller'
 import { FORK_NOT_YOUR_MEMORY, forkMemoryChanger } from './fork-memory-access'
+import { forkMayReadBot, MEMORY_SHARING_KIND } from './fork-memory-sharing'
+import { setProjectBots, type ForkBotsHost } from './fork-project-bots'
+
+const PROJECT_ID = 'github:acme/app'
+
+const project: Project = {
+  id: PROJECT_ID,
+  displayName: 'app',
+  badgeColor: '',
+  sourceRepoIds: ['repo-1'],
+  createdAt: 1,
+  updatedAt: 1
+}
+
+const localSetup: ProjectHostSetup = {
+  id: 'setup-1',
+  projectId: PROJECT_ID,
+  hostId: 'local',
+  repoId: 'repo-1',
+  path: '/work/app',
+  displayName: 'app',
+  setupState: 'ready',
+  setupMethod: 'legacy-repo',
+  createdAt: 1,
+  updatedAt: 1
+}
+
+const host: ForkBotsHost = {
+  getProjects: () => [project],
+  getProjectHostSetups: () => [localSetup],
+  getBots: () => [{ id: 'bot-a' }, { id: 'bot-b' }, { id: 'bot-c' }]
+}
 
 const OWNER: ForkCaller = { kind: 'owner' }
+const UNKNOWN: ForkCaller = { kind: 'unknown' }
 const A_CHAT: ForkCaller = { kind: 'bot', botId: 'bot-a', sessionId: 'chat-a', agent: false }
 const A_AGENT: ForkCaller = { kind: 'bot', botId: 'bot-a', sessionId: 'worker-a', agent: true }
 
+const bot = (botId: string): ForkCaller => ({
+  kind: 'bot',
+  botId,
+  sessionId: `chat-${botId}`,
+  agent: false
+})
+
 describe('memory sharing', () => {
   it('a bot cannot write another bot’s memory; its own change is recorded as its chat', () => {
-    for (const caller of [A_CHAT, A_AGENT, { kind: 'unknown' } satisfies ForkCaller]) {
+    for (const caller of [A_CHAT, A_AGENT, UNKNOWN]) {
       expect(() => forkMemoryChanger(caller, 'bot-b')).toThrow(FORK_NOT_YOUR_MEMORY)
     }
-    expect(() => forkMemoryChanger({ kind: 'unknown' }, 'bot-a')).toThrow(FORK_NOT_YOUR_MEMORY)
+    expect(() => forkMemoryChanger(UNKNOWN, 'bot-a')).toThrow(FORK_NOT_YOUR_MEMORY)
     expect(forkMemoryChanger(A_CHAT, 'bot-a')).toEqual({ kind: 'bot', sessionId: 'chat-a' })
     expect(forkMemoryChanger(A_AGENT, 'bot-a')).toEqual({ kind: 'bot', sessionId: 'worker-a' })
     expect(forkMemoryChanger(OWNER, 'bot-b')).toEqual({ kind: 'owner' })
+  })
+
+  it('a bot never reads memory its settings, or the other bot’s, do not allow', () => {
+    const store = ForkStore.inMemory()
+    const reads = (caller: ForkCaller, botId: string) => forkMayReadBot(store, host, caller, botId)
+    // The default: every bot shares with every bot.
+    expect(reads(bot('bot-a'), 'bot-b')).toBe(true)
+    expect(reads(UNKNOWN, 'bot-b')).toBe(true)
+
+    store.write(MEMORY_SHARING_KIND, 'bot-b', { mode: 'none', bots: [], projects: [] })
+    expect(reads(bot('bot-a'), 'bot-b')).toBe(false)
+    expect(reads(bot('bot-b'), 'bot-a')).toBe(false)
+    expect(reads(UNKNOWN, 'bot-b')).toBe(false)
+    expect(reads(bot('bot-b'), 'bot-b')).toBe(true)
+    expect(reads(OWNER, 'bot-b')).toBe(true)
+
+    // One side choosing the other is not enough: both settings must let each other in.
+    store.write(MEMORY_SHARING_KIND, 'bot-a', { mode: 'chosen', bots: ['bot-b'], projects: [] })
+    expect(reads(bot('bot-a'), 'bot-b')).toBe(false)
+    expect(reads(bot('bot-c'), 'bot-a')).toBe(false)
+    // An unproven caller reads only a bot that shares with every bot.
+    expect(reads(UNKNOWN, 'bot-a')).toBe(false)
+    expect(reads(UNKNOWN, 'bot-c')).toBe(true)
+
+    // "Same project" follows the project's bots as assigned now.
+    store.write(MEMORY_SHARING_KIND, 'bot-b', { mode: 'project', bots: [], projects: [] })
+    store.write(MEMORY_SHARING_KIND, 'bot-c', { mode: 'project', bots: [], projects: [] })
+    expect(reads(bot('bot-c'), 'bot-b')).toBe(false)
+    setProjectBots(store, host, OWNER, { projectId: PROJECT_ID, botIds: ['bot-b', 'bot-c'] })
+    expect(reads(bot('bot-c'), 'bot-b')).toBe(true)
+    setProjectBots(store, host, OWNER, { projectId: PROJECT_ID, botIds: ['bot-b'] })
+    expect(reads(bot('bot-c'), 'bot-b')).toBe(false)
   })
 })

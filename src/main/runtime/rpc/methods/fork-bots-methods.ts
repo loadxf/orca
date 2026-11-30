@@ -5,6 +5,7 @@ import { defineMethod } from '../core'
 import { FORK_BOTS_FILE_METHODS } from './fork-bots-file-methods'
 import { FORK_BOTS_SETTINGS_METHODS } from './fork-bots-settings-methods'
 import { FORK_BOTS_PLUGIN_METHODS } from './fork-bots-plugin-methods'
+import { forkReadableBotIds } from './fork-bots-read-access'
 
 /** Fork-owned bots methods. */
 export const FORK_BOT_METHODS = [
@@ -12,9 +13,12 @@ export const FORK_BOT_METHODS = [
     name: 'bots.fork.chatPanes',
     permission: 'workspace',
     params: BotChatsOwn,
-    handler: async (params, { runtime }) => ({
-      panes: runtime.bots.enabled()
-        ? await readBotChatPanes(runtimeBotChatTreeHost(runtime), params.botIds)
+    handler: async (params, context) => ({
+      panes: context.runtime.bots.enabled()
+        ? await readBotChatPanes(
+            runtimeBotChatTreeHost(context.runtime),
+            forkReadableBotIds(context, params.botIds)
+          )
         : {}
     })
   }),

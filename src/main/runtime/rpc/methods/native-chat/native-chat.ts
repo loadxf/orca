@@ -14,6 +14,7 @@ import type {
 import { nativeChatTranscriptPathOnExecutionHost } from '../../../../native-chat/transcript-filesystem/ssh-transcript-path'
 import { defineMethod, defineStreamingMethod, type RpcContext } from '../../core'
 import { sanitizeNativeChatRpcBlock } from './native-chat-rpc-block-sanitize'
+import { assertForkAppRead } from '../fork-bots-read-access'
 import {
   boundNativeChatRpcPageByBytes,
   nativeChatRpcAppendBatches
@@ -94,7 +95,9 @@ export const NATIVE_CHAT_METHODS = [
     name: 'nativeChat.readSession',
     permission: 'workspace',
     params: NativeChatSession,
-    handler: async (params, { runtime, clientKind, signal }) => {
+    handler: async (params, context) => {
+      assertForkAppRead(context, 'A chat transcript')
+      const { runtime, clientKind, signal } = context
       const limit = params.limit ?? MOBILE_NATIVE_CHAT_DEFAULT_WINDOW
       const result = await readNativeChatTranscriptTail(
         {

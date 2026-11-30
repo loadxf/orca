@@ -30,6 +30,7 @@ import { BOT_AGENT_CHOICES_METHOD } from './bots-agent-choices'
 import { BOT_CHATS_METHODS, botChatsSummary, readBotChats } from './bots-chats'
 import { BOT_CHAT_TREE_METHODS } from './bots-chat-tree'
 import { FORK_BOT_METHODS } from './fork-bots-methods'
+import { forkReadsBot } from './fork-bots-read-access'
 import { BOT_MEMORY_METHODS } from './bots-memory'
 import { BOT_KICKOFF_METHODS } from './bots-kickoff'
 import { namedOrCallerBot } from './bots-caller-bot'
@@ -152,6 +153,7 @@ export const BOT_METHODS = [
           : null
       const callerSessionId = caller ? params.callerSessionId : undefined
       const records = runtime.bots.list()
+      const reads = forkReadsBot(context)
       // A paired client reads each server itself, so only a host's own callers fan out.
       const paired =
         params.allComputers && context.pairedDeviceId === undefined
@@ -165,7 +167,7 @@ export const BOT_METHODS = [
           const bot = records.find((record) => record.id === rosterEntry.id)
           // Unreadable chats leave the list printing, without that line.
           const chats =
-            bot && !params.withoutChats
+            bot && !params.withoutChats && reads(bot.id)
               ? await Promise.resolve()
                   .then(() => readBotChats(runtime, bot, callerSessionId ?? null))
                   .then(botChatsSummary)
