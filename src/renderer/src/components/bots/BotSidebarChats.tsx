@@ -354,7 +354,7 @@ function BotSidebarChat({
           <span
             className={cn(
               'min-w-0 flex-1 truncate text-foreground',
-              (chat.unread || active) && 'font-semibold'
+              chat.unread && 'font-semibold'
             )}
           >
             {title}
