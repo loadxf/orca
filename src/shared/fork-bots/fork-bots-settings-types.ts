@@ -4,4 +4,12 @@ import type { ExecutionHostId } from '../execution-host/execution-host'
 export type ForkBotsSettings = {
   /** The computer bots' projects use unless a project names its own. First version: this one. */
   defaultComputer: ExecutionHostId
+  /** Each project's settings, by project id; a project with none set is absent. */
+  projects: Record<string, ForkProjectBotsSettings>
+}
+
+/** What the owner set on one project's Bots section (plan 6.2). */
+export type ForkProjectBotsSettings = {
+  /** The project's own computer; null means the default. */
+  computer: ExecutionHostId | null
 }

@@ -1,8 +1,12 @@
-import { ForkSetDefaultComputer } from '../../../../shared/fork-bots/fork-bots-settings-params'
+import {
+  ForkSetDefaultComputer,
+  ForkSetProjectComputer
+} from '../../../../shared/fork-bots/fork-bots-settings-params'
 import type { ForkBotsSettings } from '../../../../shared/fork-bots/fork-bots-settings-types'
 import type { ProjectCatalog } from '../../../fork-bots/bot-chat-projects'
 import { forkCallerOf } from '../../../fork-bots/fork-caller'
-import { readDefaultComputer, setDefaultComputer } from '../../../fork-bots/fork-computers'
+import { setDefaultComputer, setProjectComputer } from '../../../fork-bots/fork-computers'
+import { readForkBotsSettings } from '../../../fork-bots/fork-bots-settings'
 import { getActiveForkStoreFor, type ForkStore } from '../../../fork-store/fork-store'
 import { defineMethod, type RpcContext } from '../core'
 
@@ -25,8 +29,8 @@ export const FORK_BOTS_SETTINGS_METHODS = [
     permission: 'workspace',
     params: null,
     handler: (_params, { runtime }): ForkBotsSettings => {
-      const { store } = forkSettingsOf(runtime)
-      return { defaultComputer: readDefaultComputer(store) }
+      const { store, catalog } = forkSettingsOf(runtime)
+      return readForkBotsSettings(store, catalog)
     }
   }),
   defineMethod({
@@ -39,6 +43,16 @@ export const FORK_BOTS_SETTINGS_METHODS = [
         forkCallerOf(context),
         params.computer
       )
+      return { ok: true }
+    }
+  }),
+  defineMethod({
+    name: 'bots.fork.setProjectComputer',
+    permission: 'settings-write',
+    params: ForkSetProjectComputer,
+    handler: (params, context) => {
+      const { store, catalog } = forkSettingsOf(context.runtime)
+      setProjectComputer(store, catalog, forkCallerOf(context), params)
       return { ok: true }
     }
   })

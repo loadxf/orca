@@ -18,6 +18,15 @@
       },
       "computer": {
         "notForBotsYet": "{{computer}} (not available for bots yet)"
+      },
+      "projectSettings": {
+        "title": "Bots",
+        "description": "How bots work on this project. Only you can change these; a bot cannot.",
+        "computer": "Computer",
+        "computerDescription": "The computer this project’s bots work on, among the ones it is set up on.",
+        "defaultComputer": "Default ({{computer}})",
+        "notAvailable": "Bots are not available for projects on {{computer}} yet. They work on this computer only for now.",
+        "notSetUp": "This project is not set up on any computer, so it has no bots."
       }
     }
   }
