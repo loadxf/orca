@@ -6,10 +6,10 @@ export const ForkFileChat = lazyZodSchema(() =>
   z.object({ project: z.string().trim().min(1).max(512) })
 )
 
-/** What the filing did: this chat filed, or a new chat started and filed (a later message named the
- *  project), each with the line the bot is told. */
+/** What the filing did: this chat filed, a new chat started and filed (a later message named the
+ *  project), or a Join card shown (the bot is not on the project), each with the line the bot is told. */
 export type ForkFileChatResult = {
-  outcome: 'filed' | 'new-chat'
+  outcome: 'filed' | 'new-chat' | 'join-card'
   projectId: string
   projectName: string
   chatId: string

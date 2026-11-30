@@ -41,6 +41,13 @@
         "foot": "The same as each project’s assigned bots. Only you can change these; a bot cannot.",
         "notHere": "On {{computer}}: not available for bots yet",
         "full": "Has {{max}} bots, the most a project holds"
+      },
+      "projectJoin": {
+        "heading": "Join project",
+        "title": "{{bot}} asks to join {{project}}",
+        "body": "Approving adds {{bot}} to {{project}}’s assigned bots and files this conversation there.",
+        "approve": "Approve",
+        "approved": "Joined"
       }
     }
   }

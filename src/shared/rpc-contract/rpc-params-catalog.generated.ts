@@ -54,6 +54,7 @@ import {
   ForkSetProjectInstructions
 } from '../fork-bots/fork-bots-settings-params'
 import { ForkFileChat } from '../fork-bots/fork-file-chat-types'
+import { ForkApproveProjectJoin } from '../fork-bots/fork-project-join-card'
 import { MobileWebBundleChunkParamsSchema } from '../mobile-web-bundle/bundle-rpc-contract'
 import { MobileWebBundleLocaleCatalogParamsSchema } from '../mobile-web-bundle/locale-catalog-contract'
 import { OrcadMigrationBlobChunkRequestSchema } from '../orcad-migration/orcad-migration-blob-transfer'
@@ -1362,6 +1363,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.create': BotCreate,
   'bots.createOffer': BotCreateOfferRequest,
   'bots.delete': BotDelete,
+  'bots.fork.approveProjectJoin': ForkApproveProjectJoin,
   'bots.fork.chatPanes': BotChatsOwn,
   'bots.fork.fileChat': ForkFileChat,
   'bots.fork.setBotProject': ForkSetBotProject,

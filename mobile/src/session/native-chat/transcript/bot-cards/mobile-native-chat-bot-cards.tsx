@@ -73,6 +73,8 @@ const MOBILE_BOT_CARDS: NativeChatPhoneBotCardRenderers<
       fontScale={fontScale}
     />
   ),
+  // Fork: joining a project is approved only on the desktop (plan 5.2); the phone shows the host's line.
+  projectJoin: () => null,
   toolAdded: (added, { timestamp, fontScale }) => (
     <MobileBotToolAddedCard added={added} timestamp={timestamp} fontScale={fontScale} />
   ),

@@ -3,6 +3,7 @@ import { BotMemoryUpdatedNoteSchema } from '../../../shared/bots/bot-memory-upda
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { storedRefusalReference } from './durable-rows/journal-storage-refusal-schema'
+import { ForkProjectJoinCardSchema } from '../../../shared/fork-bots/fork-project-join-card'
 
 const text = lazyZodSchema(() => z.string().optional())
 
@@ -266,6 +267,7 @@ export const storedBotStatusNotes = {
   connectorOffer: lazyZodSchema(() => storedConnectorOffer.optional()),
   handoffOffer: lazyZodSchema(() => legacyHandoffOffer.optional()),
   botCreateOffer: lazyZodSchema(() => storedBotCreateOffer.optional()),
+  forkProjectJoin: lazyZodSchema(() => ForkProjectJoinCardSchema.optional()),
   botImportPlan: lazyZodSchema(() => storedBotImportPlan.optional()),
   botImportDone: lazyZodSchema(() => storedBotImportDone.optional()),
   botRequest: lazyZodSchema(() => storedBotRequestCard.optional()),

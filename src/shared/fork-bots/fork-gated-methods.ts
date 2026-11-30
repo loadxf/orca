@@ -21,5 +21,6 @@ export const FORK_GATED_RPC_METHODS: ReadonlySet<string> = new Set([
   'bots.fork.setProjectBots',
   'bots.fork.setProjectInstructions',
   'bots.fork.setBotProject',
-  'bots.fork.fileChat'
+  'bots.fork.fileChat',
+  'bots.fork.approveProjectJoin'
 ])
