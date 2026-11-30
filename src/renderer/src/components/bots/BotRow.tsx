@@ -28,6 +28,7 @@ import { setBotPurpose } from './bot-purpose-cache'
 import { botSidebarEntryKey } from './bot-sidebar-entry-keys'
 import { UnreadCountBubble } from '../fork-bots/UnreadCountBubble'
 import { useBotUnreadChatCount } from '../fork-bots/use-bot-unread-chat-count'
+import { startBotRowChat } from '../fork-bots/start-bot-row-chat'
 
 type BotRowFold = {
   folded: boolean
@@ -76,8 +77,8 @@ export function BotRow({
 
   // Opening never unfolds; only the chevron folds. A double-click's second click renames, a held key repeats.
   const open = (event: { detail: number; repeat?: boolean }): void => {
-    if (!(event.detail > 1 || event.repeat)) {
-      openBotFromSidebar(bot, onOpen)
+    if (!(event.detail > 1 || event.repeat) && openBotFromSidebar(bot, onOpen) && !offline) {
+      startBotRowChat(bot)
     }
   }
   return (
