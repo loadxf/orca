@@ -6,7 +6,7 @@ import { defineMethod } from '../core'
 /** Fork-owned bots methods. */
 export const FORK_BOT_METHODS = [
   defineMethod({
-    name: 'fork.bots.chatPanes',
+    name: 'bots.fork.chatPanes',
     permission: 'workspace',
     params: BotChatsOwn,
     handler: async (params, { runtime }) => ({

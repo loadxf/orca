@@ -18,7 +18,7 @@ const chatPanes = createBotHostPerBotRead<
   readonly BotChatPane[],
   { panes: Record<string, BotChatPane[]> }
 >({
-  method: 'fork.bots.chatPanes',
+  method: 'bots.fork.chatPanes',
   kinds: ['chats', 'threads', 'bot'],
   pick: (answer) => answer.panes,
   same: samePanes,

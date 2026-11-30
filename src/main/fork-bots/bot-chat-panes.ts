@@ -1,4 +1,4 @@
-// `fork.bots.chatPanes`: every chat and its pane for each bot on the host, so a folded bot row or a
+// `bots.fork.chatPanes`: every chat and its pane for each bot on the host, so a folded bot row or a
 // project header can count unread chats from the window's read state without reading chat trees.
 import { buildBotChatBase, readBotChatInputs } from '../bots/bot-chat-tree-base'
 import type { BotChatTreeHost } from '../bots/bot-chat-tree-host'
