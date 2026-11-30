@@ -27,10 +27,10 @@ export async function readBotChatPanes(
           inputs,
           store.listRecords()
         )
-    byBot[bot.id] = [...build.chats.values()].map((chat) => ({
-      chatId: chat.chatId,
-      paneKey: chat.paneKey
-    }))
+    // A chat nobody wrote in has no turn to be unread, and the list drops it once its tab closes.
+    byBot[bot.id] = [...build.chats.values()].flatMap((chat) =>
+      chat.empty ? [] : [{ chatId: chat.chatId, paneKey: chat.paneKey }]
+    )
   }
   return byBot
 }
