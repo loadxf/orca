@@ -14,7 +14,8 @@ import { NO_LINKED_SKILLS, type LinkedSkills } from '../native-chat/native-chat-
 import { forkAgentLinkedSkills } from './fork-agent-skills'
 import type { OrchestrationDb } from '../runtime/orchestration/db/orchestration-db'
 import { botAgentRulesNote, readBotAgentRules } from './fork-bot-agent-rules'
-import { withTurnNote } from './fork-project-turn-context'
+import { withTurnNote, type ForkBriefingStore } from './fork-project-turn-context'
+import { installForkFenceHost } from './fork-memory-fence'
 import {
   forkBotOfSession,
   installForkSessionBots,
@@ -69,6 +70,7 @@ export function withForkAgentSettings<W extends ForkWiring>(
   deps: Omit<ForkSessionBotDeps, 'bots'> & {
     bots: () => readonly Bot[]
     repos: () => readonly Repo[]
+    orcaStore: () => ForkBriefingStore
   }
 ): W {
   const agentBot = (record: AgentSessionRecord): Bot | null => {
@@ -100,6 +102,7 @@ export function withForkAgentSettings<W extends ForkWiring>(
         return NO_LINKED_SKILLS
       }
     }
+  installForkFenceHost({ orcaStore: deps.orcaStore, bots: deps.bots })
   installForkSessionBots({
     ...deps,
     db: () => {

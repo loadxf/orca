@@ -232,6 +232,7 @@ export abstract class OrcaRuntimeWithGetWorktreePs extends RuntimeChatWorkerEven
         withForkAgentSettings(this.botStructuredSessionHostDeps(requireStore), {
           bots: () => requireStore().getBots?.() ?? [],
           repos: () => requireStore().getRepos(),
+          orcaStore: () => requireStore(),
           db: () => this.getOrchestrationDb()
         }),
       usageLimitAutoContinueHostDeps: () => this.usageLimitAutoContinueHostDeps(),
