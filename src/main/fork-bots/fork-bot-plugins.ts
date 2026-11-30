@@ -132,7 +132,8 @@ export async function listClaudePlugins(
 
 type ClaudeSettingsOverlay = { settings?: string | Record<string, unknown> }
 
-/** A Claude launch's options with its bot's plugin choices laid over the session's settings. */
+/** A Claude launch's options with its bot's plugin choices laid over the session's settings: a bot's
+ *  chat, or an agent its chat started. */
 export function withForkClaudePlugins<O extends ClaudeSettingsOverlay>(
   sessionId: string,
   options: O
@@ -140,7 +141,8 @@ export function withForkClaudePlugins<O extends ClaudeSettingsOverlay>(
   let choices: Record<string, boolean>
   try {
     const bot = forkBotOfSession(sessionId)
-    choices = bot && !bot.agent ? readBotClaudePlugins(getActiveForkStore(), bot.botId) : {}
+    // The bot's own chats and the Claude agents it starts (plan 5.4).
+    choices = bot ? readBotClaudePlugins(getActiveForkStore(), bot.botId) : {}
   } catch (error) {
     console.warn("[fork-bots] could not read a bot's plugin switches at launch", error)
     return options
@@ -185,7 +187,8 @@ export function setBotCodexPlugins(
   notifyForkBotsChanged()
 }
 
-/** A Codex launch's thread config, with every plugin off when its bot's switch is off. */
+/** A Codex launch's thread config, with every plugin off when its bot's switch is off: a bot's chat,
+ *  or an agent its chat started. */
 export function withForkCodexPlugins(
   sessionId: string,
   threadConfig: Record<string, unknown> | null
@@ -193,7 +196,8 @@ export function withForkCodexPlugins(
   let off = false
   try {
     const bot = forkBotOfSession(sessionId)
-    off = bot !== null && !bot.agent && readBotCodexPluginsOff(getActiveForkStore(), bot.botId)
+    // The bot's own chats and the Codex agents it starts (plan 5.4).
+    off = bot !== null && readBotCodexPluginsOff(getActiveForkStore(), bot.botId)
   } catch (error) {
     console.warn("[fork-bots] could not read a bot's Codex plugin switch at launch", error)
   }

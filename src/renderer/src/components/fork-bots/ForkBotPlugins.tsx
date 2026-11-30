@@ -49,7 +49,7 @@ function ClaudePluginSwitches({
       title={t('fork.bots.plugins.claudeTitle', 'Claude Code plugins')}
       foot={t(
         'fork.bots.plugins.claudeFoot',
-        'Applied when its chats start. A plugin switched off brings none of its skills, hooks or tool servers. Only you can change these; a bot cannot.'
+        'Applied when its chats, and the Claude Code agents it starts, start. A plugin switched off brings none of its skills, hooks or tool servers. Only you can change these; a bot cannot.'
       )}
     >
       {plugins.map((plugin) => {
@@ -108,7 +108,7 @@ function CodexPluginsSwitch({
       title={title}
       foot={t(
         'fork.bots.plugins.codexFoot',
-        'All on or all off for its chats, from when they start: this Codex cannot switch single plugins off for one chat. Only you can change this; a bot cannot.'
+        'All on or all off for its chats and the Codex agents it starts, from when they start: this Codex cannot switch single plugins off for one chat. Only you can change this; a bot cannot.'
       )}
     >
       <SettingsInsetRow
