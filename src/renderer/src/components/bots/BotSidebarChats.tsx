@@ -7,11 +7,7 @@ import { formatShortTimeAgo } from '@/lib/time-format/short-time-ago'
 import { cn } from '@/lib/class-names'
 import { useAppStore } from '@/store'
 import type { Bot } from '../../../../shared/bot-types'
-import {
-  botChatFoldKey,
-  chatFoldSummary,
-  type BotChatTreeChat
-} from '../../../../shared/bots/bot-chat-tree'
+import { botChatFoldKey, chatFoldSummary } from '../../../../shared/bots/bot-chat-tree'
 import {
   botLiveWorkspaceIds,
   botSidebarListedChats,
@@ -265,10 +261,6 @@ function olderRowView(chatView: BotSidebarChatView<Worktree>): BotSidebarChatVie
   }
 }
 
-function chatTitle(t: ReturnType<typeof useTranslate>, chat: BotChatTreeChat): string {
-  return chat.origin === 'home' ? t('bots.chats.home', 'Home Chat') : chat.title
-}
-
 function trailingText(t: Translate, trailing: BotSidebarChatTrailing | null): string | null {
   if (!trailing) {
     return null
@@ -302,7 +294,7 @@ function BotSidebarChat({
   const t = useTranslate()
   const { chat, foldable, open, lines, paging, steps } = view
   const { active, toggle, highlight } = useBotChatPress(bot, chat.chatId)
-  const title = chatTitle(t, chat)
+  const title = chat.title
   const label = useBotChatLabel(chat, title)
   const trailing = trailingText(t, view.trailing)
   // A press only switches to the chat; only the chevron shows or hides its workers. Pressed while

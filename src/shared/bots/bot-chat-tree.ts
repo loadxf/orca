@@ -91,9 +91,6 @@ function waitsOnOwner(chat: BotChatTreeChat): boolean {
 }
 
 function orderRank(chat: BotChatTreeChat): number {
-  if (chat.origin === 'home' && !chat.closed) {
-    return 0
-  }
   if (chat.closed) {
     return 4
   }
@@ -106,7 +103,7 @@ function orderRank(chat: BotChatTreeChat): number {
   return 3
 }
 
-/** Home pinned, then chats waiting on the owner, then replying, then newest; closed last. */
+/** Chats waiting on the owner, then replying, then newest; closed last. Home Chat is not pinned. */
 export function orderBotChats(chats: readonly BotChatTreeChat[]): BotChatTreeChat[] {
   return [...chats].sort((a, b) => orderRank(a) - orderRank(b) || b.lastActiveAt - a.lastActiveAt)
 }

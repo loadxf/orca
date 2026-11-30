@@ -1,6 +1,6 @@
 import { BotChat } from '../../../../shared/rpc-contract/bots-params'
 import { botFirstKickoff } from '../../../../shared/bots/bot-import'
-import { releaseReplacedHomes } from '../../../bots/bot-home-chat-name'
+import { releaseHomeNames } from '../../../bots/bot-home-chat-name'
 import { retryBotKickoff } from '../../../bots/bot-kickoff-retry'
 import { requireStructuredHost, runtimeBotChats } from '../../../bots/bot-chat-session'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
@@ -34,11 +34,11 @@ export const BOT_KICKOFF_METHODS = [
       runtime.bots.assertEnabled()
       const chats = runtimeBotChats(runtime)
       const current = () => runtime.bots.list().find((entry) => entry.id === params.botId)
-      // Under the Chat's lock, a Home replaced before replaced Homes were renamed is renamed too.
+      // Under the Chat's lock, every chat Orca named Home, the Chat too, is named from its content.
       const sessionId = await chats.withChat(params.botId, async (id) => {
         const opened = current()
         if (opened) {
-          await releaseReplacedHomes(await requireStructuredHost(runtime), opened)
+          await releaseHomeNames(await requireStructuredHost(runtime), opened)
         }
         return id
       })

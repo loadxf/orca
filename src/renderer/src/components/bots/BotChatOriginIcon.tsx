@@ -1,5 +1,5 @@
 // A bot chat's row glyphs, the same in the Activity panel and the sidebar; never the bot's picture.
-import { CalendarClock, House, MessageSquare } from 'lucide-react'
+import { CalendarClock, MessageSquare } from 'lucide-react'
 import { GaugeMaxIcon } from '@/components/icons/GaugeMaxIcon'
 import { AgentWorkingSpinner } from '@/components/agent/status/AgentWorkingSpinner'
 import { StateIndicatorTooltip } from '@/components/agent/status/StateIndicatorTooltip'
@@ -13,7 +13,8 @@ import type { BotUsageLimitStop } from './use-bot-usage-limit-stops'
 import { SlackIcon } from '../icons/SlackIcon'
 
 const ORIGIN_ICONS = {
-  home: House,
+  // Home Chat is an ordinary chat to the owner: no house, no name of its own.
+  home: MessageSquare,
   slack: SlackIcon,
   linear: LinearIcon,
   github: GitHubIcon,
@@ -24,8 +25,6 @@ const ORIGIN_ICONS = {
 function useChatKindLabel(origin: BotChatOrigin): string {
   const t = useTranslate()
   switch (origin) {
-    case 'home':
-      return t('bots.chats.home', 'Home Chat')
     case 'slack':
       return t('bots.chats.kindSlack', 'Slack thread')
     case 'linear':
@@ -34,6 +33,7 @@ function useChatKindLabel(origin: BotChatOrigin): string {
       return t('bots.chats.kindGithub', 'GitHub thread')
     case 'automation':
       return t('bots.chats.kindAutomation', 'Automation run')
+    case 'home':
     case 'side':
       return t('bots.chats.kindSide', 'Side chat')
   }
