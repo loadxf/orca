@@ -35,6 +35,7 @@ import { useBotSidebarPaging } from './bot-sidebar-paging'
 import { getWorktreeHostIdentity } from '../../../../shared/worktree/host-qualified-identity'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import { useBotsRevealSettle } from './bots-sidebar-reveal-context'
+import { useBotFoldDefaults } from '../fork-bots/use-bot-fold-defaults'
 
 // Under the middle of the bot's 20 px picture: where the guide line down to its chats runs.
 export const BOT_WORKSPACE_LINE_INDENT = 19
@@ -74,6 +75,7 @@ export function BotSidebarEntry({
   const groupKey = getLineageGroupKey(folderWorkspaceKey(home.id))
   const folded = useAppStore((s) => s.collapsedGroups.has(groupKey))
   const toggleCollapsedGroup = useAppStore((s) => s.toggleCollapsedGroup)
+  useBotFoldDefaults(botSidebarEntryKey(bot), groupKey, isActive)
   // Full-page Tasks/Activity views have no open workspace line, as in AttachedWorktreeCards.
   const activeWorktreeId = useAppStore((s) =>
     s.activeView === 'tasks' || s.activeView === 'activity'
