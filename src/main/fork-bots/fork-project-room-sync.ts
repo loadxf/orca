@@ -11,7 +11,12 @@ import { onForkBotsChanged, notifyForkBotsChanged } from './fork-bots-changed'
 import { forkSettingsIfReady } from './fork-handover'
 import { readAssignedBots, type ForkBotsHost } from './fork-project-bots'
 import { readProjectHierarchySettings } from './fork-project-hierarchy'
-import { deleteProjectRoom, readProjectRooms, writeProjectRoom } from './fork-project-rooms'
+import {
+  deleteProjectRoom,
+  noteProjectRoomMembers,
+  readProjectRooms,
+  writeProjectRoom
+} from './fork-project-rooms'
 
 /** The room's members, leader first, and the bot that answers the owner's posts. */
 function wantedRoster(
@@ -136,5 +141,9 @@ export function startForkProjectRooms(groups: BotGroupRuntime, isCurrent: () => 
   }
   stopWatching?.()
   stopWatching = onForkBotsChanged(run)
+  noteProjectRoomMembers((sessionId) => {
+    const found = groups.store.memberOf(sessionId)
+    return found ? { groupId: found.group.id, botId: found.member.botId } : null
+  })
   run()
 }

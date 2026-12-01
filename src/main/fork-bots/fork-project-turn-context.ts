@@ -1,6 +1,8 @@
 // Adds the project note (fork-project-briefing.ts) to a bot chat's per-turn context: on its first turn
 // filed under a project, and again whenever the project's instructions, hierarchy or the chat's filing
-// change. What a session was given is kept in memory: after a restart the next turn sends it again.
+// change. A member session of a project's room counts as filed under that project. What a session was
+// given is kept in memory: after a restart the next turn sends it again.
+import { isBotGroupMemberSession } from '../../shared/bots/bot-group'
 import { BoundedMap } from '../../shared/collections/bounded-map'
 import type { Project, ProjectHostSetup } from '../../shared/project/project-types'
 import type {
@@ -12,6 +14,7 @@ import { getActiveForkStoreFor } from '../fork-store/fork-store'
 import { readBotChatProject } from './bot-chat-projects'
 import type { ForkBotsHost } from './fork-project-bots'
 import { FORK_PROJECT_UNFILED_NOTE, forkProjectBriefing } from './fork-project-briefing'
+import { projectRoomFiling } from './fork-project-rooms'
 
 /** The host's store as the bots wiring holds it. */
 export type ForkBriefingStore = {
@@ -34,12 +37,15 @@ function noteFor(
     getProjectHostSetups: () => orca.getProjectHostSetups?.() ?? [],
     getBots: () => orca.getBots?.() ?? []
   }
-  const filing = readBotChatProject(host, createChatOrcaSessionIdResolver()(sessionId))
+  const forkStore = getActiveForkStoreFor(host.getProjects())
+  const filing = isBotGroupMemberSession(sessionId)
+    ? projectRoomFiling(forkStore, sessionId)
+    : readBotChatProject(host, createChatOrcaSessionIdResolver()(sessionId))
   const had = given.get(sessionId)
   if (!filing) {
     return had !== undefined && had !== FORK_PROJECT_UNFILED_NOTE ? FORK_PROJECT_UNFILED_NOTE : null
   }
-  const note = forkProjectBriefing(getActiveForkStoreFor(host.getProjects()), host, filing)
+  const note = forkProjectBriefing(forkStore, host, filing)
   return note === had ? null : note
 }
 

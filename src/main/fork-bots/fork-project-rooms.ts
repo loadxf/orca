@@ -24,3 +24,22 @@ export function writeProjectRoom(store: ForkStore, room: ForkProjectRoom): void 
 export function deleteProjectRoom(store: ForkStore, projectId: string): void {
   store.delete(PROJECT_ROOM_KIND, projectId)
 }
+
+/** The room (group) and bot of a group member session; set once the bots runtime's groups start. */
+type RoomMemberLookup = (sessionId: string) => { groupId: string; botId: string } | null
+
+let roomMemberOf: RoomMemberLookup | null = null
+
+export function noteProjectRoomMembers(lookup: RoomMemberLookup): void {
+  roomMemberOf = lookup
+}
+
+/** The project a member session's room is linked to, and the member's bot; null for any other. */
+export function projectRoomFiling(
+  store: ForkStore,
+  sessionId: string
+): { projectId: string; botId: string } | null {
+  const member = roomMemberOf?.(sessionId)
+  const room = member && readProjectRooms(store).find((entry) => entry.groupId === member.groupId)
+  return member && room ? { projectId: room.projectId, botId: member.botId } : null
+}
