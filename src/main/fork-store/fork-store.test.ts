@@ -3,6 +3,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { Project } from '../../shared/project/project-types'
+import type { ForkBotsHost } from '../fork-bots/fork-project-bots'
+import { readBotMemorySharing, setBotMemorySharing } from '../fork-bots/fork-memory-sharing'
 import { ForkStore, forkStoreFile, loadForkStore } from './fork-store'
 import {
   carryForkProjectAfterTransfer,
@@ -38,6 +40,32 @@ describe('fork store project data', () => {
       { key: 'chat-a', projectId: 'github:acme/app', value: { filedAt: 5 } },
       { key: 'chat-b', projectId: 'repo:r2', value: { filedAt: 6 } }
     ])
+  })
+
+  it('keeps a bot’s chosen memory-sharing projects on the project when Orca replaces its id', () => {
+    const store = memoryStore()
+    const projects = [project('repo:r1', ['r1']), project('repo:r2', ['r2'])]
+    const host: ForkBotsHost = {
+      getProjects: () => projects,
+      getProjectHostSetups: () => [],
+      getBots: () => [{ id: 'bot-a' }]
+    }
+    store.followProjects(projects)
+    setBotMemorySharing(
+      store,
+      host,
+      { kind: 'owner' },
+      {
+        botId: 'bot-a',
+        mode: 'chosen',
+        bots: [],
+        projects: ['repo:r1', 'repo:r2']
+      }
+    )
+
+    store.followProjects([project('github:acme/app', ['r1'], 2), project('repo:r2', ['r2'])])
+
+    expect(readBotMemorySharing(store, 'bot-a').projects).toEqual(['github:acme/app', 'repo:r2'])
   })
 
   it('carries a moved project into the other profile and out of the source', () => {

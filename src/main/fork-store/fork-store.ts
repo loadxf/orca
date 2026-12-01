@@ -20,7 +20,8 @@ export function forkStoreFile(profileId: string, userDataPath = getProfileUserDa
 
 export type ForkRecord = { key: string; projectId: string | null; value: unknown }
 
-type StoredRecord = { projectId: string | null; value: unknown }
+/** `names`: other projects the value refers to, kept here so they follow id changes too. */
+type StoredRecord = { projectId: string | null; value: unknown; names?: string[] }
 
 type ForkStoreDocument = {
   version: number
@@ -57,7 +58,14 @@ function parseDocument(text: string, file: string): ForkStoreDocument {
       if (!isObject(entry) || !(entry.projectId === null || typeof entry.projectId === 'string')) {
         throw new Error(`Unrecognized fork store file: ${file}`)
       }
-      records[kind][key] = { projectId: entry.projectId, value: entry.value }
+      const names = Array.isArray(entry.names)
+        ? entry.names.filter((name): name is string => typeof name === 'string')
+        : undefined
+      records[kind][key] = {
+        projectId: entry.projectId,
+        value: entry.value,
+        ...(names && { names })
+      }
     }
   }
   const projects = parsed.projects.filter(
@@ -102,10 +110,23 @@ export class ForkStore {
     return this.document.records[kind]?.[key]?.value
   }
 
-  write(kind: string, key: string, value: unknown, projectId: string | null = null): void {
+  /** `names`: projects the value refers to besides `projectId`; read back with `readNames`. */
+  write(
+    kind: string,
+    key: string,
+    value: unknown,
+    projectId: string | null = null,
+    names?: readonly string[]
+  ): void {
     const entries = (this.document.records[kind] ??= {})
-    entries[key] = { projectId, value: structuredClone(value) }
+    entries[key] = { projectId, value: structuredClone(value), ...(names && { names: [...names] }) }
     this.scheduleSave()
+  }
+
+  /** The projects a record was written as naming, under their current ids; null when it named none. */
+  readNames(kind: string, key: string): string[] | null {
+    const names = this.document.records[kind]?.[key]?.names
+    return names ? [...names] : null
   }
 
   delete(kind: string, key: string): void {
@@ -167,6 +188,9 @@ export class ForkStore {
   private rekeyProject(from: string, to: string): void {
     for (const entries of Object.values(this.document.records)) {
       for (const [key, entry] of Object.entries(entries)) {
+        if (entry.names?.includes(from)) {
+          entry.names = [...new Set(entry.names.map((name) => (name === from ? to : name)))]
+        }
         if (entry.projectId !== from) {
           continue
         }

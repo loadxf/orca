@@ -33,7 +33,8 @@ function strings(value: unknown): string[] {
     : []
 }
 
-/** The bot's setting as stored; a bot with none set shares with all bots. */
+/** The bot's setting as stored; a bot with none set shares with all bots. Its chosen projects are
+ *  kept as the record's project names, so they follow Orca's project id changes. */
 export function readBotMemorySharing(store: ForkStore, botId: string): ForkMemorySharing {
   const value = store.read(MEMORY_SHARING_KIND, botId)
   if (typeof value !== 'object' || value === null || !('mode' in value) || !isMode(value.mode)) {
@@ -42,8 +43,15 @@ export function readBotMemorySharing(store: ForkStore, botId: string): ForkMemor
   return {
     mode: value.mode,
     bots: 'bots' in value ? strings(value.bots) : [],
-    projects: 'projects' in value ? strings(value.projects) : []
+    projects:
+      store.readNames(MEMORY_SHARING_KIND, botId) ??
+      ('projects' in value ? strings(value.projects) : [])
   }
+}
+
+function writeBotMemorySharing(store: ForkStore, botId: string, sharing: ForkMemorySharing): void {
+  const { mode, bots, projects } = sharing
+  store.write(MEMORY_SHARING_KIND, botId, { mode, bots }, null, projects)
 }
 
 /** Whether `from`'s own setting lets `to` in. */
@@ -204,7 +212,7 @@ export function setBotMemorySharing(
     liveBots
   })
   for (const [botId, sharing] of plan) {
-    store.write(MEMORY_SHARING_KIND, botId, sharing)
+    writeBotMemorySharing(store, botId, sharing)
   }
   notifyForkBotsChanged()
 }
@@ -212,7 +220,7 @@ export function setBotMemorySharing(
 /** Plan 5.2: a bot a bot proposed starts on "no bots", so a bot cannot reach memory it may not read
  *  by having a new bot made with the default. Only the owner opens it later. */
 export function startBotWithNoSharing(store: ForkStore, botId: string): void {
-  store.write(MEMORY_SHARING_KIND, botId, { mode: 'none', bots: [], projects: [] })
+  writeBotMemorySharing(store, botId, { mode: 'none', bots: [], projects: [] })
   notifyForkBotsChanged()
 }
 
@@ -234,7 +242,7 @@ export function setProjectMemorySharing(
     on: args.on
   })
   for (const [botId, sharing] of plan) {
-    store.write(MEMORY_SHARING_KIND, botId, sharing)
+    writeBotMemorySharing(store, botId, sharing)
   }
   notifyForkBotsChanged()
 }
