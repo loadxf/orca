@@ -155,6 +155,10 @@
         "allow": "Make the link",
         "declined": "The link was declined in the Orca window.",
         "noWindow": "A pairing link made outside the Orca window needs a click there. Open the Orca window (not minimized) and run this again, or make the link in Orca’s settings."
+      },
+      "devices": {
+        "addedByComputer": "Added by {{computer}}, a paired computer",
+        "linkFromComputerTerminal": "Paired with a link made in a terminal {{computer}} opened"
       }
     }
   }

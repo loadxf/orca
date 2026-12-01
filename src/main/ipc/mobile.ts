@@ -21,6 +21,7 @@ import {
   type MobilePairingQrResult
 } from '../runtime/rpc/server/pairing/mobile-pairing-qr'
 import { usesOlderPairingMethod } from '../runtime/rpc/server/pairing/pairing-ticket-exchange'
+import { phonePairedThrough } from '../fork-pairing/phone-paired-through'
 import {
   MOBILE_PAIRING_OFFER_TTL_MS,
   RUNTIME_PAIRING_OFFER_TTL_MS
@@ -169,7 +170,8 @@ export function registerMobileHandlers(
         pairedAt: d.pairedAt,
         lastSeenAt: d.lastSeenAt,
         usesLegacyEncryption: usesLegacyE2EE(d),
-        ...(usesOlderPairingMethod(d, all) ? { olderPairingMethod: true as const } : {})
+        ...(usesOlderPairingMethod(d, all) ? { olderPairingMethod: true as const } : {}),
+        pairedThrough: phonePairedThrough(d, all)
       }))
     }
   })

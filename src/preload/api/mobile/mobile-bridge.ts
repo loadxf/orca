@@ -4,6 +4,7 @@ import type { MobilePairingConnectionMode } from '../../../shared/remote-runtime
 import type { RuntimePairingReach } from '../../../shared/remote-runtime/pairing/runtime-pairing-reach'
 import type { MobileRelayMintFailure } from '../../../shared/remote-runtime/relay/mobile-relay-mint-failure'
 import type { PreloadApi } from '../../api-types'
+import type { PhonePairedThrough } from '../../../shared/fork-pairing/phone-paired-through'
 
 export const mobileApi = {
   listNetworkInterfaces: (): Promise<{
@@ -66,6 +67,7 @@ export const mobileApi = {
       lastSeenAt: number
       usesLegacyEncryption?: boolean
       olderPairingMethod?: true
+      pairedThrough?: PhonePairedThrough
     }[]
   }> => ipcRenderer.invoke('mobile:listDevices'),
 

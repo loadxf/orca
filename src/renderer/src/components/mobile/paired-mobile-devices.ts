@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useSyncExternalStore } from 'react'
+import type { PhonePairedThrough } from '../../../../shared/fork-pairing/phone-paired-through'
 
 export type PairedMobileDevice = {
   deviceId: string
@@ -9,6 +10,8 @@ export type PairedMobileDevice = {
   usesLegacyEncryption?: boolean
   // Paired by an app from before single-use pairing codes.
   olderPairingMethod?: true
+  // Absent when paired from this Orca.
+  pairedThrough?: PhonePairedThrough
 }
 
 type PairedMobileDevicesSnapshot = {

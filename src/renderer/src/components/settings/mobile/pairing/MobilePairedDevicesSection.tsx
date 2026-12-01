@@ -3,6 +3,7 @@ import { Button } from '../../../ui/button'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import type { PairedMobileDevice } from '../../../mobile/paired-mobile-devices'
 import { LegacyEncryptionNotice } from '../../legacy-encryption-notice'
+import { PhonePairedThroughNote } from '../../../fork-pairing/PhonePairedThroughNote'
 
 type MobilePairedDevicesSectionProps = {
   devices: readonly PairedMobileDevice[]
@@ -44,6 +45,9 @@ export function MobilePairedDevicesSection({
                   {t('auto.components.settings.MobilePane.254a6d09e4', 'Paired')}
                   {new Date(device.pairedAt).toLocaleDateString(intlLocale)}
                 </div>
+                {device.pairedThrough ? (
+                  <PhonePairedThroughNote pairedThrough={device.pairedThrough} />
+                ) : null}
                 {device.usesLegacyEncryption ? (
                   <LegacyEncryptionNotice
                     message={t(
