@@ -14,6 +14,8 @@ import {
   setForkCaller
 } from './fork-caller'
 import { forkCallerTokens } from './fork-caller-tokens'
+import { ForkStore } from '../fork-store/fork-store'
+import { forkSessionGrantAtLaunch, recordForkSessionGrant } from './fork-session-grants'
 
 const GATED = [...FORK_GATED_RPC_METHODS]
 
@@ -83,6 +85,26 @@ describe('fork caller tokens on gated commands', () => {
     expect(forkCallerTokens.envFor('worker-2')).toEqual({})
     expect(forkCallerTokens.envFor('worker-3')).toEqual({})
     expect(forkCallerTokens.envFor('worker-4').ORCA_FORK_CALLER_TOKEN).toBeTruthy()
+  })
+
+  it('gives a token only to a chat recorded as the bot’s, not to any chat in its home', () => {
+    const store = ForkStore.inMemory()
+    recordForkSessionGrant(store, { botId: 'bot-f', sessionId: 'bot-chat', agent: false })
+    const clearedFrom = new Map([['after-clear', 'bot-chat']])
+    const chatOf = (id: string) => clearedFrom.get(id) ?? id
+    expect(forkSessionGrantAtLaunch(store, 'bot-chat', chatOf)).toEqual({
+      botId: 'bot-f',
+      sessionId: 'bot-chat',
+      agent: false
+    })
+    // `/clear` starts a new record of the same chat.
+    expect(forkSessionGrantAtLaunch(store, 'after-clear', chatOf)).toEqual({
+      botId: 'bot-f',
+      sessionId: 'after-clear',
+      agent: false
+    })
+    // An agent-launched chat in the bot's home folder was never recorded.
+    expect(forkSessionGrantAtLaunch(store, 'launched-in-home', chatOf)).toBeNull()
   })
 
   it('keeps who called on the copy of the call context a handler gets', () => {

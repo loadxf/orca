@@ -38,7 +38,7 @@ import {
 } from '../native-chat/native-chat-skill-roots'
 import type { Repo } from '../../shared/repository/repo-types'
 import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/agent-session-record'
-import { forkCallerTokens } from '../fork-bots/fork-caller-tokens'
+import { mintForkCallerTokenAtLaunch } from '../fork-bots/fork-session-grants'
 import {
   withForkProjectBriefing,
   type ForkBriefingStore
@@ -191,8 +191,9 @@ export function botStructuredSessionWiring(deps: {
     // Every launch of a bot's chat, Look around too: a copy left in its config would be readable by it.
     prepareSessionLaunch: async (record) => {
       const bot = botOfRecord(record)
+      // Fork: only a chat the bots runtime started for a bot (or its proven worker) gets its token.
+      mintForkCallerTokenAtLaunch(record.sessionId, (botId) => lookup.hasId(botId), bot)
       if (bot) {
-        forkCallerTokens.mint({ botId: bot.id, sessionId: record.sessionId, agent: false })
         await deps.scrubToolSecrets?.(bot)
         await linkBotOwnSkills(botHomeFolder(bot)).catch((error: unknown) => {
           console.warn("[bots] the bot's own skills could not be linked", bot.id, error)
