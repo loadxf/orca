@@ -25,6 +25,7 @@ import {
   installMainProcessConnectorCloud
 } from '../cloud-startup/main-process-connector-startup'
 import { mainProcessState as state } from '../main-process-state'
+import { windowPairingOfferApproval } from '../../fork-pairing/pairing-offer-window-approval'
 import { logStartupMilestone } from '../diagnostics/startup-diagnostics'
 import { scheduleAgentLaunchRecordWarmup } from '../agent-accounts/agent-launch-record-warmup'
 import { beginChatJournalStartup, chatJournalHostServing } from './chat-journal-startup'
@@ -86,6 +87,10 @@ function installRuntimeRpc(
     webClientRoot: findBundledWebClientRoot(app.getAppPath())
   })
   state.core.runtimeRpc = runtimeRpc
+  // Decision 40: with a window, a pairing link asked for outside it needs a click there.
+  if (!serveOptions && !isOrcadSidecarLaunch()) {
+    runtimeRpc.setPairingOfferApproval(windowPairingOfferApproval(() => state.mainWindow))
+  }
   runtime.setAgentSenderPeerKey(() => runtimeRpc.getE2EEPublicKey())
   runtimeRpc.setMobileDesktopRelayHosts(createRuntimeEnvironmentMobileRelayHosts())
   registerLazyMobileHandlers(runtimeRpc, {

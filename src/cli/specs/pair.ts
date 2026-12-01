@@ -24,7 +24,7 @@ export const PAIR_COMMAND_SPECS: CommandSpec[] = [
       'Mobile pairing is LAN-only (same network or tailnet) unless --relay is given; Relay needs this host’s Orca signed in (`orca auth login`).',
       'An unused offer is reused until --rotate replaces it. After Orca restarts it can’t be printed again, so a new one is made and the earlier link keeps working until --rotate. Clients that already paired keep their access.',
       "--grant-desktop-control lets Orca drive this machine's desktop (orca computer) for the paired Orca. Off, Orca won't do it for the client; anything with a terminal here can. It applies only to an access link, not to a phone.",
-      'Paired clients and phones can’t create offers through Orca, but anything with a terminal here can. Revoking a paired client also revokes links made from terminals it opened.'
+      'Paired clients and phones can’t create offers through Orca. With the desktop app running, the link is made only after you allow it in the Orca window; `orca serve` has no window and makes it at once. Revoking a paired client also revokes links made from terminals it opened.'
     ],
     examples: [
       'orca pair --mobile',

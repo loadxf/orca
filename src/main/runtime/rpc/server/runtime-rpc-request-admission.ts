@@ -7,6 +7,10 @@ import { RuntimeRpcBinaryRouting } from './runtime-rpc-binary-routing'
 import { classifyRuntimeLongPoll, type RuntimeLongPollClass } from './runtime-rpc-long-poll'
 import { OWNER_RPC_CALLER_SCOPE, type RpcCallerScope } from '../callers/rpc-caller-scope'
 import { LOCAL_CLI_RPC_CALLER } from '../callers/rpc-caller-identity'
+import {
+  withPairingOfferApproval,
+  type PairingOfferApproval
+} from '../../../fork-pairing/pairing-offer-approval'
 
 // Short calls that stop on disconnect without long-poll keepalives or admission slots.
 const DISCONNECT_FORWARDED_METHODS = new Set([
@@ -16,6 +20,13 @@ const DISCONNECT_FORWARDED_METHODS = new Set([
 ])
 
 export class RuntimeRpcRequestAdmission extends RuntimeRpcBinaryRouting {
+  // Set where Orca has its window; a server with no window keeps `orca pair` as it was.
+  private pairingOfferApproval: PairingOfferApproval | null = null
+
+  setPairingOfferApproval(approval: PairingOfferApproval | null): void {
+    this.pairingOfferApproval = approval
+  }
+
   // One-shot Unix requests use shared tokens from mode-0600 metadata (design §3.1).
   protected async handleMessage(
     rawMessage: string,
@@ -57,7 +68,14 @@ export class RuntimeRpcRequestAdmission extends RuntimeRpcBinaryRouting {
         connectionSignal: context?.signal,
         caller: LOCAL_CLI_RPC_CALLER,
         callerScope,
-        pairingOffers: callerScope.kind === 'owner' ? this.ownerPairingOffers() : undefined
+        pairingOffers:
+          callerScope.kind === 'owner'
+            ? withPairingOfferApproval(
+                this.ownerPairingOffers(),
+                this.pairingOfferApproval,
+                context?.signal
+              )
+            : undefined
       })
     } finally {
       this.releaseLongPoll(longPoll)

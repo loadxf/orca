@@ -145,6 +145,17 @@
       "noContext": "Couldn't read this chat so far. Try again.",
       "continue": "Continue",
       "divider": "Continued on {{agent}}, from {{fromAgent}}"
+    },
+    "pairing": {
+      "windowApproval": {
+        "mobileMessage": "A program on this computer asked for a link to pair a phone with Orca.",
+        "runtimeMessage": "A program on this computer asked for a link to connect another Orca to this one.",
+        "detail": "Whoever holds the link can use this Orca. Allow it only if you just ran `orca pair` yourself.",
+        "desktopControl": "The link also lets that Orca control this computer’s desktop.",
+        "allow": "Make the link",
+        "declined": "The link was declined in the Orca window.",
+        "noWindow": "A pairing link made outside the Orca window needs a click there. Open the Orca window (not minimized) and run this again, or make the link in Orca’s settings."
+      }
     }
   }
 }
