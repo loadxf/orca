@@ -14,6 +14,7 @@ import {
   assertNotFromOutsideChat,
   outsideChatCandidates
 } from '../../fork-assistant/assistant-chat-kind'
+import { assertAssistantNotCoding } from '../../fork-assistant/assistant-not-coding'
 
 /** A call's context. Handlers see the scope admission checked, which a pinned dispatcher sets for every call. */
 export function rpcCallContext(
@@ -39,5 +40,6 @@ export function guardedRpcCallContext(...args: Parameters<typeof rpcCallContext>
   setForkCaller(context, resolveForkCaller(request.method, request.params, context.caller))
   assertAssistantSettingsCaller(request.method, request.params, context)
   assertNotFromOutsideChat(outsideChatCandidates(request, context))
+  assertAssistantNotCoding(request, context)
   return context
 }
