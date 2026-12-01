@@ -18,6 +18,9 @@ import {
 } from './fork-memory-sharing'
 import { setProjectBots, type ForkBotsHost } from './fork-project-bots'
 import { sharedMemoryNote } from './fork-shared-memory'
+import { withForkMemorySource } from './fork-memory-edit-source'
+import { applyBotMemoryChange } from '../../shared/bot-memory-lines'
+import { quickAddBotMemoryChange } from '../../shared/bot-memory-quick-add'
 
 const PROJECT_ID = 'github:acme/app'
 
@@ -242,5 +245,21 @@ describe('memory sharing', () => {
     )
     expect(note).not.toContain('Ship on Fridays')
     expect(note).toContain('1 line Forkpeer wrote while acting for someone other than its owner')
+  })
+
+  it('a line a bot saves through Orca while acting for someone else is marked and not shared', () => {
+    const memory = ['# Memory', '', '- 2026-11-30 The owner prefers short replies', ''].join('\n')
+    const add = (file: string) =>
+      quickAddBotMemoryChange(file, 'Ship on Fridays', '2026-11-30').change
+    const saved = (by: Parameters<typeof withForkMemorySource>[0], source: string | null) =>
+      applyBotMemoryChange(memory, withForkMemorySource(by, source, add)(memory))
+    const forSlack = saved({ kind: 'bot', sessionId: 'chat-a' }, 'Slack, Ana')
+    expect(forSlack).toContain('- 2026-11-30 Ship on Fridays · from: Slack, Ana')
+    expect(sharedMemoryNote('Forkpeer', forSlack)).not.toContain('Ship on Fridays')
+    // Written for the owner, or by the owner, the line is shared.
+    expect(
+      sharedMemoryNote('Forkpeer', saved({ kind: 'bot', sessionId: 'chat-a' }, null))
+    ).toContain('Ship on Fridays')
+    expect(saved({ kind: 'owner' }, null)).toContain('- 2026-11-30 Ship on Fridays\n')
   })
 })

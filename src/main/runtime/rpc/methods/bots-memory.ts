@@ -23,6 +23,10 @@ import { readBotChats } from './bots-chats'
 import { defineMethod, InvalidArgumentError } from '../core'
 import { forkCallerOf } from '../../../fork-bots/fork-caller'
 import { forkMemoryChanger } from '../../../fork-bots/fork-memory-access'
+import {
+  forkMemoryEditSource,
+  withForkMemorySource
+} from '../../../fork-bots/fork-memory-edit-source'
 import { assertForkReadsBot, forkMemoryHistoryFor } from './fork-bots-read-access'
 
 // Requests waiting on one history read share one view: a stalled disk holds no work per request.
@@ -79,11 +83,12 @@ export const BOT_MEMORY_METHODS = [
       }
       // A Quick add the file already states changes nothing and leaves nothing to undo.
       let stated = false
+      const source = await forkMemoryEditSource(context.runtime, by)
       await context.runtime.bots.memory.change(
         bot.id,
         botHomeFolder(bot),
-        by.kind === 'bot' ? { kind: 'chat', sessionId: by.sessionId, source: null } : by,
-        (file) => {
+        by.kind === 'bot' ? { kind: 'chat', sessionId: by.sessionId, source } : by,
+        withForkMemorySource(by, source, (file) => {
           if (params.fact === undefined) {
             const asked = quickAddBotMemoryChange(file, params.text, botMemoryDate(new Date()))
             stated = asked.stated
@@ -96,7 +101,7 @@ export const BOT_MEMORY_METHODS = [
             )
           }
           return botMemoryChange(file, editBotMemoryFact(file, fact, params.text))
-        }
+        })
       )
       return params.fact === undefined ? { alreadyInMemory: stated } : {}
     }

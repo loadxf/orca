@@ -34,6 +34,18 @@ export function runningTurnOf(
   return { messages, submissions, firstOfSession: complete && turns.length === 1 }
 }
 
+/** The session's running turn; null when its newest turn has ended. */
+export async function readRunningTurn(
+  runtime: OrcaRuntimeService,
+  sessionId: string
+): Promise<RunningChatTurn | null> {
+  const host = await requireStructuredHost(runtime)
+  const { snapshot, complete } = await (
+    await host.journalReads(sessionId)
+  ).operationWindow({ latestTurns: 2, turnShape: true })
+  return runningTurnOf(snapshot.items, snapshot.submissions, complete)
+}
+
 /** The caller session's running turn and its chat: a /clear successor files under its lineage root,
  *  and its turns are never the chat's first. */
 export async function readCallerChatTurn(
@@ -41,11 +53,7 @@ export async function readCallerChatTurn(
   sessionId: string
 ): Promise<{ chatId: string; turn: RunningChatTurn; firstOfChat: boolean }> {
   const chatId = createChatOrcaSessionIdResolver()(sessionId)
-  const host = await requireStructuredHost(runtime)
-  const { snapshot, complete } = await (
-    await host.journalReads(sessionId)
-  ).operationWindow({ latestTurns: 2, turnShape: true })
-  const turn = runningTurnOf(snapshot.items, snapshot.submissions, complete)
+  const turn = await readRunningTurn(runtime, sessionId)
   if (!turn) {
     throw new Error(
       `${NO_RUNNING_TURN}: run this during the turn in which your owner named the project.`
