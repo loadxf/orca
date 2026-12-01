@@ -1,0 +1,27 @@
+// Where Orca has its window: make the assistant now if bots are on, and again whenever bots turn on.
+import type { OrcaRuntimeService } from '../runtime/orca-runtime'
+import type { Store } from '../persistence/loading-store/store'
+import { getActiveForkStore } from '../fork-store/fork-store'
+import { hostBotAgentChoices } from '../runtime/rpc/methods/bots-agent-choices'
+import { ORCA_CLOUD_TEAM_POLICY_FLAGS } from '../../shared/orca-profiles/orca-cloud-team-policy'
+import { onTeamFeatureBlockChanged } from '../orca-profiles/cloud-auth/active-team-capabilities'
+import { ensureAssistant, type AssistantHost } from './assistant-create'
+
+export function startAssistant(runtime: OrcaRuntimeService, store: Store): void {
+  const host: AssistantHost = {
+    bots: runtime.bots,
+    newBotAgent: async () => (await hostBotAgentChoices(runtime)).defaultAgent
+  }
+  const ensure = (): void => {
+    void ensureAssistant(host, getActiveForkStore()).catch((error: unknown) => {
+      console.error('[assistant] could not create the assistant', error)
+    })
+  }
+  ensure()
+  store.onSettingsChanged((updates) => {
+    if (updates.botsEnabled === true) {
+      ensure()
+    }
+  })
+  onTeamFeatureBlockChanged(ORCA_CLOUD_TEAM_POLICY_FLAGS.bots, ensure)
+}
