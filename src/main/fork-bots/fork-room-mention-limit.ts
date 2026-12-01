@@ -4,6 +4,7 @@
 // (the line Orca's room already draws for a hand-off cap) and wakes no one more until the owner posts.
 import type { BotGroupMessage, BotGroupTurn } from '../../shared/bots/bot-group'
 import type { BotGroupRuntime } from '../bots/bot-group-runtime'
+import { BoundedMap } from '../../shared/collections/bounded-map'
 
 /** Bots woken by mentions under one owner post, all bots together. The same as the handover budget
  *  per request (MAX_HANDOVERS_PER_REQUEST), so a request costs at most as many extra bot turns
@@ -12,20 +13,44 @@ export const MAX_ROOM_MENTIONS_PER_POST = 12
 
 const PAGE = 100
 
-/** Mention-woken lines under `root`, read back from the newest line to the post. */
+type Counted = BoundedMap<string, { woken: number; through: number }>
+
+/** Per room store and post: the mention-woken lines counted so far and the newest line read.
+ *  Sequences only grow, so each later reply reads only the lines added since; a restart counts again
+ *  from the post. */
+const countedByStore = new WeakMap<BotGroupRuntime['store'], Counted>()
+
+function countedIn(store: BotGroupRuntime['store']): Counted {
+  let counted = countedByStore.get(store)
+  if (!counted) {
+    counted = new BoundedMap({ maxEntries: 500 })
+    countedByStore.set(store, counted)
+  }
+  return counted
+}
+
+/** Mention-woken lines under `root`, read back from the newest line to the last one counted. */
 function wokenUnder(groups: BotGroupRuntime, root: BotGroupMessage): number {
-  let count = 0
+  const counted = countedIn(groups.store)
+  const known = counted.get(root.id)
+  const floor = known?.through ?? root.sequence
+  let woken = known?.woken ?? 0
+  let through = floor
   let before = Number.MAX_SAFE_INTEGER
   for (;;) {
     const page = groups.store.roomMessages(root.groupId, root.threadId, PAGE, before)
     for (const line of page) {
-      if (line.sequence > root.sequence && line.mentioned && line.rootRequestId === root.id) {
-        count += 1
+      if (line.sequence > floor) {
+        through = Math.max(through, line.sequence)
+        if (line.mentioned && line.rootRequestId === root.id) {
+          woken += 1
+        }
       }
     }
     const oldest = page[0]
-    if (!oldest || page.length < PAGE || oldest.sequence <= root.sequence) {
-      return count
+    if (!oldest || page.length < PAGE || oldest.sequence <= floor) {
+      counted.set(root.id, { woken, through })
+      return woken
     }
     before = oldest.sequence
   }
