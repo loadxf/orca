@@ -1,4 +1,5 @@
-/** The param a bot chat's `orca` call carries its caller token in, for the gated methods only. */
+/** Where an older CLI put a bot chat's caller token: in the params of gated commands only. The CLI
+ *  now sends it on every call in the request envelope (`forkCallerToken`). */
 export const FORK_CALLER_TOKEN_PARAM = 'forkCallerToken'
 
 /**
@@ -37,38 +38,4 @@ export const FORK_GATED_RPC_METHODS: ReadonlySet<string> = new Set([
   'bots.fork.fileChat',
   'bots.fork.approveProjectJoin',
   'bots.fork.continueWithModel'
-])
-
-/**
- * Commands any agent may run that answer a bot's chat differently by who asks (the memory sharing
- * rules), that start agents a restricted bot may not (fork-fenceable-agents.ts), that post into a
- * bot's chat (fork-agent-send.ts), or that hand the caller's bot to the worker it starts: a bot
- * chat's `orca` call carries its token on these too, but none is required.
- */
-export const FORK_CALLER_AWARE_RPC_METHODS: ReadonlySet<string> = new Set([
-  // The assistant's own schedules are its own; another caller's that run it are the owner's (A07).
-  'automation.create',
-  'automation.update',
-  'automation.delete',
-  // What Orca refuses the assistant, which needs to know the call is its (A12).
-  'worktree.create',
-  'folderWorkspace.create',
-  'repo.add',
-  'repo.clone',
-  'repo.create',
-  'projectHostSetup.create',
-  'projectHostSetup.clone',
-  'projectHostSetup.setupExistingFolder',
-  'agentSession.create',
-  'orchestration.dispatch',
-  'orchestration.run',
-  'terminal.create',
-  'terminal.send',
-  'orchestration.workerTerminalUserInput',
-  'agent.launch',
-  'agent.launchReplay',
-  'agent.read',
-  'agent.send',
-  'bots.roster',
-  'orchestration.workerStart'
 ])

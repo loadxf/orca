@@ -36,8 +36,11 @@ export function guardedRpcCallContext(...args: Parameters<typeof rpcCallContext>
   const context = rpcCallContext(...args)
   const [runtime, request, , , , params] = args
   assertLookAroundMayCall(runtime, request, context.pairedDeviceId, params)
-  // The raw request's params: a method's schema strips the token before its handler sees them.
-  setForkCaller(context, resolveForkCaller(request.method, request.params, context.caller))
+  // The token rides in the request envelope (an older CLI put it in the raw params).
+  setForkCaller(
+    context,
+    resolveForkCaller(request.method, request.params, context.caller, request.forkCallerToken)
+  )
   assertAssistantSettingsCaller(request.method, request.params, context)
   assertNotFromOutsideChat(outsideChatCandidates(request, context), (id) =>
     runtime.bots.list().some((bot) => bot.chatSessionId === id)

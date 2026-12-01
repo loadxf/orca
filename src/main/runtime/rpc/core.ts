@@ -116,6 +116,8 @@ export type RpcRequest = {
   orchestrationPeerRun?: unknown
   compatibilityInvocationId?: string
   orchestrationCompatibilityEvidence?: OrchestrationCompatibilityEvidence
+  // Fork: a bot chat's caller token (fork-caller.ts); untrusted until it resolves to a grant.
+  forkCallerToken?: unknown
   // Untrusted wire evidence; runtime-source-admission validates it.
   expectedRuntimeSource?: unknown
   // Phone-supplied runtime target; validate at its point of use.

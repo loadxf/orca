@@ -34,10 +34,12 @@ function tokenParam(rawParams: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined
 }
 
+/** `envelopeToken`: the token the CLI sends on every call; one in the params is an older CLI's. */
 export function resolveForkCaller(
   method: string,
   rawParams: unknown,
-  caller: RpcCallerIdentity | undefined
+  caller: RpcCallerIdentity | undefined,
+  envelopeToken?: unknown
 ): ForkCaller {
   if (isOwnerRpcCaller(caller)) {
     return { kind: 'owner' }
@@ -50,7 +52,9 @@ export function resolveForkCaller(
     }
     return { kind: 'unknown' }
   }
-  const grant = forkCallerTokens.resolve(tokenParam(rawParams))
+  const grant = forkCallerTokens.resolve(
+    typeof envelopeToken === 'string' ? envelopeToken : tokenParam(rawParams)
+  )
   if (grant) {
     return { kind: 'bot', ...grant }
   }

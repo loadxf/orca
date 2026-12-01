@@ -179,10 +179,10 @@ export class RuntimeClient {
       fence: this.runtimeSourceFence,
       restartWait: this.restartWait,
       method,
-      // The token is this host's secret: never sent to a paired host, never in a recovery command.
-      params: withForkCallerToken(method, params),
+      params,
       timeoutMs: effectiveTimeoutMs,
-      envelope,
+      // The token is this host's secret: never sent to a paired host, never in a recovery command.
+      envelope: withForkCallerToken(envelope),
       requestSelection: options?.requestSelection,
       pinnedRuntimeId: options?.preflightRuntimeId ?? options?.terminalPromptPreflight?.runtimeId,
       recover
