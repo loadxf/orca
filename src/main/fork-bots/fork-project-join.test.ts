@@ -7,6 +7,7 @@ import type {
   AgentJournalRenderItem,
   AgentJournalSubmission
 } from '../../shared/agent-session/journal/agent-session-journal-types'
+import type { ForkFileChatResult } from '../../shared/fork-bots/fork-file-chat-types'
 import type { Project, ProjectHostSetup } from '../../shared/project/project-types'
 import {
   journalSubmission,
@@ -20,8 +21,10 @@ import { FORK_OWNER_ONLY } from './fork-owner-only'
 import { readAssignedBots, type ForkBotsHost } from './fork-project-bots'
 import {
   approveProjectJoin,
+  finishProjectJoin,
   joinsWithoutApproval,
   PROJECT_JOIN_OFFER_GONE,
+  recordProjectJoinFiled,
   recordProjectJoinOffer
 } from './fork-project-join'
 
@@ -185,10 +188,22 @@ describe('a bot joins a project only on the owner’s word', () => {
 
     expect(approveProjectJoin(store, host, { kind: 'owner' }, offerId)).toEqual({
       ...request,
-      projectId: PROJECT_ID
+      projectId: PROJECT_ID,
+      filed: null
     })
     expect(readAssignedBots(store, host, PROJECT_ID)).toEqual(['bot-a'])
-    // A card approves once.
+    // An approval whose bot was not told yet is approved again, with what it already filed.
+    const filed: ForkFileChatResult = {
+      outcome: 'filed',
+      projectId: PROJECT_ID,
+      projectName: 'Leoai',
+      chatId: 'chat-1',
+      message: 'Filed this chat under Leoai.'
+    }
+    recordProjectJoinFiled(store, offerId, filed)
+    expect(approveProjectJoin(store, host, { kind: 'owner' }, offerId).filed).toEqual(filed)
+    // Once the bot is told, the card is spent.
+    finishProjectJoin(store, offerId)
     expect(() => approveProjectJoin(store, host, { kind: 'owner' }, offerId)).toThrow(
       PROJECT_JOIN_OFFER_GONE
     )
