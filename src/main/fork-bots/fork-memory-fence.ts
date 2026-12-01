@@ -101,18 +101,26 @@ export function installForkFenceHost(host: NonNullable<typeof active>): void {
   active = host
 }
 
-/** The deny rules for a session's launch; empty for a session no bot owns, or one that may read all. */
+export const FORK_FENCE_UNKNOWN = 'fork_fence_unknown'
+
+/** The deny rules for a session's launch; empty for a session no bot owns, or one that may read all.
+ *  Throws when it cannot tell whether a bot owns the session: a launch then stops rather than start
+ *  a bot's session unfenced. */
 export function forkFenceRulesForSession(sessionId: string): string[] {
   let reader: ForkSessionBot | null
   try {
     reader = forkBotOfSession(sessionId)
   } catch (error) {
-    // Not knowing the session's bot is not knowing it has one: it starts as any chat does.
-    console.warn("[fork-bots] could not tell a session's bot for its file fence", error)
+    throw new Error(
+      `${FORK_FENCE_UNKNOWN}: Orca could not tell whether this chat works for a bot, so it does not start it unfenced. Try again; if it keeps failing, restart Orca.`,
+      { cause: error }
+    )
+  }
+  if (!reader) {
     return []
   }
-  if (!reader || !active) {
-    return []
+  if (!active) {
+    throw new Error(`${FORK_FENCE_UNKNOWN}: the bots' file fence is not set up yet. Try again.`)
   }
   const orca = active.orcaStore()
   const host: ForkBotsHost = {
@@ -139,8 +147,8 @@ function strings(value: unknown): string[] {
     : []
 }
 
-/** A Claude launch's options with the fence added to the session's own settings. For a bot's session,
- *  a fence that cannot be worked out stops the launch rather than start it unfenced. */
+/** A Claude launch's options with the fence added to the session's own settings. A fence that cannot
+ *  be worked out stops the launch rather than start a bot's session unfenced. */
 export function withForkClaudeFence<O extends ClaudeSettingsOverlay>(
   sessionId: string,
   options: O

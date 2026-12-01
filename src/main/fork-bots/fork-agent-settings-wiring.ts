@@ -103,17 +103,9 @@ export function withForkAgentSettings<W extends ForkWiring>(
       }
     }
   installForkFenceHost({ orcaStore: deps.orcaStore, bots: deps.bots })
-  installForkSessionBots({
-    ...deps,
-    db: () => {
-      try {
-        return deps.db()
-      } catch (error) {
-        console.warn('[fork-bots] the orchestration database is not open', error)
-        return null
-      }
-    }
-  })
+  // A database that cannot open throws through the lookup: read as "no worker run", an agent would
+  // pass as no bot's and start unfenced.
+  installForkSessionBots(deps)
   return {
     ...wiring,
     turnContext: withAgentRules(wiring.turnContext),
