@@ -37,7 +37,7 @@ import { BotChatTreeWorkerRow } from './BotChatTreeWorkerRow'
 import { BotChatContextMenu, BotChatMoreButton, botChatHasMenu } from './BotChatRowMenu'
 import { openBotSession } from './bot-session-open'
 
-function openChat(bot: Bot, chat: BotChatTreeChat): void {
+export function openChat(bot: Bot, chat: BotChatTreeChat): void {
   const { run } = chat
   if (run) {
     // A terminal run has no chat: its terminal is what opens, else its run record.
@@ -347,7 +347,13 @@ export function BotChatTreeGroup({
       {open ? (
         <div className="mb-1 ml-6 flex flex-col @max-[240px]:ml-3.5">
           {workers.map((worker) => (
-            <BotChatTreeWorkerRow key={worker.key} bot={bot} worker={worker} chat={chatName} />
+            <BotChatTreeWorkerRow
+              key={worker.key}
+              bot={bot}
+              worker={worker}
+              chat={chatName}
+              parent={{ bot, chat, openChat: () => openChat(bot, chat) }}
+            />
           ))}
           <BotChatPaging
             more={

@@ -28,6 +28,7 @@ import { openBotSession } from './bot-session-open'
 import { botSidebarEntryKey } from './bot-sidebar-entry-keys'
 import { useBotsRevealRequest } from './bots-sidebar-reveal-context'
 import { BotSidebarOlderToggle } from './BotSidebarOlderChats'
+import { ForkBesideChatScope } from '../fork-bots/ForkShowBesideChat'
 import {
   useBotHomeFrontTab,
   useBotSidebarOlderChats,
@@ -365,14 +366,16 @@ function BotSidebarChat({
       </BotChatContextMenu>
       {open ? (
         <div className="ml-3 flex flex-col gap-1">
-          <AttachedWorktreeCards
-            roots={lines}
-            lineageChildrenByParentIdentity={lineageChildrenByParentIdentity}
-            compactLine
-            lineOwnerHostId={bot.hostId}
-            lineNotes={notes}
-            onOpen={onOpen}
-          />
+          <ForkBesideChatScope parent={{ bot, chat, openChat: () => pressRow({ detail: 1 }) }}>
+            <AttachedWorktreeCards
+              roots={lines}
+              lineageChildrenByParentIdentity={lineageChildrenByParentIdentity}
+              compactLine
+              lineOwnerHostId={bot.hostId}
+              lineNotes={notes}
+              onOpen={onOpen}
+            />
+          </ForkBesideChatScope>
           <BotChatPaging
             more={
               paging

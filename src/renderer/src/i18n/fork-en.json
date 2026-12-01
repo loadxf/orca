@@ -123,6 +123,13 @@
         "closed": "Set to No bots, so left as they are: {{bots}}. Open one on its own page.",
         "label": "Share memory among its bots",
         "description": "Writes each assigned bot’s own memory sharing; each bot’s page shows the result."
+      },
+      "beside": {
+        "show": "Show beside chat",
+        "panelLabel": "{{name}}, beside this chat",
+        "openInWorkspace": "Open in its workspace",
+        "close": "Close",
+        "noChat": "{{name}} has no chat to show beside this one, so it opens in its workspace."
       }
     },
     "continueWithModel": {
