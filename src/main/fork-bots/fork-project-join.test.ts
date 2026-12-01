@@ -159,7 +159,14 @@ const cases: [string, ReturnType<typeof turn>, boolean][] = [
 
 describe('a bot joins a project only on the owner’s word', () => {
   it.each(cases)('%s', (_name, running, joins) => {
-    expect(joinsWithoutApproval(running, project)).toBe(joins)
+    expect(joinsWithoutApproval(running, project, [project])).toBe(joins)
+  })
+
+  it('takes the card when another project has the same name, whichever one the bot picked', () => {
+    const twin: Project = { ...project, id: 'github:other/leoai', displayName: 'leoai ' }
+    const named = turn(message('This is for Leoai.', AT_DESKTOP), PERSON_SEND)
+    expect(joinsWithoutApproval(named, project, [project, twin])).toBe(false)
+    expect(joinsWithoutApproval(named, twin, [project, twin])).toBe(false)
   })
 
   it('joins once the owner approves the card, and never on a bot’s approval', () => {

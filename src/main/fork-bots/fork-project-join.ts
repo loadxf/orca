@@ -59,13 +59,20 @@ export function namesProject(text: string, project: Pick<Project, 'displayName'>
 }
 
 /** Whether the bot joins without a card: every message the running turn took is one the owner typed
- *  in this computer's Orca window, and one of them names the project. */
+ *  in this computer's Orca window, and one of them names the project. A name another project shares
+ *  does not say which one the owner meant, whichever id the bot picked, so that always takes the card. */
 export function joinsWithoutApproval(
   turn: Pick<RunningChatTurn, 'messages' | 'submissions'>,
-  project: Pick<Project, 'displayName'>
+  project: Pick<Project, 'id' | 'displayName'>,
+  projects: readonly Pick<Project, 'id' | 'displayName'>[]
 ): boolean {
+  const name = project.displayName.trim().toLowerCase()
+  const shared = projects.some(
+    (other) => other.id !== project.id && other.displayName.trim().toLowerCase() === name
+  )
   const sends = personSendsOf(turn.submissions)
   return (
+    !shared &&
     turn.messages.length > 0 &&
     turn.messages.every((item) => typedInOrcaByOwner(item, sends)) &&
     turn.messages.some((item) => namesProject(messageText(item), project))

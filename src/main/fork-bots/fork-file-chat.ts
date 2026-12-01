@@ -147,7 +147,7 @@ export async function fileCallerChat(
   const { chatId, turn, firstOfChat } = await readCallerChatTurn(deps.runtime, bot.sessionId)
   const chat = { chatId, firstOfChat }
   if (!readAssignedBots(deps.store, deps.catalog, project.id).includes(bot.id)) {
-    if (!joinsWithoutApproval(turn, project)) {
+    if (!joinsWithoutApproval(turn, project, deps.catalog.getProjects())) {
       return offerJoin(deps, bot, project, chat)
     }
     setBotProject(deps.store, deps.catalog, OWNER_TYPED_IT, {
