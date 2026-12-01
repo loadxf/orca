@@ -7,6 +7,9 @@ import type { RpcContext } from '../core'
 import { forkSettingsOf } from './fork-bots-settings-methods'
 import type { BotMemoryHistoryView } from '../../../../shared/bots/bot-memory-history'
 import { sharedMemoryHistory } from '../../../fork-bots/fork-shared-memory'
+import { assistantBotId } from '../../../fork-assistant/assistant-mark'
+import { botHomeFolder } from '../../../bots/bot-home'
+import { isPathInsideOrEqual } from '../../../../shared/file-access/cross-platform-path'
 
 type ReadContext = Pick<RpcContext, 'runtime' | 'caller'>
 
@@ -51,6 +54,52 @@ export async function assertForkReadsChat(context: ReadContext, sessionId: strin
   const owner = forkBotOfSession(sessionId)
   if (owner) {
     assertForkReadsBot(context, owner.botId)
+  }
+}
+
+/** Decision 35, for reads that ask no sharing rule today: the assistant's chat, or an agent it
+ *  started, is read only by the owner and the assistant itself. */
+export async function assertForkReadsAssistantChat(
+  context: ReadContext,
+  sessionId: string | null | undefined
+): Promise<void> {
+  const assistantId = assistantBotId()
+  if (!assistantId || !sessionId) {
+    return
+  }
+  await context.runtime.ensureStructuredAgentSessionHost()
+  if (forkBotOfSession(sessionId)?.botId === assistantId) {
+    await assertForkReadsChat(context, sessionId)
+  }
+}
+
+/** A worker read by its dispatch: one the assistant's chat started is read only by it and the owner. */
+export function readsAssistantWorker<
+  P extends { dispatch: string },
+  C extends ReadContext & {
+    runtime: { getOrchestrationDb(): { getDispatchContextById(id: string): unknown } }
+  },
+  R
+>(handler: (params: P, context: C) => Promise<R>): (params: P, context: C) => Promise<R> {
+  return async (params, context) => {
+    const dispatch = context.runtime.getOrchestrationDb().getDispatchContextById(params.dispatch)
+    const creator =
+      typeof dispatch === 'object' && dispatch !== null
+        ? Object.getOwnPropertyDescriptor(dispatch, 'creator_orca_session_id')?.value
+        : undefined
+    await assertForkReadsAssistantChat(context, typeof creator === 'string' ? creator : null)
+    return handler(params, context)
+  }
+}
+
+/** The same for what runs in the assistant's home folder, such as a terminal. */
+export function assertForkReadsAssistantHome(context: ReadContext, folderPath: string): void {
+  const assistantId = assistantBotId()
+  const assistant = assistantId
+    ? context.runtime.bots.list().find((bot) => bot.id === assistantId)
+    : undefined
+  if (assistant && isPathInsideOrEqual(botHomeFolder(assistant), folderPath)) {
+    assertForkReadsBot(context, assistant.id)
   }
 }
 

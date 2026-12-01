@@ -17,6 +17,7 @@ import { notifyForkBotsChanged } from './fork-bots-changed'
 import { assertForkOwner } from './fork-owner-only'
 import { BOT_NOT_FOUND } from './fork-project-hierarchy'
 import { readAssignedBots, readBotProjectIds, type ForkBotsHost } from './fork-project-bots'
+import { isAssistantBot } from '../fork-assistant/assistant-mark'
 
 export const MEMORY_SHARING_KIND = 'bot-memory-sharing'
 export const FORK_MEMORY_NOT_SHARED = 'fork_memory_not_shared'
@@ -96,6 +97,10 @@ export function forkMayReadBot(
   caller: ForkCaller,
   botId: string
 ): boolean {
+  // Decision 35: no bot reads the assistant, whatever its sharing setting says; it reads itself.
+  if (caller.kind !== 'owner' && isAssistantBot(botId, store)) {
+    return caller.kind === 'bot' && caller.botId === botId
+  }
   switch (caller.kind) {
     case 'owner':
       return true

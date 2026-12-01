@@ -43,6 +43,7 @@ import {
   withForkProjectBriefing,
   type ForkBriefingStore
 } from '../fork-bots/fork-project-turn-context'
+import { assertAssistantHomeLaunch } from '../fork-assistant/assistant-home-launch'
 
 /** The agents that reload a watched skills folder mid-chat (checked on Claude 2.1.319, Codex 0.163). */
 const LIVE_SKILLS_PROVIDERS = new Set(['claude', 'codex'])
@@ -194,7 +195,13 @@ export function botStructuredSessionWiring(deps: {
     prepareSessionLaunch: async (record) => {
       const bot = botOfRecord(record)
       // Fork: only a chat the bots runtime started for a bot (or its proven worker) gets its token.
-      mintForkCallerTokenAtLaunch(record.sessionId, (botId) => lookup.hasId(botId), bot)
+      const grant = mintForkCallerTokenAtLaunch(record.sessionId, (id) => lookup.hasId(id), bot)
+      assertAssistantHomeLaunch(
+        bot,
+        grant,
+        deps.lookAround.botOfLook(record.sessionId) !== null ||
+          deps.lookAround.botOfTidyUp(record.sessionId) !== null
+      )
       if (bot) {
         await deps.scrubToolSecrets?.(bot)
         await linkBotOwnSkills(botHomeFolder(bot)).catch((error: unknown) => {

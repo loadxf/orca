@@ -31,6 +31,7 @@ import {
   WorkerDispatchParams,
   WorkerReadParams
 } from '../../../../../../shared/rpc-contract/orchestration/orchestration-worker-control-params'
+import { readsAssistantWorker } from '../../fork-bots-read-access'
 
 export const ORCHESTRATION_WORKER_CONTROL_METHODS = [
   defineOrchestrationMethod({
@@ -38,7 +39,7 @@ export const ORCHESTRATION_WORKER_CONTROL_METHODS = [
     access: { kind: 'reads', targets: { dispatch: 'dispatch' } },
     permission: 'workspace',
     params: WorkerDispatchParams,
-    handler: async (params, { runtime }) => {
+    handler: readsAssistantWorker(async (params, { runtime }) => {
       const db = runtime.getOrchestrationDb()
       const dispatch = db.getDispatchContextById(params.dispatch)
       let worker = db.getWorkerDispatch(params.dispatch)
@@ -84,14 +85,14 @@ export const ORCHESTRATION_WORKER_CONTROL_METHODS = [
         autoReleaseAt: liveWorkerTerminalAutoReleaseAt(resource),
         coordinatedFrom: db.getPeerRun(dispatch.run_id)?.home_label ?? null
       }
-    }
+    })
   }),
   defineOrchestrationMethod({
     name: 'orchestration.workerRead',
     access: { kind: 'reads', targets: { dispatch: 'dispatch' } },
     permission: 'workspace',
     params: WorkerReadParams,
-    handler: async (params, { runtime }) => {
+    handler: readsAssistantWorker(async (params, { runtime }) => {
       const db = runtime.getOrchestrationDb()
       const dispatch = db.getDispatchContextById(params.dispatch)
       const worker = db.getWorkerDispatch(params.dispatch)
@@ -125,7 +126,7 @@ export const ORCHESTRATION_WORKER_CONTROL_METHODS = [
       // Two verdicts: status.liveness is the output source's, the projection is the agent's.
       const output = await readLocalWorkerOutput(runtime, params, dispatch, worker)
       return { ...output, projection: projectFleetWorker(runtime, db, params.dispatch) }
-    }
+    })
   }),
   defineOrchestrationMethod({
     name: 'orchestration.workerAbandon',

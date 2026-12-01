@@ -20,6 +20,7 @@ import {
   TerminalResolvePane,
   TerminalSetPaneTitle
 } from '../../../../../shared/rpc-contract/terminal/terminal-unary-params'
+import { assertForkReadsAssistantHome } from '../fork-bots-read-access'
 
 export const TERMINAL_QUERY_METHODS = [
   defineMethod({
@@ -122,13 +123,21 @@ export const TERMINAL_QUERY_METHODS = [
     name: 'terminal.read',
     permission: 'workspace',
     params: TerminalRead,
-    handler: async (params, { runtime }) => ({
-      terminal: await runtime.readTerminal(params.terminal, {
-        cursor: params.cursor,
-        limit: params.limit,
-        screen: params.screen
-      })
-    })
+    handler: async (params, context) => {
+      const { runtime } = context
+      // Decision 35: a terminal in the assistant's home is read only by it and the owner.
+      assertForkReadsAssistantHome(
+        context,
+        (await runtime.showTerminal(params.terminal)).worktreePath
+      )
+      return {
+        terminal: await runtime.readTerminal(params.terminal, {
+          cursor: params.cursor,
+          limit: params.limit,
+          screen: params.screen
+        })
+      }
+    }
   }),
   defineMethod({
     name: 'terminal.inspectProcess',
