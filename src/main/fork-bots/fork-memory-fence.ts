@@ -8,6 +8,7 @@
 // a script run through the shell still reads (plan 9.3).
 import { join } from 'node:path'
 import type { Bot } from '../../shared/bot-types'
+import { BoundedMap } from '../../shared/collections/bounded-map'
 import { botHomeFolder } from '../bots/bot-home'
 import {
   claudeProjectsRootDirs,
@@ -138,6 +139,23 @@ function strings(value: unknown): string[] {
     : []
 }
 
+/** A session's fence as its Claude runs it: the rules its launch already had, and the fence's. */
+export type ForkLaunchedFence = {
+  permissions: Record<string, unknown>
+  earlier: string[]
+  deny: string[]
+}
+
+const launchedFences = new BoundedMap<string, ForkLaunchedFence>({ maxEntries: 2_000 })
+
+export function forkLaunchedFence(sessionId: string): ForkLaunchedFence | undefined {
+  return launchedFences.get(sessionId)
+}
+
+export function noteForkLaunchedFence(sessionId: string, fence: ForkLaunchedFence): void {
+  launchedFences.set(sessionId, fence)
+}
+
 /** A Claude launch's options with the fence added to the session's own settings. A fence that cannot
  *  be worked out stops the launch rather than start a bot's session unfenced. */
 export function withForkClaudeFence<O extends ClaudeSettingsOverlay>(
@@ -146,6 +164,7 @@ export function withForkClaudeFence<O extends ClaudeSettingsOverlay>(
 ): O {
   const deny = forkFenceRulesForSession(sessionId)
   if (deny.length === 0) {
+    launchedFences.delete(sessionId)
     return options
   }
   const overlay = typeof options.settings === 'object' ? options.settings : {}
@@ -154,6 +173,7 @@ export function withForkClaudeFence<O extends ClaudeSettingsOverlay>(
       ? overlay.permissions
       : {}
   const earlier = 'deny' in permissions ? strings(permissions.deny) : []
+  launchedFences.set(sessionId, { permissions: { ...permissions }, earlier, deny })
   return {
     ...options,
     settings: { ...overlay, permissions: { ...permissions, deny: [...earlier, ...deny] } }
