@@ -10,7 +10,11 @@ import {
   UsageLimitActionsContext,
   type UsageLimitActions
 } from '../native-chat/usage/NativeChatUsageLimitActions'
-import { ForkContinueWithModel, ForkContinueWithModelTool } from './ForkContinueWithModel'
+import {
+  ForkContinueWithModel,
+  ForkContinueWithModelTool,
+  type ForkContinueChat
+} from './ForkContinueWithModel'
 import { ForkModelSwitchDivider } from './ForkModelSwitchDivider'
 
 const MINUTE = 60_000
@@ -71,37 +75,51 @@ export const onUsageLimitNotice = defineFixture({
   render: () => <UsageLimitNotice />
 })
 
+const CHAT: ForkContinueChat = {
+  pane: {
+    tabId: 'tab-1',
+    sessionId: 'session-fixture-1',
+    target: { kind: 'local' },
+    agent: 'claude',
+    isVisible: true,
+    isFocusedGroup: true
+  },
+  directory: {
+    worktreeId: 'folder:bot-1',
+    worktreePath: '/home/me/bots/forktest',
+    runtimeEnvironmentId: null
+  },
+  messages: [],
+  epoch: 'epoch-1'
+}
+
+const openDialog = async (frame: HTMLElement): Promise<void> => {
+  frame
+    .querySelector<HTMLButtonElement>('button[aria-label="Continue with another model"]')
+    ?.click()
+  await new Promise((resolve) => setTimeout(resolve, 400))
+}
+
 /** The dialog the tool opens: an agent and its model. */
 export const dialog = defineFixture({
   width: 520,
   store: { localDetectedAgentIdsByContext: { host: ['claude', 'codex'] } },
-  render: () => (
-    <ForkContinueWithModel
-      chat={{
-        pane: {
-          tabId: 'tab-1',
-          sessionId: 'session-fixture-1',
-          target: { kind: 'local' },
-          agent: 'claude',
-          isVisible: true,
-          isFocusedGroup: true
-        },
-        directory: {
-          worktreeId: 'folder:bot-1',
-          worktreePath: '/home/me/bots/forktest',
-          runtimeEnvironmentId: null
-        },
-        messages: [],
-        epoch: 'epoch-1'
-      }}
-    />
-  ),
-  interact: async (frame) => {
-    frame
-      .querySelector<HTMLButtonElement>('button[aria-label="Continue with another model"]')
-      ?.click()
-    await new Promise((resolve) => setTimeout(resolve, 400))
-  }
+  render: () => <ForkContinueWithModel chat={CHAT} />,
+  interact: openDialog
+})
+
+/** A restricted bot's chat: Claude Code only, and why (plan 5.7, decision 27). */
+export const dialogOnlyClaude = defineFixture({
+  width: 520,
+  store: { localDetectedAgentIdsByContext: { host: ['claude', 'codex'] } },
+  setup: () => {
+    window.api.runtime.call = async ({ method }) =>
+      method === 'bots.fork.continueWithModelLimit'
+        ? { id: 'fixture', ok: true, result: { onlyClaude: true }, _meta: { runtimeId: 'fixture' } }
+        : { id: 'fixture', ok: false, error: { code: 'runtime_error', message: method } }
+  },
+  render: () => <ForkContinueWithModel chat={CHAT} />,
+  interact: openDialog
 })
 
 /** Where the chat continued, as the transcript draws it. */

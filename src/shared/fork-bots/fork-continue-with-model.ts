@@ -19,3 +19,10 @@ export const ForkContinueWithModel = lazyZodSchema(() =>
 
 /** The chat's new record and the workspace its tab is in. */
 export type ForkContinueWithModelResult = { sessionId: string; workspaceId: string }
+
+export const ForkContinueWithModelLimitParams = lazyZodSchema(() =>
+  z.object({ sessionId: z.string().min(8).max(128) })
+)
+
+/** `onlyClaude`: the chat's bot is restricted, so the switch stays on Claude Code (plan 5.7). */
+export type ForkContinueWithModelLimit = { onlyClaude: boolean }

@@ -75,3 +75,34 @@ export function withForkCodexAgentLaunch(
   assertForkUnfencedLaunchAllowed(sessionId, 'Codex')
   return withForkCodexPlugins(sessionId, threadConfig)
 }
+
+/** The chat a model switch moves (plan 5.7): a bot's own, or an agent's its chat started. */
+export type ForkSwitchedChatOwner = { botId: string; agent: boolean }
+
+/** Whether a switch of this chat must stay on Claude Code: a bot's own chat while the bot shares its
+ *  memory with fewer than all bots, an agent's chat while its bot is restricted (decision 27). */
+export function forkSwitchKeepsClaude(
+  store: ForkStore,
+  owner: ForkSwitchedChatOwner | null
+): boolean {
+  if (!owner) {
+    return false
+  }
+  return owner.agent
+    ? forkBotSharingRestricted(store, owner.botId)
+    : readBotMemorySharing(store, owner.botId).mode !== 'all'
+}
+
+const SWITCH_REASON =
+  "this bot's memory sharing is restricted, so its chats and agents continue only on Claude Code, which Orca can keep out of other bots' memory"
+
+/** Refuses a switch that would drop the memory fence; any other switch goes ahead. */
+export function assertForkSwitchFenceable(
+  store: ForkStore,
+  owner: ForkSwitchedChatOwner | null,
+  agent: string
+): void {
+  if (agent !== 'claude' && forkSwitchKeepsClaude(store, owner)) {
+    throw new Error(`${FORK_AGENT_NOT_FENCEABLE}: ${SWITCH_REASON}; ${agent} cannot be fenced.`)
+  }
+}

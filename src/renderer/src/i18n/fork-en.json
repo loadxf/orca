@@ -132,6 +132,7 @@
       "agent": "Agent and model",
       "loading": "Finding the agents on this computer…",
       "noAgents": "No agent on this computer can take the chat.",
+      "onlyClaude": "This chat's bot doesn't share its memory with every bot, so the chat continues only on Claude Code, which Orca can keep out of other bots' memory.",
       "noContext": "Couldn't read this chat so far. Try again.",
       "continue": "Continue",
       "divider": "Continued on {{agent}}, from {{fromAgent}}"

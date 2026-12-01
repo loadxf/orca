@@ -17,7 +17,10 @@ import {
 } from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/agent-session-record'
 import type { ForkModelSwitch } from '../../shared/fork-bots/fork-model-switch'
-import type { ForkContinueWithModelResult } from '../../shared/fork-bots/fork-continue-with-model'
+import type {
+  ForkContinueWithModelLimit,
+  ForkContinueWithModelResult
+} from '../../shared/fork-bots/fork-continue-with-model'
 import {
   requireStructuredHost,
   startBotSession,
@@ -33,6 +36,9 @@ import { supportedStructuredSeedOptions } from '../runtime/agent-session/install
 import { agentSessionRecordShownName } from '../runtime/agent-session/records/agent-session-record-shown-name'
 import { readBotChatProject, setBotChatProject, type ProjectCatalog } from './bot-chat-projects'
 import { forkBotOfSession } from './fork-session-bot'
+import { getActiveForkStore } from '../fork-store/fork-store'
+import { recordChatContinuation } from './fork-chat-continuation'
+import { assertForkSwitchFenceable, forkSwitchKeepsClaude } from './fork-fenceable-agents'
 import { assertForkOwner } from './fork-owner-only'
 import type { ForkCaller } from './fork-caller'
 
@@ -159,6 +165,10 @@ export async function continueChatWithModel(
 ): Promise<ForkContinueWithModelResult> {
   assertForkOwner(caller, 'which agent a chat continues on')
   const { host, record, owner } = await readSwitchableChat(runtime, request.sessionId)
+  const store = getActiveForkStore()
+  // The bot's rules, plugin switches and fence ride the new record's launch; a provider that cannot
+  // be fenced is refused for a restricted bot before anything changes (plan 5.7, decision 27).
+  assertForkSwitchFenceable(store, owner, request.agent)
   const name = agentSessionRecordShownName(host.deps.store, record)
   const filing = readBotChatProject(catalog, record.sessionId)
   // Closed first, as a bot's new Chat does: a failed close leaves the chat as it was.
@@ -168,6 +178,8 @@ export async function continueChatWithModel(
   }
   const ownBot = owner && !owner.agent ? owner.bot : null
   const sessionId = await startContinuation(runtime, record, ownBot, request)
+  // Before its first turn launches it, so an agent's chat starts as its bot's agent.
+  recordChatContinuation(store, sessionId, record.sessionId)
   if (ownBot?.chatSessionId === record.sessionId) {
     await runtime.bots.setChatSession(ownBot.id, sessionId)
   }
@@ -184,4 +196,13 @@ export async function continueChatWithModel(
   })
   await carryQueuedMessages(host, record.sessionId, sessionId)
   return { sessionId, workspaceId: record.location.workspaceId }
+}
+
+/** What the switch allows for this chat, for the dialog: only Claude Code while protection would drop. */
+export async function readChatSwitchLimit(
+  runtime: OrcaRuntimeService,
+  sessionId: string
+): Promise<ForkContinueWithModelLimit> {
+  const { owner } = await readSwitchableChat(runtime, sessionId)
+  return { onlyClaude: forkSwitchKeepsClaude(getActiveForkStore(), owner) }
 }

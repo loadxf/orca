@@ -1,6 +1,7 @@
 // Which bot a chat session works for (plan 5.4): the bot's own chat runs in its home folder; an agent
 // a bot's chat started is found through Orca's orchestration record of each worker's creator chat, at
-// any depth. Both are durable, so the answer survives a restart.
+// any depth, and through a chat that continued with another model (plan 5.7) to the chat it continued.
+// All are durable, so the answer survives a restart.
 import type { Bot } from '../../shared/bot-types'
 import { BoundedMap } from '../../shared/collections/bounded-map'
 import { createBotLookupIndex } from '../../shared/bots/bot-lookup-index'
@@ -10,6 +11,8 @@ import {
   readAgentSessionRecordStore,
   type AgentSessionRecordReader
 } from '../runtime/orchestration/addressing/session-lineage/structured-session-lineage'
+import { getActiveForkStore } from '../fork-store/fork-store'
+import { readChatContinuedFrom } from './fork-chat-continuation'
 
 export type ForkSessionBot = {
   botId: string
@@ -22,6 +25,8 @@ export type ForkSessionBotDeps = {
   /** Null when the runtime has no orchestration database open. */
   db: () => OrchestrationDb | null
   records?: () => AgentSessionRecordReader | null
+  /** The chat record a session continued from after a model switch; the fork store's by default. */
+  continuedFrom?: (sessionId: string) => string | null
 }
 
 /** A worker of a worker of … a bot's chat; deeper chains are not followed. */
@@ -52,6 +57,8 @@ export function createForkSessionBotResolver(deps: ForkSessionBotDeps): ForkSess
   const agents = new BoundedMap<string, string>({ maxEntries: 2_000 })
   const records = (): AgentSessionRecordReader | null =>
     (deps.records ?? readAgentSessionRecordStore)()
+  const continuedFrom =
+    deps.continuedFrom ?? ((id: string) => readChatContinuedFrom(getActiveForkStore(), id))
   /** The bot whose chat started this session's worker run, following workers of workers. */
   const starterBot = (sessionId: string, homeBot: (id: string) => string | null): string | null => {
     const known = agents.get(sessionId)
@@ -64,6 +71,11 @@ export function createForkSessionBotResolver(deps: ForkSessionBotDeps): ForkSess
     }
     const canonical = createChatOrcaSessionIdResolver(records())
     let current = canonical(sessionId)
+    // A chat continued on another model is the chat it continued, whose Run named its creator.
+    for (let hop = 0, from = continuedFrom(current); from && hop < MAX_CREATOR_HOPS; hop += 1) {
+      current = canonical(from)
+      from = continuedFrom(current)
+    }
     for (let hop = 0; hop < MAX_CREATOR_HOPS; hop += 1) {
       const creator = creatorOf(db, current)
       // A chat that dispatched work to itself started nothing.

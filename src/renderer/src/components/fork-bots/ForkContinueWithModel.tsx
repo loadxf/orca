@@ -1,6 +1,6 @@
 // "Continue with another model" on a usage-limit notice (plan 5.7, decision 21): pick an agent and
 // model, and the chat goes on there with the chat so far as its context.
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { BrainCircuit, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -26,7 +26,10 @@ import type { NativeChatMessage } from '../../../../shared/native-chat/native-ch
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
 import { isTuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent-config'
 import { buildAgentSessionContinuationPrompt } from '../../../../shared/agent-session/conversation-context/agent-session-continuation'
-import type { ForkContinueWithModelResult } from '../../../../shared/fork-bots/fork-continue-with-model'
+import type {
+  ForkContinueWithModelLimit,
+  ForkContinueWithModelResult
+} from '../../../../shared/fork-bots/fork-continue-with-model'
 
 /** Closing the old chat and starting the new one can wait on an agent that is slow to stop. */
 const SWITCH_TIMEOUT_MS = 120_000
@@ -108,6 +111,26 @@ async function switchChat(
   }
 }
 
+/** Whether the chat's bot keeps the switch on Claude Code (plan 5.7); null while the host answers.
+ *  The host refuses any other agent itself; this only keeps the picker honest. */
+function useChatSwitchLimit(chat: ForkContinueChat): ForkContinueWithModelLimit | null {
+  const [limit, setLimit] = useState<ForkContinueWithModelLimit | null>(null)
+  const { target, sessionId } = chat.pane
+  useEffect(() => {
+    let current = true
+    callRuntimeRpc<ForkContinueWithModelLimit>(target, 'bots.fork.continueWithModelLimit', {
+      sessionId
+    })
+      // Unread, the picker offers every agent and the host's refusal says why.
+      .catch(() => ({ onlyClaude: false }))
+      .then((read) => current && setLimit(read))
+    return () => {
+      current = false
+    }
+  }, [target, sessionId])
+  return limit
+}
+
 function ForkContinueWithModelDialog({
   chat,
   onOpenChange
@@ -120,8 +143,13 @@ function ForkContinueWithModelDialog({
   const [picked, setPicked] = useState<BotAgentSetup | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const fallback = menu.choices.find((agent) => agent !== chat.pane.agent) ?? menu.choices[0]
-  const setup = picked ?? (fallback ? { agent: fallback } : null)
+  const limit = useChatSwitchLimit(chat)
+  const choices = limit?.onlyClaude
+    ? menu.choices.filter((agent) => agent === 'claude')
+    : menu.choices
+  const fallback = choices.find((agent) => agent !== chat.pane.agent) ?? choices[0]
+  const setup =
+    picked && choices.includes(picked.agent) ? picked : fallback ? { agent: fallback } : null
 
   const start = async (): Promise<void> => {
     if (!setup || busy) {
@@ -168,7 +196,7 @@ function ForkContinueWithModelDialog({
           {setup ? (
             <BotAgentLaunchPicker
               model={menu.model}
-              choices={menu.choices}
+              choices={choices}
               value={setup}
               worktreeId={chat.directory.worktreeId}
               withPermission={false}
@@ -186,11 +214,24 @@ function ForkContinueWithModelDialog({
                   )}
             </p>
           )}
+          {limit?.onlyClaude ? (
+            <p className="text-xs text-muted-foreground">
+              {t(
+                'fork.continueWithModel.onlyClaude',
+                "This chat's bot doesn't share its memory with every bot, so the chat continues only on Claude Code, which Orca can keep out of other bots' memory."
+              )}
+            </p>
+          ) : null}
         </div>
         {error ? <DialogError>{error}</DialogError> : null}
         <DialogFooter>
           <DialogCancel disabled={busy} />
-          <Button type="button" size="sm" disabled={!setup || busy} onClick={() => void start()}>
+          <Button
+            type="button"
+            size="sm"
+            disabled={!setup || !limit || busy}
+            onClick={() => void start()}
+          >
             {busy ? <Loader2 className="size-3.5 animate-spin" /> : null}
             {t('fork.continueWithModel.continue', 'Continue')}
           </Button>
