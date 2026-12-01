@@ -7,11 +7,10 @@ import {
   newChatPermissionMode
 } from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import type { AgentMessageSource } from '../../shared/agent-session/journal/agent-session-message-source'
-import type { Bot, BotAgent } from '../../shared/bot-types'
-import { botOnSetup } from '../../shared/bots/bot-agent-setup'
+import type { Bot } from '../../shared/bot-types'
 import type { StructuredAgentSessionCreateOptions } from '../native-chat/agent-session-wire/acquisition/structured-agent-session-create-options'
 import { agentSessionSendBodyFingerprint } from '../../shared/agent-session/requests/structured-agent-session-send-mutation'
-import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
+import { botWorkspaceSelector } from './bot-chat-agent'
 import { nameNewHome, type BotHomeHost } from './bot-home-chat-name'
 export { BOT_CREATED_KICKOFF } from '../../shared/bot-created-kickoff'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
@@ -251,11 +250,6 @@ export function botChatSessions(deps: BotChatDependencies) {
   return { ensure, reset, withChat, sendToChat: send, sendToSession, sendCardAnswer }
 }
 
-/** The selector native chat resolves a bot's home folder workspace by. */
-export function botWorkspaceSelector(bot: Pick<Bot, 'folderWorkspaceId'>): string {
-  return `id:${folderWorkspaceKey(bot.folderWorkspaceId)}`
-}
-
 /** A new native chat in the bot's home, through native chat's own create, on the bot's agent (and its
  *  model, options and permission override, if any); the launch adds the preamble. With `message`, that message starts it,
  *  under the caller's id so its turn can be found. A `background` one (a thread's or a run's) gets no
@@ -346,12 +340,6 @@ export function closeBotSession(
   sessionId: string
 ): ReturnType<typeof closeStructuredAgentSessionChild> {
   return closeStructuredAgentSessionChild(sessionId, { runtime })
-}
-
-/** The bot as a chat on `agent` runs it: another agent starts on its own defaults, since the bot's
- *  launch belongs to its agent. */
-export function botOnAgent(bot: Bot, agent: BotAgent | undefined): Bot {
-  return agent && agent !== bot.agent ? botOnSetup(bot, { agent }) : bot
 }
 
 export function runtimeBotChats(runtime: OrcaRuntimeService) {
