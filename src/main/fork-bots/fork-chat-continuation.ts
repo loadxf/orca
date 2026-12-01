@@ -33,3 +33,8 @@ export function readChatContinuedFrom(store: ForkStore, sessionId: string): stri
   const value = store.read(KIND, sessionId)
   return isStoredLink(value) ? value.from : null
 }
+
+/** A continuation that never took the chat's place. */
+export function dropChatContinuation(store: ForkStore, sessionId: string): void {
+  store.delete(KIND, sessionId)
+}
