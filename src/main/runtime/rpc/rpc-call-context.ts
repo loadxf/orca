@@ -10,6 +10,10 @@ import { assertLookAroundMayCall } from './look-around-rpc-guard'
 import { assertTeamAllowsBrowserRpc } from '../../browser/browser-team-policy'
 import { resolveForkCaller, setForkCaller } from '../../fork-bots/fork-caller'
 import { assertAssistantSettingsCaller } from '../../fork-assistant/assistant-settings-guard'
+import {
+  assertNotFromOutsideChat,
+  outsideChatCandidates
+} from '../../fork-assistant/assistant-chat-kind'
 
 /** A call's context. Handlers see the scope admission checked, which a pinned dispatcher sets for every call. */
 export function rpcCallContext(
@@ -34,5 +38,6 @@ export function guardedRpcCallContext(...args: Parameters<typeof rpcCallContext>
   // The raw request's params: a method's schema strips the token before its handler sees them.
   setForkCaller(context, resolveForkCaller(request.method, request.params, context.caller))
   assertAssistantSettingsCaller(request.method, request.params, context)
+  assertNotFromOutsideChat(outsideChatCandidates(request, context))
   return context
 }

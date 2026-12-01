@@ -24,7 +24,7 @@ import {
 } from '../runtime/orchestration/turn-delivery/send-agent-turn'
 import { mintAgentSessionOperationId } from '../runtime/orchestration/mailbox/structured-pointer/structured-pointer-operation-id'
 import { createStructuredAgentSessionForWorktree } from '../runtime/rpc/methods/structured-sessions/creation/structured-agent-session-create'
-import { recordBotChatGrant } from '../fork-bots/fork-session-grants'
+import { recordBotChatGrant, yoursChat } from '../fork-bots/fork-session-grants'
 import { createBackgroundStructuredAgentSession } from '../runtime/rpc/methods/structured-agent-session-create-background'
 import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
 import {
@@ -359,6 +359,7 @@ export function runtimeBotChats(runtime: OrcaRuntimeService) {
     bots: runtime.bots,
     host: () => requireStructuredHost(runtime),
     createChat: async (bot, sessionId) => {
+      yoursChat(bot.id, sessionId)
       await startBotSession(runtime, bot, { sessionId, actsFor: { actsFor: [...OWNER_ACTS_FOR] } })
     },
     showTab: (bot, sessionId) => showBotSessionTab(runtime, bot, sessionId),

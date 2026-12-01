@@ -5,6 +5,9 @@ import type { Bot } from '../../shared/bot-types'
 import { getActiveForkStore, type ForkStore } from '../fork-store/fork-store'
 import { createChatOrcaSessionIdResolver } from '../runtime/orchestration/addressing/session-lineage/canonical-orca-session-id'
 import { forkCallerTokens, type ForkCallerGrant } from './fork-caller-tokens'
+import { recordAssistantChatKind } from '../fork-assistant/assistant-chat-kind'
+// The assistant's Home chat is the owner's (plan 3.2); bot-chat-session.ts takes it from here.
+export { yoursChat } from '../fork-assistant/assistant-chat-kind'
 
 const KIND = 'session-caller-grant'
 /** Bots start a chat per automation run, so the grants least recently launched fall out past this;
@@ -78,6 +81,8 @@ export function forkSessionGrantAtLaunch(
 export function recordBotChatGrant(sessionId: string, botId: string): void {
   try {
     recordForkSessionGrant(getActiveForkStore(), { botId, sessionId, agent: false })
+    // Plan 6.1: an assistant chat nobody recorded as the owner's is an outside chat.
+    recordAssistantChatKind(sessionId, botId, 'outside')
   } catch (error) {
     console.warn(
       "[fork-bots] a bot chat's caller grant could not be recorded; the chat is refused gated commands",

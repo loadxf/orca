@@ -23,6 +23,7 @@ import {
   recordProjectJoinOffer,
   type ProjectJoinRequest
 } from './fork-project-join'
+import { recordedAssistantChatKind, yoursChat } from '../fork-assistant/assistant-chat-kind'
 
 export const FORK_FILE_CHAT_BOT_ONLY = 'fork_file_chat_bot_only'
 export const PROJECT_JOIN_CARD_NOT_SHOWN = 'project_join_card_not_shown'
@@ -52,10 +53,12 @@ function callingBot(runtime: OrcaRuntimeService, caller: ForkCaller): Bot & { se
 /** A new chat for the bot, at rest with its tab shown, filed under the project. */
 async function startFiledChat(
   { runtime, catalog }: ForkFilingDeps,
-  bot: Bot,
+  bot: Bot & { sessionId?: string },
   projectId: string
 ): Promise<string> {
-  const chatId = await startBotSession(runtime, bot)
+  // The assistant's filed chat keeps the kind of the chat that filed it.
+  const filedFromYours = bot.sessionId && recordedAssistantChatKind(bot.sessionId) === 'yours'
+  const chatId = await startBotSession(runtime, bot, filedFromYours ? yoursChat(bot.id) : {})
   await showBotSessionTab(runtime, bot, chatId)
   setBotChatProject(catalog, { chatId, botId: bot.id, projectId })
   return chatId

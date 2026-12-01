@@ -44,6 +44,7 @@ import {
   type ForkBriefingStore
 } from '../fork-bots/fork-project-turn-context'
 import { assertAssistantHomeLaunch } from '../fork-assistant/assistant-home-launch'
+import { isAssistantOutsideChat } from '../fork-assistant/assistant-chat-kind'
 
 /** The agents that reload a watched skills folder mid-chat (checked on Claude 2.1.319, Codex 0.163). */
 const LIVE_SKILLS_PROVIDERS = new Set(['claude', 'codex'])
@@ -290,7 +291,7 @@ export function botStructuredSessionWiring(deps: {
     readOnlySession: (sessionId) =>
       deps.lookAround.botOfLook(sessionId) !== null
         ? 'look-around'
-        : deps.lookAround.botOfTidyUp(sessionId) !== null
+        : deps.lookAround.botOfTidyUp(sessionId) !== null || isAssistantOutsideChat(sessionId)
           ? 'reply-only'
           : null,
     quietTurnEnd: (sessionId, outcome, usageLimited) =>
