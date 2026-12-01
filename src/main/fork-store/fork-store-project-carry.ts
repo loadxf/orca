@@ -67,15 +67,21 @@ async function carryForkProject(args: {
     return
   }
   const source = await forkStoreOfProfile(result.sourceProfileId, activeProfileId, userDataPath)
-  const sourceProjectId = source.projectIdOfRepo(result.sourceRepoId)
-  if (!sourceProjectId) {
+  const sourceProject = source.projectOfRepo(result.sourceRepoId)
+  if (!sourceProject) {
     return
   }
   const target = await forkStoreOfProfile(result.targetProfileId, activeProfileId, userDataPath)
-  copyForkProjectRecords(source, target, sourceProjectId, result.targetProjectId)
+  copyForkProjectRecords(source, target, sourceProject.id, result.targetProjectId)
+  // A closed target has not seen the project yet; a later transfer out of it finds it by this.
+  target.noteProject({
+    ...sourceProject,
+    id: result.targetProjectId,
+    sourceRepoIds: [result.targetRepoId]
+  })
   await target.flush()
   if (result.mode === 'move') {
-    removeForkProjectRecords(source, sourceProjectId)
+    removeForkProjectRecords(source, sourceProject.id)
     await source.flush()
   }
 }

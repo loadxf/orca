@@ -131,10 +131,20 @@ export class ForkStore {
   }
 
   /** The project this store last saw registered from `repoId`. */
-  projectIdOfRepo(repoId: string): string | null {
-    return (
-      this.document.projects.find((project) => project.sourceRepoIds.includes(repoId))?.id ?? null
-    )
+  projectOfRepo(repoId: string): Project | null {
+    return this.document.projects.find((project) => project.sourceRepoIds.includes(repoId)) ?? null
+  }
+
+  /** Adds a project this store's profile now has, before Orca there next lists its projects (a
+   *  transfer into a closed profile), so its records follow it from then on. */
+  noteProject(project: Project): void {
+    const known = this.document.projects.find((entry) => entry.id === project.id)
+    if (known) {
+      known.sourceRepoIds = [...new Set([...known.sourceRepoIds, ...project.sourceRepoIds])]
+    } else {
+      this.document.projects.push(projectIdentity(project))
+    }
+    this.scheduleSave()
   }
 
   /**

@@ -141,4 +141,45 @@ describe('fork store project data', () => {
       rmSync(userDataPath, { recursive: true, force: true })
     }
   })
+
+  it('carries a project moved into a closed profile on to a third one', async () => {
+    const userDataPath = mkdtempSync(join(tmpdir(), 'orca-fork-store-'))
+    try {
+      for (const profileId of ['a', 'b', 'c']) {
+        mkdirSync(join(userDataPath, 'profiles', profileId), { recursive: true })
+      }
+      const a = await loadForkStore('a', userDataPath)
+      a.followProjects([project('p-a', ['repo-a'])])
+      a.write('project-settings', 'p-a', { leader: 'bot-1' }, 'p-a')
+      await a.flush()
+      const move = (from: string, to: string, sourceRepoId: string, targetRepoId: string) =>
+        carryForkProjectAfterTransfer({
+          userDataPath,
+          activeProfileId: 'some-other-profile',
+          result: {
+            status: 'transferred',
+            mode: 'move',
+            sourceProfileId: from,
+            targetProfileId: to,
+            sourceRepoId,
+            targetRepoId,
+            targetProjectId: `p-${to}`
+          }
+        })
+
+      await move('a', 'b', 'repo-a', 'repo-b')
+      await move('b', 'c', 'repo-b', 'repo-c')
+
+      const b = await ForkStore.load(forkStoreFile('b', userDataPath))
+      const c = await ForkStore.load(forkStoreFile('c', userDataPath))
+      expect(b.listForProject('p-b')).toEqual([])
+      expect(c.read('project-settings', 'p-c')).toEqual({ leader: 'bot-1' })
+      // Opened later, with Orca's id for the project changed in the meantime, it still follows.
+      c.followProjects([project('github:acme/app', ['repo-c'], 2)])
+      await c.flush()
+      expect(c.read('project-settings', 'github:acme/app')).toEqual({ leader: 'bot-1' })
+    } finally {
+      rmSync(userDataPath, { recursive: true, force: true })
+    }
+  })
 })
