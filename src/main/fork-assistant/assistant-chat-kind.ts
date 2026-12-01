@@ -46,10 +46,12 @@ export function recordedAssistantChatKind(
 }
 
 /** Whether this session is one of the assistant's own chats (not an agent it started) that must run
- *  with no tools: recorded as outside, or never recorded at all. */
+ *  with no tools: recorded as outside, or never recorded at all. Its ongoing (Home) chat is always
+ *  the owner's (plan 3.2), whenever it was made. */
 export function isAssistantOutsideChat(
   sessionId: string,
-  botOfChat: (sessionId: string) => { botId: string; agent: boolean } | null = forkBotOfSession
+  botOfChat: (sessionId: string) => { botId: string; agent: boolean } | null = forkBotOfSession,
+  isHomeChat: (sessionId: string) => boolean = () => false
 ): boolean {
   const assistantId = assistantBotId()
   if (!assistantId) {
@@ -59,7 +61,7 @@ export function isAssistantOutsideChat(
   if (owner?.botId !== assistantId || owner.agent) {
     return false
   }
-  return recordedAssistantChatKind(sessionId) !== 'yours'
+  return !isHomeChat(sessionId) && recordedAssistantChatKind(sessionId) !== 'yours'
 }
 
 export const OUTSIDE_CHAT_REFUSAL =

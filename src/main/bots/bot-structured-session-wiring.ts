@@ -291,7 +291,10 @@ export function botStructuredSessionWiring(deps: {
     readOnlySession: (sessionId) =>
       deps.lookAround.botOfLook(sessionId) !== null
         ? 'look-around'
-        : deps.lookAround.botOfTidyUp(sessionId) !== null || isAssistantOutsideChat(sessionId)
+        : deps.lookAround.botOfTidyUp(sessionId) !== null ||
+            isAssistantOutsideChat(sessionId, undefined, (id) =>
+              (deps.store().getBots?.() ?? []).some((bot) => bot.chatSessionId === id)
+            )
           ? 'reply-only'
           : null,
     quietTurnEnd: (sessionId, outcome, usageLimited) =>

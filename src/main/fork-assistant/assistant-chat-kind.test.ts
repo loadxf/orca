@@ -33,6 +33,7 @@ function wiring() {
   return botStructuredSessionWiring({
     lookAround: { botOfLook: none, botOfTidyUp: none, lookTurnIsQuiet: () => false },
     bots: { memory: {}, endFirstRun: async () => {} },
+    store: () => ({ getBots: () => [{ id: 'assistant', chatSessionId: 'home-chat' }] }),
     turnReplied: () => {}
   } as unknown as Parameters<typeof botStructuredSessionWiring>[0])
 }
@@ -51,6 +52,8 @@ describe('the assistant’s chats by kind', () => {
     expect(readOnlySession('never-recorded')).toBe('reply-only')
     expect(toolFreeSession(readOnlySession('outside-chat'))).toBe(true)
     expect(readOnlySession('yours-chat')).toBeNull()
+    // Its ongoing chat is the owner's whatever was recorded, even nothing.
+    expect(readOnlySession('home-chat')).toBeNull()
     // Its workers and other bots' chats are not its chats.
     expect(readOnlySession('worker')).toBeNull()
     expect(readOnlySession('builder-chat')).toBeNull()
