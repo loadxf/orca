@@ -79,8 +79,9 @@ export function botsShareMemory(
   return a === b || (lets(store, host, a, b) && lets(store, host, b, a))
 }
 
-/** Whether the caller may read `botId`'s memory and chats. A caller that proved no bot reads only a
- *  bot that shares with every bot. */
+/** Whether the caller may read `botId`'s memory and chats. A caller that proved no bot could be any
+ *  bot's chat or agent that left its token out, so it reads only a bot that shares with every bot and
+ *  that every bot's agent may read. */
 export function forkMayReadBot(
   store: ForkStore,
   host: ForkBotsHost,
@@ -91,7 +92,19 @@ export function forkMayReadBot(
     case 'owner':
       return true
     case 'unknown':
-      return readBotMemorySharing(store, botId).mode === 'all'
+      return (
+        readBotMemorySharing(store, botId).mode === 'all' &&
+        host
+          .getBots()
+          .every(({ id }) =>
+            forkMayReadBot(
+              store,
+              host,
+              { kind: 'bot', botId: id, sessionId: '', agent: true },
+              botId
+            )
+          )
+      )
     case 'bot':
       // An agent reads through its bot, and only while the bot shares with the agents it starts.
       return (

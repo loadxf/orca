@@ -10,6 +10,7 @@ import {
   forkMayReadBot,
   MEMORY_SHARING_KIND,
   readBotMemorySharing,
+  setBotMemoryAgents,
   setBotMemorySharing,
   setProjectMemorySharing,
   startBotWithNoSharing
@@ -81,6 +82,8 @@ describe('memory sharing', () => {
     expect(reads(bot('bot-a'), 'bot-b')).toBe(false)
     expect(reads(bot('bot-b'), 'bot-a')).toBe(false)
     expect(reads(UNKNOWN, 'bot-b')).toBe(false)
+    // Leaving the token out never reads more than the bot would: bot-b reads no other bot.
+    expect(reads(UNKNOWN, 'bot-a')).toBe(false)
     expect(reads(bot('bot-b'), 'bot-b')).toBe(true)
     expect(reads(OWNER, 'bot-b')).toBe(true)
 
@@ -88,9 +91,19 @@ describe('memory sharing', () => {
     store.write(MEMORY_SHARING_KIND, 'bot-a', { mode: 'chosen', bots: ['bot-b'], projects: [] })
     expect(reads(bot('bot-a'), 'bot-b')).toBe(false)
     expect(reads(bot('bot-c'), 'bot-a')).toBe(false)
-    // An unproven caller reads only a bot that shares with every bot.
+    // An unproven caller reads only a bot that shares with every bot, and only what every bot reads.
     expect(reads(UNKNOWN, 'bot-a')).toBe(false)
+    expect(reads(UNKNOWN, 'bot-c')).toBe(false)
+    store.delete(MEMORY_SHARING_KIND, 'bot-a')
+    store.delete(MEMORY_SHARING_KIND, 'bot-b')
     expect(reads(UNKNOWN, 'bot-c')).toBe(true)
+    // Nor what a bot's agents may not read: bot-a keeps its agents out.
+    setBotMemoryAgents(store, host, OWNER, { botId: 'bot-a', on: false })
+    expect(reads(A_AGENT, 'bot-c')).toBe(false)
+    expect(reads(UNKNOWN, 'bot-c')).toBe(false)
+    setBotMemoryAgents(store, host, OWNER, { botId: 'bot-a', on: true })
+    store.write(MEMORY_SHARING_KIND, 'bot-b', { mode: 'none', bots: [], projects: [] })
+    store.write(MEMORY_SHARING_KIND, 'bot-a', { mode: 'chosen', bots: ['bot-b'], projects: [] })
 
     // "Same project" follows the project's bots as assigned now.
     store.write(MEMORY_SHARING_KIND, 'bot-b', { mode: 'project', bots: [], projects: [] })
