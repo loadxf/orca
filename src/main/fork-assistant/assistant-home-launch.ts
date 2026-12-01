@@ -12,9 +12,10 @@ export const ASSISTANT_HOME_CLOSED =
 export function assertAssistantHomeLaunch(
   bot: { id: string } | null,
   grant: ForkCallerGrant | null,
-  orcaRun: boolean
+  orcaRun: boolean,
+  isAssistant: (botId: string) => boolean = isAssistantBot
 ): void {
-  if (!bot || orcaRun || !isAssistantBot(bot.id) || grant?.botId === bot.id) {
+  if (!bot || orcaRun || !isAssistant(bot.id) || grant?.botId === bot.id) {
     return
   }
   throw new Error(ASSISTANT_HOME_CLOSED)

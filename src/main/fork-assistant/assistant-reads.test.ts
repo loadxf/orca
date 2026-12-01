@@ -1,8 +1,7 @@
 // Plan 13: a bot other than the assistant is refused the assistant's memory and chats on every read,
 // and nothing but Orca and the owner starts a chat in its home.
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { ForkStore } from '../fork-store/fork-store'
-import type * as ForkStoreModule from '../fork-store/fork-store'
 import type { ForkCaller } from '../fork-bots/fork-caller'
 import { forkMayReadBot, setBotMemorySharing } from '../fork-bots/fork-memory-sharing'
 import type { ForkBotsHost } from '../fork-bots/fork-project-bots'
@@ -16,10 +15,7 @@ const host: ForkBotsHost = {
 }
 
 let store = ForkStore.inMemory()
-vi.mock('../fork-store/fork-store', async (load) => ({
-  ...(await load<typeof ForkStoreModule>()),
-  getActiveForkStore: () => store
-}))
+const isAssistant = (botId: string) => botId === 'assistant'
 
 const caller = (botId: string, agent = false): ForkCaller => ({
   kind: 'bot',
@@ -55,14 +51,20 @@ describe('the assistant’s memory and chats', () => {
   it('come only from chats Orca recorded as the assistant’s, or Orca’s own runs', () => {
     const its = { botId: 'assistant', sessionId: 's', agent: false }
     const builders = { botId: 'builder', sessionId: 's', agent: false }
-    expect(() => assertAssistantHomeLaunch({ id: 'assistant' }, its, false)).not.toThrow()
-    expect(() => assertAssistantHomeLaunch({ id: 'assistant' }, null, true)).not.toThrow()
-    expect(() => assertAssistantHomeLaunch({ id: 'assistant' }, null, false)).toThrow(
+    expect(() =>
+      assertAssistantHomeLaunch({ id: 'assistant' }, its, false, isAssistant)
+    ).not.toThrow()
+    expect(() =>
+      assertAssistantHomeLaunch({ id: 'assistant' }, null, true, isAssistant)
+    ).not.toThrow()
+    expect(() => assertAssistantHomeLaunch({ id: 'assistant' }, null, false, isAssistant)).toThrow(
       ASSISTANT_HOME_CLOSED
     )
-    expect(() => assertAssistantHomeLaunch({ id: 'assistant' }, builders, false)).toThrow(
-      ASSISTANT_HOME_CLOSED
-    )
-    expect(() => assertAssistantHomeLaunch({ id: 'builder' }, null, false)).not.toThrow()
+    expect(() =>
+      assertAssistantHomeLaunch({ id: 'assistant' }, builders, false, isAssistant)
+    ).toThrow(ASSISTANT_HOME_CLOSED)
+    expect(() =>
+      assertAssistantHomeLaunch({ id: 'builder' }, null, false, isAssistant)
+    ).not.toThrow()
   })
 })
