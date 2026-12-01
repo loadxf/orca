@@ -34,6 +34,9 @@ function subscribe(listener: () => void): () => void {
 
 const read = (): ForkBotsSettings | null => settings
 
+/** The last read, outside React; null until the first read answers. */
+export const currentForkBotsSettings = read
+
 /** Null until the first read answers. */
 export function useForkBotsSettings(): ForkBotsSettings | null {
   return useSyncExternalStore(subscribe, read, read)
