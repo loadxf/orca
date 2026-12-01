@@ -71,9 +71,10 @@ function namedBotIds(method: string, params: unknown, context: GuardContext): st
 export function assertAssistantSettingsCaller(
   method: string,
   params: unknown,
-  context: GuardContext
+  context: GuardContext,
+  assistant: () => string | null = assistantBotId
 ): void {
-  const assistantId = assistantBotId()
+  const assistantId = assistant()
   if (!assistantId) {
     return
   }

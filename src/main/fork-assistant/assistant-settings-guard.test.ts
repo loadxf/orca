@@ -1,9 +1,8 @@
 // Plan 13: the assistant cannot be deleted, a second one cannot be created, and an agent's command to
 // change its settings is refused.
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import type { Bot } from '../../shared/bot-types'
 import { ForkStore } from '../fork-store/fork-store'
-import type * as ForkStoreModule from '../fork-store/fork-store'
 import { setForkCaller, type ForkCaller } from '../fork-bots/fork-caller'
 import {
   DESKTOP_RPC_CALLER,
@@ -17,11 +16,11 @@ import {
   assertAssistantSettingsCaller
 } from './assistant-settings-guard'
 
+/** The guard as the call checkpoint runs it, reading this test's store. */
+const guard = (...[method, params, context]: Parameters<typeof assertAssistantSettingsCaller>) =>
+  assertAssistantSettingsCaller(method, params, context, () => assistantBotId(store))
+
 let store = ForkStore.inMemory()
-vi.mock('../fork-store/fork-store', async (load) => ({
-  ...(await load<typeof ForkStoreModule>()),
-  getActiveForkStore: () => store
-}))
 
 function botsHost(): AssistantHost & { made: Bot[] } {
   const made: Bot[] = []
@@ -86,9 +85,9 @@ describe('the assistant', () => {
 
   it('cannot be deleted, even from the window', () => {
     for (const caller of ['window', fromAssistant, fromUnknownAgent] as const) {
-      expect(() =>
-        assertAssistantSettingsCaller('bots.delete', { botId: assistant() }, callFrom(caller))
-      ).toThrow(ASSISTANT_NOT_DELETABLE)
+      expect(() => guard('bots.delete', { botId: assistant() }, callFrom(caller))).toThrow(
+        ASSISTANT_NOT_DELETABLE
+      )
     }
   })
 
@@ -100,34 +99,28 @@ describe('the assistant', () => {
       ['bots.fork.setBotMemorySharing', { botId: assistant() }]
     ]
     for (const [method, params] of changes) {
-      expect(() => assertAssistantSettingsCaller(method, params, callFrom('window'))).not.toThrow()
+      expect(() => guard(method, params, callFrom('window'))).not.toThrow()
       for (const caller of [fromAssistant, fromOtherBot, fromUnknownAgent]) {
-        expect(() => assertAssistantSettingsCaller(method, params, callFrom(caller))).toThrow(
-          ASSISTANT_OWNER_ONLY
-        )
+        expect(() => guard(method, params, callFrom(caller))).toThrow(ASSISTANT_OWNER_ONLY)
       }
     }
   })
 
   it('makes and changes its own schedules; another bot cannot make one that runs it', () => {
     const runIt = { bot: { botId: assistant() } }
+    expect(() => guard('automation.create', runIt, callFrom(fromAssistant))).not.toThrow()
     expect(() =>
-      assertAssistantSettingsCaller('automation.create', runIt, callFrom(fromAssistant))
+      guard('automation.delete', { id: 'its-own' }, callFrom(fromAssistant))
     ).not.toThrow()
-    expect(() =>
-      assertAssistantSettingsCaller('automation.delete', { id: 'its-own' }, callFrom(fromAssistant))
-    ).not.toThrow()
-    expect(() =>
-      assertAssistantSettingsCaller('automation.create', runIt, callFrom(fromOtherBot))
-    ).toThrow(ASSISTANT_OWNER_ONLY)
-    expect(() =>
-      assertAssistantSettingsCaller('automation.update', { id: 'its-own' }, callFrom(fromOtherBot))
-    ).toThrow(ASSISTANT_OWNER_ONLY)
+    expect(() => guard('automation.create', runIt, callFrom(fromOtherBot))).toThrow(
+      ASSISTANT_OWNER_ONLY
+    )
+    expect(() => guard('automation.update', { id: 'its-own' }, callFrom(fromOtherBot))).toThrow(
+      ASSISTANT_OWNER_ONLY
+    )
   })
 
   it('leaves other bots as they are', () => {
-    expect(() =>
-      assertAssistantSettingsCaller('bots.delete', { botId: 'bot-9' }, callFrom(fromUnknownAgent))
-    ).not.toThrow()
+    expect(() => guard('bots.delete', { botId: 'bot-9' }, callFrom(fromUnknownAgent))).not.toThrow()
   })
 })
