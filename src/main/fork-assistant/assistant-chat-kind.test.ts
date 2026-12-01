@@ -68,7 +68,10 @@ describe('the assistant’s chats by kind', () => {
   it('refuses an orca call made from an outside chat', () => {
     recordAssistantChatKind('outside-chat', 'assistant', 'outside')
     recordAssistantChatKind('yours-chat', 'assistant', 'yours')
-    expect(() => assertNotFromOutsideChat(['outside-chat'])).toThrow(OUTSIDE_CHAT_REFUSAL)
-    expect(() => assertNotFromOutsideChat(['yours-chat', undefined])).not.toThrow()
+    const isHome = (id: string) => id === 'home-chat'
+    expect(() => assertNotFromOutsideChat(['outside-chat'], isHome)).toThrow(OUTSIDE_CHAT_REFUSAL)
+    expect(() => assertNotFromOutsideChat(['yours-chat', undefined], isHome)).not.toThrow()
+    // Its ongoing chat is the owner's, recorded or not.
+    expect(() => assertNotFromOutsideChat(['home-chat'], isHome)).not.toThrow()
   })
 })

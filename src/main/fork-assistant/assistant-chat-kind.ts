@@ -69,9 +69,16 @@ export const OUTSIDE_CHAT_REFUSAL =
 
 /** An `orca` call from an outside chat is refused, in case a provider runs a tool before Orca stops it.
  *  The chat is known by its token, the session the CLI names, or the `callerSessionId` it passes. */
-export function assertNotFromOutsideChat(sessionIds: readonly unknown[]): void {
+export function assertNotFromOutsideChat(
+  sessionIds: readonly unknown[],
+  isHomeChat: (sessionId: string) => boolean
+): void {
   for (const id of sessionIds) {
-    if (typeof id === 'string' && id.length > 0 && isAssistantOutsideChat(id)) {
+    if (
+      typeof id === 'string' &&
+      id.length > 0 &&
+      isAssistantOutsideChat(id, undefined, isHomeChat)
+    ) {
       throw new Error(OUTSIDE_CHAT_REFUSAL)
     }
   }

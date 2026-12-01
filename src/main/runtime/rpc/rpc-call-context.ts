@@ -39,7 +39,9 @@ export function guardedRpcCallContext(...args: Parameters<typeof rpcCallContext>
   // The raw request's params: a method's schema strips the token before its handler sees them.
   setForkCaller(context, resolveForkCaller(request.method, request.params, context.caller))
   assertAssistantSettingsCaller(request.method, request.params, context)
-  assertNotFromOutsideChat(outsideChatCandidates(request, context))
+  assertNotFromOutsideChat(outsideChatCandidates(request, context), (id) =>
+    runtime.bots.list().some((bot) => bot.chatSessionId === id)
+  )
   assertAssistantNotCoding(request, context)
   return context
 }
