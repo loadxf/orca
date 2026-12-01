@@ -46,6 +46,10 @@ export const FORK_GATED_RPC_METHODS: ReadonlySet<string> = new Set([
  * chat's `orca` call carries its token on these too, but none is required.
  */
 export const FORK_CALLER_AWARE_RPC_METHODS: ReadonlySet<string> = new Set([
+  // The assistant's own schedules are its own; another caller's that run it are the owner's (A07).
+  'automation.create',
+  'automation.update',
+  'automation.delete',
   'agent.launch',
   'agent.launchReplay',
   'agent.read',

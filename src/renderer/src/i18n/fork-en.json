@@ -168,6 +168,9 @@
         "on": "Your phone: it can act as you",
         "off": "Mark as your phone so it can act as you"
       }
+    },
+    "assistant": {
+      "reachNote": "This is your assistant. It has tools. If you connect Slack, Google or other apps to it, messages from other people can reach it while it has them: Orca doesn’t keep them apart yet."
     }
   }
 }

@@ -28,6 +28,7 @@ import { folderWorkspaceKey } from '../../../../shared/workspace/identity/worksp
 import { botErrorMessage } from './bot-presentation'
 import { openBotSettings } from './bot-settings-open'
 import { useDeleteBot } from './use-delete-bot'
+import { useIsAssistant } from '../fork-assistant/use-is-assistant'
 
 export function BotSidebarRowMenuContent({
   workspaceId,
@@ -107,9 +108,13 @@ export function BotRowMenuFooter({
 }: {
   bot: Bot
   offline: boolean
-}): React.JSX.Element {
+}): React.JSX.Element | null {
   const t = useTranslate()
   const handleDelete = useDeleteBot(bot)
+  // The assistant can't be deleted (decision 33).
+  if (useIsAssistant(bot.id)) {
+    return null
+  }
   return (
     <>
       <ContextMenuSeparator />

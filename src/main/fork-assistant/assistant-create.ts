@@ -4,6 +4,7 @@
 import type { Bot } from '../../shared/bot-types'
 import type { ForkStore } from '../fork-store/fork-store'
 import { assistantBotId, markAssistant } from './assistant-mark'
+import { notifyForkBotsChanged } from '../fork-bots/fork-bots-changed'
 
 export const ASSISTANT_NAME = 'Assistant'
 
@@ -43,5 +44,6 @@ async function makeIfMissing(host: AssistantHost, store: ForkStore): Promise<Bot
   // No first-run setup turn: the owner's first message starts it.
   await host.bots.endFirstRun(bot.id)
   markAssistant(store, bot.id)
+  notifyForkBotsChanged()
   return bot
 }
