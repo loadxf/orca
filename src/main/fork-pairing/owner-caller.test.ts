@@ -14,8 +14,8 @@ import { isPersonCaller } from '../runtime/rpc/methods/orchestration/access/work
 import { resolveForkCaller } from '../fork-bots/fork-caller'
 import type { DeviceEntry } from '../runtime/rpc/server/pairing/device-entry'
 import { deviceTypedAsOwner, applyWindowOwnerRule } from './owner-rule'
-import { isMarkedPhone, markYourPhone } from './your-phone-marks'
-import { phoneMayBeYours } from './your-phone-ipc'
+import { isMarkedDevice, markYourDevice } from './your-device-marks'
+import { deviceMayBeYours } from './your-device-ipc'
 
 let store = ForkStore.inMemory()
 vi.mock('../fork-store/fork-store', async (load) => ({
@@ -79,14 +79,16 @@ const row = (deviceId: string, extra: Partial<DeviceEntry> = {}): DeviceEntry =>
 describe('who counts as the owner where Orca has its window', () => {
   beforeEach(() => {
     store = ForkStore.inMemory()
-    applyWindowOwnerRule(isMarkedPhone)
-    markYourPhone('marked-phone', true)
+    applyWindowOwnerRule(isMarkedDevice)
+    markYourDevice('marked-phone', true)
+    markYourDevice('marked-desktop', true)
   })
   afterEach(() => applyWindowOwnerRule(null))
 
-  it('lets only the window and a marked phone through every owner-only check', () => {
+  it('lets only the window and a marked phone or computer through every owner-only check', () => {
     expect(passes(DESKTOP_RPC_CALLER)).toEqual(everyCheck(true))
     expect(passes(device('marked-phone'))).toEqual(everyCheck(true))
+    expect(passes(device('marked-desktop'))).toEqual(everyCheck(true))
     // A paired desktop on the owner's own account, an unmarked phone, a phone a desktop registered.
     for (const caller of [
       device('paired-desktop'),
@@ -98,19 +100,29 @@ describe('who counts as the owner where Orca has its window', () => {
     // An agent's CLI, here or over the marked phone's pairing.
     expect(passes(LOCAL_CLI_RPC_CALLER)).toEqual(everyCheck(false))
     expect(passes(device('marked-phone', true))).toEqual(everyCheck(false))
+    expect(passes(device('marked-desktop', true))).toEqual(everyCheck(false))
   })
 
-  it('never lets a phone a paired computer added, or made the link for, be marked', () => {
-    expect(phoneMayBeYours(row('paired-here'))).toBe(true)
-    expect(phoneMayBeYours(row('kid-phone', { parentDeviceId: 'paired-desktop' }))).toBe(false)
-    expect(phoneMayBeYours(row('linked-phone', { createdByDeviceId: 'paired-desktop' }))).toBe(
+  it('marks only what paired with a link this Orca made, never what a paired computer holds', () => {
+    expect(deviceMayBeYours(row('paired-here'))).toBe(true)
+    expect(deviceMayBeYours(row('kid-phone', { parentDeviceId: 'paired-desktop' }))).toBe(false)
+    expect(deviceMayBeYours(row('linked-phone', { createdByDeviceId: 'paired-desktop' }))).toBe(
       false
     )
-    expect(phoneMayBeYours(row('desktop', { scope: 'runtime' }))).toBe(false)
+    expect(deviceMayBeYours(row('desktop', { scope: 'runtime' }))).toBe(true)
+    expect(
+      deviceMayBeYours(
+        row('linked-desktop', { scope: 'runtime', createdByDeviceId: 'paired-desktop' })
+      )
+    ).toBe(false)
+    expect(deviceMayBeYours(row('browser', { scope: 'runtime', ephemeral: true }))).toBe(false)
+    expect(deviceMayBeYours(row('never-connected', { scope: 'runtime', lastSeenAt: 0 }))).toBe(
+      false
+    )
   })
 
   it('stops counting a phone once it is unmarked', () => {
-    markYourPhone('marked-phone', false)
+    markYourDevice('marked-phone', false)
     expect(passes(device('marked-phone'))).toEqual(everyCheck(false))
   })
 })

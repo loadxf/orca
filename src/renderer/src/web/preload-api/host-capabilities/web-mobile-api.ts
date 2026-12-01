@@ -11,7 +11,7 @@ export function createWebMobileApi(): Partial<PreloadApi> {
       openWindowsNetworkSettings: () => Promise.resolve(false),
       getRuntimePairingUrl: () => Promise.resolve({ available: false }),
       listDevices: () => Promise.resolve({ devices: [] }),
-      setPhoneYours: () => Promise.resolve({ marked: false, reason: 'not-the-window' }),
+      setDeviceYours: () => Promise.resolve({ marked: false, reason: 'not-the-window' }),
       revokeDevice: () => Promise.resolve({ revoked: false }),
       listRuntimeAccessGrants: () => Promise.resolve({ grants: [] }),
       revokeRuntimeAccess: () => Promise.resolve({ revoked: false }),

@@ -45,7 +45,7 @@ export function resolveForkCaller(
   if (!isAgentRpcCaller(caller)) {
     if (FORK_GATED_RPC_METHODS.has(method)) {
       throw new Error(
-        `${FORK_OWNER_ONLY}: ${method} is the owner's; use the Orca window, or a phone marked as yours there.`
+        `${FORK_OWNER_ONLY}: ${method} is the owner's; use the Orca window, or a phone or computer marked as yours there.`
       )
     }
     return { kind: 'unknown' }

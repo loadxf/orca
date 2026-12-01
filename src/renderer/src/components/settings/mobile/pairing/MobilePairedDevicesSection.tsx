@@ -4,7 +4,8 @@ import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import type { PairedMobileDevice } from '../../../mobile/paired-mobile-devices'
 import { LegacyEncryptionNotice } from '../../legacy-encryption-notice'
 import { PhonePairedThroughNote } from '../../../fork-pairing/PhonePairedThroughNote'
-import { YourPhoneSwitch } from '../../../fork-pairing/YourPhoneSwitch'
+import { YourDeviceSwitch } from '../../../fork-pairing/YourDeviceSwitch'
+import { refreshPairedMobileDevices } from '../../../mobile/paired-mobile-devices'
 
 type MobilePairedDevicesSectionProps = {
   devices: readonly PairedMobileDevice[]
@@ -49,7 +50,12 @@ export function MobilePairedDevicesSection({
                 {device.pairedThrough ? (
                   <PhonePairedThroughNote pairedThrough={device.pairedThrough} />
                 ) : (
-                  <YourPhoneSwitch deviceId={device.deviceId} yours={device.yours === true} />
+                  <YourDeviceSwitch
+                    deviceId={device.deviceId}
+                    yours={device.yours === true}
+                    kind="phone"
+                    onChanged={() => refreshPairedMobileDevices({ force: true })}
+                  />
                 )}
                 {device.usesLegacyEncryption ? (
                   <LegacyEncryptionNotice

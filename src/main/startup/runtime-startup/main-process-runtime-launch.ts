@@ -27,7 +27,7 @@ import {
 import { mainProcessState as state } from '../main-process-state'
 import { windowPairingOfferApproval } from '../../fork-pairing/pairing-offer-window-approval'
 import { applyWindowOwnerRule } from '../../fork-pairing/owner-rule'
-import { isMarkedPhone } from '../../fork-pairing/your-phone-marks'
+import { isMarkedDevice } from '../../fork-pairing/your-device-marks'
 import { startAssistant } from '../../fork-assistant/assistant-startup'
 import { logStartupMilestone } from '../diagnostics/startup-diagnostics'
 import { scheduleAgentLaunchRecordWarmup } from '../agent-accounts/agent-launch-record-warmup'
@@ -94,7 +94,7 @@ function installRuntimeRpc(
   if (!serveOptions && !isOrcadSidecarLaunch()) {
     runtimeRpc.setPairingOfferApproval(windowPairingOfferApproval(() => state.mainWindow))
     // Decision 40: here only the window, and a phone marked as yours in it, count as you.
-    applyWindowOwnerRule(isMarkedPhone)
+    applyWindowOwnerRule(isMarkedDevice)
   }
   runtime.setAgentSenderPeerKey(() => runtimeRpc.getE2EEPublicKey())
   runtimeRpc.setMobileDesktopRelayHosts(createRuntimeEnvironmentMobileRelayHosts())

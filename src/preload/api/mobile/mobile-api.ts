@@ -4,7 +4,7 @@ import type { RuntimePairingReach } from '../../../shared/remote-runtime/pairing
 import type { MobileRelayMintFailure } from '../../../shared/remote-runtime/relay/mobile-relay-mint-failure'
 import type { RuntimeAccessGrant } from '../../../shared/remote-runtime/host-catalog/runtime-access-grants'
 import type { PhonePairedThrough } from '../../../shared/fork-pairing/phone-paired-through'
-import type { YourPhoneMarkResult } from '../../../shared/fork-pairing/your-phone'
+import type { YourDeviceMarkResult } from '../../../shared/fork-pairing/your-device'
 
 export type MobileApi = {
   listNetworkInterfaces: () => Promise<{
@@ -84,7 +84,7 @@ export type MobileApi = {
     }[]
   }>
   /** Only from this computer's Orca window (decision 40). */
-  setPhoneYours: (args: { deviceId: string; yours: boolean }) => Promise<YourPhoneMarkResult>
+  setDeviceYours: (args: { deviceId: string; yours: boolean }) => Promise<YourDeviceMarkResult>
   revokeDevice: (args: { deviceId: string }) => Promise<{ revoked: boolean }>
   listRuntimeAccessGrants: () => Promise<{ grants: RuntimeAccessGrant[] }>
   revokeRuntimeAccess: (args: { deviceId: string }) => Promise<{ revoked: boolean }>

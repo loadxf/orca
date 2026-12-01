@@ -22,8 +22,8 @@ import {
 } from '../runtime/rpc/server/pairing/mobile-pairing-qr'
 import { usesOlderPairingMethod } from '../runtime/rpc/server/pairing/pairing-ticket-exchange'
 import { phonePairedThrough } from '../fork-pairing/phone-paired-through'
-import { registerYourPhoneHandler } from '../fork-pairing/your-phone-ipc'
-import { isYourPhone } from '../fork-pairing/owner-rule'
+import { deviceMayBeYours, registerYourDeviceHandler } from '../fork-pairing/your-device-ipc'
+import { isYourDevice } from '../fork-pairing/owner-rule'
 import {
   MOBILE_PAIRING_OFFER_TTL_MS,
   RUNTIME_PAIRING_OFFER_TTL_MS
@@ -46,7 +46,9 @@ function toRuntimeAccessGrant(
     createdAt: device.pairedAt,
     lastSeenAt: device.lastSeenAt > 0 ? device.lastSeenAt : null,
     usesLegacyEncryption: usesLegacyE2EE(device),
-    ...(usesOlderPairingMethod(device, devices) ? { olderPairingMethod: true as const } : {})
+    ...(usesOlderPairingMethod(device, devices) ? { olderPairingMethod: true as const } : {}),
+    mayBeYours: deviceMayBeYours(device),
+    yours: isYourDevice(device.deviceId)
   }
 }
 
@@ -174,11 +176,11 @@ export function registerMobileHandlers(
         usesLegacyEncryption: usesLegacyE2EE(d),
         ...(usesOlderPairingMethod(d, all) ? { olderPairingMethod: true as const } : {}),
         pairedThrough: phonePairedThrough(d, all),
-        yours: isYourPhone(d.deviceId)
+        yours: isYourDevice(d.deviceId)
       }))
     }
   })
-  registerYourPhoneHandler(ipc, () => rpcServer.getDeviceRegistry()?.listDevices() ?? null)
+  registerYourDeviceHandler(ipc, () => rpcServer.getDeviceRegistry()?.listDevices() ?? null)
 
   ipc.handle('mobile:listRuntimeAccessGrants', () => {
     const registry = rpcServer.getDeviceRegistry()

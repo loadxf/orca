@@ -160,13 +160,17 @@
         "addedByComputer": "Added by {{computer}}, a paired computer. It can’t act as you.",
         "linkFromComputerTerminal": "Paired with a link made in a terminal {{computer}} opened. It can’t act as you."
       },
-      "yourPhone": {
-        "confirmMessage": "Mark {{phone}} as your phone?",
-        "confirmDetail": "Orca will treat what is done on it as done by you: changing bots’ settings, answering their cards and approving their requests. Do this only for a phone you carry.",
+      "yourDevice": {
+        "phoneMessage": "Mark {{name}} as your phone?",
+        "phoneDetail": "Orca will treat what is done on it as done by you: changing bots’ settings, answering their cards and approving their requests. Do this only for a phone you carry.",
+        "computerMessage": "Mark {{name}} as your computer?",
+        "computerDetail": "Orca will treat what is done in that computer’s Orca window as done by you here. Its link is kept in a file on that computer, so any program running there, bots included, could use it to act as you here. Do this only for a computer where you trust everything that runs.",
         "confirm": "Mark as mine",
-        "failed": "Couldn’t mark this phone. Keep the Orca window open and in front, then try again.",
-        "on": "Your phone: it can act as you",
-        "off": "Mark as your phone so it can act as you"
+        "failed": "Couldn’t mark it. Keep the Orca window open and in front, then try again.",
+        "phoneOn": "Your phone: it can act as you",
+        "phoneOff": "Mark as your phone so it can act as you",
+        "computerOn": "Your computer: its Orca window can act as you",
+        "computerOff": "Mark as your computer so its Orca window can act as you"
       }
     },
     "assistant": {

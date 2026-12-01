@@ -1,5 +1,5 @@
-/** Marking a phone as the owner's, from the Orca window (decision 40). */
-export type YourPhoneMarkResult =
+/** Marking a phone or paired computer as the owner's, from the Orca window (decision 40). */
+export type YourDeviceMarkResult =
   | { marked: true }
   | {
       marked: false

@@ -7,4 +7,7 @@ export type RuntimeAccessGrant = {
   usesLegacyEncryption?: boolean
   // Signed in with the link but never swapped it for its own credential (an older Orca).
   olderPairingMethod?: true
+  /** Fork (decision 40): may be marked as the owner's computer, and whether it is. */
+  mayBeYours?: boolean
+  yours?: boolean
 }

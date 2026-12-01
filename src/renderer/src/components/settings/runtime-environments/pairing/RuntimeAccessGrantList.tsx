@@ -6,6 +6,7 @@ import { cn } from '@/lib/class-names'
 import { getIntlLocale, translate } from '@/i18n/i18n'
 import { useIntlLocale, useTranslate, type Translate } from '@/i18n/use-translate'
 import { LegacyEncryptionNotice } from '../../legacy-encryption-notice'
+import { YourDeviceSwitch } from '../../../fork-pairing/YourDeviceSwitch'
 
 function formatAccessTimestamp(timestamp: number, intlLocale: string = getIntlLocale()): string {
   return new Intl.DateTimeFormat(intlLocale, {
@@ -104,6 +105,8 @@ type RuntimeAccessGrantListProps = {
   isLoading: boolean
   revokingGrantId: string | null
   onRevoke: (grant: RuntimeAccessGrant) => void
+  /** Fork: rereads the list after a computer is marked as the owner's or unmarked. */
+  onGrantsChanged?: () => Promise<unknown>
 }
 
 export function RuntimeAccessGrantList({
@@ -112,7 +115,8 @@ export function RuntimeAccessGrantList({
   currentGrantId,
   isLoading,
   revokingGrantId,
-  onRevoke
+  onRevoke,
+  onGrantsChanged
 }: RuntimeAccessGrantListProps): React.JSX.Element {
   const t = useTranslate()
   const intlLocale = useIntlLocale()
@@ -186,6 +190,14 @@ export function RuntimeAccessGrantList({
                         'Uses an older pairing method. Update Orca on the device that uses this link.'
                       )}
                     </div>
+                  ) : null}
+                  {grant.mayBeYours && onGrantsChanged ? (
+                    <YourDeviceSwitch
+                      deviceId={grant.deviceId}
+                      yours={grant.yours === true}
+                      kind="computer"
+                      onChanged={onGrantsChanged}
+                    />
                   ) : null}
                 </div>
                 <Button
