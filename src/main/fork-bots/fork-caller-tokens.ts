@@ -73,6 +73,15 @@ class ForkCallerTokens {
     return grant
   }
 
+  /** The session's token stops working and is forgotten (its chat stopped); a relaunch mints anew. */
+  revokeSession(sessionId: string): void {
+    const token = this.tokenOfSession.get(sessionId)
+    if (token) {
+      this.grants.delete(hashToken(token))
+      this.tokenOfSession.delete(sessionId)
+    }
+  }
+
   /** Every token minted for the bot stops working (the bot was deleted). */
   revokeBot(botId: string): void {
     for (const [hash, grant] of this.grants) {

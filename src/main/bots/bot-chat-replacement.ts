@@ -6,6 +6,7 @@ import {
   type StructuredAgentSessionCloseOutcome
 } from '../runtime/agent-session/lifecycle/structured-agent-session-close'
 import { retireChatRuns } from '../runtime/orchestration/db/runs/retired-coordinator-runs'
+import { retireChatGrant } from '../fork-bots/fork-session-grants'
 
 type Closed = Pick<StructuredAgentSessionCloseOutcome, 'stopped' | 'reason'>
 
@@ -20,6 +21,7 @@ export async function closeReplacedBotChat(
   const closed = await close(sessionId, { runtime })
   if (closed.stopped) {
     retireChatRuns(runtime, sessionId)
+    retireChatGrant(sessionId)
   }
   return closed
 }

@@ -107,6 +107,21 @@ describe('fork caller tokens on gated commands', () => {
     expect(forkSessionGrantAtLaunch(store, 'launched-in-home', chatOf)).toBeNull()
   })
 
+  it('refuses a stopped chat’s token; its relaunch gets a new one', () => {
+    const grant = { botId: 'bot-g', sessionId: 'chat-7', agent: false }
+    const before = forkCallerTokens.mint(grant)
+    forkCallerTokens.revokeSession('chat-7')
+    expect(() =>
+      resolveForkCaller('bots.chats', { [FORK_CALLER_TOKEN_PARAM]: before }, LOCAL_CLI_RPC_CALLER)
+    ).toThrow(FORK_CALLER_TOKEN_REQUIRED)
+    expect(forkCallerTokens.envFor('chat-7')).toEqual({})
+    const after = forkCallerTokens.mint(grant)
+    expect(after).not.toBe(before)
+    expect(
+      resolveForkCaller('bots.chats', { [FORK_CALLER_TOKEN_PARAM]: after }, LOCAL_CLI_RPC_CALLER)
+    ).toEqual({ kind: 'bot', ...grant })
+  })
+
   it('keeps who called on the copy of the call context a handler gets', () => {
     const token = forkCallerTokens.mint({ botId: 'bot-c', sessionId: 'chat-3', agent: false })
     const context = { caller: LOCAL_CLI_RPC_CALLER }

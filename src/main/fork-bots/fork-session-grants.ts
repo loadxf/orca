@@ -138,3 +138,30 @@ export function carrySessionGrant(
     recordForkSessionGrant(store, { ...from, sessionId: to })
   }
 }
+
+function dropGrants(which: string, matches: (key: string, value: unknown) => boolean): void {
+  let store: ForkStore
+  try {
+    store = getActiveForkStore()
+  } catch (error) {
+    console.warn(`[fork-bots] no fork store: ${which} grants stay recorded`, error)
+    return
+  }
+  for (const record of store.list(KIND)) {
+    if (matches(record.key, record.value)) {
+      store.delete(KIND, record.key)
+    }
+  }
+}
+
+/** A chat the bots runtime replaced (`/new`, an agent change, a model switch) is never the bot again. */
+export function retireChatGrant(sessionId: string): void {
+  forkCallerTokens.revokeSession(sessionId)
+  dropGrants('a replaced chat', (key) => key === sessionId)
+}
+
+/** A deleted bot: its tokens stop working and its chats' grants are dropped. */
+export function revokeBotGrants(botId: string): void {
+  forkCallerTokens.revokeBot(botId)
+  dropGrants("a deleted bot's", (_key, value) => isStoredGrant(value) && value.botId === botId)
+}
