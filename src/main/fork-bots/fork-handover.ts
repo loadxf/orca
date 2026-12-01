@@ -107,6 +107,22 @@ export function forkHandover(
   return { ...place, projectId }
 }
 
+/** Just before the request is stored, after every wait since `forkHandover`: the project's bots and
+ *  the chain's limits as they are now, so two sends cannot both take the last free handover. A
+ *  reserved request already holds its place in the budget, so only its project is checked again. */
+export function forkHandoverRecheck(
+  db: OrchestrationDb,
+  sender: HandoverSender,
+  read: HandoverPlace,
+  send: ForkHandoverSend,
+  reserved: boolean
+): void {
+  forkHandoverProject(sender.sessionId, send)
+  if (!reserved) {
+    assertHandoverWithinLimits(db, continuedHandoverPlace(db, sender, read), send.purpose)
+  }
+}
+
 /** Files the new chat a request opened under the sending chat's project. */
 export function fileHandoverChat(
   runtime: OrcaRuntimeService,

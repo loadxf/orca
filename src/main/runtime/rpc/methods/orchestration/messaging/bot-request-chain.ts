@@ -2,7 +2,11 @@
 // continues that request's chain.
 import { createHash } from 'node:crypto'
 import type { OrchestrationDb } from '../../../../orchestration/db/orchestration-db'
-import { forkHandover, type ForkHandoverSend } from '../../../../../fork-bots/fork-handover'
+import {
+  forkHandover,
+  forkHandoverRecheck,
+  type ForkHandoverSend
+} from '../../../../../fork-bots/fork-handover'
 import type { ActingSender } from './bot-recipient'
 
 export type BotRequestChain = {
@@ -14,6 +18,8 @@ export type BotRequestChain = {
   turnKey: string | null
   /** Fork (plan 8.2): the project the sending chat is filed under; null for none. */
   projectId: string | null
+  /** Fork (plan 8.2, 8.3): the same rules again, run in step with storing the request. */
+  recheck: (reserved: boolean) => void
 }
 
 /** Read from Orca's records of the waking requests, never from the sender's text. With `handover`,
@@ -35,7 +41,12 @@ export function botRequestChain(
       : { depth: Math.max(...parents.map((row) => row.depth)) + 1, rootKey: parents[0].root_key }
   return {
     turnKey,
-    ...(handover ? forkHandover(db, acting, read, handover) : { ...read, projectId: null })
+    ...(handover ? forkHandover(db, acting, read, handover) : { ...read, projectId: null }),
+    recheck: (reserved) => {
+      if (handover) {
+        forkHandoverRecheck(db, acting, read, handover, reserved)
+      }
+    }
   }
 }
 

@@ -219,9 +219,7 @@ async function admitBotRequestMail(
     toBotId: target.id,
     purpose
   }
-  const blockedReceipt = (
-    blocked: Exclude<BotRequestAdmission, { kind: 'sent' }>
-  ): { sent: false; receipt: unknown } => {
+  const blockedReceipt = (blocked: { messageId: string }): { sent: false; receipt: unknown } => {
     const earlier = db.getMessageById(blocked.messageId)
     return {
       sent: false,
@@ -262,8 +260,9 @@ async function admitBotRequestMail(
     if (!recipient.ok) {
       throw new OrchestrationError(recipient.code, recipient.message)
     }
-    // The bot may have been paused or removed while the Chat was found.
+    // The bot may have been paused or removed while the Chat was found, or the fork's rules changed.
     check()
+    chain.recheck(reserved)
     runtimeBotGroups(runtime).assertPeerScope(groupScope)
     const mail = {
       id: messageId,
@@ -302,7 +301,8 @@ async function admitBotRequestMail(
   }
   /** `--chat new`: the request opens a chat the bot starts for it, shown in its tab bar. */
   const inNewChat = () => {
-    // Held before the chat is made, so a competing send makes none.
+    // Held before the chat is made, so a competing send makes none; checked again in step with it.
+    chain.recheck(false)
     const reservation = db.reserveBotRequest({ ...request, messageId })
     if (reservation.kind !== 'reserved') {
       return Promise.resolve(blockedReceipt(reservation).receipt)
