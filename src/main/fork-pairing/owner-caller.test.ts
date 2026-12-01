@@ -1,8 +1,6 @@
-// Decision 40: where Orca has its window, only that window and a phone marked as the owner's there
-// pass an owner-only check. A paired desktop, a phone it registered and an unmarked phone fail them all.
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ForkStore } from '../fork-store/fork-store'
-import type * as ForkStoreModule from '../fork-store/fork-store'
+// Decision 40: where Orca has its window, only that window and a phone or computer marked as the
+// owner's there pass an owner-only check. Anything else paired fails them all.
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { RpcCallerIdentity } from '../runtime/rpc/callers/rpc-caller-identity'
 import {
   DESKTOP_RPC_CALLER,
@@ -14,14 +12,10 @@ import { isPersonCaller } from '../runtime/rpc/methods/orchestration/access/work
 import { resolveForkCaller } from '../fork-bots/fork-caller'
 import type { DeviceEntry } from '../runtime/rpc/server/pairing/device-entry'
 import { deviceTypedAsOwner, applyWindowOwnerRule } from './owner-rule'
-import { isMarkedDevice, markYourDevice } from './your-device-marks'
 import { deviceMayBeYours } from './your-device-ipc'
 
-let store = ForkStore.inMemory()
-vi.mock('../fork-store/fork-store', async (load) => ({
-  ...(await load<typeof ForkStoreModule>()),
-  getActiveForkStore: () => store
-}))
+// The devices marked as the owner's in the window, as the rule reads them.
+const marked = new Set<string>()
 
 const device = (deviceId: string, agent?: true): RpcCallerIdentity => ({
   kind: 'paired-device',
@@ -78,10 +72,9 @@ const row = (deviceId: string, extra: Partial<DeviceEntry> = {}): DeviceEntry =>
 
 describe('who counts as the owner where Orca has its window', () => {
   beforeEach(() => {
-    store = ForkStore.inMemory()
-    applyWindowOwnerRule(isMarkedDevice)
-    markYourDevice('marked-phone', true)
-    markYourDevice('marked-desktop', true)
+    marked.clear()
+    marked.add('marked-phone').add('marked-desktop')
+    applyWindowOwnerRule((deviceId) => marked.has(deviceId))
   })
   afterEach(() => applyWindowOwnerRule(null))
 
@@ -122,7 +115,7 @@ describe('who counts as the owner where Orca has its window', () => {
   })
 
   it('stops counting a phone once it is unmarked', () => {
-    markYourDevice('marked-phone', false)
+    marked.delete('marked-phone')
     expect(passes(device('marked-phone'))).toEqual(everyCheck(false))
   })
 })
