@@ -16,6 +16,7 @@ import type { OrchestrationDb } from '../runtime/orchestration/db/orchestration-
 import { botAgentRulesNote, readBotAgentRules } from './fork-bot-agent-rules'
 import { withTurnNote, type ForkBriefingStore } from './fork-project-turn-context'
 import { installForkFenceHost } from './fork-memory-fence'
+import { readBotMemoryAgentsOn } from './fork-memory-sharing'
 import {
   forkBotOfSession,
   installForkSessionBots,
@@ -24,10 +25,23 @@ import {
 
 type PlanReads = Pick<StructuredAgentSessionTurnContext, 'plan' | 'launchUpdate'>
 type LinkedSkillsRead = (record: AgentSessionRecord) => Promise<LinkedSkills>
+type InstructionsRead = (
+  record: AgentSessionRecord,
+  launchDirectory: string,
+  linkedSkills: string | null,
+  eachStart: boolean
+) => Promise<string | null>
 type ForkWiring = {
   turnContext: PlanReads
   resolveSessionLinkedSkills: LinkedSkillsRead
   prepareSessionLinkedSkills: LinkedSkillsRead
+  resolveSessionInstructions: InstructionsRead
+}
+
+/** An agent whose bot keeps its agents out of its memory (plan 9.1). */
+function keptFromItsBotsMemory(sessionId: string): boolean {
+  const bot = forkBotOfSession(sessionId)
+  return bot?.agent === true && !readBotMemoryAgentsOn(getActiveForkStore(), bot.botId)
 }
 
 /** The rules note for an agent's turn; null for a bot's own chat, any other chat, or no rules. */
@@ -109,6 +123,12 @@ export function withForkAgentSettings<W extends ForkWiring>(
   return {
     ...wiring,
     turnContext: withAgentRules(wiring.turnContext),
+    // A bot's preamble carries its MEMORY.md, and its turns its memory's changes: an agent kept out
+    // of that memory, run in the bot's home, gets neither, as an agent run elsewhere does.
+    resolveSessionInstructions: async (record, ...rest) =>
+      keptFromItsBotsMemory(record.sessionId)
+        ? null
+        : wiring.resolveSessionInstructions(record, ...rest),
     resolveSessionLinkedSkills: skillsOf(wiring.resolveSessionLinkedSkills),
     prepareSessionLinkedSkills: skillsOf(wiring.prepareSessionLinkedSkills)
   }
