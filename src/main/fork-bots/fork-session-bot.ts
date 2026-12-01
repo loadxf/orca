@@ -115,6 +115,11 @@ export function installForkSessionBots(deps: ForkSessionBotDeps): ForkSessionBot
   return resolve
 }
 
+/** Whether a chat's bot can be told yet: false until the chat host's wiring is installed. */
+export function forkSessionBotsInstalled(): boolean {
+  return active !== null
+}
+
 /** The session's bot with its current name; null before the wiring is installed or for no bot. */
 export function forkBotOfSession(sessionId: string): (ForkSessionBot & { name: string }) | null {
   const found = active?.resolve(sessionId)

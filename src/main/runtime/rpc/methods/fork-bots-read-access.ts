@@ -7,9 +7,6 @@ import type { RpcContext } from '../core'
 import { forkSettingsOf } from './fork-bots-settings-methods'
 import type { BotMemoryHistoryView } from '../../../../shared/bots/bot-memory-history'
 import { sharedMemoryHistory } from '../../../fork-bots/fork-shared-memory'
-import { assistantBotId } from '../../../fork-assistant/assistant-mark'
-import { botHomeFolder } from '../../../bots/bot-home'
-import { isPathInsideOrEqual } from '../../../../shared/file-access/cross-platform-path'
 
 type ReadContext = Pick<RpcContext, 'runtime' | 'caller'>
 
@@ -54,18 +51,6 @@ export async function assertForkReadsChat(context: ReadContext, sessionId: strin
   const owner = forkBotOfSession(sessionId)
   if (owner) {
     assertForkReadsBot(context, owner.botId)
-  }
-}
-
-/** Decision 35: what runs in the assistant's home folder, such as a terminal, is read only by the
- *  owner and the assistant (the central read guard can't place a terminal; its handler does). */
-export function assertForkReadsAssistantHome(context: ReadContext, folderPath: string): void {
-  const assistantId = assistantBotId()
-  const assistant = assistantId
-    ? context.runtime.bots.list().find((bot) => bot.id === assistantId)
-    : undefined
-  if (assistant && isPathInsideOrEqual(botHomeFolder(assistant), folderPath)) {
-    assertForkReadsBot(context, assistant.id)
   }
 }
 

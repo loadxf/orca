@@ -16,10 +16,14 @@ import {
   assertMayReadAssistant
 } from './assistant-read-guard'
 
-// The assistant's chat is "its-chat"; a worker it started was dispatched from that chat.
+// The assistant's chat; a worker it started was dispatched from that chat, and its terminal runs in
+// its home.
+const ITS_CHAT = '5c3d0f6e-2b7a-4c1e-9f40-8d2a1b6c7e90'
 vi.mock('../fork-bots/fork-session-bot', () => ({
   forkBotOfSession: (sessionId: string) =>
-    sessionId === 'its-chat' ? { botId: 'assistant', agent: false, name: 'Assistant' } : null
+    sessionId === '5c3d0f6e-2b7a-4c1e-9f40-8d2a1b6c7e90'
+      ? { botId: 'assistant', agent: false, name: 'Assistant' }
+      : null
 }))
 
 const HOME = { id: 'assistant', folder: 'assistant', folderWorkspaceId: 'ws-assistant' }
@@ -32,14 +36,17 @@ function context(caller: ForkCaller | 'window') {
     runtime: {
       bots: { list: () => [HOME] },
       getOrchestrationDb: () => ({
-        getDispatchContextById: () => ({ creator_orca_session_id: 'its-chat' })
-      })
+        getDispatchContextById: () => ({ creator_orca_session_id: ITS_CHAT }),
+        getDispatchContext: () => ({ creator_orca_session_id: ITS_CHAT })
+      }),
+      terminalWorktreeId: () => 'folder:ws-assistant',
+      ensureStructuredAgentSessionHost: async () => {}
     }
   }
   if (caller !== 'window') {
     setForkCaller(value, caller)
   }
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the guard reads only caller, bots and getDispatchContextById.
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the guard reads only caller, bots, the dispatch lookups and terminalWorktreeId.
   return value as unknown as Parameters<typeof assertMayReadAssistant>[1]
 }
 
@@ -49,24 +56,27 @@ function aimedAtAssistant(method: string): unknown {
   if (!('field' in read)) {
     return {}
   }
-  const target =
-    read.kind === 'bot'
-      ? 'assistant'
-      : read.kind === 'chat'
-        ? 'its-chat'
-        : read.kind === 'dispatch'
-          ? 'd1'
-          : 'id:ws-assistant'
+  const targets: Record<typeof read.kind, string> = {
+    bot: 'assistant',
+    chat: ITS_CHAT,
+    'session-address': `orca_session_id:${ITS_CHAT}`,
+    dispatch: 'd1',
+    task: 't1',
+    workspace: 'id:folder:ws-assistant',
+    terminal: 'term_1'
+  }
+  const target = targets[read.kind]
   return read.field.reduceRight<unknown>((inner, key) => ({ [key]: inner }), target)
 }
 
 const otherBot: ForkCaller = { kind: 'bot', botId: 'builder', sessionId: 'b', agent: false }
-const itself: ForkCaller = { kind: 'bot', botId: 'assistant', sessionId: 'its-chat', agent: false }
+const itself: ForkCaller = { kind: 'bot', botId: 'assistant', sessionId: ITS_CHAT, agent: false }
 const read = (method: string, who: ForkCaller | 'window') => () =>
   assertMayReadAssistant(
     { method, params: aimedAtAssistant(method) },
     context(who),
-    () => 'assistant'
+    () => 'assistant',
+    () => true
   )
 
 describe('reads of the assistant', () => {
@@ -101,12 +111,32 @@ describe('reads of the assistant', () => {
     }
   })
 
+  it('refuses a chat read it cannot place yet, until the chat host is up', () => {
+    const before = () =>
+      assertMayReadAssistant(
+        { method: 'agent.read', params: { id: 'any-chat' } },
+        context(otherBot),
+        () => 'assistant',
+        () => false
+      )
+    expect(before).toThrow('try again')
+    expect(() =>
+      assertMayReadAssistant(
+        { method: 'agent.read', params: { id: 'any-chat' } },
+        context('window'),
+        () => 'assistant',
+        () => false
+      )
+    ).not.toThrow()
+  })
+
   it('leaves reads of another bot alone', () => {
     expect(() =>
       assertMayReadAssistant(
         { method: 'bots.memory.read', params: { botId: 'builder' } },
         context(otherBot),
-        () => 'assistant'
+        () => 'assistant',
+        () => true
       )
     ).not.toThrow()
   })

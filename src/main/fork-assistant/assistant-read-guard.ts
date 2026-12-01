@@ -6,24 +6,31 @@
 import { botHomeFolder } from '../bots/bot-home'
 import { forkCallerOf } from '../fork-bots/fork-caller'
 import { FORK_MEMORY_NOT_SHARED } from '../fork-bots/fork-memory-sharing'
-import { forkBotOfSession } from '../fork-bots/fork-session-bot'
+import { forkBotOfSession, forkSessionBotsInstalled } from '../fork-bots/fork-session-bot'
 import { isOwnerRpcCaller } from '../fork-pairing/owner-caller'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import type { RpcContext } from '../runtime/rpc/core'
 import { isPathInsideOrEqual } from '../../shared/file-access/cross-platform-path'
 import { assistantBotId } from './assistant-mark'
+import { parseOrcaSessionAddress } from '../../shared/agent-session/identity/orca-session-address'
 
 /** Where a read names whose data it reads: a bot, a chat, a worker's dispatch, or a workspace (a
  *  bot's home). `in-handler`: the handler checks it (its target is found later, or it is the app's
  *  only). `app-only`: it can't tell whose chat it reads, so only the owner makes it. */
 export type BotDataRead =
-  | { kind: 'bot' | 'chat' | 'dispatch' | 'workspace'; field: readonly string[] }
+  | {
+      kind: 'bot' | 'chat' | 'session-address' | 'dispatch' | 'task' | 'workspace' | 'terminal'
+      field: readonly string[]
+    }
   | { kind: 'in-handler' | 'app-only' }
 
 const bot = (...field: string[]): BotDataRead => ({ kind: 'bot', field })
 const chat = (...field: string[]): BotDataRead => ({ kind: 'chat', field })
 const dispatch: BotDataRead = { kind: 'dispatch', field: ['dispatch'] }
 const workspace: BotDataRead = { kind: 'workspace', field: ['worktree'] }
+const terminal: BotDataRead = { kind: 'terminal', field: ['terminal'] }
+const dockOf: BotDataRead = { kind: 'session-address', field: ['party'] }
+const appOnly: BotDataRead = { kind: 'app-only' }
 
 export const BOT_DATA_READS: Readonly<Record<string, BotDataRead>> = {
   'bots.memory.read': bot('botId'),
@@ -51,6 +58,10 @@ export const BOT_DATA_READS: Readonly<Record<string, BotDataRead>> = {
   'orchestration.workerShow': dispatch,
   'orchestration.workerRead': dispatch,
   'orchestration.workerTranscript': dispatch,
+  'orchestration.dispatchShow': { kind: 'task', field: ['task'] },
+  'orchestration.workerDockRead': dockOf,
+  'orchestration.workerDockResult': dockOf,
+  'orchestration.workerDockSubscribe': dockOf,
   'files.read': workspace,
   'files.readChunk': workspace,
   'files.readPreview': workspace,
@@ -61,8 +72,8 @@ export const BOT_DATA_READS: Readonly<Record<string, BotDataRead>> = {
   'files.search': workspace,
   'files.searchPaths': workspace,
   'session.readTerminalScrollback': workspace,
-  // Found by its terminal's folder, which is read later.
-  'terminal.read': { kind: 'in-handler' },
+  'terminal.read': terminal,
+  'terminal.show': terminal,
   // Already the app's only (fork-bots-read-access.ts), or filtered per bot by the sharing rule.
   'nativeChat.readSession': { kind: 'in-handler' },
   'nativeChat.subscribe': { kind: 'in-handler' },
@@ -70,9 +81,12 @@ export const BOT_DATA_READS: Readonly<Record<string, BotDataRead>> = {
   'bots.roster': { kind: 'in-handler' },
   'bots.chats.own': { kind: 'in-handler' },
   'bots.fork.chatPanes': { kind: 'in-handler' },
-  // A transcript named by its file: any chat's, so the app's only.
-  'aiVault.prepareSessionHandoff': { kind: 'app-only' },
-  'aiVault.prepareSessionHandoffPrompt': { kind: 'app-only' }
+  // Named by a file, which says nothing of whose chat it is: the app's only. Agents don't use these;
+  // they get attachments as paths in their prompt.
+  'aiVault.prepareSessionHandoff': appOnly,
+  'aiVault.prepareSessionHandoffPrompt': appOnly,
+  'agentSessionAttachment.read': appOnly,
+  'agentSessionAttachment.readTextChunk': appOnly
 }
 
 /** The namespaces whose commands can return a chat's or a memory's content; each of their commands is
@@ -96,19 +110,26 @@ export const NO_BOT_DATA_READS: Readonly<Record<string, string>> = {
   agent: 'launch launchReplay list send wait',
   agentSession:
     'accountUsage acknowledgeAttention agents approveAutoReviewDenial backgroundCommand cancel cancelUsageLimitContinue close commands continueInterrupted conversationCommand createSupport currentRequests delete ensure hold liveTextShown mcp modelCatalog queuedMessageDelete queuedMessageEditHold queuedMessageMove queuedMessageSend queuedMessageUpdate queuedMessagesResume regenerateName release rename respondToApproval respondToQuestion restartContinue restartLaunchSettled restartResumable restartResumableDismiss restartResume reveal rewind send sendRecorded setOption skipAsyncQuestions sleepWorkspace subscribeAvailability subscribeStatus subscribeTurnCompletions threadGoal toolCaller unsubscribe',
-  agentSessionAttachment: 'read readTextChunk uploadAbort uploadAppend uploadCommit uploadStart',
+  agentSessionAttachment: 'uploadAbort uploadAppend uploadCommit uploadStart',
   aiVault: 'deleteSession listSessions resolveSessionTitles searchStatus setSearchEnabled',
   nativeChat: 'unsubscribe',
   session:
     'tabs.activate tabs.close tabs.closeLifecycle tabs.createTerminal tabs.list tabs.listAll tabs.move tabs.movePaneToNewTab tabs.setTabProps tabs.subscribe tabs.subscribeAll tabs.terminalShellChoices tabs.unsubscribe tabs.unsubscribeAll tabs.updatePaneLayout',
   terminal:
-    'ackOutput adoptOrphans agentId agentStatus clearBuffer close closeAll closeTab create createAgentSession ensureAgentSession focus getAutoRestoreFit getDisplayMode inferCodexQuestionSkip inspectProcess isRunningAgent list multiplex openInputSession readKittyFile recoverPane rename resetInputModes resizeForClient resolveActive resolveIdentity resolvePane restoreFit reveal send setAutoRestoreFit setDisplayMode setPaneTitle setViewerColors show sleep split stop stopExact subscribe subscribeClaudeAgentViews unsubscribe updateViewport viewClaudeAgent wait',
+    'ackOutput adoptOrphans agentId agentStatus clearBuffer close closeAll closeTab create createAgentSession ensureAgentSession focus getAutoRestoreFit getDisplayMode inferCodexQuestionSkip inspectProcess isRunningAgent list multiplex openInputSession readKittyFile recoverPane rename resetInputModes resizeForClient resolveActive resolveIdentity resolvePane restoreFit reveal send setAutoRestoreFit setDisplayMode setPaneTitle setViewerColors sleep split stop stopExact subscribe subscribeClaudeAgentViews unsubscribe updateViewport viewClaudeAgent wait',
   files:
     'browseServerDir commitUpload copy createDir createDirNoClobber createFile delete formatText listMarkdownDocuments open openDiff pathsExist readChatImage readDocPreviewChunk readTerminalArtifact readTerminalArtifactChunk readTerminalArtifactPreview rename replaceWithUpload resolveTerminalPath saveAbort saveBegin saveChunk saveCommit stat statTerminalArtifact unwatch uploadBegin uploadCommit watch write writeBase64 writeBase64Chunk writeIfUnchanged writeTerminalArtifact',
   orchestration:
-    'approvalAnswer ask callerShow check dispatch dispatchShow federationAck federationAttachStart federationFleetSnapshot federationImport federationPull federationRead federationReadOutput federationRelease federationRetain federationShow federationStop gateCreate gateList gateResolve inbox partyLocation partyOpen peerMailAck peerMailDeliver peerMailPull peerMailReturn peerRunCancel reply requestShow reset run runCreate runCurrent runList runShow runStop runUse sessionAddress sessionWorkers taskCreate taskList workerAbandon workerApprovalsSubscribe workerApprovalsUnsubscribe workerAutoClose workerChatTouch workerDockAcknowledge workerDockRead workerDockResult workerDockStop workerDockSubscribe workerKeepOpen workerList workerRelease workerRetain workerStart workerStop workerTerminalUserInput send taskUpdate',
+    'approvalAnswer ask callerShow check dispatch federationAck federationAttachStart federationFleetSnapshot federationImport federationPull federationRead federationReadOutput federationRelease federationRetain federationShow federationStop gateCreate gateList gateResolve inbox partyLocation partyOpen peerMailAck peerMailDeliver peerMailPull peerMailReturn peerRunCancel reply requestShow reset run runCreate runCurrent runList runShow runStop runUse sessionAddress sessionWorkers taskCreate taskList workerAbandon workerApprovalsSubscribe workerApprovalsUnsubscribe workerAutoClose workerChatTouch workerDockAcknowledge workerDockStop workerKeepOpen workerList workerRelease workerRetain workerStart workerStop workerTerminalUserInput send taskUpdate',
   bots: 'access.decide access.list access.redeem agentChoices avatar.read avatar.slackIcon.upload avatar.slackIcon.wanted avatar.upload chat.open chat.reset chats.seen chats.unseen composio.add composio.app composio.apps composio.cancelConnect composio.checkLimit composio.connect composio.connections composio.declineKey composio.disconnect composio.events composio.eventsByHand composio.eventsStatus composio.key composio.remove composio.removeKey composio.setKey composio.setUpEvents composio.setup composio.startSetup composio.status connect.cancel connect.redeem connect.start connect.wait connector.offer connectors create createOffer delete fork.approveProjectJoin fork.claudePlugins fork.continueWithModel fork.continueWithModelLimit fork.fileChat fork.setBotAgentRules fork.setBotClaudePlugin fork.setBotCodexPlugins fork.setBotMemoryAgents fork.setBotMemorySharing fork.setBotProject fork.setBotReportsTo fork.setBotSkill fork.setDefaultComputer fork.setProjectBots fork.setProjectComputer fork.setProjectInstructions fork.setProjectLeader fork.setProjectMemorySharing fork.setProjectReportsTo fork.settings github.setDefaultBot github.state github.unlink github.users googleSetup.answer googleSetup.importHostKey googleSetup.read googleSetup.start googleSetup.write groups.create groups.delete groups.list groups.newThread groups.read groups.renameThread groups.reorder groups.send groups.stop groups.update import.done import.plan import.sources items.add items.cancel items.comment items.done items.link items.owner.comment items.owner.list items.owner.opened items.owner.show items.owner.snooze items.owner.status items.set kickoff.retry linear.members linear.setDefaultBot linear.state linear.unlink list lookAround.lookNow lookAround.set memory.edit memory.forget memory.undo offer.answer request.outcome sendRunAgain session.start share.prepare share.publish share.review share.status share.stop share.view skillProjects.scan slack.adoptApp slack.forgetGrant slack.handOff slack.members slack.remove slack.saveGrant slack.setPostAs slack.setUpApp slack.state suggest suggestions.dismiss suggestions.start takeOver templates.suggest tidyUp.now tidyUp.undo tools.add tools.cancelProblems tools.connect tools.context tools.details tools.finishSignIn tools.list tools.problems tools.remove tools.setHostMcpServers tools.signIn.cancel tools.signIn.finish tools.signIn.start tools.signIn.wait tools.signInStatus tools.update upNext.seen upNext.unseen update work.forget'
 }
+
+const CHAT_PLACED_KINDS: ReadonlySet<string> = new Set([
+  'chat',
+  'session-address',
+  'dispatch',
+  'task'
+])
 
 function at(value: unknown, path: readonly string[]): unknown {
   let current = value
@@ -134,7 +155,7 @@ function namesHome(selector: string, home: { folderWorkspaceId: string; folder: 
 function readsAssistant(
   read: Extract<BotDataRead, { field: readonly string[] }>,
   params: unknown,
-  runtime: Pick<OrcaRuntimeService, 'bots' | 'getOrchestrationDb'>,
+  runtime: Pick<OrcaRuntimeService, 'bots' | 'getOrchestrationDb' | 'terminalWorktreeId'>,
   assistantId: string
 ): boolean {
   const target = text(at(params, read.field))
@@ -146,17 +167,30 @@ function readsAssistant(
       return target === assistantId
     case 'chat':
       return forkBotOfSession(target)?.botId === assistantId
+    case 'session-address': {
+      const session = parseOrcaSessionAddress(target)
+      return session !== null && forkBotOfSession(session)?.botId === assistantId
+    }
+    case 'task': {
+      const creator = text(
+        at(runtime.getOrchestrationDb().getDispatchContext(target), ['creator_orca_session_id'])
+      )
+      return creator !== undefined && forkBotOfSession(creator)?.botId === assistantId
+    }
     case 'dispatch': {
       const creator = text(
         at(runtime.getOrchestrationDb().getDispatchContextById(target), ['creator_orca_session_id'])
       )
       return creator !== undefined && forkBotOfSession(creator)?.botId === assistantId
     }
-    case 'workspace': {
+    case 'workspace':
+    case 'terminal': {
       const assistant = runtime.bots.list().find((entry) => entry.id === assistantId)
+      const selector = read.kind === 'terminal' ? runtime.terminalWorktreeId(target) : target
       return (
         assistant !== undefined &&
-        namesHome(target, {
+        selector !== null &&
+        namesHome(selector, {
           folderWorkspaceId: assistant.folderWorkspaceId,
           folder: botHomeFolder(assistant)
         })
@@ -168,9 +202,13 @@ function readsAssistant(
 export function assertMayReadAssistant(
   request: { method: string; params?: unknown },
   context: Pick<RpcContext, 'caller'> & {
-    runtime: Pick<OrcaRuntimeService, 'bots' | 'getOrchestrationDb'>
+    runtime: Pick<
+      OrcaRuntimeService,
+      'bots' | 'getOrchestrationDb' | 'terminalWorktreeId' | 'ensureStructuredAgentSessionHost'
+    >
   },
-  assistant: () => string | null = assistantBotId
+  assistant: () => string | null = assistantBotId,
+  chatsPlaced: () => boolean = forkSessionBotsInstalled
 ): void {
   const read = BOT_DATA_READS[request.method]
   const assistantId = read && read.kind !== 'in-handler' ? assistant() : null
@@ -184,7 +222,15 @@ export function assertMayReadAssistant(
   if (caller.kind === 'bot' && caller.botId === assistantId) {
     return
   }
-  if ('field' in read && readsAssistant(read, request.params, context.runtime, assistantId)) {
+  if (!('field' in read)) {
+    return
+  }
+  // Before the chat host is up a chat's bot can't be told: start it, and have the caller ask again.
+  if (CHAT_PLACED_KINDS.has(read.kind) && !chatsPlaced()) {
+    void context.runtime.ensureStructuredAgentSessionHost().catch(() => undefined)
+    throw new Error(`${FORK_MEMORY_NOT_SHARED}: chats are still loading; try again in a moment.`)
+  }
+  if (readsAssistant(read, request.params, context.runtime, assistantId)) {
     throw new Error(`${FORK_MEMORY_NOT_SHARED}: no bot reads the assistant's memory or chats.`)
   }
 }
