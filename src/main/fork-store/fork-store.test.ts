@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -87,6 +87,56 @@ describe('fork store project data', () => {
       const reloadedSource = await ForkStore.load(forkStoreFile('source', userDataPath))
       expect(target.read('project-settings', 'p-dst')).toEqual({ leader: 'bot-1' })
       expect(reloadedSource.listForProject('p-src')).toEqual([])
+    } finally {
+      rmSync(userDataPath, { recursive: true, force: true })
+    }
+  })
+
+  it('keeps both projects when two transfers into one closed profile overlap', async () => {
+    const userDataPath = mkdtempSync(join(tmpdir(), 'orca-fork-store-'))
+    try {
+      for (const [profileId, projectId, repoId] of [
+        ['source-a', 'p-a', 'repo-a'],
+        ['source-b', 'p-b', 'repo-b']
+      ]) {
+        mkdirSync(join(userDataPath, 'profiles', profileId), { recursive: true })
+        const source = await loadForkStore(profileId, userDataPath)
+        source.followProjects([project(projectId, [repoId])])
+        source.write('project-settings', projectId, { from: profileId }, projectId)
+        await source.flush()
+      }
+      mkdirSync(join(userDataPath, 'profiles', 'target'), { recursive: true })
+      // A large target file keeps both reads of it in flight together, as two real transfers can be.
+      const filed = Object.fromEntries(
+        Array.from({ length: 20_000 }, (_, index) => [
+          `chat-${index}`,
+          { projectId: 'p-old', value: { filedAt: index } }
+        ])
+      )
+      writeFileSync(
+        forkStoreFile('target', userDataPath),
+        JSON.stringify({ version: 1, records: { 'chat-project': filed }, projects: [] })
+      )
+      const into = (sourceProfileId: string, sourceRepoId: string, targetProjectId: string) =>
+        carryForkProjectAfterTransfer({
+          userDataPath,
+          activeProfileId: 'some-other-profile',
+          result: {
+            status: 'transferred',
+            mode: 'copy',
+            sourceProfileId,
+            targetProfileId: 'target',
+            sourceRepoId,
+            targetRepoId: `${sourceRepoId}-copy`,
+            targetProjectId
+          }
+        })
+
+      await Promise.all([into('source-a', 'repo-a', 'p-a2'), into('source-b', 'repo-b', 'p-b2')])
+
+      const target = await ForkStore.load(forkStoreFile('target', userDataPath))
+      expect(target.read('project-settings', 'p-a2')).toEqual({ from: 'source-a' })
+      expect(target.read('project-settings', 'p-b2')).toEqual({ from: 'source-b' })
     } finally {
       rmSync(userDataPath, { recursive: true, force: true })
     }

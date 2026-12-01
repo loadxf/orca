@@ -32,24 +32,29 @@ async function forkStoreOfProfile(
     : await loadForkStore(profileId, userDataPath)
 }
 
+// A closed profile's store is loaded for each carry and saved whole, so two carries into or out of
+// the same file at once would each overwrite the other's records. Carries run one at a time.
+let carrying: Promise<void> = Promise.resolve()
+
 /**
  * Runs after Orca has transferred a project between profiles, before any relaunch. Orca's transfer
  * has already succeeded and a move must still relaunch, so a failure here is logged, not thrown.
  * The source copy is removed only once the target's is on disk, so a failure never loses data.
  */
-export async function carryForkProjectAfterTransfer(args: {
+export function carryForkProjectAfterTransfer(args: {
   userDataPath: string
   activeProfileId: string
   result: TransferOrcaProfileProjectResult
 }): Promise<void> {
-  try {
-    await carryForkProject(args)
-  } catch (error) {
-    console.error(
-      '[fork-store] Project transferred, but its bots data stayed in the source profile.',
-      error
-    )
-  }
+  carrying = carrying.then(() =>
+    carryForkProject(args).catch((error: unknown) => {
+      console.error(
+        '[fork-store] Project transferred, but its bots data stayed in the source profile.',
+        error
+      )
+    })
+  )
+  return carrying
 }
 
 async function carryForkProject(args: {
