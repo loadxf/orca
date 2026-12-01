@@ -1,5 +1,7 @@
 import { useMemo, useSyncExternalStore } from 'react'
+import { toast } from 'sonner'
 import { useShallow } from 'zustand/react/shallow'
+import { translate } from '@/i18n/i18n'
 import { useAppStore } from '@/store'
 import type { Project } from '../../../../shared/project/project-types'
 import type { BotChatProjectFiling } from '../../../../shared/fork-bots/bot-chat-project-types'
@@ -38,7 +40,17 @@ export function useBotChatProjectFilings(): Filings {
 }
 
 export function setBotChatProject(chatId: string, botId: string, projectId: string | null): void {
-  void window.api.forkBots?.setChatProject({ chatId, botId, projectId })
+  void window.api.forkBots?.setChatProject({ chatId, botId, projectId }).catch((error: unknown) => {
+    const notHere = String(error).includes('project_not_on_this_computer')
+    toast.error(
+      notHere
+        ? translate(
+            'fork.bots.chats.projectNotHere',
+            'This project’s bots work on another computer, so its chats can’t be filed here.'
+          )
+        : translate('fork.bots.chats.moveFailed', 'Couldn’t move the chat.')
+    )
+  })
 }
 
 /** Projects set up on this computer, by name: bots run here, so chats file only under these. */

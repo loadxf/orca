@@ -4,8 +4,8 @@ import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import type { BotChatProjectFiling } from '../../../shared/fork-bots/bot-chat-project-types'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
 import {
+  fileBotChatByHand,
   listBotChatProjects,
-  setBotChatProject,
   type ProjectCatalog
 } from '../../fork-bots/bot-chat-projects'
 import { onForkBotsChanged } from '../../fork-bots/fork-bots-changed'
@@ -31,7 +31,7 @@ export function registerForkBotsHandlers(
     listBotChatProjects(catalog)
   )
   ipc.handle('forkBots:setChatProject', async (_event, rawArgs: unknown): Promise<void> => {
-    setBotChatProject(catalog, SetArgs.parse(rawArgs))
+    fileBotChatByHand(catalog, SetArgs.parse(rawArgs))
   })
   ipc.handle('forkBots:listProjectRooms', async (): Promise<ForkProjectRoom[]> =>
     readProjectRooms(getActiveForkStoreFor(catalog.getProjects()))

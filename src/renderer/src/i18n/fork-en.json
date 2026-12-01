@@ -4,7 +4,9 @@
       "chats": {
         "agentsRunning": "Agents running",
         "moveToProject": "Move to project",
-        "removeFromProject": "Remove from project"
+        "removeFromProject": "Remove from project",
+        "projectNotHere": "This project’s bots work on another computer, so its chats can’t be filed here.",
+        "moveFailed": "Couldn’t move the chat."
       },
       "projectChats": {
         "rowLabel": "{{title}}, with {{bot}}"
