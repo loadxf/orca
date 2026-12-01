@@ -5,6 +5,7 @@ import type { Bot } from '../../shared/bot-types'
 import type { ForkStore } from '../fork-store/fork-store'
 import { assistantBotId, markAssistant } from './assistant-mark'
 import { notifyForkBotsChanged } from '../fork-bots/fork-bots-changed'
+import { LOOK_AROUND_DEFAULTS } from '../../shared/bots/bot-look-around'
 
 export const ASSISTANT_NAME = 'Assistant'
 
@@ -13,6 +14,7 @@ export type AssistantHost = {
     enabled(): boolean
     list(): Bot[]
     create(input: { name: string; agent?: Bot['agent'] }): Promise<Bot>
+    update(botId: string, edit: Pick<Bot, 'lookAround'>): Promise<Bot>
     endFirstRun(botId: string): Promise<void>
   }
   /** The agent a new bot gets on this host now: the host's ready default, else the first ready one. */
@@ -43,6 +45,8 @@ async function makeIfMissing(host: AssistantHost, store: ForkStore): Promise<Bot
   const bot = await host.bots.create({ name: ASSISTANT_NAME, ...(agent ? { agent } : {}) })
   // No first-run setup turn: the owner's first message starts it.
   await host.bots.endFirstRun(bot.id)
+  // Plan 4.1: it doesn't use Look around (Claude Code and Codex only); its unasked work is schedules.
+  await host.bots.update(bot.id, { lookAround: { ...LOOK_AROUND_DEFAULTS, on: false } })
   markAssistant(store, bot.id)
   notifyForkBotsChanged()
   return bot

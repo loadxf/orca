@@ -36,6 +36,13 @@ function botsHost(): AssistantHost & { made: Bot[] } {
         made.push(bot)
         return bot
       },
+      update: async (id) => {
+        const bot = made.find((entry) => entry.id === id)
+        if (!bot) {
+          throw new Error('bot_not_found')
+        }
+        return bot
+      },
       endFirstRun: async () => {}
     },
     newBotAgent: async () => 'codex'
