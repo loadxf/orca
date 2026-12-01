@@ -72,7 +72,7 @@ describe('memory sharing', () => {
     expect(forkMemoryChanger(OWNER, 'bot-b')).toEqual({ kind: 'owner' })
   })
 
-  it('a bot’s file tools never open another bot’s folder or chat logs, shared or not', () => {
+  it('a bot’s file tools never open another bot’s folder, chat logs or the fork settings', () => {
     const store = ForkStore.inMemory()
     const rules = (reader: { botId: string; agent: boolean }) =>
       forkFenceRules({
@@ -84,7 +84,8 @@ describe('memory sharing', () => {
         reader,
         homeOf: (fenced) => `/orca/bots/${fenced.folder}`,
         claudeProjectsDirs: ['/me/.claude/projects'],
-        codexSessionsDirs: ['/me/.codex/sessions']
+        codexSessionsDirs: ['/me/.codex/sessions'],
+        settingsFiles: ['/me/orca/profiles/p1/orca-fork.json']
       })
     // Every bot shares with every bot by default; shared memory still comes only through Orca.
     const chat = rules({ botId: 'bot-a', agent: false })
@@ -92,7 +93,9 @@ describe('memory sharing', () => {
       'Read(//orca/bots/b/**)',
       'Edit(//orca/bots/b/**)',
       'Read(//me/.claude/projects/-orca-bots-b/**)',
-      'Read(//me/.codex/sessions/**)'
+      'Read(//me/.codex/sessions/**)',
+      'Read(//me/orca/profiles/p1/orca-fork.json)',
+      'Edit(//me/orca/profiles/p1/orca-fork.json)'
     ]) {
       expect(chat).toContain(rule)
     }
@@ -103,6 +106,8 @@ describe('memory sharing', () => {
     expect(agent).toContain('Read(//orca/bots/a/MEMORY.md)')
     expect(agent).toContain('Read(//orca/bots/a/memory/**)')
     expect(agent).not.toContain('Read(//orca/bots/a/**)')
+    // The owner's fork settings are out of reach for every bot and agent.
+    expect(agent).toContain('Edit(//me/orca/profiles/p1/orca-fork.json)')
   })
 
   it('a bot never reads memory its settings, or the other bot’s, do not allow', () => {

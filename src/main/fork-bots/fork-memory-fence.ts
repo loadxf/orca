@@ -1,6 +1,7 @@
 // The file fence (plan 9.3 part 2): a Claude Code session working for a bot, the bot's own chat or an
 // agent it started, launches with Claude Code's `permissions.deny` rules refusing its file tools every
-// other bot's home and chat logs, whatever the sharing settings. Memory another bot shares is read
+// other bot's home and chat logs, whatever the sharing settings, and the fork's settings file, which
+// only the owner changes. Memory another bot shares is read
 // through Orca (`orca bot memory read`), which leaves out what was written for someone else (plan 9.4),
 // and a bot writes only its own memory. The rules hold in every permission mode, full access
 // included (plan 18 trial 2). They do not reach shell commands: Orca turns on no Claude Code sandbox, so
@@ -27,6 +28,8 @@ export type ForkFenceInput = {
   homeOf?: (bot: FenceBot) => string
   claudeProjectsDirs: readonly string[]
   codexSessionsDirs: readonly string[]
+  /** Orca's settings files a bot never touches: the fork's own settings (orca-fork.json). */
+  settingsFiles: readonly string[]
 }
 
 /** A path as Claude Code's permission rules spell an absolute one: `//c/Users/…` on Windows. */
@@ -60,7 +63,10 @@ export function forkFenceRules(input: ForkFenceInput): string[] {
   const ownLogs = own ? claudeLogFolderName(homeOf(own)) : null
   // Only an agent whose bot does not share with its agents is fenced from its own bot.
   const ownMemoryOut = input.reader.agent && !readBotMemoryAgentsOn(input.store, input.reader.botId)
-  const rules: string[] = []
+  const rules = input.settingsFiles.flatMap((file) => {
+    const path = claudeRulePath(file)
+    return [`Read(${path})`, `Edit(${path})`]
+  })
   for (const bot of input.bots) {
     const home = homeOf(bot)
     const isOwn = bot.id === input.reader.botId
@@ -113,12 +119,14 @@ export function forkFenceRulesForSession(sessionId: string): string[] {
     throw new Error(`${FORK_FENCE_UNKNOWN}: the bots' file fence is not set up yet. Try again.`)
   }
   const codexSessions = codexHomeSessionsDir()
+  const store = getActiveForkStoreFor(active.orcaStore().getProjects?.() ?? [])
   return forkFenceRules({
-    store: getActiveForkStoreFor(active.orcaStore().getProjects?.() ?? []),
+    store,
     bots: active.bots(),
     reader,
     claudeProjectsDirs: claudeProjectsRootDirs({}),
-    codexSessionsDirs: [codexSessions, join(codexSessions, '..', 'archived_sessions')]
+    codexSessionsDirs: [codexSessions, join(codexSessions, '..', 'archived_sessions')],
+    settingsFiles: store.file ? [store.file] : []
   })
 }
 
