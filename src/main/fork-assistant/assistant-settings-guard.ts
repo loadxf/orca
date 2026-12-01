@@ -11,7 +11,7 @@ import { classifyCommand } from './command-classification'
 export const ASSISTANT_NOT_DELETABLE =
   'assistant_not_deletable: the assistant is part of Orca and can’t be deleted. Pause it instead.'
 export const ASSISTANT_OWNER_ONLY =
-  'assistant_owner_only: only you change the assistant’s settings, what it can reach and the schedules that run it, in the Orca window or on a phone marked as yours.'
+  'assistant_owner_only: only you change the assistant’s settings, what it can reach and the schedules that run it, in the Orca window or on a phone or computer marked as yours.'
 
 const GUARDED_KINDS: ReadonlySet<string> = new Set([
   'change-bot',
