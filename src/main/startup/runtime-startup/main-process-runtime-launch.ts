@@ -93,7 +93,7 @@ function installRuntimeRpc(
   // Decision 40: with a window, a pairing link asked for outside it needs a click there.
   if (!serveOptions && !isOrcadSidecarLaunch()) {
     runtimeRpc.setPairingOfferApproval(windowPairingOfferApproval(() => state.mainWindow))
-    // Decision 40: here only the window, and a phone marked as yours in it, count as you.
+    // Decision 40: here only the window, and a phone or computer marked as yours in it, count as you.
     applyWindowOwnerRule(isMarkedDevice)
   }
   runtime.setAgentSenderPeerKey(() => runtimeRpc.getE2EEPublicKey())
