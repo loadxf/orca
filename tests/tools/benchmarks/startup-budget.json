@@ -1,0 +1,17 @@
+{
+  "about": "Limits for startup-budget-check.mjs, on the median of each phase from startup-time-bench.mjs (ms). Set generously, about 4-10x what a Windows 11 desktop measured on 2026-11-30 (28000-file fixture, waiting for renderer-startup-hydration-done), so a run fails on a real regression, not on noise. A phase marked optional may go unmeasured: its milestone is only logged when it happens.",
+  "phases": {
+    "startupStoreLoadMs": { "maxMs": 500 },
+    "spawnToAppReady": { "maxMs": 5000 },
+    "appReadyToServices": { "maxMs": 2000 },
+    "servicesToI18n": { "maxMs": 500 },
+    "i18nToOpenWindow": { "maxMs": 500 },
+    "daemonInitMs": { "maxMs": 5000 },
+    "windowCreatedToLoaded": { "maxMs": 6000 },
+    "totalToWindowCreated": { "maxMs": 6000 },
+    "totalToDidFinishLoad": { "maxMs": 10000 },
+    "didFinishLoadToWorkspaceReady": { "maxMs": 5000 },
+    "totalToWorkspaceReady": { "maxMs": 12000 },
+    "maxEventLoopStallMs": { "maxMs": 2000, "optional": true }
+  }
+}
