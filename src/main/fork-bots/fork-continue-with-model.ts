@@ -28,9 +28,9 @@ import {
   requireStructuredHost,
   startBotSession,
   closeBotSession,
-  botMessageBody,
   type BotChatHost
 } from '../bots/bot-chat-session'
+import { botMessageBody } from '../bots/bot-run-message-body'
 import { carryQueuedMessages } from '../bots/bot-chat-queued-carry'
 import { sendAgentTurn } from '../runtime/orchestration/turn-delivery/send-agent-turn'
 import { mintAgentSessionOperationId } from '../runtime/orchestration/mailbox/structured-pointer/structured-pointer-operation-id'

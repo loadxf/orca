@@ -4,7 +4,10 @@ import { terminalImageViewerSupported } from '../../../terminal/launch/terminal-
 
 import { callerLaunchSource } from '../../../../agent-launch/agent-started-telemetry'
 import { randomUUID } from 'node:crypto'
-import { narrowStructuredLaunchSeedOptions } from '../../../../../shared/native-chat/input/session-options/native-chat-session-option-defaults'
+import {
+  narrowStructuredLaunchSeedOptions,
+  structuredLaunchModelSeedOptions
+} from '../../../../../shared/native-chat/input/session-options/native-chat-session-option-defaults'
 import { createStructuredAgentSessionOperationId } from '../../../../../shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
 import { structuredAgentSessionTabId } from '../../../../../shared/agent-session/view/structured-agent-session-projection'
 import {
@@ -35,6 +38,8 @@ import {
   type AgentLaunchView
 } from './agent-launch-tab-publication'
 import { assertForkAgentSurfaceFenceable } from '../../../../fork-bots/fork-fenceable-agents'
+// agent-launch.ts is at its line cap; its pre-effect fork check comes through here.
+export { assertForkAgentLaunchFenceable } from '../../../../fork-bots/fork-fenceable-agents'
 
 /** Replay-safe launches keep the nested attach in the same stable caller namespace as the launch. */
 export function agentLaunchSurfaceFactory(
@@ -67,7 +72,20 @@ export function agentLaunchSurfaceFactory(
         agent,
         narrowStructuredLaunchSeedOptions(options)
       )
-      const seeded = chatOptions ?? (Object.keys(supported).length > 0 ? supported : undefined)
+      const seeded =
+        chatOptions ??
+        (supported.model
+          ? supportedStructuredSeedOptions(
+              agent,
+              structuredLaunchModelSeedOptions(
+                context.runtime.requireStore().getSettings(),
+                agent,
+                { ...supported, model: supported.model }
+              )
+            )
+          : Object.keys(supported).length > 0
+            ? supported
+            : undefined)
       // A client that creates chats without starting them starts this one on its first message.
       const atRest =
         firstMessage !== undefined ||
@@ -93,7 +111,7 @@ export function agentLaunchSurfaceFactory(
         },
         worktree: `id:${worktreeId}`,
         agent,
-        ...(chatOptions?.model ? { optionsMode: 'replace-model-selection' as const } : {}),
+        ...(seeded?.model ? { optionsMode: 'replace-model-selection' as const } : {}),
         ...(seeded ? { options: seeded } : {}),
         ...(tabId ? { tabId } : {}),
         ...(atRest ? { atRest: true as const } : {}),
@@ -131,7 +149,8 @@ export function agentLaunchSurfaceFactory(
       paneKey,
       options,
       viewMode,
-      accountEnv
+      accountEnv,
+      signal
     }) => {
       assertForkAgentSurfaceFenceable(context, { agent, mode: 'terminal' })
       const launchPreferences = toAgentLaunchPreferences(options, agent)
@@ -145,6 +164,7 @@ export function agentLaunchSurfaceFactory(
       const created = context.runtime.createTerminal(`id:${worktreeId}`, {
         // An agent launch the caller asked for (CLI, window or paired client) is the user's act.
         wslUserAct: true,
+        ...(signal ? { signal } : {}),
         // Let the runtime build the configured launcher: agent ids are not commands (cursor uses cursor-agent).
         startupAgent: agent,
         terminalImageViewerSupported: terminalImageViewerSupported(context),

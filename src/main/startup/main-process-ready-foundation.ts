@@ -1,6 +1,6 @@
 import { app, session } from 'electron'
 import { configureMacMenuDeadKeyGuard } from '../menu/macos-menu-dead-key'
-import { applyBackgroundActivationPolicy } from '../window/activation/foreground-activation-policy'
+import * as activation from '../window/activation/foreground-activation-policy'
 import { applyElectronProxySettings } from '../network/proxy-settings'
 import { installElectronProxyRequestGuard } from '../network/electron-proxy-request-guard'
 import { handleElectronProxyLogin } from '../network/electron-proxy-credentials'
@@ -53,7 +53,7 @@ export async function initializeReadyFoundation(): Promise<void> {
   logStartupMilestone('app-ready')
   configureMacMenuDeadKeyGuard()
   // Background automation and a windowless serve must not claim the macOS Dock/menu bar.
-  applyBackgroundActivationPolicy({
+  activation.applyBackgroundActivationPolicy({
     serveWithoutDesktopWindow: state.isServeMode,
     warn: console.warn
   })
@@ -141,7 +141,6 @@ export async function initializeReadyFoundation(): Promise<void> {
   }
   const profile = ensureActiveOrcaProfile()
   state.activeOrcaProfile = profile
-  await import('../fork-store/fork-store').then((m) => m.loadActiveForkStore(profile.profile.id))
   await initializeTeamCapabilities(getProfileUserDataPath(), profile.profile)
   // Read durable browser hosting ID before window argv stamps it or renderer and lease ownership diverge.
   initializeBrowserClientHostId(profile.profileDirectory)
@@ -171,6 +170,7 @@ export async function initializeReadyFoundation(): Promise<void> {
     databaseFile: profile.stateDatabaseFile,
     profileId: profile.profile.id,
     runtime: 'desktop',
+    onboardingAgentSurfaceLaunch: activation.isBackgroundLaunch() ? 'background' : 'interactive',
     initializeHomeWorkspace: !state.isServeMode,
     storageAuthority: state.isServeMode ? 'runtime' : 'desktop',
     onPersistenceFailure: reportProfileStateWriteFailure,

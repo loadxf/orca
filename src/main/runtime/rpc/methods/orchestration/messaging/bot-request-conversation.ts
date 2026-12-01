@@ -21,6 +21,7 @@ async function requestConversation(
   runtime: OrcaRuntimeService,
   bot: Bot,
   record: BotRequestRecord,
+  from: string,
   subject: string
 ): Promise<string> {
   const sessionId = await startBotSession(runtime, bot, {
@@ -30,7 +31,7 @@ async function requestConversation(
       ...(record.triggeredBy ? { triggeredBy: record.triggeredBy } : {})
     }
   })
-  const title = botRequestChatTitle(record, bot.id, subject)
+  const title = botRequestChatTitle(record, from, bot.id, subject)
   await (
     await requireStructuredHost(runtime)
   )
@@ -46,6 +47,7 @@ export async function admitInNewChat(
   runtime: OrcaRuntimeService,
   bot: Bot,
   record: BotRequestRecord,
+  from: string,
   subject: string,
   /** Fork (plan 8.2): the sending chat's project, which the new chat is filed under. */
   projectId: string | null,
@@ -56,7 +58,7 @@ export async function admitInNewChat(
 ): Promise<unknown> {
   let sessionId: string
   try {
-    sessionId = await requestConversation(runtime, bot, record, subject)
+    sessionId = await requestConversation(runtime, bot, record, from, subject)
   } catch (error) {
     reservation.release()
     throw error

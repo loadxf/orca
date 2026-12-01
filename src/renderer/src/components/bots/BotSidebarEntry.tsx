@@ -15,7 +15,6 @@ import {
   getActiveSidebarWorkspaceId
 } from '../../../../shared/workspace/identity/workspace-scope'
 import {
-  BOT_ACTIVE_WORKSPACE_LINE_LIMIT,
   capBotWorkspaceLines,
   countLiveBotWorkspaces
 } from '../../../../shared/bots/bot-sidebar-workspaces'
@@ -243,8 +242,8 @@ function BotSidebarList({
   if (workspaces.length === 0) {
     return null
   }
-  const shown = showAllWorkspaces ? workspaces : capBotWorkspaceLines(workspaces, activeLine)
-  const hidden = workspaces.length - shown.length
+  const capped = capBotWorkspaceLines(workspaces, activeLine)
+  const shown = showAllWorkspaces ? workspaces : capped.visible
   return (
     <>
       {/* Names the lines as workspaces, so they don't read as the bot's chat threads; clicking folds them. */}
@@ -269,7 +268,7 @@ function BotSidebarList({
         lineOwnerHostId={bot.hostId}
         onOpen={onOpen}
       />
-      {workspaces.length > BOT_ACTIVE_WORKSPACE_LINE_LIMIT ? (
+      {capped.hiddenCount > 0 ? (
         <Button
           type="button"
           variant="ghost"
@@ -281,7 +280,7 @@ function BotSidebarList({
             {showAllWorkspaces
               ? t('bots.workspaces.showFewer', 'Show fewer')
               : t('bots.workspaces.showMore', 'Show {{count}} more', {
-                  count: hidden
+                  count: capped.hiddenCount
                 })}
           </span>
         </Button>
