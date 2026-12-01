@@ -48,7 +48,7 @@ import { OWNER_ACTS_FOR } from '../../../../shared/bots/bot-acts-for'
 import { orcaSignInServer } from '../../../bots/orca-sign-in-server'
 import { refuseUnsavedFolderDrafts } from '../../repositories/folder-workspace-deletion'
 import { isOwnerRpcCaller } from '../../../fork-pairing/owner-caller'
-import { isAssistantOutsideChat, yoursChat } from '../../../fork-assistant/assistant-chat-kind'
+import { isAssistantOutsideChat } from '../../../fork-assistant/assistant-chat-kind'
 
 async function updateBot(params: BotUpdateParams, context: RpcContext) {
   if (params.updates.slackMirror !== undefined) {
@@ -314,9 +314,10 @@ export const BOT_METHODS = [
       // The owner's own chat, as Home Chat is: recorded so a /clear never leaves it unattributed.
       const actsFor = { actsFor: [...OWNER_ACTS_FOR] }
       // The assistant's side chat has tools only when the owner opened it (plan 6.1).
-      const kind = isOwnerRpcCaller(caller) ? yoursChat(onAgent.id) : {}
+      const yours = isOwnerRpcCaller(caller)
       // Nor does the owner get an empty outside chat back as a new one.
-      const reuse = empty && !(kind.sessionId && isAssistantOutsideChat(empty)) ? empty : null
+      const reuse = empty && !(yours && isAssistantOutsideChat(empty)) ? empty : null
+      const kind = yours ? { yours: true as const } : {}
       return { sessionId: reuse ?? (await startBotSession(runtime, onAgent, { actsFor, ...kind })) }
     }
   })

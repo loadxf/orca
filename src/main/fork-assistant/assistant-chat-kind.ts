@@ -8,7 +8,6 @@ import { assistantBotId, isAssistantBot } from './assistant-mark'
 import { forkCallerOf } from '../fork-bots/fork-caller'
 import { isOwnerRpcCaller } from '../fork-pairing/owner-caller'
 import type { RpcContext } from '../runtime/rpc/core'
-import { randomUUID } from 'node:crypto'
 
 export type AssistantChatKind = 'yours' | 'outside'
 
@@ -102,14 +101,4 @@ export function outsideChatCandidates(
       ? Object.getOwnPropertyDescriptor(params, 'callerSessionId')?.value
       : undefined
   ]
-}
-
-/** For a chat about to be made that is the owner's: records it as yours first, so the creation's
- *  default ("outside", recorded with its grant) does not apply. Nothing for any other bot. */
-export function yoursChat(botId: string, sessionId: string = randomUUID()): { sessionId?: string } {
-  if (!isAssistantBot(botId)) {
-    return {}
-  }
-  recordAssistantChatKind(sessionId, botId, 'yours')
-  return { sessionId }
 }

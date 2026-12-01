@@ -23,7 +23,8 @@ import {
 } from '../runtime/orchestration/turn-delivery/send-agent-turn'
 import { mintAgentSessionOperationId } from '../runtime/orchestration/mailbox/structured-pointer/structured-pointer-operation-id'
 import { createStructuredAgentSessionForWorktree } from '../runtime/rpc/methods/structured-sessions/creation/structured-agent-session-create'
-import { recordBotChatGrant, yoursChat } from '../fork-bots/fork-session-grants'
+import { recordBotChatGrant } from '../fork-bots/fork-session-grants'
+import { recordAssistantChatKind } from '../fork-assistant/assistant-chat-kind'
 import { createBackgroundStructuredAgentSession } from '../runtime/rpc/methods/structured-agent-session-create-background'
 import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
 import {
@@ -265,11 +266,14 @@ export async function startBotSession(
     actsFor?: BotConversationActsFor
     /** Background work that cancels instead of installing the host once it is shutting down. */
     refuseDuringShutdown?: true
+    /** Fork: for the assistant, a chat of the owner's, with tools; unset, an outside chat (plan 6.1). */
+    yours?: true
   } & Pick<StructuredAgentSessionCreateOptions, 'beforeFirstMessage' | 'beforeDelivery'> = {}
 ): Promise<string> {
   const sessionId = input.sessionId ?? randomUUID()
   // Fork: this chat is the bot's, so it carries the bot's caller token.
   recordBotChatGrant(sessionId, bot.id)
+  recordAssistantChatKind(sessionId, bot.id, input.yours ? 'yours' : 'outside')
   if (input.actsFor) {
     runtime.getOrchestrationDb().recordBotConversationActsFor(sessionId, input.actsFor)
   }
@@ -347,8 +351,11 @@ export function runtimeBotChats(runtime: OrcaRuntimeService) {
     bots: runtime.bots,
     host: () => requireStructuredHost(runtime),
     createChat: async (bot, sessionId) => {
-      yoursChat(bot.id, sessionId)
-      await startBotSession(runtime, bot, { sessionId, actsFor: { actsFor: [...OWNER_ACTS_FOR] } })
+      await startBotSession(runtime, bot, {
+        sessionId,
+        actsFor: { actsFor: [...OWNER_ACTS_FOR] },
+        yours: true
+      })
     },
     showTab: (bot, sessionId) => showBotSessionTab(runtime, bot, sessionId),
     closeChat: (sessionId) => closeReplacedBotChat(runtime, sessionId),

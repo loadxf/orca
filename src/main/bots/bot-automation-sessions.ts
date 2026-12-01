@@ -16,7 +16,6 @@ import { botChatGone } from '../runtime/integrations/automations/runtime-automat
 import { isBotGroupMemberSession } from '../../shared/bots/bot-group'
 import { sendBotGroupAutomationRun } from './bot-group-automation-run'
 import { runtimeBotGroups } from './bot-group-runtime'
-import { yoursChat } from '../fork-assistant/assistant-chat-kind'
 
 export type BotAutomationSessionDependencies = {
   chats: Pick<ReturnType<typeof botChatSessions>, 'sendToChat' | 'sendToSession'>
@@ -138,7 +137,7 @@ export function runtimeBotAutomationSessions(
         ...gates,
         // A schedule's run at its time is the owner's; one an event started is outside (plan 6.2).
         ...(message?.run?.automationRun && !message.run.triggeredBy
-          ? yoursChat(bot.id, sessionId)
+          ? { yours: true as const }
           : {}),
         ...(sessionId ? { sessionId } : {}),
         ...options
