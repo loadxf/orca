@@ -6,6 +6,7 @@ import type { Project, ProjectHostSetup } from '../../shared/project/project-typ
 import { ForkStore } from '../fork-store/fork-store'
 import type { ForkCaller } from './fork-caller'
 import { FORK_NOT_YOUR_MEMORY, forkMemoryChanger } from './fork-memory-access'
+import { forkFenceRules } from './fork-memory-fence'
 import {
   forkMayReadBot,
   MEMORY_SHARING_KIND,
@@ -69,6 +70,39 @@ describe('memory sharing', () => {
     expect(forkMemoryChanger(A_CHAT, 'bot-a')).toEqual({ kind: 'bot', sessionId: 'chat-a' })
     expect(forkMemoryChanger(A_AGENT, 'bot-a')).toEqual({ kind: 'bot', sessionId: 'worker-a' })
     expect(forkMemoryChanger(OWNER, 'bot-b')).toEqual({ kind: 'owner' })
+  })
+
+  it('a bot’s file tools never open another bot’s folder or chat logs, shared or not', () => {
+    const store = ForkStore.inMemory()
+    const rules = (reader: { botId: string; agent: boolean }) =>
+      forkFenceRules({
+        store,
+        bots: [
+          { id: 'bot-a', folder: 'a' },
+          { id: 'bot-b', folder: 'b' }
+        ],
+        reader,
+        homeOf: (fenced) => `/orca/bots/${fenced.folder}`,
+        claudeProjectsDirs: ['/me/.claude/projects'],
+        codexSessionsDirs: ['/me/.codex/sessions']
+      })
+    // Every bot shares with every bot by default; shared memory still comes only through Orca.
+    const chat = rules({ botId: 'bot-a', agent: false })
+    for (const rule of [
+      'Read(//orca/bots/b/**)',
+      'Edit(//orca/bots/b/**)',
+      'Read(//me/.claude/projects/-orca-bots-b/**)',
+      'Read(//me/.codex/sessions/**)'
+    ]) {
+      expect(chat).toContain(rule)
+    }
+    expect(chat.some((rule) => rule.includes('/orca/bots/a'))).toBe(false)
+    // An agent its bot keeps out of its memory loses the memory only, not the bot's folder.
+    setBotMemoryAgents(store, host, OWNER, { botId: 'bot-a', on: false })
+    const agent = rules({ botId: 'bot-a', agent: true })
+    expect(agent).toContain('Read(//orca/bots/a/MEMORY.md)')
+    expect(agent).toContain('Read(//orca/bots/a/memory/**)')
+    expect(agent).not.toContain('Read(//orca/bots/a/**)')
   })
 
   it('a bot never reads memory its settings, or the other bot’s, do not allow', () => {
