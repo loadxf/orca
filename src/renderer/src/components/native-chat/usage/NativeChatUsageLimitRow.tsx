@@ -341,6 +341,7 @@ function UsageLimitCard({
               {slotKey === 'tools' ? (
                 <>
                   {actions?.account ? <span className="contents">{actions.account}</span> : null}
+                  {actions?.continueWithModel}
                   {actions?.handOff ? (
                     <UsageLimitToolButton
                       label={t(

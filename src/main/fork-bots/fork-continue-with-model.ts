@@ -1,0 +1,187 @@
+// "Continue with another model" (plan 5.7, decision 21). Orca pins a chat record to its provider (its
+// provider handles, account home and tab all name one agent), so the switch cannot rewrite the record
+// in place. The chat goes on in a new record that takes the old one's place: its name, project filing,
+// whom it acts for, the bot's Chat pointer and its queued messages move over, its first turn is drawn
+// as a divider and gives the new agent the saved chat, as hand-off does, and the old chat closes with
+// its history kept.
+import { randomUUID } from 'node:crypto'
+import type { OrcaRuntimeService } from '../runtime/orca-runtime'
+import type { Bot } from '../../shared/bot-types'
+import type { BotLaunch } from '../../shared/bots/bot-launch'
+import { botLaunchSeedOptions } from '../../shared/bots/bot-launch'
+import { botOnSetup } from '../../shared/bots/bot-agent-setup'
+import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
+import {
+  AGENT_CHAT_PERMISSION_MODE_OPTION_ID,
+  newChatPermissionMode
+} from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
+import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/agent-session-record'
+import type { ForkModelSwitch } from '../../shared/fork-bots/fork-model-switch'
+import type { ForkContinueWithModelResult } from '../../shared/fork-bots/fork-continue-with-model'
+import {
+  requireStructuredHost,
+  startBotSession,
+  botMessageBody,
+  type BotChatHost
+} from '../bots/bot-chat-session'
+import { closeReplacedBotChat } from '../bots/bot-chat-replacement'
+import { carryQueuedMessages } from '../bots/bot-chat-queued-carry'
+import { sendAgentTurn } from '../runtime/orchestration/turn-delivery/send-agent-turn'
+import { mintAgentSessionOperationId } from '../runtime/orchestration/mailbox/structured-pointer/structured-pointer-operation-id'
+import { createStructuredAgentSessionForWorktree } from '../runtime/rpc/methods/structured-sessions/creation/structured-agent-session-create'
+import { supportedStructuredSeedOptions } from '../runtime/agent-session/installation/structured-agent-runtime-metadata'
+import { agentSessionRecordShownName } from '../runtime/agent-session/records/agent-session-record-shown-name'
+import { readBotChatProject, setBotChatProject, type ProjectCatalog } from './bot-chat-projects'
+import { forkBotOfSession } from './fork-session-bot'
+import { assertForkOwner } from './fork-owner-only'
+import type { ForkCaller } from './fork-caller'
+
+export const FORK_CHAT_NOT_SWITCHABLE = 'fork_chat_not_switchable'
+
+export type ForkContinueRequest = {
+  sessionId: string
+  agent: Bot['agent']
+  launch?: BotLaunch
+  /** The continuation turn: the saved chat's context, built as hand-off builds it. */
+  prompt: string
+}
+
+type Deps = { runtime: OrcaRuntimeService; catalog: ProjectCatalog }
+
+const CALLER_KEY = 'fork:continue-with-model'
+
+function refuse(why: string): never {
+  throw new Error(`${FORK_CHAT_NOT_SWITCHABLE}: ${why}`)
+}
+
+/** The chat as the switch finds it: on this computer, and with its bot, if it works for one. */
+export async function readSwitchableChat(runtime: OrcaRuntimeService, sessionId: string) {
+  const host = await requireStructuredHost(runtime)
+  const record = host.deps.store.getConversation(sessionId)
+  if (!record) {
+    refuse('that chat is gone.')
+  }
+  if (
+    record.location.executionHostId !== LOCAL_EXECUTION_HOST_ID ||
+    record.location.wslDistro !== null
+  ) {
+    refuse('only a chat on this computer can continue with another model.')
+  }
+  const owner = forkBotOfSession(sessionId)
+  const bot = owner ? (runtime.bots.list().find((entry) => entry.id === owner.botId) ?? null) : null
+  return { host, record, owner: owner && bot ? { ...owner, bot } : null }
+}
+
+/** The new record, at rest: a bot's own chat starts as the bot on the picked agent; any other chat
+ *  starts in the same workspace on the picked agent and model. */
+async function startContinuation(
+  runtime: OrcaRuntimeService,
+  record: Pick<AgentSessionRecord, 'sessionId' | 'location' | 'permissionMode'>,
+  bot: Bot | null,
+  request: ForkContinueRequest
+): Promise<string> {
+  const sessionId = randomUUID()
+  if (bot) {
+    const actsFor = runtime.getOrchestrationDb().getBotConversationActsFor(record.sessionId)
+    const setup = { agent: request.agent, ...(request.launch ? { launch: request.launch } : {}) }
+    await startBotSession(runtime, botOnSetup(bot, setup), {
+      sessionId,
+      ...(actsFor ? { actsFor } : {})
+    })
+    return sessionId
+  }
+  // An agent's chat keeps its permission where the new agent offers it, so a worker can still act.
+  const permissionMode = newChatPermissionMode(request.agent, record.permissionMode)
+  const launch = supportedStructuredSeedOptions(
+    request.agent,
+    botLaunchSeedOptions(request.launch) ?? {}
+  )
+  const options: Record<string, string> = {
+    ...launch,
+    ...(permissionMode ? { [AGENT_CHAT_PERMISSION_MODE_OPTION_ID]: permissionMode } : {})
+  }
+  const created = await createStructuredAgentSessionForWorktree({
+    runtime,
+    ensureHost: () => requireStructuredHost(runtime),
+    caller: { callerKey: CALLER_KEY },
+    envelope: {
+      sessionId,
+      clientOperationId: mintAgentSessionOperationId(Date.now()),
+      expectedRuntimeFence: null,
+      payloadFingerprint: ''
+    },
+    worktree: `id:${record.location.workspaceId}`,
+    agent: request.agent,
+    ...(launch.model ? { optionsMode: 'replace-model-selection' as const } : {}),
+    ...(Object.keys(options).length ? { options } : {}),
+    atRest: true,
+    activate: true
+  })
+  if (!created.ok) {
+    refuse(created.refusal.message ?? 'the new agent could not start.')
+  }
+  return sessionId
+}
+
+/** The continuation turn, drawn as the divider; its words are the new agent's context only. */
+async function sendContinuation(
+  host: BotChatHost,
+  sessionId: string,
+  prompt: string,
+  continued: ForkModelSwitch
+): Promise<void> {
+  const outcome = await sendAgentTurn({
+    kind: 'structured-session',
+    host,
+    sessionId,
+    callerKey: CALLER_KEY,
+    turn: {
+      body: {
+        ...botMessageBody(prompt),
+        origin: 'took-over',
+        tookOver: { workspace: '', continued }
+      },
+      operationId: mintAgentSessionOperationId(Date.now()),
+      expectedRuntimeFence: host.deps.store.requireWritableRecord(sessionId).lease.runtimeFence,
+      delivery: 'queue'
+    }
+  })
+  if (outcome.kind === 'refused') {
+    refuse(outcome.refusal.message ?? 'the new agent refused the chat so far.')
+  }
+}
+
+/** The owner's switch: the chat continues on `request.agent` in a record that takes its place. */
+export async function continueChatWithModel(
+  { runtime, catalog }: Deps,
+  caller: ForkCaller,
+  request: ForkContinueRequest
+): Promise<ForkContinueWithModelResult> {
+  assertForkOwner(caller, 'which agent a chat continues on')
+  const { host, record, owner } = await readSwitchableChat(runtime, request.sessionId)
+  const name = agentSessionRecordShownName(host.deps.store, record)
+  const filing = readBotChatProject(catalog, record.sessionId)
+  // Closed first, as a bot's new Chat does: a failed close leaves the chat as it was.
+  const closed = await closeReplacedBotChat(runtime, record.sessionId)
+  if (!closed.stopped) {
+    refuse(closed.reason ?? 'the chat could not be stopped.')
+  }
+  const ownBot = owner && !owner.agent ? owner.bot : null
+  const sessionId = await startContinuation(runtime, record, ownBot, request)
+  if (ownBot?.chatSessionId === record.sessionId) {
+    await runtime.bots.setChatSession(ownBot.id, sessionId)
+  }
+  if (filing) {
+    setBotChatProject(catalog, { chatId: sessionId, ...filing })
+  }
+  if (name) {
+    await host.setUserConversationName(sessionId, name, 'rename')
+  }
+  await sendContinuation(host, sessionId, request.prompt, {
+    fromAgent: record.provider,
+    agent: request.agent,
+    ...(request.launch?.model ? { model: request.launch.model } : {})
+  })
+  await carryQueuedMessages(host, record.sessionId, sessionId)
+  return { sessionId, workspaceId: record.location.workspaceId }
+}

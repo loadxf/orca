@@ -8,6 +8,7 @@ import { NativeChatDividerRow } from './NativeChatDividerRow'
 import { NativeChatBotKickoffContext } from './native-chat-bot-kickoff-view'
 import { NativeChatMessageTimestamp } from './messages/rows/NativeChatMessageTimestamp'
 import { useNativeChatVisualOwner } from './media/visuals/native-chat-visual-owner'
+import { ForkModelSwitchDivider } from '../fork-bots/ForkModelSwitchDivider'
 
 /** The first setup turn shows when the chat started. Subsequent setup turns remain notices. */
 export function NativeChatBotCreatedRow({
@@ -50,6 +51,9 @@ export function NativeChatTookOverRow({
   useTranslation()
   if (!tookOver) {
     return null
+  }
+  if (tookOver.continued) {
+    return <ForkModelSwitchDivider continued={tookOver.continued} timestamp={timestamp} />
   }
   const label = t('components.native-chat.tookOver', 'Took over {{workspace}}', {
     workspace: tookOver.workspace

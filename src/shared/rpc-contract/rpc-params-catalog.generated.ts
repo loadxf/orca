@@ -64,6 +64,7 @@ import {
   ForkSetProjectMemorySharing,
   ForkSetProjectReportsTo
 } from '../fork-bots/fork-bots-settings-params'
+import { ForkContinueWithModel } from '../fork-bots/fork-continue-with-model'
 import { ForkFileChat } from '../fork-bots/fork-file-chat-types'
 import { ForkApproveProjectJoin } from '../fork-bots/fork-project-join-card'
 import { MobileWebBundleChunkParamsSchema } from '../mobile-web-bundle/bundle-rpc-contract'
@@ -1377,6 +1378,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.fork.approveProjectJoin': ForkApproveProjectJoin,
   'bots.fork.chatPanes': BotChatsOwn,
   'bots.fork.claudePlugins': null,
+  'bots.fork.continueWithModel': ForkContinueWithModel,
   'bots.fork.fileChat': ForkFileChat,
   'bots.fork.setBotAgentRules': ForkSetBotAgentRules,
   'bots.fork.setBotClaudePlugin': ForkSetBotClaudePlugin,

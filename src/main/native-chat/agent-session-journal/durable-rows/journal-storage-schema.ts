@@ -219,7 +219,13 @@ export const storedMessageBody = lazyZodSchema(() =>
       })
       .optional(),
     tookOver: z
-      .object({ workspace: z.string(), goal: text, home: z.literal(true).optional() })
+      .object({
+        workspace: z.string(),
+        goal: text,
+        home: z.literal(true).optional(),
+        // Bots-first: the agent a chat continued on (plan 5.7).
+        continued: z.object({ fromAgent: z.string(), agent: z.string(), model: text }).optional()
+      })
       .optional(),
     memorySource: text,
     triggeredBy: z
