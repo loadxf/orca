@@ -96,10 +96,9 @@ export class RuntimeClient {
 
   async call<TResult>(
     method: string,
-    requestParams?: unknown,
+    params?: unknown,
     options?: RuntimeCallOptions
   ): Promise<RuntimeRpcSuccess<TResult>> {
-    const params = withForkCallerToken(method, requestParams)
     const effectiveTimeoutMs = options?.timeoutMs ?? this.resolveMethodTimeoutMs(method, params)
     const orchestrationMutation = isOrchestrationMutation(method, params)
     const terminalPromptMutation = isTerminalPromptMutation(method, params)
@@ -180,7 +179,8 @@ export class RuntimeClient {
       fence: this.runtimeSourceFence,
       restartWait: this.restartWait,
       method,
-      params,
+      // The token is this host's secret: never sent to a paired host, never in a recovery command.
+      params: withForkCallerToken(method, params),
       timeoutMs: effectiveTimeoutMs,
       envelope,
       requestSelection: options?.requestSelection,
