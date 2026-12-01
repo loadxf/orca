@@ -11,6 +11,7 @@ import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-sc
 import { type BotHomeFilesystem, localBotHomeFilesystem } from './bot-home'
 import { forkBotTools } from '../fork-bots/fork-bot-tools'
 import { botBackgroundCompletionStartsTurn } from './bot-background-completion-wakeup'
+import { assistantRulesSection } from '../fork-assistant/assistant-rules'
 
 // A login shell can put another install's `orca` first on PATH; ORCA_CLI_COMMAND names this session's.
 // Windows shells don't expand this form.
@@ -158,10 +159,14 @@ export function buildBotPreamble(input: {
   agent: BotAgent
   soul: string | null
   memory: string | null
+  /** Fork: the assistant's own rules (assistant-rules.ts). */
+  id?: string
 }): string {
   const { tools, rules } = botRulesSections(input.agent)
+  const assistantRules = assistantRulesSection(input.id, BOT_ORCA_CLI)
   return [
     `You are ${input.name}, a bot that runs in Orca. Your home is the current folder.`,
+    ...(assistantRules ? [assistantRules] : []),
     tools,
     `## SOUL.md\n\n${input.soul?.trim() || '(empty)'}`,
     botNameLine(input.name),
@@ -201,18 +206,18 @@ export async function readBotHomeFiles(
 /** Read when a conversation's agent starts; a running chat hears of later edits from its turn context. */
 export async function readBotPreamble(
   fs: Pick<BotHomeFilesystem, 'readText'>,
-  bot: Pick<Bot, 'name' | 'agent'>,
+  bot: Pick<Bot, 'name' | 'agent'> & { id?: string },
   folder: string,
   onRead?: (files: BotHomeFiles) => void
 ): Promise<string> {
   const files = await readBotHomeFiles(fs, folder)
   onRead?.(files)
-  return buildBotPreamble({ name: bot.name, agent: bot.agent, ...files })
+  return buildBotPreamble({ name: bot.name, agent: bot.agent, id: bot.id, ...files })
 }
 
 /** The preamble for a session in a bot's home workspace, read from the folder it runs in; null elsewhere. */
 export async function botSessionPreamble<
-  B extends Pick<Bot, 'name' | 'agent' | 'folderWorkspaceId'>
+  B extends Pick<Bot, 'name' | 'agent' | 'folderWorkspaceId'> & { id?: string }
 >(
   bots: readonly B[],
   session: {
@@ -233,7 +238,10 @@ export async function botSessionPreamble<
     return null
   }
   const agent = botSessionAgent(bot.agent, session.provider)
-  return readBotPreamble(fs, { name: bot.name, agent }, session.launchDirectory, (files) =>
-    onRead?.(bot, files, agent)
+  return readBotPreamble(
+    fs,
+    { id: bot.id, name: bot.name, agent },
+    session.launchDirectory,
+    (files) => onRead?.(bot, files, agent)
   )
 }
