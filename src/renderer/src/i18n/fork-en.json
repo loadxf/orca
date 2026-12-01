@@ -157,8 +157,16 @@
         "noWindow": "A pairing link made outside the Orca window needs a click there. Open the Orca window (not minimized) and run this again, or make the link in Orca’s settings."
       },
       "devices": {
-        "addedByComputer": "Added by {{computer}}, a paired computer",
-        "linkFromComputerTerminal": "Paired with a link made in a terminal {{computer}} opened"
+        "addedByComputer": "Added by {{computer}}, a paired computer. It can’t act as you.",
+        "linkFromComputerTerminal": "Paired with a link made in a terminal {{computer}} opened. It can’t act as you."
+      },
+      "yourPhone": {
+        "confirmMessage": "Mark {{phone}} as your phone?",
+        "confirmDetail": "Orca will treat what is done on it as done by you: changing bots’ settings, answering their cards and approving their requests. Do this only for a phone you carry.",
+        "confirm": "Mark as mine",
+        "failed": "Couldn’t mark this phone. Keep the Orca window open and in front, then try again.",
+        "on": "Your phone: it can act as you",
+        "off": "Mark as your phone so it can act as you"
       }
     }
   }

@@ -27,7 +27,6 @@ import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
 import { requireSetupPageInAgentWorkspace } from '../../../google/google-setup-page-binding'
 import { reconcileGoogleSetupFinishedOutside } from '../../../google/google-setup-finished-outside'
 import { offerConnectorCard } from './bots-connector-offer'
-import { isAgentRpcCaller } from '../callers/rpc-caller-identity'
 import {
   applied,
   hostGoogle,
@@ -36,6 +35,7 @@ import {
   refuseUnfinishedDone,
   requireUnchangedRun
 } from './bots-google-setup-write-checks'
+import { isOwnerRpcCaller } from '../../../fork-pairing/owner-caller'
 
 /** The line the bot reads for an owner's card answer. */
 export function googleSetupAnswerLine(card: GoogleSetupCard, values: readonly string[]): string {
@@ -76,7 +76,7 @@ export function whose(
   if (!runtime.bots.list().some((entry) => entry.id === params.botId)) {
     throw new InvalidArgumentError('No such bot.')
   }
-  return { botId: params.botId, actor: isAgentRpcCaller(context.caller) ? 'bot' : 'owner' }
+  return { botId: params.botId, actor: isOwnerRpcCaller(context.caller) ? 'owner' : 'bot' }
 }
 
 function chatOf(runtime: OrcaRuntimeService, botId: string): string | undefined {
@@ -231,7 +231,7 @@ export const GOOGLE_SETUP_METHODS = [
     params: GoogleSetupAnswer,
     handler: async ({ botId, card, values }, context) => {
       // Card buttons run in the owner's Orca; an agent's CLI never answers for them.
-      if (isAgentRpcCaller(context.caller)) {
+      if (!isOwnerRpcCaller(context.caller)) {
         throw new InvalidArgumentError('Only your owner answers setup cards, in Orca.')
       }
       const { actor } = whose({ botId }, context)
@@ -246,7 +246,7 @@ export const GOOGLE_SETUP_METHODS = [
     params: GoogleSetupStart,
     handler: async ({ botId, from, newApp }, context) => {
       // Set up Google is a button in the owner's Orca; a bot starts its own run with the CLI.
-      if (isAgentRpcCaller(context.caller)) {
+      if (!isOwnerRpcCaller(context.caller)) {
         throw new InvalidArgumentError('Only your owner starts Google setup from Orca.')
       }
       const { actor } = whose({ botId }, context)

@@ -12,6 +12,8 @@ export type PairedMobileDevice = {
   olderPairingMethod?: true
   // Absent when paired from this Orca.
   pairedThrough?: PhonePairedThrough
+  // Marked as the owner's in this window: it counts as them.
+  yours?: boolean
 }
 
 type PairedMobileDevicesSnapshot = {

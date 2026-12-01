@@ -5,12 +5,17 @@ import { isAgentRpcCaller } from '../../../callers/rpc-caller-identity'
 import { ORCHESTRATION_PERSON_APPROVALS_CLIENT_CAPABILITY } from '../../../../../../shared/orchestration/orchestration-runtime-capabilities'
 import type { OrchestrationAccessRuleInput } from './orchestration-method-access'
 import type { RpcContext } from '../../../core'
+import { isOwnerRpcCaller } from '../../../../../fork-pairing/owner-caller'
 
 /** A person, proven by the transport: the desktop app's own IPC, a phone's pairing, or a paired
  *  window that says so; never the orca CLI, an agent session, or a paired Orca's forwarded call. */
 export function isPersonCaller(
   ctx: Pick<RpcContext, 'caller' | 'orchestrationCaller' | 'clientKind' | 'clientCapabilities'>
 ): boolean {
+  // Decision 40: where Orca has its window, only it and a phone marked as the owner's.
+  if (!isOwnerRpcCaller(ctx.caller)) {
+    return false
+  }
   return (
     ctx.caller?.kind === 'desktop' ||
     (ctx.caller?.kind === 'paired-device' &&

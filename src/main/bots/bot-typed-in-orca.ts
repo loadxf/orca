@@ -6,6 +6,7 @@ import type {
   AgentJournalSubmission
 } from '../../shared/agent-session/journal/agent-session-journal-types'
 import { agentJournalSubmissionKey } from '../../shared/agent-session/journal/agent-session-journal-item-key'
+import { deviceTypedAsOwner, isYourPhone } from '../fork-pairing/owner-rule'
 
 /** Whether a person sent a journal item, by Orca's record of the send. Made for one read of a chat's
  *  journal and dropped with it, so it never answers from submissions another read holds. */
@@ -67,12 +68,16 @@ export function typedInOrcaByPerson(item: AgentJournalRenderItem, sends: PersonS
   )
 }
 
-/** The owner typed it in Orca, as the host itself saw: at its own window. A paired device's account is
- *  only what it declares, so even one matching the host's is not proof; it never makes a turn the
- *  owner's over whom its conversation acts for. No stamp, or any device, is not. */
+/** The owner typed it in Orca, as the host itself saw: at its own window, or on a phone the owner
+ *  marked as theirs there. A paired device's account is only what it declares, so even one matching
+ *  the host's is not proof; it never makes a turn the owner's over whom its conversation acts for. No
+ *  stamp, or any other device, is not. */
 export function typedInOrcaByOwner(item: AgentJournalRenderItem, sends: PersonSends): boolean {
   const typedBy = item.body.kind === 'message' ? item.body.typedBy : undefined
-  return typedBy?.by === 'host' && typedInOrcaByPerson(item, sends)
+  // A phone the owner marked as theirs in the window is the owner too (decision 40).
+  const owners =
+    typedBy?.by === 'host' || (typedBy?.by === 'device' && isYourPhone(typedBy.deviceId))
+  return owners && typedInOrcaByPerson(item, sends)
 }
 
 /** Typed on a paired device the host did not find on its own account (another account, or one it
@@ -82,6 +87,6 @@ export function typedOnAnotherDevice(item: Pick<AgentJournalRenderItem, 'body'>)
   const typedBy = item.body.kind === 'message' ? item.body.typedBy : undefined
   return (
     (typedBy?.by === 'device' || (typedBy?.by === 'agent' && typedBy.deviceId !== undefined)) &&
-    typedBy.own !== true
+    !deviceTypedAsOwner(typedBy)
   )
 }

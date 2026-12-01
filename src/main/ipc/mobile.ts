@@ -22,6 +22,8 @@ import {
 } from '../runtime/rpc/server/pairing/mobile-pairing-qr'
 import { usesOlderPairingMethod } from '../runtime/rpc/server/pairing/pairing-ticket-exchange'
 import { phonePairedThrough } from '../fork-pairing/phone-paired-through'
+import { registerYourPhoneHandler } from '../fork-pairing/your-phone-ipc'
+import { isYourPhone } from '../fork-pairing/owner-rule'
 import {
   MOBILE_PAIRING_OFFER_TTL_MS,
   RUNTIME_PAIRING_OFFER_TTL_MS
@@ -171,10 +173,12 @@ export function registerMobileHandlers(
         lastSeenAt: d.lastSeenAt,
         usesLegacyEncryption: usesLegacyE2EE(d),
         ...(usesOlderPairingMethod(d, all) ? { olderPairingMethod: true as const } : {}),
-        pairedThrough: phonePairedThrough(d, all)
+        pairedThrough: phonePairedThrough(d, all),
+        yours: isYourPhone(d.deviceId)
       }))
     }
   })
+  registerYourPhoneHandler(ipc, () => rpcServer.getDeviceRegistry()?.listDevices() ?? null)
 
   ipc.handle('mobile:listRuntimeAccessGrants', () => {
     const registry = rpcServer.getDeviceRegistry()

@@ -4,9 +4,9 @@
 import { GoogleSetupImportHostKey } from '../../../../shared/rpc-contract/google-setup-params'
 import { importGoogleSetupKeySavedHere } from '../../../google/google-setup-saved-key'
 import { googleSetupRuns } from '../../../google/google-setup-runs'
-import { isAgentRpcCaller } from '../callers/rpc-caller-identity'
 import { defineMethod, InvalidArgumentError } from '../core'
 import { answerGoogleSetupCard, whose, withBlocker } from './bots-google-setup'
+import { isOwnerRpcCaller } from '../../../fork-pairing/owner-caller'
 
 export const GOOGLE_SETUP_SAVED_KEY_METHODS = [
   defineMethod({
@@ -14,7 +14,7 @@ export const GOOGLE_SETUP_SAVED_KEY_METHODS = [
     permission: 'workspace',
     params: GoogleSetupImportHostKey,
     handler: async ({ botId, file }, context) => {
-      if (isAgentRpcCaller(context.caller)) {
+      if (!isOwnerRpcCaller(context.caller)) {
         throw new InvalidArgumentError('Only your owner imports the key, in Orca.')
       }
       whose({ botId }, context)

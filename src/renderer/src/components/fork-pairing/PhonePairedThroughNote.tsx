@@ -13,12 +13,14 @@ export function PhonePairedThroughNote({
   return (
     <div className={className}>
       {pairedThrough.kind === 'added-by-computer'
-        ? t('fork.pairing.devices.addedByComputer', 'Added by {{computer}}, a paired computer', {
-            computer: pairedThrough.computer
-          })
+        ? t(
+            'fork.pairing.devices.addedByComputer',
+            'Added by {{computer}}, a paired computer. It can’t act as you.',
+            { computer: pairedThrough.computer }
+          )
         : t(
             'fork.pairing.devices.linkFromComputerTerminal',
-            'Paired with a link made in a terminal {{computer}} opened',
+            'Paired with a link made in a terminal {{computer}} opened. It can’t act as you.',
             { computer: pairedThrough.computer }
           )}
     </div>
