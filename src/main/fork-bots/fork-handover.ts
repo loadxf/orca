@@ -20,12 +20,14 @@ import {
 } from './fork-handover-limits'
 
 export const HANDOVER_BOT_NOT_ON_PROJECT = 'handover_bot_not_on_project'
+export const HANDOVER_CHAT_IN_OTHER_PROJECT = 'handover_chat_in_other_project'
 
-/** What a bot request is, for the project's limits. */
+/** What a bot request is, for the project's limits. `chat`: the existing chat it was addressed to. */
 export type ForkHandoverSend = {
   runtime: OrcaRuntimeService
   target: Pick<Bot, 'id' | 'name'>
   purpose: BotRequestPurpose
+  chat?: string | null
 }
 
 /** A runtime with no Orca store yet, or a profile whose fork store is not loaded, has no filed chats.
@@ -45,10 +47,11 @@ export function forkSettingsIfReady(
 }
 
 /** The project a request from this chat belongs to, or null for one filed nowhere. Refuses a handoff
- *  or question to a bot not assigned to that project; status brings no job and is never refused. */
+ *  or question to a bot not assigned to that project, or into another bot's chat filed under another
+ *  project; status brings no job and is never refused. */
 export function forkHandoverProject(
   sessionId: string | null,
-  { runtime, target, purpose }: ForkHandoverSend
+  { runtime, target, purpose, chat }: ForkHandoverSend
 ): string | null {
   if (!sessionId || isBotGroupMemberSession(sessionId)) {
     return null
@@ -58,17 +61,28 @@ export function forkHandoverProject(
     return null
   }
   const { store, catalog } = settings
-  const filing = readBotChatProject(catalog, createChatOrcaSessionIdResolver()(sessionId))
+  const resolve = createChatOrcaSessionIdResolver()
+  const filing = readBotChatProject(catalog, resolve(sessionId))
   if (!filing || purpose === 'status') {
     return filing?.projectId ?? null
   }
+  const nameOf = (projectId: string): string =>
+    catalog.getProjects().find((entry) => entry.id === projectId)?.displayName ?? projectId
+  const projectName = nameOf(filing.projectId)
+  // A bot handing work to its own chat stays itself, on or off the project: a chat moved to another
+  // project hands its work to its new chat there (fork-file-chat.ts).
+  const ownBot = botOfSession(runtime.bots, sessionId)?.id === target.id
+  const addressed = chat && !ownBot ? readBotChatProject(catalog, resolve(chat)) : null
+  if (addressed && addressed.projectId !== filing.projectId) {
+    throw new OrchestrationError(
+      HANDOVER_CHAT_IN_OTHER_PROJECT,
+      `That chat of ${target.name} is filed under ${nameOf(addressed.projectId)}, not ${projectName}, the project this chat is filed under, so nothing was sent. Send it again without --chat: ${target.name} then gets a new chat filed under ${projectName}.`
+    )
+  }
   const assigned = readAssignedBots(store, catalog, filing.projectId)
-  // A bot handing work to its own new chat stays itself, on or off the project.
-  if (assigned.includes(target.id) || botOfSession(runtime.bots, sessionId)?.id === target.id) {
+  if (assigned.includes(target.id) || ownBot) {
     return filing.projectId
   }
-  const project = catalog.getProjects().find((entry) => entry.id === filing.projectId)
-  const projectName = project?.displayName ?? filing.projectId
   const others = runtime.bots
     .list()
     .filter((bot) => assigned.includes(bot.id))
