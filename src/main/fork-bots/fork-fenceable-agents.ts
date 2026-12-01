@@ -7,7 +7,9 @@ import { getActiveForkStore, type ForkStore } from '../fork-store/fork-store'
 import { withForkCodexPlugins } from './fork-bot-plugins'
 import { readBotMemoryAgentsOn, readBotMemorySharing } from './fork-memory-sharing'
 import { forkBotOfSession } from './fork-session-bot'
-import type { ForkCaller } from './fork-caller'
+import { forkCallerOf, type ForkCaller } from './fork-caller'
+import type { RpcContext } from '../runtime/rpc/core'
+import { AgentLaunchSurfaceUnavailableError } from '../agent-launch/agent-launch-surface-refusal'
 
 export const FORK_AGENT_NOT_FENCEABLE = 'fork_agent_not_fenceable'
 
@@ -68,6 +70,46 @@ export function assertForkWorkerStartFenceable(
   start: ForkAgentStart
 ): void {
   assertForkFenceableStart(forkStarterRestricted(caller, named), start)
+}
+
+type ForkAgentLaunch = { agent: string; mode: ForkAgentStart['mode'] }
+
+/** Why `orca agent launch` from a bot's chat or its agent may not start this agent; null if it may. */
+function forkAgentLaunchRefusal(
+  context: Pick<RpcContext, 'caller' | 'orchestrationCaller'>,
+  start: ForkAgentLaunch
+): string | null {
+  if (start.agent === 'claude' && start.mode === 'structured') {
+    return null
+  }
+  if (!forkStarterRestricted(forkCallerOf(context), context.orchestrationCaller)) {
+    return null
+  }
+  const what = start.mode === 'terminal' ? 'A terminal agent' : start.agent
+  return `${FORK_AGENT_NOT_FENCEABLE}: ${REASON}. ${what} cannot be fenced; launch it with --agent claude --surface chat.`
+}
+
+/** Before the launch has any effect, so the refusal is its definitive answer and a retry says the same. */
+export function assertForkAgentLaunchFenceable(
+  context: Pick<RpcContext, 'caller' | 'orchestrationCaller'>,
+  start: ForkAgentLaunch
+): void {
+  const refusal = forkAgentLaunchRefusal(context, start)
+  if (refusal) {
+    throw new AgentLaunchSurfaceUnavailableError(refusal, FORK_AGENT_NOT_FENCEABLE)
+  }
+}
+
+/** Where the launch creates its chat or terminal, so a chat that falls back to a terminal is judged
+ *  again. A workspace the launch created may exist by then, so this refusal is not typed as effect-free. */
+export function assertForkAgentSurfaceFenceable(
+  context: Pick<RpcContext, 'caller' | 'orchestrationCaller'>,
+  start: ForkAgentLaunch
+): void {
+  const refusal = forkAgentLaunchRefusal(context, start)
+  if (refusal) {
+    throw new Error(refusal)
+  }
 }
 
 /** A launch of an agent that cannot be fenced, as a last stop: refused when a restricted bot's chat

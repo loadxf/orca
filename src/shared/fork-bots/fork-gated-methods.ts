@@ -41,10 +41,13 @@ export const FORK_GATED_RPC_METHODS: ReadonlySet<string> = new Set([
 
 /**
  * Commands any agent may run that answer a bot's chat differently by who asks (the memory sharing
- * rules), or that hand the caller's bot to the worker it starts: a bot chat's `orca` call carries its
- * token on these too, but none is required.
+ * rules), that start agents a restricted bot may not (fork-fenceable-agents.ts), or that hand the
+ * caller's bot to the worker it starts: a bot chat's `orca` call carries its token on these too, but
+ * none is required.
  */
 export const FORK_CALLER_AWARE_RPC_METHODS: ReadonlySet<string> = new Set([
+  'agent.launch',
+  'agent.launchReplay',
   'agent.read',
   'bots.roster',
   'orchestration.workerStart'

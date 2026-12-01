@@ -55,6 +55,7 @@ import {
   withPlacement,
   type AgentLaunchView
 } from './agent-launch-tab-publication'
+import { assertForkAgentLaunchFenceable } from '../../../../fork-bots/fork-fenceable-agents'
 
 type HostLaunchContext = RpcContext & {
   agentLaunchPolicy?: { onSurfacePublished?: (surface: AgentLaunchResult) => void }
@@ -66,6 +67,7 @@ async function runAgentLaunch(
   view: AgentLaunchView,
   replaySafe?: ReplaySafeLaunch
 ): Promise<AgentLaunchResult> {
+  assertForkAgentLaunchFenceable(context, { agent: intent.agent, mode: decidedMode.mode })
   const callerNavigationId = agentLaunchCallerNavigationId(context)
   const result = await executeAgentLaunch({
     runtime: context.runtime,
