@@ -7,6 +7,7 @@ import { getActiveForkStore, type ForkStore } from '../fork-store/fork-store'
 import { withForkCodexPlugins } from './fork-bot-plugins'
 import { readBotMemoryAgentsOn, readBotMemorySharing } from './fork-memory-sharing'
 import { forkBotOfSession } from './fork-session-bot'
+import type { ForkCaller } from './fork-caller'
 
 export const FORK_AGENT_NOT_FENCEABLE = 'fork_agent_not_fenceable'
 
@@ -46,16 +47,27 @@ export function assertForkFenceableStart(restricted: boolean, start: ForkAgentSt
   }
 }
 
+/** Whether a start is made for a restricted bot: the bot its caller token proves, or the bot of the
+ *  chat the call names. A named chat is only a claim, so it can add a refusal but never lift one. */
+function forkStarterRestricted(
+  caller: ForkCaller,
+  named: OrchestrationEntryCaller | undefined
+): boolean {
+  const namedSession = named && named.kind !== 'peer' ? named.sessionId : null
+  const bots = [
+    caller.kind === 'bot' ? caller.botId : null,
+    namedSession ? forkBotOfSession(namedSession)?.botId : null
+  ].filter((botId): botId is string => Boolean(botId))
+  return bots.some((botId) => forkBotSharingRestricted(getActiveForkStore(), botId))
+}
+
 /** `orchestration worker-start` from a bot's chat, or from an agent a bot's chat started. */
 export function assertForkWorkerStartFenceable(
-  caller: OrchestrationEntryCaller | undefined,
+  caller: ForkCaller,
+  named: OrchestrationEntryCaller | undefined,
   start: ForkAgentStart
 ): void {
-  const sessionId = caller && caller.kind !== 'peer' ? caller.sessionId : null
-  const bot = sessionId ? forkBotOfSession(sessionId) : null
-  if (bot) {
-    assertForkFenceableStart(forkBotSharingRestricted(getActiveForkStore(), bot.botId), start)
-  }
+  assertForkFenceableStart(forkStarterRestricted(caller, named), start)
 }
 
 /** A launch of an agent that cannot be fenced, as a last stop: refused when a restricted bot's chat

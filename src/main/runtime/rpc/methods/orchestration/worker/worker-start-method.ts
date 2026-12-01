@@ -101,7 +101,7 @@ export async function startWorker(
   const db = runtime.getOrchestrationDb()
   const { linkedParams, withLink } = prepareWorkerQuestionLink(db, params, coordinator)
   const { mode, chatLineage } = decideStartMode(runtime, db, params, orchestrationCaller, followUp)
-  assertForkWorkerStartFenceable(orchestrationCaller, {
+  assertForkWorkerStartFenceable(forkCallerOf(ctx), orchestrationCaller, {
     ...params,
     remote: Boolean(params.on),
     mode: mode.mode
