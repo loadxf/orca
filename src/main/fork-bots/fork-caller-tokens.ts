@@ -3,6 +3,8 @@
 // which chat made it. Held in memory for this run of Orca; a relaunched chat is given a new one.
 import { createHash, randomBytes } from 'node:crypto'
 import { FORK_CALLER_TOKEN_ENV } from '../../shared/fork-bots/fork-caller-token-env'
+import { createChatOrcaSessionIdResolver } from '../runtime/orchestration/addressing/session-lineage/canonical-orca-session-id'
+import type { ForkCaller } from './fork-caller'
 
 export type ForkCallerGrant = {
   botId: string
@@ -42,17 +44,19 @@ class ForkCallerTokens {
 
   private readonly botOfDispatch = new Map<string, string>()
 
-  /** The grant minted for a session, if any. */
-  grantOfSession(sessionId: string | null | undefined): ForkCallerGrant | null {
-    const token = sessionId ? this.tokenOfSession.get(sessionId) : undefined
-    return this.resolve(token)
-  }
-
-  /** A worker start: when the Dispatch's creator chat is a bot's, its worker will carry that bot. */
-  noteDispatch(dispatchId: string, creatorSessionId: string | null | undefined): void {
-    const creator = this.grantOfSession(creatorSessionId)
-    if (creator) {
-      this.botOfDispatch.set(dispatchId, creator.botId)
+  /** A worker start: its worker carries the starter's bot only when the start itself proved that bot
+   *  with a token minted for the Dispatch's creator chat. A session id the caller names proves nothing. */
+  noteDispatch(
+    dispatchId: string,
+    creatorSessionId: string | null | undefined,
+    starter: ForkCaller | undefined
+  ): void {
+    if (starter?.kind !== 'bot' || !creatorSessionId) {
+      return
+    }
+    const chatOf = createChatOrcaSessionIdResolver()
+    if (chatOf(starter.sessionId) === chatOf(creatorSessionId)) {
+      this.botOfDispatch.set(dispatchId, starter.botId)
     }
   }
 

@@ -45,8 +45,13 @@ describe('fork caller tokens on gated commands', () => {
   })
 
   it('refuses a deleted bot token and lets a dispatched worker carry its bot as an agent', () => {
-    forkCallerTokens.mint({ botId: 'bot-b', sessionId: 'chat-2', agent: false })
-    forkCallerTokens.noteDispatch('dispatch-1', 'chat-2')
+    const chat = forkCallerTokens.mint({ botId: 'bot-b', sessionId: 'chat-2', agent: false })
+    const starter = resolveForkCaller(
+      'orchestration.workerStart',
+      { [FORK_CALLER_TOKEN_PARAM]: chat },
+      LOCAL_CLI_RPC_CALLER
+    )
+    forkCallerTokens.noteDispatch('dispatch-1', 'chat-2', starter)
     forkCallerTokens.mintForDispatchWorker('dispatch-1', 'worker-1')
     const worker = forkCallerTokens.envFor('worker-1').ORCA_FORK_CALLER_TOKEN
     expect(
@@ -57,6 +62,27 @@ describe('fork caller tokens on gated commands', () => {
     expect(() =>
       resolveForkCaller('bots.chats', { [FORK_CALLER_TOKEN_PARAM]: worker }, LOCAL_CLI_RPC_CALLER)
     ).toThrow(FORK_CALLER_TOKEN_REQUIRED)
+  })
+
+  it('gives a worker no bot when its start named the bot chat without that chat’s token', () => {
+    const chat = forkCallerTokens.mint({ botId: 'bot-d', sessionId: 'chat-4', agent: false })
+    const other = forkCallerTokens.mint({ botId: 'bot-e', sessionId: 'chat-5', agent: false })
+    const start = (token: string | undefined) =>
+      resolveForkCaller(
+        'orchestration.workerStart',
+        token ? { [FORK_CALLER_TOKEN_PARAM]: token } : {},
+        LOCAL_CLI_RPC_CALLER
+      )
+    // The Dispatch names chat-4 as its creator, as a caller claiming that session id gets.
+    forkCallerTokens.noteDispatch('dispatch-2', 'chat-4', start(undefined))
+    forkCallerTokens.mintForDispatchWorker('dispatch-2', 'worker-2')
+    forkCallerTokens.noteDispatch('dispatch-3', 'chat-4', start(other))
+    forkCallerTokens.mintForDispatchWorker('dispatch-3', 'worker-3')
+    forkCallerTokens.noteDispatch('dispatch-4', 'chat-4', start(chat))
+    forkCallerTokens.mintForDispatchWorker('dispatch-4', 'worker-4')
+    expect(forkCallerTokens.envFor('worker-2')).toEqual({})
+    expect(forkCallerTokens.envFor('worker-3')).toEqual({})
+    expect(forkCallerTokens.envFor('worker-4').ORCA_FORK_CALLER_TOKEN).toBeTruthy()
   })
 
   it('keeps who called on the copy of the call context a handler gets', () => {

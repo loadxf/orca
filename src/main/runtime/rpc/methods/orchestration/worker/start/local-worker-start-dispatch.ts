@@ -15,6 +15,8 @@ import { assertWorkerFollowUpUnclaimed } from '../../../../../orchestration/db/d
 import type { WorkerEffect } from './placement/worker-placement-topology'
 import { forkCallerTokens } from '../../../../../../fork-bots/fork-caller-tokens'
 
+export type { ForkCaller } from '../../../../../../fork-bots/fork-caller'
+
 export function createLocalWorkerStartDispatch(
   {
     runtime,
@@ -27,7 +29,8 @@ export function createLocalWorkerStartDispatch(
     orchestrationMutation,
     helperCreator,
     followUp,
-    chatLineage
+    chatLineage,
+    forkCaller
   }: Parameters<typeof startLocalWorker>[0],
   {
     params,
@@ -150,7 +153,11 @@ export function createLocalWorkerStartDispatch(
     ...(params.forQuestion ? { forMessageId: params.forQuestion } : {}),
     ...(chatLineage ? { chatLineage } : {})
   })
-  // Fork: a bot chat's worker carries the bot's caller token.
-  forkCallerTokens.noteDispatch(started.dispatch.id, started.dispatch.creator_orca_session_id)
+  // Fork: a bot chat's worker carries the bot's caller token, when this start proved that chat.
+  forkCallerTokens.noteDispatch(
+    started.dispatch.id,
+    started.dispatch.creator_orca_session_id,
+    forkCaller
+  )
   return { run, started, retained, effects }
 }

@@ -1,4 +1,4 @@
-import { createLocalWorkerStartDispatch } from './local-worker-start-dispatch'
+import { createLocalWorkerStartDispatch, type ForkCaller } from './local-worker-start-dispatch'
 import { resolveLocalWorkerStartLaunch } from './launch/worker-opencode-model-preflight'
 import type { OrcaRuntimeService } from '../../../../../orca-runtime'
 import type { OrchestrationDb } from '../../../../../orchestration/db/orchestration-db'
@@ -69,6 +69,8 @@ export async function startLocalWorker(args: {
   /** Set when a worker starts its own helper; the helper reports to this Dispatch. */
   helperCreator?: DispatchContextRow
   followUp?: WorkerFollowUp
+  /** Fork: who made the start, as its caller token proved (fork-caller.ts). */
+  forkCaller?: ForkCaller
 }): Promise<unknown> {
   const { runtime, db, coordinator, callerSession, orchestrationMutation } = args
   const recordStart = prepareWorkerStartCard(runtime, callerSession)
