@@ -103,7 +103,7 @@
         "effectOpens": "{{other}} changes from No bots to Chosen bots, with {{bot}}.",
         "effectAdds": "{{other}} adds {{bot}} to the bots it chose.",
         "effectDrops": "{{other}} drops {{bot}} from the bots it chose.",
-        "footClaude": "Orca’s own commands follow this. {{bot}}’s file tools, and its agents’, are kept out of the folders and chat logs of bots it does not share with. On Windows its shell commands are not: a script it runs can still read another bot’s memory. With any choice but All bots, or with its agents left out, it can start only Claude Code chat agents.",
+        "footClaude": "Orca’s own commands follow this. {{bot}}’s file tools, and its agents’, never open another bot’s folder or chat logs: memory shared with it comes through Orca, which leaves out what was written for someone else. Its shell commands are not kept out, on any system: a script it runs can still read another bot’s memory files. With any choice but All bots, or with its agents left out, it can start only Claude Code chat agents.",
         "footOther": "Orca’s own commands follow this. {{bot}} is not powered by Claude Code, so Orca cannot keep its own file reads out of other bots’ folders: it can still read another bot’s memory files directly. With any choice but All bots, or with its agents left out, it can start only Claude Code chat agents, which Orca does keep out.",
         "shareWith": "Share memory with",
         "title": "Memory sharing",

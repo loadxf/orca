@@ -87,7 +87,7 @@ function enforcementNote(t: Translate, bot: Bot): string {
   return bot.agent === 'claude'
     ? t(
         'fork.bots.memorySharing.footClaude',
-        'Orca’s own commands follow this. {{bot}}’s file tools, and its agents’, are kept out of the folders and chat logs of bots it does not share with. On Windows its shell commands are not: a script it runs can still read another bot’s memory. With any choice but All bots, or with its agents left out, it can start only Claude Code chat agents.',
+        'Orca’s own commands follow this. {{bot}}’s file tools, and its agents’, never open another bot’s folder or chat logs: memory shared with it comes through Orca, which leaves out what was written for someone else. Its shell commands are not kept out, on any system: a script it runs can still read another bot’s memory files. With any choice but All bots, or with its agents left out, it can start only Claude Code chat agents.',
         { bot: bot.name }
       )
     : t(
