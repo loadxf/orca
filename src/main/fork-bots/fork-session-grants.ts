@@ -109,3 +109,32 @@ export function mintForkCallerTokenAtLaunch(
     forkCallerTokens.mint(grant)
   }
 }
+
+/** A worker's chat, before it launches: the bot its start proved (fork-caller-tokens.ts), kept so
+ *  the worker keeps its token after a restart or a switch to another model. */
+export function grantDispatchWorker(dispatchId: string, sessionId: string): void {
+  const grant = forkCallerTokens.mintForDispatchWorker(dispatchId, sessionId)
+  if (!grant) {
+    return
+  }
+  try {
+    recordForkSessionGrant(getActiveForkStore(), grant)
+  } catch (error) {
+    console.warn(
+      "[fork-bots] a worker's caller grant could not be kept; after a relaunch it is refused gated commands",
+      sessionId,
+      error
+    )
+  }
+}
+
+/** A chat continued in a new record (plan 5.7) keeps the old record's grant, read before it closes. */
+export function carrySessionGrant(
+  store: ForkStore,
+  from: ForkCallerGrant | null,
+  to: string
+): void {
+  if (from) {
+    recordForkSessionGrant(store, { ...from, sessionId: to })
+  }
+}

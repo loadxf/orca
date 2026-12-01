@@ -38,6 +38,8 @@ import { readBotChatProject, setBotChatProject, type ProjectCatalog } from './bo
 import { forkBotOfSession } from './fork-session-bot'
 import { getActiveForkStore } from '../fork-store/fork-store'
 import { recordChatContinuation } from './fork-chat-continuation'
+import { carrySessionGrant, forkSessionGrantAtLaunch } from './fork-session-grants'
+import { createChatOrcaSessionIdResolver } from '../runtime/orchestration/addressing/session-lineage/canonical-orca-session-id'
 import { assertForkSwitchFenceable, forkSwitchKeepsClaude } from './fork-fenceable-agents'
 import { assertForkOwner } from './fork-owner-only'
 import type { ForkCaller } from './fork-caller'
@@ -171,6 +173,7 @@ export async function continueChatWithModel(
   assertForkSwitchFenceable(store, owner, request.agent)
   const name = agentSessionRecordShownName(host.deps.store, record)
   const filing = readBotChatProject(catalog, record.sessionId)
+  const grant = forkSessionGrantAtLaunch(store, record.sessionId, createChatOrcaSessionIdResolver())
   // Closed first, as a bot's new Chat does: a failed close leaves the chat as it was.
   const closed = await closeReplacedBotChat(runtime, record.sessionId)
   if (!closed.stopped) {
@@ -180,6 +183,9 @@ export async function continueChatWithModel(
   const sessionId = await startContinuation(runtime, record, ownBot, request)
   // Before its first turn launches it, so an agent's chat starts as its bot's agent.
   recordChatContinuation(store, sessionId, record.sessionId)
+  if (!ownBot) {
+    carrySessionGrant(store, grant, sessionId)
+  }
   if (ownBot?.chatSessionId === record.sessionId) {
     await runtime.bots.setChatSession(ownBot.id, sessionId)
   }

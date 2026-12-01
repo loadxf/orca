@@ -60,13 +60,17 @@ class ForkCallerTokens {
     }
   }
 
-  /** The worker's chat session, before it launches: it gets its creator's bot, marked as an agent. */
-  mintForDispatchWorker(dispatchId: string, sessionId: string): void {
+  /** The worker's chat session, before it launches: it gets its creator's bot, marked as an agent.
+   *  Returns that grant, for the caller to keep across restarts (fork-session-grants.ts). */
+  mintForDispatchWorker(dispatchId: string, sessionId: string): ForkCallerGrant | null {
     const botId = this.botOfDispatch.get(dispatchId)
-    if (botId) {
-      this.botOfDispatch.delete(dispatchId)
-      this.mint({ botId, sessionId, agent: true })
+    if (!botId) {
+      return null
     }
+    this.botOfDispatch.delete(dispatchId)
+    const grant = { botId, sessionId, agent: true }
+    this.mint(grant)
+    return grant
   }
 
   /** Every token minted for the bot stops working (the bot was deleted). */
