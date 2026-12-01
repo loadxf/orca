@@ -30,7 +30,6 @@ import {
   structuredAgentSessionClosedBeforeCreate,
   structuredAgentSessionClosedBeforeCreateRefusal
 } from './structured-agent-session-close-before-create'
-import { assertForkReadsAssistantChat } from '../../fork-bots-read-access'
 
 /** Attach-shaped requests bypass workspace create-support; ask the execution host directly so client-supplied locations cannot forge support. */
 async function resolveClientSuppliedAttach(params: z.infer<typeof AttachParams>, ctx: RpcContext) {
@@ -74,7 +73,6 @@ export async function handleStructuredAgentSessionCreate(
     })
   }
   if ('worktree' in params && params.forkFrom) {
-    await assertForkReadsAssistantChat(ctx, params.forkFrom.sessionId)
     await ensureHostInstalled(ctx, params.agent)
     return requireHost(ctx, params.agent).serializeCreateIntent(
       callerFor(ctx).callerKey,

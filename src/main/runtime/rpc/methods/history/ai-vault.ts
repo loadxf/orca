@@ -12,7 +12,7 @@ import {
   sessionSearchServiceStatus
 } from '../../../../ai-vault-search/session-search-service-registry'
 import { defineMethod } from '../../core'
-import { assertForkAppRead, assertForkReadsAssistantChat } from '../fork-bots-read-access'
+import { assertForkAppRead } from '../fork-bots-read-access'
 import { AI_VAULT_CHAT_ROWS_CLIENT_CAPABILITY } from '../../../../../shared/ai-vault/contracts/ai-vault-runtime-capabilities'
 import { conditionalAiVaultListResult } from '../../../../ai-vault/listing/session-list-fingerprint'
 import { restampAiVaultListResult } from '../../../../ai-vault/listing/session-list-results'
@@ -150,10 +150,8 @@ export const AI_VAULT_METHODS = [
     name: 'aiVault.prepareSessionResume',
     permission: 'workspace',
     params: AiVaultPrepareSessionResumeParams,
-    handler: async (params, context) => {
-      const { runtime } = context
+    handler: async (params, { runtime }) => {
       if ('sourceChat' in params) {
-        await assertForkReadsAssistantChat(context, params.sourceChat.sessionId)
         await runtime.ensureStructuredAgentSessionHost()
         return prepareStructuredChatCliFork(params, (args) =>
           runtime.prepareAiVaultSessionResume(args)
