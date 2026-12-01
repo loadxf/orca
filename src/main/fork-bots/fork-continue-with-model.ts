@@ -1,10 +1,12 @@
 // "Continue with another model" (plan 5.7, decision 21). Orca pins a chat record to its provider (its
 // provider handles, account home and tab all name one agent), so the switch cannot rewrite the record
 // in place. The chat goes on in a new record that takes the old one's place: its name, project filing,
-// whom it acts for, the bot's Chat pointer and its queued messages move over, its first turn is drawn
-// as a divider and gives the new agent the saved chat, as hand-off does, and the old chat closes with
-// its history kept. The new record exists before the old chat stops, and a refused first turn puts
-// everything back, so a switch that fails leaves the old chat in place (stopped, as a closed chat is).
+// whom it acts for, the bot's Chat pointer, the Runs it coordinates and its queued messages move over,
+// its first turn is drawn as a divider and gives the new agent the saved chat, as hand-off does, and
+// the old chat closes with its history kept. A chat still working on a task it was given is not
+// switched: that task is bound to its record. The new record exists before the old chat stops, and a
+// refused first turn puts everything back, so a switch that fails leaves the old chat in place
+// (stopped, as a closed chat is).
 import { randomUUID } from 'node:crypto'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import type { Bot } from '../../shared/bot-types'
@@ -29,7 +31,6 @@ import {
   botMessageBody,
   type BotChatHost
 } from '../bots/bot-chat-session'
-import { retireReplacedBotChat } from '../bots/bot-chat-replacement'
 import { carryQueuedMessages } from '../bots/bot-chat-queued-carry'
 import { sendAgentTurn } from '../runtime/orchestration/turn-delivery/send-agent-turn'
 import { mintAgentSessionOperationId } from '../runtime/orchestration/mailbox/structured-pointer/structured-pointer-operation-id'
@@ -42,6 +43,9 @@ import { getActiveForkStore } from '../fork-store/fork-store'
 import { dropChatContinuation, recordChatContinuation } from './fork-chat-continuation'
 import { carrySessionGrant, forkSessionGrantAtLaunch, retireChatGrant } from './fork-session-grants'
 import { deleteOrcaChat } from '../native-chat/chat-deletion/orca-chat-delete'
+import { handOverCoordinatorChatRuns } from '../runtime/orchestration/db/runs/run-coordinator-handover'
+import { retireChatRuns } from '../runtime/orchestration/db/runs/retired-coordinator-runs'
+import { isOrcaSessionId } from '../../shared/agent-session/identity/orca-session-address'
 import { createChatOrcaSessionIdResolver } from '../runtime/orchestration/addressing/session-lineage/canonical-orca-session-id'
 import { assertForkSwitchFenceable, forkSwitchKeepsClaude } from './fork-fenceable-agents'
 import { assertForkOwner } from './fork-owner-only'
@@ -174,6 +178,20 @@ async function discardContinuation(runtime: OrcaRuntimeService, sessionId: strin
   }
 }
 
+/** The Runs the old chat coordinates go to the new one, so its workers' later reports, asks and
+ *  unread mail reach the chat that goes on (as a closed room member's go to Home Chat). */
+function handOverChatRuns(runtime: OrcaRuntimeService, from: string, to: string): void {
+  try {
+    if (isOrcaSessionId(from) && isOrcaSessionId(to)) {
+      handOverCoordinatorChatRuns(runtime.getOrchestrationDb(), from, to)
+      return
+    }
+  } catch (error) {
+    console.warn('[fork-bots] could not hand a switched chat its Runs; they are retired', error)
+  }
+  retireChatRuns(runtime, from)
+}
+
 /** The owner's switch: the chat continues on `request.agent` in a record that takes its place. */
 export async function continueChatWithModel(
   { runtime, catalog }: Deps,
@@ -186,6 +204,12 @@ export async function continueChatWithModel(
   // The bot's rules, plugin switches and fence ride the new record's launch; a provider that cannot
   // be fenced is refused for a restricted bot before anything changes (plan 5.7, decision 27).
   assertForkSwitchFenceable(store, owner, request.agent)
+  // Its task is bound to this record's process, so a report from the new record would reach no one.
+  if (host.deps.hasOpenDispatch?.(record)) {
+    refuse(
+      'this agent still has a task open, and its report must come from this chat. Let it finish or stop the task first.'
+    )
+  }
   const name = agentSessionRecordShownName(host.deps.store, record)
   const filing = readBotChatProject(catalog, record.sessionId)
   const grant = forkSessionGrantAtLaunch(store, record.sessionId, createChatOrcaSessionIdResolver())
@@ -234,7 +258,8 @@ export async function continueChatWithModel(
     await discardContinuation(runtime, sessionId)
     throw error
   }
-  retireReplacedBotChat(runtime, record.sessionId)
+  handOverChatRuns(runtime, record.sessionId, sessionId)
+  retireChatGrant(record.sessionId)
   await carryQueuedMessages(host, record.sessionId, sessionId)
   return { sessionId, workspaceId: record.location.workspaceId }
 }

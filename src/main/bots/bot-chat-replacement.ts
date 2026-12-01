@@ -20,15 +20,10 @@ export async function closeReplacedBotChat(
 ): Promise<Closed> {
   const closed = await close(sessionId, { runtime })
   if (closed.stopped) {
-    retireReplacedBotChat(runtime, sessionId)
+    retireChatRuns(runtime, sessionId)
+    retireChatGrant(sessionId)
   }
   return closed
-}
-
-/** A stopped Chat whose replacement took over: its Runs stop naming it and it is never the bot again. */
-export function retireReplacedBotChat(runtime: OrcaRuntimeService, sessionId: string): void {
-  retireChatRuns(runtime, sessionId)
-  retireChatGrant(sessionId)
 }
 
 /** `/new` and an agent change alike: nothing reads the replaced Chat's unread mail again. */
