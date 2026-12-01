@@ -6,6 +6,7 @@ import {
 // Older hosts return method_not_found (mobile may see forbidden); clients retain static seeds.
 
 import { defineMethod } from '../../../core'
+import { assertForkReadsChat } from '../../fork-bots-read-access'
 import { withTimeout } from '../../../../../../shared/concurrency/promise-timeout-fallback'
 import { isFloatingWorkspaceSelector } from '../../../../../../shared/workspace/identity/floating-workspace-worktree'
 import { AGENT_MODEL_CATALOG_PICKER_WAIT_MS } from '../../../../../native-chat/agent-model-catalog/agent-model-catalog-listing-waiters'
@@ -36,8 +37,12 @@ export const STRUCTURED_AGENT_SESSION_OPTIONS_READ_METHODS = [
     name: 'agentSession.continuationContext',
     permission: 'workspace',
     params: ContinuationContextParams,
-    handler: async (params, ctx) =>
-      (await requireInstalledStructuredHost(ctx, params.sessionId)).continuationContext(params)
+    handler: async (params, ctx) => {
+      await assertForkReadsChat(ctx, params.sessionId)
+      return (await requireInstalledStructuredHost(ctx, params.sessionId)).continuationContext(
+        params
+      )
+    }
   }),
   defineMethod({
     name: 'agentSession.handoffStatus',

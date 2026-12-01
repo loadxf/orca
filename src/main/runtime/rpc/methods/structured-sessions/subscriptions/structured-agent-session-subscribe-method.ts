@@ -1,4 +1,5 @@
 import { defineStreamingMethod } from '../../../core'
+import { assertForkReadsChat } from '../../fork-bots-read-access'
 import { sendingTextAppends } from '../../../../../../shared/agent-session/view/live-read/agent-session-text-append'
 import { recordMobileViewOpened } from '../../../../../telemetry/mobile-client-telemetry'
 import { clientRequestsCommands } from '../structured-agent-session-policy'
@@ -22,6 +23,7 @@ export const STRUCTURED_AGENT_SESSION_SUBSCRIBE_METHOD = defineStreamingMethod({
   permission: 'workspace',
   params: SubscribeParams,
   handler: async (params, ctx, emitFrame) => {
+    await assertForkReadsChat(ctx, params.sessionId)
     const { capabilities } = params
     const appends =
       capabilities?.textAppend === 1 ? sendingTextAppends(emitFrame, capabilities) : null

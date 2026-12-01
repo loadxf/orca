@@ -133,11 +133,9 @@ export const NATIVE_CHAT_METHODS = [
     name: 'nativeChat.subscribe',
     permission: 'workspace',
     params: NativeChatSession,
-    handler: async (
-      params,
-      { runtime, connectionId, clientKind, pairedDeviceId, signal },
-      emitAny
-    ) => {
+    handler: async (params, context, emitAny) => {
+      assertForkAppRead(context, 'A chat transcript')
+      const { runtime, connectionId, clientKind, pairedDeviceId, signal } = context
       const emit = (frame: NativeChatTranscriptFrame): void => emitAny(frame)
       if (signal?.aborted) {
         return
