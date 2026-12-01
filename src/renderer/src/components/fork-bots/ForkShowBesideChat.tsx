@@ -63,6 +63,7 @@ export function ForkWorkerBesideMenu({
               title: worker.title,
               dispatchId: worker.dispatchId,
               worktreeId: worker.worktreeId,
+              paneKey: worker.paneKey,
               agent: worker.agent,
               openInWorkspace: onOpen
             })
@@ -123,6 +124,7 @@ export function ForkShowBesideChatMenuItem({
             title: worker?.title || worktree.displayName,
             dispatchId: worker?.dispatchId,
             worktreeId: worktree.id,
+            paneKey: worker?.paneKey,
             agent: worker?.agent,
             openInWorkspace
           })

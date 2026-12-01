@@ -1,5 +1,6 @@
 // "Show beside chat" on an agent row under a bot chat (plan 11): finds the agent's own chat and opens
-// the bot chat with it in a side panel. An agent with no chat (a terminal agent) opens as a click does.
+// the bot chat with it in a side panel. An agent with no chat (a terminal agent), or whose chat cannot
+// be told for certain, opens as a click does.
 import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
 import { useAppStore } from '@/store'
@@ -10,12 +11,15 @@ import type { Bot } from '../../../../shared/bot-types'
 import type { BotChatTreeChat } from '../../../../shared/bots/bot-chat-tree'
 import type { OrchestrationPartyLocationResult } from '../../../../shared/orchestration/orchestration-caller-status'
 import type { Tab } from '../../../../shared/workspace-layout/tab-groups/tab-types'
+import { chatPaneKeySessionId } from '../../../../shared/agent-session/view/chat-pane-address'
 import { showBesideChat } from './fork-beside-chat-store'
 
 export type BesideAgentSource = {
   title: string
   dispatchId?: string
   worktreeId?: string
+  /** The row's own pane: a chat's pane key names its chat. */
+  paneKey?: string
   agent?: string
   /** What a click on the row does; offered in the panel and used when there is no chat to show. */
   openInWorkspace: (() => void) | undefined
@@ -36,7 +40,7 @@ function chatTabOf(sessionId: string, worktreeId: string | null): Tab | undefine
   )
 }
 
-/** The agent's chat session: its Dispatch's chat, else the one chat tab of its workspace. */
+/** The agent's chat session: its Dispatch's chat, else the chat its own pane key names. */
 async function locateAgentChat(
   bot: Bot,
   source: BesideAgentSource
@@ -52,16 +56,9 @@ async function locateAgentChat(
       ? { sessionId: location.sessionId, worktreeId: location.worktreeId }
       : null
   }
-  const { worktreeId } = source
-  if (!worktreeId) {
-    return null
-  }
-  const chats = (useAppStore.getState().unifiedTabsByWorktree[worktreeId] ?? []).filter(
-    (tab) => tab.contentType === 'agent-session'
-  )
-  // Several chats in one workspace leave no way to tell which is the agent's.
-  const only = chats.length === 1 ? chats[0] : undefined
-  return only ? { sessionId: only.entityId, worktreeId } : null
+  // Any other chat in its workspace may be someone else's, so only the row's own pane counts.
+  const sessionId = source.paneKey ? chatPaneKeySessionId(source.paneKey) : null
+  return sessionId ? { sessionId, worktreeId: source.worktreeId ?? null } : null
 }
 
 /** `openChat`: the chat row's own open, which brings the bot chat's tab to the front. */
