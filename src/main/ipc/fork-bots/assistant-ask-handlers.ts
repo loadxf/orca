@@ -16,6 +16,7 @@ import { readAssistantLimits, writeAssistantLimits } from '../../fork-assistant/
 import { reviewNow } from '../../fork-assistant/assistant-review'
 import { readRoutines, writeRoutines } from '../../fork-assistant/assistant-routines'
 import { followUpsOn, setFollowUps } from '../../fork-assistant/assistant-follow-ups'
+import { learnThis } from '../../fork-assistant/assistant-learn-this'
 import {
   readToolFreeAgent,
   writeToolFreeAgent
@@ -118,6 +119,15 @@ export function registerAssistantAskHandlers(
       return { ok: true }
     }
   )
+  ipc.handle('forkBots:learnThis', async (event: IpcMainInvokeEvent): Promise<Answer> => {
+    if (!fromMainFrame(event) || !runtime) {
+      return { ok: false, message: 'Use this in the Orca window.' }
+    }
+    return learnThis(runtime).then(
+      () => ({ ok: true as const }),
+      (error: unknown) => ({ ok: false as const, message: String(error) })
+    )
+  })
   ipc.handle('forkBots:declineAsk', (event: IpcMainInvokeEvent, args: unknown): Answer => {
     const id = askId(args)
     if (!fromMainFrame(event) || !id) {

@@ -230,6 +230,10 @@
         "title": "Routines",
         "note": "Orca reads your calendar and mail for these and the assistant writes them with no tools.",
         "followUps": "Follow-ups, weekdays at 10: it has tools and nudges bots"
+      },
+      "learn": {
+        "note": "Make what you just did together a skill of its own.",
+        "button": "Learn this"
       }
     }
   }

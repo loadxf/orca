@@ -45,6 +45,8 @@ export type ForkBotsApi = {
   readRoutines: () => Promise<Record<string, { on: boolean; hour?: number }>>
   /** Plan 7.3: the follow-up routine, a schedule with tools. */
   followUpsOn: () => Promise<boolean>
+  /** Plan 9.1: ask the assistant to make what was just done a skill. */
+  learnThis: () => Promise<AssistantAskAnswer>
   setFollowUps: (on: boolean) => Promise<AssistantAskAnswer>
   writeRoutines: (
     value: Record<string, { on: boolean; hour?: number }>
