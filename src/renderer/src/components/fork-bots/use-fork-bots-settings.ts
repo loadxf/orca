@@ -26,7 +26,7 @@ function subscribe(listener: () => void): () => void {
   listeners.add(listener)
   if (!started) {
     started = true
-    window.api.forkBots?.onChanged(() => void refresh())
+    window.api?.forkBots?.onChanged(() => void refresh())
     void refresh()
   }
   return () => listeners.delete(listener)
