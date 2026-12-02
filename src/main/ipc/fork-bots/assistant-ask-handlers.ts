@@ -12,6 +12,7 @@ import { notifyForkBotsChanged } from '../../fork-bots/fork-bots-changed'
 import { ownerCall, runApprovedAsk } from '../../fork-assistant/assistant-ask-run'
 import { readActivity, undoActivity } from '../../fork-assistant/assistant-activity'
 import { readAlwaysAllow, writeAlwaysAllow } from '../../fork-assistant/assistant-always-allow'
+import { readAssistantLimits, writeAssistantLimits } from '../../fork-assistant/assistant-limits'
 import {
   readToolFreeAgent,
   writeToolFreeAgent
@@ -76,6 +77,16 @@ export function registerAssistantAskHandlers(
       return { ok: false, message: 'Change this in the Orca window.' }
     }
     writeToolFreeAgent(agent)
+    return { ok: true }
+  })
+  ipc.handle('forkBots:readLimits', (event: IpcMainInvokeEvent) =>
+    fromMainFrame(event) ? readAssistantLimits() : null
+  )
+  ipc.handle('forkBots:writeLimits', (event: IpcMainInvokeEvent, value: unknown): Answer => {
+    if (!fromMainFrame(event)) {
+      return { ok: false, message: 'Change this in the Orca window.' }
+    }
+    writeAssistantLimits(value)
     return { ok: true }
   })
   ipc.handle('forkBots:declineAsk', (event: IpcMainInvokeEvent, args: unknown): Answer => {

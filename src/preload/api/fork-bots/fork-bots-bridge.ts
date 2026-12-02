@@ -16,6 +16,8 @@ export const forkBotsApi = {
   checkProvider: () => ipcRenderer.invoke('forkBots:checkProvider'),
   readToolFreeAgent: () => ipcRenderer.invoke('forkBots:readToolFreeAgent'),
   writeToolFreeAgent: (agent) => ipcRenderer.invoke('forkBots:writeToolFreeAgent', agent),
+  readLimits: () => ipcRenderer.invoke('forkBots:readLimits'),
+  writeLimits: (limits) => ipcRenderer.invoke('forkBots:writeLimits', limits),
   onChanged: (callback) => {
     const listener = (): void => callback()
     ipcRenderer.on('forkBots:changed', listener)

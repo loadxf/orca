@@ -50,6 +50,16 @@ export type ProviderCheck = {
   lines: { name: string; ok: boolean; detail: string }[]
 }
 
+/** Plan 7.4: quiet hours, the level of unprompted messages, and daily caps. */
+export type AssistantLimits = {
+  level: 'off' | 'suggestions' | 'messages'
+  quietFrom: number
+  quietUntil: number
+  messagesPerDay: number
+  routineRunsPerDay: number
+  reviewRunsPerDay: number
+}
+
 /** An answer to an ask from the window: whether Orca took it, and why not. */
 export type AssistantAskAnswer = { ok: true } | { ok: false; message: string }
 

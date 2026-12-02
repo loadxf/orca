@@ -204,6 +204,18 @@
         "none": "Not checked yet. Check runs two short chats on its provider.",
         "toolFree": "Its chats with no tools run on",
         "ownAgent": "Its own agent"
+      },
+      "limits": {
+        "quietFrom": "Quiet from (hour, 0–23)",
+        "quietUntil": "Quiet until (hour, 0–23)",
+        "messages": "Messages to you a day",
+        "routines": "Routine runs a day",
+        "reviews": "Review runs a day",
+        "title": "Quiet hours and limits",
+        "level": "Unasked, it may",
+        "levelMessages": "Message you",
+        "levelSuggestions": "Only suggest, no banners",
+        "levelOff": "Stay quiet"
       }
     }
   }

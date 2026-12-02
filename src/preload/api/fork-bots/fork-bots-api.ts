@@ -8,6 +8,7 @@ import type {
   AssistantActivity,
   AssistantAsk,
   AssistantAskAnswer,
+  AssistantLimits,
   ProviderCheck
 } from '../../../shared/fork-assistant/assistant-asks'
 
@@ -35,4 +36,7 @@ export type ForkBotsApi = {
   /** Plan 4.3: the agent its tool-free parts run on; null is its own agent. */
   readToolFreeAgent: () => Promise<string | null>
   writeToolFreeAgent: (agent: string | null) => Promise<AssistantAskAnswer>
+  /** Plan 7.4: quiet hours, message level and daily caps. */
+  readLimits: () => Promise<AssistantLimits | null>
+  writeLimits: (limits: AssistantLimits) => Promise<AssistantAskAnswer>
 }

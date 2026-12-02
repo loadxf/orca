@@ -25,6 +25,8 @@ import type { AgentJournalAutomationRunNotStartedItem } from '../../shared/agent
 import { BotSessionRefusedError } from '../bots/bot-session-refused-error'
 import { AutomationLaunchWithdrawnError } from './launch/automation-launch-gate'
 import { runsAsOutsideChat } from '../fork-assistant/assistant-event-owner'
+import { assertAssistantRoutineRun } from '../fork-assistant/assistant-limits'
+import { assistantBotId } from '../fork-assistant/assistant-mark'
 
 /** Where a bot run's prompt goes; each resolves to the structured session and message that took it. */
 export type BotAutomationSessions = {
@@ -160,6 +162,7 @@ export function createBotAutomationDispatcher(
   threads?: BotRunThreads
 ): AutomationBotLauncher {
   return async ({ automation, run, target, gate }) => {
+    assertAssistantRoutineRun(target.bot.id, assistantBotId()) // Fork (plan 7.4): daily cap.
     const turns = await results.watch()
     const asker = run.event ? automationEventAsker(run.event, target.bot.members) : null
     const text =

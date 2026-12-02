@@ -7,6 +7,7 @@ import { runtimeBotOwnerNotice } from '../bots/bot-could-not-finish'
 import { notifyForkBotsChanged } from '../fork-bots/fork-bots-changed'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import type { AskAnnouncer } from './assistant-ask-hold'
+import { takeMessage } from './assistant-limits'
 
 export function noteAskInChat(ask: AssistantAsk, text: string): void {
   writeInChat(ask.chatSessionId ?? undefined, { kind: 'status', text }, 'assistant-ask')
@@ -15,6 +16,11 @@ export function noteAskInChat(ask: AssistantAsk, text: string): void {
 export function runtimeAskAnnouncer(runtime: OrcaRuntimeService): AskAnnouncer {
   return (ask) => {
     noteAskInChat(ask, `Waiting for your OK (${ask.id}): ${ask.summary}`)
+    // Quiet hours and the daily cap hold the banner and push back; the ask still waits in the list.
+    if (!takeMessage()) {
+      notifyForkBotsChanged()
+      return
+    }
     runtimeBotOwnerNotice(runtime).notify({
       id: `assistant-ask:${ask.id}`,
       title: 'The assistant asks first',
