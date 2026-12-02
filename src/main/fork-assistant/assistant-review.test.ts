@@ -52,3 +52,20 @@ describe('the review’s first stage', () => {
     )
   })
 })
+
+describe('findings per bot (A44)', () => {
+  it('go to that bot’s file; a closed bot’s run writes only about it, apart from the others', async () => {
+    const home = await mkdtemp(join(tmpdir(), 'review-'))
+    const draft = readReviewDraft(
+      'BEGIN BOT Builder\nWorks well with short tasks.\nEND BOT\nBEGIN BOT Secret\nForgets deadlines.\nEND BOT'
+    )!
+    await applyReviewDraft(home, run('bots'), draft)
+    expect(await read(join(home, 'memory', 'bots', 'builder.md'))).toContain('short tasks')
+    const closed = { ...run('closed'), key: 'closed:s', closedBotName: 'Secret' }
+    await applyReviewDraft(home, closed, draft)
+    expect(await read(join(home, 'memory', 'bots', 'closed', 'secret.md'))).toContain(
+      'Forgets deadlines'
+    )
+    expect(await read(join(home, 'memory', 'bots', 'closed', 'builder.md'))).toBe('')
+  })
+})

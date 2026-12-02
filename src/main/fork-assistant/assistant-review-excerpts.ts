@@ -18,6 +18,8 @@ export type ReviewRun = {
   ownerWords: string[]
   /** How far each chat was read. */
   until: Record<string, number>
+  /** For a closed bot's run: that bot's name, the only bot it may write about. */
+  closedBotName?: string
 }
 
 export const EXCERPT_LIMITS = { lineChars: 300, chatLines: 40, runLines: 300 } as const
@@ -98,7 +100,14 @@ export function reviewRuns(chats: readonly ChatForReview[]): ReviewRun[] {
   for (const chat of chats) {
     for (const { sort, line, owner } of excerptChat(chat)) {
       const key = sort === 'closed' ? `closed:${chat.botId}` : sort
-      const run = runs.get(key) ?? { key, sort, lines: [], ownerWords: [], until: {} }
+      const run = runs.get(key) ?? {
+        key,
+        sort,
+        lines: [],
+        ownerWords: [],
+        until: {},
+        ...(sort === 'closed' ? { closedBotName: chat.botName } : {})
+      }
       if (run.lines.length < EXCERPT_LIMITS.runLines) {
         run.lines.push(line)
         if (owner) {

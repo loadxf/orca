@@ -122,6 +122,48 @@ async function appendLines(path: string, lines: readonly string[], why: string):
   recordActivity({ line: why, undo: { path, previous } })
 }
 
+/** A bot's findings file keeps this many lines, newest last. */
+export const FINDINGS_KEPT = 200
+
+const slug = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '') || 'bot'
+
+/** Plan 3.3 and 9.2 (A44): what works and what doesn't, per bot, in memory/bots/<bot>.md. A closed
+ *  bot's run writes only about that bot, in memory/bots/closed/, never beside the others. */
+async function writeFindings(
+  home: string,
+  run: ReviewRun,
+  findings: ReviewDraft['findings'],
+  day: string
+): Promise<number> {
+  const closedBot = run.sort === 'closed' ? run.closedBotName : undefined
+  let written = 0
+  for (const finding of findings) {
+    if (run.sort === 'closed' && finding.bot.toLowerCase() !== closedBot?.toLowerCase()) {
+      continue
+    }
+    const folder =
+      run.sort === 'closed' ? join(home, 'memory', 'bots', 'closed') : join(home, 'memory', 'bots')
+    const path = join(folder, `${slug(finding.bot)}.md`)
+    const previous = await readFile(path, 'utf8').catch(() => null)
+    const lines = [
+      ...(previous ?? '').split('\n').filter(Boolean),
+      `- ${day} (${run.sort}): ${finding.text.replace(/\s+/g, ' ')}`
+    ].slice(-FINDINGS_KEPT)
+    await mkdir(folder, { recursive: true })
+    await writeFile(path, `${lines.join('\n')}\n`, 'utf8')
+    recordActivity({
+      line: `The review noted about ${finding.bot}: ${finding.text.slice(0, 120)}`,
+      undo: { path, previous }
+    })
+    written += 1
+  }
+  return written
+}
+
 /** Writes what this run's sort allows; the line for the activity list. */
 export async function applyReviewDraft(
   home: string,
@@ -163,7 +205,8 @@ export async function applyReviewDraft(
       undo: { path, previous }
     })
   }
-  return `Review (${run.key}): ${memory.length} memory, ${user.length} profile, ${notes.length} notes, ${draft.findings.length} findings, ${draft.changes.length} change(s) proposed`
+  const findings = await writeFindings(home, run, draft.findings, day)
+  return `Review (${run.key}): ${memory.length} memory, ${user.length} profile, ${notes.length} notes, ${findings} findings, ${draft.changes.length} change(s) proposed`
 }
 
 /** One run with no tools, on the tool-free agent if one is chosen; its reply, or null. */
