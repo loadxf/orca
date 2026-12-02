@@ -5,9 +5,9 @@
 // can't be listed ahead, so the rule, not a list of names, is what is classified.
 import type { ServerResponse } from 'node:http'
 import { askFingerprint, queueAsk } from './assistant-ask-store'
-import { heldMessage, holdsForOwner } from './assistant-ask-hold'
+import { heldMessage } from './assistant-ask-hold'
 import { assistantBotId } from './assistant-mark'
-import type { AskAnnouncer } from './assistant-ask-hold'
+import type { AskAnnouncer, AskFirstRule } from './assistant-ask-hold'
 import { notifyForkBotsChanged } from '../fork-bots/fork-bots-changed'
 
 const ASK_FIRST_VERBS = new Set([
@@ -86,21 +86,23 @@ const askParams = (server: string, call: ToolCall) => ({
   arguments: call.arguments
 })
 
-holdsForOwner(RELAY_TOOL_CALL, {
-  summary: (params) =>
-    toolSummary(
-      String(field(params, 'tool')),
-      String(field(params, 'server')),
-      field(params, 'arguments')
-    ),
-  run: async (ask) => {
-    passes.add(askFingerprint(RELAY_TOOL_CALL, ask.params))
-    return {
-      ok: true,
-      line: `Your owner approved ${ask.id}: ${ask.summary}. Make that exact tool call again now; Orca lets it through once.`
+export const TOOL_ASK_RULES: Readonly<Record<string, AskFirstRule>> = {
+  [RELAY_TOOL_CALL]: {
+    summary: (params) =>
+      toolSummary(
+        String(field(params, 'tool')),
+        String(field(params, 'server')),
+        field(params, 'arguments')
+      ),
+    run: async (ask) => {
+      passes.add(askFingerprint(RELAY_TOOL_CALL, ask.params))
+      return {
+        ok: true,
+        line: `Your owner approved ${ask.id}: ${ask.summary}. Make that exact tool call again now; Orca lets it through once.`
+      }
     }
   }
-})
+}
 
 /**
  * Answers a held tool call of the assistant's with a tool result saying it is queued; false lets the

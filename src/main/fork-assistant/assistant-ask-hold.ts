@@ -7,14 +7,22 @@ import type { RpcContext } from '../runtime/rpc/core'
 import { ASK_FIRST_COMMANDS } from './ask-first-commands'
 import { assistantBotId } from './assistant-mark'
 import { queueAsk, type QueuedAsk } from './assistant-ask-store'
+import { GOOGLE_ASK_RULES } from './assistant-ask-google'
+import { TOOL_ASK_RULES } from './assistant-tool-hold'
+
+/** What a rule may read about the call: who made it, on which host. */
+export type HoldContext = Pick<RpcContext, 'caller'> &
+  Partial<Pick<RpcContext, 'runtime' | 'pairedDeviceId'>>
 
 /** How one ask-first command is held: what the owner reads, when it counts, and what to snapshot. */
 export type AskFirstRule = {
-  summary: (params: unknown) => string
+  summary: (params: unknown, snapshot: unknown) => string
   /** Only some calls of the command ask (plan 5.1's "when"); absent: every call. */
-  applies?: (params: unknown, assistant: string) => boolean
+  applies?: (params: unknown, context: HoldContext) => boolean | Promise<boolean>
+  /** The params to store, completed while the caller is known (the account it acts as). */
+  prepare?: (params: unknown, context: HoldContext) => Promise<unknown>
   /** The target's state now, rechecked when the owner approves. */
-  snapshot?: (params: unknown) => Promise<unknown>
+  snapshot?: (params: unknown, context: HoldContext) => Promise<unknown>
   /** At approval: why the target no longer matches its snapshot ("the draft changed."), or null. */
   recheck?: (ask: AssistantAsk) => Promise<string | null>
   /** Carries out an approved ask itself, instead of running the stored command as the owner. */
@@ -28,8 +36,9 @@ export function holdsForOwner(method: string, rule: AskFirstRule): void {
   RULES.set(method, rule)
 }
 
+/** Read at call time: the kind tables import modules that load the dispatcher, which loads this. */
 export function askFirstRule(method: string): AskFirstRule | undefined {
-  return RULES.get(method)
+  return RULES.get(method) ?? GOOGLE_ASK_RULES[method] ?? TOOL_ASK_RULES[method]
 }
 
 // The caller's identity goes with the call, not into what is stored and later run as the owner.
@@ -57,12 +66,12 @@ export type AskAnnouncer = (ask: AssistantAsk) => void
 /** Holds the call when the assistant made it and its command asks first; null lets it run. */
 export async function holdForOwner(
   request: { method: string; params?: unknown },
-  context: Pick<RpcContext, 'caller'>,
+  context: HoldContext,
   announce: AskAnnouncer,
   assistant: string | null = assistantBotId(),
   queue: typeof queueAsk = queueAsk
 ): Promise<HeldForOwner | null> {
-  const rule = RULES.get(request.method)
+  const rule = askFirstRule(request.method)
   if (!assistant || !rule) {
     return null
   }
@@ -70,15 +79,16 @@ export async function holdForOwner(
   if (caller.kind !== 'bot' || caller.botId !== assistant) {
     return null
   }
-  if (rule.applies && !rule.applies(request.params, assistant)) {
+  if (rule.applies && !(await rule.applies(request.params, context))) {
     return null
   }
-  const snapshot = await rule.snapshot?.(request.params)
+  const params = (await rule.prepare?.(request.params, context)) ?? request.params
+  const snapshot = await rule.snapshot?.(params, context)
   const queued = queue({
     method: request.method,
     kind: ASK_FIRST_COMMANDS[request.method]?.kind ?? 'ask',
-    summary: rule.summary(request.params),
-    params: storedParams(request.params),
+    summary: rule.summary(params, snapshot),
+    params: storedParams(params),
     chatSessionId: caller.sessionId ?? null,
     ...(snapshot === undefined ? {} : { snapshot })
   })
