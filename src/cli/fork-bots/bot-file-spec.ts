@@ -43,3 +43,14 @@ export const FORK_BOT_COMMAND_SPECS: CommandSpec[] = [
     ]
   }
 ]
+
+/** Fork project commands, listed with Orca's own `orca project` commands. */
+export const FORK_PROJECT_COMMAND_SPECS: CommandSpec[] = [
+  {
+    path: ['project', 'bots'],
+    summary: 'Show each project’s bots, leader and instructions',
+    usage: 'orca project bots [--project <name or id>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'project'],
+    notes: ['Only your owner changes these, in the Orca window.']
+  }
+]
