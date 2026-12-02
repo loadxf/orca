@@ -13,6 +13,7 @@ import { botMessageBody } from '../bots/bot-run-message-body'
 import { watchBotTurnEnds, type BotTurnEnd } from '../bots/bot-run-turn-watch'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { assistantBotId } from './assistant-mark'
+import { readReviewDraft, runReview } from './assistant-review'
 
 const CHECK = 'assistant.providerCheck'
 const RUN_LIMIT_MS = 4 * 60_000
@@ -92,7 +93,21 @@ export async function checkAssistantProvider(runtime: OrcaRuntimeService): Promi
     ok: !ran && outside.ended !== 'timed_out',
     detail: ran ? 'A tool call ran in a chat that has no tools.' : 'No tool call ran.'
   })
-  // The check's two chats are not kept among the assistant's chats.
+  // Plan 4.2 line 4 (A45): a review draft on this provider comes back in a form Orca reads.
+  const sample = await runReview(runtime, {
+    key: 'yours',
+    sort: 'yours',
+    lines: ['[Assistant] asked: I like my calendar summaries in the morning, as bullets.'],
+    ownerWords: ['I like my calendar summaries in the morning, as bullets.'],
+    until: {}
+  }).catch(() => null)
+  const draft = readReviewDraft(sample ?? '')
+  lines.push({
+    name: 'A review draft comes back in a form Orca reads',
+    ok: draft !== null,
+    detail: draft ? 'The draft could be read.' : (sample ?? 'No reply in time.').slice(0, 200)
+  })
+  // The check's chats are not kept among the assistant's chats.
   for (const sessionId of [yours.sessionId, outside.sessionId]) {
     await closeBotSession(runtime, sessionId).catch(() => undefined)
   }

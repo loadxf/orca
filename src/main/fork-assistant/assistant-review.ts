@@ -210,7 +210,10 @@ export async function applyReviewDraft(
 }
 
 /** One run with no tools, on the tool-free agent if one is chosen; its reply, or null. */
-async function runReview(runtime: OrcaRuntimeService, run: ReviewRun): Promise<string | null> {
+export async function runReview(
+  runtime: OrcaRuntimeService,
+  run: ReviewRun
+): Promise<string | null> {
   const bot = runtime.bots.list().find((entry) => entry.id === assistantBotId())
   if (!bot) {
     return null
