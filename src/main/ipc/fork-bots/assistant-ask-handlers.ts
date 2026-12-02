@@ -1,0 +1,37 @@
+// Plan 5.2 (A19): the window reads the assistant's asks and answers them. Only the window's main
+// frame may, so script in the page (an add-on) can neither read nor answer them.
+import type { IpcMainInvokeEvent } from 'electron'
+import type { AssistantAsk } from '../../../shared/fork-assistant/assistant-asks'
+import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import { claimAsk, waitingAsks } from '../../fork-assistant/assistant-ask-store'
+import { noteAskInChat } from '../../fork-assistant/assistant-ask-announce'
+import { notifyForkBotsChanged } from '../../fork-bots/fork-bots-changed'
+
+type Answer = { ok: true } | { ok: false; message: string }
+
+const fromMainFrame = (event: IpcMainInvokeEvent) => event.senderFrame === event.sender.mainFrame
+
+function askId(args: unknown): string | null {
+  return typeof args === 'object' && args !== null && 'id' in args && typeof args.id === 'string'
+    ? args.id
+    : null
+}
+
+export function registerAssistantAskHandlers(ipc: IpcHandleRegistrar): void {
+  ipc.handle('forkBots:listAsks', (event: IpcMainInvokeEvent): AssistantAsk[] =>
+    fromMainFrame(event) ? waitingAsks() : []
+  )
+  ipc.handle('forkBots:declineAsk', (event: IpcMainInvokeEvent, args: unknown): Answer => {
+    const id = askId(args)
+    if (!fromMainFrame(event) || !id) {
+      return { ok: false, message: 'Answer asks in the Orca window.' }
+    }
+    const ask = claimAsk(id, 'decline')
+    if (!ask) {
+      return { ok: false, message: 'That ask was already answered or has expired.' }
+    }
+    noteAskInChat(ask, `Your owner declined ${ask.id}: ${ask.summary}. It was not done.`)
+    notifyForkBotsChanged()
+    return { ok: true }
+  })
+}

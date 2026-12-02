@@ -1,0 +1,69 @@
+// Plan 13: an ask-first command called by the assistant does nothing and creates an ask; the same
+// ask twice is one; an answer is taken once.
+import { describe, expect, it } from 'vitest'
+import { ForkStore } from '../fork-store/fork-store'
+import { setForkCaller, type ForkCaller } from '../fork-bots/fork-caller'
+import {
+  DESKTOP_RPC_CALLER,
+  LOCAL_CLI_RPC_CALLER
+} from '../runtime/rpc/callers/rpc-caller-identity'
+import type { AssistantAsk } from '../../shared/fork-assistant/assistant-asks'
+import { holdForOwner, holdsForOwner } from './assistant-ask-hold'
+import { claimAsk, queueAsk, waitingAsks } from './assistant-ask-store'
+
+holdsForOwner('test.send', { summary: () => 'Send a test' })
+
+function context(caller: ForkCaller | 'window') {
+  const value = { caller: caller === 'window' ? DESKTOP_RPC_CALLER : LOCAL_CLI_RPC_CALLER }
+  if (caller !== 'window') {
+    setForkCaller(value, caller)
+  }
+  return value
+}
+
+const assistant: ForkCaller = { kind: 'bot', botId: 'assistant', sessionId: 'chat', agent: false }
+const other: ForkCaller = { kind: 'bot', botId: 'builder', sessionId: 'b', agent: false }
+
+async function call(store: ForkStore, who: ForkCaller | 'window', method = 'test.send') {
+  const announced: AssistantAsk[] = []
+  const held = await holdForOwner(
+    { method, params: { to: 'dana', botToken: 'secret' } },
+    context(who),
+    (ask) => announced.push(ask),
+    'assistant',
+    (input) => queueAsk(input, store)
+  )
+  return { held, announced }
+}
+
+describe('asking first', () => {
+  it('holds the assistant’s call, stores a copy without its token, and says so once', async () => {
+    const store = ForkStore.inMemory()
+    const first = await call(store, assistant)
+    expect(first.held?.heldForOwner.message).toContain('queued it as')
+    expect(first.announced).toHaveLength(1)
+    const [ask] = waitingAsks(store)
+    expect(ask?.params).toEqual({ to: 'dana' })
+    const again = await call(store, assistant)
+    expect(again.held?.heldForOwner.askId).toBe(ask?.id)
+    expect(again.announced).toHaveLength(0)
+  })
+
+  it('lets the owner, other bots and commands not switched on run as before', async () => {
+    const store = ForkStore.inMemory()
+    expect((await call(store, 'window')).held).toBeNull()
+    expect((await call(store, other)).held).toBeNull()
+    expect((await call(store, assistant, 'test.read')).held).toBeNull()
+    expect(waitingAsks(store)).toEqual([])
+  })
+
+  it('takes an answer once, and remembers a decline for a day', async () => {
+    const store = ForkStore.inMemory()
+    const { held } = await call(store, assistant)
+    const id = held!.heldForOwner.askId
+    expect(claimAsk(id, 'decline', store)?.status).toBe('declined')
+    expect(claimAsk(id, 'approve', store)).toBeNull()
+    const after = await call(store, assistant)
+    expect(after.held?.heldForOwner.message).toContain('declined')
+  })
+})

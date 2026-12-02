@@ -35,6 +35,7 @@ import {
 } from '../../../../shared/bots/bot-item-groups'
 import { BotItemsFilterButton, BotItemsFilterChips } from './items/BotItemsFilter'
 import { BotItemsSection } from './items/BotItemsSection'
+import { AssistantAsksSection } from '../fork-assistant/AssistantAsksSection'
 import { BotItemsReadFailed } from './items/BotItemsReadFailed'
 import { BotItemPane } from './items/BotItemPane'
 import { hasPendingBotItemOpenRequest, useBotItemOpenRequest } from './items/bot-item-open'
@@ -225,6 +226,7 @@ function BotActivityTab({ bot }: { bot: Bot }): React.JSX.Element {
       <fieldset disabled={offline} className={`contents ${BOT_PANEL_STICKY_HEADER_CLEARANCE}`}>
         {read ? <BotItemsFilterChips filter={filter} onFilter={setFilter} /> : null}
         {read && items.refreshFailed ? <BotItemsReadFailed stale onRetry={items.retry} /> : null}
+        <AssistantAsksSection botId={bot.id} />
         {/* Asks lead Needs you in every item-read state: loading, failed or empty. */}
         <BotItemsSection
           bot={bot}
