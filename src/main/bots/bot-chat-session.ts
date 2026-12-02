@@ -24,7 +24,7 @@ import {
 import { mintAgentSessionOperationId } from '../runtime/orchestration/mailbox/structured-pointer/structured-pointer-operation-id'
 import { createStructuredAgentSessionForWorktree } from '../runtime/rpc/methods/structured-sessions/creation/structured-agent-session-create'
 import { recordBotChatGrant } from '../fork-bots/fork-session-grants'
-import { recordAssistantChatKind } from '../fork-assistant/assistant-chat-kind'
+import { onToolFreeAgent, recordAssistantChatKind } from '../fork-assistant/assistant-chat-kind'
 import { createBackgroundStructuredAgentSession } from '../runtime/rpc/methods/structured-agent-session-create-background'
 import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
 import {
@@ -257,7 +257,7 @@ export function botChatSessions(deps: BotChatDependencies) {
  *  tab; it waits in the bot's Activity. */
 export async function startBotSession(
   runtime: OrcaRuntimeService,
-  bot: Bot,
+  asked: Bot,
   input: {
     sessionId?: string
     message?: { text: string; clientMessageId: string; run?: BotRunFields }
@@ -270,6 +270,7 @@ export async function startBotSession(
     yours?: true
   } & Pick<StructuredAgentSessionCreateOptions, 'beforeFirstMessage' | 'beforeDelivery'> = {}
 ): Promise<string> {
+  const bot = onToolFreeAgent(asked, input.yours) // Fork (plan 4.3): an outside chat's own agent.
   const sessionId = input.sessionId ?? randomUUID()
   // Fork: this chat is the bot's, so it carries the bot's caller token.
   recordBotChatGrant(sessionId, bot.id)

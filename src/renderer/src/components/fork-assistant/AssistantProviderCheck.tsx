@@ -2,7 +2,48 @@
 import { useEffect, useState } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
 import { Button } from '@/components/ui/button'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '@/components/ui/select'
 import type { ProviderCheck } from '../../../../shared/fork-assistant/assistant-asks'
+import { BOT_AGENTS } from '../../../../shared/bots/bot-record-schemas'
+
+const OWN = 'own'
+
+/** Plan 4.3 (A35): the agent its parts with no tools run on, for a provider that runs a tool without asking. */
+function ToolFreeAgent(): React.JSX.Element {
+  const t = useTranslate()
+  const [agent, setAgent] = useState<string>(OWN)
+  useEffect(() => {
+    void window.api.forkBots?.readToolFreeAgent().then((value) => setAgent(value ?? OWN))
+  }, [])
+  const choose = (value: string): void => {
+    setAgent(value)
+    void window.api.forkBots?.writeToolFreeAgent(value === OWN ? null : value)
+  }
+  return (
+    <div className="flex items-center justify-between gap-2 text-xs">
+      <span>{t('fork.assistant.check.toolFree', 'Its chats with no tools run on')}</span>
+      <Select value={agent} onValueChange={choose}>
+        <SelectTrigger className="w-40">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent position="popper">
+          <SelectItem value={OWN}>{t('fork.assistant.check.ownAgent', 'Its own agent')}</SelectItem>
+          {BOT_AGENTS.map((name) => (
+            <SelectItem key={name} value={name}>
+              {name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  )
+}
 
 export function AssistantProviderCheck(): React.JSX.Element {
   const t = useTranslate()
@@ -30,6 +71,7 @@ export function AssistantProviderCheck(): React.JSX.Element {
             : t('fork.assistant.check.run', 'Check')}
         </Button>
       </div>
+      <ToolFreeAgent />
       {check ? (
         <ul className="flex flex-col gap-1 text-xs">
           {check.lines.map((line) => (

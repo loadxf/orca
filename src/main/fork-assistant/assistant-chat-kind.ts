@@ -8,6 +8,9 @@ import { assistantBotId, isAssistantBot } from './assistant-mark'
 import { forkCallerOf } from '../fork-bots/fork-caller'
 import { isOwnerRpcCaller } from '../fork-pairing/owner-caller'
 import type { RpcContext } from '../runtime/rpc/core'
+import type { Bot } from '../../shared/bot-types'
+import { botOnAgent } from '../bots/bot-chat-agent'
+import { readToolFreeAgent } from './assistant-tool-free-agent'
 
 export type AssistantChatKind = 'yours' | 'outside'
 
@@ -101,4 +104,13 @@ export function outsideChatCandidates(
       ? Object.getOwnPropertyDescriptor(params, 'callerSessionId')?.value
       : undefined
   ]
+}
+
+/** Plan 4.3 (A35): the bot a new chat starts as. An outside chat of the assistant runs on the agent
+ *  its owner chose for its tool-free parts, when one is chosen. */
+export function onToolFreeAgent(bot: Bot, yours: boolean | undefined): Bot {
+  if (yours || bot.id !== assistantBotId()) {
+    return bot
+  }
+  return botOnAgent(bot, readToolFreeAgent() ?? undefined)
 }

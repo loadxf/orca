@@ -14,6 +14,8 @@ export const forkBotsApi = {
   writeAlwaysAllow: (settings) => ipcRenderer.invoke('forkBots:writeAlwaysAllow', settings),
   lastProviderCheck: () => ipcRenderer.invoke('forkBots:lastProviderCheck'),
   checkProvider: () => ipcRenderer.invoke('forkBots:checkProvider'),
+  readToolFreeAgent: () => ipcRenderer.invoke('forkBots:readToolFreeAgent'),
+  writeToolFreeAgent: (agent) => ipcRenderer.invoke('forkBots:writeToolFreeAgent', agent),
   onChanged: (callback) => {
     const listener = (): void => callback()
     ipcRenderer.on('forkBots:changed', listener)

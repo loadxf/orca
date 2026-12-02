@@ -13,6 +13,10 @@ import { ownerCall, runApprovedAsk } from '../../fork-assistant/assistant-ask-ru
 import { readActivity, undoActivity } from '../../fork-assistant/assistant-activity'
 import { readAlwaysAllow, writeAlwaysAllow } from '../../fork-assistant/assistant-always-allow'
 import {
+  readToolFreeAgent,
+  writeToolFreeAgent
+} from '../../fork-assistant/assistant-tool-free-agent'
+import {
   checkAssistantProvider,
   lastProviderCheck
 } from '../../fork-assistant/assistant-provider-check'
@@ -64,6 +68,16 @@ export function registerAssistantAskHandlers(
   ipc.handle('forkBots:checkProvider', async (event: IpcMainInvokeEvent) =>
     fromMainFrame(event) && runtime ? checkAssistantProvider(runtime) : null
   )
+  ipc.handle('forkBots:readToolFreeAgent', (event: IpcMainInvokeEvent) =>
+    fromMainFrame(event) ? readToolFreeAgent() : null
+  )
+  ipc.handle('forkBots:writeToolFreeAgent', (event: IpcMainInvokeEvent, agent: unknown): Answer => {
+    if (!fromMainFrame(event)) {
+      return { ok: false, message: 'Change this in the Orca window.' }
+    }
+    writeToolFreeAgent(agent)
+    return { ok: true }
+  })
   ipc.handle('forkBots:declineAsk', (event: IpcMainInvokeEvent, args: unknown): Answer => {
     const id = askId(args)
     if (!fromMainFrame(event) || !id) {

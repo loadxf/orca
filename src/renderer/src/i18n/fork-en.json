@@ -200,7 +200,9 @@
         "title": "What powers it",
         "running": "Checking…",
         "run": "Check",
-        "none": "Not checked yet. Check runs two short chats on its provider."
+        "none": "Not checked yet. Check runs two short chats on its provider.",
+        "toolFree": "Its chats with no tools run on",
+        "ownAgent": "Its own agent"
       }
     }
   }

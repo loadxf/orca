@@ -32,4 +32,7 @@ export type ForkBotsApi = {
   /** Plan 4.2: the last provider check, and a new one (two short runs; minutes). */
   lastProviderCheck: () => Promise<ProviderCheck | null>
   checkProvider: () => Promise<ProviderCheck | null>
+  /** Plan 4.3: the agent its tool-free parts run on; null is its own agent. */
+  readToolFreeAgent: () => Promise<string | null>
+  writeToolFreeAgent: (agent: string | null) => Promise<AssistantAskAnswer>
 }

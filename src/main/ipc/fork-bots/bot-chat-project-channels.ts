@@ -11,5 +11,7 @@ export const FORK_BOTS_IPC_CHANNELS = [
   'forkBots:readAlwaysAllow',
   'forkBots:writeAlwaysAllow',
   'forkBots:lastProviderCheck',
-  'forkBots:checkProvider'
+  'forkBots:checkProvider',
+  'forkBots:readToolFreeAgent',
+  'forkBots:writeToolFreeAgent'
 ] as const
