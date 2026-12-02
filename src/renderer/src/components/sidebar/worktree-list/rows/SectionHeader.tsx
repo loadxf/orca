@@ -51,6 +51,7 @@ import {
 import { getWorktreeOptionId } from './option-dom'
 import type { SectionHeaderRowContext } from './section-header-row-context'
 import type { Translate } from '@/i18n/use-translate'
+import { ProjectUnreadBubble } from '../../../fork-bots/ProjectUnreadBubble'
 
 export function renderWorktreeSectionHeaderRow(
   args: {
@@ -337,6 +338,7 @@ export function renderWorktreeSectionHeaderRow(
                 <RepoForkIndicator upstream={row.repo?.upstream} />
                 <FolderPathStatusIndicator status={projectGroupPathStatus} />
                 {isRepoHeader ? <RepoScanUnavailableIndicator repo={row.repo!} /> : null}
+                {isRepoHeader ? <ProjectUnreadBubble repo={row.repo!} /> : null}
               </div>
             </div>
           </div>

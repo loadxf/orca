@@ -32,10 +32,16 @@ import type { WorkerStartInput } from './start/worker-start-input'
 import { withTerminalUsage } from './start/worker-start-terminal-usage'
 import { snapshotCoordinatorChatPermission } from './start/worker-chat-permission'
 import { prepareWorkerQuestionLink } from './start/worker-question-link'
+import { assertForkWorkerStartFenceable } from '../../../../../fork-bots/fork-fenceable-agents'
+import { forkCallerOf } from '../../../../../fork-bots/fork-caller'
 
 type WorkerStartContext = Pick<
   RpcContext,
-  'runtime' | 'orchestrationMutation' | 'orchestrationCompatibilityEvidence' | 'orchestrationCaller'
+  | 'runtime'
+  | 'orchestrationMutation'
+  | 'orchestrationCompatibilityEvidence'
+  | 'orchestrationCaller'
+  | 'caller'
 >
 
 export const ORCHESTRATION_WORKER_START_METHODS = [
@@ -95,6 +101,11 @@ export async function startWorker(
   const db = runtime.getOrchestrationDb()
   const { linkedParams, withLink } = prepareWorkerQuestionLink(db, params, coordinator)
   const { mode, chatLineage } = decideStartMode(runtime, db, params, orchestrationCaller, followUp)
+  assertForkWorkerStartFenceable(forkCallerOf(ctx), orchestrationCaller, {
+    ...params,
+    remote: Boolean(params.on),
+    mode: mode.mode
+  })
   if (params.on) {
     // Remote workers are terminal-only; carry the mode receipt to explain structured-preference fallback.
     const receipt = await startFederatedWorker({
@@ -128,7 +139,8 @@ export async function startWorker(
     parentPermission,
     chatLineage,
     helperCreator,
-    followUp
+    followUp,
+    forkCaller: forkCallerOf(ctx)
   })
   await stopHelperAfterStart(runtime, receipt, orchestrationMutation)
   const note = { itemUid: checked?.itemUid, chatLineage, terminal: params.terminal }

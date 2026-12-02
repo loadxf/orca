@@ -20,6 +20,7 @@ import type {
 import { getProfileUserDataPath } from '../orca-profiles/profile-storage-paths'
 import { retireAtRestCommandContext } from '../native-chat/agent-session-wire/options/at-rest-command-context'
 import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
+import { forkBotSkillOn } from '../fork-bots/fork-bot-skill-switches'
 
 /** Where a project keeps skills for every agent, then Claude's own folder. */
 const SKILL_FOLDERS = ['.agents', '.claude'] as const
@@ -183,15 +184,19 @@ export function localSkillProjects(ids: readonly string[], repos: readonly Repo[
   })
 }
 
-/** These linked projects on this host that have skills, scanned in place. */
+/** These linked projects on this host that have skills, scanned in place, without the skills the
+ *  owner switched off for the bot. */
 async function scanLinkedProjects(
   ids: readonly string[],
-  repos: readonly Repo[]
+  repos: readonly Repo[],
+  botId?: string
 ): Promise<{ repo: Repo; skills: ScannedSkill[] }[]> {
+  const on = forkBotSkillOn(botId)
   const scanned = await Promise.all(
     localSkillProjects(ids, repos).map(async (repo) => {
       const project = await scanSkillProject(repo.path)
-      return project ? [{ repo, skills: project.skills }] : []
+      const skills = project?.skills.filter((skill) => on(repo.id, skill.name)) ?? []
+      return skills.length > 0 ? [{ repo, skills }] : []
     })
   )
   return scanned.flat()
@@ -200,9 +205,10 @@ async function scanLinkedProjects(
 /** These linked projects' skills, read in place for a running chat's list; no folder is touched. */
 export async function linkedSkillListing(
   ids: readonly string[],
-  repos: readonly Repo[]
+  repos: readonly Repo[],
+  botId?: string
 ): Promise<LinkedSkillListing[]> {
-  return (await scanLinkedProjects(ids, repos)).map(({ repo, skills }) => ({
+  return (await scanLinkedProjects(ids, repos, botId)).map(({ repo, skills }) => ({
     name: repo.displayName,
     skills: skills.map(({ folder: _folder, ...skill }) => skill)
   }))
@@ -216,14 +222,16 @@ export async function linkedSkillListing(
  * drops an unlinked one's, without a restart.
  */
 export async function linkedSkillProjects(
-  bot: Pick<Bot, 'skillProjects'>,
+  bot: Pick<Bot, 'skillProjects'> & Partial<Pick<Bot, 'id'>>,
   repos: readonly Repo[],
-  folder: string
+  folder: string,
+  /** Linked too, outside any project's list: a bot's own skills, for the agents it starts. */
+  alsoLink: readonly ScannedSkill[] = []
 ): Promise<LinkedSkills> {
   // Rejects when the folder can't be brought up to date, so no caller takes a partial list.
   const scanned = await serialized(folder, async () => {
-    const projects = await scanLinkedProjects(bot.skillProjects ?? [], repos)
-    const links = skillLinks(projects.flatMap((project) => project.skills))
+    const projects = await scanLinkedProjects(bot.skillProjects ?? [], repos, bot.id)
+    const links = skillLinks([...alsoLink, ...projects.flatMap((project) => project.skills)])
     await syncLinks(join(folder, 'skills'), links)
     await syncLinks(join(folder, '.claude', 'skills'), links)
     return projects

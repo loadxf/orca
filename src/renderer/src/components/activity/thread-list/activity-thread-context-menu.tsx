@@ -17,7 +17,7 @@ import { useAppStore } from '@/store/index'
 import {
   clearActivityThread,
   clearCompletedActivity,
-  isClearableActivityThread
+  canClearActivityThread
 } from './activity-clear-completed'
 import { activityThreadRowCopy } from '../threads/activity-thread-presentation'
 import type { AgentPaneThread } from '../threads/activity-thread-types'
@@ -190,7 +190,7 @@ function ActivityThreadSingleMenuItems({
           ? t('auto.components.activity.ActivityThreadContextMenu.markRead', 'Mark Read')
           : t('auto.components.activity.ActivityThreadContextMenu.markUnread', 'Mark Unread')}
       </ContextMenuItem>
-      {isClearableActivityThread(thread) ? (
+      {canClearActivityThread(thread) ? (
         <>
           <ContextMenuSeparator />
           <ContextMenuItem onSelect={() => clearActivityThread(thread)}>
@@ -218,7 +218,7 @@ function ActivityThreadBulkMenuItems({
   const t = useTranslate()
   const unread = targets.filter((target) => target.unread)
   const read = targets.filter((target) => !target.unread && canMarkUnread(target))
-  const clearable = targets.filter(isClearableActivityThread)
+  const clearable = targets.filter((target) => canClearActivityThread(target))
   return (
     <>
       {/* Why read wins when mixed: matches the single toggle, which offers Mark Read on any unread agent. */}

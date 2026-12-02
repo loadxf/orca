@@ -46,15 +46,17 @@ const item = (worktreeId: string, isActive = false): WorkspaceListItem => ({
   view: {}
 })
 
+// 'elsewhere' has no tab here; the fork lists every chat of the bot (plan B08), so both list.
+// 'orphan' sits under a chat the read does not have, so no listed chat has it.
 function items(activeId: string | null): string[] {
-  const branches: HostBotWorkerBranch[] = ['theirs', 'mine'].map((id) => ({
+  const branches: HostBotWorkerBranch[] = ['theirs', 'mine', 'orphan'].map((id) => ({
     id,
     lines: [item(id, id === activeId)]
   }))
   const result = hostBotChatItems({
     tree: {
       chats: [chat('greeting', true, ['mine']), chat('elsewhere', false, ['theirs'])],
-      workspaceChats: { mine: 'greeting', theirs: 'elsewhere' }
+      workspaceChats: { mine: 'greeting', theirs: 'elsewhere', orphan: 'gone' }
     },
     branches,
     home: item('home'),
@@ -70,10 +72,10 @@ function items(activeId: string | null): string[] {
 
 describe('hostBotChatItems', () => {
   it('lists a running worker only under a listed chat', () => {
-    expect(items(null)).toEqual(['greeting', 'mine'])
+    expect(items(null)).toEqual(['greeting', 'mine', 'elsewhere'])
   })
 
   it('still shows the open workspace when no listed chat has it', () => {
-    expect(items('theirs')).toEqual(['greeting', 'mine', 'theirs'])
+    expect(items('orphan')).toEqual(['greeting', 'mine', 'elsewhere', 'orphan'])
   })
 })

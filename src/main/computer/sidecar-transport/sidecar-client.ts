@@ -19,6 +19,7 @@ import { assertTeamAllowsComputerUse } from '../computer-team-policy'
 import { getForkedChildEntryPath } from '../../worker-threads/forked-child-entry-path'
 import { getAppEnvironment, hasAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import { COMPUTER_SIDECAR_DEV_BUILD_ENV } from './computer-sidecar-dev-build-env'
+import { keepComputerSidecarWhileBusy } from './fork-computer-sidecar-idle-exit'
 
 // Bundled beside orcad.js on servers and under out/main on desktop.
 export const COMPUTER_SIDECAR_ENTRY_FILENAME = 'computer-sidecar.js'
@@ -150,7 +151,7 @@ class ComputerSidecarProcess {
         this.queueTail = null
       }
     })
-    return result
+    return keepComputerSidecarWhileBusy(this, result)
   }
 
   private send(method: ComputerSidecarMethod, params: unknown): Promise<unknown> {

@@ -38,6 +38,11 @@ import {
 } from '../native-chat/native-chat-skill-roots'
 import type { Repo } from '../../shared/repository/repo-types'
 import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/agent-session-record'
+import { mintForkCallerTokenAtLaunch } from '../fork-bots/fork-session-grants'
+import {
+  withForkProjectBriefing,
+  type ForkBriefingStore
+} from '../fork-bots/fork-project-turn-context'
 
 /** The agents that reload a watched skills folder mid-chat (checked on Claude 2.1.319, Codex 0.163). */
 const LIVE_SKILLS_PROVIDERS = new Set(['claude', 'codex'])
@@ -47,7 +52,10 @@ export type WiredBot = Bot
 
 export function botStructuredSessionWiring(deps: {
   /** The host's bots, and its projects, which bots link for skills. */
-  store: () => { getBots?: () => readonly Bot[]; getRepos: () => readonly Repo[] }
+  store: () => {
+    getBots?: () => readonly Bot[]
+    getRepos: () => readonly Repo[]
+  } & ForkBriefingStore
   /** First-run setup's end, and each bot's MEMORY.md as Orca last recorded it. */
   bots: Pick<BotController, 'endFirstRun' | 'memory'>
   /** The bot's chats as a turn end reads them. */
@@ -122,12 +130,12 @@ export function botStructuredSessionWiring(deps: {
       listed: async (botId, projects, sessionId) => {
         const repos = deps.store().getRepos()
         if (!liveSkills.has(sessionId)) {
-          const linked = await linkedSkillListing(projects, repos)
+          const linked = await linkedSkillListing(projects, repos, botId)
           return linkedSkillsSection(linked, linked)
         }
         // The running agent rereads the folder, so it is brought up to date before the names go.
         const linked = await linkedSkillProjects(
-          { skillProjects: [...projects] },
+          { id: botId, skillProjects: [...projects] },
           repos,
           botLinkedSkillsFolder(botId)
         )
@@ -185,6 +193,8 @@ export function botStructuredSessionWiring(deps: {
     // Every launch of a bot's chat, Look around too: a copy left in its config would be readable by it.
     prepareSessionLaunch: async (record) => {
       const bot = botOfRecord(record)
+      // Fork: only a chat the bots runtime started for a bot (or its proven worker) gets its token.
+      mintForkCallerTokenAtLaunch(record.sessionId, (botId) => lookup.hasId(botId), bot)
       if (bot) {
         await deps.scrubToolSecrets?.(bot)
         await linkBotOwnSkills(botHomeFolder(bot)).catch((error: unknown) => {
@@ -256,7 +266,7 @@ export function botStructuredSessionWiring(deps: {
       }
     },
     turnContext: {
-      ...turnContext,
+      ...withForkProjectBriefing(turnContext, deps.store),
       mentions,
       handedOver: (sessionId, message) => {
         deps.work.handedOver(sessionId, message)

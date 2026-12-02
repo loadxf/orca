@@ -19,6 +19,7 @@ import { sendToBot } from './bot-request-send'
 import { sessionCallerOf } from '../../../../orchestration/addressing/orchestration-caller-identity'
 import { assertNoStatusFiles, recordedStatusSender } from './bot-status-note'
 import { itemMailFilesBody, withItemMailFiles } from './bot-item-mail-files'
+import { opensBotRequestChat } from '../../../../../fork-bots/bot-request-new-chat'
 
 /** `--chat new`: the receiving bot starts a new chat for a handoff or question. */
 export const BOT_NEW_CHAT = 'new'
@@ -54,7 +55,9 @@ export async function routeBotMail(
   assertNoStatusFiles(statusSender, input.params.files)
   const chat = await chatForItem(context.runtime, input.to, input.params, statusSender)
   const mail = await withItemMailFiles(context.runtime, input, chat)
-  const newChat = chat === BOT_NEW_CHAT
+  const newChat =
+    chat === BOT_NEW_CHAT ||
+    (chat === undefined && opensBotRequestChat(context.runtime, { ...mail, callerSessionId }))
   let to = mail.to
   if (newChat) {
     assertNewChatAddress(to, mail.params.type)

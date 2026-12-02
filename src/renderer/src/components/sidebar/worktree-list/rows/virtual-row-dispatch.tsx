@@ -34,6 +34,7 @@ import { renderWorktreeSectionHeaderRow } from './SectionHeader'
 import type { SectionHeaderRowContext } from './section-header-row-context'
 import type { WorktreeRowDragState } from '../drag/row-state'
 import type { Translate } from '@/i18n/use-translate'
+import { renderForkProjectChatsVirtualRow } from '../../../fork-bots/ForkProjectChatsVirtualRow'
 
 export type WorktreeVirtualRowContext = {
   dragUnitsByRow: ReadonlyMap<number, { identity: string }>
@@ -146,6 +147,14 @@ export function renderWorktreeVirtualRow(
       },
       t
     )
+  }
+
+  if (row.type === 'fork-project-chats') {
+    return renderForkProjectChatsVirtualRow({
+      row,
+      vItem,
+      measureVirtualRowElement: ctx.measureVirtualRowElement
+    })
   }
 
   if (row.type === 'imported-worktrees-card') {

@@ -50,6 +50,7 @@ import {
   buildOrchestrationRecoveryCommand,
   resolveOrchestrationCliExecutable
 } from '../orchestration/recovery/orchestration-recovery-command'
+import { withForkCallerToken } from './fork-caller-token-params'
 
 const LONG_POLL_CLIENT_GRACE_MS = 10_000
 // The host records the launched agent in the caller's chat; older hosts ignore the evidence.
@@ -178,7 +179,8 @@ export class RuntimeClient {
       fence: this.runtimeSourceFence,
       restartWait: this.restartWait,
       method,
-      params,
+      // The token is this host's secret: never sent to a paired host, never in a recovery command.
+      params: withForkCallerToken(method, params),
       timeoutMs: effectiveTimeoutMs,
       envelope,
       requestSelection: options?.requestSelection,

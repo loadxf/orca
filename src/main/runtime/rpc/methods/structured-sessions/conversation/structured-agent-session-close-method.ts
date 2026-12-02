@@ -9,6 +9,7 @@ import {
 } from '../creation/structured-agent-session-gate'
 import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../../../shared/workspace-layout/layout-owner-switch'
 import { runsForBot } from '../../../../../bots/bot-session-tabs'
+import { forkCallerTokens } from '../../../../../fork-bots/fork-caller-tokens'
 import { getStructuredAgentSessionHost } from '../../../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { noteStructuredAgentSessionClose } from '../creation/structured-agent-session-close-before-create'
 import {
@@ -49,6 +50,8 @@ export const STRUCTURED_AGENT_SESSION_CLOSE_METHOD = defineMethod({
     } finally {
       if (!keepRunning) {
         await host.close(params.sessionId, 'user-close')
+        // Fork: a closed chat's caller token stops working; a reopen mints a new one.
+        forkCallerTokens.revokeSession(params.sessionId)
       }
     }
     return { ok: true as const }

@@ -309,9 +309,11 @@ export function projectParityRows(
         ]
       case 'pending-creation':
         return [`PENDING ${row.key}`]
-      // Desktop-only cards: the feed never carries detected worktrees (see exclusions).
+      // Desktop-only cards: the feed never carries detected worktrees (see exclusions), nor the
+      // fork's filed-chats row, which the desktop inserts after planning.
       case 'imported-worktrees-card':
       case 'new-external-worktrees-inbox':
+      case 'fork-project-chats':
         return []
     }
   })

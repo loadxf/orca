@@ -16,6 +16,7 @@ import { clientSupportsSnapshotCatchUp } from './history/structured-agent-sessio
 import { projectBackgroundTaskHistory } from './history/structured-agent-session-background-task-capability'
 import { projectTurnItemHistory } from './history/structured-agent-session-turn-item-capability'
 import { defineMethod } from '../../core'
+import { assertForkReadsChat } from '../fork-bots-read-access'
 import {
   ensureStructuredHostInstalled as ensureHostInstalled,
   requireInstalledStructuredHost as requireInstalledHost,
@@ -173,6 +174,7 @@ export const STRUCTURED_AGENT_SESSION_METHODS = [
     params: HistoryParams,
     handler: async (params, ctx) => {
       const host = await requireInstalledHost(ctx, params.sessionId)
+      await assertForkReadsChat(ctx, params.sessionId)
       return projectReceiptDeviceHistory(
         projectTurnItemHistory(
           queuedImages.projectQueuedImageCardHistory(

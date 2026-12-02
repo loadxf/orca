@@ -31,10 +31,11 @@ import {
   ServerDirectoryBrowse
 } from '../../../../../shared/rpc-contract/filesystem/files-params'
 import { FILE_SEARCH_METHODS } from './files-search-methods'
+import { withForkBotHomeFiles } from '../../../../fork-bots/fork-bot-home-files'
 
 let filesWatchSubscriptionSeq = 0
 
-export const FILE_METHODS = [
+const FILE_METHOD_DECLARATIONS = [
   defineMethod({
     name: 'files.list',
     permission: 'workspace',
@@ -277,3 +278,6 @@ export const FILE_METHODS = [
     }
   })
 ]
+
+// Fork: an agent's file command into a bot's home follows memory sharing (plan 9.3).
+export const FILE_METHODS = withForkBotHomeFiles(FILE_METHOD_DECLARATIONS)

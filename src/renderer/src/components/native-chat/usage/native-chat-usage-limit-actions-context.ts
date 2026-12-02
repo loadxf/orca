@@ -2,6 +2,8 @@ import { createContext, useContext, type ReactNode } from 'react'
 
 export type UsageLimitActions = {
   account: ReactNode
+  /** Bots-first: "Continue with another model" (plan 5.7), in place of Hand off. */
+  continueWithModel?: ReactNode
   handOff?: () => void
   disabled: boolean
   /** Hand off is gathering the chat's context. */

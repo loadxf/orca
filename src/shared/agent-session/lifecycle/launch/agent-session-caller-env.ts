@@ -7,6 +7,7 @@ import {
   RUNTIME_SOURCE_INCARNATION_ENV,
   RUNTIME_SOURCE_PROFILE_PATH_ENV
 } from '../../../remote-runtime/host-catalog/runtime-source-env'
+import { FORK_CALLER_TOKEN_ENV } from '../../../fork-bots/fork-caller-token-env'
 
 export const ORCA_AGENT_SESSION_ID_ENV = 'ORCA_AGENT_SESSION_ID'
 
@@ -64,7 +65,8 @@ export const CALLER_IDENTITY_ENV: readonly string[] = [
   ORCA_AGENT_SESSION_ID_ENV,
   'ORCA_TERMINAL_HANDLE',
   BOT_TOOLS_TOKEN_ENV,
-  MCP_TOKEN_ENV
+  MCP_TOKEN_ENV,
+  FORK_CALLER_TOKEN_ENV
 ]
 
 export function readInjectedBotToken(

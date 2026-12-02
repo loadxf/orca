@@ -294,7 +294,9 @@ const MobileAgentListRow = memo(function MobileAgentListRow(props: {
             importantForAccessibility="no-hide-descendants"
           >
             <AgentSpinner
-              status={row.stale && props.staleStateEmpty ? null : GLYPH_STATUS[row.dotState]}
+              status={
+                row.stale && props.staleStateEmpty ? null : GLYPH_STATUS[readDoneIsQuiet(row)]
+              }
             />
           </View>
           <View style={[styles.text, row.stale && homeListStyles.rowDisabled]}>
@@ -390,3 +392,8 @@ const stylesSheet = themedStyleSheet((colors) => ({
   },
   foldLabel: { fontSize: 14, color: colors.textSecondary }
 }))
+
+/** The done glyph is news only until the chat is read; read, it shows as idle. */
+function readDoneIsQuiet(row: AgentListRow): AgentListRow['dotState'] {
+  return row.dotState === 'done' && row.unread === false ? 'idle' : row.dotState
+}

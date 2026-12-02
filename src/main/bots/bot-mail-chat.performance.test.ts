@@ -113,11 +113,12 @@ it('reuses a reachable Home Chat with zero tab visibility commands at N and 10N,
     missingRig.mail.close()
   }
 
-  // Control 3: a provider mismatch (saved bot agent changed) does not reuse the old provider's Home.
+  // Control 3: a provider mismatch keeps the Home: the fork continues a chat on another provider in
+  // place (plan 5.7, B48) instead of replacing it when the bot's saved agent differs.
   const mismatchRig = makeRig(10, false)
   try {
     mismatchRig.bot.agent = 'codex'
-    await expect(botHomeMailSession(mismatchRig.runtime, mismatchRig.bot)).rejects.toThrow()
+    expect(await botHomeMailSession(mismatchRig.runtime, mismatchRig.bot)).toBe(HOME)
   } finally {
     mismatchRig.mail.close()
   }

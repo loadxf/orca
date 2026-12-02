@@ -1,0 +1,79 @@
+// Who a call is from, as the fork's gated commands judge it: the person (app or phone), or a bot's
+// chat or agent proven by its caller token. An agent with no valid token is refused on those commands.
+import {
+  isAgentRpcCaller,
+  type RpcCallerIdentity
+} from '../runtime/rpc/callers/rpc-caller-identity'
+import {
+  FORK_CALLER_TOKEN_PARAM,
+  FORK_GATED_RPC_METHODS
+} from '../../shared/fork-bots/fork-gated-methods'
+import { forkCallerTokens } from './fork-caller-tokens'
+import type { RpcContext } from '../runtime/rpc/core'
+
+export type ForkCaller =
+  | { kind: 'owner' }
+  | { kind: 'bot'; botId: string; sessionId: string; agent: boolean }
+  /** An agent's call to a command that is not gated: nothing is proven about it. */
+  | { kind: 'unknown' }
+
+export const FORK_CALLER_TOKEN_REQUIRED = 'fork_caller_token_required'
+
+function tokenParam(rawParams: unknown): string | undefined {
+  if (
+    typeof rawParams !== 'object' ||
+    rawParams === null ||
+    !(FORK_CALLER_TOKEN_PARAM in rawParams)
+  ) {
+    return undefined
+  }
+  const value = rawParams[FORK_CALLER_TOKEN_PARAM]
+  return typeof value === 'string' ? value : undefined
+}
+
+export function resolveForkCaller(
+  method: string,
+  rawParams: unknown,
+  caller: RpcCallerIdentity | undefined
+): ForkCaller {
+  if (!isAgentRpcCaller(caller)) {
+    return { kind: 'owner' }
+  }
+  const grant = forkCallerTokens.resolve(tokenParam(rawParams))
+  if (grant) {
+    return { kind: 'bot', ...grant }
+  }
+  if (FORK_GATED_RPC_METHODS.has(method)) {
+    throw new Error(
+      `${FORK_CALLER_TOKEN_REQUIRED}: ${method} needs the calling bot chat's caller token; run it from the bot's chat, or use the app.`
+    )
+  }
+  return { kind: 'unknown' }
+}
+
+// Kept on the call's context under a private key, so Orca's context type stays upstream's. Enumerable,
+// so the copies the dispatcher hands handlers (`{ ...context, ... }`) carry it.
+const FORK_CALLER = Symbol('forkCaller')
+
+export function setForkCaller(context: Pick<RpcContext, 'caller'>, caller: ForkCaller): void {
+  Object.defineProperty(context, FORK_CALLER, { value: caller, enumerable: true })
+}
+
+function isForkCaller(value: unknown): value is ForkCaller {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'kind' in value &&
+    (value.kind === 'owner' || value.kind === 'bot' || value.kind === 'unknown')
+  )
+}
+
+/** Who a call is from. A context the dispatcher never judged is the owner's only when no agent made
+ *  it: an agent's call that lost its judgment proves nothing. */
+export function forkCallerOf(context: Pick<RpcContext, 'caller'>): ForkCaller {
+  const judged: unknown = Object.getOwnPropertyDescriptor(context, FORK_CALLER)?.value
+  if (isForkCaller(judged)) {
+    return judged
+  }
+  return isAgentRpcCaller(context.caller) ? { kind: 'unknown' } : { kind: 'owner' }
+}

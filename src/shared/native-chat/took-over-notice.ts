@@ -2,10 +2,17 @@
 // owner's goal (if any) as their own words, never as the turn's text, which is the agent's context.
 import type { AgentJournalItemBody } from '../agent-session/journal/agent-session-journal-types'
 import type { NativeChatBlock } from './native-chat-types'
+import { readForkModelSwitch, type ForkModelSwitch } from '../fork-bots/fork-model-switch'
 
 /** What the divider and the goal show. `home` marks the agent's first chat; the renderer no longer reads
  *  it, but hosts still write it for older peers. Host-written beside the `took-over` origin. */
-export type TookOverNotice = { workspace: string; goal?: string; home?: true }
+export type TookOverNotice = {
+  workspace: string
+  goal?: string
+  home?: true
+  /** Bots-first: the chat continued on another agent; `workspace` is then empty. */
+  continued?: ForkModelSwitch
+}
 
 /** How the turn's text starts and where the owner's words begin in it, so status can name it. */
 export const TOOK_OVER_TURN_PREFIX = '[Orca: your owner just handed you the workspace '
@@ -16,6 +23,10 @@ export function readTookOverNotice(value: unknown): TookOverNotice | null {
     return null
   }
   const fields: Record<string, unknown> = { ...value }
+  const continued = readForkModelSwitch(fields.continued)
+  if (continued) {
+    return { workspace: '', continued }
+  }
   if (typeof fields.workspace !== 'string' || !fields.workspace) {
     return null
   }

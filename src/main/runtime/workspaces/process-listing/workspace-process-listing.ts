@@ -20,6 +20,7 @@ import {
   withoutHiddenHosts
 } from '../catalog/runtime-visible-catalog'
 import { isWorkspaceNotificationMuted } from '../../push/notifications/workspace-notification-mute'
+import { withForkAgentSettings } from '../../../fork-bots/fork-agent-settings-wiring'
 import { WorkerAutoReleaseActivity } from '../../orchestration/terminal-authority/release/worker-auto-release-activity'
 
 export abstract class OrcaRuntimeWithGetWorktreePs extends RuntimeChatWorkerEvents {
@@ -234,7 +235,12 @@ export abstract class OrcaRuntimeWithGetWorktreePs extends RuntimeChatWorkerEven
           this.refreshStructuredConversationTabTitle(workspaceId, sessionId),
         structuredAgentCatalogDependencies: () => this.structuredAgentCatalogDependencies(),
         botStructuredSessionHostDeps: (requireStore) =>
-          this.botStructuredSessionHostDeps(requireStore),
+          withForkAgentSettings(this.botStructuredSessionHostDeps(requireStore), {
+            bots: () => requireStore().getBots?.() ?? [],
+            repos: () => requireStore().getRepos(),
+            orcaStore: () => requireStore(),
+            db: () => this.getOrchestrationDb()
+          }),
         usageLimitAutoContinueHostDeps: () => this.usageLimitAutoContinueHostDeps(),
         resolveStructuredAgentLaunchAccountHome: (record, purpose) =>
           this.resolveStructuredAgentLaunchAccountHome(record, purpose),

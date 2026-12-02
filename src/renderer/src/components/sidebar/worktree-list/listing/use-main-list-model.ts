@@ -55,6 +55,7 @@ import {
   windowFolderRecordOf,
   windowRecordOf
 } from './window-record-overlay'
+import { useForkProjectChatRows } from '../../../fork-bots/fork-project-chats-row'
 
 const getAppStoreState = (): ReturnType<typeof useAppStore.getState> => useAppStore.getState()
 // The window renders its own collapse, so planning never re-runs on a toggle.
@@ -238,10 +239,11 @@ export function useMainSidebarListModel(args: SidebarListModelArgs): SidebarList
     () => renderSidebarFeedRows(planned, view, effectiveCollapsedGroups, hostDragActive),
     [planned, view, effectiveCollapsedGroups, hostDragActive]
   )
-  const sectionRows = useMemo(
+  const overlaidSectionRows = useMemo(
     () => overlayWindowSectionRows(rendered.sectionRows, worktreeByIdentity, folderByKey),
     [rendered.sectionRows, worktreeByIdentity, folderByKey]
   )
+  const sectionRows = useForkProjectChatRows(overlaidSectionRows, groupBy, effectiveCollapsedGroups)
   const allRepoIds = useMemo(() => repos.map((repo) => repo.id), [repos])
   const { orderedHostOptions } = planned
   const handleReorderHostSections = useCallback(

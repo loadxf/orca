@@ -1,0 +1,150 @@
+{
+  "fork": {
+    "bots": {
+      "chats": {
+        "agentsRunning": "Agents running",
+        "moveToProject": "Move to project",
+        "removeFromProject": "Remove from project",
+        "projectNotHere": "This project’s bots work on another computer, so its chats can’t be filed here.",
+        "moveFailed": "Couldn’t move the chat."
+      },
+      "projectChats": {
+        "rowLabel": "{{title}}, with {{bot}}"
+      },
+      "projectRoom": {
+        "rowLabel": "{{name}}, the project room",
+        "membersNote": "This is {{project}}'s room. Its bots and the bot that answers you follow the project's settings: change them in Project Settings, under Bots.",
+        "close": "Close"
+      },
+      "unreadChats_one": "{{count}} unread chat",
+      "unreadChats_other": "{{count}} unread chats",
+      "defaultComputer": {
+        "label": "Default computer",
+        "descriptionMany": "Projects use this computer for their bots unless they name their own. Bots run on this computer only for now.",
+        "descriptionOne": "Orca knows one computer, so projects use it for their bots."
+      },
+      "computer": {
+        "notForBotsYet": "{{computer}} (not available for bots yet)"
+      },
+      "projectSettings": {
+        "title": "Bots",
+        "description": "How bots work on this project. Only you can change these; a bot cannot.",
+        "computer": "Computer",
+        "computerDescription": "The computer this project’s bots work on, among the ones it is set up on.",
+        "defaultComputer": "Default ({{computer}})",
+        "notAvailable": "Bots are not available for projects on {{computer}} yet. They work on this computer only for now.",
+        "notSetUp": "This project is not set up on any computer, so it has no bots.",
+        "assignedBots": "Assigned bots",
+        "assignedBotsDescription": "The bots that work on this project, up to {{max}}. {{assigned}} assigned.",
+        "noBots": "This computer has no bots yet.",
+        "instructions": "Instructions",
+        "instructionsDescription": "Every assigned bot is told this when it works on this project.",
+        "instructionsPlaceholder": "For example: open a draft pull request for every change."
+      },
+      "botProjects": {
+        "title": "Projects",
+        "foot": "The same as each project’s assigned bots. Only you can change these; a bot cannot.",
+        "notHere": "On {{computer}}: not available for bots yet",
+        "full": "Has {{max}} bots, the most a project holds",
+        "leads": "Leads this project",
+        "reportsTo": "Reports to {{bot}}",
+        "reportsToYou": "Reports to you",
+        "defaultReportsTo": "Reports to",
+        "defaultReportsToDetail": "Unless a project sets another"
+      },
+      "projectJoin": {
+        "heading": "Join project",
+        "title": "{{bot}} asks to join {{project}}",
+        "body": "Approving adds {{bot}} to {{project}}’s assigned bots and files this conversation there.",
+        "approve": "Approve",
+        "approved": "Joined"
+      },
+      "hierarchy": {
+        "noOne": "No one (you)",
+        "leads": "Leader",
+        "tree": "Hierarchy as a tree",
+        "you": "You",
+        "reportsToOf": "{{bot}} reports to",
+        "default": "Default: {{bot}}",
+        "title": "Hierarchy",
+        "description": "Bots hand work down to the bots that report to them and report up to the bot they report to. A line set here replaces the bot’s default for this project.",
+        "leader": "Leader",
+        "noLeader": "No leader"
+      },
+      "savedText": {
+        "revert": "Revert",
+        "save": "Save"
+      },
+      "agentSettings": {
+        "title": "Agents it starts",
+        "foot": "Only you can change these; a bot cannot. Agents in a terminal get the rules once, when they start.",
+        "rules": "Agent rules",
+        "rulesDescription": "Every agent {{bot}} starts is given these with each message.",
+        "rulesPlaceholder": "For example: run the tests before you report back."
+      },
+      "skillSwitches": {
+        "title": "Skills from linked projects",
+        "foot": "Its chats load only the skills switched on. Only you can change these; a bot cannot. {{bot}}’s own skills are in its folder, which it edits itself, so they have no switch."
+      },
+      "plugins": {
+        "claudeTitle": "Claude Code plugins",
+        "claudeFoot": "Applied when its chats, and the Claude Code agents it starts, start. A plugin switched off brings none of its skills, hooks or tool servers. Only you can change these; a bot cannot.",
+        "followsOn": "{{source}}; on, as your account",
+        "followsOff": "{{source}}; off, as your account",
+        "ownChoice": "{{source}}; set for {{bot}}",
+        "codexTitle": "Codex plugins",
+        "codexFoot": "All on or all off for its chats and the Codex agents it starts, from when they start: this Codex cannot switch single plugins off for one chat. Only you can change this; a bot cannot.",
+        "codexAll": "Plugins",
+        "codexDetail": "Every Codex plugin installed on this computer"
+      },
+      "memorySharing": {
+        "all": "All bots",
+        "chosen": "Chosen bots and projects",
+        "project": "Bots on the same project",
+        "none": "No bots",
+        "effectOpens": "{{other}} changes from No bots to Chosen bots, with {{bot}}.",
+        "effectAdds": "{{other}} adds {{bot}} to the bots it chose.",
+        "effectDrops": "{{other}} drops {{bot}} from the bots it chose.",
+        "footClaude": "Orca’s own commands follow this. {{bot}}’s file tools, and its agents’, never open another bot’s folder or chat logs: memory shared with it comes through Orca, which leaves out what was written for someone else. Its shell commands are not kept out, on any system: a script it runs can still read another bot’s memory files. With any choice but All bots, or with its agents left out, it can start only Claude Code chat agents.",
+        "footOther": "Orca’s own commands follow this. {{bot}} is not powered by Claude Code, so Orca cannot keep its own file reads out of other bots’ folders: it can still read another bot’s memory files directly. With any choice but All bots, or with its agents left out, it can start only Claude Code chat agents, which Orca does keep out.",
+        "shareWith": "Share memory with",
+        "title": "Memory sharing",
+        "detail": "Only you can change this; a bot cannot.",
+        "bothWays": "Sharing goes both ways: two bots read each other’s memory only when each one’s choice lets the other in. A bot on No bots stays closed until you choose it here by name.",
+        "botRow": "Bot",
+        "projectRow": "Project: the bots assigned to it now",
+        "effectsTitle": "Saving also changes:",
+        "noEffects": "Saving changes no other bot’s setting.",
+        "agents": "Share with the agents it starts",
+        "agentsDetail": "Off: they cannot read its memory, or memory shared with it."
+      },
+      "projectMemory": {
+        "willDrop": "Turning this off takes the project out of the chosen projects of: {{bots}}.",
+        "willAdd": "Turning this on sets these bots to share with the project’s bots: {{bots}}.",
+        "nothingToDrop": "Its bots share with all bots or with the bots on their projects; change that on each bot’s page.",
+        "closed": "Set to No bots, so left as they are: {{bots}}. Open one on its own page.",
+        "label": "Share memory among its bots",
+        "description": "Writes each assigned bot’s own memory sharing; each bot’s page shows the result."
+      },
+      "beside": {
+        "show": "Show beside chat",
+        "panelLabel": "{{name}}, beside this chat",
+        "openInWorkspace": "Open in its workspace",
+        "close": "Close",
+        "noChat": "{{name}} has no chat to show beside this one, so it opens in its workspace."
+      }
+    },
+    "continueWithModel": {
+      "action": "Continue with another model",
+      "title": "Continue with another model",
+      "description": "This chat continues on the agent you pick, which is given the chat so far. A line in the chat marks where it changed.",
+      "agent": "Agent and model",
+      "loading": "Finding the agents on this computer…",
+      "noAgents": "No agent on this computer can take the chat.",
+      "onlyClaude": "This chat's bot doesn't share its memory with every bot, so the chat continues only on Claude Code, which Orca can keep out of other bots' memory.",
+      "noContext": "Couldn't read this chat so far. Try again.",
+      "continue": "Continue",
+      "divider": "Continued on {{agent}}, from {{fromAgent}}"
+    }
+  }
+}

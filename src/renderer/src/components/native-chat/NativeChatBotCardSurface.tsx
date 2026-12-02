@@ -12,6 +12,7 @@ import { NativeChatImportDoneCard } from './NativeChatImportDoneCard'
 import { NativeChatImportPlanCard } from './NativeChatImportPlanCard'
 import { NativeChatMemoryUpdatedRow } from './NativeChatMemoryUpdatedRow'
 import { NativeChatToolAddedCard } from './NativeChatToolAddedCard'
+import { ForkProjectJoinChatCard } from '../fork-bots/ForkProjectJoinChatCard'
 
 export type NativeChatBotCardContext = {
   messageId: string
@@ -50,6 +51,9 @@ const DESKTOP_BOT_CARDS: {
   composioSetup: (card, { fallback }) => <ComposioSetupChatCard card={card} fallback={fallback} />,
   createOffer: (offer, { messageId, fallback }) => (
     <NativeChatBotCreateOfferCard offer={offer} messageId={messageId} fallback={fallback} />
+  ),
+  projectJoin: (card, { messageId, fallback }) => (
+    <ForkProjectJoinChatCard card={card} messageId={messageId} fallback={fallback} />
   )
 }
 

@@ -46,6 +46,30 @@ import {
   DesktopBrowserBridgeResultChunkParams,
   DesktopBrowserBridgeResultParams
 } from '../browser/client-hosting/desktop-browser-bridge-protocol'
+import {
+  ForkReadBotMemory,
+  ForkSetBotAgentRules,
+  ForkSetBotClaudePlugin,
+  ForkSetBotCodexPlugins,
+  ForkSetBotMemoryAgents,
+  ForkSetBotMemorySharing,
+  ForkSetBotProject,
+  ForkSetBotReportsTo,
+  ForkSetBotSkill,
+  ForkSetDefaultComputer,
+  ForkSetProjectBots,
+  ForkSetProjectComputer,
+  ForkSetProjectInstructions,
+  ForkSetProjectLeader,
+  ForkSetProjectMemorySharing,
+  ForkSetProjectReportsTo
+} from '../fork-bots/fork-bots-settings-params'
+import {
+  ForkContinueWithModel,
+  ForkContinueWithModelLimitParams
+} from '../fork-bots/fork-continue-with-model'
+import { ForkFileChat } from '../fork-bots/fork-file-chat-types'
+import { ForkApproveProjectJoin } from '../fork-bots/fork-project-join-card'
 import { MobileWebBundleChunkParamsSchema } from '../mobile-web-bundle/bundle-rpc-contract'
 import { MobileWebBundleLocaleCatalogParamsSchema } from '../mobile-web-bundle/locale-catalog-contract'
 import { OrcadMigrationBlobChunkRequestSchema } from '../orcad-migration/orcad-migration-blob-transfer'
@@ -1365,6 +1389,28 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.create': BotCreate,
   'bots.createOffer': BotCreateOfferRequest,
   'bots.delete': BotDelete,
+  'bots.fork.approveProjectJoin': ForkApproveProjectJoin,
+  'bots.fork.chatPanes': BotChatsOwn,
+  'bots.fork.claudePlugins': null,
+  'bots.fork.continueWithModel': ForkContinueWithModel,
+  'bots.fork.continueWithModelLimit': ForkContinueWithModelLimitParams,
+  'bots.fork.fileChat': ForkFileChat,
+  'bots.fork.setBotAgentRules': ForkSetBotAgentRules,
+  'bots.fork.setBotClaudePlugin': ForkSetBotClaudePlugin,
+  'bots.fork.setBotCodexPlugins': ForkSetBotCodexPlugins,
+  'bots.fork.setBotMemoryAgents': ForkSetBotMemoryAgents,
+  'bots.fork.setBotMemorySharing': ForkSetBotMemorySharing,
+  'bots.fork.setBotProject': ForkSetBotProject,
+  'bots.fork.setBotReportsTo': ForkSetBotReportsTo,
+  'bots.fork.setBotSkill': ForkSetBotSkill,
+  'bots.fork.setDefaultComputer': ForkSetDefaultComputer,
+  'bots.fork.setProjectBots': ForkSetProjectBots,
+  'bots.fork.setProjectComputer': ForkSetProjectComputer,
+  'bots.fork.setProjectInstructions': ForkSetProjectInstructions,
+  'bots.fork.setProjectLeader': ForkSetProjectLeader,
+  'bots.fork.setProjectMemorySharing': ForkSetProjectMemorySharing,
+  'bots.fork.setProjectReportsTo': ForkSetProjectReportsTo,
+  'bots.fork.settings': null,
   'bots.github.setDefaultBot': BotGitHubDefaultBot,
   'bots.github.state': null,
   'bots.github.unlink': BotGitHubUnlink,
@@ -1412,6 +1458,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.memory.edit': BotMemoryEdit,
   'bots.memory.forget': BotMemoryForget,
   'bots.memory.history': BotChat,
+  'bots.memory.read': ForkReadBotMemory,
   'bots.memory.undo': BotMemoryUndo,
   'bots.offer.answer': BotOfferAnswerParams,
   'bots.request.outcome': BotRequestOutcomeParams,

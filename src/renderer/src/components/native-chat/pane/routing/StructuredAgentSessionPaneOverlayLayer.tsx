@@ -16,6 +16,7 @@ import { NativeChatPaneLifetime } from '../ownership/native-chat-pane-lifetime'
 import { isStructuredTab } from '../../../../../../shared/agent-session/view/structured-agent-session-tab'
 import { NativeChatViewTabContext } from '../ownership/native-chat-view-memory'
 import { forgetChatLayer, reportChatLayerTabs } from './native-chat-closed-tab-release'
+import { ForkBesideChatFrame } from '../../../fork-bots/ForkBesideChatFrame'
 
 const NativeChatView = lazy(() => import('../../NativeChatView'))
 const BotGroupChat = lazy(() =>
@@ -75,18 +76,20 @@ const StructuredAgentSessionOverlaySlot = memo(function StructuredAgentSessionOv
             <NativeChatComposerEditorOwner>
               <ActivityPortalContainer visible={isActive}>
                 <Activity mode={effectsConnected ? 'visible' : 'hidden'}>
-                  <Suspense fallback={null}>
-                    <NativeChatView
-                      mode="structured"
-                      tabId={tab.id}
-                      groupId={groupId}
-                      sessionId={tab.entityId}
-                      agent={tab.agentSessionAgent}
-                      isVisible={isActive}
-                      isFocusedGroup={isFocusedGroup}
-                      target={target}
-                    />
-                  </Suspense>
+                  <ForkBesideChatFrame chatSessionId={tab.entityId} isVisible={isActive}>
+                    <Suspense fallback={null}>
+                      <NativeChatView
+                        mode="structured"
+                        tabId={tab.id}
+                        groupId={groupId}
+                        sessionId={tab.entityId}
+                        agent={tab.agentSessionAgent}
+                        isVisible={isActive}
+                        isFocusedGroup={isFocusedGroup}
+                        target={target}
+                      />
+                    </Suspense>
+                  </ForkBesideChatFrame>
                 </Activity>
               </ActivityPortalContainer>
             </NativeChatComposerEditorOwner>

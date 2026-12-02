@@ -5,6 +5,7 @@ import { ItemParams } from '../../../../../../shared/rpc-contract/structured-age
 import { shortenedAgentJournalItem } from '../../../../../native-chat/agent-session-wire/publication/history/agent-session-item-wire-form'
 import { JOURNAL_ITEM_DETAIL_MAX_BYTES } from '../../../../../native-chat/agent-session-journal/journal-domain-item-wire'
 import { defineMethod } from '../../../core'
+import { assertForkReadsChat } from '../../fork-bots-read-access'
 import { requireInstalledStructuredHost } from '../creation/structured-agent-session-gate'
 import { projectReceiptDeviceItem } from '../subscriptions/structured-agent-session-receipt-devices'
 
@@ -14,6 +15,7 @@ export const STRUCTURED_AGENT_SESSION_ITEM_METHODS = [
     permission: 'workspace',
     params: ItemParams,
     handler: async (params, ctx): Promise<{ item: AgentJournalRenderItem | null }> => {
+      await assertForkReadsChat(ctx, params.sessionId)
       const item = await (
         await requireInstalledStructuredHost(ctx, params.sessionId, true)
       ).historyItem(params.sessionId, params.itemId)

@@ -12,6 +12,7 @@ import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-seri
 import { deliverTurn } from './bot-group-delivery'
 import { reserveGroupTurns } from './bot-group-turn-reservation'
 import type { BotGroupRuntime } from './bot-group-runtime'
+import { limitRoomMentions } from '../fork-bots/fork-room-mention-limit'
 
 type MarkdownParser = { parse(value: string): Nodes }
 let markdownLoader: Promise<MarkdownParser> | null = null
@@ -112,10 +113,14 @@ export async function handOffGroupMentions(
             active(id) && !mailed.has(id) && bots.some((bot) => bot.id === id && !bot.paused)
         )
       : []
-    const targets = named.map(({ id }) => id)
+    const limited = limitRoomMentions(groups, root, turn, named)
+    const targets = limited.named.map(({ id }) => id)
     if (targets.length === 0) {
       // Saved empty too: a replay after a named member resumes or joins still wakes no one.
       markHandedOff(groups, message.id, turn.operationId, [])
+      if (limited.stop()) {
+        groups.changed(groupId)
+      }
       return []
     }
     const { turns, contexts } = await reserveGroupTurns(groups, room, threadId, bots, targets)
@@ -152,6 +157,7 @@ export async function handOffGroupMentions(
           )
         )
       }
+      limited.stop()
     })
     groups.changed(groupId)
     return stored

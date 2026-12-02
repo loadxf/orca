@@ -45,6 +45,7 @@ import {
   toPendingCreationRefs
 } from './pending-worktree-creation-keys'
 import { selectEphemeralVmHostLifecycles } from '@/store/slices/ephemeral-vm/ephemeral-vm-lifecycle'
+import { useForkProjectChatRows } from '../../../fork-bots/fork-project-chats-row'
 
 const getAppStoreState = (): ReturnType<typeof useAppStore.getState> => useAppStore.getState()
 const EMPTY_WORKSPACE_STATUSES: SectionRowsArgs['workspaceStatuses'] = []
@@ -254,7 +255,7 @@ export function useSidebarSectionRows(args: SectionRowsArgs) {
       ),
     [orderedHostOptions, setWorkspaceHostOrder, workspaceHostOrder]
   )
-  const sectionRows = useMemo(() => {
+  const hostSectionRows = useMemo(() => {
     const sectioned = addHostSectionRows({
       rows,
       hostOptions: orderedHostOptions,
@@ -284,6 +285,11 @@ export function useSidebarSectionRows(args: SectionRowsArgs) {
     orderedHostOptions,
     rows
   ])
+  const sectionRows = useForkProjectChatRows(
+    hostSectionRows,
+    args.groupBy,
+    effectiveCollapsedGroups
+  )
   const headerHostOptions: readonly ExecutionHostRegistryEntry[] = hostOptions
   return {
     occurrencePlan: rowPlan.occurrencePlan,

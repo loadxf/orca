@@ -21,6 +21,13 @@ import { botHomeFolder } from '../../../bots/bot-home'
 import { namedOrCallerBot } from './bots-caller-bot'
 import { readBotChats } from './bots-chats'
 import { defineMethod, InvalidArgumentError } from '../core'
+import { forkCallerOf } from '../../../fork-bots/fork-caller'
+import { forkMemoryChanger } from '../../../fork-bots/fork-memory-access'
+import {
+  forkMemoryEditSource,
+  withForkMemorySource
+} from '../../../fork-bots/fork-memory-edit-source'
+import { assertForkReadsBot, forkMemoryHistoryFor } from './fork-bots-read-access'
 
 // Requests waiting on one history read share one view: a stalled disk holds no work per request.
 const historyViews = new WeakMap<
@@ -51,13 +58,14 @@ export const BOT_MEMORY_METHODS = [
     params: BotMemoryForget,
     handler: async (params, context) => {
       context.runtime.bots.assertEnabled()
-      const { bot, caller } = namedOrCallerBot(params, context)
+      const { bot } = namedOrCallerBot(params, context)
+      const by = forkMemoryChanger(forkCallerOf(context), bot.id)
       return {
         forgot: await context.runtime.bots.memory.forget(
           bot.id,
           botHomeFolder(bot),
           params.fact,
-          caller ? { kind: 'bot', sessionId: caller } : { kind: 'owner' }
+          by.kind === 'bot' ? { kind: 'bot', sessionId: by.sessionId } : { kind: 'owner' }
         )
       }
     }
@@ -69,16 +77,18 @@ export const BOT_MEMORY_METHODS = [
     handler: async (params, context) => {
       context.runtime.bots.assertEnabled()
       const { bot } = namedOrCallerBot(params, context)
+      const by = forkMemoryChanger(forkCallerOf(context), bot.id)
       if (params.fact === undefined && params.text.trim() === '') {
         throw new InvalidArgumentError('Missing text')
       }
       // A Quick add the file already states changes nothing and leaves nothing to undo.
       let stated = false
+      const source = await forkMemoryEditSource(context.runtime, by)
       await context.runtime.bots.memory.change(
         bot.id,
         botHomeFolder(bot),
-        { kind: 'owner' },
-        (file) => {
+        by.kind === 'bot' ? { kind: 'chat', sessionId: by.sessionId, source } : by,
+        withForkMemorySource(by, source, (file) => {
           if (params.fact === undefined) {
             const asked = quickAddBotMemoryChange(file, params.text, botMemoryDate(new Date()))
             stated = asked.stated
@@ -91,7 +101,7 @@ export const BOT_MEMORY_METHODS = [
             )
           }
           return botMemoryChange(file, editBotMemoryFact(file, fact, params.text))
-        }
+        })
       )
       return params.fact === undefined ? { alreadyInMemory: stated } : {}
     }
@@ -104,13 +114,14 @@ export const BOT_MEMORY_METHODS = [
       const { runtime } = context
       runtime.bots.assertEnabled()
       const { bot } = namedOrCallerBot(params, context)
+      assertForkReadsBot(context, bot.id)
       const listed = runtime.bots.memory.history(bot.id)
       let view = historyViews.get(listed)
       if (!view) {
         view = historyView(runtime, bot, listed)
         historyViews.set(listed, view)
       }
-      return { rows: await view }
+      return { rows: forkMemoryHistoryFor(context, bot.id, await view) }
     }
   }),
   defineMethod({
@@ -120,6 +131,7 @@ export const BOT_MEMORY_METHODS = [
     handler: async (params, context) => {
       context.runtime.bots.assertEnabled()
       const { bot } = namedOrCallerBot(params, context)
+      forkMemoryChanger(forkCallerOf(context), bot.id)
       return {
         undone: await context.runtime.bots.memory.undo(bot.id, botHomeFolder(bot), params.id)
       }

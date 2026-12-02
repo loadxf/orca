@@ -156,7 +156,9 @@ export function WorktreeCardStatusSlot({
   const collectionChecks = reviewChecks && reviewChecks.total > 1 ? reviewChecks : undefined
   const isReviewStale = reviewStale || Boolean(collectionChecks?.stale)
   const liveStatus = laneStatusWithLineage(useWorktreeActivityStatus(worktreeId), lineageStatus)
-  const status = statusOverride ?? liveStatus
+  const ownStatus = statusOverride ?? liveStatus
+  // A read finish is quiet: the green done dot is news only until the chat is read.
+  const status = ownStatus === 'done' && !isUnread ? 'inactive' : ownStatus
   // One subscription per card: rows mount by the hundreds, and every listener runs on each store write.
   const { isSleeping, vmRuntime, vmWaking } = useAppStore(
     useShallow((state) => ({

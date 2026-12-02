@@ -42,14 +42,22 @@ import {
 import { useBotGroupDelete } from './use-bot-group-delete'
 import { toast } from 'sonner'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
+import { useIsForkProjectRoom } from '../fork-bots/use-fork-project-rooms'
+import { ForkProjectRoomMembersNote } from '../fork-bots/ForkProjectRoomMembersNote'
 
-export function BotGroupMembersDialog({
-  group,
-  onClose
-}: {
-  group?: BotGroup
-  onClose: () => void
-}): React.JSX.Element {
+type MembersDialogProps = { group?: BotGroup; onClose: () => void }
+
+/** A project's room (fork) has no member controls of its own: its project's settings set them. */
+export function BotGroupMembersDialog(props: MembersDialogProps): React.JSX.Element {
+  const projectRoom = useIsForkProjectRoom(props.group?.id)
+  return props.group && projectRoom ? (
+    <ForkProjectRoomMembersNote group={props.group} onClose={props.onClose} />
+  ) : (
+    <GroupMembersDialog {...props} />
+  )
+}
+
+function GroupMembersDialog({ group, onClose }: MembersDialogProps): React.JSX.Element {
   const t = useTranslate()
   const listedBots = useBots()
   // A room on this computer can also hold bots on paired computers; a paired server's room holds

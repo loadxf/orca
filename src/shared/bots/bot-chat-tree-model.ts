@@ -26,8 +26,8 @@ export type BotChatFacts = Omit<
 /** The id a bot without a Home Chat yet lists its Home row by; opening it starts one. */
 export const NO_HOME_CHAT_ID = ''
 
-/** The Home row's title, the name the bot's Home tab goes by. */
-export const HOME_CHAT_TITLE = 'Home Chat'
+/** The unstarted Home row's title: a neutral one, as an unnamed chat's. */
+const NO_HOME_CHAT_TITLE = 'New chat'
 
 /** One of the bot's Dispatches, with the root chat its creator chain leads to (null: none). */
 export type BotChatTreeDispatch = {
@@ -312,7 +312,7 @@ export function buildBotChatTree(input: {
     : [
         {
           chatId: NO_HOME_CHAT_ID,
-          title: HOME_CHAT_TITLE,
+          title: NO_HOME_CHAT_TITLE,
           origin: 'home' as const,
           live: 'idle' as const,
           lastActiveAt: 0,

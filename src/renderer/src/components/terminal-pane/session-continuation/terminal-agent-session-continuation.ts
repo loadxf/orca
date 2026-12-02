@@ -11,6 +11,7 @@ import { makePaneKey } from '../../../../../shared/workspace-layout/stable-pane-
 import { isTuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent-config'
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import { translate } from '@/i18n/i18n'
+import { HAND_OFF_TO_AGENT_OFFERED } from '../../fork-bots/fork-hand-off-policy'
 
 type PrepareAgentSessionContinuationFromPaneArgs = {
   pane: ManagedPane
@@ -24,7 +25,7 @@ type PrepareAgentSessionContinuationFromPaneArgs = {
 export function canContinueAgentSessionInNewSession(
   sourceAgent: string | null | undefined
 ): boolean {
-  return isTuiAgent(sourceAgent)
+  return HAND_OFF_TO_AGENT_OFFERED && isTuiAgent(sourceAgent)
 }
 
 function resolveSourceAgent(args: {

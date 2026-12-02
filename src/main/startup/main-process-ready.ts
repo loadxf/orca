@@ -21,6 +21,10 @@ export async function initializeMainProcessReady(
   }
   try {
     await initializeReadyFoundation()
+    const forkProfileId = state.activeOrcaProfile?.profile.id
+    if (forkProfileId) {
+      await (await import('../fork-store/fork-store')).loadActiveForkStore(forkProfileId)
+    }
     await state.wslMoveStartupRewriteReady
     await initializeReadyRuntimeServices()
     // Window creation can proceed while translations and the native menu initialize.

@@ -26,6 +26,8 @@ import type { AgentSessionOptionsResult } from '../../../../../shared/agent-sess
 import type { NativeChatMessage } from '../../../../../shared/native-chat/native-chat-types'
 import type { NativeChatStructuredViewProps } from '@/components/native-chat/native-chat-view-types'
 import type { NativeChatFileLinkContext } from '@/components/native-chat/links/actions/native-chat-file-link-context'
+import { HAND_OFF_TO_AGENT_OFFERED } from '../../fork-bots/fork-hand-off-policy'
+import { ForkContinueWithModel } from '../../fork-bots/ForkContinueWithModel'
 import { structuredAgentLabel } from '@/lib/agent-session/launch/structured-agent-session-launch-label'
 import { NativeChatDock } from '@/components/native-chat/pane/dock/NativeChatDock'
 import { NativeChatUsageLimitDock } from './NativeChatUsageLimitDock'
@@ -117,6 +119,7 @@ export function NativeChatUsageLimitActionsProvider({
   } | null>(null)
   const request = prepared?.key === intentKey ? prepared.request : null
   const canHandOff =
+    HAND_OFF_TO_AGENT_OFFERED &&
     hasUsageLimitStop &&
     pane.isVisible &&
     recovery.epoch &&
@@ -258,9 +261,18 @@ export function NativeChatUsageLimitActionsProvider({
     messages,
     view.onUsageLimitHandOffStarted
   ])
+  const epoch = recovery.epoch
+  const continueWithModel = useMemo(
+    () =>
+      hasUsageLimitStop && pane.isVisible && epoch && directory && pane.target.kind === 'local' ? (
+        <ForkContinueWithModel chat={{ pane, directory, messages, epoch }} disabled={loading} />
+      ) : null,
+    [hasUsageLimitStop, pane, epoch, directory, messages, loading]
+  )
   const actions = useMemo<UsageLimitActions>(
     () => ({
       account,
+      continueWithModel,
       disabled,
       preparing: handOffPreparing,
       ...(canHandOff || (loading && isTuiAgent(pane.agent))
@@ -271,7 +283,16 @@ export function NativeChatUsageLimitActionsProvider({
           }
         : {})
     }),
-    [account, canHandOff, disabled, handOffPreparing, loading, openHandOff, pane.agent]
+    [
+      account,
+      continueWithModel,
+      canHandOff,
+      disabled,
+      handOffPreparing,
+      loading,
+      openHandOff,
+      pane.agent
+    ]
   )
   const stopView = useMemo(
     () => ({

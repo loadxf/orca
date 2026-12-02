@@ -2,6 +2,11 @@ import { toast } from 'sonner'
 import { useAppStore } from '@/store'
 import { translate } from '@/i18n/i18n'
 import { activityThreadStatusId } from '../threads/activity-thread-presentation'
+import { busyParentPaneKeys } from '../threads/activity-thread-child-agent'
+import {
+  getActivityThreadInputs,
+  readActivityThreadSnapshot
+} from '../threads/activity-thread-projection'
 import type { AgentPaneThread } from '../threads/activity-thread-types'
 import { readWebChatMark } from '@/store/slices/agent-status/structured-sessions/chat-read-mark-aliases'
 
@@ -23,18 +28,34 @@ export function isClearableActivityThread(thread: AgentPaneThread): boolean {
   return id === 'done' || id === 'failed' || id === 'interrupted' || id === 'unconfirmed'
 }
 
+/** Panes whose started agents still run, over every agent the window knows. */
+function currentBusyParentPaneKeys(): ReadonlySet<string> {
+  return busyParentPaneKeys(
+    readActivityThreadSnapshot('all', getActivityThreadInputs('all')).allThreads
+  )
+}
+
+/** What the desktop offers to clear and clears: a finished thread none of whose agents still run. */
+export function canClearActivityThread(
+  thread: AgentPaneThread,
+  busy: ReadonlySet<string> = currentBusyParentPaneKeys()
+): boolean {
+  return !busy.has(thread.paneKey) && isClearableActivityThread(thread)
+}
+
 export function planClearCompletedActivity(
   threads: readonly AgentPaneThread[],
   state: {
     activityClearedAtByPaneKey: Record<string, number>
   },
-  now: number = Date.now()
+  now: number = Date.now(),
+  busy: ReadonlySet<string> = currentBusyParentPaneKeys()
 ): ClearCompletedActivityPlan {
   const cutoffPatch: Record<string, number | null> = {}
   const restorePatch: Record<string, number | null> = {}
   let clearedThreadCount = 0
   for (const thread of threads) {
-    if (!isClearableActivityThread(thread)) {
+    if (!canClearActivityThread(thread, busy)) {
       continue
     }
     clearedThreadCount += 1

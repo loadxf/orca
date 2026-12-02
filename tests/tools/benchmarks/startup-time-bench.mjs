@@ -28,7 +28,7 @@
  * Results: tests/tools/benchmarks/results/startup-<label>-<timestamp>.json
  */
 import { spawn, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import os from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
@@ -266,6 +266,15 @@ function parseStartupLine(line) {
 }
 
 function runIteration({ exe, timeoutMs, lingerMs, waitForEvent, launchEnv }) {
+  // Windows: once a launch has made the isolated home's AppData\Local, the next launch exits
+  // before startup logs anything, so every launch starts without it.
+  if (process.platform === 'win32') {
+    rmSync(join(launchEnv.ORCA_E2E_HOME_DIR, 'AppData', 'Local'), {
+      recursive: true,
+      force: true,
+      maxRetries: 5
+    })
+  }
   return new Promise((resolvePromise) => {
     // Resolve electron package’s platform executable; hardcoded electron.exe breaks macOS/Linux.
     const command = exe ?? require('electron')

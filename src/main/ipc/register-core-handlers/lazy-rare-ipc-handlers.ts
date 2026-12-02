@@ -1,5 +1,6 @@
 import type { Store } from '../../persistence/loading-store/store'
 import { registerLazyIpcHandleGroup } from '../lazy-ipc-handle-group'
+import { FORK_BOTS_IPC_CHANNELS } from '../fork-bots/bot-chat-project-channels'
 
 export const NOTEBOOK_IPC_CHANNELS = [
   'notebook:listPythonEnvironments',
@@ -59,6 +60,10 @@ export function registerLazyRareIpcHandlers(store: Store): void {
   registerLazyIpcHandleGroup(PET_IPC_CHANNELS, async (ipc) => {
     const { registerPetHandlers } = await import('../pets/pet')
     registerPetHandlers(ipc)
+  })
+  registerLazyIpcHandleGroup(FORK_BOTS_IPC_CHANNELS, async (ipc) => {
+    const { registerForkBotsHandlers } = await import('../fork-bots/bot-chat-project-handlers')
+    registerForkBotsHandlers(store, ipc)
   })
   registerLazyIpcHandleGroup(LINK_PREVIEW_IPC_CHANNELS, async (ipc) => {
     const { registerLinkPreviewHandlers } = await import('../link-preview')

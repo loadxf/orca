@@ -128,3 +128,35 @@ export function classifyChildAgents(threads: readonly ChildAgentClassifiableThre
   }
   return { parentPaneKeyByChild, hidden }
 }
+
+/** Panes with a running agent anywhere beneath them: a chat is still working while what it started runs. */
+export function panesWithRunningChildAgents(
+  runningPaneKeys: Iterable<string>,
+  parentPaneKeyByChild: ReadonlyMap<string, string>
+): Set<string> {
+  const busy = new Set<string>()
+  for (const paneKey of runningPaneKeys) {
+    let parent = parentPaneKeyByChild.get(paneKey)
+    // Lineage can hold cycles (classifyChildAgents keeps them top-level); stop at a pane already seen.
+    while (parent !== undefined && !busy.has(parent)) {
+      busy.add(parent)
+      parent = parentPaneKeyByChild.get(parent)
+    }
+  }
+  return busy
+}
+
+const busyParentsByThreads = new WeakMap<readonly ChildAgentClassifiableThread[], Set<string>>()
+
+/** panesWithRunningChildAgents over a whole thread list, kept per list. */
+export function busyParentPaneKeys(threads: readonly ChildAgentClassifiableThread[]): Set<string> {
+  let busy = busyParentsByThreads.get(threads)
+  if (!busy) {
+    const running = threads
+      .filter((thread) => isRunningActivityState(thread.currentAgentState))
+      .map((thread) => thread.paneKey)
+    busy = panesWithRunningChildAgents(running, classifyChildAgents(threads).parentPaneKeyByChild)
+    busyParentsByThreads.set(threads, busy)
+  }
+  return busy
+}

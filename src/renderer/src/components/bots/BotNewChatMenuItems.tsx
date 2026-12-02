@@ -1,9 +1,5 @@
 import React from 'react'
-import {
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator
-} from '@/components/ui/dropdown-menu'
+import { DropdownMenuItem, DropdownMenuLabel } from '@/components/ui/dropdown-menu'
 import { useTranslate } from '@/i18n/use-translate'
 import type { Bot } from '../../../../shared/bot-types'
 import { chatUnavailableLabel } from '../agent/launch-menu/agent-menu-row-presentation'
@@ -13,8 +9,8 @@ import { botAgentLabel } from './bot-presentation'
 import { useBotNewChatLaunch } from './use-bot-new-chat-launch'
 import { botNewChatAgents } from '../../../../shared/bots/bot-agent-choices'
 
-/** The + menu's bot items in a bot's home: a new Home Chat, then a side chat with the bot on each
- *  agent it can be. The menu's search field keeps focus on open, as in every other workspace; while
+/** The + menu's bot items in a bot's home: a new chat with the bot on each agent it can be; there
+ *  is no New Home Chat. The menu's search field keeps focus on open, as in every other workspace; while
  *  it holds a query the same chats are search results instead (`buildBotNewChatSearchOptions`). */
 export function BotNewChatMenuItems({
   bot,
@@ -24,21 +20,11 @@ export function BotNewChatMenuItems({
   model: NewTabAgentMenuModel
 }): React.JSX.Element {
   const t = useTranslate()
-  const { startSideChat, newHomeChat } = useBotNewChatLaunch(bot)
+  const { startSideChat } = useBotNewChatLaunch(bot)
 
   const entries = botNewChatAgents(bot, model)
   return (
     <>
-      <DropdownMenuItem variant="create" onSelect={() => void newHomeChat()}>
-        <BotAgentAvatar bot={bot} agent={bot.agent} />
-        <span className="min-w-0 flex-1 truncate">
-          {t('bots.newHomeChat.action', 'New Home Chat')}
-        </span>
-        <span className="font-normal text-muted-foreground">
-          {t('bots.newHomeChat.hint', 'starts fresh')}
-        </span>
-      </DropdownMenuItem>
-      <DropdownMenuSeparator />
       <DropdownMenuLabel>
         {t('bots.sideChatsWith', 'Side chats with {{name}}', { name: bot.name })}
       </DropdownMenuLabel>

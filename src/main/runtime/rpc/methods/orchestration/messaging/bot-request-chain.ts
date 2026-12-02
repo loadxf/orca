@@ -1,8 +1,13 @@
 // Where a new bot request sits in its chain, kept on its record for tracing: a turn a request woke
 // continues that request's chain.
 import { createHash } from 'node:crypto'
-import type { BotActingTurn } from '../../../../../bots/bot-request-asker'
 import type { OrchestrationDb } from '../../../../orchestration/db/orchestration-db'
+import {
+  forkHandover,
+  forkHandoverRecheck,
+  type ForkHandoverSend
+} from '../../../../../fork-bots/fork-handover'
+import type { ActingSender } from './bot-recipient'
 
 export type BotRequestChain = {
   /** The new request's hop: 1 from a person's turn, one past the deepest request that woke the turn. */
@@ -11,26 +16,37 @@ export type BotRequestChain = {
   rootKey: string | null
   /** The sending turn, which with a send's target and text names that send; null when no turn does. */
   turnKey: string | null
+  /** Fork (plan 8.2): the project the sending chat is filed under; null for none. */
+  projectId: string | null
+  /** Fork (plan 8.2, 8.3): the same rules again, run in step with storing the request. */
+  recheck: (reserved: boolean) => void
 }
 
-/** Read from Orca's records of the waking requests, never from the sender's text. */
+/** Read from Orca's records of the waking requests, never from the sender's text. With `handover`,
+ *  the fork's rules apply to the send: the project's bots only, and the chain's limits (fork-handover.ts). */
 export function botRequestChain(
   db: OrchestrationDb,
-  sessionId: string | null,
-  turn: Pick<BotActingTurn, 'rootItemId' | 'requestIds'>
+  acting: Pick<ActingSender, 'sessionId' | 'turn' | 'worker'>,
+  handover?: ForkHandoverSend
 ): BotRequestChain {
+  const { sessionId, turn } = acting
   const turnKey = sessionId && turn.rootItemId ? `${sessionId}:${turn.rootItemId}` : null
   const parents = turn.requestIds.flatMap((id) => {
     const row = db.getBotRequest(id)
     return row ? [row] : []
   })
-  if (parents.length === 0) {
-    return { depth: 1, rootKey: turnKey, turnKey }
-  }
+  const read =
+    parents.length === 0
+      ? { depth: 1, rootKey: turnKey }
+      : { depth: Math.max(...parents.map((row) => row.depth)) + 1, rootKey: parents[0].root_key }
   return {
-    depth: Math.max(...parents.map((row) => row.depth)) + 1,
-    rootKey: parents[0].root_key,
-    turnKey
+    turnKey,
+    ...(handover ? forkHandover(db, acting, read, handover) : { ...read, projectId: null }),
+    recheck: (reserved) => {
+      if (handover) {
+        forkHandoverRecheck(db, acting, read, handover, reserved)
+      }
+    }
   }
 }
 

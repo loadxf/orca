@@ -20,6 +20,7 @@ import { useBotHostLabel } from './use-bot-host-label'
 import { WorkerActivityRow } from './WorkerActivityRow'
 import { useBotUsageLimitStopIndex } from './use-bot-usage-limit-stops'
 import { UsageLimitStopMark, usageLimitStopMeta } from './BotUsageLimitMark'
+import { ForkWorkerBesideMenu, type BesideChatParent } from '../fork-bots/ForkShowBesideChat'
 
 export function WorkerStateIcon({
   state
@@ -152,12 +153,15 @@ export function BotChatTreeWorkerRow({
   bot,
   worker,
   chat,
-  showChat = false
+  showChat = false,
+  parent
 }: {
   bot: Bot
   worker: BotChatTreeWorker
   /** The parent chat as the hover card names it. */
   chat: string
+  /** The parent chat itself, where its agent's chat can show beside it. */
+  parent?: BesideChatParent
   /** Listed apart from its chat, so a second line names it. */
   showChat?: boolean
 }): React.JSX.Element {
@@ -184,36 +188,38 @@ export function BotChatTreeWorkerRow({
   const onOpen = botChatTreeWorkerOpen(bot, worker)
   const running = botChatTreeWorkerRunning(worker)
   return (
-    <WorkerActivityRow
-      dispatchId={dispatchId ?? ''}
-      title={worker.title}
-      dot={null}
-      running={running}
-      chat={chat}
-      coordinator={bot.name}
-      workspaceId={worktreeId ?? null}
-      worker={null}
-      canStop={running && Boolean(dispatchId)}
-      target={botTarget(bot)}
-      agent={worker.agent}
-      summary={worker.summary}
-      nested={{ settled: !running }}
-      icon={
-        stop ? (
-          <UsageLimitStopMark stop={stop} />
-        ) : worker.waitsOnBackground ? (
-          <AgentStateDot state="monitoring" size="md" title={null} />
-        ) : (
-          <WorkerStateIcon state={worker.state} />
-        )
-      }
-      meta={stop ? usageLimitStopMeta(t, stop) : <Meta bot={bot} worker={worker} host={host} />}
-      detail={
-        showChat ? (
-          <span className="block truncate text-2xs text-muted-foreground">{line2}</span>
-        ) : null
-      }
-      onOpen={onOpen}
-    />
+    <ForkWorkerBesideMenu parent={parent} worker={worker} onOpen={onOpen}>
+      <WorkerActivityRow
+        dispatchId={dispatchId ?? ''}
+        title={worker.title}
+        dot={null}
+        running={running}
+        chat={chat}
+        coordinator={bot.name}
+        workspaceId={worktreeId ?? null}
+        worker={null}
+        canStop={running && Boolean(dispatchId)}
+        target={botTarget(bot)}
+        agent={worker.agent}
+        summary={worker.summary}
+        nested={{ settled: !running }}
+        icon={
+          stop ? (
+            <UsageLimitStopMark stop={stop} />
+          ) : worker.waitsOnBackground ? (
+            <AgentStateDot state="monitoring" size="md" title={null} />
+          ) : (
+            <WorkerStateIcon state={worker.state} />
+          )
+        }
+        meta={stop ? usageLimitStopMeta(t, stop) : <Meta bot={bot} worker={worker} host={host} />}
+        detail={
+          showChat ? (
+            <span className="block truncate text-2xs text-muted-foreground">{line2}</span>
+          ) : null
+        }
+        onOpen={onOpen}
+      />
+    </ForkWorkerBesideMenu>
   )
 }

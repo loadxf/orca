@@ -5,6 +5,7 @@ import { useOrcaTeamFeatureBlocked } from '@/lib/orca-team-policy'
 import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
 import { useBotSettingsAccounts, useBotSettingsComputers } from './bot-settings-computers'
 import { BotAccountGroup, BotComputerGroup } from './BotSettingsGroups'
+import { ForkDefaultComputerSetting } from '../../fork-bots/ForkDefaultComputerSetting'
 
 /** The bots switch and this computer's bot settings, then each Orca account and each computer with bots. */
 export function BotsSettingsPane({
@@ -53,6 +54,7 @@ export function BotsSettingsPane({
             updateSettings({ skipNewHomeChatConfirm: !settings.skipNewHomeChatConfirm })
           }
         />
+        <ForkDefaultComputerSetting />
       </div>
       <div className="space-y-6">
         {accounts.map((account) => (

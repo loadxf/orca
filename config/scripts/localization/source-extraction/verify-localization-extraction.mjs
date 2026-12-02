@@ -5,6 +5,10 @@ import process from 'node:process'
 import { pathToFileURL } from 'node:url'
 
 import { collectSourceFiles } from '../catalog-validation/verify-localization-catalog.mjs'
+import {
+  mergeForkEnglishCatalog,
+  readForkEnglishCatalog
+} from '../catalog-validation/fork-english-catalog.mjs'
 
 const EN_CATALOG_PATH = path.join('src', 'renderer', 'src', 'i18n', 'locales', 'en.json')
 const PLACEHOLDER_RE = /\{\{[^}]+\}\}/g
@@ -192,11 +196,14 @@ export async function main(root = process.cwd()) {
   const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'orca-i18next-extraction-'))
 
   try {
-    const [extractedCatalog, englishCatalog, keyEvidence] = await Promise.all([
-      extractToTemporaryCatalog(root, tempDir),
-      fs.readFile(path.join(root, EN_CATALOG_PATH), 'utf8').then(JSON.parse),
-      collectSourceKeyEvidence(root)
-    ])
+    const [extractedCatalog, upstreamEnglishCatalog, forkEnglishCatalog, keyEvidence] =
+      await Promise.all([
+        extractToTemporaryCatalog(root, tempDir),
+        fs.readFile(path.join(root, EN_CATALOG_PATH), 'utf8').then(JSON.parse),
+        readForkEnglishCatalog(root),
+        collectSourceKeyEvidence(root)
+      ])
+    const englishCatalog = mergeForkEnglishCatalog(upstreamEnglishCatalog, forkEnglishCatalog)
     const result = compareExtraction(extractedCatalog, englishCatalog)
     const unreferenced = findUnreferencedKeys(result.orphans, result.extracted, keyEvidence)
 

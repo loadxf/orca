@@ -7,14 +7,11 @@ import { formatShortTimeAgo } from '../../../../shared/time-format/short-time-ag
 import { cn } from '@/lib/class-names'
 import { useAppStore } from '@/store'
 import type { Bot } from '../../../../shared/bot-types'
-import {
-  botChatFoldKey,
-  chatFoldSummary,
-  type BotChatTreeChat
-} from '../../../../shared/bots/bot-chat-tree'
+import { botChatFoldKey, chatFoldSummary } from '../../../../shared/bots/bot-chat-tree'
 import {
   botLiveWorkspaceIds,
-  botSidebarListedChats
+  botSidebarListedChats,
+  orderBotChatsByRecency
 } from '../../../../shared/bots/bot-sidebar-chat-groups'
 import {
   botSidebarWorkerPagingLabel,
@@ -31,6 +28,7 @@ import { openBotSession } from './bot-session-open'
 import { botSidebarEntryKey } from './bot-sidebar-entry-keys'
 import { useBotsRevealRequest } from './bots-sidebar-reveal-context'
 import { BotSidebarOlderToggle } from './BotSidebarOlderChats'
+import { ForkBesideChatScope } from '../fork-bots/ForkShowBesideChat'
 import {
   useBotHomeFrontTab,
   useBotSidebarOlderChats,
@@ -70,7 +68,8 @@ export function BotSidebarChats({
   onOpen: () => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const { chats, workspaceChats } = tree
+  const { workspaceChats } = tree
+  const chats = useMemo(() => orderBotChatsByRecency(tree.chats), [tree.chats])
   // Only this bot's chats' folds, so a fold anywhere else re-renders nothing here.
   // Only the chats it lists, keyed once per chat list, not on every store write the selector runs for.
   const listed = useMemo(() => botSidebarListedChats(chats), [chats])
@@ -263,10 +262,6 @@ function olderRowView(chatView: BotSidebarChatView<Worktree>): BotSidebarChatVie
   }
 }
 
-function chatTitle(t: ReturnType<typeof useTranslate>, chat: BotChatTreeChat): string {
-  return chat.origin === 'home' ? t('bots.chats.home', 'Home Chat') : chat.title
-}
-
 function trailingText(t: Translate, trailing: BotSidebarChatTrailing | null): string | null {
   if (!trailing) {
     return null
@@ -300,7 +295,7 @@ function BotSidebarChat({
   const t = useTranslate()
   const { chat, foldable, open, lines, paging, steps } = view
   const { active, toggle, highlight } = useBotChatPress(bot, chat.chatId)
-  const title = chatTitle(t, chat)
+  const title = chat.title
   const label = useBotChatLabel(chat, title)
   const trailing = trailingText(t, view.trailing)
   // A press only switches to the chat; only the chevron shows or hides its workers. Pressed while
@@ -352,7 +347,7 @@ function BotSidebarChat({
           <span
             className={cn(
               'min-w-0 flex-1 truncate text-foreground',
-              (chat.unread || active) && 'font-semibold'
+              chat.unread && 'font-semibold'
             )}
           >
             {title}
@@ -371,14 +366,16 @@ function BotSidebarChat({
       </BotChatContextMenu>
       {open ? (
         <div className="ml-3 flex flex-col gap-1">
-          <AttachedWorktreeCards
-            roots={lines}
-            lineageChildrenByParentIdentity={lineageChildrenByParentIdentity}
-            compactLine
-            lineOwnerHostId={bot.hostId}
-            lineNotes={notes}
-            onOpen={onOpen}
-          />
+          <ForkBesideChatScope parent={{ bot, chat, openChat: () => pressRow({ detail: 1 }) }}>
+            <AttachedWorktreeCards
+              roots={lines}
+              lineageChildrenByParentIdentity={lineageChildrenByParentIdentity}
+              compactLine
+              lineOwnerHostId={bot.hostId}
+              lineNotes={notes}
+              onOpen={onOpen}
+            />
+          </ForkBesideChatScope>
           <BotChatPaging
             more={
               paging

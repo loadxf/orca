@@ -11,6 +11,7 @@ import {
   resolveDispatchAssigneeParty
 } from '../../../../../../orchestration/addressing/orchestration-party'
 import { buildDispatchPreamble } from '../../../../../../orchestration/workers/launch/worker-dispatch-preamble'
+import { withForkTerminalAgentRules } from '../../../../../../../fork-bots/fork-agent-settings-wiring'
 import { sendAgentTurn } from '../../../../../../orchestration/turn-delivery/send-agent-turn'
 import { createWorkerBriefWriteGuard } from '../../../../../../terminal/wait/launched-agent-write-guard'
 import { sendStructuredWorkerPreamble } from '../../../structured-workers/orchestration-structured-worker-session'
@@ -142,7 +143,11 @@ export async function deliverWorkerDispatchPreamble(args: {
       beforeWrite,
       // Its receipt names a withheld Enter, so the coordinator is told why the brief waits.
       withholdSubmitOnDialog: true,
-      turn: { purpose: 'dispatch-preamble', body: preamble, operationId: args.requestId }
+      turn: {
+        purpose: 'dispatch-preamble',
+        body: withForkTerminalAgentRules(preamble, args.db, args.dispatchId),
+        operationId: args.requestId
+      }
     })
     return { prompt: sent.prompt }
   } finally {

@@ -9,7 +9,6 @@ import type { AutomationRun } from '../../shared/automations/history/automation-
 import type { Bot } from '../../shared/bot-types'
 import { botOfHomeWorkspace } from '../../shared/bots/bot-homes'
 import type { BotChatOrigin, BotChatTreeChat } from '../../shared/bots/bot-chat-tree'
-import { HOME_CHAT_TITLE } from '../../shared/bots/bot-chat-tree-model'
 import type { ExternalConversationLink } from '../../shared/connectors/external-conversation-link'
 import {
   isOrcaSessionId,
@@ -179,12 +178,12 @@ function botChatBaseChatOfRow(
   return {
     chatId: row.id,
     home: row.home,
-    title: row.home
-      ? HOME_CHAT_TITLE
-      : row.title ||
-        origin?.title ||
-        // An unnamed chat keeps the name its tab gave it once the tab closes.
-        (root ? defaultAgentChatLabel(root.provider) : NEW_CHAT_TITLE),
+    // The Home Chat too: it is titled from its content like any chat.
+    title:
+      row.title ||
+      origin?.title ||
+      // An unnamed chat keeps the name its tab gave it once the tab closes.
+      (root ? defaultAgentChatLabel(root.provider) : NEW_CHAT_TITLE),
     origin: origin?.origin ?? 'side',
     ...(origin && 'label' in origin && origin.label ? { originLabel: origin.label } : {}),
     lastActiveAt: row.lastActivityAt,

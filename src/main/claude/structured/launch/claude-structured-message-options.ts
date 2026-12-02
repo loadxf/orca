@@ -29,6 +29,7 @@ import {
   type StructuredAgentSessionLogger
 } from '../../../native-chat/agent-session-wire/host/structured-agent-session-logger'
 import { claudeTakesFlagSettings, setClaudeStructuredOption } from './claude-structured-options'
+import { refreshForkClaudeFence } from '../../../fork-bots/fork-memory-fence-refresh'
 import type { ClaudeSession } from '../claude-structured-session-state'
 import {
   applyKeptClaudeModeOwed,
@@ -285,6 +286,11 @@ export async function dispatchClaudeMessage(
             () => applyClaudeFullAccessFallback(session, timeoutMs, input.signal)
           ))
       input.signal?.throwIfAborted()
+      // Fork: the newest bot file fence (plan 9.3).
+      await waitForPromiseWithSignal(
+        refreshForkClaudeFence(session, input.sessionId, timeoutMs),
+        input.signal
+      )
       await input.beforeDispatch?.()
       input.onExecutionSnapshot?.()
       ranOptions = claudeExecutionObservations(session)

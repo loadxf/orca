@@ -15,6 +15,7 @@ import {
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import type { SettingsRenderContext } from './settings-render-context'
+import { ForkProjectBotsSection } from '../../fork-bots/ForkProjectBotsSection'
 
 export function renderProjectSettingsSections(
   context: SettingsRenderContext,
@@ -113,6 +114,9 @@ export function renderProjectSettingsSections(
                 }
                 writeSourceControlAiSettings={interactions.writeSourceControlAiSettings}
               />
+            ) : null}
+            {view.isSectionMounted(repoSectionId) ? (
+              <ForkProjectBotsSection project={project} />
             ) : null}
           </SettingsSection>
         )

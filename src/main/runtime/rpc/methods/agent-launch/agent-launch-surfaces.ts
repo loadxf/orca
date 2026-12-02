@@ -37,6 +37,9 @@ import {
   agentLaunchTabViewerRule,
   type AgentLaunchView
 } from './agent-launch-tab-publication'
+import { assertForkAgentSurfaceFenceable } from '../../../../fork-bots/fork-fenceable-agents'
+// agent-launch.ts is at its line cap; its pre-effect fork check comes through here.
+export { assertForkAgentLaunchFenceable } from '../../../../fork-bots/fork-fenceable-agents'
 
 /** Replay-safe launches keep the nested attach in the same stable caller namespace as the launch. */
 export function agentLaunchSurfaceFactory(
@@ -63,6 +66,7 @@ export function agentLaunchSurfaceFactory(
       firstMessage,
       signal
     }) => {
+      assertForkAgentSurfaceFenceable(context, { agent, mode: 'structured' })
       const sessionId = requested ?? createOrcaSessionId(randomUUID)
       const supported = supportedStructuredSeedOptions(
         agent,
@@ -148,6 +152,7 @@ export function agentLaunchSurfaceFactory(
       accountEnv,
       signal
     }) => {
+      assertForkAgentSurfaceFenceable(context, { agent, mode: 'terminal' })
       const launchPreferences = toAgentLaunchPreferences(options, agent)
       const attributedLaunchSource = callerLaunchSource(context, launchSource)
       let promptRodeLaunchCommand = false

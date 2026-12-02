@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react'
-import { clearCompletedActivity, isClearableActivityThread } from './activity-clear-completed'
+import { canClearActivityThread, clearCompletedActivity } from './activity-clear-completed'
 import { createActivityThreadActions } from './activity-thread-actions'
 import type { AgentPaneThread } from '../threads/activity-thread-types'
 
@@ -54,7 +54,7 @@ export function useActivityThreadActionBindings({
     [markAllReadThreads]
   )
   const hasCompletedThreads = useMemo(
-    () => visibleThreads.some(isClearableActivityThread),
+    () => visibleThreads.some((thread) => canClearActivityThread(thread)),
     [visibleThreads]
   )
   const handleClearCompleted = useCallback(() => {

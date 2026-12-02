@@ -21,7 +21,7 @@ import {
   type BotChatSearchAsk
 } from '../../../../shared/bots/use-bot-chat-search'
 import type { BotChatSearchResult } from '../../../../shared/bots/bot-chat-search'
-import { BotChatTreeGroup } from './BotChatTreeGroup'
+import { BotChatTreeGroup, openChat } from './BotChatTreeGroup'
 import {
   BotUsageLimitStopsContext,
   indexUsageLimitStops,
@@ -208,6 +208,7 @@ function BotChatsTab({ bot }: { bot: Bot }): React.JSX.Element {
                   worker={worker}
                   chat={chat.title || t('bots.chats.untitled', 'New chat')}
                   showChat
+                  parent={{ bot, chat, openChat: () => openChat(bot, chat) }}
                 />
               ))}
             </>

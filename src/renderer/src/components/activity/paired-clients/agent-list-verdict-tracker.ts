@@ -4,7 +4,8 @@ import { isRunningActivityState } from '../events/activity-event-state'
 import { isClearableActivityThread } from '../thread-list/activity-clear-completed'
 import {
   childAgentLineageInputs,
-  classifyChildAgents
+  classifyChildAgents,
+  panesWithRunningChildAgents
 } from '../threads/activity-thread-child-agent'
 import { activityThreadStatusId } from '../threads/activity-thread-presentation'
 import type { AgentPaneThread } from '../threads/activity-thread-types'
@@ -48,6 +49,22 @@ function threadVerdict(thread: AgentPaneThread): ListedVerdict {
   return verdict
 }
 
+// A chat whose agents still run is working, not finished, and cannot be cleared. A failure stays shown.
+const FINISHED_STATUSES = new Set<ListedVerdict['status']>([
+  'done',
+  'idle',
+  'interrupted',
+  'unconfirmed'
+])
+
+function busyVerdict(verdict: ListedVerdict): ListedVerdict {
+  return {
+    ...verdict,
+    status: FINISHED_STATUSES.has(verdict.status) ? 'working' : verdict.status,
+    clearable: false
+  }
+}
+
 function sameVerdict(a: AgentListVerdict, b: AgentListVerdict): boolean {
   if (a === b) {
     return true
@@ -79,6 +96,9 @@ export function createAgentListVerdictTracker() {
   let winnerByHandle = new Map<string, string>()
   let orchestratedThreads = 0
   let parentByChild = new Map<string, string>()
+  const runningPanes = new Set<string>()
+  // Panes with a running agent beneath them.
+  let busyPanes = new Set<string>()
   let pending = new Set<string>()
   let full = true
 
@@ -183,13 +203,50 @@ export function createAgentListVerdictTracker() {
     }
   }
 
+  /** Re-derives busy parents when a pane starts or stops running or lineage moves; marks the changed ones. */
+  function refreshBusyPanes(
+    sources: AgentListVerdictSources,
+    dirty: Set<string>,
+    lineageChanged: boolean
+  ): void {
+    let runningChanged = false
+    for (const paneKey of dirty) {
+      const running = isRunningActivityState(sources.thread(paneKey)?.currentAgentState)
+      if (running !== runningPanes.has(paneKey)) {
+        runningChanged = true
+        if (running) {
+          runningPanes.add(paneKey)
+        } else {
+          runningPanes.delete(paneKey)
+        }
+      }
+    }
+    if (!runningChanged && !lineageChanged) {
+      return
+    }
+    const next = panesWithRunningChildAgents(runningPanes, parentByChild)
+    for (const paneKey of next) {
+      if (!busyPanes.has(paneKey)) {
+        dirty.add(paneKey)
+      }
+    }
+    for (const paneKey of busyPanes) {
+      if (!next.has(paneKey)) {
+        dirty.add(paneKey)
+      }
+    }
+    busyPanes = next
+  }
+
   function verdictFor(
     paneKey: string,
     sources: AgentListVerdictSources
   ): AgentListVerdict | undefined {
     const thread = sources.thread(paneKey)
     if (thread) {
-      const verdict = threadVerdict(thread)
+      const verdict = busyPanes.has(paneKey)
+        ? busyVerdict(threadVerdict(thread))
+        : threadVerdict(thread)
       const childOf = parentByChild.get(paneKey)
       if (!childOf) {
         return verdict
@@ -233,7 +290,9 @@ export function createAgentListVerdictTracker() {
           dirty.add(paneKey)
         }
       }
+      const lineageBefore = parentByChild
       refreshLineage(sources, dirty)
+      refreshBusyPanes(sources, dirty, lineageBefore !== parentByChild)
       full = false
       const changes: AgentListVerdictChanges = { changed: {}, removed: [] }
       for (const paneKey of dirty) {

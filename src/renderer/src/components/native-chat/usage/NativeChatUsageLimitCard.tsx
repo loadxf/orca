@@ -311,6 +311,7 @@ export function NativeChatUsageLimitCard({
             {slotKey === 'tools' ? (
               <>
                 {actions?.account ? <span className="contents">{actions.account}</span> : null}
+                {actions?.continueWithModel}
                 {shownClockAuto ? (
                   // Locally, a host still loading or yet to publish offers the setting as "off".
                   <UsageLimitAutoContinueTool

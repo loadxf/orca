@@ -8,6 +8,9 @@ export const OLDER_BOT_CHAT_AGE_MS = 24 * 60 * 60 * 1000
 /** Fewer than this due, nothing folds: a toggle in place of one row saves nothing. */
 const OLDER_BOT_CHATS_MIN = 2
 
+/** Past this many listed chats, the oldest settled ones fold as older too, whatever their age. */
+export const BOT_SIDEBAR_RECENT_CHATS_LIMIT = 8
+
 /** A time usable as age evidence: finite and positive; anything else proves nothing. */
 function knownTime(value: number | undefined): number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0
@@ -181,22 +184,39 @@ export type OlderBotSidebarChats<T> = {
 }
 
 /** The sidebar's chats split into those that list and those folded as older, each in the given order:
- *  a chat folds once its fold time is at or before `now`, and only when two or more do. */
+ *  a chat folds once its fold time is at or before `now`, or when it is past the recent limit and
+ *  nothing holds it; and only when two or more fold. */
 export function splitOlderBotSidebarChats<T>(
   views: readonly BotSidebarChatView<T>[],
   foldTimes: ReadonlyMap<string, number>,
   now: number,
   /** While set, only these may stay folded and nothing new folds (owner over or in the list, no fresh read). */
-  keepFoldedOnly: ReadonlySet<string> | null
+  keepFoldedOnly: ReadonlySet<string> | null,
+  /** Past this many listed chats the oldest unheld ones fold too; the sidebar passes the recent limit. */
+  recentLimit: number = Number.POSITIVE_INFINITY
 ): OlderBotSidebarChats<T> {
   const due = (view: BotSidebarChatView<T>): boolean =>
     Number.isFinite(now) &&
     (foldTimes.get(view.chat.chatId) ?? Number.POSITIVE_INFINITY) <= now &&
     (keepFoldedOnly === null || keepFoldedOnly.has(view.chat.chatId))
-  const older = views.filter(due)
-  if (older.length < OLDER_BOT_CHATS_MIN) {
+  const olderIds = new Set(views.filter(due).map((view) => view.chat.chatId))
+  // Views come newest first: past the limit, fold from the oldest end, never a chat something holds.
+  let listed = views.length - olderIds.size
+  for (let index = views.length - 1; index >= 0 && listed > recentLimit; index--) {
+    const view = views[index]!
+    const foldable =
+      Number.isFinite(foldTimes.get(view.chat.chatId) ?? Number.POSITIVE_INFINITY) &&
+      (keepFoldedOnly === null || keepFoldedOnly.has(view.chat.chatId))
+    if (foldable && !olderIds.has(view.chat.chatId)) {
+      olderIds.add(view.chat.chatId)
+      listed -= 1
+    }
+  }
+  if (olderIds.size < OLDER_BOT_CHATS_MIN) {
     return { recent: [...views], older: [] }
   }
-  const olderIds = new Set(older.map((view) => view.chat.chatId))
-  return { recent: views.filter((view) => !olderIds.has(view.chat.chatId)), older }
+  return {
+    recent: views.filter((view) => !olderIds.has(view.chat.chatId)),
+    older: views.filter((view) => olderIds.has(view.chat.chatId))
+  }
 }

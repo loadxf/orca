@@ -1,0 +1,77 @@
+// Orca's own commands that read a bot's memory or chats ask the sharing rules (fork-memory-sharing.ts)
+// through these, so one function answers for every one of them (plan 9.3 part 1).
+import { forkCallerOf } from '../../../fork-bots/fork-caller'
+import { assertForkMayReadBot, forkMayReadBot } from '../../../fork-bots/fork-memory-sharing'
+import { forkBotOfSession } from '../../../fork-bots/fork-session-bot'
+import type { RpcContext } from '../core'
+import { forkSettingsOf } from './fork-bots-settings-methods'
+import type { BotMemoryHistoryView } from '../../../../shared/bots/bot-memory-history'
+import { sharedMemoryHistory } from '../../../fork-bots/fork-shared-memory'
+
+type ReadContext = Pick<RpcContext, 'runtime' | 'caller'>
+
+export const FORK_APP_ONLY_READ = 'fork_app_only_read'
+
+export function assertForkReadsBot(context: ReadContext, botId: string): void {
+  const { store, catalog } = forkSettingsOf(context.runtime)
+  assertForkMayReadBot(store, catalog, forkCallerOf(context), botId)
+}
+
+/** Whether the caller may read the bot's memory and chats; the owner reads every bot's. */
+export function forkReadsBot(context: ReadContext): (botId: string) => boolean {
+  const caller = forkCallerOf(context)
+  if (caller.kind === 'owner') {
+    return () => true
+  }
+  const { store, catalog } = forkSettingsOf(context.runtime)
+  return (botId) => forkMayReadBot(store, catalog, caller, botId)
+}
+
+/** The bots a read may answer for: undefined (as asked) for the owner, else those it may read. */
+export function forkReadableBotIds(
+  context: ReadContext,
+  botIds: readonly string[] | undefined
+): readonly string[] | undefined {
+  if (forkCallerOf(context).kind === 'owner') {
+    return botIds
+  }
+  const reads = forkReadsBot(context)
+  return (botIds ?? context.runtime.bots.list().map((bot) => bot.id)).filter(reads)
+}
+
+/** A chat read by its session id: a bot's chat, or an agent a bot's chat started, answers by that
+ *  bot's sharing; a caller always reads its own session. */
+export async function assertForkReadsChat(context: ReadContext, sessionId: string): Promise<void> {
+  const caller = forkCallerOf(context)
+  if (caller.kind === 'owner' || (caller.kind === 'bot' && caller.sessionId === sessionId)) {
+    return
+  }
+  // Installs the lookup of a session's bot, which the bots wiring sets up with the chat host.
+  await context.runtime.ensureStructuredAgentSessionHost()
+  const owner = forkBotOfSession(sessionId)
+  if (owner) {
+    assertForkReadsBot(context, owner.botId)
+  }
+}
+
+/** Reads the app and the phone make (a chat's raw transcript, search across every chat's history):
+ *  no command an agent runs uses them, and they cannot tell whose chat a file is, so an agent is
+ *  refused. */
+export function assertForkAppRead(context: ReadContext, what: string): void {
+  if (forkCallerOf(context).kind !== 'owner') {
+    throw new Error(`${FORK_APP_ONLY_READ}: ${what} is read only in the Orca app.`)
+  }
+}
+
+/** A bot's memory history as the caller gets it: whole for the owner and the bot itself, else as it
+ *  is shared (fork-shared-memory.ts). */
+export function forkMemoryHistoryFor(
+  context: ReadContext,
+  botId: string,
+  rows: readonly BotMemoryHistoryView[]
+): readonly BotMemoryHistoryView[] {
+  const caller = forkCallerOf(context)
+  return caller.kind === 'owner' || (caller.kind === 'bot' && caller.botId === botId)
+    ? rows
+    : sharedMemoryHistory(rows)
+}

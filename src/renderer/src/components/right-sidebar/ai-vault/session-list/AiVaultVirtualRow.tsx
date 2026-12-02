@@ -37,6 +37,7 @@ import {
   hasAiVaultSearchHitPath
 } from '../search/ai-vault-search-session'
 import { useTranslate } from '@/i18n/use-translate'
+import { HAND_OFF_TO_AGENT_OFFERED } from '../../../fork-bots/fork-hand-off-policy'
 
 export type AiVaultListRow =
   | { type: 'group'; group: AiVaultSessionGroup }
@@ -267,7 +268,7 @@ export const AiVaultVirtualRow = memo(function AiVaultVirtualRow({
             }
           }}
           onContinueInNewSession={
-            searchResumeAllowed && continuationWorktreeId
+            HAND_OFF_TO_AGENT_OFFERED && searchResumeAllowed && continuationWorktreeId
               ? () => onContinueInNewSession(row.session, continuationWorktreeId)
               : undefined
           }

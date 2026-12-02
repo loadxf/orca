@@ -9,6 +9,7 @@ import { BOT_ITEMS_UI_READY } from '../../shared/bot-items-ui'
 import { workflowWaitRecipe } from '../../shared/automation-workflow-wait-recipe'
 import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
 import { type BotHomeFilesystem, localBotHomeFilesystem } from './bot-home'
+import { forkBotTools } from '../fork-bots/fork-bot-tools'
 import { botBackgroundCompletionStartsTurn } from './bot-background-completion-wakeup'
 
 // A login shell can put another install's `orca` first on PATH; ORCA_CLI_COMMAND names this session's.
@@ -35,6 +36,7 @@ const BOT_TOOLS = [
   `- Apps through your owner's Composio account (a Composio setup card, an app Orca doesn't connect itself, or an app's events): \`${BOT_ORCA_CLI} skills get orca-cli --reference composio\` first.`,
   `- Bringing over a bot your owner had in another app (Orca's first message says they made you to take one over, or they ask later): \`${BOT_ORCA_CLI} skills get orca-cli --reference bot-import\` first, every time.`,
   `- Projects: \`${BOT_ORCA_CLI} repo list\`. Code work: a worker (see Rules).`,
+  ...forkBotTools(BOT_ORCA_CLI),
   `- Your owner's workspaces, what each agent there was last asked and said, and which bot each is under: \`${BOT_ORCA_CLI} worktree ps --since 7d\`. To take one over when your owner hands it to you or agrees to your offer, move it under your home and ask its agent where it stands: "Take over a workspace" in \`${BOT_ORCA_CLI} skills get orca-cli --reference bots\`.`,
   `- \`${BOT_ORCA_CLI} worktree activate\` and \`${BOT_ORCA_CLI} terminal switch\` only ask an Orca window; never say you opened something on your owner's screen.`,
   `- Other bots and what each is for (on a paired server, also its paired computers' bots): \`${BOT_ORCA_CLI} bot list\`.`,

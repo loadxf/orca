@@ -1,25 +1,31 @@
 import { CHAT_TREE_CAPS, type BotChatTreeChat, type BotChatTreeWorker } from './bot-chat-tree'
+import { NO_HOME_CHAT_ID } from './bot-chat-tree-model'
 
 export type BotSidebarChatGroup<T> = { chat: BotChatTreeChat; workspaces: T[] }
 
-/** The chats the sidebar lists: only those with an open tab; an older host doesn't say, so its open chats all list. */
+/** The chats the sidebar lists: every chat of the bot, in the order given, but the Home row of a bot
+ *  that has no Home Chat yet. The full list is unbounded (Slack and Linear threads, automation runs),
+ *  so `splitOlderBotSidebarChats` caps it. */
 export function botSidebarListedChats(chats: readonly BotChatTreeChat[]): BotChatTreeChat[] {
-  return chats.filter((chat) => !chat.closed && chat.tab !== false)
+  return chats.filter((chat) => chat.chatId !== NO_HOME_CHAT_ID)
 }
 
-/** The sidebar's chats (those with an open tab) in the panel's order, each with the bot workspaces its
- *  workers have, live ones first. One no chat has goes under Home Chat; one whose chat has no tab is left out. */
+/** A bot's chats newest first, as the desktop sidebar lists them under the bot. */
+export function orderBotChatsByRecency(chats: readonly BotChatTreeChat[]): BotChatTreeChat[] {
+  return chats.toSorted((a, b) => b.lastActiveAt - a.lastActiveAt)
+}
+
+/** The sidebar's chats in the given order, Home Chat not pinned, each with the bot workspaces its
+ *  workers have, live ones first. One no chat has goes under Home Chat. */
 export function groupBotWorkspacesByChat<T extends { id: string }>(
   chats: readonly BotChatTreeChat[],
   workspaces: readonly T[],
   workspaceChats: Readonly<Record<string, string>>
 ): BotSidebarChatGroup<T>[] {
-  const open = botSidebarListedChats(chats)
-  const listed = [
-    ...open.filter((chat) => chat.origin === 'home'),
-    ...open.filter((chat) => chat.origin !== 'home')
-  ]
-  const groups = listed.map((chat): BotSidebarChatGroup<T> => ({ chat, workspaces: [] }))
+  const groups = botSidebarListedChats(chats).map((chat): BotSidebarChatGroup<T> => ({
+    chat,
+    workspaces: []
+  }))
   const byChatId = new Map(groups.map((group) => [group.chat.chatId, group]))
   // Within a chat, a workspace waiting on the owner leads, then running ones; Smart order otherwise.
   const ranked = rankBotWorkspacesByLive(chats, workspaces)

@@ -3,6 +3,7 @@ import type { StructuredAgentSessionHost } from '../../../native-chat/agent-sess
 import { getStructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import { runsForBot } from '../../../bots/bot-session-tabs'
+import { forkCallerTokens } from '../../../fork-bots/fork-caller-tokens'
 import type { StructuredAgentSessionCloseCause } from '../../../native-chat/agent-session-wire/termination/structured-agent-session-host-lifetime'
 import {
   observeStructuredSession,
@@ -108,6 +109,8 @@ export async function closeStructuredAgentSessionChild(
     }
   }
   await retireCapturedStructuredSessionSurface(host, sessionId, surface, options.runtime)
+  // Fork: a stopped chat's caller token is revoked; a relaunch mints a new one.
+  forkCallerTokens.revokeSession(sessionId)
   return {
     stopped: true,
     closeAttempted: true,

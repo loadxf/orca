@@ -124,6 +124,12 @@ export function serializeSidebarRow(
         field('hostLabel', row.hostContextLabel ? JSON.stringify(row.hostContextLabel) : undefined),
         field('hostId', row.hostContextHostId)
       ])
+    case 'fork-project-chats':
+      return line('FORK_CHATS', [
+        field('key', row.key),
+        field('project', row.projectId),
+        field('chats', row.filings.map((filing) => filing.chatId).join(','))
+      ])
     case 'new-external-worktrees-inbox':
       return line('INBOX', [
         field('key', row.key),
