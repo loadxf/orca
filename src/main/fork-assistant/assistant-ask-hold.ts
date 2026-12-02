@@ -9,8 +9,8 @@ import { assistantBotId } from './assistant-mark'
 import { fromAssistant } from './assistant-not-coding'
 import { alwaysAllows, taintChat } from './assistant-always-allow'
 import { recordActivity } from './assistant-activity'
-import { ownerCall } from './assistant-ask-run'
-import { queueAsk, type QueuedAsk } from './assistant-ask-store'
+import { ownerCall } from './assistant-owner-call'
+import { heldMessage, queueAsk } from './assistant-ask-store'
 import { GOOGLE_ASK_RULES } from './assistant-ask-google'
 import { TOOL_ASK_RULES } from './assistant-tool-hold'
 import { kindRule } from './assistant-ask-kinds'
@@ -63,16 +63,6 @@ export function storedParams(params: unknown): unknown {
     return params
   }
   return Object.fromEntries(Object.entries(params).filter(([key]) => !CALLER_FIELDS.has(key)))
-}
-
-export function heldMessage({ ask, repeat }: QueuedAsk): string {
-  if (repeat === 'declined') {
-    return `Not done: your owner declined this (${ask.id}) in the last day. Don't do it another way; ask them in chat if it still matters.`
-  }
-  if (repeat === 'waiting') {
-    return `Not done yet: this is already waiting for your owner's OK as ${ask.id}. Don't retry it or do it another way.`
-  }
-  return `Not done yet: your owner approves this first. Orca queued it as ${ask.id} ("${ask.summary}") and will note their answer in this chat. Don't retry it or do it another way.`
 }
 
 export type AskAnnouncer = (ask: AssistantAsk) => void

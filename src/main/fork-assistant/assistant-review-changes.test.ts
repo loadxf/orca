@@ -17,7 +17,7 @@ vi.mock('../fork-store/fork-store', async (load) => ({
   getActiveForkStore: () => store
 }))
 const ran: string[] = []
-vi.mock('./assistant-ask-run', () => ({
+vi.mock('./assistant-owner-call', () => ({
   ownerCall: () => async (method: string) => {
     ran.push(method)
     return { ok: true }

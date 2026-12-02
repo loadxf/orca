@@ -4,8 +4,7 @@
 // exact call through once, and Orca tells the assistant to make it again. Outside servers' tool names
 // can't be listed ahead, so the rule, not a list of names, is what is classified.
 import type { ServerResponse } from 'node:http'
-import { askFingerprint, queueAsk } from './assistant-ask-store'
-import { heldMessage } from './assistant-ask-hold'
+import { askFingerprint, heldMessage, queueAsk } from './assistant-ask-store'
 import { assistantBotId } from './assistant-mark'
 import type { AskAnnouncer, AskFirstRule } from './assistant-ask-hold'
 import { notifyForkBotsChanged } from '../fork-bots/fork-bots-changed'

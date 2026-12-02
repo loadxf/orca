@@ -4,13 +4,11 @@
 // blind, and SOUL.md for how to sound.
 import { join } from 'node:path'
 import type { Bot } from '../../shared/bot-types'
-import type { CalendarListView } from '../../shared/google/google-read-types'
 import { fenceQuotedText } from '../../shared/quoted-text-fence'
-import { googleApi } from '../google/google-api-client'
-import { listCalendarEvents } from '../google/google-calendar-read'
 import { botNameLine } from '../bots/bot-preamble'
 import type { BotHomeFilesystem } from '../bots/bot-home'
 import { OUTSIDE_FORM_RULES } from './assistant-outside-form'
+import { ownerCalendarToday } from './assistant-owner-calendar'
 import { watchAssistantOutsideTurns } from './assistant-outside-turns'
 import { isReviewRun } from './assistant-review-queue'
 
@@ -19,26 +17,6 @@ export const OUTSIDE_CHAT_RULES = [
   'You have no tools here, and nothing you write is sent anywhere by itself. Your owner sees your reply.',
   'Reply with what you would do: a short summary for your owner and, when an answer to the sender makes sense, a draft of it.'
 ].join('\n')
-
-/** Today's events on this computer's default Google account; a line saying why when there are none to show. */
-export async function ownerCalendarToday(
-  read: () => Promise<CalendarListView> = async () =>
-    listCalendarEvents(await googleApi(undefined), { now: Date.now() })
-): Promise<string> {
-  try {
-    const view = await read()
-    if (view.events.length === 0) {
-      return 'Nothing on your owner’s calendar today.'
-    }
-    return view.events
-      .map(
-        (event) => `- ${event.allDay ? 'all day' : `${event.start}–${event.end}`}: ${event.title}`
-      )
-      .join('\n')
-  } catch {
-    return 'Your owner’s calendar is not available here.'
-  }
-}
 
 export async function assistantOutsidePreamble(
   bot: Pick<Bot, 'name'>,

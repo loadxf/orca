@@ -42,6 +42,16 @@ export function readAsks(store: ForkStore = getActiveForkStore()): AssistantAsk[
 
 export type QueuedAsk = { ask: AssistantAsk; repeat: 'waiting' | 'declined' | null }
 
+export function heldMessage({ ask, repeat }: QueuedAsk): string {
+  if (repeat === 'declined') {
+    return `Not done: your owner declined this (${ask.id}) in the last day. Don't do it another way; ask them in chat if it still matters.`
+  }
+  if (repeat === 'waiting') {
+    return `Not done yet: this is already waiting for your owner's OK as ${ask.id}. Don't retry it or do it another way.`
+  }
+  return `Not done yet: your owner approves this first. Orca queued it as ${ask.id} ("${ask.summary}") and will note their answer in this chat. Don't retry it or do it another way.`
+}
+
 /** Stores a new ask, or returns the waiting or recently declined one for the same thing. */
 export function queueAsk(
   input: Pick<AssistantAsk, 'method' | 'kind' | 'summary' | 'params' | 'chatSessionId'> & {
