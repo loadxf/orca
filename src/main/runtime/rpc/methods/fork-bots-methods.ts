@@ -8,6 +8,7 @@ import { FORK_BOTS_PLUGIN_METHODS } from './fork-bots-plugin-methods'
 import { forkReadableBotIds } from './fork-bots-read-access'
 import { FORK_BOTS_MEMORY_METHODS } from './fork-bots-memory-methods'
 import { FORK_BOTS_CONTINUE_METHODS } from './fork-bots-continue-methods'
+import { FORK_ASSISTANT_PROPOSE_METHODS } from './fork-assistant-propose-methods'
 
 /** Fork-owned bots methods. */
 export const FORK_BOT_METHODS = [
@@ -28,5 +29,6 @@ export const FORK_BOT_METHODS = [
   ...FORK_BOTS_FILE_METHODS,
   ...FORK_BOTS_PLUGIN_METHODS,
   ...FORK_BOTS_MEMORY_METHODS,
-  ...FORK_BOTS_CONTINUE_METHODS
+  ...FORK_BOTS_CONTINUE_METHODS,
+  ...FORK_ASSISTANT_PROPOSE_METHODS
 ]

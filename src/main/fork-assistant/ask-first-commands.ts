@@ -128,6 +128,8 @@ export const ASK_FIRST_COMMANDS: Readonly<Record<string, AskFirstCommand>> = {
   'bots.groups.reorder': bot,
   'bots.fork.setBotAgentRules': bot,
   'bots.fork.setBotSkill': bot,
+  'bots.fork.proposeSoul': { kind: 'change-bot', when: ANOTHER_BOT },
+  'bots.fork.proposeSkill': { kind: 'change-bot', when: ANOTHER_BOT },
   'bots.fork.setBotClaudePlugin': bot,
   'bots.fork.setBotCodexPlugins': bot,
   'bots.fork.setBotMemorySharing': bot,
