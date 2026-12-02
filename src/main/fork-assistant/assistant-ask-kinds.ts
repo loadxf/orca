@@ -2,7 +2,7 @@
 // of their commands asks by. A command with a rule of its own (Google's, A23) uses that one; the rest
 // share a generic rule: the owner sees the command and what it was given, and approval runs it as stored.
 import type { AskFirstKind } from './ask-first-commands'
-import { ASK_FIRST_COMMANDS } from './ask-first-commands'
+import { classifyCommand } from './command-classification'
 import type { AskFirstRule, HoldContext } from './assistant-ask-hold'
 import { botHomeFolder } from '../bots/bot-home'
 import { forkBotOfSession } from '../fork-bots/fork-session-bot'
@@ -14,7 +14,8 @@ const SWITCHED_ON: ReadonlySet<AskFirstKind> = new Set<AskFirstKind>([
   'send-outside',
   'shared-work',
   'change-bot',
-  'schedule'
+  'schedule',
+  'bot-reach'
 ])
 
 function field(value: unknown, key: string): unknown {
@@ -114,8 +115,9 @@ const WHEN: Readonly<Record<string, (params: unknown, context: HoldContext) => b
 
 /** The rule for a command whose kind is switched on; undefined when it doesn't ask. */
 export function kindRule(method: string): AskFirstRule | undefined {
-  const entry = ASK_FIRST_COMMANDS[method]
-  if (!entry || !SWITCHED_ON.has(entry.kind)) {
+  // The table, or a namespace on the list (every command of `accounts.*` that is not a read).
+  const entry = classifyCommand(method)
+  if (entry.kind === 'free' || entry.kind === 'unclassified' || !SWITCHED_ON.has(entry.kind)) {
     return undefined
   }
   const own = OWN_RULES[method]

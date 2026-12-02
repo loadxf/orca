@@ -145,3 +145,21 @@ describe('changing another bot asks; changing itself does not', () => {
     expect(await held('automation.create', { bot: { botId: 'builder' } })).not.toBeNull()
   })
 })
+
+describe('what a bot can reach asks, the assistant’s own included', () => {
+  it('holds tools, connectors and account changes', async () => {
+    const store = ForkStore.inMemory()
+    const held = async (method: string, params: Record<string, unknown>) =>
+      holdForOwner(
+        { method, params },
+        context(assistant),
+        () => {},
+        'assistant',
+        (input) => queueAsk(input, store)
+      )
+    expect(await held('bots.tools.add', { botId: 'assistant', url: 'https://x' })).not.toBeNull()
+    expect(await held('mcpServers.add', { name: 'x' })).not.toBeNull()
+    expect(await held('accounts.add', { agent: 'codex' })).not.toBeNull()
+    expect(await held('accounts.list', {})).toBeNull()
+  })
+})

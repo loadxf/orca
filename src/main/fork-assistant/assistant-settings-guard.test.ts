@@ -98,10 +98,17 @@ describe('the assistant', () => {
       ['google.bot.set', { botId: assistant(), google: true }],
       ['bots.fork.setBotMemorySharing', { botId: assistant() }]
     ]
+    // Its own reach is an ask (plan 5.1, A27): the guard lets it through to the hold step.
+    const reach = new Set(['bots.tools.add', 'google.bot.set'])
     for (const [method, params] of changes) {
       expect(() => guard(method, params, callFrom('window'))).not.toThrow()
       for (const caller of [fromAssistant, fromOtherBot, fromUnknownAgent]) {
-        expect(() => guard(method, params, callFrom(caller))).toThrow(ASSISTANT_OWNER_ONLY)
+        const call = () => guard(method, params, callFrom(caller))
+        if (caller === fromAssistant && reach.has(method)) {
+          expect(call).not.toThrow()
+        } else {
+          expect(call).toThrow(ASSISTANT_OWNER_ONLY)
+        }
       }
     }
   })
