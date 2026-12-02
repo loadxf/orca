@@ -103,24 +103,14 @@ public class OrcaReservedRegionsModule: Module {
           .intersection(window.bounds)
         keyboardInset = overlap.isNull ? 0 : overlap.height
       }
-      let hasFoldDivision = !window.reservedRegions(kind: .division, options: .includeInactive)
-        .isEmpty
-      let occlusions = window.reservedRegions(kind: .occlusion).map(\.frame)
-      // Same top as the root's (OrcaWindowControlsInset), so pages clear iPad window controls and
-      // the open portrait Duo's top edge too.
+      // Same top as the root's (OrcaWindowControlsInset), so pages clear iPad window controls too.
       var safeAreaInsets = window.safeAreaInsets
       safeAreaInsets.top = max(
         safeAreaInsets.top, window.edgeInsets(for: .safeArea(cornerAdaptation: .vertical)).top)
-      if hasFoldDivision,
-        Self.hasPortraitStatusColumn(
-          bounds: window.bounds, insets: window.safeAreaInsets, occlusions: occlusions)
-      {
-        safeAreaInsets.top = max(safeAreaInsets.top, Self.duoPortraitTopInset)
-      }
       let snapshot = ReservedRegionsSnapshot(
         divisions: window.reservedRegions(kind: .division).map(\.frame),
-        hasFoldDivision: hasFoldDivision,
-        occlusions: occlusions,
+        hasFoldDivision: !window.reservedRegions(kind: .division, options: .includeInactive).isEmpty,
+        occlusions: window.reservedRegions(kind: .occlusion).map(\.frame),
         windowBounds: window.bounds,
         windowSafeAreaInsets: safeAreaInsets,
         keyboardInset: keyboardInset
@@ -129,27 +119,6 @@ public class OrcaReservedRegionsModule: Module {
       guard snapshot != reported else { return }
       reported = snapshot
       onChange?(snapshot.payload)
-    }
-
-    /// Same as OrcaWindowControlsInset's open portrait iPhone Duo top, which the root adds.
-    private static let duoPortraitTopInset: CGFloat = 20
-
-    /// A portrait window whose status bar is a column filling a side inset from a screen edge.
-    private static func hasPortraitStatusColumn(
-      bounds: CGRect, insets: UIEdgeInsets, occlusions: [CGRect]
-    ) -> Bool {
-      guard bounds.height > bounds.width else { return false }
-      for (start, end) in [
-        (bounds.maxX - insets.right, bounds.maxX), (bounds.minX, bounds.minX + insets.left),
-      ] where end - start >= 60 {
-        if occlusions.contains(where: {
-          $0.minX <= start + 1 && $0.maxX >= end - 1
-            && ($0.minY <= bounds.minY + 1 || $0.maxY >= bounds.maxY - 1)
-        }) {
-          return true
-        }
-      }
-      return false
     }
   }
 
