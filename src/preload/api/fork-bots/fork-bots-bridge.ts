@@ -10,6 +10,8 @@ export const forkBotsApi = {
   approveAsk: (args) => ipcRenderer.invoke('forkBots:approveAsk', args),
   listActivity: () => ipcRenderer.invoke('forkBots:listActivity'),
   undoActivity: (args) => ipcRenderer.invoke('forkBots:undoActivity', args),
+  readAlwaysAllow: () => ipcRenderer.invoke('forkBots:readAlwaysAllow'),
+  writeAlwaysAllow: (settings) => ipcRenderer.invoke('forkBots:writeAlwaysAllow', settings),
   onChanged: (callback) => {
     const listener = (): void => callback()
     ipcRenderer.on('forkBots:changed', listener)

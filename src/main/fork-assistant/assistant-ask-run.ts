@@ -3,8 +3,7 @@
 // acted on; the assistant can ask again.
 import { randomUUID } from 'node:crypto'
 import type { AssistantAsk } from '../../shared/fork-assistant/assistant-asks'
-import { RpcDispatcher } from '../runtime/rpc/dispatcher'
-import { DEFAULT_RPC_DISPATCH_CONFIG } from '../runtime/rpc/methods/eager-rpc-method-registry'
+import type { RpcDispatcher } from '../runtime/rpc/dispatcher'
 import { DESKTOP_RPC_CALLER } from '../runtime/rpc/callers/rpc-caller-identity'
 import { ORCHESTRATION_CONTRACT_VERSION } from '../../shared/orchestration/orchestration-runtime-capabilities'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
@@ -15,15 +14,24 @@ import { getActiveForkStore, type ForkStore } from '../fork-store/fork-store'
 export type AskCall = (
   method: string,
   params: unknown
-) => Promise<{ ok: true } | { ok: false; message: string }>
+) => Promise<{ ok: true; result?: unknown } | { ok: false; message: string }>
 
 let dispatcher: RpcDispatcher | null = null
+
+/** Loaded on first use: the dispatcher loads the hold step, which loads this. */
+async function ownDispatcher(runtime: OrcaRuntimeService): Promise<RpcDispatcher> {
+  const [{ RpcDispatcher }, { DEFAULT_RPC_DISPATCH_CONFIG }] = await Promise.all([
+    import('../runtime/rpc/dispatcher'),
+    import('../runtime/rpc/methods/eager-rpc-method-registry')
+  ])
+  return new RpcDispatcher({ runtime, ...DEFAULT_RPC_DISPATCH_CONFIG })
+}
 
 /** A call made as the window: the owner's own command. `asChat`: made from that chat, as its own
  *  CLI would say (a chat is named only by its own session, never by `--from`). */
 export function ownerCall(runtime: OrcaRuntimeService, asChat?: string): AskCall {
   return async (method, params) => {
-    dispatcher ??= new RpcDispatcher({ runtime, ...DEFAULT_RPC_DISPATCH_CONFIG })
+    dispatcher ??= await ownDispatcher(runtime)
     const response = await dispatcher.dispatch(
       {
         id: randomUUID(),
@@ -37,7 +45,9 @@ export function ownerCall(runtime: OrcaRuntimeService, asChat?: string): AskCall
       },
       { caller: DESKTOP_RPC_CALLER }
     )
-    return response.ok ? { ok: true } : { ok: false, message: response.error.message }
+    return response.ok
+      ? { ok: true, result: response.result }
+      : { ok: false, message: response.error.message }
   }
 }
 

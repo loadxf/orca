@@ -208,7 +208,7 @@ export class RpcDispatcher {
     const context = guardedRpcCallContext(runtime, request, options, scope, caller, params)
     const held = await holdForOwner(request, context, runtimeAskAnnouncer(runtime))
     if (held) {
-      return held
+      return 'ranForOwner' in held ? held.ranForOwner : held
     }
     // Runtime test fakes may omit client-hosted browser routing.
     const clientHostedBrowser = await (runtime.routeClientHostedBrowserRpc?.(

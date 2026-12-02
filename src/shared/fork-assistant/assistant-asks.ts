@@ -35,6 +35,14 @@ export type AssistantActivity = {
   undone?: true
 }
 
+/** Plan 5.3: per kind, whether the assistant may do it without asking, and to whom or which bots. */
+export type AlwaysAllowSettings = Partial<
+  Record<
+    'send-outside' | 'shared-work' | 'delete' | 'change-bot' | 'schedule',
+    { on: boolean; only: string[] }
+  >
+>
+
 /** An answer to an ask from the window: whether Orca took it, and why not. */
 export type AssistantAskAnswer = { ok: true } | { ok: false; message: string }
 

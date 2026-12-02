@@ -174,7 +174,6 @@
       }
     },
     "assistant": {
-      "reachNote": "This is your assistant. It has tools. If you connect Slack, Google or other apps to it, messages from other people can reach it while it has them: Orca doesn’t keep them apart yet.",
       "asks": {
         "title": "Waiting for your OK",
         "decline": "Decline",
@@ -184,7 +183,19 @@
         "title": "What it did",
         "undo": "Undo",
         "more": "Show all"
-      }
+      },
+      "always": {
+        "title": "Always allow",
+        "note": "It does these without asking and lists them under What it did. Never for anything that began with someone else.",
+        "send": "Send email, invites, posts and replies as you",
+        "sendOnly": "Only to (emails, comma-separated)",
+        "shared": "Change shared work (merges, issue states)",
+        "delete": "Delete things",
+        "bots": "Change other bots and give them skills",
+        "botsOnly": "Only these bots (names, comma-separated)",
+        "schedule": "Schedules that run other bots"
+      },
+      "reachNote2": "This is your assistant. It has tools. Messages from other people go to chats of its own that have none, and it asks you before it sends, shares, deletes, spends or changes another bot, unless you switch on Always allow below."
     }
   }
 }

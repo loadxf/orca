@@ -4,6 +4,7 @@ import type {
 } from '../../../shared/fork-bots/bot-chat-project-types'
 import type { ForkProjectRoom } from '../../../shared/fork-bots/fork-project-room-types'
 import type {
+  AlwaysAllowSettings,
   AssistantActivity,
   AssistantAsk,
   AssistantAskAnswer
@@ -24,4 +25,7 @@ export type ForkBotsApi = {
   /** What the assistant did without being asked (plan 5.6), newest first. */
   listActivity: () => Promise<AssistantActivity[]>
   undoActivity: (args: { id: string }) => Promise<AssistantAskAnswer>
+  /** Per kind, whether the assistant may act without asking (plan 5.3). */
+  readAlwaysAllow: () => Promise<AlwaysAllowSettings>
+  writeAlwaysAllow: (settings: AlwaysAllowSettings) => Promise<AssistantAskAnswer>
 }

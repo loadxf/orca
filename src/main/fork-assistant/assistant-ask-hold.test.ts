@@ -48,7 +48,8 @@ async function call(
     'assistant',
     (input) => queueAsk(input, store)
   )
-  return { held, announced }
+  // Only asks here: nothing is switched to "always allow" in these tests.
+  return { held: held && 'heldForOwner' in held ? held : null, announced }
 }
 
 const call_ = (store: ForkStore, params?: SendParams) => call(store, assistant, 'test.send', params)

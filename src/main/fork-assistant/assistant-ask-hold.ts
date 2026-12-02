@@ -7,6 +7,9 @@ import type { RpcContext } from '../runtime/rpc/core'
 import { ASK_FIRST_COMMANDS } from './ask-first-commands'
 import { assistantBotId } from './assistant-mark'
 import { fromAssistant } from './assistant-not-coding'
+import { alwaysAllows, taintChat } from './assistant-always-allow'
+import { recordActivity } from './assistant-activity'
+import { ownerCall } from './assistant-ask-run'
 import { queueAsk, type QueuedAsk } from './assistant-ask-store'
 import { GOOGLE_ASK_RULES } from './assistant-ask-google'
 import { TOOL_ASK_RULES } from './assistant-tool-hold'
@@ -74,6 +77,41 @@ export function heldMessage({ ask, repeat }: QueuedAsk): string {
 
 export type AskAnnouncer = (ask: AssistantAsk) => void
 
+/** The bots a call acts on, by name, for narrowing "always allow" to some bots. */
+function botNamesOf(params: unknown, context: HoldContext): string[] {
+  const id = Object.getOwnPropertyDescriptor(params ?? {}, 'botId')?.value
+  const bot = context.runtime?.bots.list().find((entry) => entry.id === id)
+  return bot ? [bot.name] : []
+}
+
+/** Reading what an outside chat wrote (its notes, the tasks it made) turns "always allow" off in
+ *  that chat for a while (plan 5.3). */
+function noteOutsideReads(
+  request: { method: string; params?: unknown },
+  chatSessionId: string | undefined
+): void {
+  const path = String(Object.getOwnPropertyDescriptor(request.params ?? {}, 'path')?.value ?? '')
+  const readsNotes = request.method.startsWith('files.read') && /notes[\\/]outside/.test(path)
+  if (chatSessionId && (readsNotes || request.method.startsWith('bots.items.'))) {
+    taintChat(chatSessionId)
+  }
+}
+
+/** Runs an always-allowed call as the owner would, says so on the activity list, and returns its result. */
+async function runAllowed(
+  runtime: NonNullable<HoldContext['runtime']>,
+  method: string,
+  params: unknown,
+  summary: string
+): Promise<unknown> {
+  const result = await ownerCall(runtime)(method, params)
+  if (!result.ok) {
+    throw new Error(result.message)
+  }
+  recordActivity({ line: `Did it without asking (always allow): ${summary}` })
+  return result.result
+}
+
 /** Holds the call when the assistant made it and its command asks first; null lets it run. */
 export async function holdForOwner(
   request: {
@@ -84,29 +122,46 @@ export async function holdForOwner(
   context: HoldContext,
   announce: AskAnnouncer,
   assistant: string | null = assistantBotId(),
-  queue: typeof queueAsk = queueAsk
-): Promise<HeldForOwner | null> {
-  const rule = askFirstRule(request.method)
-  if (!assistant || !rule) {
-    return null
-  }
+  queue: typeof queueAsk = queueAsk,
+  allowed: typeof alwaysAllows = alwaysAllows
+): Promise<HeldForOwner | { ranForOwner: unknown } | null> {
   // Its token, or (plan 17, A30) a call with no token that names its chat or comes from its CLI session.
-  if (!fromAssistant(request, context, assistant)) {
+  if (!assistant || !fromAssistant(request, context, assistant)) {
     return null
   }
   const caller = forkCallerOf(context)
   const named = Object.getOwnPropertyDescriptor(request.params ?? {}, 'callerSessionId')?.value
   const chatSessionId =
     caller.kind === 'bot' ? caller.sessionId : typeof named === 'string' ? named : undefined
+  noteOutsideReads(request, chatSessionId)
+  const rule = askFirstRule(request.method)
+  if (!rule) {
+    return null
+  }
   if (rule.applies && !(await rule.applies(request.params, context))) {
     return null
   }
   const params = (await rule.prepare?.(request.params, context)) ?? request.params
   const snapshot = await rule.snapshot?.(params, context)
+  const kind = ASK_FIRST_COMMANDS[request.method]?.kind ?? 'ask'
+  const summary = rule.summary(params, snapshot)
+  const botNames = botNamesOf(params, context)
+  const call = {
+    method: request.method,
+    kind,
+    summary,
+    chatSessionId: chatSessionId ?? null,
+    botNames
+  }
+  if (context.runtime && !rule.run && allowed(call)) {
+    return {
+      ranForOwner: await runAllowed(context.runtime, request.method, storedParams(params), summary)
+    }
+  }
   const queued = queue({
     method: request.method,
-    kind: ASK_FIRST_COMMANDS[request.method]?.kind ?? 'ask',
-    summary: rule.summary(params, snapshot),
+    kind,
+    summary,
     params: storedParams(params),
     chatSessionId: chatSessionId ?? null,
     ...(snapshot === undefined ? {} : { snapshot })

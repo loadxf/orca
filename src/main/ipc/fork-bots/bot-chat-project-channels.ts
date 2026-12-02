@@ -7,5 +7,7 @@ export const FORK_BOTS_IPC_CHANNELS = [
   'forkBots:declineAsk',
   'forkBots:approveAsk',
   'forkBots:listActivity',
-  'forkBots:undoActivity'
+  'forkBots:undoActivity',
+  'forkBots:readAlwaysAllow',
+  'forkBots:writeAlwaysAllow'
 ] as const

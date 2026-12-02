@@ -11,6 +11,7 @@ import { noteAskInChat } from '../../fork-assistant/assistant-ask-announce'
 import { notifyForkBotsChanged } from '../../fork-bots/fork-bots-changed'
 import { ownerCall, runApprovedAsk } from '../../fork-assistant/assistant-ask-run'
 import { readActivity, undoActivity } from '../../fork-assistant/assistant-activity'
+import { readAlwaysAllow, writeAlwaysAllow } from '../../fork-assistant/assistant-always-allow'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 
 type Answer = AssistantAskAnswer
@@ -42,6 +43,17 @@ export function registerAssistantAskHandlers(
         : { ok: false, message: 'Undo in the Orca window.' }
     }
   )
+  ipc.handle('forkBots:readAlwaysAllow', (event: IpcMainInvokeEvent) =>
+    fromMainFrame(event) ? readAlwaysAllow() : {}
+  )
+  // The owner's own setting: only the window's main frame writes it, never a command.
+  ipc.handle('forkBots:writeAlwaysAllow', (event: IpcMainInvokeEvent, args: unknown): Answer => {
+    if (!fromMainFrame(event) || typeof args !== 'object' || args === null) {
+      return { ok: false, message: 'Change this in the Orca window.' }
+    }
+    writeAlwaysAllow(args)
+    return { ok: true }
+  })
   ipc.handle('forkBots:declineAsk', (event: IpcMainInvokeEvent, args: unknown): Answer => {
     const id = askId(args)
     if (!fromMainFrame(event) || !id) {
