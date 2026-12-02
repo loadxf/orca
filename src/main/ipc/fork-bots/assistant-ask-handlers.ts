@@ -15,6 +15,7 @@ import { readAlwaysAllow, writeAlwaysAllow } from '../../fork-assistant/assistan
 import { readAssistantLimits, writeAssistantLimits } from '../../fork-assistant/assistant-limits'
 import { reviewNow } from '../../fork-assistant/assistant-review'
 import { readRoutines, writeRoutines } from '../../fork-assistant/assistant-routines'
+import { followUpsOn, setFollowUps } from '../../fork-assistant/assistant-follow-ups'
 import {
   readToolFreeAgent,
   writeToolFreeAgent
@@ -104,6 +105,19 @@ export function registerAssistantAskHandlers(
     writeRoutines(value)
     return { ok: true }
   })
+  ipc.handle('forkBots:followUpsOn', (event: IpcMainInvokeEvent) =>
+    fromMainFrame(event) ? followUpsOn() : false
+  )
+  ipc.handle(
+    'forkBots:setFollowUps',
+    async (event: IpcMainInvokeEvent, on: unknown): Promise<Answer> => {
+      if (!fromMainFrame(event) || !runtime) {
+        return { ok: false, message: 'Change this in the Orca window.' }
+      }
+      await setFollowUps(runtime, on === true)
+      return { ok: true }
+    }
+  )
   ipc.handle('forkBots:declineAsk', (event: IpcMainInvokeEvent, args: unknown): Answer => {
     const id = askId(args)
     if (!fromMainFrame(event) || !id) {

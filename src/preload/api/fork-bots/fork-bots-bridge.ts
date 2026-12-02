@@ -21,6 +21,8 @@ export const forkBotsApi = {
   reviewNow: () => ipcRenderer.invoke('forkBots:reviewNow'),
   readRoutines: () => ipcRenderer.invoke('forkBots:readRoutines'),
   writeRoutines: (value) => ipcRenderer.invoke('forkBots:writeRoutines', value),
+  followUpsOn: () => ipcRenderer.invoke('forkBots:followUpsOn'),
+  setFollowUps: (on) => ipcRenderer.invoke('forkBots:setFollowUps', on),
   onChanged: (callback) => {
     const listener = (): void => callback()
     ipcRenderer.on('forkBots:changed', listener)

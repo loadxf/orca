@@ -228,7 +228,8 @@
         "triage": "Inbox triage",
         "prep": "Meeting prep, 15 minutes before",
         "title": "Routines",
-        "note": "Orca reads your calendar and mail for these and the assistant writes them with no tools."
+        "note": "Orca reads your calendar and mail for these and the assistant writes them with no tools.",
+        "followUps": "Follow-ups, weekdays at 10 and 16: it has tools and nudges bots"
       }
     }
   }

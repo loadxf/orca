@@ -9,8 +9,10 @@ type Settings = Record<string, { on: boolean; hour?: number }>
 export function AssistantRoutines(): React.JSX.Element {
   const t = useTranslate()
   const [settings, setSettings] = useState<Settings>({})
+  const [followUps, setFollowUps] = useState(false)
   useEffect(() => {
     void window.api.forkBots?.readRoutines().then(setSettings)
+    void window.api.forkBots?.followUpsOn().then(setFollowUps)
   }, [])
   const save = (next: Settings): void => {
     setSettings(next)
@@ -41,6 +43,21 @@ export function AssistantRoutines(): React.JSX.Element {
           'Orca reads your calendar and mail for these and the assistant writes them with no tools.'
         )}
       </p>
+      <div className="flex items-center justify-between gap-2 text-xs">
+        <span className="flex-1">
+          {t(
+            'fork.assistant.routines.followUps',
+            'Follow-ups, weekdays at 10: it has tools and nudges bots'
+          )}
+        </span>
+        <Switch
+          checked={followUps}
+          onCheckedChange={(on) => {
+            setFollowUps(on)
+            void window.api.forkBots?.setFollowUps(on)
+          }}
+        />
+      </div>
       {routines.map(({ key, label, hour }) => {
         const entry = settings[key]
         return (

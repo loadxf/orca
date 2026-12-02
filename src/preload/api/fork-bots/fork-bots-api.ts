@@ -43,6 +43,9 @@ export type ForkBotsApi = {
   reviewNow: () => Promise<string[]>
   /** Plan 7.2: the gather routines, each on or off at an hour. */
   readRoutines: () => Promise<Record<string, { on: boolean; hour?: number }>>
+  /** Plan 7.3: the follow-up routine, a schedule with tools. */
+  followUpsOn: () => Promise<boolean>
+  setFollowUps: (on: boolean) => Promise<AssistantAskAnswer>
   writeRoutines: (
     value: Record<string, { on: boolean; hour?: number }>
   ) => Promise<AssistantAskAnswer>
