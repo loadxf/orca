@@ -3,12 +3,18 @@
 // share a generic rule: the owner sees the command and what it was given, and approval runs it as stored.
 import type { AskFirstKind } from './ask-first-commands'
 import { ASK_FIRST_COMMANDS } from './ask-first-commands'
-import type { AskFirstRule } from './assistant-ask-hold'
+import type { AskFirstRule, HoldContext } from './assistant-ask-hold'
+import { botHomeFolder } from '../bots/bot-home'
+import { forkBotOfSession } from '../fork-bots/fork-session-bot'
+import { assistantBotId } from './assistant-mark'
+import { namesHome } from './assistant-read-guard'
 
 /** The kinds switched on so far, each by its own item. */
 const SWITCHED_ON: ReadonlySet<AskFirstKind> = new Set<AskFirstKind>([
   'send-outside',
-  'shared-work'
+  'shared-work',
+  'change-bot',
+  'schedule'
 ])
 
 function field(value: unknown, key: string): unknown {
@@ -44,6 +50,68 @@ const OWN_RULES: Readonly<Record<string, AskFirstRule>> = {
   }
 }
 
+const text = (value: unknown): string | undefined =>
+  typeof value === 'string' && value.length > 0 ? value : undefined
+
+/** The bot a call acts on: its botId, or the bot inside its `bot` or `updates.bot`. */
+function targetBot(params: unknown): string | undefined {
+  return (
+    text(field(params, 'botId')) ??
+    text(field(field(params, 'bot'), 'botId')) ??
+    text(field(field(field(params, 'updates'), 'bot'), 'botId'))
+  )
+}
+
+/** A06's `when` notes as code: a call that acts on the assistant itself is its own business. */
+const notItself = (params: unknown) => targetBot(params) !== assistantBotId()
+
+function sessionOf(params: unknown): string | undefined {
+  return text(field(field(params, 'envelope'), 'sessionId')) ?? text(field(params, 'sessionId'))
+}
+
+/** A file inside another bot's home, by the workspace or path the call names. */
+function inAnotherHome(params: unknown, context: HoldContext): boolean {
+  const selector = text(field(params, 'worktree')) ?? text(field(params, 'path'))
+  const assistant = assistantBotId()
+  return Boolean(
+    selector &&
+    context.runtime?.bots.list().some(
+      (bot) =>
+        bot.id !== assistant &&
+        namesHome(selector, {
+          folderWorkspaceId: bot.folderWorkspaceId,
+          folder: botHomeFolder(bot)
+        })
+    )
+  )
+}
+
+/** A schedule the assistant didn't make for itself: one that runs another bot, or is another's. */
+function anotherSchedule(params: unknown, context: HoldContext): boolean {
+  const id = text(field(params, 'id'))
+  if (!id) {
+    return notItself(params)
+  }
+  try {
+    return context.runtime?.showAutomation(id).bot?.botId !== assistantBotId()
+  } catch {
+    return true
+  }
+}
+
+const WHEN: Readonly<Record<string, (params: unknown, context: HoldContext) => boolean>> = {
+  'agentSession.respondToApproval': (params) =>
+    forkBotOfSession(sessionOf(params) ?? '')?.botId !== assistantBotId(),
+  'agentSession.respondToQuestion': (params) =>
+    forkBotOfSession(sessionOf(params) ?? '')?.botId !== assistantBotId(),
+  'files.write': inAnotherHome,
+  'files.writeIfUnchanged': inAnotherHome,
+  'files.createFile': inAnotherHome,
+  'files.rename': inAnotherHome,
+  'automation.create': (params) => notItself(params),
+  'automation.update': anotherSchedule
+}
+
 /** The rule for a command whose kind is switched on; undefined when it doesn't ask. */
 export function kindRule(method: string): AskFirstRule | undefined {
   const entry = ASK_FIRST_COMMANDS[method]
@@ -54,5 +122,7 @@ export function kindRule(method: string): AskFirstRule | undefined {
   if (own) {
     return own
   }
-  return { summary: (params) => `${method} ${paramsLine(params)}` }
+  const summary = (params: unknown) => `${method} ${paramsLine(params)}`
+  const applies = WHEN[method] ?? (entry.when ? notItself : undefined)
+  return applies === undefined ? { summary } : { summary, applies }
 }

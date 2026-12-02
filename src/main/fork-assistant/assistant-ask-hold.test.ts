@@ -126,3 +126,22 @@ describe('the kinds switched on', () => {
     expect(await held('github.listPRs', {})).toBeNull()
   })
 })
+
+describe('changing another bot asks; changing itself does not', () => {
+  it('holds a soul or skill for another bot and a schedule that runs one', async () => {
+    const store = ForkStore.inMemory()
+    const held = async (method: string, params: Record<string, unknown>) =>
+      holdForOwner(
+        { method, params },
+        context(assistant),
+        () => {},
+        'assistant',
+        (input) => queueAsk(input, store)
+      )
+    expect(
+      await held('bots.fork.proposeSkill', { botId: 'builder', skill: 'x', content: 'y' })
+    ).not.toBeNull()
+    expect(await held('bots.create', { name: 'New' })).not.toBeNull()
+    expect(await held('automation.create', { bot: { botId: 'builder' } })).not.toBeNull()
+  })
+})

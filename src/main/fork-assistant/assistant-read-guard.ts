@@ -147,7 +147,10 @@ function text(value: unknown): string | undefined {
 }
 
 /** A workspace selector names the bot's home by its folder workspace id or by a path inside it. */
-function namesHome(selector: string, home: { folderWorkspaceId: string; folder: string }): boolean {
+export function namesHome(
+  selector: string,
+  home: { folderWorkspaceId: string; folder: string }
+): boolean {
   const value = selector.slice(selector.indexOf(':') + 1)
   return value.includes(home.folderWorkspaceId) || isPathInsideOrEqual(home.folder, value)
 }
