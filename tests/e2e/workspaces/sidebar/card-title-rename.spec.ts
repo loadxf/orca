@@ -24,9 +24,20 @@ async function renameByDoubleClick(page: Page, from: string, to: string): Promis
   await expect(sidebar.getByText(to, { exact: true })).toBeVisible()
 }
 
+// Why: the seed repo's plain `git init` takes the host's init.defaultBranch (master on CI runners).
+async function getActiveBranchName(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const state = window.__store!.getState()
+    const active = Object.values(state.worktreesByRepo)
+      .flat()
+      .find((worktree) => worktree.id === state.activeWorktreeId)
+    return active!.branch.replace(/^refs\/heads\//, '')
+  })
+}
+
 // Renaming shuts the details hover; dropping it instead would remount the title and end the rename.
 test('double-click renames the active new-style card', async ({ orcaPage }) => {
-  await renameByDoubleClick(orcaPage, 'main', 'renamed-active-card')
+  await renameByDoubleClick(orcaPage, await getActiveBranchName(orcaPage), 'renamed-active-card')
 })
 
 // The first click wakes a sleeping workspace; un-dimming it must not remount the title mid-rename.
