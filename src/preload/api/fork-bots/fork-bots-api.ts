@@ -41,4 +41,9 @@ export type ForkBotsApi = {
   writeLimits: (limits: AssistantLimits) => Promise<AssistantAskAnswer>
   /** Plan 9.2: review every chat now; one line per run. */
   reviewNow: () => Promise<string[]>
+  /** Plan 7.2: the gather routines, each on or off at an hour. */
+  readRoutines: () => Promise<Record<string, { on: boolean; hour?: number }>>
+  writeRoutines: (
+    value: Record<string, { on: boolean; hour?: number }>
+  ) => Promise<AssistantAskAnswer>
 }

@@ -14,6 +14,7 @@ import { readActivity, undoActivity } from '../../fork-assistant/assistant-activ
 import { readAlwaysAllow, writeAlwaysAllow } from '../../fork-assistant/assistant-always-allow'
 import { readAssistantLimits, writeAssistantLimits } from '../../fork-assistant/assistant-limits'
 import { reviewNow } from '../../fork-assistant/assistant-review'
+import { readRoutines, writeRoutines } from '../../fork-assistant/assistant-routines'
 import {
   readToolFreeAgent,
   writeToolFreeAgent
@@ -93,6 +94,16 @@ export function registerAssistantAskHandlers(
   ipc.handle('forkBots:reviewNow', async (event: IpcMainInvokeEvent) =>
     fromMainFrame(event) && runtime ? reviewNow(runtime) : []
   )
+  ipc.handle('forkBots:readRoutines', (event: IpcMainInvokeEvent) =>
+    fromMainFrame(event) ? readRoutines() : {}
+  )
+  ipc.handle('forkBots:writeRoutines', (event: IpcMainInvokeEvent, value: unknown): Answer => {
+    if (!fromMainFrame(event)) {
+      return { ok: false, message: 'Change this in the Orca window.' }
+    }
+    writeRoutines(value)
+    return { ok: true }
+  })
   ipc.handle('forkBots:declineAsk', (event: IpcMainInvokeEvent, args: unknown): Answer => {
     const id = askId(args)
     if (!fromMainFrame(event) || !id) {

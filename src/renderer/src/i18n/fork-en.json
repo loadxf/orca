@@ -221,6 +221,14 @@
         "running": "Reviewing…",
         "now": "Review chats now",
         "nothing": "Nothing new to review."
+      },
+      "routines": {
+        "brief": "Morning brief",
+        "summary": "End-of-day summary",
+        "triage": "Inbox triage",
+        "prep": "Meeting prep, 15 minutes before",
+        "title": "Routines",
+        "note": "Orca reads your calendar and mail for these and the assistant writes them with no tools."
       }
     }
   }

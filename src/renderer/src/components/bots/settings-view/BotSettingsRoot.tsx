@@ -65,6 +65,7 @@ import { AssistantReachNote } from '../../fork-assistant/AssistantReachNote'
 import { AssistantAlwaysAllow } from '../../fork-assistant/AssistantAlwaysAllow'
 import { AssistantProviderCheck } from '../../fork-assistant/AssistantProviderCheck'
 import { AssistantLimits } from '../../fork-assistant/AssistantLimits'
+import { AssistantRoutines } from '../../fork-assistant/AssistantRoutines'
 
 type Update = (updates: BotUpdateParams['updates']) => Promise<Bot | null>
 
@@ -393,6 +394,7 @@ export function BotSettingsRoot({
       {isAssistant ? <AssistantAlwaysAllow /> : null}
       {isAssistant ? <AssistantProviderCheck /> : null}
       {isAssistant ? <AssistantLimits /> : null}
+      {isAssistant ? <AssistantRoutines /> : null}
       <AccessGroup bot={bot} open={open} />
       <ForkBotProjectsGroup bot={bot} />
       <ForkBotAgentSettings bot={bot} />
