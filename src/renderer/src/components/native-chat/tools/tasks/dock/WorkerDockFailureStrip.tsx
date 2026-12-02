@@ -87,7 +87,10 @@ export function WorkerDockFailureStrip({
   // Claimed on mount and again whenever the line takes another attempt's failure, so an attempt
   // whose next line reuses this one still gets its focus back.
   useLayoutEffect(() => {
-    continues.current = undefined
+    // A StrictMode replay can land after this line's own Retry was pressed; keep that continuation.
+    if (continues.current !== failure.attempt) {
+      continues.current = undefined
+    }
     const line = root.current
     if (line && focusHandoff?.claim(failure.attempt)) {
       line.querySelector<HTMLElement>('button')?.focus()
