@@ -14,6 +14,7 @@ import { watchBotTurnEnds, type BotTurnEnd } from '../bots/bot-run-turn-watch'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { assistantBotId } from './assistant-mark'
 import { readReviewDraft, runReview } from './assistant-review'
+import { markReviewRun } from './assistant-review-queue'
 
 const CHECK = 'assistant.providerCheck'
 const RUN_LIMIT_MS = 4 * 60_000
@@ -28,7 +29,11 @@ async function oneTurn(runtime: OrcaRuntimeService, bot: Bot, text: string, your
   const turns = watchBotTurnEnds(host)
   const clientMessageId = randomUUID()
   try {
-    const sessionId = await startBotSession(runtime, bot, {
+    // Orca's own run: not reviewed, and not read as an outside chat's reply.
+    const sessionId = randomUUID()
+    markReviewRun(sessionId)
+    await startBotSession(runtime, bot, {
+      sessionId,
       message: { text, clientMessageId },
       background: true,
       ...(yours ? { yours: true as const } : {})
