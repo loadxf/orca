@@ -45,6 +45,7 @@ import {
 } from '../fork-bots/fork-project-turn-context'
 import { assertAssistantHomeLaunch } from '../fork-assistant/assistant-home-launch'
 import { isAssistantOutsideChat } from '../fork-assistant/assistant-chat-kind'
+import { assistantOutsidePreamble } from '../fork-assistant/assistant-outside-preamble'
 
 /** The agents that reload a watched skills folder mid-chat (checked on Claude 2.1.319, Codex 0.163). */
 const LIVE_SKILLS_PROVIDERS = new Set(['claude', 'codex'])
@@ -162,6 +163,8 @@ export function botStructuredSessionWiring(deps: {
       }
     })
   }
+  const isHomeChat = (id: string) =>
+    (deps.store().getBots?.() ?? []).some((bot) => bot.chatSessionId === id)
   const botOfRecord = (record: AgentSessionRecord): Bot | null =>
     lookup.byHome(record.location.workspaceId)
   /** The bot's linked-skills folder brought up to date; rejects when it can't be. */
@@ -176,6 +179,10 @@ export function botStructuredSessionWiring(deps: {
   return {
     resolveSessionInstructions: (record, launchDirectory, linkedSkills, eachStart) => {
       const bot = botOfRecord(record)
+      // Fork (plan 6.3): an outside chat of the assistant gets no memory and no turn context.
+      if (bot && isAssistantOutsideChat(record.sessionId, undefined, isHomeChat)) {
+        return assistantOutsidePreamble(bot, launchDirectory, localBotHomeFilesystem)
+      }
       return botSessionInstructions(
         turnContext,
         bot ? [bot] : [],
@@ -292,9 +299,7 @@ export function botStructuredSessionWiring(deps: {
       deps.lookAround.botOfLook(sessionId) !== null
         ? 'look-around'
         : deps.lookAround.botOfTidyUp(sessionId) !== null ||
-            isAssistantOutsideChat(sessionId, undefined, (id) =>
-              (deps.store().getBots?.() ?? []).some((bot) => bot.chatSessionId === id)
-            )
+            isAssistantOutsideChat(sessionId, undefined, isHomeChat)
           ? 'reply-only'
           : null,
     quietTurnEnd: (sessionId, outcome, usageLimited) =>
