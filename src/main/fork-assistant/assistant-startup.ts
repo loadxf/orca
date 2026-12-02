@@ -15,9 +15,17 @@ export function startAssistant(runtime: OrcaRuntimeService, store: Store): void 
     newBotAgent: async () => (await hostBotAgentChoices(runtime)).defaultAgent
   }
   const ensure = (): void => {
-    void ensureAssistant(host, getActiveForkStore()).catch((error: unknown) => {
-      console.error('[assistant] could not create the assistant', error)
-    })
+    void ensureAssistant(host, getActiveForkStore())
+      .then((bot) => {
+        // Plan 8 (A37): search across chats comes on with the assistant, unless the owner ever set it.
+        if (bot && store.getSettings().aiVaultSearch === undefined) {
+          return runtime.setSessionSearchEnabled(true)
+        }
+        return undefined
+      })
+      .catch((error: unknown) => {
+        console.error('[assistant] could not create the assistant', error)
+      })
   }
   ensure()
   // Read now, so the assistant's first Codex chat already turns the owner's own servers off.
