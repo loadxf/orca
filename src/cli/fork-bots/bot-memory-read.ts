@@ -12,5 +12,17 @@ export const FORK_BOT_HANDLERS: Record<string, CommandHandler> = {
     const bot = await findBot(client, getRequiredStringFlag(flags, 'bot'))
     const result = await callBots<{ note: string }>(client, 'bots.memory.read', { botId: bot.id })
     printResult(result, json, (value) => value.note)
+  },
+  'bot memory search': async ({ flags, client, json }) => {
+    const result = await callBots<{ hits: { bot: string; file: string; line: string }[] }>(
+      client,
+      'bots.fork.searchMemory',
+      { query: getRequiredStringFlag(flags, 'query') }
+    )
+    printResult(result, json, ({ hits }) =>
+      hits.length === 0
+        ? 'Nothing found in the memory you may read.'
+        : hits.map((hit) => `${hit.bot} ${hit.file}: ${hit.line}`).join('\n')
+    )
   }
 }

@@ -14,7 +14,9 @@ import { join } from 'node:path'
 import { botHomeFolder, localBotHomeFilesystem } from '../../../bots/bot-home'
 import { sharedMemoryNote } from '../../../fork-bots/fork-shared-memory'
 import { defineMethod, InvalidArgumentError } from '../core'
-import { assertForkReadsBot } from './fork-bots-read-access'
+import { assertForkReadsBot, forkReadsBot } from './fork-bots-read-access'
+import { ForkSearchMemory } from '../../../../shared/fork-assistant/assistant-propose-params'
+import { searchBotMemory } from '../../../fork-assistant/assistant-memory-search'
 import { forkSettingsOf } from './fork-bots-settings-methods'
 
 /** Memory sharing per bot (plan 9.1, 9.2), changed only by the owner (decision 12). */
@@ -33,6 +35,20 @@ export const FORK_BOTS_MEMORY_METHODS = [
       assertForkReadsBot(context, bot.id)
       const memory = await localBotHomeFilesystem.readText(join(botHomeFolder(bot), 'MEMORY.md'))
       return { note: sharedMemoryNote(bot.name, memory) }
+    }
+  }),
+  // `orca bot memory search`: plan 9.3 (A52), only the bots the caller may read.
+  defineMethod({
+    name: 'bots.fork.searchMemory',
+    permission: 'workspace',
+    params: ForkSearchMemory,
+    handler: async (params, context) => {
+      context.runtime.bots.assertEnabled()
+      const reads = forkReadsBot(context)
+      const bots = context.runtime.bots.list().filter((bot) => reads(bot.id))
+      return {
+        hits: await searchBotMemory(bots, botHomeFolder, params.query, localBotHomeFilesystem)
+      }
     }
   }),
   defineMethod({

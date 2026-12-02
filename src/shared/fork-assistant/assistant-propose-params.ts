@@ -24,3 +24,8 @@ export const ForkProposeSkill = lazyZodSchema(() =>
     reason: z.string().trim().max(1_000).optional()
   })
 )
+
+/** Plan 9.3 (A52): text to find in the memory of every bot the caller may read. */
+export const ForkSearchMemory = lazyZodSchema(() =>
+  z.object({ query: z.string().trim().min(2).max(200) })
+)

@@ -58,7 +58,7 @@ export const BOT_HANDLER_GROUPS: HandlerGroup[] = [
   },
   {
     name: 'bot-file',
-    keys: ['bot file', 'bot memory read'],
+    keys: ['bot file', 'bot memory read', 'bot memory search'],
     load: async () => (await import('../fork-bots/bot-memory-read.js')).FORK_BOT_HANDLERS
   },
   {

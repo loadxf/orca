@@ -81,6 +81,7 @@ export const BOT_DATA_READS: Readonly<Record<string, BotDataRead>> = {
   'bots.roster': { kind: 'in-handler' },
   'bots.chats.own': { kind: 'in-handler' },
   'bots.fork.chatPanes': { kind: 'in-handler' },
+  'bots.fork.searchMemory': { kind: 'in-handler' },
   // Named by a file, which says nothing of whose chat it is: the app's only. Agents don't use these;
   // they get attachments as paths in their prompt.
   'aiVault.prepareSessionHandoff': appOnly,
