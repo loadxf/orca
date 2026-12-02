@@ -2,5 +2,7 @@
 export const FORK_BOTS_IPC_CHANNELS = [
   'forkBots:listChatProjects',
   'forkBots:setChatProject',
-  'forkBots:listProjectRooms'
+  'forkBots:listProjectRooms',
+  'forkBots:listAsks',
+  'forkBots:declineAsk'
 ] as const
