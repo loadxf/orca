@@ -21,6 +21,7 @@ import { takeRun } from './assistant-limits'
 import { assistantBotId } from './assistant-mark'
 import { chatsToReview, markReviewRun, markReviewed } from './assistant-review-queue'
 import { reviewRuns, type ReviewRun, type ReviewSort } from './assistant-review-excerpts'
+import { proposeReviewChanges } from './assistant-review-changes'
 
 export type ReviewDraft = {
   memory: string[]
@@ -209,11 +210,13 @@ export async function applyReviewDraft(
   return `Review (${run.key}): ${memory.length} memory, ${user.length} profile, ${notes.length} notes, ${findings} findings, ${draft.changes.length} change(s) proposed`
 }
 
-/** One run with no tools, on the tool-free agent if one is chosen; its reply, or null. */
-export async function runReview(
-  runtime: OrcaRuntimeService,
-  run: ReviewRun
-): Promise<string | null> {
+/** One review run with no tools, on the tool-free agent if one is chosen; its reply, or null. */
+export function runReview(runtime: OrcaRuntimeService, run: ReviewRun): Promise<string | null> {
+  return runPrompt(runtime, reviewPrompt(run))
+}
+
+/** A tool-free review run on any prompt (stage 1, stage 2, the provider check). */
+export async function runPrompt(runtime: OrcaRuntimeService, text: string): Promise<string | null> {
   const bot = runtime.bots.list().find((entry) => entry.id === assistantBotId())
   if (!bot) {
     return null
@@ -222,7 +225,6 @@ export async function runReview(
   const turns = watchBotTurnEnds(host)
   const sessionId = randomUUID()
   const clientMessageId = randomUUID()
-  const text = reviewPrompt(run)
   markReviewRun(sessionId)
   try {
     await startBotSession(runtime, bot, {
@@ -280,6 +282,10 @@ export async function reviewNow(
         continue
       }
       const line = await apply(botHomeFolder(assistant), run, draft)
+      await proposeReviewChanges(run, draft.changes, {
+        runtime,
+        draft: (prompt) => runPrompt(runtime, prompt)
+      })
       for (const [sessionId, until] of Object.entries(run.until)) {
         markReviewed(sessionId, until)
       }
