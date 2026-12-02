@@ -17,6 +17,7 @@ import {
 import { assertAssistantNotCoding } from '../../fork-assistant/assistant-not-coding'
 import { assertMayReadAssistant } from '../../fork-assistant/assistant-read-guard'
 import { assertMayTypeIntoAssistantChat } from '../../fork-assistant/assistant-chat-inbox'
+import { assertAssistantActsAsItself } from '../../fork-assistant/assistant-acts-as'
 
 /** A call's context. Handlers see the scope admission checked, which a pinned dispatcher sets for every call. */
 export function rpcCallContext(
@@ -43,6 +44,7 @@ export function guardedRpcCallContext(...args: Parameters<typeof rpcCallContext>
     context,
     resolveForkCaller(request.method, request.params, context.caller, request.forkCallerToken)
   )
+  assertAssistantActsAsItself(request, context)
   assertAssistantSettingsCaller(request.method, request.params, context)
   assertNotFromOutsideChat(outsideChatCandidates(request, context), (id) =>
     runtime.bots.list().some((bot) => bot.chatSessionId === id)
