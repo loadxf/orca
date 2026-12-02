@@ -11,7 +11,7 @@ import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-sc
 import { type BotHomeFilesystem, localBotHomeFilesystem } from './bot-home'
 import { forkBotTools } from '../fork-bots/fork-bot-tools'
 import { botBackgroundCompletionStartsTurn } from './bot-background-completion-wakeup'
-import { assistantRulesSection } from '../fork-assistant/assistant-rules'
+import { assistantRulesSection, assistantUserSection } from '../fork-assistant/assistant-rules'
 
 // A login shell can put another install's `orca` first on PATH; ORCA_CLI_COMMAND names this session's.
 // Windows shells don't expand this form.
@@ -161,6 +161,8 @@ export function buildBotPreamble(input: {
   memory: string | null
   /** Fork: the assistant's own rules (assistant-rules.ts). */
   id?: string
+  /** Fork (plan 3.3, A39): the assistant's profile of its owner. */
+  user?: string | null
 }): string {
   const { tools, rules } = botRulesSections(input.agent)
   const assistantRules = assistantRulesSection(input.id, BOT_ORCA_CLI)
@@ -171,6 +173,7 @@ export function buildBotPreamble(input: {
     `## SOUL.md\n\n${input.soul?.trim() || '(empty)'}`,
     botNameLine(input.name),
     `## MEMORY.md\n\n${quotedBotMemory(input.memory)}`,
+    ...(assistantRules ? [assistantUserSection(input.user ?? null)] : []),
     rules
   ].join('\n\n')
 }
@@ -190,17 +193,18 @@ export function botRulesBlock(agent: BotAgent): string {
   return `${tools}\n\n${rules}`
 }
 
-export type BotHomeFiles = { soul: string | null; memory: string | null }
+export type BotHomeFiles = { soul: string | null; memory: string | null; user?: string | null }
 
 export async function readBotHomeFiles(
   fs: Pick<BotHomeFilesystem, 'readText'>,
   folder: string
 ): Promise<BotHomeFiles> {
-  const [soul, memory] = await Promise.all([
+  const [soul, memory, user] = await Promise.all([
     fs.readText(join(folder, 'SOUL.md')),
-    fs.readText(join(folder, 'MEMORY.md'))
+    fs.readText(join(folder, 'MEMORY.md')),
+    fs.readText(join(folder, 'USER.md'))
   ])
-  return { soul, memory }
+  return { soul, memory, user }
 }
 
 /** Read when a conversation's agent starts; a running chat hears of later edits from its turn context. */
