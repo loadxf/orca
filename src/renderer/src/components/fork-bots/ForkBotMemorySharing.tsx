@@ -154,7 +154,12 @@ export function ForkBotMemorySharing({
       foot={`${t(
         'fork.bots.memorySharing.bothWays',
         'Sharing goes both ways: two bots read each other’s memory only when each one’s choice lets the other in. A bot on No bots stays closed until you choose it here by name.'
-      )} ${enforcementNote(t, bot)}`}
+      )} ${enforcementNote(t, bot)}${
+        // Decision A3: the assistant reads every bot's memory and chats, a "No bots" one included.
+        settings.assistantBotId && settings.assistantBotId !== bot.id
+          ? ` ${t('fork.bots.memorySharing.assistantReads', 'Your assistant reads this bot, whatever this says.')}`
+          : ''
+      }`}
     >
       <SettingsInsetRow
         title={title}

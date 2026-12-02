@@ -68,3 +68,23 @@ describe('the assistant’s memory and chats', () => {
     ).not.toThrow()
   })
 })
+
+describe('the assistant reads every bot (A36)', () => {
+  it('reads a bot set to share with no bots; its agents and other bots still follow the setting', () => {
+    const closed: ForkBotsHost = {
+      ...host,
+      getBots: () => [{ id: 'assistant' }, { id: 'builder' }, { id: 'closed' }]
+    }
+    const own = ForkStore.inMemory()
+    markAssistant(own, 'assistant')
+    setBotMemorySharing(
+      own,
+      closed,
+      { kind: 'owner' },
+      { botId: 'closed', mode: 'none', bots: [], projects: [] }
+    )
+    expect(forkMayReadBot(own, closed, caller('assistant'), 'closed')).toBe(true)
+    expect(forkMayReadBot(own, closed, caller('assistant', true), 'closed')).toBe(false)
+    expect(forkMayReadBot(own, closed, caller('builder'), 'closed')).toBe(false)
+  })
+})

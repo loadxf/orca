@@ -116,7 +116,8 @@
         "effectsTitle": "Saving also changes:",
         "noEffects": "Saving changes no other bot’s setting.",
         "agents": "Share with the agents it starts",
-        "agentsDetail": "Off: they cannot read its memory, or memory shared with it."
+        "agentsDetail": "Off: they cannot read its memory, or memory shared with it.",
+        "assistantReads": "Your assistant reads this bot, whatever this says."
       },
       "projectMemory": {
         "willDrop": "Turning this off takes the project out of the chosen projects of: {{bots}}.",

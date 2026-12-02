@@ -101,6 +101,10 @@ export function forkMayReadBot(
   if (caller.kind !== 'owner' && isAssistantBot(botId, store)) {
     return caller.kind === 'bot' && caller.botId === botId
   }
+  // Decision A3 (plan 8, A36): the assistant's own chats read every bot, a "no bots" one included.
+  if (caller.kind === 'bot' && !caller.agent && isAssistantBot(caller.botId, store)) {
+    return true
+  }
   switch (caller.kind) {
     case 'owner':
       return true
