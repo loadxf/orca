@@ -7,6 +7,7 @@ export const forkBotsApi = {
   listProjectRooms: () => ipcRenderer.invoke('forkBots:listProjectRooms'),
   listAsks: () => ipcRenderer.invoke('forkBots:listAsks'),
   declineAsk: (args) => ipcRenderer.invoke('forkBots:declineAsk', args),
+  approveAsk: (args) => ipcRenderer.invoke('forkBots:approveAsk', args),
   onChanged: (callback) => {
     const listener = (): void => callback()
     ipcRenderer.on('forkBots:changed', listener)

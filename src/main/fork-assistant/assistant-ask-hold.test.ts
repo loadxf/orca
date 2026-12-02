@@ -9,9 +9,17 @@ import {
 } from '../runtime/rpc/callers/rpc-caller-identity'
 import type { AssistantAsk } from '../../shared/fork-assistant/assistant-asks'
 import { holdForOwner, holdsForOwner } from './assistant-ask-hold'
-import { claimAsk, queueAsk, waitingAsks } from './assistant-ask-store'
+import { claimAsk, queueAsk, readAsks, waitingAsks } from './assistant-ask-store'
+import { runApprovedAsk } from './assistant-ask-run'
 
-holdsForOwner('test.send', { summary: () => 'Send a test' })
+type SendParams = { to: string }
+
+let targetNow = 'v1'
+holdsForOwner('test.send', {
+  summary: () => 'Send a test',
+  snapshot: async () => targetNow,
+  recheck: async (ask) => (ask.snapshot === targetNow ? null : 'the draft changed.')
+})
 
 function context(caller: ForkCaller | 'window') {
   const value = { caller: caller === 'window' ? DESKTOP_RPC_CALLER : LOCAL_CLI_RPC_CALLER }
@@ -24,10 +32,15 @@ function context(caller: ForkCaller | 'window') {
 const assistant: ForkCaller = { kind: 'bot', botId: 'assistant', sessionId: 'chat', agent: false }
 const other: ForkCaller = { kind: 'bot', botId: 'builder', sessionId: 'b', agent: false }
 
-async function call(store: ForkStore, who: ForkCaller | 'window', method = 'test.send') {
+async function call(
+  store: ForkStore,
+  who: ForkCaller | 'window',
+  method = 'test.send',
+  params: SendParams = { to: 'dana' }
+) {
   const announced: AssistantAsk[] = []
   const held = await holdForOwner(
-    { method, params: { to: 'dana', botToken: 'secret' } },
+    { method, params: { ...params, botToken: 'secret' } },
     context(who),
     (ask) => announced.push(ask),
     'assistant',
@@ -35,6 +48,8 @@ async function call(store: ForkStore, who: ForkCaller | 'window', method = 'test
   )
   return { held, announced }
 }
+
+const call_ = (store: ForkStore, params?: SendParams) => call(store, assistant, 'test.send', params)
 
 describe('asking first', () => {
   it('holds the assistant’s call, stores a copy without its token, and says so once', async () => {
@@ -65,5 +80,28 @@ describe('asking first', () => {
     expect(claimAsk(id, 'approve', store)).toBeNull()
     const after = await call(store, assistant)
     expect(after.held?.heldForOwner.message).toContain('declined')
+  })
+
+  it('runs an approved ask once as stored, and not at all when its target changed', async () => {
+    const store = ForkStore.inMemory()
+    const calls: unknown[] = []
+    const run = async (_method: string, params: unknown) => {
+      calls.push(params)
+      return { ok: true as const }
+    }
+    targetNow = 'v1'
+    const first = (await call_(store)).held!.heldForOwner.askId
+    const claimed = claimAsk(first, 'approve', store)!
+    expect(await runApprovedAsk(claimed, run, store)).toContain('Orca did it')
+    expect(calls).toEqual([{ to: 'dana' }])
+    expect(claimAsk(first, 'approve', store)).toBeNull()
+    targetNow = 'v1'
+    const second = (await call_(store, { to: 'lee' })).held!.heldForOwner.askId
+    targetNow = 'v2'
+    expect(await runApprovedAsk(claimAsk(second, 'approve', store)!, run, store)).toContain(
+      'the draft changed.'
+    )
+    expect(calls).toHaveLength(1)
+    expect(readAsks(store).find((ask) => ask.id === second)?.status).toBe('failed')
   })
 })

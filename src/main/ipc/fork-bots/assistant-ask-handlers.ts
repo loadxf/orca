@@ -1,13 +1,18 @@
 // Plan 5.2 (A19): the window reads the assistant's asks and answers them. Only the window's main
 // frame may, so script in the page (an add-on) can neither read nor answer them.
 import type { IpcMainInvokeEvent } from 'electron'
-import type { AssistantAsk } from '../../../shared/fork-assistant/assistant-asks'
+import type {
+  AssistantAsk,
+  AssistantAskAnswer
+} from '../../../shared/fork-assistant/assistant-asks'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
 import { claimAsk, waitingAsks } from '../../fork-assistant/assistant-ask-store'
 import { noteAskInChat } from '../../fork-assistant/assistant-ask-announce'
 import { notifyForkBotsChanged } from '../../fork-bots/fork-bots-changed'
+import { ownerCall, runApprovedAsk } from '../../fork-assistant/assistant-ask-run'
+import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 
-type Answer = { ok: true } | { ok: false; message: string }
+type Answer = AssistantAskAnswer
 
 const fromMainFrame = (event: IpcMainInvokeEvent) => event.senderFrame === event.sender.mainFrame
 
@@ -17,7 +22,10 @@ function askId(args: unknown): string | null {
     : null
 }
 
-export function registerAssistantAskHandlers(ipc: IpcHandleRegistrar): void {
+export function registerAssistantAskHandlers(
+  ipc: IpcHandleRegistrar,
+  runtime: OrcaRuntimeService | undefined
+): void {
   ipc.handle('forkBots:listAsks', (event: IpcMainInvokeEvent): AssistantAsk[] =>
     fromMainFrame(event) ? waitingAsks() : []
   )
@@ -34,4 +42,22 @@ export function registerAssistantAskHandlers(ipc: IpcHandleRegistrar): void {
     notifyForkBotsChanged()
     return { ok: true }
   })
+  // Approved once: the claim turns the ask from waiting to running before it runs.
+  ipc.handle(
+    'forkBots:approveAsk',
+    async (event: IpcMainInvokeEvent, args: unknown): Promise<Answer> => {
+      const id = askId(args)
+      if (!fromMainFrame(event) || !id || !runtime) {
+        return { ok: false, message: 'Answer asks in the Orca window.' }
+      }
+      const ask = claimAsk(id, 'approve')
+      if (!ask) {
+        return { ok: false, message: 'That ask was already answered or has expired.' }
+      }
+      const line = await runApprovedAsk(ask, ownerCall(runtime))
+      noteAskInChat(ask, line)
+      notifyForkBotsChanged()
+      return { ok: true }
+    }
+  )
 }

@@ -3,10 +3,10 @@ import type {
   SetBotChatProjectArgs
 } from '../../../shared/fork-bots/bot-chat-project-types'
 import type { ForkProjectRoom } from '../../../shared/fork-bots/fork-project-room-types'
-import type { AssistantAsk } from '../../../shared/fork-assistant/assistant-asks'
-
-/** An answer to an ask: whether Orca took it, and why not. */
-export type AssistantAskAnswer = { ok: true } | { ok: false; message: string }
+import type {
+  AssistantAsk,
+  AssistantAskAnswer
+} from '../../../shared/fork-assistant/assistant-asks'
 
 /** Fork-owned bots features: which project each bot chat is filed under. */
 export type ForkBotsApi = {
@@ -18,4 +18,6 @@ export type ForkBotsApi = {
   /** The assistant's asks waiting for the owner (plan 5.2); the window's main frame only. */
   listAsks: () => Promise<AssistantAsk[]>
   declineAsk: (args: { id: string }) => Promise<AssistantAskAnswer>
+  /** Runs the stored command once, as the owner. */
+  approveAsk: (args: { id: string }) => Promise<AssistantAskAnswer>
 }

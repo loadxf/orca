@@ -15,6 +15,8 @@ export type AskFirstRule = {
   applies?: (params: unknown, assistant: string) => boolean
   /** The target's state now, rechecked when the owner approves. */
   snapshot?: (params: unknown) => Promise<unknown>
+  /** At approval: why the target no longer matches its snapshot ("the draft changed."), or null. */
+  recheck?: (ask: AssistantAsk) => Promise<string | null>
 }
 
 const RULES = new Map<string, AskFirstRule>()

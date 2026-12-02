@@ -1,0 +1,56 @@
+// Plan 5.2 and 17.1 (A20): an approved ask is run once, through Orca's own dispatcher as the owner,
+// with the params stored when it was asked. A target that changed since the owner saw the ask is not
+// acted on; the assistant can ask again.
+import { randomUUID } from 'node:crypto'
+import type { AssistantAsk } from '../../shared/fork-assistant/assistant-asks'
+import { RpcDispatcher } from '../runtime/rpc/dispatcher'
+import { DEFAULT_RPC_DISPATCH_CONFIG } from '../runtime/rpc/methods/eager-rpc-method-registry'
+import { DESKTOP_RPC_CALLER } from '../runtime/rpc/callers/rpc-caller-identity'
+import type { OrcaRuntimeService } from '../runtime/orca-runtime'
+import { askFirstRule } from './assistant-ask-hold'
+import { finishAsk } from './assistant-ask-store'
+import { getActiveForkStore, type ForkStore } from '../fork-store/fork-store'
+
+export type AskCall = (
+  method: string,
+  params: unknown
+) => Promise<{ ok: true } | { ok: false; message: string }>
+
+let dispatcher: RpcDispatcher | null = null
+
+/** A call made as the window: the owner's own command. */
+export function ownerCall(runtime: OrcaRuntimeService): AskCall {
+  return async (method, params) => {
+    dispatcher ??= new RpcDispatcher({ runtime, ...DEFAULT_RPC_DISPATCH_CONFIG })
+    const response = await dispatcher.dispatch(
+      { id: randomUUID(), authToken: 'assistant-ask', method, params },
+      { caller: DESKTOP_RPC_CALLER }
+    )
+    return response.ok ? { ok: true } : { ok: false, message: response.error.message }
+  }
+}
+
+/** Runs a claimed ask once and records how it went; the line for the asking chat. */
+export async function runApprovedAsk(
+  ask: AssistantAsk,
+  call: AskCall,
+  store: ForkStore = getActiveForkStore()
+): Promise<string> {
+  const changed = await askFirstRule(ask.method)
+    ?.recheck?.(ask)
+    .catch((error: unknown) => `Orca couldn't check it: ${String(error)}`)
+  if (changed) {
+    finishAsk(ask.id, 'failed', changed, store)
+    return `Your owner approved ${ask.id}, but ${changed} It was not done; ask again if it still matters.`
+  }
+  const result = await call(ask.method, ask.params).catch((error: unknown) => ({
+    ok: false as const,
+    message: String(error)
+  }))
+  if (!result.ok) {
+    finishAsk(ask.id, 'failed', result.message, store)
+    return `Your owner approved ${ask.id} (${ask.summary}), but it failed: ${result.message}`
+  }
+  finishAsk(ask.id, 'done', 'done', store)
+  return `Your owner approved ${ask.id}: ${ask.summary}. Orca did it.`
+}

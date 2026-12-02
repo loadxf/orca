@@ -24,6 +24,9 @@ export type AssistantAsk = {
   outcome?: string
 }
 
+/** An answer to an ask from the window: whether Orca took it, and why not. */
+export type AssistantAskAnswer = { ok: true } | { ok: false; message: string }
+
 /** What a held command returns instead of its own result. */
 export type HeldForOwner = { heldForOwner: { askId: string; message: string } }
 

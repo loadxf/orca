@@ -1,4 +1,4 @@
-// Plan 5.2 (A19): what the assistant is waiting to do until you say so, at the top of its panel.
+// Plan 5.2 (A19, A20): what the assistant is waiting to do until you say so, at the top of its panel.
 import { useCallback, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { useTranslate } from '@/i18n/use-translate'
@@ -25,10 +25,12 @@ function useWaitingAsks(on: boolean): [readonly AssistantAsk[], () => void] {
   return [asks, reload]
 }
 
-async function sendAnswer(ask: AssistantAsk): Promise<void> {
-  const result = await window.api.forkBots
-    .declineAsk({ id: ask.id })
-    .catch((error: unknown) => ({ ok: false as const, message: String(error) }))
+async function sendAnswer(ask: AssistantAsk, approve: boolean): Promise<void> {
+  const answer = approve ? window.api.forkBots.approveAsk : window.api.forkBots.declineAsk
+  const result = await answer({ id: ask.id }).catch((error: unknown) => ({
+    ok: false as const,
+    message: String(error)
+  }))
   if (!result.ok) {
     toast.error(result.message)
   }
@@ -42,9 +44,9 @@ export function AssistantAsksSection({ botId }: { botId: string }): React.JSX.El
   if (!isAssistant || asks.length === 0) {
     return null
   }
-  const answer = (ask: AssistantAsk): void => {
+  const answer = (ask: AssistantAsk, approve: boolean): void => {
     setBusy(ask.id)
-    void sendAnswer(ask).then(() => {
+    void sendAnswer(ask, approve).then(() => {
       setBusy(null)
       reload()
     })
@@ -62,9 +64,12 @@ export function AssistantAsksSection({ botId }: { botId: string }): React.JSX.El
                 size="sm"
                 variant="ghost"
                 disabled={busy === ask.id}
-                onClick={() => answer(ask)}
+                onClick={() => answer(ask, false)}
               >
                 {t('fork.assistant.asks.decline', 'Decline')}
+              </Button>
+              <Button size="sm" disabled={busy === ask.id} onClick={() => answer(ask, true)}>
+                {t('fork.assistant.asks.approve', 'Approve')}
               </Button>
             </div>
           </li>
