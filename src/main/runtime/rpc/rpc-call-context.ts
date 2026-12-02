@@ -16,6 +16,7 @@ import {
 } from '../../fork-assistant/assistant-chat-kind'
 import { assertAssistantNotCoding } from '../../fork-assistant/assistant-not-coding'
 import { assertMayReadAssistant } from '../../fork-assistant/assistant-read-guard'
+import { assertMayTypeIntoAssistantChat } from '../../fork-assistant/assistant-chat-inbox'
 
 /** A call's context. Handlers see the scope admission checked, which a pinned dispatcher sets for every call. */
 export function rpcCallContext(
@@ -48,5 +49,6 @@ export function guardedRpcCallContext(...args: Parameters<typeof rpcCallContext>
   )
   assertAssistantNotCoding(request, context)
   assertMayReadAssistant(request, { caller: context.caller, runtime })
+  assertMayTypeIntoAssistantChat(request, context)
   return context
 }
