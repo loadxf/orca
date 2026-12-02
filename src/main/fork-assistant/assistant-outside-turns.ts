@@ -21,7 +21,7 @@ import { ownerCall } from './assistant-ask-run'
 import { isAssistantOutsideChat } from './assistant-chat-kind'
 import { assistantBotId } from './assistant-mark'
 import { recordActivity } from './assistant-activity'
-import { noteFinishedTurn } from './assistant-review-queue'
+import { isReviewRun, noteFinishedTurn } from './assistant-review-queue'
 import { ownerCalendarToday } from './assistant-outside-preamble'
 import { readOutsideForm, type OutsideForm } from './assistant-outside-form'
 
@@ -163,7 +163,11 @@ async function onCompletion(runtime: OrcaRuntimeService, event: AgentSessionTurn
   const { sessionId, completedAt } = event.completion
   const assistantId = assistantBotId()
   const isHome = (id: string) => runtime.bots.list().some((bot) => bot.chatSessionId === id)
-  if (!assistantId || !isAssistantOutsideChat(sessionId, undefined, isHome)) {
+  if (
+    !assistantId ||
+    isReviewRun(sessionId) ||
+    !isAssistantOutsideChat(sessionId, undefined, isHome)
+  ) {
     return
   }
   const items = await botChatReads(runtime).messagesSince(sessionId, completedAt - 30 * 60_000)

@@ -216,6 +216,11 @@
         "levelMessages": "Message you",
         "levelSuggestions": "Only suggest, no banners",
         "levelOff": "Stay quiet"
+      },
+      "review": {
+        "running": "Reviewing…",
+        "now": "Review chats now",
+        "nothing": "Nothing new to review."
       }
     }
   }

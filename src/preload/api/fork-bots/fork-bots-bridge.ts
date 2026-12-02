@@ -18,6 +18,7 @@ export const forkBotsApi = {
   writeToolFreeAgent: (agent) => ipcRenderer.invoke('forkBots:writeToolFreeAgent', agent),
   readLimits: () => ipcRenderer.invoke('forkBots:readLimits'),
   writeLimits: (limits) => ipcRenderer.invoke('forkBots:writeLimits', limits),
+  reviewNow: () => ipcRenderer.invoke('forkBots:reviewNow'),
   onChanged: (callback) => {
     const listener = (): void => callback()
     ipcRenderer.on('forkBots:changed', listener)

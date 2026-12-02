@@ -39,4 +39,6 @@ export type ForkBotsApi = {
   /** Plan 7.4: quiet hours, message level and daily caps. */
   readLimits: () => Promise<AssistantLimits | null>
   writeLimits: (limits: AssistantLimits) => Promise<AssistantAskAnswer>
+  /** Plan 9.2: review every chat now; one line per run. */
+  reviewNow: () => Promise<string[]>
 }

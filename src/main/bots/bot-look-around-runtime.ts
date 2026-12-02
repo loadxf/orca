@@ -129,6 +129,10 @@ export function bindLookAroundToAutomations(
         })
         .catch((error: unknown) => console.warn('[bots] tidy-up tick failed', error))
     }
+    // Fork (plan 9.2): the assistant's nightly review of every chat.
+    void import('../fork-assistant/assistant-review')
+      .then(({ assistantReviewTick }) => assistantReviewTick(runtime))
+      .catch((error: unknown) => console.warn('[assistant] review tick failed', error))
     // A usage-limit wait whose reset passed with no continue scheduled ends on this minute.
     void Promise.resolve()
       .then(() => runtime.botItems.usageLimitTick(Date.now()))

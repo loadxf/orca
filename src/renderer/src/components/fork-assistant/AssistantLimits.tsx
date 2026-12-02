@@ -2,6 +2,8 @@
 import { useEffect, useState } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
 import { Input } from '@/components/ui/input'
+import { Button } from '@/components/ui/button'
+import { toast } from 'sonner'
 import {
   Select,
   SelectContent,
@@ -16,6 +18,7 @@ type NumberKey = Exclude<keyof Limits, 'level'>
 export function AssistantLimits(): React.JSX.Element | null {
   const t = useTranslate()
   const [limits, setLimits] = useState<Limits | null>(null)
+  const [reviewing, setReviewing] = useState(false)
   useEffect(() => {
     void window.api.forkBots?.readLimits().then(setLimits)
   }, [])
@@ -35,9 +38,33 @@ export function AssistantLimits(): React.JSX.Element | null {
   ]
   return (
     <section className="flex flex-col gap-2 px-1">
-      <h3 className="text-xs font-semibold text-muted-foreground/80">
-        {t('fork.assistant.limits.title', 'Quiet hours and limits')}
-      </h3>
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-xs font-semibold text-muted-foreground/80">
+          {t('fork.assistant.limits.title', 'Quiet hours and limits')}
+        </h3>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={reviewing}
+          onClick={() => {
+            setReviewing(true)
+            void window.api.forkBots
+              .reviewNow()
+              .then((lines) =>
+                toast(
+                  lines.length > 0
+                    ? lines.join(' ')
+                    : t('fork.assistant.review.nothing', 'Nothing new to review.')
+                )
+              )
+              .finally(() => setReviewing(false))
+          }}
+        >
+          {reviewing
+            ? t('fork.assistant.review.running', 'Reviewing…')
+            : t('fork.assistant.review.now', 'Review chats now')}
+        </Button>
+      </div>
       <div className="flex items-center justify-between gap-2 text-xs">
         <span>{t('fork.assistant.limits.level', 'Unasked, it may')}</span>
         <Select

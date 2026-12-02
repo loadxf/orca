@@ -15,5 +15,6 @@ export const FORK_BOTS_IPC_CHANNELS = [
   'forkBots:readToolFreeAgent',
   'forkBots:writeToolFreeAgent',
   'forkBots:readLimits',
-  'forkBots:writeLimits'
+  'forkBots:writeLimits',
+  'forkBots:reviewNow'
 ] as const

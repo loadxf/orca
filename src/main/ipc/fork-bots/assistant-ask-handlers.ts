@@ -13,6 +13,7 @@ import { ownerCall, runApprovedAsk } from '../../fork-assistant/assistant-ask-ru
 import { readActivity, undoActivity } from '../../fork-assistant/assistant-activity'
 import { readAlwaysAllow, writeAlwaysAllow } from '../../fork-assistant/assistant-always-allow'
 import { readAssistantLimits, writeAssistantLimits } from '../../fork-assistant/assistant-limits'
+import { reviewNow } from '../../fork-assistant/assistant-review'
 import {
   readToolFreeAgent,
   writeToolFreeAgent
@@ -89,6 +90,9 @@ export function registerAssistantAskHandlers(
     writeAssistantLimits(value)
     return { ok: true }
   })
+  ipc.handle('forkBots:reviewNow', async (event: IpcMainInvokeEvent) =>
+    fromMainFrame(event) && runtime ? reviewNow(runtime) : []
+  )
   ipc.handle('forkBots:declineAsk', (event: IpcMainInvokeEvent, args: unknown): Answer => {
     const id = askId(args)
     if (!fromMainFrame(event) || !id) {

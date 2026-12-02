@@ -183,7 +183,12 @@ export function botStructuredSessionWiring(deps: {
       watchAssistantOutsideTurns() // Fork (A31, A41): read bots' finished turns from now on.
       // Fork (plan 6.3): an outside chat of the assistant gets no memory and no turn context.
       if (bot && isAssistantOutsideChat(record.sessionId, undefined, isHomeChat)) {
-        return assistantOutsidePreamble(bot, launchDirectory, localBotHomeFilesystem)
+        return assistantOutsidePreamble(
+          bot,
+          launchDirectory,
+          localBotHomeFilesystem,
+          record.sessionId
+        )
       }
       return botSessionInstructions(
         turnContext,
