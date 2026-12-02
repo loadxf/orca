@@ -9,6 +9,7 @@ import { assistantBotId } from './assistant-mark'
 import { queueAsk, type QueuedAsk } from './assistant-ask-store'
 import { GOOGLE_ASK_RULES } from './assistant-ask-google'
 import { TOOL_ASK_RULES } from './assistant-tool-hold'
+import { kindRule } from './assistant-ask-kinds'
 
 /** What a rule may read about the call: who made it, on which host. */
 export type HoldContext = Pick<RpcContext, 'caller'> &
@@ -38,7 +39,7 @@ export function holdsForOwner(method: string, rule: AskFirstRule): void {
 
 /** Read at call time: the kind tables import modules that load the dispatcher, which loads this. */
 export function askFirstRule(method: string): AskFirstRule | undefined {
-  return RULES.get(method) ?? GOOGLE_ASK_RULES[method] ?? TOOL_ASK_RULES[method]
+  return RULES.get(method) ?? GOOGLE_ASK_RULES[method] ?? TOOL_ASK_RULES[method] ?? kindRule(method)
 }
 
 // The caller's identity goes with the call, not into what is stored and later run as the owner.

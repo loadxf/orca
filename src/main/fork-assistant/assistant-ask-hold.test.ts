@@ -105,3 +105,24 @@ describe('asking first', () => {
     expect(readAsks(store).find((ask) => ask.id === second)?.status).toBe('failed')
   })
 })
+
+describe('the kinds switched on', () => {
+  it('holds Slack sends and pull request merges, and leaves reads alone', async () => {
+    const store = ForkStore.inMemory()
+    const held = async (method: string, params: Record<string, unknown>) =>
+      holdForOwner(
+        { method, params },
+        context(assistant),
+        () => {},
+        'assistant',
+        (input) => queueAsk(input, store)
+      )
+    expect(
+      await held('connector.act', { verb: 'post', ref: '#ops', args: { text: 'hi' } })
+    ).not.toBeNull()
+    expect(await held('connector.act', { verb: 'find', args: {} })).toBeNull()
+    expect(await held('github.mergePR', { number: 1 })).not.toBeNull()
+    expect(await held('linear.issueSetState', { id: 'ENG-1', state: 'Done' })).not.toBeNull()
+    expect(await held('github.listPRs', {})).toBeNull()
+  })
+})
