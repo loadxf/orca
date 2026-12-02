@@ -1,5 +1,6 @@
 // Plan 5.2 (A25): write another bot's SOUL.md, or a skill in its own skills folder. Only the owner
-// runs these; the assistant's calls are held as asks and run as the owner once approved.
+// runs these; the assistant's calls are held as asks and run as the owner once approved. Each change
+// goes on the assistant's activity list with what the file held before (A32).
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import {
@@ -9,6 +10,7 @@ import {
 import { botHomeFolder } from '../../../bots/bot-home'
 import { forkCallerOf } from '../../../fork-bots/fork-caller'
 import { assertForkOwner } from '../../../fork-bots/fork-owner-only'
+import { recordActivity } from '../../../fork-assistant/assistant-activity'
 import { defineMethod, type RpcContext } from '../core'
 
 function botOf(context: RpcContext, botId: string) {
@@ -19,16 +21,20 @@ function botOf(context: RpcContext, botId: string) {
   return bot
 }
 
-/** Writes the file and returns what it held before, so the change can be undone. */
+/** Writes the file and returns what it held before; the activity list can put it back. */
 async function replaceFile(
   path: string,
-  text: string
+  text: string,
+  why: string
 ): Promise<{ path: string; previous: string | null }> {
   const previous = await readFile(path, 'utf8').catch(() => null)
   await mkdir(dirname(path), { recursive: true })
   await writeFile(path, text.endsWith('\n') ? text : `${text}\n`, 'utf8')
+  recordActivity({ line: why, undo: { path, previous } })
   return { path, previous }
 }
+
+const because = (reason: string | undefined) => (reason ? `: ${reason}` : '')
 
 export const FORK_ASSISTANT_PROPOSE_METHODS = [
   defineMethod({
@@ -37,7 +43,12 @@ export const FORK_ASSISTANT_PROPOSE_METHODS = [
     params: ForkProposeSoul,
     handler: async (params, context) => {
       assertForkOwner(forkCallerOf(context), 'a bot’s soul')
-      return replaceFile(join(botHomeFolder(botOf(context, params.botId)), 'SOUL.md'), params.soul)
+      const bot = botOf(context, params.botId)
+      return replaceFile(
+        join(botHomeFolder(bot), 'SOUL.md'),
+        params.soul,
+        `Changed ${bot.name}'s SOUL.md${because(params.reason)}`
+      )
     }
   }),
   defineMethod({
@@ -46,8 +57,12 @@ export const FORK_ASSISTANT_PROPOSE_METHODS = [
     params: ForkProposeSkill,
     handler: async (params, context) => {
       assertForkOwner(forkCallerOf(context), 'a bot’s skills')
-      const home = botHomeFolder(botOf(context, params.botId))
-      return replaceFile(join(home, 'skills', params.skill, 'SKILL.md'), params.content)
+      const bot = botOf(context, params.botId)
+      return replaceFile(
+        join(botHomeFolder(bot), 'skills', params.skill, 'SKILL.md'),
+        params.content,
+        `Gave ${bot.name} the skill ${params.skill}${because(params.reason)}`
+      )
     }
   })
 ]

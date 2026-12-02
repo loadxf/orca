@@ -4,6 +4,7 @@ import type {
 } from '../../../shared/fork-bots/bot-chat-project-types'
 import type { ForkProjectRoom } from '../../../shared/fork-bots/fork-project-room-types'
 import type {
+  AssistantActivity,
   AssistantAsk,
   AssistantAskAnswer
 } from '../../../shared/fork-assistant/assistant-asks'
@@ -20,4 +21,7 @@ export type ForkBotsApi = {
   declineAsk: (args: { id: string }) => Promise<AssistantAskAnswer>
   /** Runs the stored command once, as the owner. */
   approveAsk: (args: { id: string }) => Promise<AssistantAskAnswer>
+  /** What the assistant did without being asked (plan 5.6), newest first. */
+  listActivity: () => Promise<AssistantActivity[]>
+  undoActivity: (args: { id: string }) => Promise<AssistantAskAnswer>
 }

@@ -8,6 +8,8 @@ export const forkBotsApi = {
   listAsks: () => ipcRenderer.invoke('forkBots:listAsks'),
   declineAsk: (args) => ipcRenderer.invoke('forkBots:declineAsk', args),
   approveAsk: (args) => ipcRenderer.invoke('forkBots:approveAsk', args),
+  listActivity: () => ipcRenderer.invoke('forkBots:listActivity'),
+  undoActivity: (args) => ipcRenderer.invoke('forkBots:undoActivity', args),
   onChanged: (callback) => {
     const listener = (): void => callback()
     ipcRenderer.on('forkBots:changed', listener)

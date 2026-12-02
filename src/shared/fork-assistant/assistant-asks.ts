@@ -24,6 +24,17 @@ export type AssistantAsk = {
   outcome?: string
 }
 
+/** A line of the assistant's activity list (plan 5.6). */
+export type AssistantActivity = {
+  id: string
+  at: number
+  /** What happened and why, in one line. */
+  line: string
+  /** A file it changed, and what it held before (null: it didn't exist). */
+  undo?: { path: string; previous: string | null }
+  undone?: true
+}
+
 /** An answer to an ask from the window: whether Orca took it, and why not. */
 export type AssistantAskAnswer = { ok: true } | { ok: false; message: string }
 

@@ -20,6 +20,7 @@ import type { AskFirstRule } from './assistant-ask-hold'
 import { ownerCall } from './assistant-ask-run'
 import { isAssistantOutsideChat } from './assistant-chat-kind'
 import { assistantBotId } from './assistant-mark'
+import { recordActivity } from './assistant-activity'
 import { ownerCalendarToday } from './assistant-outside-preamble'
 import { readOutsideForm, type OutsideForm } from './assistant-outside-form'
 
@@ -173,6 +174,7 @@ async function onCompletion(runtime: OrcaRuntimeService, event: AgentSessionTurn
   )
   const home = runtime.bots.list().find((bot) => bot.id === assistantId)?.chatSessionId
   writeInChat(home ?? undefined, { kind: 'status', text: line }, 'assistant-outside')
+  recordActivity({ line })
 }
 
 /** The runtime the watcher acts through, set at desktop start; nothing is subscribed yet. */

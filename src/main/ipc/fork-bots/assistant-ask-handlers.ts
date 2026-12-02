@@ -10,6 +10,7 @@ import { claimAsk, waitingAsks } from '../../fork-assistant/assistant-ask-store'
 import { noteAskInChat } from '../../fork-assistant/assistant-ask-announce'
 import { notifyForkBotsChanged } from '../../fork-bots/fork-bots-changed'
 import { ownerCall, runApprovedAsk } from '../../fork-assistant/assistant-ask-run'
+import { readActivity, undoActivity } from '../../fork-assistant/assistant-activity'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 
 type Answer = AssistantAskAnswer
@@ -28,6 +29,18 @@ export function registerAssistantAskHandlers(
 ): void {
   ipc.handle('forkBots:listAsks', (event: IpcMainInvokeEvent): AssistantAsk[] =>
     fromMainFrame(event) ? waitingAsks() : []
+  )
+  ipc.handle('forkBots:listActivity', (event: IpcMainInvokeEvent) =>
+    fromMainFrame(event) ? readActivity().slice(0, 50) : []
+  )
+  ipc.handle(
+    'forkBots:undoActivity',
+    async (event: IpcMainInvokeEvent, args: unknown): Promise<Answer> => {
+      const id = askId(args)
+      return fromMainFrame(event) && id
+        ? undoActivity(id)
+        : { ok: false, message: 'Undo in the Orca window.' }
+    }
   )
   ipc.handle('forkBots:declineAsk', (event: IpcMainInvokeEvent, args: unknown): Answer => {
     const id = askId(args)

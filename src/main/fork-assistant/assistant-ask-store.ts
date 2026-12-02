@@ -8,6 +8,7 @@ import {
   type AssistantAskStatus
 } from '../../shared/fork-assistant/assistant-asks'
 import { getActiveForkStore, type ForkStore } from '../fork-store/fork-store'
+import { recordActivity } from './assistant-activity'
 
 const ASK = 'assistant.ask'
 
@@ -72,6 +73,7 @@ export function queueAsk(
     status: 'waiting'
   }
   store.write(ASK, ask.id, ask)
+  recordActivity({ line: `Asked you first (${ask.id}): ${ask.summary}` }, store, now)
   return { ask, repeat: null }
 }
 
@@ -108,6 +110,9 @@ export function claimAsk(
   const status: AssistantAskStatus = answer === 'approve' ? 'running' : 'declined'
   const claimed = { ...ask, status, answeredAt: now }
   store.write(ASK, id, claimed)
+  if (answer === 'decline') {
+    recordActivity({ line: `You declined ${id}: ${ask.summary}` }, store, now)
+  }
   return claimed
 }
 
@@ -120,5 +125,9 @@ export function finishAsk(
   const ask = store.read(ASK, id)
   if (isAsk(ask)) {
     store.write(ASK, id, { ...ask, status, outcome })
+    recordActivity(
+      { line: `You approved ${id}: ${status === 'done' ? 'done' : `not done (${outcome})`}` },
+      store
+    )
   }
 }

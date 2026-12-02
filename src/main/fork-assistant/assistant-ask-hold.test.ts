@@ -12,6 +12,7 @@ import { askFirstRule, holdForOwner, holdsForOwner } from './assistant-ask-hold'
 import { ASK_FIRST_COMMANDS } from './ask-first-commands'
 import { claimAsk, queueAsk, readAsks, waitingAsks } from './assistant-ask-store'
 import { runApprovedAsk } from './assistant-ask-run'
+import { readActivity } from './assistant-activity'
 
 type SendParams = { to: string }
 
@@ -188,5 +189,16 @@ describe('deleting and project settings ask first', () => {
 describe('every kind is on', () => {
   it('has a rule for every command on the ask-first list', () => {
     expect(Object.keys(ASK_FIRST_COMMANDS).filter((method) => !askFirstRule(method))).toEqual([])
+  })
+})
+
+describe('the activity list', () => {
+  it('lists each ask and its answer, newest first', async () => {
+    const store = ForkStore.inMemory()
+    const { held } = await call(store, assistant)
+    claimAsk(held!.heldForOwner.askId, 'decline', store)
+    const lines = readActivity(store).map((entry) => entry.line)
+    expect(lines[0]).toContain('You declined')
+    expect(lines[1]).toContain('Asked you first')
   })
 })
