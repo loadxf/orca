@@ -14,6 +14,7 @@ import {
   forgetAntigravityHostAcpChecks
 } from '../../../../antigravity/antigravity-host-acp'
 import { sharedAgyLaunchHome } from './antigravity-chat-backend'
+import type { AntigravityAccountTarget } from '../../../../../shared/agent-accounts/antigravity/antigravity-account-types'
 
 function antigravityOrcaHomeCatalogFingerprints(): string[] {
   const data = getProfileUserDataPath()
@@ -45,4 +46,27 @@ export function forgetAgyLogin(runtime: OrcaRuntimeService): void {
   })
   // The cached answer vouched for the previous login.
   forgetAntigravityHostAcpChecks()
+}
+
+export async function syncAntigravityUsageAfterAccountMutation(
+  runtime: OrcaRuntimeService,
+  target: AntigravityAccountTarget
+): Promise<void> {
+  await runtime
+    .getUsageRateLimits?.()
+    ?.syncAntigravityAccountsSnapshot(target, { refreshIfActiveChanged: true })
+    .catch(() => {})
+}
+
+export async function refreshAntigravityUsageAfterSignIn(
+  runtime: OrcaRuntimeService,
+  outgoingAccountId: string | null
+): Promise<void> {
+  await runtime
+    .getUsageRateLimits?.()
+    ?.refreshForAntigravityAccountChange(
+      { runtime: 'host', wslDistro: null },
+      { outgoingAccountId }
+    )
+    .catch(() => {})
 }
