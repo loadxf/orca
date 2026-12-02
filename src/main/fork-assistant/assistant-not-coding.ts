@@ -58,7 +58,7 @@ function isAssistantSession(sessionId: unknown, assistantId: string): boolean {
 
 /** The call comes from the assistant's chat or an agent it started: by its token, the session the
  *  CLI names, or the `callerSessionId` it passes. */
-function fromAssistant(
+export function fromAssistant(
   request: { params?: unknown; orchestrationCompatibilityEvidence?: { agentSessionId?: string } },
   context: Pick<RpcContext, 'caller'>,
   assistantId: string

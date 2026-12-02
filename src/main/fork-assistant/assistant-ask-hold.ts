@@ -6,6 +6,7 @@ import { forkCallerOf } from '../fork-bots/fork-caller'
 import type { RpcContext } from '../runtime/rpc/core'
 import { ASK_FIRST_COMMANDS } from './ask-first-commands'
 import { assistantBotId } from './assistant-mark'
+import { fromAssistant } from './assistant-not-coding'
 import { queueAsk, type QueuedAsk } from './assistant-ask-store'
 import { GOOGLE_ASK_RULES } from './assistant-ask-google'
 import { TOOL_ASK_RULES } from './assistant-tool-hold'
@@ -73,7 +74,11 @@ export type AskAnnouncer = (ask: AssistantAsk) => void
 
 /** Holds the call when the assistant made it and its command asks first; null lets it run. */
 export async function holdForOwner(
-  request: { method: string; params?: unknown },
+  request: {
+    method: string
+    params?: unknown
+    orchestrationCompatibilityEvidence?: { agentSessionId?: string }
+  },
   context: HoldContext,
   announce: AskAnnouncer,
   assistant: string | null = assistantBotId(),
@@ -83,10 +88,14 @@ export async function holdForOwner(
   if (!assistant || !rule) {
     return null
   }
-  const caller = forkCallerOf(context)
-  if (caller.kind !== 'bot' || caller.botId !== assistant) {
+  // Its token, or (plan 17, A30) a call with no token that names its chat or comes from its CLI session.
+  if (!fromAssistant(request, context, assistant)) {
     return null
   }
+  const caller = forkCallerOf(context)
+  const named = Object.getOwnPropertyDescriptor(request.params ?? {}, 'callerSessionId')?.value
+  const chatSessionId =
+    caller.kind === 'bot' ? caller.sessionId : typeof named === 'string' ? named : undefined
   if (rule.applies && !(await rule.applies(request.params, context))) {
     return null
   }
@@ -97,7 +106,7 @@ export async function holdForOwner(
     kind: ASK_FIRST_COMMANDS[request.method]?.kind ?? 'ask',
     summary: rule.summary(params, snapshot),
     params: storedParams(params),
-    chatSessionId: caller.sessionId ?? null,
+    chatSessionId: chatSessionId ?? null,
     ...(snapshot === undefined ? {} : { snapshot })
   })
   if (queued.repeat === null) {
