@@ -36,21 +36,22 @@ export async function runApprovedAsk(
   call: AskCall,
   store: ForkStore = getActiveForkStore()
 ): Promise<string> {
-  const changed = await askFirstRule(ask.method)
+  const rule = askFirstRule(ask.method)
+  const changed = await rule
     ?.recheck?.(ask)
     .catch((error: unknown) => `Orca couldn't check it: ${String(error)}`)
   if (changed) {
     finishAsk(ask.id, 'failed', changed, store)
     return `Your owner approved ${ask.id}, but ${changed} It was not done; ask again if it still matters.`
   }
-  const result = await call(ask.method, ask.params).catch((error: unknown) => ({
-    ok: false as const,
-    message: String(error)
-  }))
+  const result = await (rule?.run ? rule.run(ask) : call(ask.method, ask.params)).catch(
+    (error: unknown) => ({ ok: false as const, message: String(error) })
+  )
   if (!result.ok) {
     finishAsk(ask.id, 'failed', result.message, store)
     return `Your owner approved ${ask.id} (${ask.summary}), but it failed: ${result.message}`
   }
   finishAsk(ask.id, 'done', 'done', store)
-  return `Your owner approved ${ask.id}: ${ask.summary}. Orca did it.`
+  const line = 'line' in result && typeof result.line === 'string' ? result.line : null
+  return line ?? `Your owner approved ${ask.id}: ${ask.summary}. Orca did it.`
 }

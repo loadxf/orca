@@ -10,6 +10,7 @@ import { forkBotOfSession } from './fork-session-bot'
 import { forkCallerOf, type ForkCaller } from './fork-caller'
 import type { RpcContext } from '../runtime/rpc/core'
 import { AgentLaunchSurfaceUnavailableError } from '../agent-launch/agent-launch-surface-refusal'
+import { withAssistantCodexAppsOff } from '../fork-assistant/assistant-provider-tools'
 
 export const FORK_AGENT_NOT_FENCEABLE = 'fork_agent_not_fenceable'
 
@@ -127,7 +128,7 @@ export function withForkCodexAgentLaunch(
   threadConfig: Record<string, unknown> | null
 ): ReturnType<typeof withForkCodexPlugins> {
   assertForkUnfencedLaunchAllowed(sessionId, 'Codex')
-  return withForkCodexPlugins(sessionId, threadConfig)
+  return withForkCodexPlugins(sessionId, withAssistantCodexAppsOff(sessionId, threadConfig))
 }
 
 /** The chat a model switch moves (plan 5.7): a bot's own, or an agent's its chat started. */

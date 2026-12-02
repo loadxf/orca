@@ -13,6 +13,7 @@ import {
 } from '../../claude-structured-read-only-options'
 import { withForkClaudePlugins } from '../../../fork-bots/fork-bot-plugins'
 import { withForkClaudeFence } from '../../../fork-bots/fork-memory-fence'
+import { withAssistantClaudeServersOnly } from '../../../fork-assistant/assistant-provider-tools'
 
 /** What a chat adds over the base launch: its instructions, a read-only session's limits, and a
  *  bot's own tools on top of the owner's (a read-only session gets none, nor one whose managed
@@ -53,5 +54,8 @@ export async function claudeBotSessionOptions(
   }
   // Fork: the bot's plugin switches and file fence ride the session's own settings (plan 5.5, 9.3).
   const sessionId = basis.record.sessionId
-  return withForkClaudeFence(sessionId, withForkClaudePlugins(sessionId, options))
+  return withAssistantClaudeServersOnly(
+    sessionId,
+    withForkClaudeFence(sessionId, withForkClaudePlugins(sessionId, options))
+  )
 }

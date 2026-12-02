@@ -17,6 +17,8 @@ export type AskFirstRule = {
   snapshot?: (params: unknown) => Promise<unknown>
   /** At approval: why the target no longer matches its snapshot ("the draft changed."), or null. */
   recheck?: (ask: AssistantAsk) => Promise<string | null>
+  /** Carries out an approved ask itself, instead of running the stored command as the owner. */
+  run?: (ask: AssistantAsk) => Promise<{ ok: true; line: string } | { ok: false; message: string }>
 }
 
 const RULES = new Map<string, AskFirstRule>()
