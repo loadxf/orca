@@ -46,6 +46,7 @@ import {
 import { assertAssistantHomeLaunch } from '../fork-assistant/assistant-home-launch'
 import { isAssistantOutsideChat } from '../fork-assistant/assistant-chat-kind'
 import { assistantOutsidePreamble } from '../fork-assistant/assistant-outside-preamble'
+import { watchAssistantOutsideTurns } from '../fork-assistant/assistant-outside-turns'
 
 /** The agents that reload a watched skills folder mid-chat (checked on Claude 2.1.319, Codex 0.163). */
 const LIVE_SKILLS_PROVIDERS = new Set(['claude', 'codex'])
@@ -179,6 +180,7 @@ export function botStructuredSessionWiring(deps: {
   return {
     resolveSessionInstructions: (record, launchDirectory, linkedSkills, eachStart) => {
       const bot = botOfRecord(record)
+      watchAssistantOutsideTurns() // Fork (A31, A41): read bots' finished turns from now on.
       // Fork (plan 6.3): an outside chat of the assistant gets no memory and no turn context.
       if (bot && isAssistantOutsideChat(record.sessionId, undefined, isHomeChat)) {
         return assistantOutsidePreamble(bot, launchDirectory, localBotHomeFilesystem)

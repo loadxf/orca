@@ -21,6 +21,7 @@ import { ownerCall } from './assistant-ask-run'
 import { isAssistantOutsideChat } from './assistant-chat-kind'
 import { assistantBotId } from './assistant-mark'
 import { recordActivity } from './assistant-activity'
+import { noteFinishedTurn } from './assistant-review-queue'
 import { ownerCalendarToday } from './assistant-outside-preamble'
 import { readOutsideForm, type OutsideForm } from './assistant-outside-form'
 
@@ -151,7 +152,12 @@ export async function actOnOutsideForm(
 }
 
 async function onCompletion(runtime: OrcaRuntimeService, event: AgentSessionTurnCompletionEvent) {
-  if (event.type !== 'completion' || event.completion.outcome !== 'success') {
+  if (event.type !== 'completion') {
+    return
+  }
+  // Every bot chat's finished turn is queued for the review (A41), however it ended.
+  noteFinishedTurn(event.completion.sessionId, event.completion.completedAt)
+  if (event.completion.outcome !== 'success') {
     return
   }
   const { sessionId, completedAt } = event.completion
@@ -184,7 +190,7 @@ export function setOutsideTurnsRuntime(runtime: OrcaRuntimeService): void {
 
 let watching = false
 
-/** Starts watching every turn on the host, once, when an outside chat first launches (the host is
+/** Starts watching every turn on the host, once, when a bot's chat first launches (the host is
  *  installed by then; installing it at startup would hold the app's start). */
 export function watchAssistantOutsideTurns(): void {
   const runtime = active
