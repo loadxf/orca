@@ -93,13 +93,13 @@ export function mintForkCallerTokenAtLaunch(
   sessionId: string,
   liveBot: (botId: string) => boolean,
   homeBot: Pick<Bot, 'id' | 'chatSessionId'> | null
-): void {
+): ForkCallerGrant | null {
   let store: ForkStore
   try {
     store = getActiveForkStore()
   } catch (error) {
     console.warn('[fork-bots] no fork store: this chat launches with no caller token', error)
-    return
+    return null
   }
   if (homeBot?.chatSessionId === sessionId && !readForkSessionGrant(store, sessionId)) {
     recordForkSessionGrant(store, { botId: homeBot.id, sessionId, agent: false })
@@ -108,6 +108,7 @@ export function mintForkCallerTokenAtLaunch(
   if (grant && liveBot(grant.botId)) {
     forkCallerTokens.mint(grant)
   }
+  return grant
 }
 
 /** A worker's chat, before it launches: the bot its start proved (fork-caller-tokens.ts), kept so

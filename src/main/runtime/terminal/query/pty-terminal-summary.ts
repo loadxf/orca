@@ -216,6 +216,15 @@ export abstract class OrcaRuntimeWithBuildPtyTerminalSummary extends OrcaRuntime
     return this.handles.has(handle) || named !== undefined
   }
 
+  /** Fork: the workspace a terminal runs in, read at once from its handle; null for an unknown one. */
+  terminalWorktreeId(handle: string): string | null {
+    return (
+      this.handles.get(handle)?.worktreeId ??
+      this.getLivePtyForHandle(handle)?.pty.worktreeId ??
+      null
+    )
+  }
+
   protected getLivePtyForHandle(
     handle: string,
     context?: TerminalIdentityReadContext

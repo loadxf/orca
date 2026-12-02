@@ -50,6 +50,7 @@ import { createChatOrcaSessionIdResolver } from '../runtime/orchestration/addres
 import { assertForkSwitchFenceable, forkSwitchKeepsClaude } from './fork-fenceable-agents'
 import { assertForkOwner } from './fork-owner-only'
 import type { ForkCaller } from './fork-caller'
+import { recordedAssistantChatKind } from '../fork-assistant/assistant-chat-kind'
 
 export const FORK_CHAT_NOT_SWITCHABLE = 'fork_chat_not_switchable'
 
@@ -101,7 +102,9 @@ async function startContinuation(
     const setup = { agent: request.agent, ...(request.launch ? { launch: request.launch } : {}) }
     await startBotSession(runtime, botOnSetup(bot, setup), {
       sessionId,
-      ...(actsFor ? { actsFor } : {})
+      ...(actsFor ? { actsFor } : {}),
+      // The assistant's chat keeps its kind on another model.
+      ...(recordedAssistantChatKind(record.sessionId) === 'yours' ? { yours: true as const } : {})
     })
     return
   }

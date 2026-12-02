@@ -1,0 +1,80 @@
+// Plan 5.2 (A19, A20): what the assistant is waiting to do until you say so, at the top of its panel.
+import { useCallback, useEffect, useState } from 'react'
+import { toast } from 'sonner'
+import { useTranslate } from '@/i18n/use-translate'
+import { Button } from '@/components/ui/button'
+import type { AssistantAsk } from '../../../../shared/fork-assistant/assistant-asks'
+import { BotPanelSectionHeader } from '../bots/BotPanelSection'
+import { useIsAssistant } from './use-is-assistant'
+
+function useWaitingAsks(on: boolean): [readonly AssistantAsk[], () => void] {
+  const [asks, setAsks] = useState<readonly AssistantAsk[]>([])
+  const reload = useCallback(() => {
+    void window.api.forkBots
+      ?.listAsks()
+      .then(setAsks)
+      .catch(() => setAsks([]))
+  }, [])
+  useEffect(() => {
+    if (!on) {
+      return undefined
+    }
+    reload()
+    return window.api.forkBots?.onChanged(reload)
+  }, [on, reload])
+  return [asks, reload]
+}
+
+async function sendAnswer(ask: AssistantAsk, approve: boolean): Promise<void> {
+  const answer = approve ? window.api.forkBots.approveAsk : window.api.forkBots.declineAsk
+  const result = await answer({ id: ask.id }).catch((error: unknown) => ({
+    ok: false as const,
+    message: String(error)
+  }))
+  if (!result.ok) {
+    toast.error(result.message)
+  }
+}
+
+export function AssistantAsksSection({ botId }: { botId: string }): React.JSX.Element | null {
+  const t = useTranslate()
+  const isAssistant = useIsAssistant(botId)
+  const [asks, reload] = useWaitingAsks(isAssistant)
+  const [busy, setBusy] = useState<string | null>(null)
+  if (!isAssistant || asks.length === 0) {
+    return null
+  }
+  const answer = (ask: AssistantAsk, approve: boolean): void => {
+    setBusy(ask.id)
+    void sendAnswer(ask, approve).then(() => {
+      setBusy(null)
+      reload()
+    })
+  }
+  return (
+    <section aria-label={t('fork.assistant.asks.title', 'Waiting for your OK')}>
+      <BotPanelSectionHeader title={t('fork.assistant.asks.title', 'Waiting for your OK')} />
+      <ul className="flex flex-col gap-1.5 px-1">
+        {asks.map((ask) => (
+          <li key={ask.id} className="rounded-md border border-border bg-card px-2.5 py-2 text-xs">
+            <p className="text-foreground">{ask.summary}</p>
+            <div className="mt-1.5 flex items-center gap-1.5">
+              <span className="text-muted-foreground mr-auto">{ask.id}</span>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={busy === ask.id}
+                onClick={() => answer(ask, false)}
+              >
+                {t('fork.assistant.asks.decline', 'Decline')}
+              </Button>
+              <Button size="sm" disabled={busy === ask.id} onClick={() => answer(ask, true)}>
+                {t('fork.assistant.asks.approve', 'Approve')}
+              </Button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}

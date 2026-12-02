@@ -12,10 +12,16 @@ import {
 import { runtimeBotGroups } from '../../../bots/bot-group-runtime'
 import { defineMethod, type RpcContext } from '../core'
 import { forkProjectRoomEdit } from '../../../fork-bots/fork-project-room-guard'
+import { pairedDeviceCountsAsOwner } from '../../../fork-pairing/owner-caller'
 
-/** Rooms are run by their human owner, on the desktop or a paired device. */
+/** Rooms are run by their human owner, on the desktop or a paired device (where Orca has its window,
+ *  only a phone marked as the owner's). */
 export function assertBotGroupOwner(context: Pick<RpcContext, 'caller'>): void {
-  if (context.caller?.kind === 'desktop' || context.caller?.kind === 'paired-device') {
+  const { caller } = context
+  if (
+    caller?.kind === 'desktop' ||
+    (caller?.kind === 'paired-device' && pairedDeviceCountsAsOwner(caller))
+  ) {
     return
   }
   throw new Error(

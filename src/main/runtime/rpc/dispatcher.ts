@@ -22,6 +22,8 @@ import { runWithActiveRpcCaller } from './callers/active-call'
 import { admitRpcRequest } from './dispatch/rpc-request-admission-prologue'
 import { resolveOrcadFeatureRequirement, rpcMethodFeatureWait } from './startup/orcad-readiness'
 import { LazyRpcMethodLoader, type LazyRpcMethodGroup } from './lazy-rpc-method-group'
+import { holdForOwner } from '../../fork-assistant/assistant-ask-hold'
+import { runtimeAskAnnouncer } from '../../fork-assistant/assistant-ask-announce'
 
 export type DispatcherOptions = {
   runtime: OrcaRuntimeService
@@ -204,6 +206,10 @@ export class RpcDispatcher {
   ): Promise<unknown> {
     const { runtime, pinnedCallerScope: scope } = this
     const context = guardedRpcCallContext(runtime, request, options, scope, caller, params)
+    const held = await holdForOwner(request, context, runtimeAskAnnouncer(runtime))
+    if (held) {
+      return 'ranForOwner' in held ? held.ranForOwner : held
+    }
     // Runtime test fakes may omit client-hosted browser routing.
     const clientHostedBrowser = await (runtime.routeClientHostedBrowserRpc?.(
       request.method,

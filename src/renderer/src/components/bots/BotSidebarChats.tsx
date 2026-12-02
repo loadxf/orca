@@ -34,6 +34,8 @@ import {
   useBotSidebarOlderChats,
   useListHold
 } from './use-bot-sidebar-older-chats'
+import { useIsAssistant } from '../fork-assistant/use-is-assistant'
+import { withOngoingChatFirst } from '../fork-assistant/assistant-sidebar-order'
 
 /** Not a chat id: chat ids are session ids. */
 const OLDER_TOGGLE_KEY = '\u0000older-toggle'
@@ -69,7 +71,11 @@ export function BotSidebarChats({
 }): React.JSX.Element {
   const t = useTranslate()
   const { workspaceChats } = tree
-  const chats = useMemo(() => orderBotChatsByRecency(tree.chats), [tree.chats])
+  const isAssistant = useIsAssistant(bot.id)
+  const chats = useMemo(
+    () => withOngoingChatFirst(orderBotChatsByRecency(tree.chats), isAssistant),
+    [tree.chats, isAssistant]
+  )
   // Only this bot's chats' folds, so a fold anywhere else re-renders nothing here.
   // Only the chats it lists, keyed once per chat list, not on every store write the selector runs for.
   const listed = useMemo(() => botSidebarListedChats(chats), [chats])

@@ -1,0 +1,85 @@
+// Plan 5.2 and 17 (A19): an ask is a command the assistant made that waits for the owner's OK. Orca
+// keeps a copy of exactly what would be done; the assistant hears "queued for your owner".
+
+export type AssistantAskStatus = 'waiting' | 'running' | 'done' | 'failed' | 'declined' | 'stale'
+
+export type AssistantAsk = {
+  id: string
+  method: string
+  /** The ask-first kind (send-outside, delete, change-bot, ...). */
+  kind: string
+  /** One line for the owner: what would be done. */
+  summary: string
+  /** A copy of the command's params, without the caller's token. */
+  params: unknown
+  /** What the target looked like when asked, for kinds whose target can change before approval. */
+  snapshot?: unknown
+  /** The chat that asked; Orca's notice of the answer goes there. */
+  chatSessionId: string | null
+  fingerprint: string
+  createdAt: number
+  status: AssistantAskStatus
+  answeredAt?: number
+  /** What happened when it ran, or why it did not. */
+  outcome?: string
+}
+
+/** A line of the assistant's activity list (plan 5.6). */
+export type AssistantActivity = {
+  id: string
+  at: number
+  /** What happened and why, in one line. */
+  line: string
+  /** A file it changed, and what it held before (null: it didn't exist). */
+  undo?: { path: string; previous: string | null }
+  undone?: true
+}
+
+/** Plan 5.3: per kind, whether the assistant may do it without asking, and to whom or which bots. */
+export type AlwaysAllowSettings = Partial<
+  Record<
+    'send-outside' | 'shared-work' | 'delete' | 'change-bot' | 'schedule',
+    { on: boolean; only: string[] }
+  >
+>
+
+/** Plan 4.2: the provider check's result, line by line. */
+export type ProviderCheck = {
+  agent: string
+  at: number
+  lines: { name: string; ok: boolean; detail: string }[]
+}
+
+/** Plan 7.4: quiet hours, the level of unprompted messages, and daily caps. */
+export type AssistantLimits = {
+  level: 'off' | 'suggestions' | 'messages'
+  quietFrom: number
+  quietUntil: number
+  messagesPerDay: number
+  routineRunsPerDay: number
+  reviewRunsPerDay: number
+}
+
+/** An answer to an ask from the window: whether Orca took it, and why not. */
+export type AssistantAskAnswer = { ok: true } | { ok: false; message: string }
+
+/** What a held command returns instead of its own result. */
+export type HeldForOwner = { heldForOwner: { askId: string; message: string } }
+
+/** Unanswered asks are dropped after a week. */
+export const ASSISTANT_ASK_STALE_MS = 7 * 24 * 60 * 60 * 1000
+/** A declined ask is not asked again for a day. */
+export const ASSISTANT_ASK_DECLINE_MEMORY_MS = 24 * 60 * 60 * 1000
+
+export function heldForOwnerMessage(result: unknown): string | null {
+  if (typeof result !== 'object' || result === null || !('heldForOwner' in result)) {
+    return null
+  }
+  const held = result.heldForOwner
+  return typeof held === 'object' &&
+    held !== null &&
+    'message' in held &&
+    typeof held.message === 'string'
+    ? held.message
+    : null
+}

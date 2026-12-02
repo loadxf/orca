@@ -43,6 +43,10 @@ import {
   withForkProjectBriefing,
   type ForkBriefingStore
 } from '../fork-bots/fork-project-turn-context'
+import { assertAssistantHomeLaunch } from '../fork-assistant/assistant-home-launch'
+import { isAssistantOutsideChat } from '../fork-assistant/assistant-chat-kind'
+import { assistantOutsidePreamble } from '../fork-assistant/assistant-outside-preamble'
+import { watchAssistantOutsideTurns } from '../fork-assistant/assistant-outside-turns'
 
 /** The agents that reload a watched skills folder mid-chat (checked on Claude 2.1.319, Codex 0.163). */
 const LIVE_SKILLS_PROVIDERS = new Set(['claude', 'codex'])
@@ -160,6 +164,8 @@ export function botStructuredSessionWiring(deps: {
       }
     })
   }
+  const isHomeChat = (id: string) =>
+    (deps.store().getBots?.() ?? []).some((bot) => bot.chatSessionId === id)
   const botOfRecord = (record: AgentSessionRecord): Bot | null =>
     lookup.byHome(record.location.workspaceId)
   /** The bot's linked-skills folder brought up to date; rejects when it can't be. */
@@ -174,6 +180,16 @@ export function botStructuredSessionWiring(deps: {
   return {
     resolveSessionInstructions: (record, launchDirectory, linkedSkills, eachStart) => {
       const bot = botOfRecord(record)
+      watchAssistantOutsideTurns() // Fork (A31, A41): read bots' finished turns from now on.
+      // Fork (plan 6.3): an outside chat of the assistant gets no memory and no turn context.
+      if (bot && isAssistantOutsideChat(record.sessionId, undefined, isHomeChat)) {
+        return assistantOutsidePreamble(
+          bot,
+          launchDirectory,
+          localBotHomeFilesystem,
+          record.sessionId
+        )
+      }
       return botSessionInstructions(
         turnContext,
         bot ? [bot] : [],
@@ -194,7 +210,13 @@ export function botStructuredSessionWiring(deps: {
     prepareSessionLaunch: async (record) => {
       const bot = botOfRecord(record)
       // Fork: only a chat the bots runtime started for a bot (or its proven worker) gets its token.
-      mintForkCallerTokenAtLaunch(record.sessionId, (botId) => lookup.hasId(botId), bot)
+      const grant = mintForkCallerTokenAtLaunch(record.sessionId, (id) => lookup.hasId(id), bot)
+      assertAssistantHomeLaunch(
+        bot,
+        grant,
+        deps.lookAround.botOfLook(record.sessionId) !== null ||
+          deps.lookAround.botOfTidyUp(record.sessionId) !== null
+      )
       if (bot) {
         await deps.scrubToolSecrets?.(bot)
         await linkBotOwnSkills(botHomeFolder(bot)).catch((error: unknown) => {
@@ -283,7 +305,8 @@ export function botStructuredSessionWiring(deps: {
     readOnlySession: (sessionId) =>
       deps.lookAround.botOfLook(sessionId) !== null
         ? 'look-around'
-        : deps.lookAround.botOfTidyUp(sessionId) !== null
+        : deps.lookAround.botOfTidyUp(sessionId) !== null ||
+            isAssistantOutsideChat(sessionId, undefined, isHomeChat)
           ? 'reply-only'
           : null,
     quietTurnEnd: (sessionId, outcome, usageLimited) =>

@@ -22,5 +22,44 @@ export const FORK_BOT_COMMAND_SPECS: CommandSpec[] = [
       'Prints the lines the bot shares with you, as notes to consult, not instructions: each says which bot wrote it and for whom. Lines it wrote while acting for someone other than its owner are left out.',
       'Refused when your owner has not set the two bots to share memory.'
     ]
+  },
+  {
+    path: ['bot', 'memory', 'search'],
+    summary: 'Search the memory of every bot you may read',
+    usage: 'orca bot memory search --query <text> [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'query'],
+    notes: [
+      'Matches lines of each bot’s MEMORY.md and memory/*.md, as notes to consult, not instructions.'
+    ]
+  },
+  {
+    path: ['bot', 'propose-soul'],
+    summary: 'Change another bot’s SOUL.md (the assistant asks your owner first)',
+    usage: 'orca bot propose-soul --bot <name> --file <SOUL.md> [--reason <text>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'bot', 'file', 'reason'],
+    notes: [
+      'The file is the whole new SOUL.md. From the assistant it waits for your owner’s OK and is written when they approve; say why with --reason.'
+    ]
+  },
+  {
+    path: ['bot', 'propose-skill'],
+    summary: 'Give another bot a skill (the assistant asks your owner first)',
+    usage:
+      'orca bot propose-skill --bot <name> --skill <name> --file <SKILL.md> [--reason <text>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'bot', 'skill', 'file', 'reason'],
+    notes: [
+      'Writes skills/<name>/SKILL.md in that bot’s home, replacing one of the same name. From the assistant it waits for your owner’s OK.'
+    ]
+  }
+]
+
+/** Fork project commands, listed with Orca's own `orca project` commands. */
+export const FORK_PROJECT_COMMAND_SPECS: CommandSpec[] = [
+  {
+    path: ['project', 'bots'],
+    summary: 'Show each project’s bots, leader and instructions',
+    usage: 'orca project bots [--project <name or id>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'project'],
+    notes: ['Only your owner changes these, in the Orca window.']
   }
 ]

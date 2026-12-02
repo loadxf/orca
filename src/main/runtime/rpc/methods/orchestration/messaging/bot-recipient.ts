@@ -47,6 +47,7 @@ import { canonicalOrcaSessionId } from '../../../../orchestration/addressing/ses
 import type { PairedSender } from '../../../../../../shared/orchestration/mailbox/paired-sender-name'
 import { isOwnBackgroundWake, toOtherChat } from './bot-chat-self-mail'
 import { chatPaneKey } from '../../../../../../shared/agent-session/view/structured-agent-session-projection'
+import { withAssistantOutsideChat } from '../../../../../fork-assistant/assistant-chat-inbox'
 
 export { toOtherChat }
 
@@ -119,14 +120,16 @@ export async function receivingBot(
   to: string
 ): Promise<ReceivingBot | null> {
   if (reach.kind !== 'session') {
-    return reach.kind === 'bot' ? reach.receiving : null
+    return reach.kind === 'bot' ? withAssistantOutsideChat(reach.receiving) : null
   }
   await runtime.ensureStructuredAgentSessionHost().catch(() => undefined)
   // A bot is only ever a chat, so a terminal agent here reaches no bot.
   const session = readSessionRecipient(to, readAgentSessionRecordStore(), null)
   const sessionId = session && 'sessionId' in session ? session.sessionId : null
   const bot = sessionId ? botOfSession(runtime.bots, sessionId) : null
-  return bot && sessionId ? { bot, via: 'address', chat: sessionId } : null
+  return bot && sessionId
+    ? withAssistantOutsideChat({ bot, via: 'address', chat: sessionId })
+    : null
 }
 
 /** Who sends: the chat it acts from (a worker acts for the chat that started it), and that chat's bot. */

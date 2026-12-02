@@ -27,7 +27,7 @@ import type { OrcaRuntimeService } from '../../orca-runtime'
 import type { Bot } from '../../../../shared/bot-types'
 import { BotFailureError } from '../../../../shared/bots/bot-failure-copy'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
-import { isAgentRpcCaller, rpcCallerOperationKey } from '../callers/rpc-caller-identity'
+import { rpcCallerOperationKey } from '../callers/rpc-caller-identity'
 import { googleCallerAccount } from '../google-caller-api'
 import { readGoogleDefaultAccount } from '../../../google/google-credential-store'
 import {
@@ -37,6 +37,7 @@ import {
   type BotGoogleAccess
 } from '../../../../shared/google/google-bot-accounts'
 import { tellBotCardAnswer } from './bots-offer-answer'
+import { isOwnerRpcCaller } from '../../../fork-pairing/owner-caller'
 
 const GOOGLE_UNAVAILABLE = 'Google is not available on this computer. Update Orca on it.'
 
@@ -288,7 +289,7 @@ export const GOOGLE_METHODS = [
     handler: async ({ botToken, botId, account, sessionId }, ctx) => {
       refuseFromBot(botToken, ctx)
       // The card runs in the owner's Orca; an agent's CLI never answers for it.
-      if (isAgentRpcCaller(ctx.caller)) {
+      if (!isOwnerRpcCaller(ctx.caller)) {
         throw new InvalidArgumentError(GOOGLE_OWNER_ONLY)
       }
       ctx.runtime.bots.assertEnabled()

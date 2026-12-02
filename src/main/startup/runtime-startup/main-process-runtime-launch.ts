@@ -25,6 +25,10 @@ import {
   installMainProcessConnectorCloud
 } from '../cloud-startup/main-process-connector-startup'
 import { mainProcessState as state } from '../main-process-state'
+import { windowPairingOfferApproval } from '../../fork-pairing/pairing-offer-window-approval'
+import { applyWindowOwnerRule } from '../../fork-pairing/owner-rule'
+import { isMarkedDevice } from '../../fork-pairing/your-device-marks'
+import { startAssistant } from '../../fork-assistant/assistant-startup'
 import { logStartupMilestone } from '../diagnostics/startup-diagnostics'
 import { scheduleAgentLaunchRecordWarmup } from '../agent-accounts/agent-launch-record-warmup'
 import { beginChatJournalStartup, chatJournalHostServing } from './chat-journal-startup'
@@ -86,6 +90,12 @@ function installRuntimeRpc(
     webClientRoot: findBundledWebClientRoot(app.getAppPath())
   })
   state.core.runtimeRpc = runtimeRpc
+  // Decision 40: with a window, a pairing link asked for outside it needs a click there.
+  if (!serveOptions && !isOrcadSidecarLaunch()) {
+    runtimeRpc.setPairingOfferApproval(windowPairingOfferApproval(() => state.mainWindow))
+    // Decision 40: here only the window, and a phone or computer marked as yours in it, count as you.
+    applyWindowOwnerRule(isMarkedDevice)
+  }
   runtime.setAgentSenderPeerKey(() => runtimeRpc.getE2EEPublicKey())
   runtimeRpc.setMobileDesktopRelayHosts(createRuntimeEnvironmentMobileRelayHosts())
   registerLazyMobileHandlers(runtimeRpc, {
@@ -158,6 +168,10 @@ async function launchDesktopMode(
   // Register before proxy await so concurrent token mints wait rather than fail provider_missing; installer requests are already guarded.
   startMainProcessRelayService(runtimeRpc)
   connectMainProcessConnectorCloud()
+  // Decision 33: the assistant exists only where Orca has its window.
+  if (state.core.runtime && state.store && !isOrcadSidecarLaunch()) {
+    startAssistant(state.core.runtime, state.store)
+  }
   // Create the window before awaiting proxy readiness; the request guard already fences fetches.
   await state.initialProxyApplicationReady
   // Apply persisted proxy before the push gateway's first request.

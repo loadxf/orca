@@ -84,6 +84,11 @@ export const HANDLER_GROUPS: readonly HandlerGroup[] = [
     load: async () => (await import('../projects/project.js')).PROJECT_HANDLERS
   },
   {
+    name: 'fork-project',
+    keys: ['project bots'],
+    load: async () => (await import('../fork-bots/project-bots.js')).FORK_PROJECT_HANDLERS
+  },
+  {
     name: 'repo',
     keys: [
       'repo list',

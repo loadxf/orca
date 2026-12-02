@@ -1,5 +1,6 @@
 import type { CommandSpec } from '../discovery/command-spec'
 import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
+import { FORK_PROJECT_COMMAND_SPECS } from '../fork-bots/bot-file-spec'
 
 export const PROJECT_COMMAND_SPECS: CommandSpec[] = [
   {
@@ -136,5 +137,6 @@ export const PROJECT_COMMAND_SPECS: CommandSpec[] = [
       'Refuses while the project has open terminals or saved workspace details; --force removes it anyway.'
     ],
     examples: ['orca project setup-delete --setup github:stablyai/orca::gpu --json']
-  }
+  },
+  ...FORK_PROJECT_COMMAND_SPECS
 ]

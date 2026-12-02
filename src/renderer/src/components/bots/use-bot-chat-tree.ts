@@ -15,6 +15,8 @@ import { botChatTreeCursor, mergeShownFinished } from '../../../../shared/bots/b
 import { createBotHostRead, useBotHostRead, type BotHostReadState } from './use-bot-host-read'
 import { useBotHostReadState } from './use-bot-host-read-state'
 import { onBotsChanged } from '@/lib/bots-changed-window-event'
+import { useIsAssistant } from '../fork-assistant/use-is-assistant'
+import { withOngoingChatFirst } from '../fork-assistant/assistant-sidebar-order'
 
 /** Work changes come in bursts, so reads start at most this often. */
 const CHAT_TREE_MIN_READ_GAP_MS = 1000
@@ -193,6 +195,7 @@ export function useBotChatTree(bot: Bot | null): BotChatTree {
   const botKey = bot ? botRefKey(bot) : ''
   const [pages, setPages] = useState<LoadedPages>({ botKey, byChat: {} })
   const byChat = pages.botKey === botKey ? pages.byChat : NO_PAGES
+  const isAssistant = useIsAssistant(bot?.id ?? '')
 
   const chats = useMemo(() => {
     const ackOf = new Map(turnPanes.map((paneKey, index) => [paneKey, acks[index] ?? 0]))
@@ -200,7 +203,7 @@ export function useBotChatTree(bot: Bot | null): BotChatTree {
     const runningKeys = Object.keys(byChat).length
       ? new Set(entries.flatMap((chat) => chat.running.map((worker) => worker.key)))
       : undefined
-    return orderBotChats(
+    const ordered = orderBotChats(
       entries.map((chat) => {
         const loaded = byChat[chat.chatId]
         const { turnDone } = chat
@@ -216,7 +219,8 @@ export function useBotChatTree(bot: Bot | null): BotChatTree {
         }
       })
     )
-  }, [read, byChat, turnPanes, acks])
+    return withOngoingChatFirst(ordered, isAssistant)
+  }, [read, byChat, turnPanes, acks, isAssistant])
   const loading = useRef(new Set<string>())
 
   const hostId = bot?.hostId ?? null

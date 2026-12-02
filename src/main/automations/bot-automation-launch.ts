@@ -24,6 +24,9 @@ import type { BotRunFields } from '../bots/bot-run-message-body'
 import type { AgentJournalAutomationRunNotStartedItem } from '../../shared/agent-journal-orca-card-items'
 import { BotSessionRefusedError } from '../bots/bot-session-refused-error'
 import { AutomationLaunchWithdrawnError } from './launch/automation-launch-gate'
+import { runsAsOutsideChat } from '../fork-assistant/assistant-event-owner'
+import { assertAssistantRoutineRun } from '../fork-assistant/assistant-limits'
+import { assistantBotId } from '../fork-assistant/assistant-mark'
 
 /** Where a bot run's prompt goes; each resolves to the structured session and message that took it. */
 export type BotAutomationSessions = {
@@ -159,6 +162,7 @@ export function createBotAutomationDispatcher(
   threads?: BotRunThreads
 ): AutomationBotLauncher {
   return async ({ automation, run, target, gate }) => {
+    assertAssistantRoutineRun(target.bot.id, assistantBotId()) // Fork (plan 7.4): daily cap.
     const turns = await results.watch()
     const asker = run.event ? automationEventAsker(run.event, target.bot.members) : null
     const text =
@@ -170,9 +174,11 @@ export function createBotAutomationDispatcher(
           )
         : automationRunPrompt(automation.prompt, run.event, asker)
     const automationRun = captureAutomationRunMessage(automation, run, text, asker)
-    const { runsIn } = target
-    const chosenChat = automation.bot?.chat?.sessionId
-    const saved = automation.bot?.resultsTo ?? 'chat'
+    // The assistant runs someone else's event in a new outside chat that takes no thread (plan 6.2).
+    const outside = runsAsOutsideChat(target.bot.id, run)
+    const runsIn = outside ? 'new' : target.runsIn
+    const chosenChat = outside ? undefined : automation.bot?.chat?.sessionId
+    const saved = outside ? 'chat' : (automation.bot?.resultsTo ?? 'chat')
     const route: ThreadRoute =
       saved === 'thread' ? await threadRoute(threads, run, runsIn) : { kind: 'take' }
     // Built once: the chat's admission may hand it to the run before the send returns.

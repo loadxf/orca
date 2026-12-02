@@ -26,13 +26,16 @@ function subscribe(listener: () => void): () => void {
   listeners.add(listener)
   if (!started) {
     started = true
-    window.api.forkBots?.onChanged(() => void refresh())
+    window.api?.forkBots?.onChanged(() => void refresh())
     void refresh()
   }
   return () => listeners.delete(listener)
 }
 
 const read = (): ForkBotsSettings | null => settings
+
+/** The last read, outside React; null until the first read answers. */
+export const currentForkBotsSettings = read
 
 /** Null until the first read answers. */
 export function useForkBotsSettings(): ForkBotsSettings | null {

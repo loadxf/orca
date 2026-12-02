@@ -47,6 +47,11 @@ import {
   DesktopBrowserBridgeResultParams
 } from '../browser/client-hosting/desktop-browser-bridge-protocol'
 import {
+  ForkProposeSkill,
+  ForkProposeSoul,
+  ForkSearchMemory
+} from '../fork-assistant/assistant-propose-params'
+import {
   ForkReadBotMemory,
   ForkSetBotAgentRules,
   ForkSetBotClaudePlugin,
@@ -1395,6 +1400,9 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.fork.continueWithModel': ForkContinueWithModel,
   'bots.fork.continueWithModelLimit': ForkContinueWithModelLimitParams,
   'bots.fork.fileChat': ForkFileChat,
+  'bots.fork.proposeSkill': ForkProposeSkill,
+  'bots.fork.proposeSoul': ForkProposeSoul,
+  'bots.fork.searchMemory': ForkSearchMemory,
   'bots.fork.setBotAgentRules': ForkSetBotAgentRules,
   'bots.fork.setBotClaudePlugin': ForkSetBotClaudePlugin,
   'bots.fork.setBotCodexPlugins': ForkSetBotCodexPlugins,

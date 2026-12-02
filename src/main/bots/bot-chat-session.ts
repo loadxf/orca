@@ -7,11 +7,10 @@ import {
   newChatPermissionMode
 } from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import type { AgentMessageSource } from '../../shared/agent-session/journal/agent-session-message-source'
-import type { Bot, BotAgent } from '../../shared/bot-types'
-import { botOnSetup } from '../../shared/bots/bot-agent-setup'
+import type { Bot } from '../../shared/bot-types'
 import type { StructuredAgentSessionCreateOptions } from '../native-chat/agent-session-wire/acquisition/structured-agent-session-create-options'
 import { agentSessionSendBodyFingerprint } from '../../shared/agent-session/requests/structured-agent-session-send-mutation'
-import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
+import { botWorkspaceSelector } from './bot-chat-agent'
 import { nameNewHome, type BotHomeHost } from './bot-home-chat-name'
 export { BOT_CREATED_KICKOFF } from '../../shared/bot-created-kickoff'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
@@ -25,6 +24,7 @@ import {
 import { mintAgentSessionOperationId } from '../runtime/orchestration/mailbox/structured-pointer/structured-pointer-operation-id'
 import { createStructuredAgentSessionForWorktree } from '../runtime/rpc/methods/structured-sessions/creation/structured-agent-session-create'
 import { recordBotChatGrant } from '../fork-bots/fork-session-grants'
+import { onToolFreeAgent, recordAssistantChatKind } from '../fork-assistant/assistant-chat-kind'
 import { createBackgroundStructuredAgentSession } from '../runtime/rpc/methods/structured-agent-session-create-background'
 import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
 import {
@@ -251,18 +251,13 @@ export function botChatSessions(deps: BotChatDependencies) {
   return { ensure, reset, withChat, sendToChat: send, sendToSession, sendCardAnswer }
 }
 
-/** The selector native chat resolves a bot's home folder workspace by. */
-export function botWorkspaceSelector(bot: Pick<Bot, 'folderWorkspaceId'>): string {
-  return `id:${folderWorkspaceKey(bot.folderWorkspaceId)}`
-}
-
 /** A new native chat in the bot's home, through native chat's own create, on the bot's agent (and its
  *  model, options and permission override, if any); the launch adds the preamble. With `message`, that message starts it,
  *  under the caller's id so its turn can be found. A `background` one (a thread's or a run's) gets no
  *  tab; it waits in the bot's Activity. */
 export async function startBotSession(
   runtime: OrcaRuntimeService,
-  bot: Bot,
+  asked: Bot,
   input: {
     sessionId?: string
     message?: { text: string; clientMessageId: string; run?: BotRunFields }
@@ -271,11 +266,15 @@ export async function startBotSession(
     actsFor?: BotConversationActsFor
     /** Background work that cancels instead of installing the host once it is shutting down. */
     refuseDuringShutdown?: true
+    /** Fork: for the assistant, a chat of the owner's, with tools; unset, an outside chat (plan 6.1). */
+    yours?: true
   } & Pick<StructuredAgentSessionCreateOptions, 'beforeFirstMessage' | 'beforeDelivery'> = {}
 ): Promise<string> {
+  const bot = onToolFreeAgent(asked, input.yours) // Fork (plan 4.3): an outside chat's own agent.
   const sessionId = input.sessionId ?? randomUUID()
   // Fork: this chat is the bot's, so it carries the bot's caller token.
   recordBotChatGrant(sessionId, bot.id)
+  recordAssistantChatKind(sessionId, bot.id, input.yours ? 'yours' : 'outside')
   if (input.actsFor) {
     runtime.getOrchestrationDb().recordBotConversationActsFor(sessionId, input.actsFor)
   }
@@ -348,18 +347,16 @@ export function closeBotSession(
   return closeStructuredAgentSessionChild(sessionId, { runtime })
 }
 
-/** The bot as a chat on `agent` runs it: another agent starts on its own defaults, since the bot's
- *  launch belongs to its agent. */
-export function botOnAgent(bot: Bot, agent: BotAgent | undefined): Bot {
-  return agent && agent !== bot.agent ? botOnSetup(bot, { agent }) : bot
-}
-
 export function runtimeBotChats(runtime: OrcaRuntimeService) {
   return botChatSessions({
     bots: runtime.bots,
     host: () => requireStructuredHost(runtime),
     createChat: async (bot, sessionId) => {
-      await startBotSession(runtime, bot, { sessionId, actsFor: { actsFor: [...OWNER_ACTS_FOR] } })
+      await startBotSession(runtime, bot, {
+        sessionId,
+        actsFor: { actsFor: [...OWNER_ACTS_FOR] },
+        yours: true
+      })
     },
     showTab: (bot, sessionId) => showBotSessionTab(runtime, bot, sessionId),
     closeChat: (sessionId) => closeReplacedBotChat(runtime, sessionId),

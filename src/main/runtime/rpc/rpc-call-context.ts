@@ -9,6 +9,15 @@ import {
 import { assertLookAroundMayCall } from './look-around-rpc-guard'
 import { assertTeamAllowsBrowserRpc } from '../../browser/browser-team-policy'
 import { resolveForkCaller, setForkCaller } from '../../fork-bots/fork-caller'
+import { assertAssistantSettingsCaller } from '../../fork-assistant/assistant-settings-guard'
+import {
+  assertNotFromOutsideChat,
+  outsideChatCandidates
+} from '../../fork-assistant/assistant-chat-kind'
+import { assertAssistantNotCoding } from '../../fork-assistant/assistant-not-coding'
+import { assertMayReadAssistant } from '../../fork-assistant/assistant-read-guard'
+import { assertMayTypeIntoAssistantChat } from '../../fork-assistant/assistant-chat-inbox'
+import { assertAssistantActsAsItself } from '../../fork-assistant/assistant-acts-as'
 
 /** A call's context. Handlers see the scope admission checked, which a pinned dispatcher sets for every call. */
 export function rpcCallContext(
@@ -30,7 +39,18 @@ export function guardedRpcCallContext(...args: Parameters<typeof rpcCallContext>
   const context = rpcCallContext(...args)
   const [runtime, request, , , , params] = args
   assertLookAroundMayCall(runtime, request, context.pairedDeviceId, params)
-  // The raw request's params: a method's schema strips the token before its handler sees them.
-  setForkCaller(context, resolveForkCaller(request.method, request.params, context.caller))
+  // The token rides in the request envelope (an older CLI put it in the raw params).
+  setForkCaller(
+    context,
+    resolveForkCaller(request.method, request.params, context.caller, request.forkCallerToken)
+  )
+  assertAssistantActsAsItself(request, context)
+  assertAssistantSettingsCaller(request.method, request.params, context)
+  assertNotFromOutsideChat(outsideChatCandidates(request, context), (id) =>
+    runtime.bots.list().some((bot) => bot.chatSessionId === id)
+  )
+  assertAssistantNotCoding(request, context)
+  assertMayReadAssistant(request, { caller: context.caller, runtime })
+  assertMayTypeIntoAssistantChat(request, context)
   return context
 }

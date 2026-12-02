@@ -12,6 +12,8 @@ import { onForkBotsChanged } from '../../fork-bots/fork-bots-changed'
 import { readProjectRooms } from '../../fork-bots/fork-project-rooms'
 import { getActiveForkStoreFor } from '../../fork-store/fork-store'
 import type { ForkProjectRoom } from '../../../shared/fork-bots/fork-project-room-types'
+import { registerAssistantAskHandlers } from './assistant-ask-handlers'
+import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 
 const SetArgs = lazyZodSchema(() =>
   z.object({
@@ -25,7 +27,8 @@ let stopBroadcast: (() => void) | null = null
 
 export function registerForkBotsHandlers(
   catalog: ProjectCatalog,
-  ipc: IpcHandleRegistrar = ipcMain
+  ipc: IpcHandleRegistrar = ipcMain,
+  runtime?: OrcaRuntimeService
 ): void {
   ipc.handle('forkBots:listChatProjects', async (): Promise<BotChatProjectFiling[]> =>
     listBotChatProjects(catalog)
@@ -36,6 +39,7 @@ export function registerForkBotsHandlers(
   ipc.handle('forkBots:listProjectRooms', async (): Promise<ForkProjectRoom[]> =>
     readProjectRooms(getActiveForkStoreFor(catalog.getProjects()))
   )
+  registerAssistantAskHandlers(ipc, runtime)
   stopBroadcast?.()
   stopBroadcast = onForkBotsChanged(() => {
     for (const window of BrowserWindow.getAllWindows()) {

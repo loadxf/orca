@@ -7,6 +7,7 @@ import {
   callComputerSidecarSnapshot
 } from '../../../../computer/sidecar-transport/sidecar-client'
 import { assertTeamAllowsComputerUse } from '../../../../computer/computer-team-policy'
+import { guardOrcaWindow } from '../../../../fork-computer/orca-window-guard'
 import { defineMethod } from '../../core'
 import {
   Click,
@@ -28,6 +29,14 @@ import {
   ComputerCapabilitiesParams,
   ComputerPermissionsStatusParams
 } from '../../../../../shared/rpc-contract/computer/computer-params'
+
+// Decision 40: none of these drives an Orca window.
+const sidecar = guardOrcaWindow({
+  launchApp: callComputerSidecarLaunchApp,
+  listWindows: callComputerSidecarListWindows,
+  snapshot: callComputerSidecarSnapshot,
+  action: callComputerSidecarAction
+})
 
 export const COMPUTER_METHODS = [
   defineMethod({
@@ -72,7 +81,7 @@ export const COMPUTER_METHODS = [
     permission: 'desktop-control',
     params: LaunchApp,
     handler: async (params) => {
-      return await callComputerSidecarLaunchApp(params)
+      return await sidecar.launchApp(params)
     }
   }),
   defineMethod({
@@ -80,7 +89,7 @@ export const COMPUTER_METHODS = [
     permission: 'desktop-control',
     params: ListWindows,
     handler: async (params) => {
-      return await callComputerSidecarListWindows(params)
+      return await sidecar.listWindows(params)
     }
   }),
   defineMethod({
@@ -88,7 +97,7 @@ export const COMPUTER_METHODS = [
     permission: 'desktop-control',
     params: ComputerObserveTarget,
     handler: async (params) => {
-      return await callComputerSidecarSnapshot(params)
+      return await sidecar.snapshot(params)
     }
   }),
   defineMethod({
@@ -96,7 +105,7 @@ export const COMPUTER_METHODS = [
     permission: 'desktop-control',
     params: Click,
     handler: async (params) => {
-      return await callComputerSidecarAction('click', params)
+      return await sidecar.action('click', params)
     }
   }),
   defineMethod({
@@ -104,7 +113,7 @@ export const COMPUTER_METHODS = [
     permission: 'desktop-control',
     params: PerformSecondaryAction,
     handler: async (params) => {
-      return await callComputerSidecarAction('performSecondaryAction', params)
+      return await sidecar.action('performSecondaryAction', params)
     }
   }),
   defineMethod({
@@ -112,7 +121,7 @@ export const COMPUTER_METHODS = [
     permission: 'desktop-control',
     params: Scroll,
     handler: async (params) => {
-      return await callComputerSidecarAction('scroll', params)
+      return await sidecar.action('scroll', params)
     }
   }),
   defineMethod({
@@ -120,7 +129,7 @@ export const COMPUTER_METHODS = [
     permission: 'desktop-control',
     params: Drag,
     handler: async (params) => {
-      return await callComputerSidecarAction('drag', params)
+      return await sidecar.action('drag', params)
     }
   }),
   defineMethod({
@@ -128,7 +137,7 @@ export const COMPUTER_METHODS = [
     permission: 'desktop-control',
     params: TypeText,
     handler: async (params) => {
-      return await callComputerSidecarAction('typeText', params)
+      return await sidecar.action('typeText', params)
     }
   }),
   defineMethod({
@@ -136,7 +145,7 @@ export const COMPUTER_METHODS = [
     permission: 'desktop-control',
     params: PressKey,
     handler: async (params) => {
-      return await callComputerSidecarAction('pressKey', params)
+      return await sidecar.action('pressKey', params)
     }
   }),
   defineMethod({
@@ -144,7 +153,7 @@ export const COMPUTER_METHODS = [
     permission: 'desktop-control',
     params: Hotkey,
     handler: async (params) => {
-      return await callComputerSidecarAction('hotkey', params)
+      return await sidecar.action('hotkey', params)
     }
   }),
   defineMethod({
@@ -152,7 +161,7 @@ export const COMPUTER_METHODS = [
     permission: 'desktop-control',
     params: PasteText,
     handler: async (params) => {
-      return await callComputerSidecarAction('pasteText', params)
+      return await sidecar.action('pasteText', params)
     }
   }),
   defineMethod({
@@ -160,7 +169,7 @@ export const COMPUTER_METHODS = [
     permission: 'desktop-control',
     params: SetValue,
     handler: async (params) => {
-      return await callComputerSidecarAction('setValue', params)
+      return await sidecar.action('setValue', params)
     }
   })
 ]

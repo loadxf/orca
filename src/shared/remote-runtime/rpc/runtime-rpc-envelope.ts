@@ -93,6 +93,8 @@ export type RuntimeOrchestrationEnvelope = {
   orchestrationPeerRun?: RemoteOwnedPeerRun
   compatibilityInvocationId?: string
   orchestrationCompatibilityEvidence?: OrchestrationCompatibilityEvidence
+  /** Fork: a bot chat's caller token, on every local call; never sent to a paired host. */
+  forkCallerToken?: string
 }
 
 /** Which runtime a request is meant for; a host that is not that runtime refuses it before any handler. */

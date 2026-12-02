@@ -135,6 +135,10 @@ export function runtimeBotAutomationSessions(
         background: true,
         actsFor,
         ...gates,
+        // A schedule's run at its time is the owner's; one an event started is outside (plan 6.2).
+        ...(message?.run?.automationRun && !message.run.triggeredBy
+          ? { yours: true as const }
+          : {}),
         ...(sessionId ? { sessionId } : {}),
         ...options
       }),

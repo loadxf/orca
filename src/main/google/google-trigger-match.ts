@@ -18,6 +18,7 @@ import {
 import type { UpcomingEvent } from './google-calendar-changes'
 import type { GoogleDefaultAccount } from './google-credential-store'
 import { senderAddress, type NewMail } from './google-gmail-changes'
+import { mailIsOwnersOwn } from '../fork-assistant/assistant-event-owner'
 
 type GmailRule = Extract<AutomationGoogleTrigger, { source: 'gmail' }>
 type CalendarRule = Extract<AutomationGoogleTrigger, { source: 'calendar' }>
@@ -162,6 +163,7 @@ export function gmailRunEvent(
     subject: `gmail:${target.account}:thread:${mail.threadId}`,
     occurredAt: mail.at,
     ...(mail.from ? { actor: mail.from } : {}),
+    ...(mailIsOwnersOwn(target.account, mail) ? { fromOwner: true as const } : {}),
     place: `Gmail (${target.account})`,
     url: `https://mail.google.com/mail/?authuser=${encodeURIComponent(target.account)}#all/${mail.threadId}`,
     text: [`Subject: ${mail.subject || '(no subject)'}`, mail.snippet].filter(Boolean).join('\n'),

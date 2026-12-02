@@ -21,6 +21,8 @@ import { arrangeBotSidebarEntries } from '../../../../shared/bots/bot-sidebar-vi
 import type { BotSidebarEntry } from '../../../../shared/bots/bot-sidebar-entries'
 import type { Bot } from '../../../../shared/bot-types'
 import type { BotGroup } from '../../../../shared/bots/bot-group'
+import { useForkBotsSettings } from '../fork-bots/use-fork-bots-settings'
+import { withAssistantFirst } from '../fork-assistant/assistant-sidebar-order'
 
 export type BotHomeWorkersEntry = {
   own: WorktreeStatus
@@ -102,8 +104,12 @@ export function useBotSidebarArrangement(
     }
   ).map(({ id }) => id)
   const shownIds = useOrderHeldWhileEngaged(ranked, view.sortBy, 'bots')
+  const assistantId = useForkBotsSettings()?.assistantBotId
   return useMemo(() => {
     const byId = new Map(entries.map((entry) => [entry.id, entry]))
-    return shownIds.flatMap((id) => byId.get(id) ?? [])
-  }, [entries, shownIds])
+    return withAssistantFirst(
+      shownIds.flatMap((id) => byId.get(id) ?? []),
+      assistantId
+    )
+  }, [entries, shownIds, assistantId])
 }

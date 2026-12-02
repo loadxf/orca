@@ -116,7 +116,8 @@
         "effectsTitle": "Saving also changes:",
         "noEffects": "Saving changes no other bot’s setting.",
         "agents": "Share with the agents it starts",
-        "agentsDetail": "Off: they cannot read its memory, or memory shared with it."
+        "agentsDetail": "Off: they cannot read its memory, or memory shared with it.",
+        "assistantReads": "Your assistant reads this bot, whatever this says."
       },
       "projectMemory": {
         "willDrop": "Turning this off takes the project out of the chosen projects of: {{bots}}.",
@@ -145,6 +146,95 @@
       "noContext": "Couldn't read this chat so far. Try again.",
       "continue": "Continue",
       "divider": "Continued on {{agent}}, from {{fromAgent}}"
+    },
+    "pairing": {
+      "windowApproval": {
+        "mobileMessage": "A program on this computer asked for a link to pair a phone with Orca.",
+        "runtimeMessage": "A program on this computer asked for a link to connect another Orca to this one.",
+        "detail": "Whoever holds the link can use this Orca. Allow it only if you just ran `orca pair` yourself.",
+        "desktopControl": "The link also lets that Orca control this computer’s desktop.",
+        "allow": "Make the link",
+        "declined": "The link was declined in the Orca window.",
+        "noWindow": "A pairing link made outside the Orca window needs a click there. Open the Orca window (not minimized) and run this again, or make the link in Orca’s settings."
+      },
+      "devices": {
+        "addedByComputer": "Added by {{computer}}, a paired computer. It can’t act as you.",
+        "linkFromComputerTerminal": "Paired with a link made in a terminal {{computer}} opened. It can’t act as you."
+      },
+      "yourDevice": {
+        "phoneMessage": "Mark {{name}} as your phone?",
+        "phoneDetail": "Orca will treat what is done on it as done by you: changing bots’ settings, answering their cards and approving their requests. Do this only for a phone you carry.",
+        "computerMessage": "Mark {{name}} as your computer?",
+        "computerDetail": "Orca will treat what is done in that computer’s Orca window as done by you here. Its link is kept in a file on that computer, so any program running there, bots included, could use it to act as you here. Do this only for a computer where you trust everything that runs.",
+        "confirm": "Mark as mine",
+        "failed": "Couldn’t mark it. Keep the Orca window open and in front, then try again.",
+        "phoneOn": "Your phone: it can act as you",
+        "phoneOff": "Mark as your phone so it can act as you",
+        "computerOn": "Your computer: its Orca window can act as you",
+        "computerOff": "Mark as your computer so its Orca window can act as you"
+      }
+    },
+    "assistant": {
+      "asks": {
+        "title": "Waiting for your OK",
+        "decline": "Decline",
+        "approve": "Approve"
+      },
+      "activity": {
+        "title": "What it did",
+        "undo": "Undo",
+        "more": "Show all"
+      },
+      "always": {
+        "title": "Always allow",
+        "note": "It does these without asking and lists them under What it did. Never for anything that began with someone else.",
+        "send": "Send email, invites, posts and replies as you",
+        "sendOnly": "Only to (emails, comma-separated)",
+        "shared": "Change shared work (merges, issue states)",
+        "delete": "Delete things",
+        "bots": "Change other bots and give them skills",
+        "botsOnly": "Only these bots (names, comma-separated)",
+        "schedule": "Schedules that run other bots"
+      },
+      "reachNote2": "This is your assistant. It has tools. Messages from other people go to chats of its own that have none, and it asks you before it sends, shares, deletes, spends or changes another bot, unless you switch on Always allow below.",
+      "check": {
+        "title": "What powers it",
+        "running": "Checking…",
+        "run": "Check",
+        "none": "Not checked yet. Check runs two short chats on its provider.",
+        "toolFree": "Its chats with no tools run on",
+        "ownAgent": "Its own agent"
+      },
+      "limits": {
+        "quietFrom": "Quiet from (hour, 0–23)",
+        "quietUntil": "Quiet until (hour, 0–23)",
+        "messages": "Messages to you a day",
+        "routines": "Routine runs a day",
+        "reviews": "Review runs a day",
+        "title": "Quiet hours and limits",
+        "level": "Unasked, it may",
+        "levelMessages": "Message you",
+        "levelSuggestions": "Only suggest, no banners",
+        "levelOff": "Stay quiet"
+      },
+      "review": {
+        "running": "Reviewing…",
+        "now": "Review chats now",
+        "nothing": "Nothing new to review."
+      },
+      "routines": {
+        "brief": "Morning brief",
+        "summary": "End-of-day summary",
+        "triage": "Inbox triage",
+        "prep": "Meeting prep, 15 minutes before",
+        "title": "Routines",
+        "note": "Orca reads your calendar and mail for these and the assistant writes them with no tools.",
+        "followUps": "Follow-ups, weekdays at 10: it has tools and nudges bots"
+      },
+      "learn": {
+        "note": "Make what you just did together a skill of its own.",
+        "button": "Learn this"
+      }
     }
   }
 }

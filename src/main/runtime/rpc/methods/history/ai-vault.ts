@@ -12,7 +12,6 @@ import {
   sessionSearchServiceStatus
 } from '../../../../ai-vault-search/session-search-service-registry'
 import { defineMethod } from '../../core'
-import { assertForkAppRead } from '../fork-bots-read-access'
 import { AI_VAULT_CHAT_ROWS_CLIENT_CAPABILITY } from '../../../../../shared/ai-vault/contracts/ai-vault-runtime-capabilities'
 import { conditionalAiVaultListResult } from '../../../../ai-vault/listing/session-list-fingerprint'
 import { restampAiVaultListResult } from '../../../../ai-vault/listing/session-list-results'
@@ -43,6 +42,7 @@ import {
   AiVaultPrepareSessionResumeParams,
   AiVaultSessionTitlesParams
 } from '../../../../../shared/rpc-contract/ai-vault/ai-vault-params'
+import { assertMaySearchSessions } from '../../../../fork-assistant/assistant-search'
 
 export const AI_VAULT_METHODS = [
   defineMethod({
@@ -51,7 +51,7 @@ export const AI_VAULT_METHODS = [
     permission: 'workspace',
     params: AiVaultSearchRequestSchema,
     handler: async (params, context) => {
-      assertForkAppRead(context, 'Search across chat history')
+      assertMaySearchSessions(context)
       const transport = sessionSearchTransportForClient(context.clientKind)
       const response = searchSessionService(params, transport, undefined, { redact: false })
       // Suppress unowned journal hits before transport redaction strips source.filePath.

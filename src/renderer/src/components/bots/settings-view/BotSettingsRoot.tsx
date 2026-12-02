@@ -13,7 +13,6 @@ import {
   Share2,
   Shield,
   Smile,
-  Trash2,
   Users,
   Wrench
 } from 'lucide-react'
@@ -51,7 +50,7 @@ import {
   whoCanAskValue
 } from '../bot-settings-row-states'
 import { useBotTools } from '../bot-tool-checks'
-import { useDeleteBot } from '../use-delete-bot'
+import { BotSettingsDeleteButton } from '../../fork-assistant/BotSettingsDeleteButton'
 import { BotShareFlow } from '../sharing/BotShareFlow'
 import { BotSharedFromLine } from './BotSharedFromLine'
 import { BotSharingGroup } from './BotSharingPage'
@@ -61,6 +60,12 @@ import { SettingsControlsOffContext, SettingsInsetGroup, SettingsInsetRow } from
 import { BotItemsSettingsGroup } from './BotItemsSettingsGroup'
 import { ForkBotProjectsGroup } from '../../fork-bots/ForkBotProjectsGroup'
 import { ForkBotAgentSettings } from '../../fork-bots/ForkBotAgentSettings'
+import { useIsAssistant } from '../../fork-assistant/use-is-assistant'
+import { AssistantReachNote } from '../../fork-assistant/AssistantReachNote'
+import { AssistantAlwaysAllow } from '../../fork-assistant/AssistantAlwaysAllow'
+import { AssistantProviderCheck } from '../../fork-assistant/AssistantProviderCheck'
+import { AssistantLimits } from '../../fork-assistant/AssistantLimits'
+import { AssistantRoutines } from '../../fork-assistant/AssistantRoutines'
 
 type Update = (updates: BotUpdateParams['updates']) => Promise<Bot | null>
 
@@ -298,7 +303,7 @@ export function BotSettingsRoot({
 }): React.JSX.Element {
   const t = useTranslate()
   const computer = useBotComputerName(bot)
-  const deleteBot = useDeleteBot(bot)
+  const isAssistant = useIsAssistant(bot.id)
   const controlsOff = useContext(SettingsControlsOffContext)
   const shareLabel = t('bots.settingsView.shareAction', 'Share')
   const [sharing, setSharing] = useState(false)
@@ -385,22 +390,17 @@ export function BotSettingsRoot({
       {tidyUpSupported(bot.agent) ? <ScheduleGroup bot={bot} update={update} open={open} /> : null}
       <BotItemsSettingsGroup bot={bot} update={update} />
       {home ? <SoulAndMemoryGroup home={home} open={open} /> : null}
+      {isAssistant ? <AssistantReachNote /> : null}
+      {isAssistant ? <AssistantAlwaysAllow /> : null}
+      {isAssistant ? <AssistantProviderCheck /> : null}
+      {isAssistant ? <AssistantLimits /> : null}
+      {isAssistant ? <AssistantRoutines /> : null}
       <AccessGroup bot={bot} open={open} />
       <ForkBotProjectsGroup bot={bot} />
       <ForkBotAgentSettings bot={bot} />
       <BotSharingGroup bot={bot} open={open} />
       <NotificationsGroup bot={bot} update={update} />
-      <div>
-        <Button
-          variant="ghost-destructive"
-          size="sm"
-          disabled={controlsOff}
-          onClick={() => void deleteBot().then((deleted) => deleted && onDeleted())}
-        >
-          <Trash2 />
-          {t('bots.settingsView.deleteBot', 'Delete bot…')}
-        </Button>
-      </div>
+      <BotSettingsDeleteButton bot={bot} disabled={controlsOff} onDeleted={onDeleted} />
     </>
   )
 }

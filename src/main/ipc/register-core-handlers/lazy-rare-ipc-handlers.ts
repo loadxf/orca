@@ -1,4 +1,5 @@
 import type { Store } from '../../persistence/loading-store/store'
+import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { registerLazyIpcHandleGroup } from '../lazy-ipc-handle-group'
 import { FORK_BOTS_IPC_CHANNELS } from '../fork-bots/bot-chat-project-channels'
 
@@ -36,7 +37,7 @@ export const EXPORT_IPC_CHANNELS = ['export:html-to-pdf'] as const
 export const FEEDBACK_IPC_CHANNELS = ['feedback:submit'] as const
 export const LINK_PREVIEW_IPC_CHANNELS = ['linkPreview:get'] as const
 
-export function registerLazyRareIpcHandlers(store: Store): void {
+export function registerLazyRareIpcHandlers(store: Store, runtime?: OrcaRuntimeService): void {
   registerLazyIpcHandleGroup(ORCA_UNINSTALL_IPC_CHANNELS, async (ipc) => {
     const { registerOrcaUninstallHandlers } = await import('../orca-uninstall')
     registerOrcaUninstallHandlers(store, ipc)
@@ -63,7 +64,7 @@ export function registerLazyRareIpcHandlers(store: Store): void {
   })
   registerLazyIpcHandleGroup(FORK_BOTS_IPC_CHANNELS, async (ipc) => {
     const { registerForkBotsHandlers } = await import('../fork-bots/bot-chat-project-handlers')
-    registerForkBotsHandlers(store, ipc)
+    registerForkBotsHandlers(store, ipc, runtime)
   })
   registerLazyIpcHandleGroup(LINK_PREVIEW_IPC_CHANNELS, async (ipc) => {
     const { registerLinkPreviewHandlers } = await import('../link-preview')

@@ -382,6 +382,7 @@ export function RuntimePairingUrlGenerator({
           isLoading={false}
           revokingGrantId={revokingGrantId}
           onRevoke={(grant) => void revokeRuntimeAccess(grant)}
+          onGrantsChanged={loadRuntimeAccessGrants}
         />
       ) : null}
     </div>

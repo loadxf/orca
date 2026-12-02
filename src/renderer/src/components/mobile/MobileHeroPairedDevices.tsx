@@ -1,5 +1,6 @@
 import { Smartphone, Trash2 } from 'lucide-react'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
+import { PhonePairedThroughNote } from '../fork-pairing/PhonePairedThroughNote'
 import type { PairedMobileDevice } from './paired-mobile-devices'
 
 type HeroPairedProps = {
@@ -49,6 +50,12 @@ export function HeroPaired({
                   {t('auto.components.mobile.MobileHero.94829abdb1', 'Paired')}{' '}
                   {new Date(device.pairedAt).toLocaleDateString(intlLocale)}
                 </div>
+                {device.pairedThrough ? (
+                  <PhonePairedThroughNote
+                    pairedThrough={device.pairedThrough}
+                    className="mp-paired-meta"
+                  />
+                ) : null}
               </div>
               <button
                 type="button"

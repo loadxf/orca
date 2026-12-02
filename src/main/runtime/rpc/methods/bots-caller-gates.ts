@@ -1,10 +1,19 @@
 // Which bot changes an agent's CLI may not make; the owner's Orca and phone make them all.
 import { InvalidArgumentError, type RpcContext } from '../core'
 import { isAgentRpcCaller } from '../callers/rpc-caller-identity'
+import { isOwnerRpcCaller } from '../../../fork-pairing/owner-caller'
 import type { BotItemOwnerActor } from '../../../bots/bot-items-input'
 
-/** Buttons in the owner's Orca; an agent's CLI never presses them. */
-export function ownerOnly(context: RpcContext, refusal: string): void {
+/** Buttons in the owner's Orca; an agent's CLI never presses them, nor a paired desktop or a phone
+ *  not marked as the owner's (decision 40). */
+export function ownerOnly(context: Pick<RpcContext, 'caller'>, refusal: string): void {
+  if (!isOwnerRpcCaller(context.caller)) {
+    throw new InvalidArgumentError(refusal)
+  }
+}
+
+/** A person at any window or phone paired here, not an agent: for what a paired window does for itself. */
+export function personOnly(context: RpcContext, refusal: string): void {
   if (isAgentRpcCaller(context.caller)) {
     throw new InvalidArgumentError(refusal)
   }

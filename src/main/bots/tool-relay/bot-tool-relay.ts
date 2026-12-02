@@ -18,6 +18,7 @@ import type { ToolRelayKeep } from './bot-tool-relay-fronts'
 import { header, readBody, RelayRefusal } from './bot-tool-relay-requests'
 import * as answers from './bot-tool-relay-sign-in-answer'
 import * as upstreamClient from './bot-tool-relay-upstream'
+import { answerHeldToolCall } from '../../fork-assistant/assistant-tool-hold'
 
 /** Why a call was aborted: the agent hung up, or the tool, its sign-in or the bot went. */
 const AGENT_LEFT = Symbol('agent left')
@@ -28,6 +29,7 @@ type Forwarded = {
   scope: keyof grants.RelayFolders
   folder: string
   credentialId: string
+  body: Buffer | undefined
 }
 const credentialKey = (folder: string, credentialId: string) => `${folder}\0${credentialId}`
 const SESSION_ENDED = 'This tool’s session ended. Start a new one.'
@@ -207,11 +209,16 @@ export class BotToolRelay {
         }
       })
       const { credentialId, process: serverId } = match
+      const body = method === 'POST' ? await readBody(req) : undefined
+      // Fork (plan 5.4): the assistant's ask-first tool call is answered as queued for its owner.
+      if (answerHeldToolCall(grant.owner, body, res, serverId ?? credentialId)) {
+        return
+      }
       if (serverId === undefined) {
         await this.forward(
           req,
           res,
-          { owner: grant.owner, scope: match.scope, folder, credentialId },
+          { owner: grant.owner, scope: match.scope, folder, credentialId, body },
           abort.signal
         )
         return
@@ -221,7 +228,6 @@ export class BotToolRelay {
       if (!processes) {
         throw new RelayRefusal(404, 'This token has no such tool.')
       }
-      const body = method === 'POST' ? await readBody(req) : undefined
       await processes.handle({ folder, serverId, req, res, body, signal: abort.signal })
     } catch (error) {
       this.fail(res, call?.abort.signal, error, label)
@@ -260,10 +266,9 @@ export class BotToolRelay {
   private async forward(
     req: IncomingMessage,
     res: ServerResponse,
-    { owner, scope, folder, credentialId }: Forwarded,
+    { owner, scope, folder, credentialId, body }: Forwarded,
     signal: AbortSignal
   ): Promise<void> {
-    const body = req.method === 'POST' ? await readBody(req) : undefined
     const key = credentialKey(folder, credentialId)
     const ask = async (rejected?: string): Promise<credentials.BotToolCredentialAnswer> => {
       const request = {
