@@ -12,6 +12,10 @@ import { notifyForkBotsChanged } from '../../fork-bots/fork-bots-changed'
 import { ownerCall, runApprovedAsk } from '../../fork-assistant/assistant-ask-run'
 import { readActivity, undoActivity } from '../../fork-assistant/assistant-activity'
 import { readAlwaysAllow, writeAlwaysAllow } from '../../fork-assistant/assistant-always-allow'
+import {
+  checkAssistantProvider,
+  lastProviderCheck
+} from '../../fork-assistant/assistant-provider-check'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 
 type Answer = AssistantAskAnswer
@@ -54,6 +58,12 @@ export function registerAssistantAskHandlers(
     writeAlwaysAllow(args)
     return { ok: true }
   })
+  ipc.handle('forkBots:lastProviderCheck', (event: IpcMainInvokeEvent) =>
+    fromMainFrame(event) ? lastProviderCheck() : null
+  )
+  ipc.handle('forkBots:checkProvider', async (event: IpcMainInvokeEvent) =>
+    fromMainFrame(event) && runtime ? checkAssistantProvider(runtime) : null
+  )
   ipc.handle('forkBots:declineAsk', (event: IpcMainInvokeEvent, args: unknown): Answer => {
     const id = askId(args)
     if (!fromMainFrame(event) || !id) {

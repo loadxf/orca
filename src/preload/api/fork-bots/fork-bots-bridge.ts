@@ -12,6 +12,8 @@ export const forkBotsApi = {
   undoActivity: (args) => ipcRenderer.invoke('forkBots:undoActivity', args),
   readAlwaysAllow: () => ipcRenderer.invoke('forkBots:readAlwaysAllow'),
   writeAlwaysAllow: (settings) => ipcRenderer.invoke('forkBots:writeAlwaysAllow', settings),
+  lastProviderCheck: () => ipcRenderer.invoke('forkBots:lastProviderCheck'),
+  checkProvider: () => ipcRenderer.invoke('forkBots:checkProvider'),
   onChanged: (callback) => {
     const listener = (): void => callback()
     ipcRenderer.on('forkBots:changed', listener)

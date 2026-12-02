@@ -43,6 +43,13 @@ export type AlwaysAllowSettings = Partial<
   >
 >
 
+/** Plan 4.2: the provider check's result, line by line. */
+export type ProviderCheck = {
+  agent: string
+  at: number
+  lines: { name: string; ok: boolean; detail: string }[]
+}
+
 /** An answer to an ask from the window: whether Orca took it, and why not. */
 export type AssistantAskAnswer = { ok: true } | { ok: false; message: string }
 

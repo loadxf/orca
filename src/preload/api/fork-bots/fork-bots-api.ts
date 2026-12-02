@@ -7,7 +7,8 @@ import type {
   AlwaysAllowSettings,
   AssistantActivity,
   AssistantAsk,
-  AssistantAskAnswer
+  AssistantAskAnswer,
+  ProviderCheck
 } from '../../../shared/fork-assistant/assistant-asks'
 
 /** Fork-owned bots features: which project each bot chat is filed under. */
@@ -28,4 +29,7 @@ export type ForkBotsApi = {
   /** Per kind, whether the assistant may act without asking (plan 5.3). */
   readAlwaysAllow: () => Promise<AlwaysAllowSettings>
   writeAlwaysAllow: (settings: AlwaysAllowSettings) => Promise<AssistantAskAnswer>
+  /** Plan 4.2: the last provider check, and a new one (two short runs; minutes). */
+  lastProviderCheck: () => Promise<ProviderCheck | null>
+  checkProvider: () => Promise<ProviderCheck | null>
 }

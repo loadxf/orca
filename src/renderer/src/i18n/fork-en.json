@@ -195,7 +195,13 @@
         "botsOnly": "Only these bots (names, comma-separated)",
         "schedule": "Schedules that run other bots"
       },
-      "reachNote2": "This is your assistant. It has tools. Messages from other people go to chats of its own that have none, and it asks you before it sends, shares, deletes, spends or changes another bot, unless you switch on Always allow below."
+      "reachNote2": "This is your assistant. It has tools. Messages from other people go to chats of its own that have none, and it asks you before it sends, shares, deletes, spends or changes another bot, unless you switch on Always allow below.",
+      "check": {
+        "title": "What powers it",
+        "running": "Checking…",
+        "run": "Check",
+        "none": "Not checked yet. Check runs two short chats on its provider."
+      }
     }
   }
 }
