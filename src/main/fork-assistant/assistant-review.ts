@@ -22,6 +22,7 @@ import { assistantBotId } from './assistant-mark'
 import { chatsToReview, markReviewRun, markReviewed } from './assistant-review-queue'
 import { reviewRuns, type ReviewRun, type ReviewSort } from './assistant-review-excerpts'
 import { proposeReviewChanges } from './assistant-review-changes'
+import { curateSkills } from './assistant-skill-curator'
 
 export type ReviewDraft = {
   memory: string[]
@@ -308,7 +309,9 @@ export function assistantReviewTick(runtime: OrcaRuntimeService, now = new Date(
     return
   }
   lastNight = day
-  void reviewNow(runtime).catch((error: unknown) =>
-    console.warn('[assistant] review failed', error)
-  )
+  const assistant = runtime.bots.list().find((bot) => bot.id === assistantBotId())
+  void reviewNow(runtime)
+    // Plan 9.3 (A51): then its unused skills go to the archive.
+    .then(() => (assistant ? curateSkills(botHomeFolder(assistant)) : []))
+    .catch((error: unknown) => console.warn('[assistant] review failed', error))
 }

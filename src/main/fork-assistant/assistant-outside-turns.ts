@@ -22,6 +22,8 @@ import { isAssistantOutsideChat } from './assistant-chat-kind'
 import { assistantBotId } from './assistant-mark'
 import { recordActivity } from './assistant-activity'
 import { isReviewRun, noteFinishedTurn } from './assistant-review-queue'
+import { countSkillUse, skillsUsed } from './assistant-skill-curator'
+import { forkBotOfSession } from '../fork-bots/fork-session-bot'
 import { ownerCalendarToday } from './assistant-outside-preamble'
 import { readOutsideForm, type OutsideForm } from './assistant-outside-form'
 
@@ -163,11 +165,15 @@ async function onCompletion(runtime: OrcaRuntimeService, event: AgentSessionTurn
   const { sessionId, completedAt } = event.completion
   const assistantId = assistantBotId()
   const isHome = (id: string) => runtime.bots.list().some((bot) => bot.chatSessionId === id)
-  if (
-    !assistantId ||
-    isReviewRun(sessionId) ||
-    !isAssistantOutsideChat(sessionId, undefined, isHome)
-  ) {
+  if (!assistantId || isReviewRun(sessionId)) {
+    return
+  }
+  if (!isAssistantOutsideChat(sessionId, undefined, isHome)) {
+    // A chat of the assistant's own: which of its skills the turn used (A51).
+    if (forkBotOfSession(sessionId)?.botId === assistantId) {
+      const used = await botChatReads(runtime).messagesSince(sessionId, completedAt - 30 * 60_000)
+      countSkillUse(skillsUsed(used))
+    }
     return
   }
   const items = await botChatReads(runtime).messagesSince(sessionId, completedAt - 30 * 60_000)
