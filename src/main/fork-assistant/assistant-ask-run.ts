@@ -6,6 +6,7 @@ import type { AssistantAsk } from '../../shared/fork-assistant/assistant-asks'
 import { RpcDispatcher } from '../runtime/rpc/dispatcher'
 import { DEFAULT_RPC_DISPATCH_CONFIG } from '../runtime/rpc/methods/eager-rpc-method-registry'
 import { DESKTOP_RPC_CALLER } from '../runtime/rpc/callers/rpc-caller-identity'
+import { ORCHESTRATION_CONTRACT_VERSION } from '../../shared/orchestration/orchestration-runtime-capabilities'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { askFirstRule } from './assistant-ask-hold'
 import { finishAsk } from './assistant-ask-store'
@@ -18,12 +19,22 @@ export type AskCall = (
 
 let dispatcher: RpcDispatcher | null = null
 
-/** A call made as the window: the owner's own command. */
-export function ownerCall(runtime: OrcaRuntimeService): AskCall {
+/** A call made as the window: the owner's own command. `asChat`: made from that chat, as its own
+ *  CLI would say (a chat is named only by its own session, never by `--from`). */
+export function ownerCall(runtime: OrcaRuntimeService, asChat?: string): AskCall {
   return async (method, params) => {
     dispatcher ??= new RpcDispatcher({ runtime, ...DEFAULT_RPC_DISPATCH_CONFIG })
     const response = await dispatcher.dispatch(
-      { id: randomUUID(), authToken: 'assistant-ask', method, params },
+      {
+        id: randomUUID(),
+        authToken: 'assistant-ask',
+        method,
+        params,
+        // As the CLI sends every orchestration write: its contract and a key for its receipt.
+        orchestrationContractVersion: ORCHESTRATION_CONTRACT_VERSION,
+        orchestrationRequestId: randomUUID(),
+        ...(asChat ? { orchestrationCompatibilityEvidence: { agentSessionId: asChat } } : {})
+      },
       { caller: DESKTOP_RPC_CALLER }
     )
     return response.ok ? { ok: true } : { ok: false, message: response.error.message }

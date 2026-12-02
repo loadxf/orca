@@ -7,6 +7,7 @@ import { ORCA_CLOUD_TEAM_POLICY_FLAGS } from '../../shared/orca-profiles/orca-cl
 import { onTeamFeatureBlockChanged } from '../orca-profiles/cloud-auth/active-team-capabilities'
 import { ensureAssistant, type AssistantHost } from './assistant-create'
 import { readCodexConfigServers } from './assistant-provider-tools'
+import { setOutsideTurnsRuntime } from './assistant-outside-turns'
 
 export function startAssistant(runtime: OrcaRuntimeService, store: Store): void {
   const host: AssistantHost = {
@@ -21,6 +22,7 @@ export function startAssistant(runtime: OrcaRuntimeService, store: Store): void 
   ensure()
   // Read now, so the assistant's first Codex chat already turns the owner's own servers off.
   void readCodexConfigServers()
+  setOutsideTurnsRuntime(runtime)
   store.onSettingsChanged((updates) => {
     if (updates.botsEnabled === true) {
       ensure()

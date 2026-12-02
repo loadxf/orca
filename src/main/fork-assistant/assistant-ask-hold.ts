@@ -12,6 +12,7 @@ import { GOOGLE_ASK_RULES } from './assistant-ask-google'
 import { TOOL_ASK_RULES } from './assistant-tool-hold'
 import { kindRule } from './assistant-ask-kinds'
 import { SPENDING_ASK_RULES } from './assistant-ask-spending'
+import { OUTSIDE_ASK_RULES } from './assistant-outside-turns'
 
 /** What a rule may read about the call: who made it, on which host. */
 export type HoldContext = Pick<RpcContext, 'caller'> &
@@ -46,6 +47,7 @@ export function askFirstRule(method: string): AskFirstRule | undefined {
     GOOGLE_ASK_RULES[method] ??
     TOOL_ASK_RULES[method] ??
     SPENDING_ASK_RULES[method] ??
+    OUTSIDE_ASK_RULES[method] ??
     kindRule(method)
   )
 }
