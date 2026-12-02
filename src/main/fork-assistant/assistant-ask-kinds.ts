@@ -15,7 +15,9 @@ const SWITCHED_ON: ReadonlySet<AskFirstKind> = new Set<AskFirstKind>([
   'shared-work',
   'change-bot',
   'schedule',
-  'bot-reach'
+  'bot-reach',
+  'delete',
+  'project'
 ])
 
 function field(value: unknown, key: string): unknown {
@@ -87,6 +89,20 @@ function inAnotherHome(params: unknown, context: HoldContext): boolean {
   )
 }
 
+/** A file anywhere but the assistant's own home. */
+function outsideOwnHome(params: unknown, context: HoldContext): boolean {
+  const selector = text(field(params, 'worktree')) ?? text(field(params, 'path'))
+  const assistant = context.runtime?.bots.list().find((bot) => bot.id === assistantBotId())
+  return !(
+    selector &&
+    assistant &&
+    namesHome(selector, {
+      folderWorkspaceId: assistant.folderWorkspaceId,
+      folder: botHomeFolder(assistant)
+    })
+  )
+}
+
 /** A schedule the assistant didn't make for itself: one that runs another bot, or is another's. */
 function anotherSchedule(params: unknown, context: HoldContext): boolean {
   const id = text(field(params, 'id'))
@@ -110,7 +126,9 @@ const WHEN: Readonly<Record<string, (params: unknown, context: HoldContext) => b
   'files.createFile': inAnotherHome,
   'files.rename': inAnotherHome,
   'automation.create': (params) => notItself(params),
-  'automation.update': anotherSchedule
+  'automation.update': anotherSchedule,
+  'automation.delete': anotherSchedule,
+  'files.delete': outsideOwnHome
 }
 
 /** The rule for a command whose kind is switched on; undefined when it doesn't ask. */

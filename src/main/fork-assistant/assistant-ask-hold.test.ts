@@ -8,7 +8,8 @@ import {
   LOCAL_CLI_RPC_CALLER
 } from '../runtime/rpc/callers/rpc-caller-identity'
 import type { AssistantAsk } from '../../shared/fork-assistant/assistant-asks'
-import { holdForOwner, holdsForOwner } from './assistant-ask-hold'
+import { askFirstRule, holdForOwner, holdsForOwner } from './assistant-ask-hold'
+import { ASK_FIRST_COMMANDS } from './ask-first-commands'
 import { claimAsk, queueAsk, readAsks, waitingAsks } from './assistant-ask-store'
 import { runApprovedAsk } from './assistant-ask-run'
 
@@ -161,5 +162,31 @@ describe('what a bot can reach asks, the assistant’s own included', () => {
     expect(await held('mcpServers.add', { name: 'x' })).not.toBeNull()
     expect(await held('accounts.add', { agent: 'codex' })).not.toBeNull()
     expect(await held('accounts.list', {})).toBeNull()
+  })
+})
+
+describe('deleting and project settings ask first', () => {
+  it('holds a delete, a calendar delete and a project change', async () => {
+    const store = ForkStore.inMemory()
+    const held = async (method: string, params: Record<string, unknown>) =>
+      holdForOwner(
+        { method, params },
+        context(assistant),
+        () => {},
+        'assistant',
+        (input) => queueAsk(input, store)
+      )
+    expect(await held('google.calendar.delete', { ref: 'e1' })).not.toBeNull()
+    expect(await held('skills.delete', { id: 's' })).not.toBeNull()
+    expect(await held('bots.fork.setProjectLeader', { projectId: 'p', botId: 'b' })).not.toBeNull()
+    expect(
+      await held('files.delete', { worktree: 'id:folder:elsewhere', path: 'x' })
+    ).not.toBeNull()
+  })
+})
+
+describe('every kind is on', () => {
+  it('has a rule for every command on the ask-first list', () => {
+    expect(Object.keys(ASK_FIRST_COMMANDS).filter((method) => !askFirstRule(method))).toEqual([])
   })
 })
