@@ -33,8 +33,7 @@ describe('a terminal path that resolves into another bot’s home', () => {
         })
       }
     } as unknown as RpcContext
-    const resolve = (pathText: string) =>
-      method.handler({ worktree: 'id:work', pathText }, ctx, () => {})
+    const resolve = (pathText: string) => method.handler({ worktree: 'id:work', pathText }, ctx)
     await expect(resolve('../builder/MEMORY.md')).rejects.toThrow(FORK_BOT_HOME_FILES)
     await expect(resolve('a.ts')).resolves.toEqual({ absolutePath: '/work/a.ts' })
   })
