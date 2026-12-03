@@ -40,15 +40,16 @@ export function AssistantAsksSection({ botId }: { botId: string }): React.JSX.El
   const t = useTranslate()
   const isAssistant = useIsAssistant(botId)
   const [asks, reload] = useWaitingAsks(isAssistant)
-  const [busy, setBusy] = useState<string | null>(null)
+  // Per ask: answering one leaves the others pressable, and its answer ending frees only it.
+  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set())
   const [opened, setOpened] = useState<string | null>(null)
   if (!isAssistant || asks.length === 0) {
     return null
   }
   const answer = (ask: AssistantAsk, approve: boolean): void => {
-    setBusy(ask.id)
+    setBusy((current) => new Set([...current, ask.id]))
     void sendAnswer(ask, approve).then(() => {
-      setBusy(null)
+      setBusy((current) => new Set([...current].filter((id) => id !== ask.id)))
       reload()
     })
   }
@@ -81,12 +82,12 @@ ${JSON.stringify(ask.params, null, 2)}`}
               <Button
                 size="sm"
                 variant="ghost"
-                disabled={busy === ask.id}
+                disabled={busy.has(ask.id)}
                 onClick={() => answer(ask, false)}
               >
                 {t('fork.assistant.asks.decline', 'Decline')}
               </Button>
-              <Button size="sm" disabled={busy === ask.id} onClick={() => answer(ask, true)}>
+              <Button size="sm" disabled={busy.has(ask.id)} onClick={() => answer(ask, true)}>
                 {t('fork.assistant.asks.approve', 'Approve')}
               </Button>
             </div>
