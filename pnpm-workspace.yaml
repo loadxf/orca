@@ -113,6 +113,10 @@ overrides:
   katex@>=0.11.0 <0.18.2: 0.18.10
   # cmdk@1.1.1 pins an older react-dialog, duplicating 16 @radix-ui/* packages in the eager renderer boot graph.
   '@radix-ui/react-dialog': 1.1.23
+  # tar 7 advisories are fixed only in tar 8. Drop each once its parent requires tar 8
+  # (nodejs/node-gyp#3396 for node-gyp 12.x, electron-userland/electron-builder#10683).
+  'node-gyp>tar': 8.0.2
+  'app-builder-lib>tar': 8.0.2
 
 patchedDependencies:
   '@radix-ui/react-collapsible@1.1.20': config/patches/@radix-ui__react-collapsible@1.1.20.patch
@@ -147,6 +151,7 @@ patchedDependencies:
   serve-sim@0.1.47: config/patches/serve-sim@0.1.47.patch
   ssh2@1.17.0: config/patches/ssh2@1.17.0.patch
   electron-updater@6.8.12: config/patches/electron-updater@6.8.12.patch
+  node-gyp@12.4.0: config/patches/node-gyp@12.4.0.patch
 permissions:
   agent-browser:
     skills: false
