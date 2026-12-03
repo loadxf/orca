@@ -57,17 +57,20 @@ const OWN_RULES: Readonly<Record<string, AskFirstRule>> = {
 const text = (value: unknown): string | undefined =>
   typeof value === 'string' && value.length > 0 ? value : undefined
 
-/** The bot a call acts on: its botId, or the bot inside its `bot` or `updates.bot`. */
-function targetBot(params: unknown): string | undefined {
-  return (
-    text(field(params, 'botId')) ??
-    text(field(field(params, 'bot'), 'botId')) ??
+/** Every bot a call names: its botId, and the bot inside its `bot` or `updates.bot`. */
+function targetBots(params: unknown): string[] {
+  return [
+    text(field(params, 'botId')),
+    text(field(field(params, 'bot'), 'botId')),
     text(field(field(field(params, 'updates'), 'bot'), 'botId'))
-  )
+  ].filter((botId): botId is string => botId !== undefined)
 }
 
-/** A06's `when` notes as code: a call that acts on the assistant itself is its own business. */
-const notItself = (params: unknown) => targetBot(params) !== assistantBotId()
+/** A06's `when` notes as code: a call that acts only on the assistant itself is its own business. */
+function notItself(params: unknown): boolean {
+  const bots = targetBots(params)
+  return bots.length === 0 || bots.some((botId) => botId !== assistantBotId())
+}
 
 function sessionOf(params: unknown): string | undefined {
   return text(field(field(params, 'envelope'), 'sessionId')) ?? text(field(params, 'sessionId'))
@@ -110,8 +113,9 @@ function anotherSchedule(params: unknown, context: HoldContext): boolean {
   if (!id) {
     return notItself(params)
   }
+  const retargets = targetBots(params).some((botId) => botId !== assistantBotId())
   try {
-    return context.runtime?.showAutomation(id).bot?.botId !== assistantBotId()
+    return retargets || context.runtime?.showAutomation(id).bot?.botId !== assistantBotId()
   } catch {
     return true
   }
