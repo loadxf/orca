@@ -63,6 +63,11 @@ export type AssistantLimits = {
 /** An answer to an ask from the window: whether Orca took it, and why not. */
 export type AssistantAskAnswer = { ok: true } | { ok: false; message: string }
 
+/** Shortens text for an ask's one line, marking the cut so the owner knows to open the full call. */
+export function clipForOwner(text: string, limit: number): string {
+  return text.length > limit ? `${text.slice(0, limit)}… (cut)` : text
+}
+
 /** What a held command returns instead of its own result. */
 export type HeldForOwner = { heldForOwner: { askId: string; message: string } }
 

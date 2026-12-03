@@ -4,6 +4,7 @@
 // exact call through once, and Orca tells the assistant to make it again. Outside servers' tool names
 // can't be listed ahead, so the rule, not a list of names, is what is classified.
 import type { ServerResponse } from 'node:http'
+import { clipForOwner } from '../../shared/fork-assistant/assistant-asks'
 import { askFingerprint, heldMessage, queueAsk } from './assistant-ask-store'
 import { assistantBotId } from './assistant-mark'
 import type { AskAnnouncer, AskFirstRule } from './assistant-ask-hold'
@@ -74,7 +75,7 @@ function toolCallOf(body: Buffer | undefined): ToolCall | null {
 }
 
 const toolSummary = (tool: string, server: string, args: unknown) =>
-  `Use the tool ${tool} (${server}) with ${JSON.stringify(args).slice(0, 300)}`
+  `Use the tool ${tool} (${server}) with ${clipForOwner(JSON.stringify(args), 300)}`
 
 /** Approved calls, by fingerprint, each let through once. */
 const passes = new Set<string>()

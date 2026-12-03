@@ -2,6 +2,7 @@
 // Notes and tasks are written by themselves, marked as from an outside chat; the owner is told in the
 // ongoing chat; a reply to the sender and a hand-off to another bot become asks; one request for more
 // of the owner's own data is answered once in that chat.
+import { clipForOwner } from '../../shared/fork-assistant/assistant-asks'
 import { appendFile, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { AgentJournalRenderItem } from '../../shared/agent-session/journal/agent-session-journal-types'
@@ -135,13 +136,13 @@ export async function actOnOutsideForm(
     done.push(`asked you: ${queued.ask.id}`)
   }
   if (form.reply) {
-    ask(OUTSIDE_REPLY, `Send this reply from an outside chat: "${form.reply.slice(0, 300)}"`, {
+    ask(OUTSIDE_REPLY, `Send this reply from an outside chat: "${clipForOwner(form.reply, 300)}"`, {
       text: form.reply,
       ...replyRoute(sessionId, opening)
     })
   }
   if (form.handoff) {
-    ask(OUTSIDE_HANDOFF, `Hand to ${form.handoff.bot}: "${form.handoff.text.slice(0, 300)}"`, {
+    ask(OUTSIDE_HANDOFF, `Hand to ${form.handoff.bot}: "${clipForOwner(form.handoff.text, 300)}"`, {
       ...form.handoff,
       ...(home ? { from: `orca_session_id:${home}` } : {})
     })

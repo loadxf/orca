@@ -2,6 +2,7 @@
 // Orca has no tab pause, so the assistant's own actions in Orca's browser are what asks: a click,
 // typing or a choice on a page Orca recognises as a payment page is held. Approval runs that action
 // if the tab is still on that page; or the owner finishes it there by hand.
+import { clipForOwner } from '../../shared/fork-assistant/assistant-asks'
 import type { AskFirstRule, HoldContext } from './assistant-ask-hold'
 
 // Actions that can submit, choose, type or run script on the page; reading it never asks.
@@ -111,7 +112,7 @@ const spending: AskFirstRule = {
       ? params.expectUrl
       : null,
   summary: (params, url) =>
-    `${url ? `Act on a payment page (${String(url)})` : 'Act on a page Orca could not check for payment'}: ${JSON.stringify(params).slice(0, 200)}`
+    `${url ? `Act on a payment page (${String(url)})` : 'Act on a page Orca could not check for payment'}: ${clipForOwner(JSON.stringify(params), 200)}`
 }
 
 export const SPENDING_ASK_RULES: Readonly<Record<string, AskFirstRule>> = Object.fromEntries(

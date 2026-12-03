@@ -178,7 +178,9 @@
       "asks": {
         "title": "Waiting for your OK",
         "decline": "Decline",
-        "approve": "Approve"
+        "approve": "Approve",
+        "showCall": "Show exactly what runs",
+        "hideCall": "Hide details"
       },
       "activity": {
         "title": "What it did",

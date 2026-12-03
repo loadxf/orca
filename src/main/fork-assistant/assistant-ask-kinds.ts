@@ -1,6 +1,7 @@
 // Plan 5.1 (A24 to A28): the kinds of A06's table that are switched on for asking, and the rule each
 // of their commands asks by. A command with a rule of its own (Google's, A23) uses that one; the rest
 // share a generic rule: the owner sees the command and what it was given, and approval runs it as stored.
+import { clipForOwner } from '../../shared/fork-assistant/assistant-asks'
 import type { AskFirstKind } from './ask-first-commands'
 import { classifyCommand } from './command-classification'
 import type { AskFirstRule, HoldContext } from './assistant-ask-hold'
@@ -34,7 +35,7 @@ export function paramsLine(params: unknown): string {
     return ''
   }
   const shown = Object.entries(params).filter(([key]) => !CALLER_FIELDS.has(key))
-  return JSON.stringify(Object.fromEntries(shown)).slice(0, 300)
+  return clipForOwner(JSON.stringify(Object.fromEntries(shown)), 300)
 }
 
 // Connector verbs that only read (as a Look around run may use them) never ask.
@@ -47,7 +48,7 @@ const OWN_RULES: Readonly<Record<string, AskFirstRule>> = {
       const args = field(params, 'args')
       const words = field(args, 'text') ?? field(args, 'body') ?? field(args, 'title')
       return `Slack ${String(field(params, 'verb'))} ${String(field(params, 'ref') ?? '')}${
-        typeof words === 'string' ? `: "${words.slice(0, 200)}"` : ''
+        typeof words === 'string' ? `: "${clipForOwner(words, 200)}"` : ''
       }`
     }
   }

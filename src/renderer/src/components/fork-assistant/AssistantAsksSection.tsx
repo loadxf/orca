@@ -41,6 +41,7 @@ export function AssistantAsksSection({ botId }: { botId: string }): React.JSX.El
   const isAssistant = useIsAssistant(botId)
   const [asks, reload] = useWaitingAsks(isAssistant)
   const [busy, setBusy] = useState<string | null>(null)
+  const [opened, setOpened] = useState<string | null>(null)
   if (!isAssistant || asks.length === 0) {
     return null
   }
@@ -58,8 +59,25 @@ export function AssistantAsksSection({ botId }: { botId: string }): React.JSX.El
         {asks.map((ask) => (
           <li key={ask.id} className="rounded-md border border-border bg-card px-2.5 py-2 text-xs">
             <p className="text-foreground">{ask.summary}</p>
+            {opened === ask.id ? (
+              <pre className="mt-1.5 scrollbar-sleek max-h-60 overflow-auto whitespace-pre-wrap break-all rounded bg-muted px-2 py-1 font-mono text-2xs text-muted-foreground">
+                {`${ask.method}
+${JSON.stringify(ask.params, null, 2)}`}
+              </pre>
+            ) : null}
             <div className="mt-1.5 flex items-center gap-1.5">
-              <span className="text-muted-foreground mr-auto">{ask.id}</span>
+              <span className="text-muted-foreground">{ask.id}</span>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="mr-auto"
+                aria-expanded={opened === ask.id}
+                onClick={() => setOpened(opened === ask.id ? null : ask.id)}
+              >
+                {opened === ask.id
+                  ? t('fork.assistant.asks.hideCall', 'Hide details')
+                  : t('fork.assistant.asks.showCall', 'Show exactly what runs')}
+              </Button>
               <Button
                 size="sm"
                 variant="ghost"

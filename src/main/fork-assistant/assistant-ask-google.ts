@@ -3,6 +3,7 @@
 // message id and recipients and approval refuses a changed draft. A calendar change asks only when
 // other people are on the event. The account the assistant would have used is stored with the ask,
 // since its token ends at a restart and approval runs as the owner.
+import { clipForOwner } from '../../shared/fork-assistant/assistant-asks'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { googleApi, parseGoogleJson } from '../google/google-api-client'
@@ -128,6 +129,6 @@ export const GOOGLE_ASK_RULES: Readonly<Record<string, AskFirstRule>> = {
   'google.docs.comment': {
     prepare: withAccount,
     summary: (params) =>
-      `Comment on ${text(field(params, 'ref'))}: "${text(field(params, 'text')).slice(0, 200)}"`
+      `Comment on ${text(field(params, 'ref'))}: "${clipForOwner(text(field(params, 'text')), 200)}"`
   }
 }
