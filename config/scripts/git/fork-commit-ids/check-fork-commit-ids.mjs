@@ -12,14 +12,62 @@ function git(args) {
   return execFileSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).trim()
 }
 
+function refExists(ref) {
+  try {
+    git(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`])
+    return true
+  } catch {
+    return false
+  }
+}
+
+function remoteUrl(remote) {
+  try {
+    return git(['remote', 'get-url', remote])
+  } catch {
+    return ''
+  }
+}
+
+const UPSTREAM_REPO = /stablyai\/orca(\.git)?$/i
+
+/** The upstream branch the fork follows: an `upstream` remote's, else a remote of stablyai/orca's.
+ *  `main` is the fork's own branch, so a base of `main` checks nothing when run on it. */
+export function upstreamBase() {
+  const remotes = git(['remote']).split('\n').filter(Boolean)
+  const upstream = [
+    ...remotes.filter((remote) => remote === 'upstream'),
+    ...remotes.filter(
+      (remote) => UPSTREAM_REPO.test(remote) || UPSTREAM_REPO.test(remoteUrl(remote))
+    )
+  ]
+  for (const remote of upstream) {
+    for (const branch of ['main', 'master']) {
+      const ref = `refs/remotes/${remote}/${branch}`
+      if (refExists(ref)) {
+        return ref
+      }
+    }
+  }
+  return null
+}
+
 function parseArgs(argv) {
-  const options = { base: process.env.ORCA_FORK_BASE ?? 'main' }
+  const options = { base: process.env.ORCA_FORK_BASE ?? null }
   for (const argument of argv) {
     if (argument.startsWith('--base=')) {
       options.base = argument.slice('--base='.length)
     } else {
-      throw new Error(`Unknown option ${argument}. Use --base=<ref> (default: main).`)
+      throw new Error(
+        `Unknown option ${argument}. Use --base=<ref> (default: the upstream branch).`
+      )
     }
+  }
+  options.base ??= upstreamBase()
+  if (!options.base) {
+    throw new Error(
+      'No upstream branch found to check the fork against. Fetch stablyai/orca as a remote named upstream (git remote add upstream https://github.com/stablyai/orca.git && git fetch upstream), or pass --base=<the upstream commit the fork follows>.'
+    )
   }
   return options
 }
@@ -41,7 +89,13 @@ export function commitIdProblem(message) {
 }
 
 export function main(argv = process.argv.slice(2)) {
-  const { base } = parseArgs(argv)
+  let base
+  try {
+    ;({ base } = parseArgs(argv))
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error))
+    return 2
+  }
   const mergeBase = git(['merge-base', 'HEAD', base])
   const hashes = git(['rev-list', '--no-merges', '--reverse', `${mergeBase}..HEAD`])
     .split('\n')
