@@ -213,7 +213,7 @@ function MobileNativeChatMessageImpl({
   const tookOver = message.orcaNotice === 'took-over' ? message.tookOver : undefined
   if (message.orcaNotice === 'took-over' && !tookOver?.goal) {
     return tookOver ? (
-      <MobileNativeChatTookOverRow rowId={rowId} workspace={tookOver.workspace} />
+      <MobileNativeChatTookOverRow rowId={rowId} notice={tookOver} />
     ) : (
       <View testID={mobileNativeChatRowId(rowId)} />
     )
@@ -303,7 +303,7 @@ function MobileNativeChatMessageImpl({
     blocks.map((block, index) => proseRow(block, index, Chat.isTextBlock(block) ? block.text : ''))
   return (
     <>
-      {tookOver ? <MobileNativeChatTookOverRow workspace={tookOver.workspace} /> : null}
+      {tookOver ? <MobileNativeChatTookOverRow notice={tookOver} /> : null}
       {turnStatusAbove ? statusRow : null}
       <View style={[styles.row, isUser && styles.rowUser]} testID={mobileNativeChatRowId(rowId)}>
         <Marks.MobileNativeChatConnectorMarks message={message} tagged={!agentFrom} end={isUser} />

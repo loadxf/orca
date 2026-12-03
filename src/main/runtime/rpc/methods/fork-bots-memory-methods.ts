@@ -18,6 +18,7 @@ import { assertForkReadsBot, forkReadsBot } from './fork-bots-read-access'
 import { ForkSearchMemory } from '../../../../shared/fork-assistant/assistant-propose-params'
 import { searchBotMemory } from '../../../fork-assistant/assistant-memory-search'
 import { forkSettingsOf } from './fork-bots-settings-methods'
+import { isAssistantBot } from '../../../fork-assistant/assistant-mark'
 
 /** Memory sharing per bot (plan 9.1, 9.2), changed only by the owner (decision 12). */
 export const FORK_BOTS_MEMORY_METHODS = [
@@ -45,7 +46,15 @@ export const FORK_BOTS_MEMORY_METHODS = [
     handler: async (params, context) => {
       context.runtime.bots.assertEnabled()
       const reads = forkReadsBot(context)
-      const bots = context.runtime.bots.list().filter((bot) => reads(bot.id))
+      const caller = forkCallerOf(context)
+      // The owner, the assistant (A36) and each bot itself read it whole; others as it is shared.
+      const whole = (botId: string) =>
+        caller.kind === 'owner' ||
+        (caller.kind === 'bot' && (caller.botId === botId || isAssistantBot(caller.botId)))
+      const bots = context.runtime.bots
+        .list()
+        .filter((bot) => reads(bot.id))
+        .map((bot) => ({ ...bot, whole: whole(bot.id) }))
       return {
         hits: await searchBotMemory(bots, botHomeFolder, params.query, localBotHomeFilesystem)
       }

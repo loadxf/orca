@@ -136,7 +136,8 @@ export function runtimeTidyUpRunner(runtime: OrcaRuntimeService): BotTidyUpRunne
     memoryFiles,
     homeFolder: (bot) => botHomeFolder(bot),
     // Never installs the chat host again once the host is shutting down.
-    sessions: runtimeBotAutomationSessions(runtime, { refuseDuringShutdown: true }),
+    // Fork: Tidy-up reads only the owner's own lines, so the assistant's is a chat of the owner's.
+    sessions: runtimeBotAutomationSessions(runtime, { refuseDuringShutdown: true, yours: true }),
     stopTurn: botTurns.stop,
     turnRunning: botTurns.running,
     watchTurns: async () => watchBotTurnEnds(await requireStructuredHost(runtime)),

@@ -1,14 +1,17 @@
 // Plan 13: an event that is not the owner's runs the assistant in an outside chat.
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { AutomationRunEvent } from '../../shared/automation-event-triggers'
 import type { NewMail } from '../google/google-gmail-changes'
 import { eventIsOwners, mailIsOwnersOwn, runsAsOutsideChat } from './assistant-event-owner'
+import { sentMailReaches } from '../google/google-trigger-match'
+
+vi.mock('./assistant-mark', () => ({ assistantBotId: () => 'assistant' }))
 
 const ME = 'me@example.com'
 const mail = (over: Partial<NewMail>): NewMail => ({
   id: 'm',
   threadId: 't',
-  labelIds: [],
+  labelIds: ['SENT', 'INBOX'],
   from: `Me <${ME}>`,
   to: ME,
   cc: '',
@@ -34,6 +37,18 @@ describe('whose an event is', () => {
     expect(mailIsOwnersOwn(ME, mail({ senderVerified: false }))).toBe(false)
     expect(mailIsOwnersOwn(ME, mail({ cc: 'dana@example.com' }))).toBe(false)
     expect(mailIsOwnersOwn(ME, mail({ from: 'Dana <dana@example.com>' }))).toBe(false)
+    expect(mailIsOwnersOwn(ME, mail({ labelIds: ['INBOX'] }))).toBe(false)
+  })
+
+  it('lets sent mail start only the assistant’s rules, and only mail to the owner alone', () => {
+    const assistant = { botId: 'assistant', account: ME }
+    const builder = { botId: 'builder', account: ME }
+    expect(sentMailReaches(assistant, mail({}))).toBe(true)
+    expect(sentMailReaches(builder, mail({}))).toBe(false)
+    expect(sentMailReaches(assistant, mail({ cc: 'list@example.com' }))).toBe(false)
+    expect(sentMailReaches(builder, mail({ labelIds: ['INBOX'], from: 'dana@example.com' }))).toBe(
+      true
+    )
   })
 
   it('is never the owner’s from Slack, GitHub, Linear or a webhook, whatever the cloud says', () => {
@@ -43,8 +58,10 @@ describe('whose an event is', () => {
     expect(eventIsOwners(event({ source: 'github', fromOwner: true, google: undefined }))).toBe(
       false
     )
-    expect(eventIsOwners(event({ source: 'calendar', actor: ME }))).toBe(true)
-    expect(eventIsOwners(event({ source: 'calendar', actor: 'Dana Lee' }))).toBe(false)
+    expect(eventIsOwners(event({ source: 'calendar', actor: 'Me', actorId: ME }))).toBe(true)
+    expect(
+      eventIsOwners(event({ source: 'calendar', actor: ME, actorId: 'dana@example.com' }))
+    ).toBe(false)
   })
 
   it('sends the assistant’s run of a stranger’s event, replayed or not, to an outside chat', () => {

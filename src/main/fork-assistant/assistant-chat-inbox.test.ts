@@ -32,11 +32,33 @@ describe('a chat of the assistant’s with tools', () => {
   it('takes words only from the window or a device marked as yours', () => {
     expect(types('home', DESKTOP_RPC_CALLER)).not.toThrow()
     expect(types('yours', phone('my-phone'))).not.toThrow()
-    for (const method of ['agentSession.send', 'agentSession.queuedMessageUpdate']) {
+    for (const method of [
+      'agentSession.send',
+      'agentSession.queuedMessageUpdate',
+      'agentSession.respondToApproval',
+      'agentSession.threadGoal'
+    ]) {
       expect(types('home', phone('desk'), method)).toThrow(YOURS_CHAT_REFUSAL)
       expect(types('yours', LOCAL_CLI_RPC_CALLER, method)).toThrow(YOURS_CHAT_REFUSAL)
     }
     expect(types('outside', phone('desk'))).not.toThrow()
+  })
+
+  it('lets only you change what it does next: its queue, its turn, a restart’s continue', () => {
+    for (const method of ['agentSession.cancel', 'agentSession.queuedMessageDelete']) {
+      expect(types('home', LOCAL_CLI_RPC_CALLER, method)).toThrow(YOURS_CHAT_REFUSAL)
+      expect(types('outside', LOCAL_CLI_RPC_CALLER, method)).not.toThrow()
+    }
+    const restart = (params: unknown, caller: RpcCallerIdentity) => () =>
+      assertMayTypeIntoAssistantChat(
+        { method: 'agentSession.restartContinue', params },
+        { caller },
+        withTools
+      )
+    expect(restart({}, phone('desk'))).toThrow(YOURS_CHAT_REFUSAL)
+    expect(restart({ sessionIds: ['outside', 'home'] }, phone('desk'))).toThrow(YOURS_CHAT_REFUSAL)
+    expect(restart({ sessionIds: ['outside'] }, phone('desk'))).not.toThrow()
+    expect(restart({}, DESKTOP_RPC_CALLER)).not.toThrow()
   })
 
   it('sends another bot’s request to an outside chat unless it names one', () => {

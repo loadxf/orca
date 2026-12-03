@@ -50,7 +50,7 @@ export function guardedRpcCallContext(...args: Parameters<typeof rpcCallContext>
     runtime.bots.list().some((bot) => bot.chatSessionId === id)
   )
   assertAssistantNotCoding(request, context)
-  assertMayReadAssistant(request, { caller: context.caller, runtime })
+  assertMayReadAssistant(request, context)
   assertMayTypeIntoAssistantChat(request, context)
   return context
 }

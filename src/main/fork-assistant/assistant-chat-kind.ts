@@ -14,7 +14,7 @@ import { readToolFreeAgent } from './assistant-tool-free-agent'
 
 export type AssistantChatKind = 'yours' | 'outside'
 
-const CHAT_KIND = 'assistant.chatKind'
+export const CHAT_KIND = 'assistant.chatKind'
 
 function activeStore(): ForkStore | null {
   try {

@@ -16,7 +16,8 @@ export type ReviewRun = {
   lines: string[]
   /** The owner's own words in this run, which lines for MEMORY.md and USER.md must be covered by. */
   ownerWords: string[]
-  /** How far each chat was read. */
+  /** How far each chat was read: through its last turn, or to just before the first of its lines
+   *  this run had no room for. */
   until: Record<string, number>
   /** For a closed bot's run: that bot's name, the only bot it may write about. */
   closedBotName?: string
@@ -36,14 +37,27 @@ function field(value: unknown, key: string): unknown {
 const turnOf = (item: AgentJournalRenderItem) =>
   item.turnScope?.kind === 'turn' ? item.turnScope.turnItemId : item.itemId
 
-/** Whose words started a turn: the owner's, another bot's or a schedule's, or a stranger's. */
-function sortOfOpener(item: AgentJournalRenderItem, outsideChat: boolean): ReviewSort {
-  if (outsideChat) {
-    return 'outside'
+/** A message the owner typed: not mail, a delivery, or a memory note (bot-memory-tidy-up.ts's test). */
+const ownersMessage = (item: AgentJournalRenderItem): boolean =>
+  !field(item.body, 'from') && !field(item.body, 'origin') && !field(item.body, 'memorySource')
+
+/** Each turn's sort: the owner's only when every message put into it is the owner's; a turn that
+ *  also took another bot's, a schedule's or a stranger's words is theirs (as Tidy-up's `otherTurns`). */
+function turnSorts(chat: ChatForReview): Map<string, ReviewSort> {
+  const fixed: ReviewSort | null = chat.closed ? 'closed' : chat.outside ? 'outside' : null
+  const sorts = new Map<string, ReviewSort>()
+  for (const item of chat.items) {
+    const { body } = item
+    if (body.kind !== 'message' || body.role !== 'user') {
+      continue
+    }
+    const turn = turnOf(item)
+    const sort = fixed ?? (ownersMessage(item) ? 'yours' : 'bots')
+    if (sorts.get(turn) !== 'bots') {
+      sorts.set(turn, sort)
+    }
   }
-  const body = item.body
-  const owner = !field(body, 'from') && !field(body, 'origin') && !field(body, 'memorySource')
-  return owner ? 'yours' : 'bots'
+  return sorts
 }
 
 export type ChatForReview = QueuedChat & {
@@ -56,35 +70,36 @@ export type ChatForReview = QueuedChat & {
 }
 
 /** One chat's turns since its marker, each line under its turn's sort. */
-export function excerptChat(
-  chat: ChatForReview
-): { sort: ReviewSort; line: string; owner?: string }[] {
-  const sorts = new Map<string, ReviewSort>()
-  const out: { sort: ReviewSort; line: string; owner?: string }[] = []
+type Excerpt = { sort: ReviewSort; line: string; at: number; owner?: string }
+
+export function excerptChat(chat: ChatForReview): Excerpt[] {
+  const sorts = turnSorts(chat)
+  const out: Excerpt[] = []
   for (const item of chat.items) {
     if (item.observedAt <= chat.since) {
       continue
     }
     const body = item.body
     const turn = turnOf(item)
-    if (body.kind === 'message' && body.role === 'user' && !sorts.has(turn)) {
-      sorts.set(turn, chat.closed ? 'closed' : sortOfOpener(item, chat.outside))
-    }
     const sort = sorts.get(turn) ?? (chat.closed ? 'closed' : chat.outside ? 'outside' : 'bots')
-    if (body.kind === 'message') {
+    // Only what a person asked and what the bot answered; its reasoning and system rows are neither.
+    if (body.kind === 'message' && (body.role === 'user' || body.role === 'assistant')) {
       const text = nativeChatProseToMarkdown(body.blocks).replace(/\s+/g, ' ').trim()
       if (text) {
         const who = body.role === 'user' ? 'asked' : `${chat.botName} answered`
+        const owner = body.role === 'user' && sort === 'yours' && ownersMessage(item)
         out.push({
           sort,
           line: clip(`[${chat.botName}] ${who}: ${text}`),
-          ...(body.role === 'user' && sort === 'yours' ? { owner: text } : {})
+          at: item.observedAt,
+          ...(owner ? { owner: text } : {})
         })
       }
     } else if (body.kind === 'tool-call' && body.state === 'failed') {
       const exit = field(body, 'exitCode')
       out.push({
         sort,
+        at: item.observedAt,
         line: clip(
           `[${chat.botName}] command ${body.name} failed${typeof exit === 'number' ? ` (exit ${exit})` : ''}`
         )
@@ -98,7 +113,7 @@ export function excerptChat(
 export function reviewRuns(chats: readonly ChatForReview[]): ReviewRun[] {
   const runs = new Map<string, ReviewRun>()
   for (const chat of chats) {
-    for (const { sort, line, owner } of excerptChat(chat)) {
+    for (const { sort, line, owner, at } of excerptChat(chat)) {
       const key = sort === 'closed' ? `closed:${chat.botId}` : sort
       const run = runs.get(key) ?? {
         key,
@@ -108,13 +123,18 @@ export function reviewRuns(chats: readonly ChatForReview[]): ReviewRun[] {
         until: {},
         ...(sort === 'closed' ? { closedBotName: chat.botName } : {})
       }
-      if (run.lines.length < EXCERPT_LIMITS.runLines) {
+      const fits = run.lines.length < EXCERPT_LIMITS.runLines
+      if (fits) {
         run.lines.push(line)
         if (owner) {
           run.ownerWords.push(owner)
         }
       }
-      run.until[chat.sessionId] = chat.lastTurnAt
+      // A line with no room is left for the next review, never marked read unseen.
+      run.until[chat.sessionId] = Math.min(
+        run.until[chat.sessionId] ?? chat.lastTurnAt,
+        fits ? chat.lastTurnAt : at - 1
+      )
       runs.set(key, run)
     }
   }

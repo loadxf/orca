@@ -41,6 +41,7 @@ import { callerChat } from './automation-caller-chat'
 import { automationItemFlag, linkAutomationToItem } from './automation-item-link'
 import { BOT_CHAT_ID_PREFIX } from '../../shared/bots/bot-chat-row'
 import type { AutomationOnce } from '../../shared/automation-once'
+import { heldForOwnerMessage } from '../../shared/fork-assistant/assistant-asks'
 
 // A bot brings its own folder and session, so these flags have nothing to set.
 const NOT_WITH_BOT_FLAGS = [
@@ -330,7 +331,8 @@ export async function createBotAutomation(
     ...callerChat(),
     ...(flags.has('runs-in') ? {} : { runsInDefault: true })
   })
-  if (item !== undefined) {
+  // Held for the owner (fork, plan 5.2): there is no automation to link yet.
+  if (item !== undefined && heldForOwnerMessage(saved.result) === null) {
     await linkAutomationToItem(client, item, saved.result.automation.id)
   }
   return saved

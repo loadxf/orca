@@ -26,7 +26,7 @@ import { createStructuredAgentSessionForWorktree } from '../runtime/rpc/methods/
 import { recordBotChatGrant } from '../fork-bots/fork-session-grants'
 import { onToolFreeAgent, recordAssistantChatKind } from '../fork-assistant/assistant-chat-kind'
 import { createBackgroundStructuredAgentSession } from '../runtime/rpc/methods/structured-agent-session-create-background'
-import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
+import { underBotChatLock } from './bot-chat-lock'
 import {
   closeStructuredAgentSessionChild,
   type StructuredAgentSessionCloseOutcome
@@ -81,9 +81,6 @@ export type BotChatSender =
 
 type Delivered = { sessionId: string; outcome: StructuredSessionTurnOutcome; fingerprint: string }
 
-// One Chat change per bot at a time, so two first messages cannot each create a Chat.
-const queues = new Map<string, Promise<void>>()
-
 export function botChatSessions(deps: BotChatDependencies) {
   const requireBot = (botId: string): Bot => {
     const bot = deps.bots.list().find((entry) => entry.id === botId)
@@ -119,9 +116,7 @@ export function botChatSessions(deps: BotChatDependencies) {
   }
 
   const underLock = <T>(botId: string, work: (host: BotChatHost, bot: Bot) => Promise<T> | T) =>
-    runKeyedSerializedOperation(queues, botId, async () =>
-      work(await deps.host(), requireBot(botId))
-    )
+    underBotChatLock(botId, async () => work(await deps.host(), requireBot(botId)))
 
   const shown = async (host: BotChatHost, bot: Bot, sessionId: string): Promise<string> => {
     // Already visible on this host: skip republishing its tab (avoids loading the full host tab index).

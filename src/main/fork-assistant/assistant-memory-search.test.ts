@@ -13,7 +13,7 @@ describe('search across bots’ memory', () => {
     await writeFile(join(root, 'builder', 'MEMORY.md'), '- Deploys on Fridays\n- Uses pnpm\n')
     await writeFile(join(root, 'builder', 'memory', 'ci.md'), '- CI deploys from main\n')
     const hits = await searchBotMemory(
-      [{ name: 'Builder', folder: 'builder' }],
+      [{ name: 'Builder', folder: 'builder', whole: true }],
       (bot) => join(root, bot.folder),
       'deploys',
       localBotHomeFilesystem
@@ -22,5 +22,16 @@ describe('search across bots’ memory', () => {
       { bot: 'Builder', file: 'MEMORY.md', line: '- Deploys on Fridays' },
       { bot: 'Builder', file: 'memory/ci.md', line: '- CI deploys from main' }
     ])
+    await writeFile(
+      join(root, 'builder', 'MEMORY.md'),
+      '- Deploys on Fridays\n- Deploys for Dana · from: slack:dana\n'
+    )
+    const shared = await searchBotMemory(
+      [{ name: 'Builder', folder: 'builder' }],
+      (bot) => join(root, bot.folder),
+      'deploys',
+      localBotHomeFilesystem
+    )
+    expect(shared).toEqual([{ bot: 'Builder', file: 'MEMORY.md', line: '- Deploys on Fridays' }])
   })
 })

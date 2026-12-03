@@ -71,7 +71,11 @@ describe('memory sharing', () => {
     }
     expect(() => forkMemoryChanger(UNKNOWN, 'bot-a')).toThrow(FORK_NOT_YOUR_MEMORY)
     expect(forkMemoryChanger(A_CHAT, 'bot-a')).toEqual({ kind: 'bot', sessionId: 'chat-a' })
-    expect(forkMemoryChanger(A_AGENT, 'bot-a')).toEqual({ kind: 'bot', sessionId: 'worker-a' })
+    expect(forkMemoryChanger(A_AGENT, 'bot-a', () => true)).toEqual({
+      kind: 'bot',
+      sessionId: 'worker-a'
+    })
+    expect(() => forkMemoryChanger(A_AGENT, 'bot-a', () => false)).toThrow(FORK_NOT_YOUR_MEMORY)
     expect(forkMemoryChanger(OWNER, 'bot-b')).toEqual({ kind: 'owner' })
   })
 

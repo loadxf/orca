@@ -18,6 +18,8 @@ import { getActiveForkStoreFor, type ForkStore } from '../fork-store/fork-store'
 import { readBotMemoryAgentsOn } from './fork-memory-sharing'
 import type { ForkBriefingStore } from './fork-project-turn-context'
 import { forkBotOfSession, type ForkSessionBot } from './fork-session-bot'
+import { resolveOrcaManagedCodexHomePath } from '../codex/configuration/homes/codex-home-paths'
+import { hostAdditionalCodexHomePaths } from '../native-chat/transcript-discovery/host-readable-transcript-path'
 
 type FenceBot = Pick<Bot, 'id' | 'folder'>
 
@@ -100,6 +102,16 @@ export function installForkFenceHost(host: NonNullable<typeof active>): void {
 
 export const FORK_FENCE_UNKNOWN = 'fork_fence_unknown'
 
+/** Every Codex home's chat logs: the user's, Orca's managed one and each account's. */
+function codexChatLogDirs(): string[] {
+  const homes = [
+    join(codexHomeSessionsDir(), '..'),
+    resolveOrcaManagedCodexHomePath(),
+    ...hostAdditionalCodexHomePaths()
+  ]
+  return homes.flatMap((home) => [join(home, 'sessions'), join(home, 'archived_sessions')])
+}
+
 /** The deny rules for a session's launch; empty for a session no bot owns.
  *  Throws when it cannot tell whether a bot owns the session: a launch then stops rather than start
  *  a bot's session unfenced. */
@@ -119,14 +131,13 @@ export function forkFenceRulesForSession(sessionId: string): string[] {
   if (!active) {
     throw new Error(`${FORK_FENCE_UNKNOWN}: the bots' file fence is not set up yet. Try again.`)
   }
-  const codexSessions = codexHomeSessionsDir()
   const store = getActiveForkStoreFor(active.orcaStore().getProjects?.() ?? [])
   return forkFenceRules({
     store,
     bots: active.bots(),
     reader,
     claudeProjectsDirs: claudeProjectsRootDirs({}),
-    codexSessionsDirs: [codexSessions, join(codexSessions, '..', 'archived_sessions')],
+    codexSessionsDirs: codexChatLogDirs(),
     settingsFiles: store.file ? [store.file] : []
   })
 }

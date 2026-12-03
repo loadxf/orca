@@ -4,6 +4,7 @@ import { terminalImageViewerSupported } from '../../../terminal/launch/terminal-
 import { TERMINAL_WORKSPACE_STOP_METHODS } from './terminal-workspace-stop-methods'
 import { ORCA_SIDEBAR_INPUTS_IS_MAIN } from '../../../../../shared/sidebar-list/feed/sidebar-inputs-switch'
 import { defineMethod } from '../../core'
+import { assertForkBotHomeStart } from '../../../../fork-bots/fork-bot-home-files'
 import {
   navigationTargetsHost,
   resolveRuntimeNavigationTarget
@@ -86,8 +87,11 @@ export const TERMINAL_LIFECYCLE_METHODS = [
         params.worktree,
         params.clientMutationId,
         params.reconcileExisting === true,
-        (canonicalWorktreeSelector, preAllocatedHandle) =>
-          runtime.createTerminal(canonicalWorktreeSelector, {
+        async (canonicalWorktreeSelector, preAllocatedHandle) => {
+          if (canonicalWorktreeSelector !== undefined) {
+            await assertForkBotHomeStart(context, canonicalWorktreeSelector)
+          }
+          return runtime.createTerminal(canonicalWorktreeSelector, {
             // A CLI command (typed or an agent's) or a window's create is the user's act.
             wslUserAct: true,
             command: params.command,
@@ -123,7 +127,8 @@ export const TERMINAL_LIFECYCLE_METHODS = [
             // A paired window starts its mounted panes here, activation spawns included, and can't tell them apart.
             ...(clientKind === 'runtime' ? { reopensPane: true as const } : {}),
             ...(preAllocatedHandle ? { preAllocatedHandle } : {})
-          }),
+          })
+        },
         { wslUserAct: true }
       )
       // Switch point. A CLI start is work in the workspace; a window or phone tab is a person opening one.
@@ -155,6 +160,7 @@ export const TERMINAL_LIFECYCLE_METHODS = [
       const viewer =
         viewerSupported === undefined ? {} : { terminalImageViewerSupported: viewerSupported }
       if (params.pane && !params.terminal) {
+        await assertForkBotHomeStart(context, `id:${params.pane.worktreeId}`, params.cwd)
         return {
           split: await runtime.splitTerminalPane(params.pane, {
             direction: params.direction ?? 'horizontal',

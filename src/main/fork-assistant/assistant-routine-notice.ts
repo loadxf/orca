@@ -9,7 +9,8 @@ import { recordActivity } from './assistant-activity'
 import { takeMessage } from './assistant-limits'
 import { assistantBotId } from './assistant-mark'
 
-const KNOWN = 'assistant.routines.known'
+export const ROUTINES_KNOWN = 'assistant.routines.known'
+const KNOWN = ROUTINES_KNOWN
 
 export function routineCard(name: string, rrule: string, event: boolean): string {
   return event

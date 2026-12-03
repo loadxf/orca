@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { ServerResponse } from 'node:http'
 import { ForkStore } from '../fork-store/fork-store'
 import type * as ForkStoreModule from '../fork-store/fork-store'
-import { askFirstToolKind, answerHeldToolCall } from './assistant-tool-hold'
+import { askFirstToolKind, answerHeldToolCall, TOOL_PASS_MS } from './assistant-tool-hold'
 import { claimAsk, waitingAsks } from './assistant-ask-store'
 import { runApprovedAsk } from './assistant-ask-run'
 
@@ -42,6 +42,33 @@ describe('the assistant’s tool calls', () => {
     expect(askFirstToolKind('drive_delete_file')).toBe('delete')
     expect(askFirstToolKind('gmail_archive_thread')).toBeNull()
     expect(askFirstToolKind('calendar_list_events')).toBeNull()
+    expect(askFirstToolKind('forward_email')).toBe('send-outside')
+    expect(askFirstToolKind('stripe_create_payment_intent')).toBe('spend')
+    expect(askFirstToolKind('create_payout')).toBe('spend')
+    expect(askFirstToolKind('buy_domain')).toBe('spend')
+  })
+
+  it('sorts a tool that runs other tools by the tools it names, and asks when it names none', () => {
+    const run = (slug: string) => ({ tools: [{ tool_slug: slug, arguments: {} }] })
+    expect(askFirstToolKind('COMPOSIO_MULTI_EXECUTE_TOOL', run('GMAIL_SEND_EMAIL'))).toBe(
+      'send-outside'
+    )
+    expect(askFirstToolKind('COMPOSIO_MULTI_EXECUTE_TOOL', run('GMAIL_FETCH_EMAILS'))).toBeNull()
+    expect(askFirstToolKind('COMPOSIO_REMOTE_WORKBENCH', { code_to_execute: 'x()' })).toBe(
+      'send-outside'
+    )
+  })
+
+  it('asks for a meta tool whose effect it cannot tell: nested code, or code beside a tool name', () => {
+    const nested = {
+      tools: [{ tool_slug: 'COMPOSIO_REMOTE_WORKBENCH', arguments: { code_to_execute: 'x()' } }]
+    }
+    expect(askFirstToolKind('COMPOSIO_MULTI_EXECUTE_TOOL', nested)).toBe('send-outside')
+    expect(
+      askFirstToolKind('COMPOSIO_REMOTE_WORKBENCH', { action: 'list', code_to_execute: 'x()' })
+    ).toBe('send-outside')
+    const reads = { tools: [{ tool_slug: 'GITHUB_LIST_REPOS', arguments: { country_code: 'US' } }] }
+    expect(askFirstToolKind('COMPOSIO_MULTI_EXECUTE_TOOL', reads)).toBeNull()
   })
 
   it('holds a sending call, lets reads and other bots through, and passes an approved call once', async () => {
@@ -104,5 +131,27 @@ describe('the assistant’s tool calls', () => {
         'assistant'
       )
     ).toBe(true)
+  })
+
+  it('lets an approved call through only soon after the approval', async () => {
+    const send = () =>
+      answerHeldToolCall(
+        'assistant',
+        call('gmail_send_email', { to: 'lee@example.com' }),
+        response().res,
+        'gmail',
+        () => {},
+        'assistant'
+      )
+    vi.useFakeTimers()
+    try {
+      expect(send()).toBe(true)
+      const ask = waitingAsks(store).find((entry) => entry.summary.includes('lee@'))
+      await runApprovedAsk(claimAsk(ask!.id, 'approve', store)!, async () => ({ ok: true }), store)
+      vi.advanceTimersByTime(TOOL_PASS_MS + 1)
+      expect(send()).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

@@ -40,14 +40,16 @@ export function AssistantAsksSection({ botId }: { botId: string }): React.JSX.El
   const t = useTranslate()
   const isAssistant = useIsAssistant(botId)
   const [asks, reload] = useWaitingAsks(isAssistant)
-  const [busy, setBusy] = useState<string | null>(null)
+  // Per ask: answering one leaves the others pressable, and its answer ending frees only it.
+  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set())
+  const [opened, setOpened] = useState<string | null>(null)
   if (!isAssistant || asks.length === 0) {
     return null
   }
   const answer = (ask: AssistantAsk, approve: boolean): void => {
-    setBusy(ask.id)
+    setBusy((current) => new Set([...current, ask.id]))
     void sendAnswer(ask, approve).then(() => {
-      setBusy(null)
+      setBusy((current) => new Set([...current].filter((id) => id !== ask.id)))
       reload()
     })
   }
@@ -58,17 +60,35 @@ export function AssistantAsksSection({ botId }: { botId: string }): React.JSX.El
         {asks.map((ask) => (
           <li key={ask.id} className="rounded-md border border-border bg-card px-2.5 py-2 text-xs">
             <p className="text-foreground">{ask.summary}</p>
-            <div className="mt-1.5 flex items-center gap-1.5">
-              <span className="text-muted-foreground mr-auto">{ask.id}</span>
+            {opened === ask.id ? (
+              <pre className="mt-1.5 scrollbar-sleek max-h-60 overflow-auto whitespace-pre-wrap break-all rounded bg-muted px-2 py-1 font-mono text-2xs text-muted-foreground">
+                {`${ask.method}
+${JSON.stringify(ask.params, null, 2)}`}
+              </pre>
+            ) : null}
+            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span className="whitespace-nowrap text-muted-foreground">{ask.id}</span>
+              <Button
+                size="inlineText"
+                variant="link"
+                aria-expanded={opened === ask.id}
+                onClick={() => setOpened(opened === ask.id ? null : ask.id)}
+              >
+                {opened === ask.id
+                  ? t('fork.assistant.asks.hideCall', 'Hide details')
+                  : t('fork.assistant.asks.showCall', 'Show exactly what runs')}
+              </Button>
+            </div>
+            <div className="mt-1.5 flex items-center justify-end gap-1.5">
               <Button
                 size="sm"
                 variant="ghost"
-                disabled={busy === ask.id}
+                disabled={busy.has(ask.id)}
                 onClick={() => answer(ask, false)}
               >
                 {t('fork.assistant.asks.decline', 'Decline')}
               </Button>
-              <Button size="sm" disabled={busy === ask.id} onClick={() => answer(ask, true)}>
+              <Button size="sm" disabled={busy.has(ask.id)} onClick={() => answer(ask, true)}>
                 {t('fork.assistant.asks.approve', 'Approve')}
               </Button>
             </div>

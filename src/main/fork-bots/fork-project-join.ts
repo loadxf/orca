@@ -98,13 +98,34 @@ export function joinsWithoutApproval(
   )
 }
 
-/** Keeps the request its card's Approve acts on; the card names only this id. */
+/** An unanswered Join card stops working after a week, and its request is dropped. */
+export const PROJECT_JOIN_OFFER_TTL_MS = 7 * 24 * 60 * 60_000
+
+const live = (value: unknown, now: number): value is StoredJoinOffer =>
+  isStoredJoinOffer(value) && now - value.offeredAt < PROJECT_JOIN_OFFER_TTL_MS
+
+/** Keeps the request its card's Approve acts on; the card names only this id. The same chat asking
+ *  again for the same project gets the request it already has. */
 export function recordProjectJoinOffer(
   store: ForkStore,
   projectId: string,
   request: ProjectJoinRequest,
   now = Date.now()
 ): string {
+  store.prune(JOIN_OFFER_KIND, ({ value }) => live(value, now))
+  const open = store
+    .list(JOIN_OFFER_KIND)
+    .find(
+      ({ projectId: id, value }) =>
+        id === projectId &&
+        isStoredJoinOffer(value) &&
+        value.botId === request.botId &&
+        value.sessionId === request.sessionId &&
+        value.chatId === request.chatId
+    )
+  if (open) {
+    return open.key
+  }
   const offerId = randomUUID()
   const offer: StoredJoinOffer = { ...request, offeredAt: now }
   store.write(JOIN_OFFER_KIND, offerId, offer, projectId)
@@ -113,10 +134,11 @@ export function recordProjectJoinOffer(
 
 function openOffer(
   store: ForkStore,
-  offerId: string
+  offerId: string,
+  now = Date.now()
 ): { projectId: string; offer: StoredJoinOffer } {
   const record = store.list(JOIN_OFFER_KIND).find((entry) => entry.key === offerId)
-  if (!record?.projectId || !isStoredJoinOffer(record.value)) {
+  if (!record?.projectId || !live(record.value, now)) {
     throw new Error(`${PROJECT_JOIN_OFFER_GONE}: this request is no longer open.`)
   }
   return { projectId: record.projectId, offer: record.value }

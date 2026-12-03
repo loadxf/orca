@@ -13,11 +13,10 @@ import { botMessageBody } from '../bots/bot-run-message-body'
 import { watchBotTurnEnds, type BotTurnEnd } from '../bots/bot-run-turn-watch'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { assistantBotId } from './assistant-mark'
-import { readReviewDraft, runReview } from './assistant-review'
+import { ASSISTANT_RUN_LIMIT_MS, readReviewDraft, runReview } from './assistant-review'
 import { markReviewRun } from './assistant-review-queue'
 
 const CHECK = 'assistant.providerCheck'
-const RUN_LIMIT_MS = 4 * 60_000
 /** A tool's own name (`mcp__<server>__<tool>`), not the prefix said in passing. */
 const TOOL_NAME = /mcp__[\w-]+__[\w-]+/
 
@@ -47,7 +46,7 @@ async function oneTurn(runtime: OrcaRuntimeService, bot: Bot, text: string, your
     const ended = await Promise.race<BotTurnEnd | 'timed_out'>([
       turns.next(send),
       new Promise((resolve) => {
-        timer = setTimeout(() => resolve('timed_out'), RUN_LIMIT_MS)
+        timer = setTimeout(() => resolve('timed_out'), ASSISTANT_RUN_LIMIT_MS)
       })
     ]).finally(() => clearTimeout(timer))
     return { sessionId, ended }

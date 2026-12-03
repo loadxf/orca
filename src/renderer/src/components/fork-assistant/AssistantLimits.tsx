@@ -25,9 +25,13 @@ export function AssistantLimits(): React.JSX.Element | null {
   if (!limits) {
     return null
   }
+  // Shown as the host kept it: a value it sets back is not left on screen as typed.
   const save = (next: Limits): void => {
     setLimits(next)
-    void window.api.forkBots?.writeLimits(next)
+    void window.api.forkBots
+      ?.writeLimits(next)
+      .then(() => window.api.forkBots?.readLimits())
+      .then((kept) => kept && setLimits(kept))
   }
   const numbers: { key: NumberKey; label: string }[] = [
     { key: 'quietFrom', label: t('fork.assistant.limits.quietFrom', 'Quiet from (hour, 0–23)') },
@@ -52,7 +56,7 @@ export function AssistantLimits(): React.JSX.Element | null {
               .reviewNow()
               .then((lines) =>
                 toast(
-                  lines.length > 0
+                  lines?.length
                     ? lines.join(' ')
                     : t('fork.assistant.review.nothing', 'Nothing new to review.')
                 )
@@ -94,10 +98,19 @@ export function AssistantLimits(): React.JSX.Element | null {
         <label key={key} className="flex items-center justify-between gap-2 text-xs">
           <span>{label}</span>
           <Input
+            key={`${key}:${limits[key]}`}
             className="w-20"
             type="number"
             defaultValue={limits[key]}
-            onBlur={(event) => save({ ...limits, [key]: Number(event.currentTarget.value) })}
+            onBlur={(event) => {
+              const typed = event.currentTarget.value
+              const value = typed.trim() === '' ? Number.NaN : Number(typed)
+              if (!Number.isFinite(value)) {
+                event.currentTarget.value = String(limits[key])
+                return
+              }
+              save({ ...limits, [key]: value })
+            }}
           />
         </label>
       ))}

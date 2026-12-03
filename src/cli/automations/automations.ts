@@ -18,7 +18,7 @@ import {
   type AutomationListPayload,
   type AutomationShowPayload
 } from './automation-format'
-import { printResult } from '../output/command-result-output'
+import { printIfHeld, printResult } from '../output/command-result-output'
 import {
   getOptionalPositiveIntegerFlag,
   getOptionalStringFlag,
@@ -249,6 +249,10 @@ export const AUTOMATION_HANDLERS: Record<string, CommandHandler> = {
       },
       ...callerChat()
     })
+    // Fork (plan 5.2): a change the owner approves first prints that, and there is no pin to tell.
+    if (printIfHeld(result, json)) {
+      return
+    }
     printSavedAutomation(result, json, on, current)
     const pinned = result.result.automation.bot?.agentSetup
     // Only a setup taken from the bot's current agent is a pin; another agent was asked for.

@@ -30,8 +30,10 @@ export type AssistantActivity = {
   at: number
   /** What happened and why, in one line. */
   line: string
-  /** A file it changed, and what it held before (null: it didn't exist). */
-  undo?: { path: string; previous: string | null }
+  /** A file it changed, and what it held before (null: it didn't exist). `added`: the text it
+   *  appended, the only thing undo removes; `afterHash`: the file right after a whole-file change,
+   *  so undo refuses once anything else changed it. */
+  undo?: { path: string; previous: string | null; added?: string; afterHash?: string }
   undone?: true
 }
 
@@ -50,6 +52,20 @@ export type ProviderCheck = {
   lines: { name: string; ok: boolean; detail: string }[]
 }
 
+/** Plan 7.2: the hour each gather routine runs at when the owner set none. */
+export const ROUTINE_DEFAULT_HOURS: Readonly<Record<string, number>> = {
+  brief: 8,
+  summary: 18,
+  triage: 13,
+  prep: 0
+}
+
+/** A whole hour 0–23 typed in a field, or null for anything else (empty included). */
+export function typedHour(text: string): number | null {
+  const hour = text.trim() === '' ? Number.NaN : Number(text)
+  return Number.isInteger(hour) && hour >= 0 && hour <= 23 ? hour : null
+}
+
 /** Plan 7.4: quiet hours, the level of unprompted messages, and daily caps. */
 export type AssistantLimits = {
   level: 'off' | 'suggestions' | 'messages'
@@ -62,6 +78,11 @@ export type AssistantLimits = {
 
 /** An answer to an ask from the window: whether Orca took it, and why not. */
 export type AssistantAskAnswer = { ok: true } | { ok: false; message: string }
+
+/** Shortens text for an ask's one line, marking the cut so the owner knows to open the full call. */
+export function clipForOwner(text: string, limit: number): string {
+  return text.length > limit ? `${text.slice(0, limit)}… (cut)` : text
+}
 
 /** What a held command returns instead of its own result. */
 export type HeldForOwner = { heldForOwner: { askId: string; message: string } }

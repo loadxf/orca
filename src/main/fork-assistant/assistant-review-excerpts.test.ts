@@ -14,7 +14,11 @@ function item(turn: string, body: Record<string, unknown>): AgentJournalRenderIt
     body
   } as unknown as AgentJournalRenderItem
 }
-const says = (role: 'user' | 'assistant', text: string, extra: Record<string, unknown> = {}) => ({
+const says = (
+  role: 'user' | 'assistant' | 'reasoning',
+  text: string,
+  extra: Record<string, unknown> = {}
+) => ({
   kind: 'message',
   role,
   blocks: [{ type: 'text', text }],
@@ -61,5 +65,27 @@ describe('the review’s runs', () => {
     expect(byKey.bots?.lines.at(-1)).toBe('[Builder] command Bash failed (exit 2)')
     expect(byKey.outside?.lines).toEqual(['[Builder] asked: Hi from Dana'])
     expect(byKey['closed:secret']?.sort).toBe('closed')
+  })
+
+  it('credits the owner only with turns that took no one else’s words, and only the bot’s answers', () => {
+    const runs = reviewRuns([
+      chat({
+        items: [
+          item('t1', says('user', 'Deploy it.')),
+          item('t1', says('user', 'Mail from Dana', { from: { kind: 'agent' } })),
+          item('t1', says('assistant', 'Deployed.')),
+          item('t2', says('user', 'I like tabs.')),
+          item('t2', says('reasoning', 'thinking about tabs'))
+        ]
+      })
+    ])
+    const byKey = Object.fromEntries(runs.map((run) => [run.key, run]))
+    expect(byKey.bots?.lines).toEqual([
+      '[Builder] asked: Deploy it.',
+      '[Builder] asked: Mail from Dana',
+      '[Builder] Builder answered: Deployed.'
+    ])
+    expect(byKey.yours?.lines).toEqual(['[Builder] asked: I like tabs.'])
+    expect(byKey.yours?.ownerWords).toEqual(['I like tabs.'])
   })
 })

@@ -4,8 +4,10 @@ import { forkBotOfSession } from '../fork-bots/fork-session-bot'
 import { getActiveForkStore, type ForkStore } from '../fork-store/fork-store'
 
 const QUEUE = 'assistant.review.queue'
-const MARKER = 'assistant.review.marker'
-const RUNS = 'assistant.review.run'
+export const REVIEW_MARKER = 'assistant.review.marker'
+export const REVIEW_RUNS = 'assistant.review.run'
+const MARKER = REVIEW_MARKER
+const RUNS = REVIEW_RUNS
 
 export type QueuedChat = { sessionId: string; botId: string; since: number; lastTurnAt: number }
 
@@ -17,13 +19,22 @@ function activeStore(): ForkStore | null {
   }
 }
 
-/** A review's own run is never reviewed. */
-export function markReviewRun(sessionId: string, store: ForkStore | null = activeStore()): void {
-  store?.write(RUNS, sessionId, true)
+/** A review's own run is never reviewed; kept with when it ran, so old ones can be dropped. */
+export function markReviewRun(
+  sessionId: string,
+  store: ForkStore | null = activeStore(),
+  now = Date.now()
+): void {
+  store?.write(RUNS, sessionId, now)
 }
 
 export function isReviewRun(sessionId: string, store: ForkStore | null = activeStore()): boolean {
-  return store?.read(RUNS, sessionId) === true
+  return (store?.read(RUNS, sessionId) ?? undefined) !== undefined
+}
+
+/** Whether a chat is still queued for the review. */
+export function isQueuedForReview(sessionId: string, store: ForkStore): boolean {
+  return store.read(QUEUE, sessionId) !== undefined
 }
 
 /** Queues a bot's chat (not an agent's, not a review run) whose turn just ended. */
@@ -69,6 +80,25 @@ export function chatsToReview(store: ForkStore | null = activeStore()): QueuedCh
         : []
     })
     .sort((a, b) => a.lastTurnAt - b.lastTurnAt)
+}
+
+/** After a review: a chat is read up to where every run that had its lines was written (the least
+ *  of their `until`s); a chat whose read gave no lines is read through; a chat in a run that was not
+ *  written, or whose read failed, stays where it was. */
+export function markChatsReviewed(
+  chats: readonly Pick<QueuedChat, 'sessionId' | 'lastTurnAt'>[],
+  runs: readonly { key: string; until: Readonly<Record<string, number>> }[],
+  written: ReadonlySet<string>,
+  store: ForkStore | null = activeStore()
+): void {
+  for (const chat of chats) {
+    const its = runs.filter((run) => run.until[chat.sessionId] !== undefined)
+    if (its.length === 0) {
+      markReviewed(chat.sessionId, chat.lastTurnAt, store)
+    } else if (its.every((run) => written.has(run.key))) {
+      markReviewed(chat.sessionId, Math.min(...its.map((run) => run.until[chat.sessionId]!)), store)
+    }
+  }
 }
 
 /** The review has read this chat up to `until`; a chat read through is dropped from the queue. */
