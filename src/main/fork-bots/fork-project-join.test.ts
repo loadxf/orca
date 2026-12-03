@@ -25,7 +25,8 @@ import {
   joinsWithoutApproval,
   PROJECT_JOIN_OFFER_GONE,
   recordProjectJoinFiled,
-  recordProjectJoinOffer
+  recordProjectJoinOffer,
+  PROJECT_JOIN_OFFER_TTL_MS
 } from './fork-project-join'
 
 const PROJECT_ID = 'github:acme/leoai'
@@ -205,6 +206,18 @@ describe('a bot joins a project only on the owner’s word', () => {
     // Once the bot is told, the card is spent.
     finishProjectJoin(store, offerId)
     expect(() => approveProjectJoin(store, host, { kind: 'owner' }, offerId)).toThrow(
+      PROJECT_JOIN_OFFER_GONE
+    )
+  })
+
+  it('keeps one request per chat and project, and drops it once it is a week old', () => {
+    const store = ForkStore.inMemory()
+    const request = { botId: 'bot-a', sessionId: 'chat-1', chatId: 'chat-1', firstOfChat: true }
+    const first = recordProjectJoinOffer(store, PROJECT_ID, request, 0)
+    expect(recordProjectJoinOffer(store, PROJECT_ID, request, 1000)).toBe(first)
+    const later = PROJECT_JOIN_OFFER_TTL_MS + 1
+    expect(recordProjectJoinOffer(store, PROJECT_ID, request, later)).not.toBe(first)
+    expect(() => approveProjectJoin(store, host, { kind: 'owner' }, first)).toThrow(
       PROJECT_JOIN_OFFER_GONE
     )
   })
