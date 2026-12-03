@@ -15,7 +15,7 @@ export async function runApprovedAsk(
 ): Promise<string> {
   const rule = askFirstRule(ask.method)
   const changed = await rule
-    ?.recheck?.(ask)
+    ?.recheck?.(ask, call)
     .catch((error: unknown) => `Orca couldn't check it: ${String(error)}`)
   if (changed) {
     finishAsk(ask.id, 'failed', changed, store)

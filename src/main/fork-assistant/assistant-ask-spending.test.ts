@@ -31,3 +31,20 @@ describe('a page Orca cannot read', () => {
     expect(await applies({ expression: '1' }, { caller: LOCAL_CLI_RPC_CALLER, runtime })).toBe(true)
   })
 })
+
+describe('an approved page action', () => {
+  it('runs only while the tab it acts on is still the page the owner saw', async () => {
+    const at = (url: string) => async () => ({
+      ok: true as const,
+      result: { result: JSON.stringify(JSON.stringify({ url, card: false, frame: false })) }
+    })
+    const recheck = SPENDING_ASK_RULES['browser.exec'].recheck!
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the recheck reads only params and snapshot.
+    const ask = {
+      params: { command: 'click @e1' },
+      snapshot: 'https://shop.example.com/checkout'
+    } as never
+    expect(await recheck(ask, at('https://shop.example.com/checkout'))).toBeNull()
+    expect(await recheck(ask, at('https://shop.example.com/confirm'))).toContain('moved')
+  })
+})

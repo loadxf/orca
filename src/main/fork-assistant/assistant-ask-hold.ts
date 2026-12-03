@@ -9,7 +9,7 @@ import { assistantBotId } from './assistant-mark'
 import { fromAssistant } from './assistant-not-coding'
 import { alwaysAllows, taintChat } from './assistant-always-allow'
 import { recordActivity } from './assistant-activity'
-import { ownerCall } from './assistant-owner-call'
+import { ownerCall, type AskCall } from './assistant-owner-call'
 import { heldMessage, queueAsk } from './assistant-ask-store'
 import { GOOGLE_ASK_RULES } from './assistant-ask-google'
 import { TOOL_ASK_RULES } from './assistant-tool-hold'
@@ -32,8 +32,9 @@ export type AskFirstRule = {
   prepare?: (params: unknown, context: HoldContext) => Promise<unknown>
   /** The target's state now, rechecked when the owner approves. */
   snapshot?: (params: unknown, context: HoldContext) => Promise<unknown>
-  /** At approval: why the target no longer matches its snapshot ("the draft changed."), or null. */
-  recheck?: (ask: AssistantAsk) => Promise<string | null>
+  /** At approval: why the target no longer matches its snapshot ("the draft changed."), or null.
+   *  `call` runs a read as the owner, as the approval will run the command. */
+  recheck?: (ask: AssistantAsk, call: AskCall) => Promise<string | null>
   /** Who the call reaches, for narrowing "always allow" by person; absent: it names no recipients. */
   recipients?: (params: unknown, snapshot: unknown) => string[]
   /** Carries out an approved ask itself, instead of running the stored command as the owner. */
