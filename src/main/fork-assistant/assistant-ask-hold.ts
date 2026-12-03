@@ -13,7 +13,7 @@ import { ownerCall } from './assistant-owner-call'
 import { heldMessage, queueAsk } from './assistant-ask-store'
 import { GOOGLE_ASK_RULES } from './assistant-ask-google'
 import { TOOL_ASK_RULES } from './assistant-tool-hold'
-import { kindRule } from './assistant-ask-kinds'
+import { callerChatBot, kindRule } from './assistant-ask-kinds'
 import { SPENDING_ASK_RULES } from './assistant-ask-spending'
 import { OUTSIDE_ASK_RULES } from './assistant-outside-turns'
 
@@ -65,6 +65,21 @@ export function storedParams(params: unknown): unknown {
     return params
   }
   return Object.fromEntries(Object.entries(params).filter(([key]) => !CALLER_FIELDS.has(key)))
+}
+
+/** A `bots.*` command naming no bot acts on the calling chat's; the stored copy loses that chat, so
+ *  it names the bot instead. */
+function namingCallerBot(method: string, params: unknown): unknown {
+  if (
+    !method.startsWith('bots.') ||
+    typeof params !== 'object' ||
+    params === null ||
+    Object.getOwnPropertyDescriptor(params, 'botId')?.value !== undefined
+  ) {
+    return params
+  }
+  const botId = callerChatBot(params)
+  return botId ? { ...params, botId } : params
 }
 
 export type AskAnnouncer = (ask: AssistantAsk) => void
@@ -138,7 +153,10 @@ export async function holdForOwner(
   if (rule.applies && !(await rule.applies(request.params, context))) {
     return null
   }
-  const params = (await rule.prepare?.(request.params, context)) ?? request.params
+  const params = namingCallerBot(
+    request.method,
+    (await rule.prepare?.(request.params, context)) ?? request.params
+  )
   const snapshot = await rule.snapshot?.(params, context)
   const kind = ASK_FIRST_COMMANDS[request.method]?.kind ?? 'ask'
   const summary = rule.summary(params, snapshot)

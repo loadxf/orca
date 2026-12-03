@@ -66,9 +66,19 @@ function targetBots(params: unknown): string[] {
   ].filter((botId): botId is string => botId !== undefined)
 }
 
-/** A06's `when` notes as code: a call that acts only on the assistant itself is its own business. */
-function notItself(params: unknown): boolean {
-  const bots = targetBots(params)
+/** The bot a `bots.*` command with no botId acts on: the one whose own chat `callerSessionId` names. */
+export function callerChatBot(params: unknown): string | undefined {
+  const session = text(field(params, 'callerSessionId'))
+  const owner = session ? forkBotOfSession(session) : null
+  return owner && !owner.agent ? owner.botId : undefined
+}
+
+/** A06's `when` notes as code: a call that acts only on the assistant itself is its own business.
+ *  `callerDefault`: a call naming no bot acts on the calling chat's own. */
+function notItself(params: unknown, callerDefault = false): boolean {
+  const named = targetBots(params)
+  const fallback = callerDefault && named.length === 0 ? callerChatBot(params) : undefined
+  const bots = fallback ? [fallback] : named
   return bots.length === 0 || bots.some((botId) => botId !== assistantBotId())
 }
 
@@ -148,6 +158,7 @@ export function kindRule(method: string): AskFirstRule | undefined {
     return own
   }
   const summary = (params: unknown) => `${method} ${paramsLine(params)}`
-  const applies = WHEN[method] ?? (entry.when ? notItself : undefined)
+  const applies =
+    WHEN[method] ?? (entry.when ? (params: unknown) => notItself(params, true) : undefined)
   return applies === undefined ? { summary } : { summary, applies }
 }
