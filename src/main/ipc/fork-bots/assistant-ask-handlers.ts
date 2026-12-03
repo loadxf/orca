@@ -6,7 +6,7 @@ import type {
   AssistantAskAnswer
 } from '../../../shared/fork-assistant/assistant-asks'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
-import { claimAsk, waitingAsks } from '../../fork-assistant/assistant-ask-store'
+import { claimAsk, readAsks, waitingAsks } from '../../fork-assistant/assistant-ask-store'
 import { noteAskInChat } from '../../fork-assistant/assistant-ask-announce'
 import { notifyForkBotsChanged } from '../../fork-bots/fork-bots-changed'
 import { runApprovedAsk } from '../../fork-assistant/assistant-ask-run'
@@ -157,7 +157,9 @@ export function registerAssistantAskHandlers(
       const line = await runApprovedAsk(ask, ownerCall(runtime))
       noteAskInChat(ask, line)
       notifyForkBotsChanged()
-      return { ok: true }
+      // The window hears a failed run too, not only the chat.
+      const ran = readAsks().find((entry) => entry.id === ask.id)
+      return ran?.status === 'failed' ? { ok: false, message: line } : { ok: true }
     }
   )
 }
