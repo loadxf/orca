@@ -11,7 +11,7 @@ import {
   School,
   ScrollText
 } from 'lucide-react'
-import logo from '../../../../../../resources/logo.svg'
+import logo from '../../../../../../resources/logo-16.svg'
 import { DiscordIcon } from '../../icons/DiscordIcon'
 import { useAppStore } from '@/store/index'
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'

@@ -32,7 +32,7 @@ export function createMacMenuBarImage(): NativeImage | null {
   return image
 }
 
-// Badge dev pixels inside the production-width template; attention tint inherits them, unlike a separate tray title.
+// Badge dev pixels beside the template glyph; attention tint inherits them, unlike a separate tray title.
 export function stampMacDevBadge(base: NativeImage): NativeImage {
   try {
     const stamped = stampTrayDevBadge(base)

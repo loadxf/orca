@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Animated, Easing, Text, View } from 'react-native'
+import { ORCA_ICON_BACKGROUND } from '../../../src/shared/app-lifecycle/identity/app-icon'
 import { OrcaLogo } from '../components/icons/OrcaLogo'
 import type { Translate } from '../i18n/mobile-i18n'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
@@ -109,7 +110,7 @@ function SampleBanner({
   return (
     <View style={styles.card}>
       <View style={styles.appIcon}>
-        <OrcaLogo size={14} />
+        <OrcaLogo size={14} color="#fff" />
       </View>
       <View style={styles.cardCopy}>
         <View style={styles.cardMeta}>
@@ -163,7 +164,7 @@ const stylesSheet = themedStyleSheet((colors) => ({
     width: 32,
     height: 32,
     borderRadius: radii.tile,
-    backgroundColor: colors.bgRaised,
+    backgroundColor: ORCA_ICON_BACKGROUND,
     alignItems: 'center',
     justifyContent: 'center'
   },
