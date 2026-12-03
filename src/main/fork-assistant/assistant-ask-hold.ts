@@ -16,6 +16,7 @@ import { TOOL_ASK_RULES } from './assistant-tool-hold'
 import { callerChatBot, kindRule } from './assistant-ask-kinds'
 import { SPENDING_ASK_RULES } from './assistant-ask-spending'
 import { OUTSIDE_ASK_RULES } from './assistant-outside-turns'
+import { readsOutsideNotes } from './assistant-outside-note-reads'
 
 /** What a rule may read about the call: who made it, on which host. */
 export type HoldContext = Pick<RpcContext, 'caller'> &
@@ -98,12 +99,18 @@ function botNamesOf(params: unknown, context: HoldContext): string[] {
  *  that chat for a while (plan 5.3). */
 function noteOutsideReads(
   request: { method: string; params?: unknown },
-  chatSessionId: string | undefined
+  chatSessionId: string | undefined,
+  context: HoldContext,
+  assistant: string
 ): void {
-  const named = (key: string) => Object.getOwnPropertyDescriptor(request.params ?? {}, key)?.value
-  const path = String(named('relativePath') ?? named('path') ?? '')
-  const readsNotes = request.method.startsWith('files.read') && /notes[\\/]outside/.test(path)
-  if (chatSessionId && (readsNotes || request.method.startsWith('bots.items.'))) {
+  if (!chatSessionId) {
+    return
+  }
+  const home = context.runtime?.bots.list().find((bot) => bot.id === assistant) ?? null
+  if (
+    readsOutsideNotes(request.method, request.params, home) ||
+    request.method.startsWith('bots.items.')
+  ) {
     taintChat(chatSessionId)
   }
 }
@@ -148,7 +155,7 @@ export async function holdForOwner(
       : typeof named === 'string'
         ? named
         : request.orchestrationCompatibilityEvidence?.agentSessionId
-  noteOutsideReads(request, chatSessionId)
+  noteOutsideReads(request, chatSessionId, context, assistant)
   const rule = askFirstRule(request.method)
   if (!rule) {
     return null
