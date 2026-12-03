@@ -157,9 +157,6 @@ export const ASK_FIRST_COMMANDS: Readonly<Record<string, AskFirstCommand>> = {
   'files.copy': { kind: 'change-bot', when: 'inside another bot’s home' },
   'files.createDir': { kind: 'change-bot', when: 'inside another bot’s home' },
   'files.createDirNoClobber': { kind: 'change-bot', when: 'inside another bot’s home' },
-  // A staged save or upload names its file at the start; its chunks and commit carry only the save id.
-  'files.saveBegin': { kind: 'change-bot', when: 'inside another bot’s home' },
-  'files.uploadBegin': { kind: 'change-bot', when: 'inside another bot’s home' },
   'files.commitUpload': { kind: 'change-bot', when: 'inside another bot’s home' },
   'files.replaceWithUpload': { kind: 'change-bot', when: 'inside another bot’s home' },
 

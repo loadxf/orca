@@ -8,7 +8,12 @@ import type { AskFirstRule, HoldContext } from './assistant-ask-hold'
 import { botHomeFolder } from '../bots/bot-home'
 import { forkBotOfSession } from '../fork-bots/fork-session-bot'
 import { assistantBotId } from './assistant-mark'
-import { namesHome } from './assistant-read-guard'
+import { namesHome, selectorValue } from './assistant-read-guard'
+import {
+  isPathInsideOrEqual,
+  relativePathInsideRoot,
+  resolveRuntimePath
+} from '../../shared/file-access/cross-platform-path'
 
 /** The kinds switched on so far, each by its own item. */
 const SWITCHED_ON: ReadonlySet<AskFirstKind> = new Set<AskFirstKind>([
@@ -103,6 +108,60 @@ function inAnotherHome(params: unknown, context: HoldContext): boolean {
   )
 }
 
+/** What in a bot's home sets what it can reach or how its agents run: its tools file and agent config
+ *  folders, the tool servers Claude loads from the folder, and the files Orca writes for it. */
+const REACH_ENTRIES = new Set([
+  '.orca',
+  '.mcp.json',
+  '.claude',
+  '.codex',
+  '.agents',
+  'bot.json',
+  'agents.md',
+  'claude.md'
+])
+const WRITTEN_PATH_KEYS = [
+  'relativePath',
+  'destinationRelativePath',
+  'newRelativePath',
+  'oldRelativePath',
+  'finalRelativePath'
+]
+
+/** A write that lands on what sets another bot's reach is that kind, never always-allowed as a change. */
+function reachInAnotherHome(params: unknown, context: HoldContext): AskFirstKind | undefined {
+  const selector = text(field(params, 'worktree')) ?? text(field(params, 'path'))
+  if (!selector) {
+    return undefined
+  }
+  const named = selectorValue(selector)
+  const assistant = assistantBotId()
+  for (const bot of context.runtime?.bots.list() ?? []) {
+    const home = botHomeFolder(bot)
+    if (
+      bot.id === assistant ||
+      !namesHome(selector, { folderWorkspaceId: bot.folderWorkspaceId, folder: home })
+    ) {
+      continue
+    }
+    const base = isPathInsideOrEqual(home, named) ? named : home
+    const targets = [
+      base,
+      ...WRITTEN_PATH_KEYS.map((key) => text(field(params, key)))
+        .filter((path): path is string => path !== undefined)
+        .map((path) => resolveRuntimePath(base, path))
+    ]
+    const reaches = targets.some((target) => {
+      const inside = relativePathInsideRoot(home, target)
+      return inside !== null && REACH_ENTRIES.has(inside.split(/[\\/]/)[0].toLowerCase())
+    })
+    if (reaches) {
+      return 'bot-reach'
+    }
+  }
+  return undefined
+}
+
 /** A file anywhere but the assistant's own home. */
 function outsideOwnHome(params: unknown, context: HoldContext): boolean {
   const selector = text(field(params, 'worktree')) ?? text(field(params, 'path'))
@@ -145,8 +204,6 @@ const WHEN: Readonly<Record<string, (params: unknown, context: HoldContext) => b
   'files.copy': inAnotherHome,
   'files.createDir': inAnotherHome,
   'files.createDirNoClobber': inAnotherHome,
-  'files.saveBegin': inAnotherHome,
-  'files.uploadBegin': inAnotherHome,
   'files.commitUpload': inAnotherHome,
   'files.replaceWithUpload': inAnotherHome,
   'automation.create': (params) => notItself(params),
@@ -169,5 +226,10 @@ export function kindRule(method: string): AskFirstRule | undefined {
   const summary = (params: unknown) => `${method} ${paramsLine(params)}`
   const applies =
     WHEN[method] ?? (entry.when ? (params: unknown) => notItself(params, true) : undefined)
-  return applies === undefined ? { summary } : { summary, applies }
+  const kind = WHEN[method] === inAnotherHome ? reachInAnotherHome : undefined
+  return {
+    summary,
+    ...(applies === undefined ? {} : { applies }),
+    ...(kind === undefined ? {} : { kind })
+  }
 }

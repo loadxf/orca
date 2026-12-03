@@ -4,7 +4,7 @@
 import type { HeldForOwner, AssistantAsk } from '../../shared/fork-assistant/assistant-asks'
 import { forkCallerOf } from '../fork-bots/fork-caller'
 import type { RpcContext } from '../runtime/rpc/core'
-import { ASK_FIRST_COMMANDS } from './ask-first-commands'
+import { ASK_FIRST_COMMANDS, type AskFirstKind } from './ask-first-commands'
 import { assistantBotId } from './assistant-mark'
 import { fromAssistant } from './assistant-not-coding'
 import { alwaysAllows, taintChat } from './assistant-always-allow'
@@ -24,6 +24,8 @@ export type HoldContext = Pick<RpcContext, 'caller'> &
 /** How one ask-first command is held: what the owner reads, when it counts, and what to snapshot. */
 export type AskFirstRule = {
   summary: (params: unknown, snapshot: unknown) => string
+  /** The kind this call asks as, when it differs from its command's; absent: the command's. */
+  kind?: (params: unknown, context: HoldContext) => AskFirstKind | undefined
   /** Only some calls of the command ask (plan 5.1's "when"); absent: every call. */
   applies?: (params: unknown, context: HoldContext) => boolean | Promise<boolean>
   /** The params to store, completed while the caller is known (the account it acts as). */
@@ -158,7 +160,8 @@ export async function holdForOwner(
     (await rule.prepare?.(request.params, context)) ?? request.params
   )
   const snapshot = await rule.snapshot?.(params, context)
-  const kind = ASK_FIRST_COMMANDS[request.method]?.kind ?? 'ask'
+  const kind =
+    rule.kind?.(request.params, context) ?? ASK_FIRST_COMMANDS[request.method]?.kind ?? 'ask'
   const summary = rule.summary(params, snapshot)
   const botNames = botNamesOf(params, context)
   const call = {

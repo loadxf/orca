@@ -3,6 +3,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { LOCAL_CLI_RPC_CALLER } from '../runtime/rpc/callers/rpc-caller-identity'
 import { kindRule } from './assistant-ask-kinds'
+import { namesHome } from './assistant-read-guard'
 
 vi.mock('./assistant-mark', () => ({ assistantBotId: () => 'assistant' }))
 vi.mock('../fork-bots/fork-session-bot', () => ({
@@ -12,6 +13,9 @@ vi.mock('../fork-bots/fork-session-bot', () => ({
       : sessionId === 'builder-chat'
         ? { botId: 'builder', agent: false, name: 'Builder' }
         : null
+}))
+vi.mock('../bots/bot-home', () => ({
+  botHomeFolder: (bot: { folder: string }) => `/bots/${bot.folder}`
 }))
 
 // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the schedule rule reads only showAutomation.
@@ -40,5 +44,25 @@ describe('a bot command naming no bot', () => {
     expect(
       await applies('bots.memory.forget', { callerSessionId: 'builder-chat', fact: 'x' })
     ).toBe(true)
+  })
+})
+
+describe('a file write into another bot’s home', () => {
+  it('asks as a change of reach, never always-allowed, when it lands on what sets the bot’s tools', () => {
+    const bots = { list: () => [{ id: 'builder', folder: 'builder', folderWorkspaceId: 'ws-b' }] }
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the rule reads only bots.list.
+    const context = { caller: LOCAL_CLI_RPC_CALLER, runtime: { bots } as never }
+    const kind = (params: unknown) => kindRule('files.write')?.kind?.(params, context)
+    expect(kind({ worktree: 'id:ws-b', relativePath: '.claude/settings.json' })).toBe('bot-reach')
+    expect(kind({ worktree: 'id:ws-b', relativePath: 'notes/../bot.json' })).toBe('bot-reach')
+    expect(kind({ worktree: 'path:/bots/builder/.orca' })).toBe('bot-reach')
+    expect(kind({ worktree: 'id:ws-b', relativePath: 'notes/today.md' })).toBeUndefined()
+  })
+
+  it('reads a raw Windows path whole, drive letter included', () => {
+    const home = { folderWorkspaceId: 'ws-b', folder: 'C:/bots/builder' }
+    expect(namesHome('C:/bots/builder/memory', home)).toBe(true)
+    expect(namesHome('path:C:/bots/builder', home)).toBe(true)
+    expect(namesHome('D:/bots/builder', home)).toBe(false)
   })
 })
