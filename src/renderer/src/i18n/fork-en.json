@@ -57,7 +57,8 @@
         "title": "{{bot}} asks to join {{project}}",
         "body": "Approving adds {{bot}} to {{project}}’s assigned bots and files this conversation there.",
         "approve": "Approve",
-        "approved": "Joined"
+        "approved": "Joined",
+        "gone": "No longer open"
       },
       "hierarchy": {
         "noOne": "No one (you)",

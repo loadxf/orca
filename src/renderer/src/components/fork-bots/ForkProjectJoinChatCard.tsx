@@ -13,13 +13,24 @@ import { isLocalExecutionHost } from '../../../../shared/execution-host/executio
 import type { ForkProjectJoinCard } from '../../../../shared/fork-bots/fork-project-join-card'
 import { BotAvatar } from '../bots/BotAvatar'
 import { NativeChatCardFrame, NativeChatCardStatus } from '../native-chat/NativeChatCardFrame'
-import { NativeChatOfferActions, useNativeChatOffer } from '../native-chat/NativeChatOfferActions'
+import {
+  NativeChatOfferActions,
+  OFFER_REFUSAL_SHOWN,
+  useNativeChatOffer
+} from '../native-chat/NativeChatOfferActions'
+import { forkRefusalText } from './use-fork-bots-settings'
 
 const APPROVED = 'approved'
+// The host's code for a request that expired or was already used.
+const OFFER_GONE = 'project_join_offer_gone:'
 
 /** The host assigns the bot, files the chat and tells the bot. An error the host answered with means
- *  it refused or failed before the bot was told (a retry approves again), so the card is given back. */
-async function approveJoin(offerId: string): Promise<boolean> {
+ *  it refused or failed before the bot was told, so the card is given back with the host's reason;
+ *  a request no longer open is not offered again. */
+async function approveJoin(
+  offerId: string,
+  gone: () => void
+): Promise<true | typeof OFFER_REFUSAL_SHOWN> {
   try {
     await callRuntimeRpc(ownBotHost().target, 'bots.fork.approveProjectJoin', { offerId })
     return true
@@ -27,8 +38,11 @@ async function approveJoin(offerId: string): Promise<boolean> {
     if (!(error instanceof RuntimeRpcCallError)) {
       throw error
     }
-    toast.error(botErrorMessage(error))
-    return false
+    toast.error(forkRefusalText(error) ?? botErrorMessage(error))
+    if (error.message.startsWith(OFFER_GONE)) {
+      gone()
+    }
+    return OFFER_REFUSAL_SHOWN
   }
 }
 
@@ -46,6 +60,7 @@ export function ForkProjectJoinChatCard({
   const { bot } = useCardBot(card.botId)
   const offer = useNativeChatOffer(card.botId, messageId)
   const [approving, setApproving] = useState(false)
+  const [gone, setGone] = useState(false)
   if (!bot || !isLocalExecutionHost(bot.hostId)) {
     return <p className="text-sm text-chat-foreground-faint">{fallback}</p>
   }
@@ -54,7 +69,7 @@ export function ForkProjectJoinChatCard({
   const approve = (): void => {
     setApproving(true)
     void offer
-      .answer(() => approveJoin(card.offerId), [APPROVED])
+      .answer(() => approveJoin(card.offerId, () => setGone(true)), [APPROVED])
       .finally(() => setApproving(false))
   }
   return (
@@ -66,11 +81,15 @@ export function ForkProjectJoinChatCard({
           <NativeChatCardStatus tone="success">
             {t('fork.bots.projectJoin.approved', 'Joined')}
           </NativeChatCardStatus>
+        ) : gone ? (
+          <NativeChatCardStatus tone="muted">
+            {t('fork.bots.projectJoin.gone', 'No longer open')}
+          </NativeChatCardStatus>
         ) : null
       }
       title={t('fork.bots.projectJoin.title', '{{bot}} asks to join {{project}}', names)}
       footer={
-        approved || offer.dismissed ? undefined : (
+        approved || gone || offer.dismissed ? undefined : (
           <NativeChatOfferActions offer={offer}>
             <Button type="button" size="sm" disabled={approving} onClick={approve}>
               {t('fork.bots.projectJoin.approve', 'Approve')}

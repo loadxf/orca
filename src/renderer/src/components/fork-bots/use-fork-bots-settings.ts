@@ -43,7 +43,7 @@ export function useForkBotsSettings(): ForkBotsSettings | null {
 }
 
 /** The fork's setters refuse with `<code>: <sentence for the owner>`, such as a hierarchy loop. */
-function forkRefusalText(error: unknown): string | null {
+export function forkRefusalText(error: unknown): string | null {
   const match = error instanceof Error ? /^[a-z]+(?:_[a-z]+)+: (.+)$/s.exec(error.message) : null
   const text = match?.[1]
   return text ? text.charAt(0).toUpperCase() + text.slice(1) : null
