@@ -6,7 +6,8 @@ import { isOwnerRpcCaller } from '../fork-pairing/owner-caller'
 import { isAssistantChatWithTools } from './assistant-outside-routing'
 import { assistantBotId } from './assistant-mark'
 
-/** The commands that put a person's words or decisions into a chat. */
+/** The commands that put a person's words or decisions into a chat, or change what it does next:
+ *  what it is sent, what waits in its queue, whether its turn goes on, and the chat itself. */
 const TYPES_INTO_CHAT = new Set([
   'agentSession.send',
   'agentSession.queuedMessageUpdate',
@@ -17,21 +18,38 @@ const TYPES_INTO_CHAT = new Set([
   'agentSession.respondToApproval',
   'agentSession.conversationCommand',
   'agentSession.setOption',
-  'agentSession.continueInterrupted'
+  'agentSession.continueInterrupted',
+  'agentSession.sendRecorded',
+  'agentSession.skipAsyncQuestions',
+  'agentSession.approveAutoReviewDenial',
+  'agentSession.queuedMessageDelete',
+  'agentSession.queuedMessageMove',
+  'agentSession.queuedMessagesResume',
+  'agentSession.queuedMessageEditHold',
+  'agentSession.cancel',
+  'agentSession.cancelUsageLimitContinue',
+  'agentSession.restartContinue',
+  'agentSession.close',
+  'agentSession.delete'
 ])
 
-/** The chat a command names: in its envelope, or (continueInterrupted) at the top. */
-function namedSession(params: unknown): unknown {
+/** The chats a command names: in its envelope, at the top, or listed (a restart's continue, where
+ *  none listed means every chat it can). */
+function namedSessions(params: unknown): unknown[] | 'every' {
   if (typeof params !== 'object' || params === null) {
-    return undefined
+    return []
+  }
+  if ('sessionIds' in params || !('sessionId' in params || 'envelope' in params)) {
+    const ids = 'sessionIds' in params ? params.sessionIds : undefined
+    return Array.isArray(ids) ? ids : 'every'
   }
   if (!('envelope' in params)) {
-    return 'sessionId' in params ? params.sessionId : undefined
+    return [params.sessionId]
   }
   const { envelope } = params
   return typeof envelope === 'object' && envelope !== null && 'sessionId' in envelope
-    ? envelope.sessionId
-    : undefined
+    ? [envelope.sessionId]
+    : []
 }
 
 export const YOURS_CHAT_REFUSAL =
@@ -45,8 +63,14 @@ export function assertMayTypeIntoAssistantChat(
   if (!TYPES_INTO_CHAT.has(request.method)) {
     return
   }
-  const sessionId = namedSession(request.params)
-  if (typeof sessionId === 'string' && withTools(sessionId) && !isOwnerRpcCaller(context.caller)) {
+  if (isOwnerRpcCaller(context.caller)) {
+    return
+  }
+  const named = namedSessions(request.params)
+  if (
+    named === 'every' ||
+    named.some((sessionId) => typeof sessionId === 'string' && withTools(sessionId))
+  ) {
     throw new Error(YOURS_CHAT_REFUSAL)
   }
 }
