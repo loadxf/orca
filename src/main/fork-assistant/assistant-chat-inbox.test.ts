@@ -32,7 +32,12 @@ describe('a chat of the assistant’s with tools', () => {
   it('takes words only from the window or a device marked as yours', () => {
     expect(types('home', DESKTOP_RPC_CALLER)).not.toThrow()
     expect(types('yours', phone('my-phone'))).not.toThrow()
-    for (const method of ['agentSession.send', 'agentSession.queuedMessageUpdate']) {
+    for (const method of [
+      'agentSession.send',
+      'agentSession.queuedMessageUpdate',
+      'agentSession.respondToApproval',
+      'agentSession.threadGoal'
+    ]) {
       expect(types('home', phone('desk'), method)).toThrow(YOURS_CHAT_REFUSAL)
       expect(types('yours', LOCAL_CLI_RPC_CALLER, method)).toThrow(YOURS_CHAT_REFUSAL)
     }

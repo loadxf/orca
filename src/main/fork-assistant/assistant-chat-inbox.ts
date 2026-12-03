@@ -6,17 +6,27 @@ import { isOwnerRpcCaller } from '../fork-pairing/owner-caller'
 import { isAssistantChatWithTools } from './assistant-outside-routing'
 import { assistantBotId } from './assistant-mark'
 
-/** The commands that put a person's words into a chat, and where each names the chat. */
+/** The commands that put a person's words or decisions into a chat. */
 const TYPES_INTO_CHAT = new Set([
   'agentSession.send',
   'agentSession.queuedMessageUpdate',
   'agentSession.queuedMessageSend',
-  'agentSession.rewind'
+  'agentSession.rewind',
+  'agentSession.threadGoal',
+  'agentSession.respondToQuestion',
+  'agentSession.respondToApproval',
+  'agentSession.conversationCommand',
+  'agentSession.setOption',
+  'agentSession.continueInterrupted'
 ])
 
-function envelopeSession(params: unknown): unknown {
-  if (typeof params !== 'object' || params === null || !('envelope' in params)) {
+/** The chat a command names: in its envelope, or (continueInterrupted) at the top. */
+function namedSession(params: unknown): unknown {
+  if (typeof params !== 'object' || params === null) {
     return undefined
+  }
+  if (!('envelope' in params)) {
+    return 'sessionId' in params ? params.sessionId : undefined
   }
   const { envelope } = params
   return typeof envelope === 'object' && envelope !== null && 'sessionId' in envelope
@@ -35,7 +45,7 @@ export function assertMayTypeIntoAssistantChat(
   if (!TYPES_INTO_CHAT.has(request.method)) {
     return
   }
-  const sessionId = envelopeSession(request.params)
+  const sessionId = namedSession(request.params)
   if (typeof sessionId === 'string' && withTools(sessionId) && !isOwnerRpcCaller(context.caller)) {
     throw new Error(YOURS_CHAT_REFUSAL)
   }
