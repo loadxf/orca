@@ -186,7 +186,7 @@ const toolSummary = (tool: string, server: string, args: unknown) =>
 
 /** Approved calls, by fingerprint, each let through once and only soon after the approval. Kept in
  *  the fork store so a restart between approval and the retried call does not lose it. */
-const PASS = 'assistant.toolPass'
+export const TOOL_PASS = 'assistant.toolPass'
 export const TOOL_PASS_MS = 30 * 60_000
 
 function activeStore(): ForkStore | null {
@@ -198,11 +198,11 @@ function activeStore(): ForkStore | null {
 }
 
 function takePass(fingerprint: string, store: ForkStore | null, now: number): boolean {
-  const at = store?.read(PASS, fingerprint)
+  const at = store?.read(TOOL_PASS, fingerprint)
   if (at === undefined) {
     return false
   }
-  store?.delete(PASS, fingerprint)
+  store?.delete(TOOL_PASS, fingerprint)
   return typeof at === 'number' && now - at < TOOL_PASS_MS
 }
 
@@ -225,7 +225,7 @@ export const TOOL_ASK_RULES: Readonly<Record<string, AskFirstRule>> = {
       if (!store) {
         return { ok: false, message: 'Orca could not record the approval; ask again.' }
       }
-      store.write(PASS, askFingerprint(RELAY_TOOL_CALL, ask.params), Date.now())
+      store.write(TOOL_PASS, askFingerprint(RELAY_TOOL_CALL, ask.params), Date.now())
       return {
         ok: true,
         line: `Your owner approved ${ask.id}: ${ask.summary}. Make that exact tool call again now; Orca lets it through once.`
