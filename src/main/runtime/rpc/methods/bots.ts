@@ -32,6 +32,7 @@ import { BOT_CHATS_METHODS, botChatsSummary, readBotChats } from './bots-chats'
 import { BOT_CHAT_TREE_METHODS } from './bots-chat-tree'
 import { FORK_BOT_METHODS } from './fork-bots-methods'
 import { forkReadsBot } from './fork-bots-read-access'
+import { assertForkBotAgentFenceable } from '../../../fork-bots/fork-fenceable-agents'
 import { BOT_MEMORY_METHODS } from './bots-memory'
 import { BOT_KICKOFF_METHODS } from './bots-kickoff'
 import { namedOrCallerBot } from './bots-caller-bot'
@@ -58,6 +59,7 @@ async function updateBot(params: BotUpdateParams, context: RpcContext) {
   if (members !== undefined || added !== undefined || permissionMode !== undefined) {
     ownerOnly(context, 'Only your owner changes your Who can ask or permissions, in Orca.')
   }
+  assertForkBotAgentFenceable(params.botId, params.updates.agent)
   const bot = await context.runtime.bots.update(params.botId, params.updates)
   if (params.updates.skillProjects !== undefined) {
     // Replies after the links and caches change, so a `/` menu opened next lists them.
@@ -303,6 +305,7 @@ export const BOT_METHODS = [
       if (!bot) {
         throw new Error('bot_not_found')
       }
+      assertForkBotAgentFenceable(bot.id, params.agent)
       const onAgent = botOnAgent(bot, params.agent)
       // Like a blank page: an empty chat already open is the new chat, not one more.
       const empty = await openEmptyBotChat(runtimeBotChatTreeHost(runtime), onAgent).catch(
