@@ -33,6 +33,7 @@ import { BOT_CHAT_TREE_METHODS } from './bots-chat-tree'
 import { FORK_BOT_METHODS } from './fork-bots-methods'
 import { forkReadsBot } from './fork-bots-read-access'
 import { assertForkBotAgentFenceable } from '../../../fork-bots/fork-fenceable-agents'
+import { notifyForkBotsChanged } from '../../../fork-bots/fork-bots-changed'
 import { BOT_MEMORY_METHODS } from './bots-memory'
 import { BOT_KICKOFF_METHODS } from './bots-kickoff'
 import { namedOrCallerBot } from './bots-caller-bot'
@@ -284,6 +285,8 @@ export const BOT_METHODS = [
       }
       await dropUnreadBotRequests(runtime, params.botId, 'deleted')
       googleSetupRuns().forget(params.botId)
+      // Fork: project rooms drop the deleted bot and pick another answering bot.
+      notifyForkBotsChanged()
       return deleted
     }
   }),

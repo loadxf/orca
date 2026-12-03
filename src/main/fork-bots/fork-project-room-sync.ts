@@ -24,6 +24,10 @@ function wantedRoster(
   host: ForkBotsHost,
   projectId: string
 ): { botIds: string[]; answerer: string | null } {
+  // A deleted project's room is retired, whatever its old settings say.
+  if (!host.getProjects().some((project) => project.id === projectId)) {
+    return { botIds: [], answerer: null }
+  }
   const assigned = readAssignedBots(store, host, projectId)
   const { leaderBotId } = readProjectHierarchySettings(store, host, projectId)
   const botIds = leaderBotId

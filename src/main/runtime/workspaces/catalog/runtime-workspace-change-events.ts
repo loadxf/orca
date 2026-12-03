@@ -4,6 +4,7 @@ import type { WorkspaceCleanupRunFinishedEvent } from '../../../../shared/worksp
 import { scheduleCurrentWorktreeBaseDirectoryWatcherSync } from '../../../ipc/worktrees/creation/worktree-base-directory-watcher'
 import { wakeFolderRepoGitUpgradeWatch } from '../../../ipc/worktrees/listing/folder-repo-git-upgrade-wake'
 import { runWorktreeChangeInvalidators } from '../../../ipc/worktrees/listing/worktree-change-invalidators'
+import { notifyForkBotsChanged } from '../../../fork-bots/fork-bots-changed'
 import type { WorktreeSortOrderUpdate } from '../../../../shared/worktree/metadata/sort-order-update'
 import type { WorkspaceMetadataSet } from '../../../../shared/worktree/metadata/workspace-metadata-set'
 import { NativeChatLaunchDraftOwner } from '../../agent-session/launch/native-chat-launch-draft-owner'
@@ -62,6 +63,8 @@ export abstract class RuntimeWorkspaceChangeEvents extends NativeChatLaunchDraft
     scheduleCurrentWorktreeBaseDirectoryWatcherSync()
     // Automation owners are projected from projects, so open lists must re-read them (STA-12812).
     this.notifyAutomationsChanged({ reason: 'definition' })
+    // Fork: a removed project's room follows (fork-project-room-sync.ts).
+    notifyForkBotsChanged()
   }
 
   // Automation/IPC writes need a public stream entry; older clients drop this unknown event without negotiation.
