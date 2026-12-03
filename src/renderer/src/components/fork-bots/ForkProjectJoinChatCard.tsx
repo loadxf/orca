@@ -6,6 +6,9 @@ import { useTranslate } from '@/i18n/use-translate'
 import { useCardBot } from '@/lib/bot-catalog'
 import { ownBotHost } from '@/lib/bot-hosts'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import { RuntimeRpcCallError } from '@/runtime/rpc/calls/runtime-rpc-result'
+import { toast } from 'sonner'
+import { botErrorMessage } from '../bots/bot-presentation'
 import { isLocalExecutionHost } from '../../../../shared/execution-host/execution-host'
 import type { ForkProjectJoinCard } from '../../../../shared/fork-bots/fork-project-join-card'
 import { BotAvatar } from '../bots/BotAvatar'
@@ -14,10 +17,19 @@ import { NativeChatOfferActions, useNativeChatOffer } from '../native-chat/Nativ
 
 const APPROVED = 'approved'
 
-/** The host assigns the bot, files the chat and tells the bot; a refusal throws and frees the card. */
+/** The host assigns the bot, files the chat and tells the bot. An error the host answered with means
+ *  it refused or failed before the bot was told (a retry approves again), so the card is given back. */
 async function approveJoin(offerId: string): Promise<boolean> {
-  await callRuntimeRpc(ownBotHost().target, 'bots.fork.approveProjectJoin', { offerId })
-  return true
+  try {
+    await callRuntimeRpc(ownBotHost().target, 'bots.fork.approveProjectJoin', { offerId })
+    return true
+  } catch (error) {
+    if (!(error instanceof RuntimeRpcCallError)) {
+      throw error
+    }
+    toast.error(botErrorMessage(error))
+    return false
+  }
 }
 
 export function ForkProjectJoinChatCard({
@@ -41,7 +53,9 @@ export function ForkProjectJoinChatCard({
   const approved = offer.sent?.includes(APPROVED) === true
   const approve = (): void => {
     setApproving(true)
-    offer.answer(() => approveJoin(card.offerId).finally(() => setApproving(false)), [APPROVED])
+    void offer
+      .answer(() => approveJoin(card.offerId), [APPROVED])
+      .finally(() => setApproving(false))
   }
   return (
     <NativeChatCardFrame

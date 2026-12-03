@@ -86,8 +86,13 @@ export type NativeChatOffer = {
   /** Like `send`, for a further action on a card already answered: replaces its answer. */
   sendAgain: (text: string, chosen: readonly string[]) => void
   /** Like `send` (`again`: `sendAgain`), told by `tell` instead of a typed message, such as a hidden
-   *  card answer; `tell` resolves false when it was refused. */
-  answer: (tell: () => Promise<boolean>, chosen: readonly string[], again?: boolean) => void
+   *  card answer; `tell` resolves false when it was refused. Settles once the answer is done, however
+   *  it went, so a card can end its own busy state. */
+  answer: (
+    tell: () => Promise<boolean>,
+    chosen: readonly string[],
+    again?: boolean
+  ) => Promise<void>
 }
 
 export function useNativeChatOffer(botId: string, cardId: string): NativeChatOffer {
@@ -154,7 +159,7 @@ export function useNativeChatOffer(botId: string, cardId: string): NativeChatOff
     sendAgain: (text, chosen) =>
       void answerOffer({ cardId, sent: { chosen: [...chosen] } }, told(text), true),
     answer: (tell, chosen, again) =>
-      void answerOffer({ cardId, sent: { chosen: [...chosen] } }, tell, again)
+      answerOffer({ cardId, sent: { chosen: [...chosen] } }, tell, again)
   }
 }
 
