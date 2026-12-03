@@ -14,6 +14,9 @@ import { isDefinitiveAbsence } from '../../shared/errors/definitive-filesystem-a
 const FORK_STORE_FILE_NAME = 'orca-fork.json'
 const FORK_STORE_VERSION = 1
 const SAVE_RETRY_MS = 5_000
+// A disk that keeps refusing is tried less often, then only with the next change.
+const SAVE_RETRY_MAX_MS = 5 * 60_000
+const SAVE_RETRIES = 10
 
 export function forkStoreFile(profileId: string, userDataPath = getProfileUserDataPath()): string {
   return join(getOrcaProfileDirectory(profileId, userDataPath), FORK_STORE_FILE_NAME)
@@ -226,6 +229,7 @@ export class ForkStore {
   }
 
   private retry: ReturnType<typeof setTimeout> | null = null
+  private failedSaves = 0
 
   private scheduleSave(): void {
     const file = this.file
@@ -238,20 +242,36 @@ export class ForkStore {
       .catch(() => undefined)
       .then(() => writePluginFileAtomically(file, `${JSON.stringify(this.document, null, 2)}\n`))
     this.saving = saving
-    saving.catch((error: unknown) => {
-      console.error('[fork-store] Could not save the fork store; trying again shortly.', error)
-      this.retryLater()
-    })
+    saving.then(
+      () => {
+        this.failedSaves = 0
+      },
+      (error: unknown) => {
+        this.failedSaves += 1
+        if (this.failedSaves > SAVE_RETRIES) {
+          console.error(
+            '[fork-store] Could not save the fork store; trying again with the next change.',
+            error
+          )
+          return
+        }
+        console.error('[fork-store] Could not save the fork store; trying again shortly.', error)
+        this.retryLater()
+      }
+    )
   }
 
   private retryLater(): void {
     if (this.retry) {
       return
     }
-    this.retry = setTimeout(() => {
-      this.retry = null
-      this.scheduleSave()
-    }, SAVE_RETRY_MS)
+    this.retry = setTimeout(
+      () => {
+        this.retry = null
+        this.scheduleSave()
+      },
+      Math.min(SAVE_RETRY_MS * 2 ** (this.failedSaves - 1), SAVE_RETRY_MAX_MS)
+    )
     this.retry.unref?.()
   }
 }

@@ -267,6 +267,10 @@ export function beginDesktopCoreShutdown(
     { name: 'bot-slack-icon-records', promise: botSlackIconRecordsFlush },
     { name: 'state', promise: storeFlush },
     // Fork: its own store's last save, beside the profile's (fork-store.ts).
-    { name: 'fork-store', promise: storeFlush.then(() => flushActiveForkStore()) }
+    // After the profile's save, whether or not it succeeded: the fork store's last save is its own.
+    {
+      name: 'fork-store',
+      promise: storeFlush.catch(() => undefined).then(() => flushActiveForkStore())
+    }
   ]
 }
