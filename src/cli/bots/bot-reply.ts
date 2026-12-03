@@ -12,7 +12,7 @@ import {
 } from '../../shared/rpc-contract/connectors/connector-params'
 import type { CommandHandler, HandlerContext } from '../dispatch/dispatch'
 import { getOptionalStringFlag, getRepeatedStringFlag } from '../arguments/flags'
-import { printResult } from '../output/command-result-output'
+import { HeldForOwnerStop, printResult, stopIfHeld } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
 import { readReplyNotes } from './bot-reply-notes'
 import { readReplyChoices } from './bot-reply-choices'
@@ -99,6 +99,7 @@ async function replyAct(
       { timeoutMs: REPLY_TIMEOUT_MS }
     )
     .catch(refusalOf)
+    .then(stopIfHeld)
   if (!answer.result.ok) {
     throw new RuntimeClientError(answer.result.refusal, answer.result.message)
   }
@@ -200,54 +201,64 @@ function refuseFlags(flags: HandlerContext['flags']): void {
 }
 
 export const BOT_REPLY_HANDLERS: Record<string, CommandHandler> = {
-  'bot reply': async ({ flags, client, json, cwd }) => {
-    if (flags.has('leave-thread')) {
-      return leaveThread({ client, flags, json })
-    }
-    const choices = readReplyChoices(flags)
-    refuseFlags(flags)
-    const caller = replyCaller()
-    const text = await readMessageText(flags, cwd, false)
-    const emoji = getOptionalStringFlag(flags, 'react')
-    const paths = getRepeatedStringFlag(flags, 'file')
-    if (paths.length > CONNECTOR_REPLY_MAX_FILES) {
-      throw new RuntimeClientError(
-        'invalid_argument',
-        `A reply takes up to ${CONNECTOR_REPLY_MAX_FILES} files; send the rest in another reply.`
-      )
-    }
-    const notes = readReplyNotes(flags)
-    const sessionId = readInjectedAgentSessionId()
-    if ((emoji || paths.length > 0 || choices) && !sessionId) {
-      throw new RuntimeClientError(
-        'invalid_argument',
-        "--react, --file and --choice work only in a bot's chat."
-      )
-    }
-    // All found before anything posts, so a missing file posts nothing.
-    const files = await Promise.all(paths.map((path) => localFile(cwd, path)))
-    const reacted =
-      emoji && sessionId
-        ? await client
-            .call<{ ok: true }>(
-              'connector.react',
-              { sessionId, emoji },
-              { timeoutMs: REPLY_TIMEOUT_MS }
-            )
-            .catch(refusalOf)
-        : undefined
-    // With files, --text goes with them as one post.
-    const attached =
-      files.length > 0 && sessionId
-        ? await replyWithFiles(client, sessionId, files, text)
-        : undefined
-    // Buttons need the post's own id for a press to find, so they go as an act, not the reply outbox.
-    const offered =
-      choices && text && sessionId
-        ? await settledReply(client, sessionId, { text, choices, postId: newPostId() })
-        : undefined
-    const reply = (pagesAsFiles: boolean) =>
-      client.call<ConnectorReply>(
+  // Fork (plan 5.2): a post the owner approves first prints that, and nothing more is sent.
+  'bot reply': async (context) =>
+    botReply(context).catch((error: unknown) => {
+      if (!(error instanceof HeldForOwnerStop)) {
+        throw error
+      }
+      printResult(error.response, context.json, () => '')
+    })
+}
+
+async function botReply({ flags, client, json, cwd }: HandlerContext): Promise<void> {
+  if (flags.has('leave-thread')) {
+    return leaveThread({ client, flags, json })
+  }
+  const choices = readReplyChoices(flags)
+  refuseFlags(flags)
+  const caller = replyCaller()
+  const text = await readMessageText(flags, cwd, false)
+  const emoji = getOptionalStringFlag(flags, 'react')
+  const paths = getRepeatedStringFlag(flags, 'file')
+  if (paths.length > CONNECTOR_REPLY_MAX_FILES) {
+    throw new RuntimeClientError(
+      'invalid_argument',
+      `A reply takes up to ${CONNECTOR_REPLY_MAX_FILES} files; send the rest in another reply.`
+    )
+  }
+  const notes = readReplyNotes(flags)
+  const sessionId = readInjectedAgentSessionId()
+  if ((emoji || paths.length > 0 || choices) && !sessionId) {
+    throw new RuntimeClientError(
+      'invalid_argument',
+      "--react, --file and --choice work only in a bot's chat."
+    )
+  }
+  // All found before anything posts, so a missing file posts nothing.
+  const files = await Promise.all(paths.map((path) => localFile(cwd, path)))
+  const reacted =
+    emoji && sessionId
+      ? await client
+          .call<{ ok: true }>(
+            'connector.react',
+            { sessionId, emoji },
+            { timeoutMs: REPLY_TIMEOUT_MS }
+          )
+          .catch(refusalOf)
+          .then(stopIfHeld)
+      : undefined
+  // With files, --text goes with them as one post.
+  const attached =
+    files.length > 0 && sessionId ? await replyWithFiles(client, sessionId, files, text) : undefined
+  // Buttons need the post's own id for a press to find, so they go as an act, not the reply outbox.
+  const offered =
+    choices && text && sessionId
+      ? await settledReply(client, sessionId, { text, choices, postId: newPostId() })
+      : undefined
+  const reply = (pagesAsFiles: boolean) =>
+    client
+      .call<ConnectorReply>(
         'connector.reply',
         // Minted once here, so Orca Cloud posts it once however often the host retries.
         {
@@ -259,49 +270,49 @@ export const BOT_REPLY_HANDLERS: Record<string, CommandHandler> = {
         },
         { timeoutMs: REPLY_TIMEOUT_MS }
       )
-    let pages: { files: number; sent: Awaited<ReturnType<typeof replyWithFiles>> } | undefined
-    const replied =
-      text && files.length === 0 && !offered
-        ? await reply(sessionId !== undefined && hasHtmlFenceCandidate(text)).catch(
-            async (error: unknown) => {
-              if (
-                !(
-                  error instanceof RuntimeClientError &&
-                  error.code === CONNECTOR_REPLY_HTML_PAGE_AS_FILE
-                ) ||
-                !sessionId
-              ) {
-                return refusalOf(error)
-              }
-              // Whole HTML pages go to Slack as files with the rest of the words, or inline as before.
-              pages =
-                (await replyWithHtmlPages(
-                  text,
-                  (found) => stageReplyFiles(client, sessionId, found),
-                  (ids, rest) => postStaged(client, sessionId, ids, rest)
-                )) ?? undefined
-              return pages ? undefined : reply(false).catch(refusalOf)
+      .then(stopIfHeld)
+  let pages: { files: number; sent: Awaited<ReturnType<typeof replyWithFiles>> } | undefined
+  const replied =
+    text && files.length === 0 && !offered
+      ? await reply(sessionId !== undefined && hasHtmlFenceCandidate(text)).catch(
+          async (error: unknown) => {
+            if (
+              !(
+                error instanceof RuntimeClientError &&
+                error.code === CONNECTOR_REPLY_HTML_PAGE_AS_FILE
+              ) ||
+              !sessionId
+            ) {
+              return refusalOf(error)
             }
-          )
-        : undefined
-    const envelope = replied ?? attached ?? pages?.sent ?? offered ?? reacted
-    if (!envelope) {
-      return
-    }
-    const result: BotReplyResult = {
-      ...(reacted && emoji ? { reacted: emoji } : {}),
-      ...(replied ? { reply: replied.result } : {}),
-      ...(attached ? { attached: { ...attached.result, files: files.length } } : {}),
-      ...(pages ? { attached: { ...pages.sent.result, files: pages.files } } : {}),
-      ...(offered && choices ? { offered: { ...offered.result, choices: choices.length } } : {})
-    }
-    printResult({ ...envelope, result }, json, (value) =>
-      [
-        ...(value.reacted ? [`Reacted ${value.reacted}.`] : []),
-        ...(value.reply ? [formatReply(value.reply)] : []),
-        ...(value.attached ? [formatAttached(value.attached)] : []),
-        ...(value.offered ? [formatOffered(value.offered)] : [])
-      ].join('\n')
-    )
+            // Whole HTML pages go to Slack as files with the rest of the words, or inline as before.
+            pages =
+              (await replyWithHtmlPages(
+                text,
+                (found) => stageReplyFiles(client, sessionId, found),
+                (ids, rest) => postStaged(client, sessionId, ids, rest)
+              )) ?? undefined
+            return pages ? undefined : reply(false).catch(refusalOf)
+          }
+        )
+      : undefined
+  const envelope = replied ?? attached ?? pages?.sent ?? offered ?? reacted
+  if (!envelope) {
+    return
   }
+  const result: BotReplyResult = {
+    ...(reacted && emoji ? { reacted: emoji } : {}),
+    ...(replied ? { reply: replied.result } : {}),
+    ...(attached ? { attached: { ...attached.result, files: files.length } } : {}),
+    ...(pages ? { attached: { ...pages.sent.result, files: pages.files } } : {}),
+    ...(offered && choices ? { offered: { ...offered.result, choices: choices.length } } : {})
+  }
+  printResult({ ...envelope, result }, json, (value) =>
+    [
+      ...(value.reacted ? [`Reacted ${value.reacted}.`] : []),
+      ...(value.reply ? [formatReply(value.reply)] : []),
+      ...(value.attached ? [formatAttached(value.attached)] : []),
+      ...(value.offered ? [formatOffered(value.offered)] : [])
+    ].join('\n')
+  )
 }
