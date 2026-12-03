@@ -55,6 +55,8 @@ export async function writeForkBotsSetting(method: string, params: unknown): Pro
     await callRuntimeRpc(ownBotHost().target, method, params)
   } catch (error) {
     toast.error(forkRefusalText(error) ?? botErrorMessage(error))
+    // What is shown may be what the host refused over (a bot deleted since): read it again.
+    await refresh()
     return false
   }
   await refresh()

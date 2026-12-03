@@ -1,4 +1,5 @@
 // Project Settings › Bots: which of this computer's bots work on the project, up to the room's 32.
+import { useRef, useState } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
 import { useHostBots } from '@/lib/bot-catalog'
 import { Checkbox } from '../ui/checkbox'
@@ -16,12 +17,19 @@ export function ForkProjectAssignedBots({
 }): React.JSX.Element {
   const t = useTranslate()
   const bots = useHostBots(LOCAL_EXECUTION_HOST_ID)
-  const full = assigned.length >= MAX_PROJECT_BOTS
+  // Each toggle builds on the one before, not on a list the host hasn't answered yet; writes go in
+  // order. Only bots this computer still has are sent.
+  const [pending, setPending] = useState<readonly string[] | null>(null)
+  const writes = useRef<Promise<unknown>>(Promise.resolve())
+  const live = new Set(bots.map((bot) => bot.id))
+  const shown = (pending ?? assigned).filter((id) => live.has(id))
+  const full = shown.length >= MAX_PROJECT_BOTS
   const toggle = (botId: string, on: boolean): void => {
-    void writeForkBotsSetting('bots.fork.setProjectBots', {
-      projectId,
-      botIds: on ? [...assigned, botId] : assigned.filter((id) => id !== botId)
-    })
+    const botIds = on ? [...shown, botId] : shown.filter((id) => id !== botId)
+    setPending(botIds)
+    writes.current = writes.current
+      .then(() => writeForkBotsSetting('bots.fork.setProjectBots', { projectId, botIds }))
+      .finally(() => setPending((latest) => (latest === botIds ? null : latest)))
   }
   return (
     <div data-settings-row="" className="space-y-2 py-3">
@@ -33,7 +41,7 @@ export function ForkProjectAssignedBots({
           {t(
             'fork.bots.projectSettings.assignedBotsDescription',
             'The bots that work on this project, up to {{max}}. {{assigned}} assigned.',
-            { max: MAX_PROJECT_BOTS, assigned: assigned.length }
+            { max: MAX_PROJECT_BOTS, assigned: shown.length }
           )}
         </p>
       </div>
@@ -44,7 +52,7 @@ export function ForkProjectAssignedBots({
       ) : (
         <ul className="space-y-0.5">
           {bots.map((bot) => {
-            const on = assigned.includes(bot.id)
+            const on = shown.includes(bot.id)
             return (
               <li key={bot.id}>
                 <label className="flex min-h-8 cursor-pointer items-center gap-2.5 text-sm has-disabled:cursor-not-allowed has-disabled:opacity-50">
