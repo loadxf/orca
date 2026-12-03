@@ -13,7 +13,8 @@ import { ownerCall, type AskCall } from './assistant-owner-call'
 import { heldMessage, queueAsk } from './assistant-ask-store'
 import { GOOGLE_ASK_RULES } from './assistant-ask-google'
 import { TOOL_ASK_RULES } from './assistant-tool-hold'
-import { callerChatBot, kindRule } from './assistant-ask-kinds'
+import { callerChatBot, kindRule, sessionBot } from './assistant-ask-kinds'
+import { RPC_PARAMS_BY_METHOD } from '../../shared/rpc-contract/rpc-params-catalog.generated'
 import { SPENDING_ASK_RULES } from './assistant-ask-spending'
 import { OUTSIDE_ASK_RULES } from './assistant-outside-turns'
 import { readsOutsideNotes } from './assistant-outside-note-reads'
@@ -71,14 +72,25 @@ export function storedParams(params: unknown): unknown {
   return Object.fromEntries(Object.entries(params).filter(([key]) => !CALLER_FIELDS.has(key)))
 }
 
-/** A `bots.*` command naming no bot acts on the calling chat's; the stored copy loses that chat, so
- *  it names the bot instead. */
+/** Whether the command's params take a `botId`; a stored copy given one it doesn't take would name
+ *  the wrong bot to "always allow". */
+function takesBotId(method: string): boolean {
+  const schema: unknown = Object.getOwnPropertyDescriptor(RPC_PARAMS_BY_METHOD, method)?.value
+  const shape: unknown =
+    typeof schema === 'object' && schema !== null ? Reflect.get(schema, 'shape') : undefined
+  return typeof shape === 'object' && shape !== null && 'botId' in shape
+}
+
+/** A `bots.*` command naming no bot (or an empty one) acts on the calling chat's; the stored copy
+ *  loses that chat, so it names the bot instead. */
 function namingCallerBot(method: string, params: unknown): unknown {
+  const named = Object.getOwnPropertyDescriptor(params ?? {}, 'botId')?.value
   if (
     !method.startsWith('bots.') ||
     typeof params !== 'object' ||
     params === null ||
-    Object.getOwnPropertyDescriptor(params, 'botId')?.value !== undefined
+    (typeof named === 'string' && named !== '') ||
+    !takesBotId(method)
   ) {
     return params
   }
@@ -90,7 +102,7 @@ export type AskAnnouncer = (ask: AssistantAsk) => void
 
 /** The bots a call acts on, by name, for narrowing "always allow" to some bots. */
 function botNamesOf(params: unknown, context: HoldContext): string[] {
-  const id = Object.getOwnPropertyDescriptor(params ?? {}, 'botId')?.value
+  const id = Object.getOwnPropertyDescriptor(params ?? {}, 'botId')?.value ?? sessionBot(params)
   const bot = context.runtime?.bots.list().find((entry) => entry.id === id)
   return bot ? [bot.name] : []
 }

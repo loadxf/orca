@@ -45,6 +45,14 @@ describe('a bot command naming no bot', () => {
       await applies('bots.memory.forget', { callerSessionId: 'builder-chat', fact: 'x' })
     ).toBe(true)
   })
+
+  it('acts on the chat it names by session, whoever calls', async () => {
+    const switchChat = (sessionId: string) =>
+      applies('bots.fork.continueWithModel', { sessionId, callerSessionId: 'its-chat' })
+    expect(await switchChat('its-chat')).toBe(false)
+    expect(await switchChat('builder-chat')).toBe(true)
+    expect(await switchChat('owners-own-chat')).toBe(true)
+  })
 })
 
 describe('a file write into another bot’s home', () => {

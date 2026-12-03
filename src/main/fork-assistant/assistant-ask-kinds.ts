@@ -78,10 +78,21 @@ export function callerChatBot(params: unknown): string | undefined {
   return owner && !owner.agent ? owner.botId : undefined
 }
 
+/** The bot whose chat a call names by `sessionId` (continue-with-model); '' for a chat that is no
+ *  bot's; undefined when it names none. */
+export function sessionBot(params: unknown): string | undefined {
+  const session = text(field(params, 'sessionId'))
+  return session === undefined ? undefined : (forkBotOfSession(session)?.botId ?? '')
+}
+
 /** A06's `when` notes as code: a call that acts only on the assistant itself is its own business.
- *  `callerDefault`: a call naming no bot acts on the calling chat's own. */
+ *  `callerDefault`: a call naming no bot acts on the chat it names, else the calling chat's own. */
 function notItself(params: unknown, callerDefault = false): boolean {
   const named = targetBots(params)
+  const chat = callerDefault && named.length === 0 ? sessionBot(params) : undefined
+  if (chat !== undefined) {
+    return chat !== assistantBotId()
+  }
   const fallback = callerDefault && named.length === 0 ? callerChatBot(params) : undefined
   const bots = fallback ? [fallback] : named
   return bots.length === 0 || bots.some((botId) => botId !== assistantBotId())
