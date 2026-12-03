@@ -137,9 +137,17 @@ export function assertForkBotHomeLaunch(
     return
   }
   const start = resolveTerminalStartupCwd(target.workspacePath, cwd) ?? target.workspacePath
-  const bot = ctx.runtime.bots
-    .list()
-    .find((entry) => !opensHome(caller, entry) && isPathInsideOrEqual(botHomeFolder(entry), start))
+  refuseStartIn(closedHomes(ctx, caller), start)
+}
+
+function closedHomes(ctx: StartContext, caller: ForkCaller): readonly Bot[] {
+  return caller.kind === 'owner'
+    ? []
+    : ctx.runtime.bots.list().filter((entry) => !opensHome(caller, entry))
+}
+
+function refuseStartIn(homes: readonly Bot[], start: string): void {
+  const bot = homes.find((entry) => isPathInsideOrEqual(botHomeFolder(entry), start))
   if (bot) {
     throw new Error(
       `${FORK_BOT_HOME_LAUNCH}: ${bot.name}'s home is its own; only you or ${bot.name} start chats there. Ask ${bot.name} through a request instead.`
@@ -147,25 +155,35 @@ export function assertForkBotHomeLaunch(
   }
 }
 
-/** The same rule for a start that names its workspace by selector. Orca's own starts pass no caller. */
+/** The same rule for a workspace the start already resolved (a worker's): its path, never looked up
+ *  again. Orca's own starts pass no caller. */
+export function assertForkBotHomeStartAt(
+  ctx: StartContext,
+  workspacePath: string,
+  caller: ForkCaller = forkCallerOf(ctx)
+): void {
+  refuseStartIn(closedHomes(ctx, caller), workspacePath)
+}
+
+/** The same rule for a start that names its workspace by selector. Only a path that resolves inside
+ *  another bot's home is refused: a selector this lookup can't resolve is left to the start, which
+ *  gives its own answer. */
 export async function assertForkBotHomeStart(
   ctx: StartContext,
   worktree: string,
   cwd?: string,
   caller: ForkCaller = forkCallerOf(ctx)
 ): Promise<void> {
-  if (caller.kind === 'owner') {
+  const homes = closedHomes(ctx, caller)
+  if (homes.length === 0) {
     return
   }
-  const scope = await ctx.runtime.resolveTerminalWorkspaceLaunchScope(worktree, undefined, {
-    readOnly: true
-  })
-  assertForkBotHomeLaunch(
-    ctx,
-    { kind: 'existing', workspacePath: scope.path, connectionId: scope.connectionId },
-    cwd,
-    caller
-  )
+  const scope = await ctx.runtime
+    .resolveTerminalWorkspaceLaunchScope(worktree, undefined, { readOnly: true })
+    .catch(() => null)
+  if (scope && !scope.connectionId) {
+    refuseStartIn(homes, resolveTerminalStartupCwd(scope.path, cwd) ?? scope.path)
+  }
 }
 
 function guarded<M extends RpcAnyMethodDeclaration>(method: M): M {

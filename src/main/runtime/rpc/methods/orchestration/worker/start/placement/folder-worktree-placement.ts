@@ -1,7 +1,7 @@
 import { isFolderRepo } from '../../../../../../../../shared/repository/repo-kind'
 import type { OrcaRuntimeService } from '../../../../../../orca-runtime'
 import { OrchestrationError } from '../../../../../../orchestration/orchestration-error'
-import { assertForkBotHomeStart } from '../../../../../../../fork-bots/fork-bot-home-files'
+import { assertForkBotHomeStartAt } from '../../../../../../../fork-bots/fork-bot-home-files'
 import type { ForkCaller } from '../../../../../../../fork-bots/fork-caller'
 
 export async function assertOrchestrationWorktreeCreationSupported(args: {
@@ -29,12 +29,7 @@ export async function resolveExistingWorkerWorkspace(
   if (!creationTarget) {
     const workspace = await runtime.showManagedTerminalWorkspace(existingWorktree)
     if (forkCaller) {
-      await assertForkBotHomeStart(
-        { caller: undefined, runtime },
-        existingWorktree,
-        undefined,
-        forkCaller
-      )
+      assertForkBotHomeStartAt({ caller: undefined, runtime }, workspace.path, forkCaller)
     }
     return workspace
   }
