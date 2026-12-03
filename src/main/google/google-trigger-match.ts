@@ -187,6 +187,7 @@ export function calendarRunEvent(
     key: `${summary.ref}:${target.account}:${event.startMs}:${target.rule.minutesBefore}`,
     occurredAt: calendarDueAt(target.rule, event),
     ...(event.organizer ? { actor: event.organizer } : {}),
+    ...(event.organizerEmail ? { actorId: event.organizerEmail } : {}),
     place: `Google Calendar (${target.account})`,
     ...(event.htmlLink ? { url: event.htmlLink } : {}),
     text: [
