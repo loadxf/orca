@@ -46,11 +46,11 @@ import { assertForkBotHomeLaunch } from '../../../../fork-bots/fork-bot-home-fil
 // agent-launch.ts is at its line cap; its pre-effect fork checks come through here.
 export function assertForkAgentLaunchAllowed(
   context: RpcContext,
-  intent: { agent: string; target: Parameters<typeof assertForkBotHomeLaunch>[1] },
+  intent: { agent: string; target: Parameters<typeof assertForkBotHomeLaunch>[1]; cwd?: string },
   mode: Parameters<typeof assertForkAgentLaunchFenceable>[1]['mode']
 ): void {
   assertForkAgentLaunchFenceable(context, { agent: intent.agent, mode })
-  assertForkBotHomeLaunch(context, intent.target)
+  assertForkBotHomeLaunch(context, intent.target, intent.cwd)
 }
 
 /** Replay-safe launches keep the nested attach in the same stable caller namespace as the launch. */

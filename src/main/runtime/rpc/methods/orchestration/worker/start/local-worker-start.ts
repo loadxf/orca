@@ -117,7 +117,7 @@ export async function startLocalWorker(args: {
     : undefined
   let resolvedWorktree: Awaited<ReturnType<typeof placeWorkerAgent>>['worktree'] | undefined =
     await refuseUnmatchedWorkerSelector(targetLabel, () =>
-      resolveExistingWorkerWorkspace(runtime, creationTarget, existingWorktree)
+      resolveExistingWorkerWorkspace(runtime, creationTarget, existingWorktree, args.forkCaller)
     )
   if (terminal) {
     await assertExplicitWorkerUsable({

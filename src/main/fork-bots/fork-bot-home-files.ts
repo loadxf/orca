@@ -9,6 +9,7 @@ import type { Bot } from '../../shared/bot-types'
 import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
 import { isPathInsideOrEqual } from '../../shared/file-access/cross-platform-path'
 import { botHomeFolder } from '../bots/bot-home'
+import { resolveTerminalStartupCwd } from '../../shared/shell/launch/terminal-startup-cwd'
 import {
   eraseRpcMethods,
   isStreamingMethod,
@@ -93,28 +94,54 @@ function closedHomeAt<B extends Bot>(homes: readonly B[], path: string): B | und
 
 export const FORK_BOT_HOME_LAUNCH = 'fork_bot_home_launch'
 
-/** `orca agent launch` into a bot's home: a chat there gets that bot's preamble, memory and fence, so
- *  only the owner, that bot's own chat, or its agents while it shares its memory with them may. */
+type StartContext = Pick<RpcContext, 'caller' | 'runtime'>
+
+/** A chat, agent or terminal started in a bot's home, or a folder inside it, gets that bot's
+ *  preamble, memory and fence, so only the owner, Orca, that bot's own chat, or its agents while it
+ *  shares its memory with them may. A folder that only holds a home (the home folder the floating
+ *  workspace opens in) is not one. `cwd` is resolved against the workspace as a terminal's is. */
 export function assertForkBotHomeLaunch(
-  ctx: Pick<RpcContext, 'caller' | 'runtime'>,
-  target: { kind: string; workspacePath?: string; connectionId?: string | null }
+  ctx: StartContext,
+  target: { kind: string; workspacePath?: string; connectionId?: string | null },
+  cwd?: string,
+  caller: ForkCaller = forkCallerOf(ctx)
 ): void {
-  const caller = forkCallerOf(ctx)
   if (caller.kind === 'owner' || target.kind !== 'existing' || !target.workspacePath) {
     return
   }
   if (target.connectionId) {
     return
   }
-  const bot = closedHomeAt(
-    ctx.runtime.bots.list().filter((entry) => !opensHome(caller, entry)),
-    target.workspacePath
-  )
+  const start = resolveTerminalStartupCwd(target.workspacePath, cwd) ?? target.workspacePath
+  const bot = ctx.runtime.bots
+    .list()
+    .find((entry) => !opensHome(caller, entry) && isPathInsideOrEqual(botHomeFolder(entry), start))
   if (bot) {
     throw new Error(
       `${FORK_BOT_HOME_LAUNCH}: ${bot.name}'s home is its own; only you or ${bot.name} start chats there. Ask ${bot.name} through a request instead.`
     )
   }
+}
+
+/** The same rule for a start that names its workspace by selector. Orca's own starts pass no caller. */
+export async function assertForkBotHomeStart(
+  ctx: StartContext,
+  worktree: string,
+  cwd?: string,
+  caller: ForkCaller = forkCallerOf(ctx)
+): Promise<void> {
+  if (caller.kind === 'owner') {
+    return
+  }
+  const scope = await ctx.runtime.resolveTerminalWorkspaceLaunchScope(worktree, undefined, {
+    readOnly: true
+  })
+  assertForkBotHomeLaunch(
+    ctx,
+    { kind: 'existing', workspacePath: scope.path, connectionId: scope.connectionId },
+    cwd,
+    caller
+  )
 }
 
 function guarded<M extends RpcAnyMethodDeclaration>(method: M): M {
