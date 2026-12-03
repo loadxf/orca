@@ -4,6 +4,7 @@
 // turns. A change drawn from anything else always asks.
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { clipForOwner } from '../../shared/fork-assistant/assistant-asks'
 import { botHomeFolder } from '../bots/bot-home'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { recordActivity } from './assistant-activity'
@@ -83,7 +84,7 @@ export async function proposeReviewChanges(
       target.kind === 'soul'
         ? { botId: bot.id, soul: text, reason }
         : { botId: bot.id, skill: target.name, content: text, reason }
-    const summary = `${target.kind === 'soul' ? `Change ${bot.name}'s SOUL.md` : `Give ${bot.name} the skill ${target.name}`}: ${change.text.slice(0, 200)}`
+    const summary = `${target.kind === 'soul' ? `Change ${bot.name}'s SOUL.md` : `Give ${bot.name} the skill ${target.name}`}: ${clipForOwner(change.text, 200)}`
     const home =
       runtime.bots.list().find((entry) => entry.id === assistantBotId())?.chatSessionId ?? null
     const call = {
