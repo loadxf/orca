@@ -308,8 +308,8 @@ export const BOT_METHODS = [
       if (!bot) {
         throw new Error('bot_not_found')
       }
-      assertForkBotAgentFenceable(bot.id, params.agent)
       const onAgent = botOnAgent(bot, params.agent)
+      assertForkBotAgentFenceable(bot.id, onAgent.agent)
       // Like a blank page: an empty chat already open is the new chat, not one more.
       const empty = await openEmptyBotChat(runtimeBotChatTreeHost(runtime), onAgent).catch(
         (error: unknown) => {

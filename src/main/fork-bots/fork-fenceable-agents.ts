@@ -158,6 +158,19 @@ export function assertForkBotAgentFenceable(botId: string, agent: string | undef
   }
 }
 
+/** Every launch of a bot's chat or its agent's, however it was started (a new chat, the bot's Chat,
+ *  an automation's own agent): a restricted one runs only on Claude Code. The assistant's outside
+ *  chats have no tools and no memory, so they are not judged. */
+export function assertForkBotChatLaunchFenceable(
+  owner: ForkSwitchedChatOwner | null,
+  provider: string,
+  toolFree: boolean
+): void {
+  if (owner && !toolFree) {
+    assertForkSwitchFenceable(getActiveForkStore(), owner, provider)
+  }
+}
+
 /** Refuses a switch that would drop the memory fence; any other switch goes ahead. */
 export function assertForkSwitchFenceable(
   store: ForkStore,
