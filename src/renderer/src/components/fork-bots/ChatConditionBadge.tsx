@@ -1,0 +1,68 @@
+import { CircleAlert, CircleCheck, CircleDashed, TriangleAlert } from 'lucide-react'
+import { useTranslate } from '@/i18n/use-translate'
+import { cn } from '@/lib/class-names'
+import type { ChatConditionStatus } from '../../../../shared/fork-bots/chat-condition-status'
+
+export function ChatConditionBadge({
+  condition,
+  size = 'xs',
+  className
+}: {
+  condition: ChatConditionStatus | null | undefined
+  size?: 'xs' | 'sm'
+  className?: string
+}): React.JSX.Element | null {
+  const t = useTranslate()
+  if (!condition) {
+    return null
+  }
+  const iconClass = size === 'sm' ? 'size-3.5 shrink-0' : 'size-3 shrink-0'
+  const textClass = size === 'sm' ? 'text-xs font-medium' : 'text-2xs font-medium'
+
+  const label =
+    condition === 'done'
+      ? t('fork.chatCondition.done', 'Done')
+      : condition === 'resolve'
+        ? t('fork.chatCondition.resolve', 'Resolve')
+        : condition === 'working'
+          ? t('fork.chatCondition.working', 'Working')
+          : t('fork.chatCondition.needsYou', 'Needs You')
+
+  const toneClass =
+    condition === 'done'
+      ? 'text-chat-condition-done'
+      : condition === 'resolve'
+        ? 'text-chat-condition-resolve'
+        : condition === 'working'
+          ? 'text-chat-condition-working'
+          : 'text-chat-condition-needs-you'
+
+  const icon =
+    condition === 'done' ? (
+      <CircleCheck className={iconClass} aria-hidden="true" />
+    ) : condition === 'resolve' ? (
+      <CircleAlert className={iconClass} aria-hidden="true" />
+    ) : condition === 'working' ? (
+      <CircleDashed
+        className={cn(iconClass, 'animate-spin motion-reduce:animate-none')}
+        aria-hidden="true"
+      />
+    ) : (
+      <TriangleAlert className={iconClass} aria-hidden="true" />
+    )
+
+  return (
+    <span
+      data-chat-condition={condition}
+      className={cn(
+        'inline-flex shrink-0 items-center gap-1 whitespace-nowrap leading-none',
+        textClass,
+        toneClass,
+        className
+      )}
+    >
+      {icon}
+      <span>{label}</span>
+    </span>
+  )
+}

@@ -107,6 +107,10 @@
   --color-agent-question: var(--agent-question);
   --color-agent-working: var(--agent-working);
   --color-agent-question-text: var(--agent-question-text);
+  --color-chat-condition-done: var(--chat-condition-done);
+  --color-chat-condition-resolve: var(--chat-condition-resolve);
+  --color-chat-condition-working: var(--chat-condition-working);
+  --color-chat-condition-needs-you: var(--chat-condition-needs-you);
   --color-question-card-border: var(--question-card-border);
   --color-question-option-border: var(--question-option-border);
   --color-chat-focus-ring: var(--chat-focus-ring);
@@ -339,6 +343,10 @@
   --agent-working: var(--color-yellow-500);
   /* Legible weight for text/glyphs on a tinted --agent-question surface. */
   --agent-question-text: var(--color-orange-700);
+  --chat-condition-done: #15803d;
+  --chat-condition-resolve: #dc2626;
+  --chat-condition-working: #2563eb;
+  --chat-condition-needs-you: #c2410c;
   /* Answer card edge and the outline shared by its option tiles, badges, answer field and Skip. */
   --question-card-border-mix: 14%;
   --question-option-border-mix: 16%;
@@ -499,6 +507,10 @@
   --ai-action-accent: var(--color-violet-400);
   --agent-question: var(--color-orange-500);
   --agent-question-text: var(--color-orange-300);
+  --chat-condition-done: #4ade80;
+  --chat-condition-resolve: #f87171;
+  --chat-condition-working: #60a5fa;
+  --chat-condition-needs-you: #fb923c;
   --question-card-border-mix: 16%;
   --question-option-border-mix: 12%;
   --unread: var(--color-blue-400);

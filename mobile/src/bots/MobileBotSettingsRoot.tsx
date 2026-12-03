@@ -118,6 +118,7 @@ export function MobileBotSettingsRoot(props: {
   setActive: (active: boolean) => void
   setNotification: (key: keyof BotNotifications, on: boolean) => void
   onDelete: () => void
+  isAssistant?: boolean
   /** Above the list, under the page's header. */
   header: ReactNode
   /** The features' rows, each in its group. */
@@ -240,15 +241,17 @@ export function MobileBotSettingsRoot(props: {
             t('bots.settings.couldNotFinishDetail', 'An automation run or worker fails.')
           )}
         </Section>
-        <Section>
-          <ListRow
-            title={t('bots.settings.deleteBot', 'Delete bot…')}
-            destructive
-            disabled={props.locked}
-            onPress={props.onDelete}
-            accessibilityRole="button"
-          />
-        </Section>
+        {props.isAssistant ? null : (
+          <Section>
+            <ListRow
+              title={t('bots.settings.deleteBot', 'Delete bot…')}
+              destructive
+              disabled={props.locked}
+              onPress={props.onDelete}
+              accessibilityRole="button"
+            />
+          </Section>
+        )}
       </View>
     </>
   )

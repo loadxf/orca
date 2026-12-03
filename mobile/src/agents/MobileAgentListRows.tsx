@@ -30,6 +30,8 @@ import { areStructurallyEqual } from '../worktree/catalog/structural-equality'
 import type { AgentListSection } from './agent-list-model'
 import { agentStatusGroup, type AgentListRow } from './agent-list-rows'
 import { agentListPreview } from './agent-list-row-text'
+import { classifyAgentDotCondition } from '../../../src/shared/fork-bots/chat-condition-status'
+import { MobileChatConditionBadge } from '../fork-bots/MobileChatConditionBadge'
 
 // The Home rollup glyph is the list's size; this maps a per-agent state onto its palette.
 const GLYPH_STATUS: Record<AgentDotState, AgentSpinnerStatus> = {
@@ -304,6 +306,7 @@ const MobileAgentListRow = memo(function MobileAgentListRow(props: {
               <Text style={[styles.title, unread && styles.titleUnread]} numberOfLines={1}>
                 {row.forked ? <MobileForkMarkedName name={title} /> : title}
               </Text>
+              <MobileChatConditionBadge condition={classifyAgentDotCondition(row.dotState)} />
               {time ? <Text style={styles.time}>{time}</Text> : null}
             </View>
             {stateWord || preview ? (

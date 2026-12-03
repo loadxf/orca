@@ -23,6 +23,10 @@ import { readAgentSessionErrorRefusal } from '../../../src/shared/agent-session/
 import type { BotSidebarView } from '../../../src/shared/bots/bot-sidebar-view'
 import type { BotListWaits } from '../../../src/shared/bots/bot-list-waits'
 import { translate } from '../i18n/mobile-i18n'
+import {
+  fetchMobileAssistantBotId,
+  orderBotsWithAssistant
+} from '../fork-bots/mobile-fork-chat-actions'
 
 /** What a link or count needs of a bot; every reader gets the full `PhoneBot`. */
 export type HostBot = Pick<PhoneBot, 'id' | 'name' | 'folderWorkspaceId'>
@@ -114,9 +118,11 @@ export async function readHostBots(
     if (!reply.accepted) {
       return { kind: 'unreadable' }
     }
+    const assistantBotId = await fetchMobileAssistantBotId(client)
     const read: HostBotsRead = {
       kind: 'bots',
       ...reply.value,
+      bots: orderBotsWithAssistant(reply.value.bots, assistantBotId),
       ...(capabilities.includes(BOTS_SESSION_LINKS_RUNTIME_CAPABILITY)
         ? { sessionItemLinks: true as const }
         : {}),

@@ -27,6 +27,8 @@ import { NativeChatContextUsageRing } from '../../usage/NativeChatContextUsageRi
 import type { NativeChatContextUsageSummary } from '../../../../../../shared/native-chat/native-chat-context-usage-summary'
 import type { NativeChatOptionPickerRequest } from '../../session/options/controls/native-chat-option-picker-request'
 import type { NativeChatSteerChordPreview } from '../../../../../../shared/native-chat/input/composer/use-native-chat-steer-chord-preview'
+import { useForkChatComposerContext } from '../../../fork-bots/ForkChatComposerContext'
+import { ChatConditionBadge } from '../../../fork-bots/ChatConditionBadge'
 
 export type NativeChatComposerActionsProps = {
   editSession?: { cancel: () => void }
@@ -103,6 +105,7 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
   const t = useTranslate()
   useUiLanguageRevision()
   const roomReplies = useContext(NativeChatRoomContext)?.replies
+  const forkChat = useForkChatComposerContext()
   const mode = useNativeChatPlanMode({
     surface: sessionOptionsSurface,
     snapshot: sessionOptionsSnapshot,
@@ -240,6 +243,17 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
       : [])
   ]
   const right: NativeChatComposerControl[] = [
+    ...(forkChat?.condition
+      ? [
+          {
+            id: 'chat-condition',
+            priority: 4,
+            content: (
+              <ChatConditionBadge condition={forkChat.condition} size="sm" className="px-1" />
+            )
+          }
+        ]
+      : []),
     {
       id: 'model',
       content: (

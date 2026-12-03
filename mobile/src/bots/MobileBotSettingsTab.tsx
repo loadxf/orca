@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useHostUpdateToast } from '../host-update-notice/HostUpdateNotice'
+import { fetchMobileAssistantBotId } from '../fork-bots/mobile-fork-chat-actions'
 import {
   BOTS_AVATAR_COLOR_RUNTIME_CAPABILITY,
   BOTS_AVATAR_OUTFIT_RUNTIME_CAPABILITY
@@ -78,6 +79,21 @@ export function MobileBotSettingsTab(props: {
   const locked = saving || !props.online
   const offlineBanner = <MobileBotSettingsOffline hostName={props.hostName} client={props.client} />
   const [deleting, setDeleting] = useState(false)
+  const [assistantBotId, setAssistantBotId] = useState<string | null>(null)
+  useEffect(() => {
+    if (!props.client) {
+      return
+    }
+    let active = true
+    void fetchMobileAssistantBotId(props.client).then((id) => {
+      if (active) {
+        setAssistantBotId(id)
+      }
+    })
+    return () => {
+      active = false
+    }
+  }, [props.client])
   const [page, setPage] = useState(typeof props.initialPage === 'string' ? props.initialPage : null)
   const closePage = () => setPage(null)
   useBackClaim(
@@ -334,6 +350,7 @@ export function MobileBotSettingsTab(props: {
         void save({ notifications: { ...bot.notifications, [key]: on } })
       }
       onDelete={() => setDeleting(true)}
+      isAssistant={assistantBotId === bot.id}
       rows={features.flatMap((feature) => feature.rows)}
       header={
         <>

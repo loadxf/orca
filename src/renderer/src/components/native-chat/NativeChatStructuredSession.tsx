@@ -43,6 +43,8 @@ import { NativeChatQueuedMessageList } from './queue/NativeChatQueuedMessageList
 import { cancelStructuredPrompt } from './session/structured/writes/native-chat-structured-stop-controls'
 import { useNativeChatBotHome } from './NativeChatBotHomeScope'
 import { useNativeChatPaneFork } from '@/components/native-chat/messages/actions/use-native-chat-fork'
+import { classifyActiveChatCondition } from '../../../../shared/fork-bots/chat-condition-status'
+import { ForkChatComposerProvider } from '../fork-bots/ForkChatComposerContext'
 import { NativeChatDockTranscript } from './pane/dock/NativeChatDock'
 import { structuredAgentLabel } from '@/lib/agent-session/launch/structured-agent-session-launch-label'
 import { useNativeChatStructuredComposerTransport } from '@/components/native-chat/composer/submit/use-native-chat-structured-composer-transport'
@@ -334,22 +336,45 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
                 focusComposer={focusComposer}
                 editAttachTo={{ terminalTabId: props.tabId, agent: props.agent, transport }}
               />
-              <NativeChatStructuredDockFooter
-                pane={props}
-                paneKey={paneKey}
-                composerRef={composerRef}
-                composerShown={composerShown}
-                botServerDown={botServerDown}
-                hostOutage={hostOutage}
-                install={install}
-                agentLabel={agentLabel}
-                setupFailedInCard={viewState.kind === 'ready' && bot.setupFailed}
-                composerStopControls={bot.stopControls.composer}
-                steerHead={bot.stopControls.stopping ? undefined : submits.queuedMessages.steerHead}
-                transport={transport}
-                notices={notices}
-                messages={session.messages}
-              />
+              <ForkChatComposerProvider
+                value={{
+                  sessionId: props.sessionId,
+                  target: props.target,
+                  agent: props.agent,
+                  worktreeId: ownerWorktreeId ?? undefined,
+                  isWorking: controller.isWorking || hostHeld,
+                  condition: classifyActiveChatCondition({
+                    isWorking: controller.isWorking || hostHeld,
+                    hasPendingPrompt: prompt !== null,
+                    hasIssue: Boolean(
+                      readFailure ||
+                      bot.setupFailed ||
+                      controller.latestTurn?.turn.outcome === 'failure' ||
+                      controller.latestTurn?.turn.outcome === 'cancellation'
+                    ),
+                    hasActivity: session.messages.length > 0
+                  })
+                }}
+              >
+                <NativeChatStructuredDockFooter
+                  pane={props}
+                  paneKey={paneKey}
+                  composerRef={composerRef}
+                  composerShown={composerShown}
+                  botServerDown={botServerDown}
+                  hostOutage={hostOutage}
+                  install={install}
+                  agentLabel={agentLabel}
+                  setupFailedInCard={viewState.kind === 'ready' && bot.setupFailed}
+                  composerStopControls={bot.stopControls.composer}
+                  steerHead={
+                    bot.stopControls.stopping ? undefined : submits.queuedMessages.steerHead
+                  }
+                  transport={transport}
+                  notices={notices}
+                  messages={session.messages}
+                />
+              </ForkChatComposerProvider>
             </NativeChatUsageLimitActionsProvider>
           </NativeChatSubagentSheetLayer>
           {handOff.dialog}

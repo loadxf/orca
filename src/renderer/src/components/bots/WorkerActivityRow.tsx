@@ -27,6 +27,11 @@ import {
 } from '../../../../shared/orchestration-session-workers'
 import { useProgressNoteAge } from '@/lib/orchestration-progress-note-label'
 import { isTuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent-config'
+import {
+  classifyAgentDotCondition,
+  classifyWorkerCondition
+} from '../../../../shared/fork-bots/chat-condition-status'
+import { ChatConditionBadge } from '../fork-bots/ChatConditionBadge'
 
 export type WorkerActivityRowProps = {
   dispatchId: string
@@ -119,6 +124,11 @@ export function WorkerActivityRow(props: WorkerActivityRowProps): React.JSX.Elem
   const progressAge = useProgressNoteAge(worker?.progressUpdatedAt)
   const where = workspace ?? props.origin
   const placement = useBotRowCardPlacement()
+  const workerCondition = worker
+    ? classifyWorkerCondition(worker.state)
+    : props.dot
+      ? classifyAgentDotCondition(props.dot)
+      : null
   return (
     <HoverCard openDelay={400} closeDelay={100} {...placement.root}>
       <div
@@ -146,11 +156,14 @@ export function WorkerActivityRow(props: WorkerActivityRowProps): React.JSX.Elem
             }
             title={props.title || t('bots.activity.worker', 'Worker')}
             meta={
-              props.meta !== undefined ? (
-                props.meta
-              ) : worker && look ? (
-                <Elapsed worker={worker} look={look} coordinator={props.coordinator} />
-              ) : null
+              <span className="inline-flex shrink-0 items-center gap-1.5">
+                {workerCondition ? <ChatConditionBadge condition={workerCondition} /> : null}
+                {props.meta !== undefined ? (
+                  props.meta
+                ) : worker && look ? (
+                  <Elapsed worker={worker} look={look} coordinator={props.coordinator} />
+                ) : null}
+              </span>
             }
             metaClassName={props.meta === undefined ? 'max-w-[60%] truncate' : undefined}
             detail={

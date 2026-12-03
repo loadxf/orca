@@ -45,6 +45,8 @@ import {
   WorktreeCardTitlePills,
   WorktreeCardTitleTime
 } from '../slots/WorktreeCardSlot'
+import { ChatConditionBadge } from '@/components/fork-bots/ChatConditionBadge'
+import type { ChatConditionStatus } from '../../../../../../shared/fork-bots/chat-condition-status'
 
 const NO_DESCENDANTS: readonly HostScopedWorktreeKey[] = []
 const NO_EXCEPTIONS: readonly SlotException[] = []
@@ -53,6 +55,8 @@ type TitleStatus = {
   offline: boolean
   /** What the title speaks for: hidden agents, collapsed child workspaces, the workspace's own unread. */
   exceptions: readonly SlotException[]
+  /** Working or Done condition badge shown when no loud Needs You / Resolve pill is active. */
+  quietCondition: ChatConditionStatus | null
   /** Dot and bold: any unread the card holds, including a visible agent line's. */
   unread: boolean
   /** The lane status collapsed descendants claim (needs you, failed, working); null when quiet. */
@@ -160,13 +164,22 @@ export function WorktreeCardTitleStatusProvider({
   )
   const exceptions = slot.kind === 'status' ? slot.exceptions : NO_EXCEPTIONS
   const at = slot.kind === 'status' ? slot.at : null
+  const quietCondition: ChatConditionStatus | null = exceptions.some(
+    (entry) => entry.kind === 'needs' || entry.kind === 'failed'
+  )
+    ? null
+    : exceptions.some((entry) => entry.kind === 'working')
+      ? 'working'
+      : signals.allSignals.some((entry) => entry.kind === 'unread' || entry.kind === 'seen')
+        ? 'done'
+        : null
   // Why: a collapsed parent rolls up its children's unread agent lines, so each child must show
   // the same dot even when the line is visible, or expanding hides where the unread came from.
   const unread = titleRowUnread({ lines: signals.allSignals, collapsedLineage, workspaceUnread })
   const lineageStatus = lineageLaneStatus(collapsedLineage)
   const value = useMemo<TitleStatus>(
-    () => ({ offline, exceptions, unread, lineageStatus, at, resolveTargets }),
-    [at, exceptions, lineageStatus, offline, resolveTargets, unread]
+    () => ({ offline, exceptions, quietCondition, unread, lineageStatus, at, resolveTargets }),
+    [at, exceptions, lineageStatus, offline, quietCondition, resolveTargets, unread]
   )
   return <TitleStatusContext.Provider value={value}>{children}</TitleStatusContext.Provider>
 }
@@ -197,6 +210,7 @@ export function WorktreeCardTitleStatus(): React.JSX.Element | null {
         exceptions={status.exceptions}
         resolveTargets={status.resolveTargets}
       />
+      {status.quietCondition ? <ChatConditionBadge condition={status.quietCondition} /> : null}
       <WorktreeCardTitleTime exceptions={status.exceptions} at={status.at} now={now} />
     </>
   )

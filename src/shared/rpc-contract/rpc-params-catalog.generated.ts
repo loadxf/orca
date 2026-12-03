@@ -70,6 +70,12 @@ import {
   ForkSetProjectReportsTo
 } from '../fork-bots/fork-bots-settings-params'
 import {
+  ForkFinishChatParams,
+  ForkHandoffChatParams,
+  ForkSwitchChatModelParams,
+  ForkUnarchiveChatParams
+} from '../fork-bots/fork-chat-actions'
+import {
   ForkContinueWithModel,
   ForkContinueWithModelLimitParams
 } from '../fork-bots/fork-continue-with-model'
@@ -1400,6 +1406,8 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.fork.continueWithModel': ForkContinueWithModel,
   'bots.fork.continueWithModelLimit': ForkContinueWithModelLimitParams,
   'bots.fork.fileChat': ForkFileChat,
+  'bots.fork.finishChat': ForkFinishChatParams,
+  'bots.fork.handoffChat': ForkHandoffChatParams,
   'bots.fork.proposeSkill': ForkProposeSkill,
   'bots.fork.proposeSoul': ForkProposeSoul,
   'bots.fork.searchMemory': ForkSearchMemory,
@@ -1419,6 +1427,8 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.fork.setProjectMemorySharing': ForkSetProjectMemorySharing,
   'bots.fork.setProjectReportsTo': ForkSetProjectReportsTo,
   'bots.fork.settings': null,
+  'bots.fork.switchChatModel': ForkSwitchChatModelParams,
+  'bots.fork.unarchiveChat': ForkUnarchiveChatParams,
   'bots.github.setDefaultBot': BotGitHubDefaultBot,
   'bots.github.state': null,
   'bots.github.unlink': BotGitHubUnlink,

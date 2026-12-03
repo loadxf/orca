@@ -13,6 +13,9 @@ import {
   type MobileComposerStructuredCatalog
 } from '../menus/mobile-native-chat-composer-menu'
 import type { MobileNativeChatStructuredComposer } from './mobile-native-chat-structured-composer'
+import { parseChatNlCommand } from '../../../../../../src/shared/fork-bots/chat-nl-commands'
+import { useMobileForkChatContext } from '../../../../fork-bots/mobile-fork-chat-context'
+import { tryHandleMobileForkChatNlCommand } from '../../../../fork-bots/mobile-fork-chat-actions'
 
 const NO_SUBSCRIPTION = () => () => {}
 
@@ -47,6 +50,7 @@ export function useMobileNativeChatOrcaCommands(input: {
 }) {
   const { structured, agent, sendSurfaceId, editing, clearDraft } = input
   const fork = useContext(MobileNativeChatForkContext)
+  const forkChat = useMobileForkChatContext()
   const forkOffered = useSyncExternalStore(
     fork?.subscribe ?? NO_SUBSCRIPTION,
     () => fork?.commandOffered() ?? false
@@ -72,6 +76,17 @@ export function useMobileNativeChatOrcaCommands(input: {
 
   /** True when the draft was an Orca command; the draft clears only when it ran. */
   const consume = (draft: string): boolean => {
+    if (!editing && forkChat?.client && forkChat.sessionId && parseChatNlCommand(draft)) {
+      clearDraft()
+      void tryHandleMobileForkChatNlCommand({
+        client: forkChat.client,
+        sessionId: forkChat.sessionId,
+        text: draft,
+        showToast: forkChat.showToast,
+        onSwitchSession: forkChat.onSwitchSession
+      })
+      return true
+    }
     const match = /^(\/\S+)(?:\s+([\s\S]*))?$/.exec(draft.trim())
     if (!match || editing || !catalog || isPickedSkill(match[1]!)) {
       return false

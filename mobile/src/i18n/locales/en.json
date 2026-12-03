@@ -8934,5 +8934,40 @@
     "hostUnavailable": "That computer isn’t reachable",
     "cloneAccessFailed": "Couldn’t find this repository, or it’s private. Sign in to {{service}} on {{host}} and retry.",
     "cloneFailedLine": "Couldn’t clone {{name}}."
+  },
+  "fork": {
+    "chatCondition": {
+      "done": "Done",
+      "resolve": "Resolve",
+      "working": "Working",
+      "needsYou": "Needs You"
+    },
+    "finishChat": {
+      "finishing": "Finishing…",
+      "action": "Finish",
+      "archived": "Chat finished and archived",
+      "stillOpen": "Still open ({{count}})",
+      "failed": "Finish failed"
+    },
+    "composer": {
+      "projectLabel": "Project: {{name}}"
+    },
+    "chatActions": {
+      "section": "Chat actions"
+    },
+    "switchModel": {
+      "menuItem": "Switch model…",
+      "switched": "Switched to {{label}}",
+      "title": "Switch model"
+    },
+    "handoffBot": {
+      "menuItem": "Handoff to bot…",
+      "noBots": "No bots are available on this computer.",
+      "handedOff": "Handed off to {{bot}}",
+      "title": "Handoff to bot"
+    },
+    "continueWithModel": {
+      "noAgents": "No agent on this computer can take the chat."
+    }
   }
 }

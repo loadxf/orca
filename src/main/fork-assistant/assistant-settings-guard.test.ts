@@ -79,7 +79,7 @@ describe('the assistant', () => {
     store = ForkStore.inMemory()
     await Promise.all([ensureAssistant(host, store), ensureAssistant(host, store)])
     await ensureAssistant(host, store)
-    expect(host.made.map((bot) => bot.name)).toEqual(['Assistant'])
+    expect(host.made.map((bot) => bot.name)).toEqual(['Willy'])
     expect(assistantBotId(store)).toBe('bot-1')
   })
 

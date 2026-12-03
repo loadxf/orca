@@ -37,6 +37,10 @@ import type {
 import { ChatBadgedIcon, useMobileBotChatLabel } from './MobileBotChatLeading'
 import { MobileBotTextButton } from './MobileBotTextButton'
 import { chatPaneKey } from '../../../src/shared/agent-session/view/chat-pane-address'
+import { classifyBotChatCondition } from '../../../src/shared/fork-bots/chat-condition-status'
+import { MobileChatConditionBadge } from '../fork-bots/MobileChatConditionBadge'
+import { MobileChatFinishPill } from '../fork-bots/MobileChatFinishPill'
+import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 
 // The chat's icon sits centred under the bot's 32 pt avatar and its title starts where the bot's
 // does; a worker's status under the chat's title, each child one step further in.
@@ -49,12 +53,16 @@ function ChatRowComponent({
   facts,
   dimmed,
   isReadOnly,
+  client,
+  onToast,
   onOpen
 }: {
   home: Worktree
   facts: MobileBotChatRowFacts
   dimmed: boolean
   isReadOnly: boolean
+  client?: RpcClient | null
+  onToast?: (message: string, durationMs?: number) => void
   /** Opens the bot's home with this chat's tab in front. */
   onOpen: (home: Worktree, paneKey: string) => void
 }) {
@@ -66,6 +74,13 @@ function ChatRowComponent({
   const now = useNow(30_000, trailing?.kind === 'time')
   const title = chat.origin === 'home' ? t('bots.chats.home', 'Home Chat') : chat.title
   const label = useMobileBotChatLabel(chat, title)
+  const condition = classifyBotChatCondition(chat)
+  const canFinish =
+    !chat.closed &&
+    !chat.run &&
+    (condition === 'done' || condition === 'resolve') &&
+    chat.live === 'idle' &&
+    chat.runningTotal === 0
   const text =
     trailing?.kind === 'summary'
       ? chatFoldSummary(t, trailing.counts)
@@ -117,7 +132,17 @@ function ChatRowComponent({
             >
               {title}
             </Text>
-            {text && !summaryInFold ? (
+            {canFinish && client ? (
+              <MobileChatFinishPill
+                client={client}
+                sessionId={chat.liveSessionId ?? chat.chatId}
+                disabled={isReadOnly}
+                onToast={onToast}
+              />
+            ) : null}
+            {condition ? (
+              <MobileChatConditionBadge condition={condition} />
+            ) : text && !summaryInFold ? (
               <Text style={styles.trailing} numberOfLines={1}>
                 {text}
               </Text>

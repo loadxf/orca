@@ -29,6 +29,10 @@ import { getCompactAgentLineOrder } from './worktree-card-compact-agent-line-ord
 import type { ProgramStatusPresentation } from '../../../../../../shared/program-status/presentation'
 import { resolveRowProgramStatus } from '@/lib/program-status/agent-row-presentation'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
+import { classifyAgentDotCondition } from '../../../../../../shared/fork-bots/chat-condition-status'
+import { ChatConditionBadge } from '@/components/fork-bots/ChatConditionBadge'
+import { ChatFinishPill } from '@/components/fork-bots/ChatFinishPill'
+import { chatPaneKeySessionId } from '../../../../../../shared/agent-session/view/chat-pane-address'
 
 function getCompactAgentPrimary(
   agent: DashboardAgentRowData,
@@ -174,6 +178,10 @@ export const CompactAgentRow = React.memo(function CompactAgentRow({
   const model = agent.entry.model?.trim() ?? ''
   const shortTime = getCompactAgentTime(agent, now)
   const cacheTimer = usePromptCacheCountdownForPane(agent.paneKey, cacheTimerActive)
+  const condition = classifyAgentDotCondition(dotState)
+  const sessionId = agent.rowSource !== 'subagent' ? chatPaneKeySessionId(agent.paneKey) : null
+  const finishTarget = { kind: 'local' as const }
+  const canFinish = sessionId !== null && (condition === 'done' || condition === 'resolve')
 
   const handleActivate = useCallback(
     (e: React.MouseEvent) => {
@@ -287,6 +295,14 @@ export const CompactAgentRow = React.memo(function CompactAgentRow({
         </span>
       )}
       {cacheTimer && <CacheTimer startedAt={cacheTimer.startedAt} ttlMs={cacheTimer.ttlMs} />}
+      {canFinish ? (
+        <ChatFinishPill
+          target={finishTarget}
+          sessionId={sessionId}
+          className="group-hover/compact-agent-row:opacity-90"
+        />
+      ) : null}
+      {condition ? <ChatConditionBadge condition={condition} /> : null}
       {hasChildDisclosure ? (
         <DashboardAgentChildDisclosure
           childAgentCount={childAgentCount}

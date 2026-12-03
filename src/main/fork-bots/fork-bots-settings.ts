@@ -13,6 +13,8 @@ import { readAllBotSkillsOff } from './fork-bot-skill-switches'
 import { readAllBotClaudePlugins, readAllBotCodexPluginsOff } from './fork-bot-plugins'
 import { readAllBotMemoryAgentsOff, readAllBotMemorySharing } from './fork-memory-sharing'
 import { assistantBotId } from '../fork-assistant/assistant-mark'
+import { listArchivedChatIds } from './fork-chat-archive'
+import { listBotChatProjectsFromStore } from './bot-chat-projects'
 
 function readProjectBotsSettings(
   store: ForkStore,
@@ -47,6 +49,10 @@ export function readForkBotsSettings(store: ForkStore, host: ForkBotsHost): Fork
       projects[project.id] = settings
     }
   }
+  const chatProjects: Record<string, string> = {}
+  for (const filing of listBotChatProjectsFromStore(store)) {
+    chatProjects[filing.chatId] = filing.projectId
+  }
   return {
     defaultComputer: readDefaultComputer(store),
     projects,
@@ -57,6 +63,8 @@ export function readForkBotsSettings(store: ForkStore, host: ForkBotsHost): Fork
     botCodexPluginsOff: readAllBotCodexPluginsOff(store, host),
     botMemorySharing: readAllBotMemorySharing(store, host),
     botMemoryAgentsOff: readAllBotMemoryAgentsOff(store, host),
-    assistantBotId: assistantBotId(store)
+    assistantBotId: assistantBotId(store),
+    archivedChatIds: listArchivedChatIds(store),
+    chatProjects
   }
 }

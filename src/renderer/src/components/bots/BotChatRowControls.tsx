@@ -4,6 +4,8 @@ import { ChevronDown } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { useAppStore } from '@/store'
+import type { ChatConditionStatus } from '../../../../shared/fork-bots/chat-condition-status'
+import { ChatConditionBadge } from '../fork-bots/ChatConditionBadge'
 import type { Bot } from '../../../../shared/bot-types'
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import { selectFrontTab } from '@/store/slices/tabs/active-tab-selection'
@@ -55,11 +57,15 @@ const END_TEXT = 'min-w-0 truncate text-3xs whitespace-nowrap text-muted-foregro
  *  then the fold chevron, shown while folded or unfolded. Rows using it carry `group/bot-chat`. */
 export function BotChatRowEnd({
   text,
+  condition,
+  finishPill,
   fold,
   menu,
   className
 }: {
   text: string | null
+  condition?: ChatConditionStatus | null
+  finishPill?: React.ReactNode
   /** Null for a chat with nothing under it. */
   fold: { open: boolean; name: string; onToggle: () => void } | null
   /** Null for a row with no menu, whose text then stays on hover. */
@@ -74,7 +80,12 @@ export function BotChatRowEnd({
         className
       )}
     >
-      <span className={cn(END_TEXT, 'min-w-6', menu && MENU_TAKES_PLACE)}>{text}</span>
+      {finishPill}
+      {condition ? (
+        <ChatConditionBadge condition={condition} className={cn(menu && MENU_TAKES_PLACE)} />
+      ) : (
+        <span className={cn(END_TEXT, 'min-w-6', menu && MENU_TAKES_PLACE)}>{text}</span>
+      )}
       <span
         className="absolute top-1/2 right-0 -translate-y-1/2 data-[fold]:right-5"
         data-fold={fold ? '' : undefined}

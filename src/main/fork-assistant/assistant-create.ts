@@ -7,7 +7,7 @@ import { assistantBotId, markAssistant } from './assistant-mark'
 import { notifyForkBotsChanged } from '../fork-bots/fork-bots-changed'
 import { LOOK_AROUND_DEFAULTS } from '../../shared/bots/bot-look-around'
 
-export const ASSISTANT_NAME = 'Assistant'
+export const ASSISTANT_NAME = 'Willy'
 
 export type AssistantHost = {
   bots: {

@@ -16,6 +16,10 @@ import { useBotChatTree } from '../bots/use-bot-chat-tree'
 import { getVirtualRowTransform } from '../sidebar/worktree-list/viewport/virtual-rows'
 import type { ForkProjectChatsRow } from '../../../../shared/fork-bots/fork-project-chats-row-type'
 import { ForkProjectRoomLine } from './ForkProjectRoomLine'
+import { classifyBotChatCondition } from '../../../../shared/fork-bots/chat-condition-status'
+import { ChatConditionBadge } from './ChatConditionBadge'
+import { ChatFinishPill } from './ChatFinishPill'
+import { botTarget } from '@/lib/bot-hosts'
 
 type FiledChat = { bot: Bot; chat: BotChatTreeChat }
 
@@ -42,6 +46,13 @@ function BotFiledChatsReader({
 function FiledChatLine({ bot, chat }: FiledChat): React.JSX.Element {
   const t = useTranslate()
   const open = (): void => openBotSession(bot, chat.chatId)
+  const condition = classifyBotChatCondition(chat)
+  const canFinish =
+    !chat.closed &&
+    !chat.run &&
+    (condition === 'done' || condition === 'resolve') &&
+    chat.live === 'idle' &&
+    chat.runningTotal === 0
   return (
     <BotChatContextMenu bot={bot} chat={chat} onOpen={open}>
       <div
@@ -67,10 +78,19 @@ function FiledChatLine({ bot, chat }: FiledChat): React.JSX.Element {
         >
           {chat.title}
         </span>
-        <span className="max-w-[40%] shrink-0 truncate rounded-sm bg-muted px-1 text-2xs">
+        <span className="max-w-[30%] shrink-0 truncate rounded-sm bg-muted px-1 text-2xs">
           {bot.name}
         </span>
-        {chat.lastActiveAt > 0 ? (
+        {canFinish ? (
+          <ChatFinishPill
+            target={botTarget(bot)}
+            sessionId={chat.liveSessionId ?? chat.chatId}
+            className="group-hover/fork-chat:opacity-90"
+          />
+        ) : null}
+        {condition ? (
+          <ChatConditionBadge condition={condition} />
+        ) : chat.lastActiveAt > 0 ? (
           <span className="shrink-0 text-2xs tabular-nums">
             {formatShortTimeAgo(chat.lastActiveAt)}
           </span>

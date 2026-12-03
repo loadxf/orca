@@ -36,6 +36,7 @@ import { isBotBackgroundRun, type BotBackgroundRuns } from './bot-background-run
 import { BotDispatchPlacement } from './bot-chat-dispatches'
 import { chatPaneKey } from '../../shared/agent-session/view/structured-agent-session-projection'
 import { terminalRunChatId } from './bot-chat-tree-rows'
+import { isChatArchived } from '../fork-bots/fork-chat-archive'
 
 // As the chat tabs name an unnamed chat; a host string, like the tab titles it stands beside.
 const NEW_CHAT_TITLE = 'New chat'
@@ -129,10 +130,17 @@ function botChatBaseRow(
   record: AgentSessionConversationView,
   build: BotChatBasePartial
 ): BotChatRecordRow | null {
-  return botOfHomeWorkspace([bot], record.location.workspaceId) &&
-    !isBotBackgroundRun(ctx.backgroundRuns, record)
-    ? botChatRecordRow(record, build.rootOf, build.homeRoot)
-    : null
+  if (
+    !botOfHomeWorkspace([bot], record.location.workspaceId) ||
+    isBotBackgroundRun(ctx.backgroundRuns, record)
+  ) {
+    return null
+  }
+  const row = botChatRecordRow(record, build.rootOf, build.homeRoot)
+  if (!row || isChatArchived(row.id)) {
+    return null
+  }
+  return row
 }
 
 /** The chat a record is, or null for none of the bot's. */

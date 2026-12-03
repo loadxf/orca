@@ -13,6 +13,7 @@ import {
   useMobileSlackMirror
 } from './slack-mirror/use-mobile-slack-mirror'
 import { MobileSlackMirrorSheet } from './slack-mirror/MobileSlackMirrorSheet'
+import { MobileForkChatSessionScope } from '../../fork-bots/mobile-fork-chat-context'
 
 /** Gives the open chat its bot's identity: the route's bot, for the chat sessions it owns. */
 export function MobileSessionBotIdentity({
@@ -24,6 +25,18 @@ export function MobileSessionBotIdentity({
     client: RpcClient | null
     connState: ConnectionState
     activeSessionTab?: { type: string; sessionId?: string | null } | null
+    worktreeRepo?: string | null
+    worktreeName?: string | null
+    showToast?: (message: string, durationMs?: number) => void
+    nativeChatController?: {
+      nativeChatAgent: string | null
+      nativeChatTurnActive: boolean
+      nativeChatAwaitingInput: unknown
+      nativeChatAsk: unknown
+      nativeChatUsageLimit: unknown
+      nativeChatUnresolvedFailureRows: ReadonlySet<string>
+      nativeChatSessionLive: boolean
+    }
   }
   children: ReactNode
 }): React.JSX.Element {
@@ -55,7 +68,18 @@ export function MobileSessionBotIdentity({
     <MobileNativeChatBotIdentityContext.Provider value={turnBot}>
       <MobileNativeChatBotWaitsContext.Provider value={waits}>
         <MobileSlackMirrorContext.Provider value={slackMirror}>
-          {children}
+          {controller.nativeChatController ? (
+            <MobileForkChatSessionScope
+              client={controller.client}
+              sessionId={chatSessionId}
+              controller={controller}
+              nativeChatController={controller.nativeChatController}
+            >
+              {children}
+            </MobileForkChatSessionScope>
+          ) : (
+            children
+          )}
           <MobileSlackMirrorSheet
             mirror={slackMirror}
             open={sheetOpen && slackMirror !== null}

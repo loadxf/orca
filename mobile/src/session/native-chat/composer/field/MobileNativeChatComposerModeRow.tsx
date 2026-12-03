@@ -11,6 +11,8 @@ import { MobileNativeChatComposerPlanChip } from '../commands/MobileNativeChatCo
 import type { MobileNativeChatContext } from '../commands/MobileNativeChatContextUsage'
 import { mobileNativeChatComposerStylesSheet as stylesSheet } from './mobile-native-chat-composer-styles'
 import { useThemedStyles } from '../../../../theme/themed-styles'
+import { useMobileForkChatContext } from '../../../../fork-bots/mobile-fork-chat-context'
+import { MobileChatConditionBadge } from '../../../../fork-bots/MobileChatConditionBadge'
 
 /** The full composer's model pill and mode chips after +, which the idle pill leaves out. */
 export function MobileNativeChatComposerModeRow({
@@ -37,6 +39,7 @@ export function MobileNativeChatComposerModeRow({
   goalChip: ReactNode
 }): React.JSX.Element {
   const styles = useThemedStyles(stylesSheet)
+  const forkChat = useMobileForkChatContext()
   // A tap on the model pill or a chip keeps the field focused, so the box never folds under the finger.
   const keepsFocus = useKeyboardPersistingTaps('handled')
   // A request the sheet can't show (nothing it lists is settable) never opens it, so nothing would clear it.
@@ -76,6 +79,9 @@ export function MobileNativeChatComposerModeRow({
         ) : null}
         <MobileNativeChatComposerPlanChip options={sessionOptions} inputRef={fieldRef} />
         {goalChip}
+        {forkChat?.condition ? (
+          <MobileChatConditionBadge condition={forkChat.condition} size="sm" />
+        ) : null}
       </View>
     </Animated.View>
   )

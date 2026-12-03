@@ -36,6 +36,9 @@ import {
 } from './use-bot-sidebar-older-chats'
 import { useIsAssistant } from '../fork-assistant/use-is-assistant'
 import { withOngoingChatFirst } from '../fork-assistant/assistant-sidebar-order'
+import { classifyBotChatCondition } from '../../../../shared/fork-bots/chat-condition-status'
+import { ChatFinishPill } from '../fork-bots/ChatFinishPill'
+import { botTarget } from '@/lib/bot-hosts'
 
 /** Not a chat id: chat ids are session ids. */
 const OLDER_TOGGLE_KEY = '\u0000older-toggle'
@@ -304,6 +307,13 @@ function BotSidebarChat({
   const title = chat.title
   const label = useBotChatLabel(chat, title)
   const trailing = trailingText(t, view.trailing)
+  const condition = classifyBotChatCondition(chat)
+  const canFinish =
+    !chat.closed &&
+    !chat.run &&
+    (condition === 'done' || condition === 'resolve') &&
+    chat.live === 'idle' &&
+    chat.runningTotal === 0
   // A press only switches to the chat; only the chevron shows or hides its workers. Pressed while
   // its chat is already in front, it flashes that chat's pane so the press visibly lands.
   const pressRow = (event: { detail: number; repeat?: boolean }): void => {
@@ -360,13 +370,23 @@ function BotSidebarChat({
           </span>
           <BotChatRowEnd
             text={trailing}
+            condition={condition}
+            finishPill={
+              canFinish ? (
+                <ChatFinishPill
+                  target={botTarget(bot)}
+                  sessionId={chat.liveSessionId ?? chat.chatId}
+                  className="group-hover/bot-chat:opacity-90"
+                />
+              ) : null
+            }
             fold={foldable ? { open, name: title, onToggle: () => toggle(open) } : null}
             menu={
               botChatHasMenu(chat) ? (
                 <BotChatMoreButton bot={bot} chat={chat} onOpen={() => pressRow({ detail: 1 })} />
               ) : null
             }
-            className="max-w-[60%]"
+            className="max-w-[65%]"
           />
         </div>
       </BotChatContextMenu>

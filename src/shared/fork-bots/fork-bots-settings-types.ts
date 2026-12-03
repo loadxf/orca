@@ -31,6 +31,10 @@ export type ForkBotsSettings = {
   botMemoryAgentsOff: string[]
   /** The assistant's bot id (decision 33); null where there is none. */
   assistantBotId: string | null
+  /** Canonical chat ids moved to Archive via Finish. */
+  archivedChatIds?: string[]
+  /** Filed bot chats mapped from chatId to projectId. */
+  chatProjects?: Record<string, string>
 }
 
 /** One skill of a project a bot links for skills, by the project's repo and the skill's name. */

@@ -1,9 +1,9 @@
 import React from 'react'
-import { CircleX } from 'lucide-react'
-import { AgentQuestionIcon } from '@/components/agent/status/AgentQuestionIcon'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { formatShortTimeAgo } from '../../../../../../shared/time-format/short-time-ago'
 import { cn } from '@/lib/class-names'
+import { ChatConditionBadge } from '@/components/fork-bots/ChatConditionBadge'
+import type { ChatConditionStatus } from '../../../../../../shared/fork-bots/chat-condition-status'
 import type { SlotException, SlotSignal } from './worktree-card-slot-signal'
 import type { SlotTarget } from './worktree-card-slot-targets'
 import { SlotJumpTrigger } from './worktree-card-slot-jump'
@@ -80,31 +80,14 @@ type PillSignal = Extract<SlotSignal, { kind: 'needs' } | { kind: 'failed' }>
 /** The loud statuses get a labelled pill, so a card that needs you is hard to miss. */
 export function WorktreeCardStatusPill({ signal }: { signal: PillSignal }): React.JSX.Element {
   const t = useTranslate()
+  const condition: ChatConditionStatus = signal.kind === 'needs' ? 'needs-you' : 'resolve'
   return (
     <span
       data-worktree-card-slot={signal.kind}
       title={slotLabel(signal, t)}
-      className={cn(
-        'inline-flex h-4 shrink-0 items-center gap-1 whitespace-nowrap rounded-[5px] px-1.5 text-3xs leading-none font-semibold',
-        signal.kind === 'needs'
-          ? 'bg-agent-question/15 text-agent-question-text'
-          : 'bg-destructive/15 text-destructive'
-      )}
+      className="inline-flex h-4 shrink-0 items-center"
     >
-      {signal.kind === 'needs' ? (
-        // Same question glyph tabs, the dashboard and kanban use for an agent waiting on you.
-        <AgentQuestionIcon className="size-2.5 shrink-0" />
-      ) : (
-        // A crossed circle, not a red dot, so failed never reads like the blue unread dot.
-        <CircleX className="size-2.5 shrink-0" aria-hidden="true" />
-      )}
-      {signal.kind === 'failed'
-        ? t('sidebar.cardSlot.failed', 'Failed')
-        : signal.count > 1
-          ? t('sidebar.cardSlot.needYouCount', '{{count}} need you', {
-              count: signal.count
-            })
-          : t('sidebar.cardSlot.needsYou', 'Needs you')}
+      <ChatConditionBadge condition={condition} />
     </span>
   )
 }

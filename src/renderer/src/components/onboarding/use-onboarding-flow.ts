@@ -71,7 +71,7 @@ export function useOnboardingFlow(
   )
   const { yoloPermissions, yoloPermissionsChosen, setYoloPermissionsInteractive } =
     useOnboardingYoloPermissions(settings)
-  const [theme, setTheme] = useState<GlobalSettings['theme']>(settings?.theme ?? 'dark')
+  const [theme, setTheme] = useState<GlobalSettings['theme']>(settings?.theme ?? 'system')
   const [busyLabel, setBusyLabel] = useState<string | null>(null)
   const [, setError] = useState<string | null>(null)
 

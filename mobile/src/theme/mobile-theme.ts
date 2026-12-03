@@ -1,4 +1,4 @@
-import type { TextStyle } from 'react-native'
+import { Appearance, type TextStyle } from 'react-native'
 import { codeFontFamily } from './mobile-code-font'
 
 // Desktop's main.css tokens per scheme; keep mobile on these instead of introducing inline colors.
@@ -63,6 +63,11 @@ const darkColors = {
 
   // --status-success, --status-warning, --destructive
   statusGreen: '#86efac',
+  // 4-state chat conditions (Done, Resolve, Working, Needs You)
+  chatConditionDone: '#4ade80',
+  chatConditionResolve: '#f87171',
+  chatConditionWorking: '#60a5fa',
+  chatConditionNeedsYou: '#fb923c',
   statusAmber: '#eab308',
   // Amber as words: the fill colour is under 4.5:1 on white.
   statusAmberText: '#eab308',
@@ -162,6 +167,10 @@ const lightColors: MobilePalette = {
   onAccent: '#ffffff',
 
   statusGreen: '#147638',
+  chatConditionDone: '#15803d',
+  chatConditionResolve: '#dc2626',
+  chatConditionWorking: '#2563eb',
+  chatConditionNeedsYou: '#c2410c',
   statusAmber: '#ca8a04',
   statusAmberText: '#a16207',
   agentWorking: '#a16207',
@@ -211,7 +220,15 @@ export function paletteForScheme(scheme: MobileColorScheme): MobilePalette {
   return palettes[scheme]
 }
 
-let currentScheme: MobileColorScheme = 'dark'
+function readInitialMobileColorScheme(): MobileColorScheme {
+  try {
+    return Appearance.getColorScheme() === 'light' ? 'light' : 'dark'
+  } catch {
+    return 'dark'
+  }
+}
+
+let currentScheme: MobileColorScheme = readInitialMobileColorScheme()
 const schemeListeners = new Set<() => void>()
 
 export function getMobileColorScheme(): MobileColorScheme {

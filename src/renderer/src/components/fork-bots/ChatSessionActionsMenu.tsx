@@ -1,0 +1,127 @@
+import { ArrowLeftRight, Check, Forward, Loader2 } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { useTranslate } from '@/i18n/use-translate'
+import { useForkChatComposerContext } from './ForkChatComposerContext'
+import { useFinishChatAction } from './ChatFinishPill'
+import { ForkSwitchModelDialog } from './ForkSwitchModelDialog'
+import { ForkHandoffBotDialog } from './ForkHandoffBotDialog'
+
+export type ForkChatActionDialogKind = 'switch' | 'handoff' | null
+
+export function ForkChatActionDialogs({
+  dialog,
+  onClose
+}: {
+  dialog: ForkChatActionDialogKind
+  onClose: () => void
+}): React.JSX.Element | null {
+  const chat = useForkChatComposerContext()
+  if (!chat || !dialog) {
+    return null
+  }
+  return dialog === 'switch' ? (
+    <ForkSwitchModelDialog
+      sessionId={chat.sessionId}
+      target={chat.target}
+      currentAgent={chat.agent}
+      worktreeId={chat.worktreeId}
+      onOpenChange={(open) => {
+        if (!open) {
+          onClose()
+        }
+      }}
+    />
+  ) : (
+    <ForkHandoffBotDialog
+      sessionId={chat.sessionId}
+      target={chat.target}
+      onOpenChange={(open) => {
+        if (!open) {
+          onClose()
+        }
+      }}
+    />
+  )
+}
+
+export function ChatSessionActionsMenu({
+  isWorking,
+  onClosePopover,
+  onOpenDialog
+}: {
+  isWorking: boolean
+  onClosePopover: () => void
+  onOpenDialog: (dialog: Exclude<ForkChatActionDialogKind, null>) => void
+}): React.JSX.Element | null {
+  const t = useTranslate()
+  const chat = useForkChatComposerContext()
+  const { finishing, runFinish } = useFinishChatAction({
+    target: chat?.target ?? { kind: 'local' },
+    sessionId: chat?.sessionId ?? '',
+    onArchived: chat?.onArchived
+  })
+
+  if (!chat) {
+    return null
+  }
+
+  return (
+    <div className="border-t border-border p-1">
+      <div className="flex flex-col gap-0.5">
+        <Button
+          type="button"
+          variant="ghost"
+          size="xs"
+          className="w-full justify-start"
+          onClick={() => {
+            onClosePopover()
+            onOpenDialog('switch')
+          }}
+        >
+          <ArrowLeftRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <span>{t('fork.switchModel.menuItem', 'Switch model…')}</span>
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="xs"
+          className="w-full justify-start"
+          onClick={() => {
+            onClosePopover()
+            onOpenDialog('handoff')
+          }}
+        >
+          <Forward className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <span>{t('fork.handoffBot.menuItem', 'Handoff to bot…')}</span>
+        </Button>
+        {!isWorking ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            disabled={finishing}
+            className="w-full justify-start"
+            onClick={() => {
+              onClosePopover()
+              void runFinish()
+            }}
+          >
+            {finishing ? (
+              <Loader2
+                className="size-3.5 shrink-0 animate-spin text-muted-foreground motion-reduce:animate-none"
+                aria-hidden="true"
+              />
+            ) : (
+              <Check className="size-3.5 shrink-0 text-chat-condition-done" aria-hidden="true" />
+            )}
+            <span>
+              {finishing
+                ? t('fork.finishChat.finishing', 'Finishing…')
+                : t('fork.finishChat.action', 'Finish')}
+            </span>
+          </Button>
+        ) : null}
+      </div>
+    </div>
+  )
+}

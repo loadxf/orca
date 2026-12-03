@@ -44,6 +44,7 @@ import {
   admitNativeChatPastedText,
   projectNativeChatPastedText
 } from '../../paste/native-chat-composer-pasted-text-references'
+import { tryHandleForkChatNlCommand } from '../../../fork-bots/fork-chat-nl-dispatch'
 
 export type UseNativeChatStructuredComposerSendArgs = {
   agent: AgentType
@@ -202,6 +203,25 @@ export function useNativeChatStructuredComposerSend({
       }
       const prepareAttachments: StructuredAgentSessionAttachmentPreparation | undefined =
         stagedInput ? (input) => stagedInput.prepare(input, structuredTransport) : undefined
+      if (!hostCommand && attachments.length === 0 && structuredTransport.sessionId) {
+        const nlTarget = structuredTransport.runtimeEnvironmentId
+          ? {
+              kind: 'environment' as const,
+              environmentId: structuredTransport.runtimeEnvironmentId
+            }
+          : { kind: 'local' as const }
+        const handledNl = await tryHandleForkChatNlCommand({
+          text,
+          sessionId: structuredTransport.sessionId,
+          target: nlTarget
+        })
+        if (handledNl) {
+          transferred = true
+          consume()
+          finishNativeChatComposerSubmission(draftScopeKey, submission, false)
+          return true
+        }
+      }
       return dispatchNativeChatStructuredComposerText(
         structuredTransport,
         text,

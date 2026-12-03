@@ -8,6 +8,7 @@ import { useMobileColors } from '../../../theme/use-mobile-color-scheme'
 import { slackMirrorView } from '../../../../../src/shared/connectors/slack-mirror-state'
 import { useMobileSlackMirrorContext } from './use-mobile-slack-mirror'
 import { useMobileSlackMirrorCopy } from './mobile-slack-mirror-copy'
+import { MobileChatProjectFooter } from '../../../fork-bots/MobileChatProjectFooter'
 
 export function MobileSlackMirrorItem(): React.JSX.Element | null {
   const colors = useMobileColors()
@@ -15,25 +16,28 @@ export function MobileSlackMirrorItem(): React.JSX.Element | null {
   const mirror = useMobileSlackMirrorContext()
   const say = useMobileSlackMirrorCopy()
   if (!mirror) {
-    return null
+    return <MobileChatProjectFooter />
   }
   const view = slackMirrorView(mirror.link, mirror.botName)
   return (
-    <Pressable
-      onPress={mirror.openSheet}
-      accessibilityRole="button"
-      accessibilityLabel={say(view.label)}
-      style={({ pressed }) => [styles.item, pressed && styles.pressed]}
-      testID="native-chat-slack-mirror-item"
-    >
-      <View style={view.on ? undefined : styles.off}>
-        <MobileConnectorSourceIcon source="slack" size={12} />
-      </View>
-      <Text style={styles.label} numberOfLines={1}>
-        {view.on ? say(view.short) : say(view.label)}
-      </Text>
-      <ChevronDown size={12} color={colors.textMuted} />
-    </Pressable>
+    <>
+      <MobileChatProjectFooter />
+      <Pressable
+        onPress={mirror.openSheet}
+        accessibilityRole="button"
+        accessibilityLabel={say(view.label)}
+        style={({ pressed }) => [styles.item, pressed && styles.pressed]}
+        testID="native-chat-slack-mirror-item"
+      >
+        <View style={view.on ? undefined : styles.off}>
+          <MobileConnectorSourceIcon source="slack" size={12} />
+        </View>
+        <Text style={styles.label} numberOfLines={1}>
+          {view.on ? say(view.short) : say(view.label)}
+        </Text>
+        <ChevronDown size={12} color={colors.textMuted} />
+      </Pressable>
+    </>
   )
 }
 

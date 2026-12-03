@@ -37,6 +37,10 @@ import { parseExecutionHostId } from '../../../../shared/execution-host/executio
 import { BotChatTreeWorkerRow } from './BotChatTreeWorkerRow'
 import { BotChatContextMenu, BotChatMoreButton, botChatHasMenu } from './BotChatRowMenu'
 import { openBotSession } from './bot-session-open'
+import { classifyBotChatCondition } from '../../../../shared/fork-bots/chat-condition-status'
+import { ChatConditionBadge } from '../fork-bots/ChatConditionBadge'
+import { ChatFinishPill } from '../fork-bots/ChatFinishPill'
+import { botTarget } from '@/lib/bot-hosts'
 
 export function openChat(bot: Bot, chat: BotChatTreeChat): void {
   const { run } = chat
@@ -226,6 +230,14 @@ export function BotChatTreeGroup({
   const title = chat.title || t('bots.chats.untitled', 'New chat')
   const chatName = [source, title].filter(Boolean).join(' · ')
   const label = useBotChatLabel(chat, title)
+  const stop = stopIndex.bySession.get(chat.chatId) ?? null
+  const condition = classifyBotChatCondition(chat, { hasIssue: Boolean(stop) })
+  const canFinish =
+    !chat.closed &&
+    !chat.run &&
+    (condition === 'done' || condition === 'resolve') &&
+    chat.live === 'idle' &&
+    chat.runningTotal === 0
   const toggleFold = (): void => {
     if (!open && read) {
       loadMore(chat.chatId)
@@ -315,9 +327,21 @@ export function BotChatTreeGroup({
                 </span>
               ) : null}
               <span className="flex-1" />
-              {/* The ⋯ takes the time's place on hover, flush to the same edge, so nothing moves. */}
+              {canFinish ? (
+                <ChatFinishPill
+                  target={botTarget(bot)}
+                  sessionId={chat.liveSessionId ?? chat.chatId}
+                  className="relative z-10 group-hover/bot-chat:opacity-90"
+                />
+              ) : null}
+              {/* The ⋯ takes the status/time's place on hover, flush to the same edge, so nothing moves. */}
               <span className="group/chat-end relative flex h-5 min-w-6 shrink-0 items-center justify-end">
-                {chat.lastActiveAt > 0 ? (
+                {condition ? (
+                  <ChatConditionBadge
+                    condition={condition}
+                    className={cn(botChatHasMenu(chat) && MENU_TAKES_PLACE)}
+                  />
+                ) : chat.lastActiveAt > 0 ? (
                   <span
                     className={cn(
                       'text-2xs text-muted-foreground tabular-nums',

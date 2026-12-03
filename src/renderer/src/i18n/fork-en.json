@@ -239,6 +239,43 @@
         "button": "Learn this",
         "windowOnly": "Use this in the Orca window."
       }
+    },
+    "chatCondition": {
+      "done": "Done",
+      "resolve": "Resolve",
+      "working": "Working",
+      "needsYou": "Needs You"
+    },
+    "finishChat": {
+      "archived": "Chat finished and archived",
+      "stillOpen": "Still open ({{count}})",
+      "finishing": "Finishing…",
+      "action": "Finish",
+      "tooltip": "Review this chat for open items, update memory, and archive if complete"
+    },
+    "switchModel": {
+      "menuItem": "Switch model…",
+      "switched": "Switched to {{label}}",
+      "unmatched": "Could not match the selected model.",
+      "title": "Switch model",
+      "description": "Switch this chat to any available provider and model while retaining full context and memory.",
+      "pickerLabel": "Provider and model",
+      "confirm": "Switch"
+    },
+    "handoffBot": {
+      "menuItem": "Handoff to bot…",
+      "handedOff": "Handed off to {{bot}}",
+      "notFound": "Selected bot could not be found.",
+      "title": "Handoff to bot",
+      "description": "Send this session and its full context to another bot to continue.",
+      "noBots": "No bots are available on this computer.",
+      "chooseBot": "Choose a bot",
+      "notePlaceholder": "Optional note for the bot…",
+      "noteLabel": "Handoff note",
+      "confirm": "Handoff"
+    },
+    "composer": {
+      "projectLabel": "Project: {{name}}"
     }
   }
 }

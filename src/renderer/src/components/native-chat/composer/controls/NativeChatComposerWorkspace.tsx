@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { Folder, GitBranch, GitCommitHorizontal, Server } from 'lucide-react'
+import { Folder, FolderKanban, GitBranch, GitCommitHorizontal, Server } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
 import { toast } from 'sonner'
 import { useAppStore } from '@/store'
@@ -25,12 +25,14 @@ export function NativeChatComposerWorkspace({
   terminalTabId,
   structuredTransport,
   pendingCreationId,
-  isWorking = false
+  isWorking = false,
+  filedProjectName
 }: {
   terminalTabId: string
   pendingCreationId?: string
   structuredTransport?: NativeChatComposerWorkspaceTarget
   isWorking?: boolean
+  filedProjectName?: string
 }): React.JSX.Element {
   const t = useTranslate()
   const { worktreeId, runtimeEnvironmentId } = structuredTransport ?? {}
@@ -50,6 +52,7 @@ export function NativeChatComposerWorkspace({
   const {
     worktreeId: rowWorktreeId,
     repoId,
+    projectName,
     hostId,
     machine,
     checkout,
@@ -58,6 +61,7 @@ export function NativeChatComposerWorkspace({
     branch,
     head
   } = useAppStore(useShallow(selector))
+  const resolvedProjectName = filedProjectName ?? projectName
 
   const identity = getWorktreeGitIdentityDisplay({ branch, head })
   const label =
@@ -125,6 +129,16 @@ export function NativeChatComposerWorkspace({
 
   return (
     <div className="@container mt-1 flex h-5.5 shrink-0 min-w-0 items-center gap-1.5 px-3 text-2xs text-chat-foreground-faint">
+      {resolvedProjectName ? (
+        <span
+          data-composer-project=""
+          className="inline-flex min-w-0 max-w-44 shrink items-center gap-1 font-medium text-chat-foreground"
+          title={resolvedProjectName}
+        >
+          <FolderKanban className="size-3 shrink-0 text-chat-foreground-faint" aria-hidden />
+          <span className={FOOTER_TEXT}>{resolvedProjectName}</span>
+        </span>
+      ) : null}
       {hostId && (
         <span
           className={

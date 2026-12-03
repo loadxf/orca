@@ -62,6 +62,7 @@ export function createNativeChatComposerWorkspaceSelector(
   let presentation: {
     worktreeId?: string
     repoId?: string
+    projectName?: string
     hostId?: ExecutionHostId
     machine?: string
     checkout?: string
@@ -109,6 +110,7 @@ export function createNativeChatComposerWorkspaceSelector(
       pendingOwner?.hostId,
       unified,
       state.structuredSessionLaunchDirectoryByTabId[tabId],
+      state.projects,
       ...Object.values(catalog),
       // Names and connection status cannot change a chat's catalog address.
       ...(explicitHost
@@ -134,6 +136,9 @@ export function createNativeChatComposerWorkspaceSelector(
       const repo = row
         ? findIndexedRepoOwnerForHost(state.repos, row.repoId, host ?? 'local')
         : undefined
+      const project = repo
+        ? state.projects.find((entry) => entry.sourceRepoIds.includes(repo.id))
+        : undefined
       context = {
         host: host && !isUnresolvedOwnerHostId(host) ? host : undefined,
         row,
@@ -143,6 +148,7 @@ export function createNativeChatComposerWorkspaceSelector(
       presentation = {
         worktreeId: row?.id,
         repoId: repo?.id,
+        projectName: project?.displayName ?? repo?.displayName,
         checkout: row?.displayName,
         kind: row
           ? (repo && isFolderRepo(repo)) ||

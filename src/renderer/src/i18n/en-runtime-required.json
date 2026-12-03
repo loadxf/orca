@@ -3929,6 +3929,10 @@
         "working_other": "{{count}} working"
       }
     },
+    "cardSlot": {
+      "failed": "Failed",
+      "needYouCount": "{{count}} need you"
+    },
     "createProject": {
       "errors": {
         "createDirectoryFailed": "Failed to create directory: {{detail}}",

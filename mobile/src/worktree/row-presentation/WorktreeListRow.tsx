@@ -43,6 +43,8 @@ import { MobileRepoIcon } from '../../components/icons/MobileRepoIcon'
 import { WorktreeAgentList } from '../agent-lineage/presentation/WorktreeAgentList'
 import { WorktreeMetaGlyphs, prStateColor } from './WorktreeMetaGlyphs'
 import { worktreeListRowStylesSheet } from './worktree-list-row-styles'
+import { classifyAgentDotCondition } from '../../../../src/shared/fork-bots/chat-condition-status'
+import { MobileChatConditionBadge } from '../../fork-bots/MobileChatConditionBadge'
 import { PrStateIcon } from '../../source-control/review/status/PrStateIcon'
 import { WorktreeUnsavedName } from './WorktreeUnsavedName'
 import { SwipeRowActions } from '../../components/list/SwipeRowActions'
@@ -316,6 +318,7 @@ function WorktreeListRowComponent({
               {item.liveTerminalCount > 0 ? (
                 <Text style={styles.terminalCount}>{item.liveTerminalCount}</Text>
               ) : null}
+              <MobileChatConditionBadge condition={classifyAgentDotCondition(status)} />
             </View>
             {showMetaRow && (
               <View style={styles.worktreeMetaRow}>

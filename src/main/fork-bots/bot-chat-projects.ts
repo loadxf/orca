@@ -33,8 +33,9 @@ export function isLocalProject(catalog: ProjectCatalog, projectId: string): bool
     .some((setup) => setup.projectId === projectId && setup.hostId === LOCAL_EXECUTION_HOST_ID)
 }
 
-export function listBotChatProjects(catalog: ProjectCatalog): BotChatProjectFiling[] {
-  const store = getActiveForkStoreFor(catalog.getProjects())
+export function listBotChatProjectsFromStore(
+  store: ReturnType<typeof getActiveForkStoreFor>
+): BotChatProjectFiling[] {
   return store
     .list(KIND)
     .flatMap((record) =>
@@ -42,6 +43,11 @@ export function listBotChatProjects(catalog: ProjectCatalog): BotChatProjectFili
         ? [{ chatId: record.key, projectId: record.projectId, ...record.value }]
         : []
     )
+}
+
+export function listBotChatProjects(catalog: ProjectCatalog): BotChatProjectFiling[] {
+  const store = getActiveForkStoreFor(catalog.getProjects())
+  return listBotChatProjectsFromStore(store)
 }
 
 export function setBotChatProject(
