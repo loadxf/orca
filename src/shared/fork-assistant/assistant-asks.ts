@@ -30,8 +30,10 @@ export type AssistantActivity = {
   at: number
   /** What happened and why, in one line. */
   line: string
-  /** A file it changed, and what it held before (null: it didn't exist). */
-  undo?: { path: string; previous: string | null }
+  /** A file it changed, and what it held before (null: it didn't exist). `added`: the text it
+   *  appended, the only thing undo removes; `afterHash`: the file right after a whole-file change,
+   *  so undo refuses once anything else changed it. */
+  undo?: { path: string; previous: string | null; added?: string; afterHash?: string }
   undone?: true
 }
 

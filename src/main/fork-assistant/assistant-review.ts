@@ -3,7 +3,7 @@
 // sort allows. Lines for MEMORY.md and USER.md must be covered by the owner's own words, else they go
 // to notes. A draft Orca can't read changes nothing, and its chats stay unread for the next review.
 import { randomUUID } from 'node:crypto'
-import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises'
+import { appendFile, mkdir, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { agentSessionSendBodyFingerprint } from '../../shared/agent-session/requests/structured-agent-session-send-mutation'
 import { fenceQuotedText } from '../../shared/quoted-text-fence'
@@ -15,7 +15,7 @@ import { watchBotTurnEnds } from '../bots/bot-run-turn-watch'
 import { readBotMemorySharing } from '../fork-bots/fork-memory-sharing'
 import { getActiveForkStore } from '../fork-store/fork-store'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
-import { recordActivity } from './assistant-activity'
+import { readFileBefore, recordActivity, textHash } from './assistant-activity'
 import { isAssistantOutsideChat } from './assistant-chat-kind'
 import { takeRun } from './assistant-limits'
 import { assistantBotId } from './assistant-mark'
@@ -118,10 +118,11 @@ async function appendLines(path: string, lines: readonly string[], why: string):
   if (lines.length === 0) {
     return
   }
-  const previous = await readFile(path, 'utf8').catch(() => null)
+  const previous = await readFileBefore(path)
+  const added = lines.map((line) => `- ${line}\n`).join('')
   await mkdir(dirname(path), { recursive: true })
-  await appendFile(path, lines.map((line) => `- ${line}\n`).join(''), 'utf8')
-  recordActivity({ line: why, undo: { path, previous } })
+  await appendFile(path, added, 'utf8')
+  recordActivity({ line: why, undo: { path, previous, added } })
 }
 
 /** A bot's findings file keeps this many lines, newest last. */
@@ -150,16 +151,17 @@ async function writeFindings(
     const folder =
       run.sort === 'closed' ? join(home, 'memory', 'bots', 'closed') : join(home, 'memory', 'bots')
     const path = join(folder, `${slug(finding.bot)}.md`)
-    const previous = await readFile(path, 'utf8').catch(() => null)
+    const previous = await readFileBefore(path)
     const lines = [
       ...(previous ?? '').split('\n').filter(Boolean),
       `- ${day} (${run.sort}): ${finding.text.replace(/\s+/g, ' ')}`
     ].slice(-FINDINGS_KEPT)
+    const after = `${lines.join('\n')}\n`
     await mkdir(folder, { recursive: true })
-    await writeFile(path, `${lines.join('\n')}\n`, 'utf8')
+    await writeFile(path, after, 'utf8')
     recordActivity({
       line: `The review noted about ${finding.bot}: ${finding.text.slice(0, 120)}`,
-      undo: { path, previous }
+      undo: { path, previous, afterHash: textHash(after) }
     })
     written += 1
   }
@@ -199,12 +201,13 @@ export async function applyReviewDraft(
   )
   for (const skill of yours ? draft.skills : []) {
     const path = join(home, 'skills', skill.name, 'SKILL.md')
-    const previous = await readFile(path, 'utf8').catch(() => null)
+    const previous = await readFileBefore(path)
+    const after = `${skill.text}\n`
     await mkdir(dirname(path), { recursive: true })
-    await writeFile(path, `${skill.text}\n`, 'utf8')
+    await writeFile(path, after, 'utf8')
     recordActivity({
       line: `The review wrote its own skill ${skill.name}`,
-      undo: { path, previous }
+      undo: { path, previous, afterHash: textHash(after) }
     })
   }
   const findings = await writeFindings(home, run, draft.findings, day)
