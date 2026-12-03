@@ -139,8 +139,13 @@ export function setProjectLeader(
   args: { projectId: string; botId: string | null }
 ): void {
   assertForkOwner(caller, "a project's leader")
+  const input = hierarchyInput(store, host, args.projectId)
   if (args.botId !== null) {
-    assertOnProject(readAssignedBots(store, host, args.projectId), args.botId, 'The leader')
+    assertOnProject(input.botIds, args.botId, 'The leader')
+  }
+  // The old leader's own line comes back with the change, and may close a new loop.
+  if (!hierarchyLoop(hierarchyLines(input))) {
+    refuseLoop({ ...input, leaderBotId: args.botId }, botNamer(host), 'on this project')
   }
   const stored = readStoredHierarchy(store, args.projectId)
   writeStoredHierarchy(store, args.projectId, { ...stored, leaderBotId: args.botId })
