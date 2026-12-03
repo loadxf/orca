@@ -9,6 +9,7 @@ import { writeInChat } from '../bots/bot-chat-status-line'
 import { runtimeBotOwnerNotice } from '../bots/bot-could-not-finish'
 import { getActiveForkStore, type ForkStore } from '../fork-store/fork-store'
 import { fenceQuotedText } from '../../shared/quoted-text-fence'
+import { botMemoryDate } from '../../shared/bot-memory-lines'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { recordActivity } from './assistant-activity'
 import { waitingAsks } from './assistant-ask-store'
@@ -74,7 +75,10 @@ async function gather(
   try {
     const api = await googleApi(undefined)
     const calendar = await listCalendarEvents(api, { now: now.getTime() })
-    meetings = calendar.events.map((event) => ({ title: event.title, start: event.start }))
+    // An all-day event has a date, not a time to prepare for.
+    meetings = calendar.events
+      .filter((event) => !event.allDay)
+      .map((event) => ({ title: event.title, start: event.start }))
     parts.push(
       `Calendar today:\n${calendar.events.map((event) => `- ${event.start}: ${event.title} (${event.attendees.length} invited)`).join('\n') || '- nothing'}`
     )
@@ -102,7 +106,8 @@ function due(
   if (!setting?.on || routine === 'prep') {
     return false
   }
-  const day = now.toISOString().slice(0, 10)
+  // The local day, as the hour is local: a UTC day would fire twice, then drift.
+  const day = botMemoryDate(now)
   return (
     now.getHours() >= (setting.hour ?? DEFAULT_HOUR[routine]) &&
     store.read(DONE, `${routine}:${day}`) !== true
@@ -152,7 +157,7 @@ export async function assistantRoutineTick(
   if (!store || !Object.values(settings).some((entry) => entry?.on)) {
     return
   }
-  const day = now.toISOString().slice(0, 10)
+  const day = botMemoryDate(now)
   const dueNow = GATHER_ROUTINES.filter((routine) => due(routine, settings, store, now))
   const prepOn = settings.prep?.on === true
   if (dueNow.length === 0 && !prepOn) {

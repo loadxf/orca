@@ -7,6 +7,7 @@ import { appendFile, mkdir, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { agentSessionSendBodyFingerprint } from '../../shared/agent-session/requests/structured-agent-session-send-mutation'
 import { fenceQuotedText } from '../../shared/quoted-text-fence'
+import { botMemoryDate } from '../../shared/bot-memory-lines'
 import { botHomeFolder } from '../bots/bot-home'
 import { botChatReads } from '../bots/bot-chat-reads'
 import { closeBotSession, requireStructuredHost, startBotSession } from '../bots/bot-chat-session'
@@ -22,7 +23,6 @@ import { assistantBotId } from './assistant-mark'
 import { chatsToReview, markReviewRun, markReviewed } from './assistant-review-queue'
 import { reviewRuns, type ReviewRun, type ReviewSort } from './assistant-review-excerpts'
 import { proposeReviewChanges } from './assistant-review-changes'
-import { curateSkills } from './assistant-skill-curator'
 
 export type ReviewDraft = {
   memory: string[]
@@ -174,7 +174,7 @@ export async function applyReviewDraft(
   run: ReviewRun,
   draft: ReviewDraft
 ): Promise<string> {
-  const day = new Date().toISOString().slice(0, 10)
+  const day = botMemoryDate(new Date())
   const yours = run.sort === 'yours'
   const memory = yours ? draft.memory.filter((line) => coveredByOwner(line, run.ownerWords)) : []
   const user = yours ? draft.user.filter((line) => coveredByOwner(line, run.ownerWords)) : []
@@ -300,21 +300,4 @@ export async function reviewNow(
   } finally {
     reviewing = false
   }
-}
-
-const NIGHT = { from: 3, until: 8 }
-let lastNight = ''
-
-/** On the scheduler's minute tick: once a night, after Tidy-up's window opens. */
-export function assistantReviewTick(runtime: OrcaRuntimeService, now = new Date()): void {
-  const day = now.toISOString().slice(0, 10)
-  if (now.getHours() < NIGHT.from || now.getHours() >= NIGHT.until || lastNight === day) {
-    return
-  }
-  lastNight = day
-  const assistant = runtime.bots.list().find((bot) => bot.id === assistantBotId())
-  void reviewNow(runtime)
-    // Plan 9.3 (A51): then its unused skills go to the archive.
-    .then(() => (assistant ? curateSkills(botHomeFolder(assistant)) : []))
-    .catch((error: unknown) => console.warn('[assistant] review failed', error))
 }

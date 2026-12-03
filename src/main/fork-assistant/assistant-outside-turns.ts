@@ -3,6 +3,7 @@
 // ongoing chat; a reply to the sender and a hand-off to another bot become asks; one request for more
 // of the owner's own data is answered once in that chat.
 import { clipForOwner } from '../../shared/fork-assistant/assistant-asks'
+import { botMemoryDate } from '../../shared/bot-memory-lines'
 import { appendFile, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { AgentJournalRenderItem } from '../../shared/agent-session/journal/agent-session-journal-types'
@@ -84,7 +85,7 @@ async function writeNotes(assistantId: string, sessionId: string, notes: readonl
   }
   const folder = join(botHomeFolder(bot), 'memory', 'notes')
   await mkdir(folder, { recursive: true })
-  const day = new Date().toISOString().slice(0, 10)
+  const day = botMemoryDate(new Date())
   const lines = notes.map(
     (note) => `- ${day} (from outside chat ${sessionId}, someone else's words): ${note}\n`
   )
