@@ -43,6 +43,17 @@ describe('the review’s first stage', () => {
     expect(coveredByOwner('Owner secretly dislikes Builder', run('yours').ownerWords)).toBe(false)
   })
 
+  it('adds a line only once when a chat is reviewed again', async () => {
+    const home = await mkdtemp(join(tmpdir(), 'review-'))
+    const draft = readReviewDraft(DRAFT)!
+    await applyReviewDraft(home, run('yours'), draft)
+    const memory = await read(join(home, 'MEMORY.md'))
+    const notes = await read(join(home, 'memory', 'notes', 'review.md'))
+    await applyReviewDraft(home, run('yours'), draft)
+    expect(await read(join(home, 'MEMORY.md'))).toBe(memory)
+    expect(await read(join(home, 'memory', 'notes', 'review.md'))).toBe(notes)
+  })
+
   it('never writes memory from other bots’ or strangers’ turns', async () => {
     const home = await mkdtemp(join(tmpdir(), 'review-'))
     await applyReviewDraft(home, run('outside'), readReviewDraft(DRAFT)!)

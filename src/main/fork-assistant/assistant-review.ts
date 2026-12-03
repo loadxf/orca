@@ -3,7 +3,7 @@
 // sort allows. Lines for MEMORY.md and USER.md must be covered by the owner's own words, else they go
 // to notes. A draft Orca can't read changes nothing, and its chats stay unread for the next review.
 import { randomUUID } from 'node:crypto'
-import { appendFile, mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { agentSessionSendBodyFingerprint } from '../../shared/agent-session/requests/structured-agent-session-send-mutation'
 import { fenceQuotedText } from '../../shared/quoted-text-fence'
@@ -23,6 +23,7 @@ import { assistantBotId } from './assistant-mark'
 import { chatsToReview, markChatsReviewed, markReviewRun } from './assistant-review-queue'
 import { reviewRuns, type ReviewRun, type ReviewSort } from './assistant-review-excerpts'
 import { proposeReviewChanges } from './assistant-review-changes'
+import { appendLines } from './assistant-review-lines'
 
 export type ReviewDraft = {
   memory: string[]
@@ -114,17 +115,6 @@ export function reviewPrompt(run: ReviewRun): string {
   ].join('\n\n')
 }
 
-async function appendLines(path: string, lines: readonly string[], why: string): Promise<void> {
-  if (lines.length === 0) {
-    return
-  }
-  const previous = await readFileBefore(path)
-  const added = lines.map((line) => `- ${line}\n`).join('')
-  await mkdir(dirname(path), { recursive: true })
-  await appendFile(path, added, 'utf8')
-  recordActivity({ line: why, undo: { path, previous, added } })
-}
-
 /** A bot's findings file keeps this many lines, newest last. */
 export const FINDINGS_KEPT = 200
 
@@ -189,20 +179,20 @@ export async function applyReviewDraft(
           )
         ]
   ).map((line) => `${day} (${run.key}): ${line}`)
-  await appendLines(
+  const memoryAdded = await appendLines(
     join(home, 'MEMORY.md'),
     memory,
-    `The review added ${memory.length} line(s) to MEMORY.md`
+    (added) => `The review added ${added} line(s) to MEMORY.md`
   )
-  await appendLines(
+  const userAdded = await appendLines(
     join(home, 'USER.md'),
     user,
-    `The review added ${user.length} line(s) to USER.md`
+    (added) => `The review added ${added} line(s) to USER.md`
   )
-  await appendLines(
+  const notesAdded = await appendLines(
     join(home, 'memory', 'notes', 'review.md'),
     notes,
-    `The review wrote ${notes.length} note(s)`
+    (added) => `The review wrote ${added} note(s)`
   )
   for (const skill of yours ? draft.skills : []) {
     const path = join(home, 'skills', skill.name, 'SKILL.md')
@@ -216,7 +206,7 @@ export async function applyReviewDraft(
     })
   }
   const findings = await writeFindings(home, run, draft.findings, day)
-  return `Review (${run.key}): ${memory.length} memory, ${user.length} profile, ${notes.length} notes, ${findings} findings, ${run.sort === 'closed' ? 0 : draft.changes.length} change(s) proposed`
+  return `Review (${run.key}): ${memoryAdded} memory, ${userAdded} profile, ${notesAdded} notes, ${findings} findings, ${run.sort === 'closed' ? 0 : draft.changes.length} change(s) proposed`
 }
 
 /** One review run with no tools, on the tool-free agent if one is chosen; its reply, or null. */
