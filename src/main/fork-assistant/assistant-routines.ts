@@ -117,15 +117,17 @@ function due(
 
 /** A failed run is tried again, but not before this long, so a broken provider doesn't run every minute. */
 const RETRY_MS = 15 * 60_000
+/** Shorter than meeting prep's 10-minute window, so a failed prep is tried again inside it. */
+const PREP_RETRY_MS = 3 * 60_000
 
 /** Not done yet, and not failed in the last few minutes. */
-function mayRun(mark: unknown, now: Date): boolean {
+function mayRun(mark: unknown, now: Date, retryMs = RETRY_MS): boolean {
   if (mark === true) {
     return false
   }
   const failedAt =
     typeof mark === 'object' && mark !== null && 'failedAt' in mark ? mark.failedAt : null
-  return typeof failedAt !== 'number' || now.getTime() - failedAt >= RETRY_MS
+  return typeof failedAt !== 'number' || now.getTime() - failedAt >= retryMs
 }
 
 /** Done when it ran or today's runs are used up; a failed run is tried again later. */
@@ -193,7 +195,7 @@ export async function assistantRoutineTick(
   for (const meeting of prepOn ? meetings : []) {
     const minutes = (Date.parse(meeting.start) - now.getTime()) / 60_000
     const key = `prep:${meeting.start}:${meeting.title}`
-    if (minutes > 10 && minutes <= 20 && mayRun(store.read(DONE, key), now)) {
+    if (minutes > 10 && minutes <= 20 && mayRun(store.read(DONE, key), now, PREP_RETRY_MS)) {
       const outcome = await runRoutine(
         runtime,
         'prep',
