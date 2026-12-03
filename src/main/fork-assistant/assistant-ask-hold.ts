@@ -143,7 +143,9 @@ export async function holdForOwner(
     chatSessionId: chatSessionId ?? null,
     botNames
   }
-  if (context.runtime && !rule.run && allowed(call)) {
+  // A chat named only by claim may add a hold but never lift one.
+  const proven = caller.kind === 'bot' && caller.botId === assistant
+  if (proven && context.runtime && !rule.run && allowed(call)) {
     return {
       ranForOwner: await runAllowed(context.runtime, request.method, storedParams(params), summary)
     }
