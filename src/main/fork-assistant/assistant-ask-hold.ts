@@ -14,6 +14,7 @@ import { heldMessage, queueAsk } from './assistant-ask-store'
 import { GOOGLE_ASK_RULES } from './assistant-ask-google'
 import { TOOL_ASK_RULES } from './assistant-tool-hold'
 import { callerChatBot, kindRule, sessionBot } from './assistant-ask-kinds'
+import { ZodObject } from 'zod'
 import { RPC_PARAMS_BY_METHOD } from '../../shared/rpc-contract/rpc-params-catalog.generated'
 import { SPENDING_ASK_RULES } from './assistant-ask-spending'
 import { OUTSIDE_ASK_RULES } from './assistant-outside-turns'
@@ -76,9 +77,7 @@ export function storedParams(params: unknown): unknown {
  *  the wrong bot to "always allow". */
 function takesBotId(method: string): boolean {
   const schema: unknown = Object.getOwnPropertyDescriptor(RPC_PARAMS_BY_METHOD, method)?.value
-  const shape: unknown =
-    typeof schema === 'object' && schema !== null ? Reflect.get(schema, 'shape') : undefined
-  return typeof shape === 'object' && shape !== null && 'botId' in shape
+  return schema instanceof ZodObject && 'botId' in schema.shape
 }
 
 /** A `bots.*` command naming no bot (or an empty one) acts on the calling chat's; the stored copy

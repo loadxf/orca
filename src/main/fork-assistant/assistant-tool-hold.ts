@@ -113,11 +113,13 @@ function metaArgsOf(value: unknown, root = true, found: MetaArgs = { calls: [], 
     return found
   }
   const entries = Object.entries(value)
-  const named = entries.find(([key, entry]) => TOOL_KEYS.has(key) && typeof entry === 'string')
+  const named = entries.flatMap(([key, entry]) =>
+    TOOL_KEYS.has(key) && typeof entry === 'string' ? [{ key, name: entry }] : []
+  )[0]
   if (named) {
     found.calls.push({
-      name: named[1] as string,
-      args: Object.fromEntries(entries.filter(([key]) => key !== named[0]))
+      name: named.name,
+      args: Object.fromEntries(entries.filter(([key]) => key !== named.key))
     })
     found.code ||= root && entries.some(([key, entry]) => holdsCode(key, entry))
     return found
