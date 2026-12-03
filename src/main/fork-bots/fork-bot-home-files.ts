@@ -56,13 +56,45 @@ async function assertForkFilesTarget(method: string, params: unknown, ctx: RpcCo
   if (executionHostId !== LOCAL_EXECUTION_HOST_ID) {
     return
   }
-  for (const bot of homes) {
+  const bot = closedHomeAt(homes, worktree.path)
+  if (bot) {
+    throw new Error(
+      `${FORK_BOT_HOME_FILES}: ${bot.name}'s folder is read only through Orca's bot commands (orca bot memory read, orca bot chats); its files are not opened for an agent.`
+    )
+  }
+}
+
+/** The bot whose home is, holds, or is inside `path`, among homes the caller may not open. */
+function closedHomeAt<B extends Bot>(homes: readonly B[], path: string): B | undefined {
+  return homes.find((bot) => {
     const home = botHomeFolder(bot)
-    if (isPathInsideOrEqual(home, worktree.path) || isPathInsideOrEqual(worktree.path, home)) {
-      throw new Error(
-        `${FORK_BOT_HOME_FILES}: ${bot.name}'s folder is read only through Orca's bot commands (orca bot memory read, orca bot chats); its files are not opened for an agent.`
-      )
-    }
+    return isPathInsideOrEqual(home, path) || isPathInsideOrEqual(path, home)
+  })
+}
+
+export const FORK_BOT_HOME_LAUNCH = 'fork_bot_home_launch'
+
+/** `orca agent launch` into a bot's home: a chat there gets that bot's preamble, memory and fence, so
+ *  only the owner, that bot's own chat, or its agents while it shares its memory with them may. */
+export function assertForkBotHomeLaunch(
+  ctx: Pick<RpcContext, 'caller' | 'runtime'>,
+  target: { kind: string; workspacePath?: string; connectionId?: string | null }
+): void {
+  const caller = forkCallerOf(ctx)
+  if (caller.kind === 'owner' || target.kind !== 'existing' || !target.workspacePath) {
+    return
+  }
+  if (target.connectionId) {
+    return
+  }
+  const bot = closedHomeAt(
+    ctx.runtime.bots.list().filter((entry) => !opensHome(caller, entry)),
+    target.workspacePath
+  )
+  if (bot) {
+    throw new Error(
+      `${FORK_BOT_HOME_LAUNCH}: ${bot.name}'s home is its own; only you or ${bot.name} start chats there. Ask ${bot.name} through a request instead.`
+    )
   }
 }
 
