@@ -19,6 +19,7 @@ import type { UpcomingEvent } from './google-calendar-changes'
 import type { GoogleDefaultAccount } from './google-credential-store'
 import { senderAddress, type NewMail } from './google-gmail-changes'
 import { mailIsOwnersOwn } from '../fork-assistant/assistant-event-owner'
+import { assistantBotId } from '../fork-assistant/assistant-mark'
 
 type GmailRule = Extract<AutomationGoogleTrigger, { source: 'gmail' }>
 type CalendarRule = Extract<AutomationGoogleTrigger, { source: 'calendar' }>
@@ -120,8 +121,12 @@ function addressMatches(address: string, wanted: string): boolean {
 export function gmailRuleMatches(
   rule: GmailRule,
   mail: NewMail,
-  labelIds: ReadonlyMap<string, string> | null
+  labelIds: ReadonlyMap<string, string> | null,
+  target?: Pick<GoogleRuleTarget, 'botId' | 'account'>
 ): boolean {
+  if (target && !sentMailReaches(target, mail)) {
+    return false
+  }
   if (rule.from?.length) {
     const sender = senderAddress(mail.from)
     // A forged sender must never start a run, so a from= rule needs Gmail's domain check.
@@ -148,6 +153,18 @@ export function gmailRuleMatches(
     }
   }
   return true
+}
+
+/** Fork (plan 6.2): sent mail starts no rule but the assistant's, and only mail the owner sent to
+ *  themselves, which it reads as the owner's own request. */
+export function sentMailReaches(
+  target: Pick<GoogleRuleTarget, 'botId' | 'account'>,
+  mail: NewMail
+) {
+  return (
+    !mail.labelIds.includes('SENT') ||
+    (target.botId === assistantBotId() && mailIsOwnersOwn(target.account, mail))
+  )
 }
 
 export function gmailRunEvent(

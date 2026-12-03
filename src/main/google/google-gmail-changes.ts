@@ -17,7 +17,8 @@ const MESSAGE_READS_AT_ONCE = 10
 // Mail no rule should ever start on: the owner's own, unsent, junk or deleted.
 const IGNORED_LABELS = new Set(['SENT', 'DRAFT', 'SPAM', 'TRASH', 'CHAT'])
 
-// Fork (plan 6.2): mail the owner sent to themselves is both SENT and INBOX, and is new mail too.
+// Fork (plan 6.2): mail the owner sent to themselves is both SENT and INBOX, and is new mail too, but
+// only to the assistant (sentMailReaches); every other rule still ignores sent mail.
 const ignoredMail = (labelIds: readonly string[]) =>
   labelIds.some(
     (label) => IGNORED_LABELS.has(label) && !(label === 'SENT' && labelIds.includes('INBOX'))
@@ -145,7 +146,9 @@ function newMailOf(message: Message): NewMail {
     subject: header(message, 'Subject') ?? '',
     snippet: htmlToText(message.snippet ?? ''),
     at: sentAt(message),
-    senderVerified: senderVerified(message, from)
+    // Fork: Gmail sends only as the account's own verified addresses, and mail to oneself carries no
+    // DMARC result, so SENT vouches for the From address too.
+    senderVerified: (message.labelIds ?? []).includes('SENT') || senderVerified(message, from)
   }
 }
 
