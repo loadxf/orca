@@ -1,3 +1,5 @@
+export const ORCA_ICON_BACKGROUND = '#0d62ff'
+
 export const APP_ICON_OPTIONS = [
   { id: 'classic', label: 'Classic Orca' },
   { id: 'watercolor', label: 'Watercolor Orca' },

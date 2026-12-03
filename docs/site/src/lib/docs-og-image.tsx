@@ -14,6 +14,7 @@ const ogColors = {
   foreground: '#fafafa',
   card: '#171717',
   secondary: '#262626',
+  logoBackground: '#0d62ff',
   mutedForeground: '#a1a1a1',
   border: 'rgb(255 255 255 / 0.07)'
 } as const
@@ -95,7 +96,7 @@ export async function createDocsOgImage({ title, url }: { title: string; url: st
             height: 48,
             borderRadius: 8,
             border: `1px solid ${ogColors.border}`,
-            background: ogColors.secondary
+            background: ogColors.logoBackground
           }}
         >
           <img src={logoSrc} width={32} height={20} alt="" />
