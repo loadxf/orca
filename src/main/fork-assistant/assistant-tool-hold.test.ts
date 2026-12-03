@@ -59,6 +59,18 @@ describe('the assistant’s tool calls', () => {
     )
   })
 
+  it('asks for a meta tool whose effect it cannot tell: nested code, or code beside a tool name', () => {
+    const nested = {
+      tools: [{ tool_slug: 'COMPOSIO_REMOTE_WORKBENCH', arguments: { code_to_execute: 'x()' } }]
+    }
+    expect(askFirstToolKind('COMPOSIO_MULTI_EXECUTE_TOOL', nested)).toBe('send-outside')
+    expect(
+      askFirstToolKind('COMPOSIO_REMOTE_WORKBENCH', { action: 'list', code_to_execute: 'x()' })
+    ).toBe('send-outside')
+    const reads = { tools: [{ tool_slug: 'GITHUB_LIST_REPOS', arguments: { country_code: 'US' } }] }
+    expect(askFirstToolKind('COMPOSIO_MULTI_EXECUTE_TOOL', reads)).toBeNull()
+  })
+
   it('holds a sending call, lets reads and other bots through, and passes an approved call once', async () => {
     const held = response()
     expect(

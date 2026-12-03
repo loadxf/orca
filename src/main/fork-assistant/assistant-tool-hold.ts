@@ -69,35 +69,89 @@ function kindByName(words: readonly string[]): ToolKind | null {
   return words.some((word) => SEND_WORDS.includes(word)) ? 'send-outside' : null
 }
 
-/** The tool names a meta tool's arguments carry, at any depth. */
-function toolNamesIn(value: unknown, found: string[] = []): string[] {
+/** Argument keys that hold code or a command for a meta tool to run. */
+const CODE_WORDS = new Set([
+  'command',
+  'commands',
+  'cmd',
+  'script',
+  'bash',
+  'shell',
+  'python',
+  'javascript',
+  'snippet',
+  'program'
+])
+
+function holdsCode(key: string, value: unknown): boolean {
+  const runnable =
+    (typeof value === 'string' && value.trim() !== '') ||
+    (Array.isArray(value) && value.some((entry) => typeof entry === 'string'))
+  if (!runnable) {
+    return false
+  }
+  const words = wordsOf(key).filter(Boolean)
+  return (
+    words.some((word) => CODE_WORDS.has(word)) ||
+    (words.includes('code') &&
+      (words.length === 1 ||
+        words.some((word) => ['execute', 'exec', 'run', 'source'].includes(word))))
+  )
+}
+
+type MetaArgs = { calls: { name: string; args: Record<string, unknown> }[]; code: boolean }
+
+/** What a meta tool's arguments hold: each tool call they name, with the rest of its object as that
+ *  call's arguments, and whether code to run sits outside those calls. The arguments' own object is
+ *  the meta tool's, so code beside a tool key there still counts. */
+function metaArgsOf(value: unknown, root = true, found: MetaArgs = { calls: [], code: false }) {
   if (Array.isArray(value)) {
-    value.forEach((entry) => toolNamesIn(entry, found))
-  } else if (typeof value === 'object' && value !== null) {
-    for (const [key, entry] of Object.entries(value)) {
-      if (TOOL_KEYS.has(key) && typeof entry === 'string') {
-        found.push(entry)
-      } else {
-        toolNamesIn(entry, found)
-      }
+    value.forEach((entry) => metaArgsOf(entry, false, found))
+    return found
+  }
+  if (typeof value !== 'object' || value === null) {
+    return found
+  }
+  const entries = Object.entries(value)
+  const named = entries.find(([key, entry]) => TOOL_KEYS.has(key) && typeof entry === 'string')
+  if (named) {
+    found.calls.push({
+      name: named[1] as string,
+      args: Object.fromEntries(entries.filter(([key]) => key !== named[0]))
+    })
+    found.code ||= root && entries.some(([key, entry]) => holdsCode(key, entry))
+    return found
+  }
+  for (const [key, entry] of entries) {
+    if (holdsCode(key, entry)) {
+      found.code = true
+    } else {
+      metaArgsOf(entry, false, found)
     }
   }
   return found
 }
 
 /** The kind a tool asks first as, by the words in its name (or, for a tool that runs others, the
- *  tools its arguments name); null when it is free. A meta tool naming no tool can't be checked, so it asks. */
+ *  tools its arguments name, each classified the same way); null when it is free. A meta tool whose
+ *  effect can't be told (code to run, or no tool named) asks. */
 export function askFirstToolKind(name: string, args?: unknown): ToolKind | null {
   const words = wordsOf(name)
   const own = kindByName(words)
   if (own || !words.some((word) => META_WORDS.has(word))) {
     return own
   }
-  const inner = toolNamesIn(args)
-  if (inner.length === 0) {
+  const { calls, code } = metaArgsOf(args)
+  if (code || calls.length === 0) {
     return 'send-outside'
   }
-  return inner.map((tool) => kindByName(wordsOf(tool))).find((kind) => kind !== null) ?? null
+  for (const call of calls) {
+    const kind = askFirstToolKind(call.name, call.args)
+    if (kind) {
+      return kind
+    }
+  }
+  return null
 }
 
 type ToolCall = { id: string | number; name: string; arguments: unknown }
