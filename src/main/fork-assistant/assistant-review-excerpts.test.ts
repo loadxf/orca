@@ -14,7 +14,11 @@ function item(turn: string, body: Record<string, unknown>): AgentJournalRenderIt
     body
   } as unknown as AgentJournalRenderItem
 }
-const says = (role: 'user' | 'assistant', text: string, extra: Record<string, unknown> = {}) => ({
+const says = (
+  role: 'user' | 'assistant' | 'reasoning',
+  text: string,
+  extra: Record<string, unknown> = {}
+) => ({
   kind: 'message',
   role,
   blocks: [{ type: 'text', text }],
