@@ -224,7 +224,11 @@ export function runReview(runtime: OrcaRuntimeService, run: ReviewRun): Promise<
   return runPrompt(runtime, reviewPrompt(run))
 }
 
-/** A tool-free review run on any prompt (stage 1, stage 2, the provider check). */
+/** How long one of the assistant's own runs may take before Orca gives up on it. */
+export const ASSISTANT_RUN_LIMIT_MS = 4 * 60_000
+
+/** A tool-free review run on any prompt (stage 1, stage 2, a routine); null when it failed or ran
+ *  past the limit. */
 export async function runPrompt(runtime: OrcaRuntimeService, text: string): Promise<string | null> {
   const bot = runtime.bots.list().find((entry) => entry.id === assistantBotId())
   if (!bot) {
@@ -241,12 +245,20 @@ export async function runPrompt(runtime: OrcaRuntimeService, text: string): Prom
       message: { text, clientMessageId },
       background: true
     })
-    const ended = await turns.next({
-      sessionId,
-      clientMessageId,
-      fingerprint: agentSessionSendBodyFingerprint(sessionId, botMessageBody(text))
-    })
-    return 'message' in ended && ended.outcome === 'success' ? ended.message : null
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const ended = await Promise.race([
+      turns.next({
+        sessionId,
+        clientMessageId,
+        fingerprint: agentSessionSendBodyFingerprint(sessionId, botMessageBody(text))
+      }),
+      new Promise<'timed_out'>((resolve) => {
+        timer = setTimeout(() => resolve('timed_out'), ASSISTANT_RUN_LIMIT_MS)
+      })
+    ]).finally(() => clearTimeout(timer))
+    return ended !== 'timed_out' && 'message' in ended && ended.outcome === 'success'
+      ? ended.message
+      : null
   } finally {
     turns.dispose()
     await closeBotSession(runtime, sessionId).catch(() => undefined)
@@ -302,7 +314,8 @@ export async function reviewNow(
         lines.push(line)
         await proposeReviewChanges(run, draft.changes, {
           runtime,
-          draft: (prompt) => runPrompt(runtime, prompt)
+          // Each stage-2 draft is a run too, counted against today's review runs.
+          draft: async (prompt) => (takeRun('review') ? runPrompt(runtime, prompt) : null)
         }).catch((error: unknown) =>
           lines.push(`Review (${run.key}): its proposed changes failed: ${String(error)}`)
         )
