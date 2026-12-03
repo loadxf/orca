@@ -7,7 +7,11 @@ import { BOT_NAME_MAX_LENGTH } from '../../shared/bots/bot-record-schemas'
 import type { BotGroup } from '../../shared/bots/bot-group'
 import type { BotGroupRuntime } from '../bots/bot-group-runtime'
 import type { ForkStore } from '../fork-store/fork-store'
-import { onForkBotsChanged, notifyForkBotsChanged } from './fork-bots-changed'
+import {
+  onForkBotsChanged,
+  onForkProjectsMayHaveChanged,
+  notifyForkBotsChanged
+} from './fork-bots-changed'
 import { forkSettingsIfReady } from './fork-handover'
 import { readAssignedBots, type ForkBotsHost } from './fork-project-bots'
 import { readProjectHierarchySettings } from './fork-project-hierarchy'
@@ -143,8 +147,24 @@ export function startForkProjectRooms(groups: BotGroupRuntime, isCurrent: () => 
         }
       })
   }
+  // A repo change moves rooms only when it changes which projects there are.
+  const projectIds = (): string | null =>
+    forkSettingsIfReady(groups.runtime)
+      ?.catalog.getProjects()
+      .map((project) => project.id)
+      .sort()
+      .join(',') ?? null
+  let projectsSeen = projectIds()
+  const runIfProjectsChanged = (): void => {
+    const now = projectIds()
+    if (now !== null && now !== projectsSeen) {
+      projectsSeen = now
+      run()
+    }
+  }
   stopWatching?.()
-  stopWatching = onForkBotsChanged(run)
+  const stops = [onForkBotsChanged(run), onForkProjectsMayHaveChanged(runIfProjectsChanged)]
+  stopWatching = () => stops.forEach((stop) => stop())
   noteProjectRoomMembers((sessionId) => {
     const found = groups.store.memberOf(sessionId)
     return found ? { groupId: found.group.id, botId: found.member.botId } : null
