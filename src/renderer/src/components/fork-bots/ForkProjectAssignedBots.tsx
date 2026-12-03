@@ -6,7 +6,16 @@ import { Checkbox } from '../ui/checkbox'
 import { BotAvatar } from '../bots/BotAvatar'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
 import { MAX_PROJECT_BOTS } from '../../../../shared/fork-bots/fork-bots-settings-types'
-import { writeForkBotsSetting } from './use-fork-bots-settings'
+import { currentForkBotsSettings, writeForkBotsSetting } from './use-fork-bots-settings'
+
+type Toggle = { botId: string; on: boolean }
+
+const withToggles = (base: readonly string[], toggles: readonly Toggle[]): readonly string[] =>
+  toggles.reduce<readonly string[]>(
+    (list, { botId, on }) =>
+      on ? (list.includes(botId) ? list : [...list, botId]) : list.filter((id) => id !== botId),
+    base
+  )
 
 export function ForkProjectAssignedBots({
   projectId,
@@ -17,19 +26,40 @@ export function ForkProjectAssignedBots({
 }): React.JSX.Element {
   const t = useTranslate()
   const bots = useHostBots(LOCAL_EXECUTION_HOST_ID)
-  // Each toggle builds on the one before, not on a list the host hasn't answered yet; writes go in
-  // order. Only bots this computer still has are sent.
-  const [pending, setPending] = useState<readonly string[] | null>(null)
+  // Toggles not yet answered show on top of the host's list. Writes go in order, each applying its
+  // toggle to the list the host last answered, so one that failed is not sent again by the next.
+  // Only bots this computer still has are sent. Kept per project: the page can switch projects.
+  const [queue, setQueue] = useState<{ projectId: string; toggles: readonly Toggle[] }>({
+    projectId,
+    toggles: []
+  })
   const writes = useRef<Promise<unknown>>(Promise.resolve())
   const live = new Set(bots.map((bot) => bot.id))
-  const shown = (pending ?? assigned).filter((id) => live.has(id))
+  const queued = queue.projectId === projectId ? queue.toggles : []
+  const shown = withToggles(assigned, queued).filter((id) => live.has(id))
   const full = shown.length >= MAX_PROJECT_BOTS
   const toggle = (botId: string, on: boolean): void => {
-    const botIds = on ? [...shown, botId] : shown.filter((id) => id !== botId)
-    setPending(botIds)
+    const entry: Toggle = { botId, on }
+    setQueue((latest) => ({
+      projectId,
+      toggles: [...(latest.projectId === projectId ? latest.toggles : []), entry]
+    }))
     writes.current = writes.current
-      .then(() => writeForkBotsSetting('bots.fork.setProjectBots', { projectId, botIds }))
-      .finally(() => setPending((latest) => (latest === botIds ? null : latest)))
+      .then(() => {
+        const answered = currentForkBotsSettings()?.projects[projectId]?.botIds ?? assigned
+        const botIds = withToggles(answered, [entry]).filter((id) => live.has(id))
+        return writeForkBotsSetting('bots.fork.setProjectBots', { projectId, botIds })
+      })
+      .finally(() =>
+        setQueue((latest) =>
+          latest.projectId === projectId
+            ? {
+                projectId,
+                toggles: latest.toggles.filter((queuedToggle) => queuedToggle !== entry)
+              }
+            : latest
+        )
+      )
   }
   return (
     <div data-settings-row="" className="space-y-2 py-3">
