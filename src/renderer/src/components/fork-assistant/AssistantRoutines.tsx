@@ -12,8 +12,9 @@ export function AssistantRoutines(): React.JSX.Element {
   const [settings, setSettings] = useState<Settings>({})
   const [followUps, setFollowUps] = useState(false)
   useEffect(() => {
-    void window.api.forkBots?.readRoutines().then(setSettings)
-    void window.api.forkBots?.followUpsOn().then(setFollowUps)
+    // The web client's fallback API answers undefined, not the settings.
+    void window.api.forkBots?.readRoutines().then((value) => setSettings(value ?? {}))
+    void window.api.forkBots?.followUpsOn().then((on) => setFollowUps(on === true))
   }, [])
   const save = (next: Settings): void => {
     setSettings(next)

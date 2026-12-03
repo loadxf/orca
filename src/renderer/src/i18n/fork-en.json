@@ -235,7 +235,8 @@
       },
       "learn": {
         "note": "Make what you just did together a skill of its own.",
-        "button": "Learn this"
+        "button": "Learn this",
+        "windowOnly": "Use this in the Orca window."
       }
     }
   }

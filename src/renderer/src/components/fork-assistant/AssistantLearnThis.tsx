@@ -26,8 +26,12 @@ export function AssistantLearnThis({ botId }: { botId: string }): React.JSX.Elem
           void window.api.forkBots
             .learnThis()
             .then((result) => {
-              if (!result.ok) {
-                toast.error(result.message)
+              // The web client's fallback API answers undefined: this works only in the window.
+              if (!result?.ok) {
+                toast.error(
+                  result?.message ??
+                    t('fork.assistant.learn.windowOnly', 'Use this in the Orca window.')
+                )
               }
             })
             .finally(() => setSending(false))

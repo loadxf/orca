@@ -56,7 +56,7 @@ export function AssistantLimits(): React.JSX.Element | null {
               .reviewNow()
               .then((lines) =>
                 toast(
-                  lines.length > 0
+                  lines?.length
                     ? lines.join(' ')
                     : t('fork.assistant.review.nothing', 'Nothing new to review.')
                 )
