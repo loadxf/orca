@@ -170,7 +170,12 @@ async function launchDesktopMode(
   connectMainProcessConnectorCloud()
   // Decision 33: the assistant exists only where Orca has its window.
   if (state.core.runtime && state.store && !isOrcadSidecarLaunch()) {
-    startAssistant(state.core.runtime, state.store)
+    // A fork feature that fails must not stop Orca starting.
+    try {
+      startAssistant(state.core.runtime, state.store)
+    } catch (error) {
+      console.error('[assistant] could not start the assistant', error)
+    }
   }
   // Create the window before awaiting proxy readiness; the request guard already fences fetches.
   await state.initialProxyApplicationReady
