@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { ForkStore } from '../fork-store/fork-store'
 import {
   chatsToReview,
+  markChatsReviewed,
   markReviewRun,
   markReviewed,
   noteFinishedTurn
@@ -28,6 +29,31 @@ describe('the review queue', () => {
     noteFinishedTurn('chat', 200, store, botOf)
     expect(chatsToReview(store)).toEqual([
       { sessionId: 'chat', botId: 'builder', since: 100, lastTurnAt: 200 }
+    ])
+  })
+
+  it('moves a chat’s marker only as far as every written run read it', () => {
+    const store = ForkStore.inMemory()
+    for (const id of ['mixed', 'capped', 'empty', 'unwritten']) {
+      store.write('assistant.review.queue', id, { botId: 'builder', lastTurnAt: 100 })
+    }
+    const chats = ['mixed', 'capped', 'empty', 'unwritten'].map((sessionId) => ({
+      sessionId,
+      lastTurnAt: 100
+    }))
+    markChatsReviewed(
+      chats,
+      [
+        { key: 'yours', until: { mixed: 100, capped: 40 } },
+        { key: 'bots', until: { mixed: 100, unwritten: 100 } }
+      ],
+      new Set(['yours']),
+      store
+    )
+    expect(chatsToReview(store).map((chat) => [chat.sessionId, chat.since])).toEqual([
+      ['capped', 40],
+      ['mixed', 0],
+      ['unwritten', 0]
     ])
   })
 })

@@ -82,6 +82,25 @@ export function chatsToReview(store: ForkStore | null = activeStore()): QueuedCh
     .sort((a, b) => a.lastTurnAt - b.lastTurnAt)
 }
 
+/** After a review: a chat is read up to where every run that had its lines was written (the least
+ *  of their `until`s); a chat whose read gave no lines is read through; a chat in a run that was not
+ *  written, or whose read failed, stays where it was. */
+export function markChatsReviewed(
+  chats: readonly Pick<QueuedChat, 'sessionId' | 'lastTurnAt'>[],
+  runs: readonly { key: string; until: Readonly<Record<string, number>> }[],
+  written: ReadonlySet<string>,
+  store: ForkStore | null = activeStore()
+): void {
+  for (const chat of chats) {
+    const its = runs.filter((run) => run.until[chat.sessionId] !== undefined)
+    if (its.length === 0) {
+      markReviewed(chat.sessionId, chat.lastTurnAt, store)
+    } else if (its.every((run) => written.has(run.key))) {
+      markReviewed(chat.sessionId, Math.min(...its.map((run) => run.until[chat.sessionId]!)), store)
+    }
+  }
+}
+
 /** The review has read this chat up to `until`; a chat read through is dropped from the queue. */
 export function markReviewed(
   sessionId: string,

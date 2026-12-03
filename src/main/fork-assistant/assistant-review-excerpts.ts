@@ -16,7 +16,8 @@ export type ReviewRun = {
   lines: string[]
   /** The owner's own words in this run, which lines for MEMORY.md and USER.md must be covered by. */
   ownerWords: string[]
-  /** How far each chat was read. */
+  /** How far each chat was read: through its last turn, or to just before the first of its lines
+   *  this run had no room for. */
   until: Record<string, number>
   /** For a closed bot's run: that bot's name, the only bot it may write about. */
   closedBotName?: string
@@ -69,11 +70,11 @@ export type ChatForReview = QueuedChat & {
 }
 
 /** One chat's turns since its marker, each line under its turn's sort. */
-export function excerptChat(
-  chat: ChatForReview
-): { sort: ReviewSort; line: string; owner?: string }[] {
+type Excerpt = { sort: ReviewSort; line: string; at: number; owner?: string }
+
+export function excerptChat(chat: ChatForReview): Excerpt[] {
   const sorts = turnSorts(chat)
-  const out: { sort: ReviewSort; line: string; owner?: string }[] = []
+  const out: Excerpt[] = []
   for (const item of chat.items) {
     if (item.observedAt <= chat.since) {
       continue
@@ -90,6 +91,7 @@ export function excerptChat(
         out.push({
           sort,
           line: clip(`[${chat.botName}] ${who}: ${text}`),
+          at: item.observedAt,
           ...(owner ? { owner: text } : {})
         })
       }
@@ -97,6 +99,7 @@ export function excerptChat(
       const exit = field(body, 'exitCode')
       out.push({
         sort,
+        at: item.observedAt,
         line: clip(
           `[${chat.botName}] command ${body.name} failed${typeof exit === 'number' ? ` (exit ${exit})` : ''}`
         )
@@ -110,7 +113,7 @@ export function excerptChat(
 export function reviewRuns(chats: readonly ChatForReview[]): ReviewRun[] {
   const runs = new Map<string, ReviewRun>()
   for (const chat of chats) {
-    for (const { sort, line, owner } of excerptChat(chat)) {
+    for (const { sort, line, owner, at } of excerptChat(chat)) {
       const key = sort === 'closed' ? `closed:${chat.botId}` : sort
       const run = runs.get(key) ?? {
         key,
@@ -120,13 +123,18 @@ export function reviewRuns(chats: readonly ChatForReview[]): ReviewRun[] {
         until: {},
         ...(sort === 'closed' ? { closedBotName: chat.botName } : {})
       }
-      if (run.lines.length < EXCERPT_LIMITS.runLines) {
+      const fits = run.lines.length < EXCERPT_LIMITS.runLines
+      if (fits) {
         run.lines.push(line)
         if (owner) {
           run.ownerWords.push(owner)
         }
       }
-      run.until[chat.sessionId] = chat.lastTurnAt
+      // A line with no room is left for the next review, never marked read unseen.
+      run.until[chat.sessionId] = Math.min(
+        run.until[chat.sessionId] ?? chat.lastTurnAt,
+        fits ? chat.lastTurnAt : at - 1
+      )
       runs.set(key, run)
     }
   }

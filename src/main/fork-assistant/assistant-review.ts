@@ -20,7 +20,7 @@ import { readFileBefore, recordActivity, textHash } from './assistant-activity'
 import { isAssistantOutsideChat } from './assistant-chat-kind'
 import { takeRun } from './assistant-limits'
 import { assistantBotId } from './assistant-mark'
-import { chatsToReview, markReviewRun, markReviewed } from './assistant-review-queue'
+import { chatsToReview, markChatsReviewed, markReviewRun } from './assistant-review-queue'
 import { reviewRuns, type ReviewRun, type ReviewSort } from './assistant-review-excerpts'
 import { proposeReviewChanges } from './assistant-review-changes'
 
@@ -263,7 +263,7 @@ export async function reviewNow(
   try {
     const store = getActiveForkStore()
     const isHome = (id: string) => runtime.bots.list().some((bot) => bot.chatSessionId === id)
-    const chats = await Promise.all(
+    const read = await Promise.all(
       chatsToReview().map(async (chat) => ({
         ...chat,
         botName: runtime.bots.list().find((bot) => bot.id === chat.botId)?.name ?? chat.botId,
@@ -271,31 +271,41 @@ export async function reviewNow(
         outside: isAssistantOutsideChat(chat.sessionId, undefined, isHome),
         items: await botChatReads(runtime)
           .messagesSince(chat.sessionId, chat.since)
-          .catch(() => [])
+          .catch(() => null)
       }))
     )
+    // A chat that couldn't be read waits for the next review.
+    const chats = read.flatMap((chat) => (chat.items ? [{ ...chat, items: chat.items }] : []))
+    const runs = reviewRuns(chats)
+    const written = new Set<string>()
     const lines: string[] = []
-    for (const run of reviewRuns(chats)) {
+    for (const run of runs) {
       if (!takeRun('review')) {
         lines.push('Review: today’s review runs are used up; the rest waits for tomorrow.')
         break
       }
-      const draft = readReviewDraft((await runReview(runtime, run)) ?? '')
-      if (!draft) {
-        lines.push(`Review (${run.key}): the draft could not be read; nothing was written.`)
-        continue
+      try {
+        const draft = readReviewDraft((await runReview(runtime, run)) ?? '')
+        if (!draft) {
+          lines.push(`Review (${run.key}): the draft could not be read; nothing was written.`)
+          continue
+        }
+        const line = await apply(botHomeFolder(assistant), run, draft)
+        // Written: its chats' markers may move even if a proposed change fails below.
+        written.add(run.key)
+        recordActivity({ line })
+        lines.push(line)
+        await proposeReviewChanges(run, draft.changes, {
+          runtime,
+          draft: (prompt) => runPrompt(runtime, prompt)
+        }).catch((error: unknown) =>
+          lines.push(`Review (${run.key}): its proposed changes failed: ${String(error)}`)
+        )
+      } catch (error) {
+        lines.push(`Review (${run.key}) failed: ${String(error)}`)
       }
-      const line = await apply(botHomeFolder(assistant), run, draft)
-      await proposeReviewChanges(run, draft.changes, {
-        runtime,
-        draft: (prompt) => runPrompt(runtime, prompt)
-      })
-      for (const [sessionId, until] of Object.entries(run.until)) {
-        markReviewed(sessionId, until)
-      }
-      recordActivity({ line })
-      lines.push(line)
     }
+    markChatsReviewed(chats, runs, written)
     return lines
   } finally {
     reviewing = false
