@@ -4,6 +4,7 @@
 // it proves it is that bot's own chat, or its agent while the bot shares its memory with its agents.
 // Opening a file in the person's editor shows it to the person, not the agent, so those two commands
 // are left alone.
+import { isAbsolute, resolve } from 'node:path'
 import type { Bot } from '../../shared/bot-types'
 import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
 import { isPathInsideOrEqual } from '../../shared/file-access/cross-platform-path'
@@ -31,6 +32,21 @@ function worktreeOf(params: unknown): string | null {
     : null
 }
 
+/** A local path the command names outright: a terminal artifact's `absolutePath`, or an absolute
+ *  `pathText` to resolve. Its worktree is only where the path was seen, not where it points. */
+function namedLocalPath(params: unknown): string | null {
+  if (typeof params !== 'object' || params === null) {
+    return null
+  }
+  const absolute = Object.getOwnPropertyDescriptor(params, 'absolutePath')?.value
+  const text = Object.getOwnPropertyDescriptor(params, 'pathText')?.value
+  // Resolved, so a `..` can't step out of the path's own folder into a home.
+  if (typeof absolute === 'string') {
+    return resolve(absolute)
+  }
+  return typeof text === 'string' && isAbsolute(text) ? resolve(text) : null
+}
+
 function opensHome(caller: ForkCaller, bot: Pick<Bot, 'id'>): boolean {
   if (caller.kind === 'owner') {
     return true
@@ -56,7 +72,10 @@ async function assertForkFilesTarget(method: string, params: unknown, ctx: RpcCo
   if (executionHostId !== LOCAL_EXECUTION_HOST_ID) {
     return
   }
-  const bot = closedHomeAt(homes, worktree.path)
+  const named = namedLocalPath(params)
+  const bot =
+    closedHomeAt(homes, worktree.path) ??
+    (named ? homes.find((entry) => isPathInsideOrEqual(botHomeFolder(entry), named)) : undefined)
   if (bot) {
     throw new Error(
       `${FORK_BOT_HOME_FILES}: ${bot.name}'s folder is read only through Orca's bot commands (orca bot memory read, orca bot chats); its files are not opened for an agent.`
