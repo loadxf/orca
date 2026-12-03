@@ -14,7 +14,9 @@ vi.mock('../fork-bots/fork-session-bot', () => ({
 
 async function call(params: Record<string, unknown>) {
   const store = ForkStore.inMemory()
-  const context = { caller: LOCAL_CLI_RPC_CALLER, runtime: { bots: { list: () => [] } } as never }
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the hold reads only bots.list; nothing runs.
+  const runtime = { bots: { list: () => [] } } as never
+  const context = { caller: LOCAL_CLI_RPC_CALLER, runtime }
   setForkCaller(context, { kind: 'unknown' })
   return holdForOwner(
     { method: 'github.mergePR', params },

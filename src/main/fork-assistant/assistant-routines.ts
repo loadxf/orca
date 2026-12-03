@@ -123,7 +123,8 @@ function mayRun(mark: unknown, now: Date): boolean {
   if (mark === true) {
     return false
   }
-  const failedAt = typeof mark === 'object' && mark !== null ? Reflect.get(mark, 'failedAt') : null
+  const failedAt =
+    typeof mark === 'object' && mark !== null && 'failedAt' in mark ? mark.failedAt : null
   return typeof failedAt !== 'number' || now.getTime() - failedAt >= RETRY_MS
 }
 
