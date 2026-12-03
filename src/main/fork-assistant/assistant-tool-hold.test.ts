@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { ServerResponse } from 'node:http'
 import { ForkStore } from '../fork-store/fork-store'
 import type * as ForkStoreModule from '../fork-store/fork-store'
-import { askFirstToolKind, answerHeldToolCall } from './assistant-tool-hold'
+import { askFirstToolKind, answerHeldToolCall, TOOL_PASS_MS } from './assistant-tool-hold'
 import { claimAsk, waitingAsks } from './assistant-ask-store'
 import { runApprovedAsk } from './assistant-ask-run'
 
@@ -119,5 +119,27 @@ describe('the assistant’s tool calls', () => {
         'assistant'
       )
     ).toBe(true)
+  })
+
+  it('lets an approved call through only soon after the approval', async () => {
+    const send = () =>
+      answerHeldToolCall(
+        'assistant',
+        call('gmail_send_email', { to: 'lee@example.com' }),
+        response().res,
+        'gmail',
+        () => {},
+        'assistant'
+      )
+    vi.useFakeTimers()
+    try {
+      expect(send()).toBe(true)
+      const ask = waitingAsks(store).find((entry) => entry.summary.includes('lee@'))
+      await runApprovedAsk(claimAsk(ask!.id, 'approve', store)!, async () => ({ ok: true }), store)
+      vi.advanceTimersByTime(TOOL_PASS_MS + 1)
+      expect(send()).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

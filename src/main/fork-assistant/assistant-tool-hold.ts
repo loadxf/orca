@@ -9,6 +9,8 @@ import { askFingerprint, heldMessage, queueAsk } from './assistant-ask-store'
 import { assistantBotId } from './assistant-mark'
 import type { AskAnnouncer, AskFirstRule } from './assistant-ask-hold'
 import { notifyForkBotsChanged } from '../fork-bots/fork-bots-changed'
+import { forkBotHomeChat } from '../fork-bots/fork-session-bot'
+import { getActiveForkStore, type ForkStore } from '../fork-store/fork-store'
 
 const SEND_WORDS = [
   'send',
@@ -128,8 +130,27 @@ function toolCallOf(body: Buffer | undefined): ToolCall | null {
 const toolSummary = (tool: string, server: string, args: unknown) =>
   `Use the tool ${tool} (${server}) with ${clipForOwner(JSON.stringify(args), 300)}`
 
-/** Approved calls, by fingerprint, each let through once. */
-const passes = new Set<string>()
+/** Approved calls, by fingerprint, each let through once and only soon after the approval. Kept in
+ *  the fork store so a restart between approval and the retried call does not lose it. */
+const PASS = 'assistant.toolPass'
+export const TOOL_PASS_MS = 30 * 60_000
+
+function activeStore(): ForkStore | null {
+  try {
+    return getActiveForkStore()
+  } catch {
+    return null
+  }
+}
+
+function takePass(fingerprint: string, store: ForkStore | null, now: number): boolean {
+  const at = store?.read(PASS, fingerprint)
+  if (at === undefined) {
+    return false
+  }
+  store?.delete(PASS, fingerprint)
+  return typeof at === 'number' && now - at < TOOL_PASS_MS
+}
 
 const askParams = (server: string, call: ToolCall) => ({
   server,
@@ -146,7 +167,11 @@ export const TOOL_ASK_RULES: Readonly<Record<string, AskFirstRule>> = {
         field(params, 'arguments')
       ),
     run: async (ask) => {
-      passes.add(askFingerprint(RELAY_TOOL_CALL, ask.params))
+      const store = activeStore()
+      if (!store) {
+        return { ok: false, message: 'Orca could not record the approval; ask again.' }
+      }
+      store.write(PASS, askFingerprint(RELAY_TOOL_CALL, ask.params), Date.now())
       return {
         ok: true,
         line: `Your owner approved ${ask.id}: ${ask.summary}. Make that exact tool call again now; Orca lets it through once.`
@@ -176,7 +201,7 @@ export function answerHeldToolCall(
     return false
   }
   const params = askParams(server, call)
-  if (passes.delete(askFingerprint(RELAY_TOOL_CALL, params))) {
+  if (takePass(askFingerprint(RELAY_TOOL_CALL, params), activeStore(), Date.now())) {
     return false
   }
   const queued = queueAsk({
@@ -184,7 +209,8 @@ export function answerHeldToolCall(
     kind,
     summary: toolSummary(call.name, server, call.arguments),
     params,
-    chatSessionId: null
+    // The relay knows the bot, not the chat: Orca notes the answer in its ongoing chat.
+    chatSessionId: forkBotHomeChat(assistant)
   })
   if (queued.repeat === null) {
     announce(queued.ask)
