@@ -30,7 +30,7 @@ import { forkBotOfSession } from '../fork-bots/fork-session-bot'
 import { ownerCalendarToday } from './assistant-owner-calendar'
 import { readOutsideForm, type OutsideForm } from './assistant-outside-form'
 
-const NEED_ANSWERED = 'assistant.outsideNeed'
+export const NEED_ANSWERED = 'assistant.outsideNeed'
 export const OUTSIDE_REPLY = 'assistant.outsideReply'
 export const OUTSIDE_HANDOFF = 'assistant.outsideHandoff'
 
@@ -102,7 +102,7 @@ async function answerNeed(
   if (store.read(NEED_ANSWERED, sessionId) !== undefined) {
     return
   }
-  store.write(NEED_ANSWERED, sessionId, true)
+  store.write(NEED_ANSWERED, sessionId, Date.now())
   const answer = /^calendar/i.test(need)
     ? await ownerCalendarToday()
     : `Orca can hand this chat your calendar only; "${need}" is not something it gathers yet.`

@@ -22,7 +22,8 @@ export type GatherRoutine = (typeof GATHER_ROUTINES)[number]
 export type RoutineSettings = Partial<Record<GatherRoutine, { on: boolean; hour?: number }>>
 
 const ROUTINES = 'assistant.routines'
-const DONE = 'assistant.routines.done'
+export const ROUTINES_DONE = 'assistant.routines.done'
+const DONE = ROUTINES_DONE
 const DEFAULT_HOUR: Record<GatherRoutine, number> = { brief: 8, summary: 18, triage: 13, prep: 0 }
 
 const ASK: Record<GatherRoutine, string> = {

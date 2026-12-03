@@ -4,8 +4,10 @@ import { forkBotOfSession } from '../fork-bots/fork-session-bot'
 import { getActiveForkStore, type ForkStore } from '../fork-store/fork-store'
 
 const QUEUE = 'assistant.review.queue'
-const MARKER = 'assistant.review.marker'
-const RUNS = 'assistant.review.run'
+export const REVIEW_MARKER = 'assistant.review.marker'
+export const REVIEW_RUNS = 'assistant.review.run'
+const MARKER = REVIEW_MARKER
+const RUNS = REVIEW_RUNS
 
 export type QueuedChat = { sessionId: string; botId: string; since: number; lastTurnAt: number }
 
@@ -17,13 +19,22 @@ function activeStore(): ForkStore | null {
   }
 }
 
-/** A review's own run is never reviewed. */
-export function markReviewRun(sessionId: string, store: ForkStore | null = activeStore()): void {
-  store?.write(RUNS, sessionId, true)
+/** A review's own run is never reviewed; kept with when it ran, so old ones can be dropped. */
+export function markReviewRun(
+  sessionId: string,
+  store: ForkStore | null = activeStore(),
+  now = Date.now()
+): void {
+  store?.write(RUNS, sessionId, now)
 }
 
 export function isReviewRun(sessionId: string, store: ForkStore | null = activeStore()): boolean {
-  return store?.read(RUNS, sessionId) === true
+  return (store?.read(RUNS, sessionId) ?? undefined) !== undefined
+}
+
+/** Whether a chat is still queued for the review. */
+export function isQueuedForReview(sessionId: string, store: ForkStore): boolean {
+  return store.read(QUEUE, sessionId) !== undefined
 }
 
 /** Queues a bot's chat (not an agent's, not a review run) whose turn just ended. */

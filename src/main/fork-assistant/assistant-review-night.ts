@@ -7,6 +7,7 @@ import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { assistantBotId } from './assistant-mark'
 import { reviewNow } from './assistant-review'
 import { curateSkills } from './assistant-skill-curator'
+import { pruneAssistantRecords } from './assistant-record-pruning'
 
 const NIGHT = { from: 3, until: 8 }
 /** The local day the review last ran, kept so a restart inside the window doesn't run it again. */
@@ -43,4 +44,12 @@ export function assistantReviewTick(runtime: OrcaRuntimeService, now = new Date(
     // Plan 9.3 (A51): then its unused skills go to the archive.
     .then(() => (assistant ? curateSkills(botHomeFolder(assistant)) : []))
     .catch((error: unknown) => console.warn('[assistant] review failed', error))
+    .then(() =>
+      pruneAssistantRecords(
+        getActiveForkStore(),
+        (runtime.requireStore().listAutomations?.() ?? []).map((automation) => automation.id),
+        now.getTime()
+      )
+    )
+    .catch((error: unknown) => console.warn('[assistant] could not drop old records', error))
 }
