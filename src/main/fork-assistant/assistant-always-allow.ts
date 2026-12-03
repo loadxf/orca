@@ -80,14 +80,15 @@ function tainted(sessionId: string | null, store: ForkStore | null, now: number)
 const EMAIL = /[^\s<>"',;:()]+@[^\s<>"',;:()]+\.[a-z]{2,}/gi
 
 /** Whether a held call may run without asking: its kind is on, its narrowing covers it, and its chat
- *  hasn't just read what an outside chat wrote. `names`: the bots it acts on, by name. */
+ *  hasn't just read what an outside chat wrote. `botNames`: the bots it acts on, by name;
+ *  `recipients`: who it reaches, or null for a command that names none (a post, a comment). */
 export function alwaysAllows(
   call: {
     method: string
     kind: string
-    summary: string
     chatSessionId: string | null
     botNames: readonly string[]
+    recipients: readonly string[] | null
   },
   store: ForkStore | null = activeStore(),
   now = Date.now()
@@ -104,7 +105,7 @@ export function alwaysAllows(
   }
   const allowed = new Set(setting.only.map((item) => item.trim().toLowerCase()))
   if (call.kind === 'send-outside') {
-    const people = call.summary.match(EMAIL) ?? []
+    const people = call.recipients?.join(', ').match(EMAIL) ?? []
     return people.length > 0 && people.every((person) => allowed.has(person.toLowerCase()))
   }
   return call.botNames.length > 0 && call.botNames.every((name) => allowed.has(name.toLowerCase()))

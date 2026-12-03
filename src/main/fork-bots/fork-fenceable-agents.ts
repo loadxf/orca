@@ -151,6 +151,26 @@ export function forkSwitchKeepsClaude(
 const SWITCH_REASON =
   "this bot's memory sharing is restricted, so its chats and agents continue only on Claude Code, which Orca can keep out of other bots' memory"
 
+/** A bot's own chat put on another agent by a new chat or a changed default: the switch's rule. */
+export function assertForkBotAgentFenceable(botId: string, agent: string | undefined): void {
+  if (agent !== undefined) {
+    assertForkSwitchFenceable(getActiveForkStore(), { botId, agent: false }, agent)
+  }
+}
+
+/** Every launch of a bot's chat or its agent's, however it was started (a new chat, the bot's Chat,
+ *  an automation's own agent): a restricted one runs only on Claude Code. The assistant's outside
+ *  chats have no tools and no memory, so they are not judged. */
+export function assertForkBotChatLaunchFenceable(
+  owner: ForkSwitchedChatOwner | null,
+  provider: string,
+  toolFree: boolean
+): void {
+  if (owner && !toolFree) {
+    assertForkSwitchFenceable(getActiveForkStore(), owner, provider)
+  }
+}
+
 /** Refuses a switch that would drop the memory fence; any other switch goes ahead. */
 export function assertForkSwitchFenceable(
   store: ForkStore,

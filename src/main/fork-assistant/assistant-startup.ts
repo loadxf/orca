@@ -14,8 +14,10 @@ export function startAssistant(runtime: OrcaRuntimeService, store: Store): void 
     bots: runtime.bots,
     newBotAgent: async () => (await hostBotAgentChoices(runtime)).defaultAgent
   }
+  // An unreadable fork store fails the assistant, never Orca's start: read it inside the promise.
   const ensure = (): void => {
-    void ensureAssistant(host, getActiveForkStore())
+    void Promise.resolve()
+      .then(() => ensureAssistant(host, getActiveForkStore()))
       .then((bot) => {
         // Plan 8 (A37): search across chats comes on with the assistant, unless the owner ever set it.
         if (bot && store.getSettings().aiVaultSearch === undefined) {

@@ -21,7 +21,8 @@ export type ForkSessionBot = {
 }
 
 export type ForkSessionBotDeps = {
-  bots: () => readonly Pick<Bot, 'id' | 'name' | 'folderWorkspaceId'>[]
+  bots: () => readonly (Pick<Bot, 'id' | 'name' | 'folderWorkspaceId'> &
+    Partial<Pick<Bot, 'chatSessionId'>>)[]
   /** Null when the runtime has no orchestration database open. */
   db: () => OrchestrationDb | null
   records?: () => AgentSessionRecordReader | null
@@ -118,6 +119,11 @@ export function installForkSessionBots(deps: ForkSessionBotDeps): ForkSessionBot
 /** Whether a chat's bot can be told yet: false until the chat host's wiring is installed. */
 export function forkSessionBotsInstalled(): boolean {
   return active !== null
+}
+
+/** A bot's ongoing (Home) chat; null before the wiring is installed or when it has none. */
+export function forkBotHomeChat(botId: string): string | null {
+  return active?.deps.bots().find((entry) => entry.id === botId)?.chatSessionId ?? null
 }
 
 /** The session's bot with its current name; null before the wiring is installed or for no bot. */

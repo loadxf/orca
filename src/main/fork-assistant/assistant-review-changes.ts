@@ -4,6 +4,7 @@
 // turns. A change drawn from anything else always asks.
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { clipForOwner } from '../../shared/fork-assistant/assistant-asks'
 import { botHomeFolder } from '../bots/bot-home'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { recordActivity } from './assistant-activity'
@@ -54,7 +55,8 @@ export async function proposeReviewChanges(
   deps: ChangeDeps
 ): Promise<void> {
   const { runtime } = deps
-  for (const change of changes) {
+  // A closed bot's run writes only its own findings (plan 9.2): it proposes nothing.
+  for (const change of run.sort === 'closed' ? [] : changes) {
     const bot = runtime.bots
       .list()
       .find((entry) => entry.name.toLowerCase() === change.bot.toLowerCase())
@@ -82,10 +84,16 @@ export async function proposeReviewChanges(
       target.kind === 'soul'
         ? { botId: bot.id, soul: text, reason }
         : { botId: bot.id, skill: target.name, content: text, reason }
-    const summary = `${target.kind === 'soul' ? `Change ${bot.name}'s SOUL.md` : `Give ${bot.name} the skill ${target.name}`}: ${change.text.slice(0, 200)}`
+    const summary = `${target.kind === 'soul' ? `Change ${bot.name}'s SOUL.md` : `Give ${bot.name} the skill ${target.name}`}: ${clipForOwner(change.text, 200)}`
     const home =
       runtime.bots.list().find((entry) => entry.id === assistantBotId())?.chatSessionId ?? null
-    const call = { method, kind: 'change-bot', summary, chatSessionId: null, botNames: [bot.name] }
+    const call = {
+      method,
+      kind: 'change-bot',
+      chatSessionId: null,
+      botNames: [bot.name],
+      recipients: null
+    }
     // "Always allow" never applies to a change drawn from anything but the owner's own turns (plan 5.3).
     if (run.sort === 'yours' && alwaysAllows(call)) {
       const result = await ownerCall(runtime)(method, params)

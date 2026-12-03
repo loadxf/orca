@@ -13,6 +13,10 @@ import { isDefinitiveAbsence } from '../../shared/errors/definitive-filesystem-a
 // never see or drop it, deleting the profile deletes it, and it moves with projects (fork-store-project-carry).
 const FORK_STORE_FILE_NAME = 'orca-fork.json'
 const FORK_STORE_VERSION = 1
+const SAVE_RETRY_MS = 5_000
+// A disk that keeps refusing is tried less often, then only with the next change.
+const SAVE_RETRY_MAX_MS = 5 * 60_000
+const SAVE_RETRIES = 10
 
 export function forkStoreFile(profileId: string, userDataPath = getProfileUserDataPath()): string {
   return join(getOrcaProfileDirectory(profileId, userDataPath), FORK_STORE_FILE_NAME)
@@ -137,6 +141,19 @@ export class ForkStore {
     }
   }
 
+  /** Drops the records of `kind` that `keep` turns down, saving once; how many went. */
+  prune(kind: string, keep: (record: ForkRecord) => boolean): number {
+    const dropped = this.list(kind).filter((record) => !keep(record))
+    const entries = this.document.records[kind]
+    for (const record of dropped) {
+      delete entries?.[record.key]
+    }
+    if (dropped.length > 0) {
+      this.scheduleSave()
+    }
+    return dropped.length
+  }
+
   list(kind: string): ForkRecord[] {
     return Object.entries(this.document.records[kind] ?? {})
       .map(([key, entry]) => ({ key, projectId: entry.projectId, value: entry.value }))
@@ -200,20 +217,62 @@ export class ForkStore {
     }
   }
 
-  /** Resolves once every change made so far is on disk; rejects if the latest save failed. */
+  /** Resolves once every change made so far is on disk; rejects if the latest save failed. A save
+   *  waiting to be tried again is tried now. */
   flush(): Promise<void> {
+    if (this.retry) {
+      clearTimeout(this.retry)
+      this.retry = null
+      this.scheduleSave()
+    }
     return this.saving
   }
+
+  private retry: ReturnType<typeof setTimeout> | null = null
+  private failedSaves = 0
 
   private scheduleSave(): void {
     const file = this.file
     if (!file) {
       return
     }
-    // Each save writes the whole current document, so a failed one is repaired by the next.
-    this.saving = this.saving
+    // Each save writes the whole current document, so a failed one is repaired by the next; one is
+    // tried again soon even if nothing else changes.
+    const saving = this.saving
       .catch(() => undefined)
       .then(() => writePluginFileAtomically(file, `${JSON.stringify(this.document, null, 2)}\n`))
+    this.saving = saving
+    saving.then(
+      () => {
+        this.failedSaves = 0
+      },
+      (error: unknown) => {
+        this.failedSaves += 1
+        if (this.failedSaves > SAVE_RETRIES) {
+          console.error(
+            '[fork-store] Could not save the fork store; trying again with the next change.',
+            error
+          )
+          return
+        }
+        console.error('[fork-store] Could not save the fork store; trying again shortly.', error)
+        this.retryLater()
+      }
+    )
+  }
+
+  private retryLater(): void {
+    if (this.retry) {
+      return
+    }
+    this.retry = setTimeout(
+      () => {
+        this.retry = null
+        this.scheduleSave()
+      },
+      Math.min(SAVE_RETRY_MS * 2 ** (this.failedSaves - 1), SAVE_RETRY_MAX_MS)
+    )
+    this.retry.unref?.()
   }
 }
 
@@ -254,6 +313,13 @@ export async function loadActiveForkStore(profileId: string): Promise<void> {
       error
     )
   }
+}
+
+/** At quit: the last save of the active store, if any is still on its way. */
+export async function flushActiveForkStore(): Promise<void> {
+  await activeForkStore?.flush().catch((error: unknown) => {
+    console.error('[fork-store] The fork store could not be saved before quitting.', error)
+  })
 }
 
 export function getActiveForkStore(): ForkStore {

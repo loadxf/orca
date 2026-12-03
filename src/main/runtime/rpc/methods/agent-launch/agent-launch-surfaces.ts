@@ -37,9 +37,21 @@ import {
   agentLaunchTabViewerRule,
   type AgentLaunchView
 } from './agent-launch-tab-publication'
-import { assertForkAgentSurfaceFenceable } from '../../../../fork-bots/fork-fenceable-agents'
-// agent-launch.ts is at its line cap; its pre-effect fork check comes through here.
-export { assertForkAgentLaunchFenceable } from '../../../../fork-bots/fork-fenceable-agents'
+import {
+  assertForkAgentLaunchFenceable,
+  assertForkAgentSurfaceFenceable
+} from '../../../../fork-bots/fork-fenceable-agents'
+import { assertForkBotHomeLaunch } from '../../../../fork-bots/fork-bot-home-files'
+
+// agent-launch.ts is at its line cap; its pre-effect fork checks come through here.
+export function assertForkAgentLaunchAllowed(
+  context: RpcContext,
+  intent: { agent: string; target: Parameters<typeof assertForkBotHomeLaunch>[1]; cwd?: string },
+  mode: Parameters<typeof assertForkAgentLaunchFenceable>[1]['mode']
+): void {
+  assertForkAgentLaunchFenceable(context, { agent: intent.agent, mode })
+  assertForkBotHomeLaunch(context, intent.target, intent.cwd)
+}
 
 /** Replay-safe launches keep the nested attach in the same stable caller namespace as the launch. */
 export function agentLaunchSurfaceFactory(

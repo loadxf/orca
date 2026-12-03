@@ -39,7 +39,8 @@ export function AssistantAlwaysAllow(): React.JSX.Element {
   const kinds = useKinds()
   const [settings, setSettings] = useState<AlwaysAllowSettings>({})
   useEffect(() => {
-    void window.api.forkBots?.readAlwaysAllow().then(setSettings)
+    // The web client's fallback API answers undefined, not the settings.
+    void window.api.forkBots?.readAlwaysAllow().then((value) => setSettings(value ?? {}))
   }, [])
   const save = (next: AlwaysAllowSettings): void => {
     setSettings(next)

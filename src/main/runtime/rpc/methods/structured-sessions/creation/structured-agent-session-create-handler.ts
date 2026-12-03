@@ -5,6 +5,8 @@ import { agentSessionRefusalError } from '../../../../../../shared/agent-session
 import { agentSessionFingerprintConflict } from '../../../../../../shared/agent-session/lifecycle/operations/agent-session-mutation-envelope'
 import { AGENT_SESSION_CREATE_MESSAGE_RUNTIME_CAPABILITY } from '../../../../../../shared/agent-session/lifecycle/operations/agent-session-create-capabilities'
 import type { RpcContext } from '../../../core'
+import { assertForkBotHomeStart } from '../../../../../fork-bots/fork-bot-home-files'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../../../shared/execution-host/execution-host'
 import {
   ensureStructuredHostInstalled as ensureHostInstalled,
   requireStructuredHost as requireHost,
@@ -71,6 +73,11 @@ export async function handleStructuredAgentSessionCreate(
     throw agentSessionRefusalError('agent_session_operation_invalid', {
       reason: 'requestMalformed'
     })
+  }
+  if ('worktree' in params) {
+    await assertForkBotHomeStart(ctx, params.worktree)
+  } else if (params.location.executionHostId === LOCAL_EXECUTION_HOST_ID) {
+    await assertForkBotHomeStart(ctx, `id:${params.location.workspaceId}`)
   }
   if ('worktree' in params && params.forkFrom) {
     await ensureHostInstalled(ctx, params.agent)

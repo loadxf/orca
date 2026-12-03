@@ -9,12 +9,18 @@ import { assistantBotId } from './assistant-mark'
 
 const same = (a: string | undefined, b: string) => a?.trim().toLowerCase() === b.toLowerCase()
 
-/** Mail the owner sent only to themselves, with Gmail's own check that the From address is real. */
+/** Mail the owner sent only to themselves: sent from this account (Gmail's SENT label; a DMARC pass
+ *  proves only the domain, which other senders may share), with Gmail's check of the From address. */
 export function mailIsOwnersOwn(account: string, mail: NewMail): boolean {
   const others = [...mailboxAddresses(mail.to), ...mailboxAddresses(mail.cc)].filter(
     (address) => !same(address, account)
   )
-  return mail.senderVerified && same(senderAddress(mail.from), account) && others.length === 0
+  return (
+    mail.labelIds.includes('SENT') &&
+    mail.senderVerified &&
+    same(senderAddress(mail.from), account) &&
+    others.length === 0
+  )
 }
 
 export function eventIsOwners(event: AutomationRunEvent): boolean {
@@ -24,8 +30,8 @@ export function eventIsOwners(event: AutomationRunEvent): boolean {
   if (event.source === 'gmail') {
     return event.fromOwner === true
   }
-  // The organizer is shown by name when Google has one; then it can't be matched, and is a stranger's.
-  return event.source === 'calendar' && same(event.actor, event.google.account)
+  // The organizer's email, never the name shown for them.
+  return event.source === 'calendar' && same(event.actorId, event.google.account)
 }
 
 /** A run of the assistant that carries someone else's event runs in a new outside chat. A replayed

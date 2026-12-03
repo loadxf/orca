@@ -14,14 +14,17 @@ vi.mock('../fork-bots/fork-session-bot', () => ({
 
 async function call(params: Record<string, unknown>) {
   const store = ForkStore.inMemory()
-  const context = { caller: LOCAL_CLI_RPC_CALLER }
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the hold reads only bots.list; nothing runs.
+  const runtime = { bots: { list: () => [] } } as never
+  const context = { caller: LOCAL_CLI_RPC_CALLER, runtime }
   setForkCaller(context, { kind: 'unknown' })
   return holdForOwner(
     { method: 'github.mergePR', params },
     context,
     () => {},
     'assistant',
-    (input) => queueAsk(input, store)
+    (input) => queueAsk(input, store),
+    () => true
   )
 }
 
@@ -30,5 +33,9 @@ describe('a call with no token', () => {
     expect(await call({ number: 1, callerSessionId: 'its-chat' })).not.toBeNull()
     expect(await call({ number: 1 })).toBeNull()
     expect(await call({ number: 1, callerSessionId: 'someone-else' })).toBeNull()
+  })
+
+  it('is held even under always allow, since naming the chat is only a claim', async () => {
+    expect(await call({ number: 1, callerSessionId: 'its-chat' })).toHaveProperty('heldForOwner')
   })
 })

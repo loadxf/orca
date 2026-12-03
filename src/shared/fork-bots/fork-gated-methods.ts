@@ -13,6 +13,7 @@ export const FORK_GATED_RPC_METHODS: ReadonlySet<string> = new Set([
   'bots.memory.history',
   'bots.memory.undo',
   'bots.memory.read',
+  'bots.fork.searchMemory',
   'bots.tidyUp.now',
   'bots.tidyUp.undo',
   'bots.chats',

@@ -22,6 +22,7 @@ import { ConnectorTurnEvents } from '../connector-cloud/connector-turn-events'
 import { getCanonicalUserDataPath } from '../persistence/loading-store/user-data-path'
 import { getWorkspaceCleanupRunner } from '../workspaces/cleanup/workspace-cleanup-runner-registry'
 import { shutdownWatchersOnce } from '../startup/quit/filesystem-watcher-quit-shutdown'
+import { flushActiveForkStore } from '../fork-store/fork-store'
 
 // Config deletion is best effort, not durable state.
 const GROK_HOOK_CLEANUP_DEADLINE_MS = 2_000
@@ -264,6 +265,12 @@ export function beginDesktopCoreShutdown(
     { name: 'connector-turn-ends', promise: connectorTurnEndsFlush },
     { name: 'bot-memory-history', promise: botMemoryHistoryFlush },
     { name: 'bot-slack-icon-records', promise: botSlackIconRecordsFlush },
-    { name: 'state', promise: storeFlush }
+    { name: 'state', promise: storeFlush },
+    // Fork: its own store's last save, beside the profile's (fork-store.ts).
+    // After the profile's save, whether or not it succeeded: the fork store's last save is its own.
+    {
+      name: 'fork-store',
+      promise: storeFlush.catch(() => undefined).then(() => flushActiveForkStore())
+    }
   ]
 }

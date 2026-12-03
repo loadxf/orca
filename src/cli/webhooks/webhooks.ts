@@ -14,7 +14,7 @@ import type {
 } from '../../shared/rpc-contract/webhooks-params'
 import type { CommandHandler } from '../dispatch/dispatch'
 import { getOptionalStringFlag, getRequiredStringFlag } from '../arguments/flags'
-import { printResult } from '../output/command-result-output'
+import { printIfHeld, printResult } from '../output/command-result-output'
 import { formatAutomationShow, printAutomationResult } from '../automations/automation-format'
 import type { RuntimeRpcSuccess } from '../../shared/remote-runtime/rpc/runtime-rpc-envelope'
 import { RuntimeClientError } from '../runtime/connection/types'
@@ -102,6 +102,10 @@ export function printSavedAutomation(
   on: readonly AutomationEventTrigger[] | undefined,
   before?: Automation
 ): void {
+  // Fork (plan 5.2): a save the owner approves first has no automation to show yet.
+  if (printIfHeld(saved, json)) {
+    return
+  }
   const rule = automationWebhookTrigger(saved.result.automation)
   // An edit that kept the hook keeps its URL and card.
   const made =

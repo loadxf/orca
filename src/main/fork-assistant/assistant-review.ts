@@ -3,10 +3,11 @@
 // sort allows. Lines for MEMORY.md and USER.md must be covered by the owner's own words, else they go
 // to notes. A draft Orca can't read changes nothing, and its chats stay unread for the next review.
 import { randomUUID } from 'node:crypto'
-import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { agentSessionSendBodyFingerprint } from '../../shared/agent-session/requests/structured-agent-session-send-mutation'
 import { fenceQuotedText } from '../../shared/quoted-text-fence'
+import { botMemoryDate } from '../../shared/bot-memory-lines'
 import { botHomeFolder } from '../bots/bot-home'
 import { botChatReads } from '../bots/bot-chat-reads'
 import { closeBotSession, requireStructuredHost, startBotSession } from '../bots/bot-chat-session'
@@ -15,14 +16,14 @@ import { watchBotTurnEnds } from '../bots/bot-run-turn-watch'
 import { readBotMemorySharing } from '../fork-bots/fork-memory-sharing'
 import { getActiveForkStore } from '../fork-store/fork-store'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
-import { recordActivity } from './assistant-activity'
+import { readFileBefore, recordActivity, textHash } from './assistant-activity'
 import { isAssistantOutsideChat } from './assistant-chat-kind'
 import { takeRun } from './assistant-limits'
 import { assistantBotId } from './assistant-mark'
-import { chatsToReview, markReviewRun, markReviewed } from './assistant-review-queue'
+import { chatsToReview, markChatsReviewed, markReviewRun } from './assistant-review-queue'
 import { reviewRuns, type ReviewRun, type ReviewSort } from './assistant-review-excerpts'
 import { proposeReviewChanges } from './assistant-review-changes'
-import { curateSkills } from './assistant-skill-curator'
+import { appendLines } from './assistant-review-lines'
 
 export type ReviewDraft = {
   memory: string[]
@@ -114,16 +115,6 @@ export function reviewPrompt(run: ReviewRun): string {
   ].join('\n\n')
 }
 
-async function appendLines(path: string, lines: readonly string[], why: string): Promise<void> {
-  if (lines.length === 0) {
-    return
-  }
-  const previous = await readFile(path, 'utf8').catch(() => null)
-  await mkdir(dirname(path), { recursive: true })
-  await appendFile(path, lines.map((line) => `- ${line}\n`).join(''), 'utf8')
-  recordActivity({ line: why, undo: { path, previous } })
-}
-
 /** A bot's findings file keeps this many lines, newest last. */
 export const FINDINGS_KEPT = 200
 
@@ -150,16 +141,17 @@ async function writeFindings(
     const folder =
       run.sort === 'closed' ? join(home, 'memory', 'bots', 'closed') : join(home, 'memory', 'bots')
     const path = join(folder, `${slug(finding.bot)}.md`)
-    const previous = await readFile(path, 'utf8').catch(() => null)
+    const previous = await readFileBefore(path)
     const lines = [
       ...(previous ?? '').split('\n').filter(Boolean),
       `- ${day} (${run.sort}): ${finding.text.replace(/\s+/g, ' ')}`
     ].slice(-FINDINGS_KEPT)
+    const after = `${lines.join('\n')}\n`
     await mkdir(folder, { recursive: true })
-    await writeFile(path, `${lines.join('\n')}\n`, 'utf8')
+    await writeFile(path, after, 'utf8')
     recordActivity({
       line: `The review noted about ${finding.bot}: ${finding.text.slice(0, 120)}`,
-      undo: { path, previous }
+      undo: { path, previous, afterHash: textHash(after) }
     })
     written += 1
   }
@@ -172,43 +164,49 @@ export async function applyReviewDraft(
   run: ReviewRun,
   draft: ReviewDraft
 ): Promise<string> {
-  const day = new Date().toISOString().slice(0, 10)
+  const day = botMemoryDate(new Date())
   const yours = run.sort === 'yours'
   const memory = yours ? draft.memory.filter((line) => coveredByOwner(line, run.ownerWords)) : []
   const user = yours ? draft.user.filter((line) => coveredByOwner(line, run.ownerWords)) : []
-  const notes = [
-    ...(run.sort === 'closed' ? [] : draft.notes),
-    ...[...draft.memory, ...draft.user].filter(
-      (line) => !memory.includes(line) && !user.includes(line)
-    )
-  ].map((line) => `${day} (${run.key}): ${line}`)
-  await appendLines(
+  // A closed bot's run writes only its BOT findings, in memory/bots/closed/: no notes at all.
+  const notes = (
+    run.sort === 'closed'
+      ? []
+      : [
+          ...draft.notes,
+          ...[...draft.memory, ...draft.user].filter(
+            (line) => !memory.includes(line) && !user.includes(line)
+          )
+        ]
+  ).map((line) => `${day} (${run.key}): ${line}`)
+  const memoryAdded = await appendLines(
     join(home, 'MEMORY.md'),
     memory,
-    `The review added ${memory.length} line(s) to MEMORY.md`
+    (added) => `The review added ${added} line(s) to MEMORY.md`
   )
-  await appendLines(
+  const userAdded = await appendLines(
     join(home, 'USER.md'),
     user,
-    `The review added ${user.length} line(s) to USER.md`
+    (added) => `The review added ${added} line(s) to USER.md`
   )
-  await appendLines(
+  const notesAdded = await appendLines(
     join(home, 'memory', 'notes', 'review.md'),
     notes,
-    `The review wrote ${notes.length} note(s)`
+    (added) => `The review wrote ${added} note(s)`
   )
   for (const skill of yours ? draft.skills : []) {
     const path = join(home, 'skills', skill.name, 'SKILL.md')
-    const previous = await readFile(path, 'utf8').catch(() => null)
+    const previous = await readFileBefore(path)
+    const after = `${skill.text}\n`
     await mkdir(dirname(path), { recursive: true })
-    await writeFile(path, `${skill.text}\n`, 'utf8')
+    await writeFile(path, after, 'utf8')
     recordActivity({
       line: `The review wrote its own skill ${skill.name}`,
-      undo: { path, previous }
+      undo: { path, previous, afterHash: textHash(after) }
     })
   }
   const findings = await writeFindings(home, run, draft.findings, day)
-  return `Review (${run.key}): ${memory.length} memory, ${user.length} profile, ${notes.length} notes, ${findings} findings, ${draft.changes.length} change(s) proposed`
+  return `Review (${run.key}): ${memoryAdded} memory, ${userAdded} profile, ${notesAdded} notes, ${findings} findings, ${run.sort === 'closed' ? 0 : draft.changes.length} change(s) proposed`
 }
 
 /** One review run with no tools, on the tool-free agent if one is chosen; its reply, or null. */
@@ -216,7 +214,11 @@ export function runReview(runtime: OrcaRuntimeService, run: ReviewRun): Promise<
   return runPrompt(runtime, reviewPrompt(run))
 }
 
-/** A tool-free review run on any prompt (stage 1, stage 2, the provider check). */
+/** How long one of the assistant's own runs may take before Orca gives up on it. */
+export const ASSISTANT_RUN_LIMIT_MS = 4 * 60_000
+
+/** A tool-free review run on any prompt (stage 1, stage 2, a routine); null when it failed or ran
+ *  past the limit. */
 export async function runPrompt(runtime: OrcaRuntimeService, text: string): Promise<string | null> {
   const bot = runtime.bots.list().find((entry) => entry.id === assistantBotId())
   if (!bot) {
@@ -233,12 +235,20 @@ export async function runPrompt(runtime: OrcaRuntimeService, text: string): Prom
       message: { text, clientMessageId },
       background: true
     })
-    const ended = await turns.next({
-      sessionId,
-      clientMessageId,
-      fingerprint: agentSessionSendBodyFingerprint(sessionId, botMessageBody(text))
-    })
-    return 'message' in ended && ended.outcome === 'success' ? ended.message : null
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const ended = await Promise.race([
+      turns.next({
+        sessionId,
+        clientMessageId,
+        fingerprint: agentSessionSendBodyFingerprint(sessionId, botMessageBody(text))
+      }),
+      new Promise<'timed_out'>((resolve) => {
+        timer = setTimeout(() => resolve('timed_out'), ASSISTANT_RUN_LIMIT_MS)
+      })
+    ]).finally(() => clearTimeout(timer))
+    return ended !== 'timed_out' && 'message' in ended && ended.outcome === 'success'
+      ? ended.message
+      : null
   } finally {
     turns.dispose()
     await closeBotSession(runtime, sessionId).catch(() => undefined)
@@ -260,7 +270,7 @@ export async function reviewNow(
   try {
     const store = getActiveForkStore()
     const isHome = (id: string) => runtime.bots.list().some((bot) => bot.chatSessionId === id)
-    const chats = await Promise.all(
+    const read = await Promise.all(
       chatsToReview().map(async (chat) => ({
         ...chat,
         botName: runtime.bots.list().find((bot) => bot.id === chat.botId)?.name ?? chat.botId,
@@ -268,50 +278,44 @@ export async function reviewNow(
         outside: isAssistantOutsideChat(chat.sessionId, undefined, isHome),
         items: await botChatReads(runtime)
           .messagesSince(chat.sessionId, chat.since)
-          .catch(() => [])
+          .catch(() => null)
       }))
     )
+    // A chat that couldn't be read waits for the next review.
+    const chats = read.flatMap((chat) => (chat.items ? [{ ...chat, items: chat.items }] : []))
+    const runs = reviewRuns(chats)
+    const written = new Set<string>()
     const lines: string[] = []
-    for (const run of reviewRuns(chats)) {
+    for (const run of runs) {
       if (!takeRun('review')) {
         lines.push('Review: today’s review runs are used up; the rest waits for tomorrow.')
         break
       }
-      const draft = readReviewDraft((await runReview(runtime, run)) ?? '')
-      if (!draft) {
-        lines.push(`Review (${run.key}): the draft could not be read; nothing was written.`)
-        continue
+      try {
+        const draft = readReviewDraft((await runReview(runtime, run)) ?? '')
+        if (!draft) {
+          lines.push(`Review (${run.key}): the draft could not be read; nothing was written.`)
+          continue
+        }
+        const line = await apply(botHomeFolder(assistant), run, draft)
+        // Written: its chats' markers may move even if a proposed change fails below.
+        written.add(run.key)
+        recordActivity({ line })
+        lines.push(line)
+        await proposeReviewChanges(run, draft.changes, {
+          runtime,
+          // Each stage-2 draft is a run too, counted against today's review runs.
+          draft: async (prompt) => (takeRun('review') ? runPrompt(runtime, prompt) : null)
+        }).catch((error: unknown) =>
+          lines.push(`Review (${run.key}): its proposed changes failed: ${String(error)}`)
+        )
+      } catch (error) {
+        lines.push(`Review (${run.key}) failed: ${String(error)}`)
       }
-      const line = await apply(botHomeFolder(assistant), run, draft)
-      await proposeReviewChanges(run, draft.changes, {
-        runtime,
-        draft: (prompt) => runPrompt(runtime, prompt)
-      })
-      for (const [sessionId, until] of Object.entries(run.until)) {
-        markReviewed(sessionId, until)
-      }
-      recordActivity({ line })
-      lines.push(line)
     }
+    markChatsReviewed(chats, runs, written)
     return lines
   } finally {
     reviewing = false
   }
-}
-
-const NIGHT = { from: 3, until: 8 }
-let lastNight = ''
-
-/** On the scheduler's minute tick: once a night, after Tidy-up's window opens. */
-export function assistantReviewTick(runtime: OrcaRuntimeService, now = new Date()): void {
-  const day = now.toISOString().slice(0, 10)
-  if (now.getHours() < NIGHT.from || now.getHours() >= NIGHT.until || lastNight === day) {
-    return
-  }
-  lastNight = day
-  const assistant = runtime.bots.list().find((bot) => bot.id === assistantBotId())
-  void reviewNow(runtime)
-    // Plan 9.3 (A51): then its unused skills go to the archive.
-    .then(() => (assistant ? curateSkills(botHomeFolder(assistant)) : []))
-    .catch((error: unknown) => console.warn('[assistant] review failed', error))
 }

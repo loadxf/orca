@@ -1,4 +1,5 @@
 import type { BrowserWindow } from 'electron'
+import { notifyForkProjectsMayHaveChanged } from '../../fork-bots/fork-bots-changed'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { wakeFolderRepoGitUpgradeWatch } from '../worktrees/listing/folder-repo-git-upgrade-wake'
 import { scheduleCurrentWorktreeBaseDirectoryWatcherSync } from '../worktrees/creation/worktree-base-directory-watcher'
@@ -26,6 +27,8 @@ export function notifyReposChanged(mainWindow: BrowserWindow | null): void {
     repoRemoteClientNotifier?.notifyAutomationsChanged({ reason: 'definition' })
   )
   scheduleCurrentWorktreeBaseDirectoryWatcherSync()
+  // Fork: a removed project's room follows (fork-project-room-sync.ts).
+  notifyForkProjectsMayHaveChanged()
 }
 
 // Broadcast failure must not reject an already committed mutation or skip the other broadcast.

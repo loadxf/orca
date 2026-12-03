@@ -86,9 +86,18 @@ export type NativeChatOffer = {
   /** Like `send`, for a further action on a card already answered: replaces its answer. */
   sendAgain: (text: string, chosen: readonly string[]) => void
   /** Like `send` (`again`: `sendAgain`), told by `tell` instead of a typed message, such as a hidden
-   *  card answer; `tell` resolves false when it was refused. */
-  answer: (tell: () => Promise<boolean>, chosen: readonly string[], again?: boolean) => void
+   *  card answer; `tell` resolves false when it was refused, or OFFER_REFUSAL_SHOWN when it already
+   *  told the person why. Settles once the answer is done, however it went, so a card can end its
+   *  own busy state. */
+  answer: (
+    tell: () => Promise<boolean | typeof OFFER_REFUSAL_SHOWN>,
+    chosen: readonly string[],
+    again?: boolean
+  ) => Promise<void>
 }
+
+/** What a card's `tell` resolves when it was refused and already said why, so no second note shows. */
+export const OFFER_REFUSAL_SHOWN = 'refusal-shown'
 
 export function useNativeChatOffer(botId: string, cardId: string): NativeChatOffer {
   const t = useTranslate()
@@ -99,14 +108,19 @@ export function useNativeChatOffer(botId: string, cardId: string): NativeChatOff
   // refused gives the claim back and leaves the card to press again.
   const answerOffer = async (
     update: Parameters<typeof answerBotOffer>[0],
-    tell: () => Promise<boolean>,
+    tell: () => Promise<boolean | typeof OFFER_REFUSAL_SHOWN>,
     again = false
   ): Promise<void> => {
     // The card stays answered after a send that may have reached the bot, so it can't say try again.
     let kept = false
+    let refusalShown = false
     const ops = {
       update: (offerAnswer: BotOfferAnswerUpdate) => updateBot(ref, { offerAnswer }),
-      send: tell,
+      send: async () => {
+        const told = await tell()
+        refusalShown = told === OFFER_REFUSAL_SHOWN
+        return told === true
+      },
       // Asked only when the send threw.
       deliveryUnknown: (error: unknown) => {
         kept = mayHaveReachedHost(error)
@@ -128,7 +142,7 @@ export function useNativeChatOffer(botId: string, cardId: string): NativeChatOff
       )
       return null
     })
-    if (outcome === 'refused') {
+    if (outcome === 'refused' && !refusalShown) {
       toast.error(
         view?.sendBlockedReason() ??
           t('components.native-chat.offerCard.notSent', "Couldn't send that to the bot. Try again.")
@@ -154,7 +168,7 @@ export function useNativeChatOffer(botId: string, cardId: string): NativeChatOff
     sendAgain: (text, chosen) =>
       void answerOffer({ cardId, sent: { chosen: [...chosen] } }, told(text), true),
     answer: (tell, chosen, again) =>
-      void answerOffer({ cardId, sent: { chosen: [...chosen] } }, tell, again)
+      answerOffer({ cardId, sent: { chosen: [...chosen] } }, tell, again)
   }
 }
 

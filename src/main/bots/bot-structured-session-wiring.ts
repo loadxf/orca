@@ -44,6 +44,7 @@ import {
   type ForkBriefingStore
 } from '../fork-bots/fork-project-turn-context'
 import { assertAssistantHomeLaunch } from '../fork-assistant/assistant-home-launch'
+import { assertForkBotChatLaunchFenceable } from '../fork-bots/fork-fenceable-agents'
 import { isAssistantOutsideChat } from '../fork-assistant/assistant-chat-kind'
 import { assistantOutsidePreamble } from '../fork-assistant/assistant-outside-preamble'
 import { watchAssistantOutsideTurns } from '../fork-assistant/assistant-outside-turns'
@@ -216,6 +217,11 @@ export function botStructuredSessionWiring(deps: {
         grant,
         deps.lookAround.botOfLook(record.sessionId) !== null ||
           deps.lookAround.botOfTidyUp(record.sessionId) !== null
+      )
+      assertForkBotChatLaunchFenceable(
+        grant ?? (bot && { botId: bot.id, agent: false }),
+        record.provider,
+        bot !== null && isAssistantOutsideChat(record.sessionId, undefined, isHomeChat)
       )
       if (bot) {
         await deps.scrubToolSecrets?.(bot)

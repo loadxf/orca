@@ -152,6 +152,13 @@ export const ASK_FIRST_COMMANDS: Readonly<Record<string, AskFirstCommand>> = {
   'files.writeIfUnchanged': { kind: 'change-bot', when: 'inside another bot’s home' },
   'files.createFile': { kind: 'change-bot', when: 'inside another bot’s home' },
   'files.rename': { kind: 'change-bot', when: 'inside another bot’s home' },
+  'files.writeBase64': { kind: 'change-bot', when: 'inside another bot’s home' },
+  'files.writeBase64Chunk': { kind: 'change-bot', when: 'inside another bot’s home' },
+  'files.copy': { kind: 'change-bot', when: 'inside another bot’s home' },
+  'files.createDir': { kind: 'change-bot', when: 'inside another bot’s home' },
+  'files.createDirNoClobber': { kind: 'change-bot', when: 'inside another bot’s home' },
+  'files.commitUpload': { kind: 'change-bot', when: 'inside another bot’s home' },
+  'files.replaceWithUpload': { kind: 'change-bot', when: 'inside another bot’s home' },
 
   // Changing what a bot can reach: its tools, connectors and apps, skill packs, add-ons, and this
   // computer's tool servers, accounts and settings.

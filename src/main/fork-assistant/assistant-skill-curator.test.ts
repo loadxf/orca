@@ -25,6 +25,23 @@ describe('the assistant’s skills', () => {
         call('Read', { file_path: String.raw`C:\bots\a\skills\triage\SKILL.md` })
       ]).sort()
     ).toEqual(['triage', 'weekly-brief'])
+    expect(
+      skillsUsed([call('Read', { file_path: String.raw`C:\bots\a\skills\Morning_Brief\SKILL.md` })])
+    ).toEqual(['Morning_Brief'])
+  })
+
+  it('keep a skill used under another spelling, and archive beside an older archive', async () => {
+    const home = await mkdtemp(join(tmpdir(), 'skills-'))
+    const long = new Date(NOW - 90 * DAY)
+    for (const name of ['Morning_Brief', 'old', '.archive/old']) {
+      await mkdir(join(home, 'skills', name), { recursive: true })
+      await writeFile(join(home, 'skills', name, 'SKILL.md'), '# x\n')
+      await utimes(join(home, 'skills', name, 'SKILL.md'), long, long)
+    }
+    const store = ForkStore.inMemory()
+    countSkillUse(['Morning_Brief'], store, NOW - 5 * DAY)
+    expect(await curateSkills(home, store, NOW)).toEqual(['old'])
+    expect((await readdir(join(home, 'skills', '.archive'))).sort()).toEqual(['old', `old.${NOW}`])
   })
 
   it('archive one unused for 60 days and keep one used lately', async () => {

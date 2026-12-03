@@ -4,18 +4,21 @@
 import type { HeldForOwner, AssistantAsk } from '../../shared/fork-assistant/assistant-asks'
 import { forkCallerOf } from '../fork-bots/fork-caller'
 import type { RpcContext } from '../runtime/rpc/core'
-import { ASK_FIRST_COMMANDS } from './ask-first-commands'
+import { ASK_FIRST_COMMANDS, type AskFirstKind } from './ask-first-commands'
 import { assistantBotId } from './assistant-mark'
 import { fromAssistant } from './assistant-not-coding'
 import { alwaysAllows, taintChat } from './assistant-always-allow'
 import { recordActivity } from './assistant-activity'
-import { ownerCall } from './assistant-owner-call'
+import { ownerCall, type AskCall } from './assistant-owner-call'
 import { heldMessage, queueAsk } from './assistant-ask-store'
 import { GOOGLE_ASK_RULES } from './assistant-ask-google'
 import { TOOL_ASK_RULES } from './assistant-tool-hold'
-import { kindRule } from './assistant-ask-kinds'
+import { callerChatBot, kindRule, sessionBot } from './assistant-ask-kinds'
+import { ZodObject } from 'zod'
+import { RPC_PARAMS_BY_METHOD } from '../../shared/rpc-contract/rpc-params-catalog.generated'
 import { SPENDING_ASK_RULES } from './assistant-ask-spending'
 import { OUTSIDE_ASK_RULES } from './assistant-outside-turns'
+import { readsOutsideNotes } from './assistant-outside-note-reads'
 
 /** What a rule may read about the call: who made it, on which host. */
 export type HoldContext = Pick<RpcContext, 'caller'> &
@@ -24,14 +27,19 @@ export type HoldContext = Pick<RpcContext, 'caller'> &
 /** How one ask-first command is held: what the owner reads, when it counts, and what to snapshot. */
 export type AskFirstRule = {
   summary: (params: unknown, snapshot: unknown) => string
+  /** The kind this call asks as, when it differs from its command's; absent: the command's. */
+  kind?: (params: unknown, context: HoldContext) => AskFirstKind | undefined
   /** Only some calls of the command ask (plan 5.1's "when"); absent: every call. */
   applies?: (params: unknown, context: HoldContext) => boolean | Promise<boolean>
   /** The params to store, completed while the caller is known (the account it acts as). */
   prepare?: (params: unknown, context: HoldContext) => Promise<unknown>
   /** The target's state now, rechecked when the owner approves. */
   snapshot?: (params: unknown, context: HoldContext) => Promise<unknown>
-  /** At approval: why the target no longer matches its snapshot ("the draft changed."), or null. */
-  recheck?: (ask: AssistantAsk) => Promise<string | null>
+  /** At approval: why the target no longer matches its snapshot ("the draft changed."), or null.
+   *  `call` runs a read as the owner, as the approval will run the command. */
+  recheck?: (ask: AssistantAsk, call: AskCall) => Promise<string | null>
+  /** Who the call reaches, for narrowing "always allow" by person; absent: it names no recipients. */
+  recipients?: (params: unknown, snapshot: unknown) => string[]
   /** Carries out an approved ask itself, instead of running the stored command as the owner. */
   run?: (ask: AssistantAsk) => Promise<{ ok: true; line: string } | { ok: false; message: string }>
 }
@@ -65,11 +73,35 @@ export function storedParams(params: unknown): unknown {
   return Object.fromEntries(Object.entries(params).filter(([key]) => !CALLER_FIELDS.has(key)))
 }
 
+/** Whether the command's params take a `botId`; a stored copy given one it doesn't take would name
+ *  the wrong bot to "always allow". */
+function takesBotId(method: string): boolean {
+  const schema: unknown = Object.getOwnPropertyDescriptor(RPC_PARAMS_BY_METHOD, method)?.value
+  return schema instanceof ZodObject && 'botId' in schema.shape
+}
+
+/** A `bots.*` command naming no bot (or an empty one) acts on the calling chat's; the stored copy
+ *  loses that chat, so it names the bot instead. */
+function namingCallerBot(method: string, params: unknown): unknown {
+  const named = Object.getOwnPropertyDescriptor(params ?? {}, 'botId')?.value
+  if (
+    !method.startsWith('bots.') ||
+    typeof params !== 'object' ||
+    params === null ||
+    (typeof named === 'string' && named !== '') ||
+    !takesBotId(method)
+  ) {
+    return params
+  }
+  const botId = callerChatBot(params)
+  return botId ? { ...params, botId } : params
+}
+
 export type AskAnnouncer = (ask: AssistantAsk) => void
 
 /** The bots a call acts on, by name, for narrowing "always allow" to some bots. */
 function botNamesOf(params: unknown, context: HoldContext): string[] {
-  const id = Object.getOwnPropertyDescriptor(params ?? {}, 'botId')?.value
+  const id = Object.getOwnPropertyDescriptor(params ?? {}, 'botId')?.value ?? sessionBot(params)
   const bot = context.runtime?.bots.list().find((entry) => entry.id === id)
   return bot ? [bot.name] : []
 }
@@ -78,11 +110,18 @@ function botNamesOf(params: unknown, context: HoldContext): string[] {
  *  that chat for a while (plan 5.3). */
 function noteOutsideReads(
   request: { method: string; params?: unknown },
-  chatSessionId: string | undefined
+  chatSessionId: string | undefined,
+  context: HoldContext,
+  assistant: string
 ): void {
-  const path = String(Object.getOwnPropertyDescriptor(request.params ?? {}, 'path')?.value ?? '')
-  const readsNotes = request.method.startsWith('files.read') && /notes[\\/]outside/.test(path)
-  if (chatSessionId && (readsNotes || request.method.startsWith('bots.items.'))) {
+  if (!chatSessionId) {
+    return
+  }
+  const home = context.runtime?.bots.list().find((bot) => bot.id === assistant) ?? null
+  if (
+    readsOutsideNotes(request.method, request.params, home) ||
+    request.method.startsWith('bots.items.')
+  ) {
     taintChat(chatSessionId)
   }
 }
@@ -122,8 +161,12 @@ export async function holdForOwner(
   const caller = forkCallerOf(context)
   const named = Object.getOwnPropertyDescriptor(request.params ?? {}, 'callerSessionId')?.value
   const chatSessionId =
-    caller.kind === 'bot' ? caller.sessionId : typeof named === 'string' ? named : undefined
-  noteOutsideReads(request, chatSessionId)
+    caller.kind === 'bot'
+      ? caller.sessionId
+      : typeof named === 'string'
+        ? named
+        : request.orchestrationCompatibilityEvidence?.agentSessionId
+  noteOutsideReads(request, chatSessionId, context, assistant)
   const rule = askFirstRule(request.method)
   if (!rule) {
     return null
@@ -131,9 +174,13 @@ export async function holdForOwner(
   if (rule.applies && !(await rule.applies(request.params, context))) {
     return null
   }
-  const params = (await rule.prepare?.(request.params, context)) ?? request.params
+  const params = namingCallerBot(
+    request.method,
+    (await rule.prepare?.(request.params, context)) ?? request.params
+  )
   const snapshot = await rule.snapshot?.(params, context)
-  const kind = ASK_FIRST_COMMANDS[request.method]?.kind ?? 'ask'
+  const kind =
+    rule.kind?.(request.params, context) ?? ASK_FIRST_COMMANDS[request.method]?.kind ?? 'ask'
   const summary = rule.summary(params, snapshot)
   const botNames = botNamesOf(params, context)
   const call = {
@@ -141,9 +188,12 @@ export async function holdForOwner(
     kind,
     summary,
     chatSessionId: chatSessionId ?? null,
-    botNames
+    botNames,
+    recipients: rule.recipients?.(params, snapshot) ?? null
   }
-  if (context.runtime && !rule.run && allowed(call)) {
+  // A chat named only by claim may add a hold but never lift one.
+  const proven = caller.kind === 'bot' && caller.botId === assistant
+  if (proven && context.runtime && !rule.run && allowed(call)) {
     return {
       ranForOwner: await runAllowed(context.runtime, request.method, storedParams(params), summary)
     }

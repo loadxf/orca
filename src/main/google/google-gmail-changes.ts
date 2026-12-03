@@ -17,6 +17,13 @@ const MESSAGE_READS_AT_ONCE = 10
 // Mail no rule should ever start on: the owner's own, unsent, junk or deleted.
 const IGNORED_LABELS = new Set(['SENT', 'DRAFT', 'SPAM', 'TRASH', 'CHAT'])
 
+// Fork (plan 6.2): mail the owner sent to themselves is both SENT and INBOX, and is new mail too, but
+// only to the assistant (sentMailReaches); every other rule still ignores sent mail.
+const ignoredMail = (labelIds: readonly string[]) =>
+  labelIds.some(
+    (label) => IGNORED_LABELS.has(label) && !(label === 'SENT' && labelIds.includes('INBOX'))
+  )
+
 const ProfileSchema = lazyZodSchema(() => z.object({ historyId: z.string() }))
 const HistorySchema = lazyZodSchema(() =>
   z.object({
@@ -98,9 +105,7 @@ export async function gmailChangesSince(api: GoogleApi, historyId: string): Prom
       break
     }
   }
-  const wanted = [...added.values()].filter(
-    (entry) => !entry.labelIds.some((label) => IGNORED_LABELS.has(label))
-  )
+  const wanted = [...added.values()].filter((entry) => !ignoredMail(entry.labelIds))
   const kept = wanted.slice(-MAX_NEW_MAIL_PER_CHECK)
   const read = await inBatches(kept, MESSAGE_READS_AT_ONCE, async ({ id }) => {
     const url = new URL(`${GMAIL}/messages/${id}`)
@@ -113,7 +118,7 @@ export async function gmailChangesSince(api: GoogleApi, historyId: string): Prom
   })
   const mail = read
     .flatMap((message) => (message ? [newMailOf(message)] : []))
-    .filter((entry) => !entry.labelIds.some((label) => IGNORED_LABELS.has(label)))
+    .filter((entry) => !ignoredMail(entry.labelIds))
     .sort((a, b) => a.at - b.at)
   return {
     kind: 'changes',
@@ -141,7 +146,9 @@ function newMailOf(message: Message): NewMail {
     subject: header(message, 'Subject') ?? '',
     snippet: htmlToText(message.snippet ?? ''),
     at: sentAt(message),
-    senderVerified: senderVerified(message, from)
+    // Fork: Gmail sends only as the account's own verified addresses, and mail to oneself carries no
+    // DMARC result, so SENT vouches for the From address too.
+    senderVerified: (message.labelIds ?? []).includes('SENT') || senderVerified(message, from)
   }
 }
 

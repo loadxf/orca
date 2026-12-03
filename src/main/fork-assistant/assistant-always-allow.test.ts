@@ -9,9 +9,9 @@ const NOW = 1_800_000_000_000
 const call = (over: Partial<Parameters<typeof alwaysAllows>[0]>) => ({
   method: 'google.gmail.send',
   kind: 'send-outside',
-  summary: 'Send the email "Hi" to dana@example.com',
   chatSessionId: 'chat',
   botNames: [],
+  recipients: ['Dana <dana@example.com>'],
   ...over
 })
 
@@ -27,8 +27,17 @@ describe('always allow', () => {
       store
     )
     expect(alwaysAllows(call({}), store)).toBe(true)
+    expect(alwaysAllows(call({ recipients: ['dana@example.com', 'lee@example.com'] }), store)).toBe(
+      false
+    )
     expect(
-      alwaysAllows(call({ summary: 'Send … to dana@example.com, lee@example.com' }), store)
+      alwaysAllows(
+        call({
+          method: 'connector.act',
+          recipients: null
+        }),
+        store
+      )
     ).toBe(false)
     expect(
       alwaysAllows(

@@ -10,7 +10,10 @@ import { forkBotOfSession, forkSessionBotsInstalled } from '../fork-bots/fork-se
 import { isOwnerRpcCaller } from '../fork-pairing/owner-caller'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import type { RpcContext } from '../runtime/rpc/core'
-import { isPathInsideOrEqual } from '../../shared/file-access/cross-platform-path'
+import {
+  isPathInsideOrEqual,
+  isWindowsAbsolutePathLike
+} from '../../shared/file-access/cross-platform-path'
 import { assistantBotId } from './assistant-mark'
 import { parseOrcaSessionAddress } from '../../shared/agent-session/identity/orca-session-address'
 
@@ -147,12 +150,18 @@ function text(value: unknown): string | undefined {
   return typeof value === 'string' && value.length > 0 ? value : undefined
 }
 
+/** The path or id a workspace selector names: past its `id:` or `path:` prefix, and whole when it
+ *  is a raw Windows path, whose drive letter is not a prefix. */
+export function selectorValue(selector: string): string {
+  return isWindowsAbsolutePathLike(selector) ? selector : selector.slice(selector.indexOf(':') + 1)
+}
+
 /** A workspace selector names the bot's home by its folder workspace id or by a path inside it. */
 export function namesHome(
   selector: string,
   home: { folderWorkspaceId: string; folder: string }
 ): boolean {
-  const value = selector.slice(selector.indexOf(':') + 1)
+  const value = selectorValue(selector)
   return value.includes(home.folderWorkspaceId) || isPathInsideOrEqual(home.folder, value)
 }
 

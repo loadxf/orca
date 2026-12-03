@@ -1,7 +1,7 @@
 // Plan 5.2 (A25): write another bot's SOUL.md, or a skill in its own skills folder. Only the owner
 // runs these; the assistant's calls are held as asks and run as the owner once approved. Each change
 // goes on the assistant's activity list with what the file held before (A32).
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import {
   ForkProposeSkill,
@@ -10,7 +10,11 @@ import {
 import { botHomeFolder } from '../../../bots/bot-home'
 import { forkCallerOf } from '../../../fork-bots/fork-caller'
 import { assertForkOwner } from '../../../fork-bots/fork-owner-only'
-import { recordActivity } from '../../../fork-assistant/assistant-activity'
+import {
+  readFileBefore,
+  recordActivity,
+  textHash
+} from '../../../fork-assistant/assistant-activity'
 import { defineMethod, type RpcContext } from '../core'
 
 function botOf(context: RpcContext, botId: string) {
@@ -27,10 +31,11 @@ async function replaceFile(
   text: string,
   why: string
 ): Promise<{ path: string; previous: string | null }> {
-  const previous = await readFile(path, 'utf8').catch(() => null)
+  const previous = await readFileBefore(path)
+  const after = text.endsWith('\n') ? text : `${text}\n`
   await mkdir(dirname(path), { recursive: true })
-  await writeFile(path, text.endsWith('\n') ? text : `${text}\n`, 'utf8')
-  recordActivity({ line: why, undo: { path, previous } })
+  await writeFile(path, after, 'utf8')
+  recordActivity({ line: why, undo: { path, previous, afterHash: textHash(after) } })
   return { path, previous }
 }
 

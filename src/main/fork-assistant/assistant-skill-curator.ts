@@ -31,10 +31,11 @@ export function skillsUsed(items: readonly AgentJournalRenderItem[]): string[] {
       used.add(named.split(':').pop() ?? named)
       continue
     }
+    // Any folder name, as written: `Morning_Brief` is a skill too.
     for (const match of JSON.stringify(input ?? '').matchAll(
-      /skills[\\/]+([a-z0-9][a-z0-9-]*)[\\/]+SKILL\.md/gi
+      /skills[\\/]+([^\\/"]+)[\\/]+SKILL\.md/gi
     )) {
-      used.add(match[1]!.toLowerCase())
+      used.add(match[1]!)
     }
   }
   return [...used]
@@ -45,7 +46,8 @@ export function countSkillUse(
   store: ForkStore = getActiveForkStore(),
   now = Date.now()
 ): void {
-  for (const name of names) {
+  // Kept by lowercased name: the Skill tool and a path may spell one skill differently.
+  for (const name of names.map((entry) => entry.toLowerCase())) {
     const value: unknown = store.read(USE, name)
     const count = typeof field(value, 'count') === 'number' ? Number(field(value, 'count')) : 0
     store.write(USE, name, { count: count + 1, lastUsed: now })
@@ -53,8 +55,19 @@ export function countSkillUse(
 }
 
 export function lastUsed(name: string, store: ForkStore = getActiveForkStore()): number | null {
-  const at = field(store.read(USE, name), 'lastUsed')
+  const at = [name.toLowerCase(), name]
+    .map((key) => field(store.read(USE, key), 'lastUsed'))
+    .find((value) => typeof value === 'number')
   return typeof at === 'number' ? at : null
+}
+
+/** Where an archived skill goes: its name, or beside an older archive of the same name. */
+async function archivePath(archive: string, name: string, now: number): Promise<string> {
+  const taken = await stat(join(archive, name)).then(
+    () => true,
+    () => false
+  )
+  return join(archive, taken ? `${name}.${now}` : name)
 }
 
 /** Moves skills unused for 60 days (by last use, else by when the file last changed) to the archive. */
@@ -78,8 +91,15 @@ export async function curateSkills(
     if (now - seen < UNUSED_DAYS * DAY) {
       continue
     }
-    await mkdir(join(skills, '.archive'), { recursive: true })
-    await rename(join(skills, name), join(skills, '.archive', name))
+    // One skill that can't move doesn't stop the others.
+    try {
+      const archive = join(skills, '.archive')
+      await mkdir(archive, { recursive: true })
+      await rename(join(skills, name), await archivePath(archive, name, now))
+    } catch (error) {
+      console.warn('[assistant] could not archive an unused skill', name, error)
+      continue
+    }
     recordActivity({
       line: `The skill ${name} went unused for ${UNUSED_DAYS} days; it was moved to skills/.archive`
     })

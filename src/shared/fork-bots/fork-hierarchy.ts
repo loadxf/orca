@@ -57,10 +57,11 @@ export function hierarchyLoop(lines: Readonly<Record<string, string>>): string[]
  *  defaults set before the bots shared a project) is dropped, in the project's bot order. */
 export function effectiveHierarchy(input: ForkHierarchyInput): ForkHierarchy {
   const lines = hierarchyLines(input)
-  for (const botId of input.botIds) {
-    if (lines[botId] !== undefined && hierarchyLoop(lines)?.includes(botId)) {
-      delete lines[botId]
-    }
+  // Every loop, one line at a time: the line of its bot that comes first in the project's order.
+  for (let loop = hierarchyLoop(lines); loop; loop = hierarchyLoop(lines)) {
+    const on = loop
+    const botId = input.botIds.find((id) => on.includes(id)) ?? on[0]!
+    delete lines[botId]
   }
   const leader =
     input.leaderBotId !== null && input.botIds.includes(input.leaderBotId)

@@ -29,6 +29,7 @@ export type UpcomingEvent = {
   summary: CalendarEventSummary
   startMs: number
   organizer?: string
+  organizerEmail?: string
   htmlLink?: string
 }
 
@@ -121,6 +122,7 @@ export async function upcomingEvents(
         summary: eventSummary(calendarId, event),
         startMs,
         ...(organizer ? { organizer } : {}),
+        ...(event.organizer?.email ? { organizerEmail: event.organizer.email } : {}),
         ...(event.htmlLink ? { htmlLink: event.htmlLink } : {})
       })
     }

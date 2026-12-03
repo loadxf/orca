@@ -208,7 +208,7 @@ export class GoogleTriggerChecker {
     for (const mail of changes.mail) {
       for (const target of targets) {
         const since = state.listeners[listenerKey(target.botId, account)] ?? now
-        if (mail.at >= since && gmailRuleMatches(target.rule, mail, labels)) {
+        if (mail.at >= since && gmailRuleMatches(target.rule, mail, labels, target)) {
           started = (await this.fire(target, gmailRunEvent(target, mail))) && started
         }
       }
