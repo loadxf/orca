@@ -32,6 +32,8 @@ export type AskFirstRule = {
   snapshot?: (params: unknown, context: HoldContext) => Promise<unknown>
   /** At approval: why the target no longer matches its snapshot ("the draft changed."), or null. */
   recheck?: (ask: AssistantAsk) => Promise<string | null>
+  /** Who the call reaches, for narrowing "always allow" by person; absent: it names no recipients. */
+  recipients?: (params: unknown, snapshot: unknown) => string[]
   /** Carries out an approved ask itself, instead of running the stored command as the owner. */
   run?: (ask: AssistantAsk) => Promise<{ ok: true; line: string } | { ok: false; message: string }>
 }
@@ -141,7 +143,8 @@ export async function holdForOwner(
     kind,
     summary,
     chatSessionId: chatSessionId ?? null,
-    botNames
+    botNames,
+    recipients: rule.recipients?.(params, snapshot) ?? null
   }
   // A chat named only by claim may add a hold but never lift one.
   const proven = caller.kind === 'bot' && caller.botId === assistant

@@ -66,6 +66,7 @@ async function readDraft(params: unknown): Promise<DraftSeen | null> {
 const sendEmail: AskFirstRule = {
   prepare: withAccount,
   snapshot: (params) => readDraft(params),
+  recipients: (_params, seen) => ['to', 'cc', 'bcc'].map((key) => text(field(seen, key))),
   summary: (_params, seen) => {
     const subject = text(field(seen, 'subject')) || '(no subject)'
     const to = ['to', 'cc', 'bcc']
@@ -104,6 +105,7 @@ export const GOOGLE_ASK_RULES: Readonly<Record<string, AskFirstRule>> = {
   'google.calendar.create': {
     applies: (params) => list(field(params, 'with')).length > 0,
     prepare: withAccount,
+    recipients: (params) => list(field(params, 'with')),
     summary: (params) =>
       `Create the event "${text(field(params, 'title'))}" and invite ${list(field(params, 'with')).join(', ')}`
   },
@@ -123,6 +125,7 @@ export const GOOGLE_ASK_RULES: Readonly<Record<string, AskFirstRule>> = {
   },
   'google.drive.share': {
     prepare: withAccount,
+    recipients: (params) => list(field(params, 'with')),
     summary: (params) =>
       `Share ${text(field(params, 'ref'))} with ${list(field(params, 'with')).join(', ')} as ${text(field(params, 'role'))}`
   },

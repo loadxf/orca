@@ -85,7 +85,13 @@ export async function proposeReviewChanges(
     const summary = `${target.kind === 'soul' ? `Change ${bot.name}'s SOUL.md` : `Give ${bot.name} the skill ${target.name}`}: ${change.text.slice(0, 200)}`
     const home =
       runtime.bots.list().find((entry) => entry.id === assistantBotId())?.chatSessionId ?? null
-    const call = { method, kind: 'change-bot', summary, chatSessionId: null, botNames: [bot.name] }
+    const call = {
+      method,
+      kind: 'change-bot',
+      chatSessionId: null,
+      botNames: [bot.name],
+      recipients: null
+    }
     // "Always allow" never applies to a change drawn from anything but the owner's own turns (plan 5.3).
     if (run.sort === 'yours' && alwaysAllows(call)) {
       const result = await ownerCall(runtime)(method, params)
