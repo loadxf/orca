@@ -82,7 +82,8 @@ function noteOutsideReads(
   request: { method: string; params?: unknown },
   chatSessionId: string | undefined
 ): void {
-  const path = String(Object.getOwnPropertyDescriptor(request.params ?? {}, 'path')?.value ?? '')
+  const named = (key: string) => Object.getOwnPropertyDescriptor(request.params ?? {}, key)?.value
+  const path = String(named('relativePath') ?? named('path') ?? '')
   const readsNotes = request.method.startsWith('files.read') && /notes[\\/]outside/.test(path)
   if (chatSessionId && (readsNotes || request.method.startsWith('bots.items.'))) {
     taintChat(chatSessionId)
@@ -124,7 +125,11 @@ export async function holdForOwner(
   const caller = forkCallerOf(context)
   const named = Object.getOwnPropertyDescriptor(request.params ?? {}, 'callerSessionId')?.value
   const chatSessionId =
-    caller.kind === 'bot' ? caller.sessionId : typeof named === 'string' ? named : undefined
+    caller.kind === 'bot'
+      ? caller.sessionId
+      : typeof named === 'string'
+        ? named
+        : request.orchestrationCompatibilityEvidence?.agentSessionId
   noteOutsideReads(request, chatSessionId)
   const rule = askFirstRule(request.method)
   if (!rule) {
