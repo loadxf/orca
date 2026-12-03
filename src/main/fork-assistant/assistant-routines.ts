@@ -10,6 +10,7 @@ import { runtimeBotOwnerNotice } from '../bots/bot-could-not-finish'
 import { getActiveForkStore, type ForkStore } from '../fork-store/fork-store'
 import { fenceQuotedText } from '../../shared/quoted-text-fence'
 import { botMemoryDate } from '../../shared/bot-memory-lines'
+import { ROUTINE_DEFAULT_HOURS } from '../../shared/fork-assistant/assistant-asks'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { recordActivity } from './assistant-activity'
 import { waitingAsks } from './assistant-ask-store'
@@ -24,7 +25,6 @@ export type RoutineSettings = Partial<Record<GatherRoutine, { on: boolean; hour?
 const ROUTINES = 'assistant.routines'
 export const ROUTINES_DONE = 'assistant.routines.done'
 const DONE = ROUTINES_DONE
-const DEFAULT_HOUR: Record<GatherRoutine, number> = { brief: 8, summary: 18, triage: 13, prep: 0 }
 
 const ASK: Record<GatherRoutine, string> = {
   brief:
@@ -110,7 +110,7 @@ function due(
   // The local day, as the hour is local: a UTC day would fire twice, then drift.
   const day = botMemoryDate(now)
   return (
-    now.getHours() >= (setting.hour ?? DEFAULT_HOUR[routine]) &&
+    now.getHours() >= (setting.hour ?? ROUTINE_DEFAULT_HOURS[routine] ?? 0) &&
     mayRun(store.read(DONE, `${routine}:${day}`), now)
   )
 }

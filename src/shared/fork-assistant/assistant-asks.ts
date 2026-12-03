@@ -52,6 +52,20 @@ export type ProviderCheck = {
   lines: { name: string; ok: boolean; detail: string }[]
 }
 
+/** Plan 7.2: the hour each gather routine runs at when the owner set none. */
+export const ROUTINE_DEFAULT_HOURS: Readonly<Record<string, number>> = {
+  brief: 8,
+  summary: 18,
+  triage: 13,
+  prep: 0
+}
+
+/** A whole hour 0–23 typed in a field, or null for anything else (empty included). */
+export function typedHour(text: string): number | null {
+  const hour = text.trim() === '' ? Number.NaN : Number(text)
+  return Number.isInteger(hour) && hour >= 0 && hour <= 23 ? hour : null
+}
+
 /** Plan 7.4: quiet hours, the level of unprompted messages, and daily caps. */
 export type AssistantLimits = {
   level: 'off' | 'suggestions' | 'messages'

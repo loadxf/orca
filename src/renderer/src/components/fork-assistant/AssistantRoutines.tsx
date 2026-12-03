@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
 import { Switch } from '@/components/ui/switch'
 import { Input } from '@/components/ui/input'
+import { ROUTINE_DEFAULT_HOURS, typedHour } from '../../../../shared/fork-assistant/assistant-asks'
 
 type Settings = Record<string, { on: boolean; hour?: number }>
 
@@ -60,20 +61,27 @@ export function AssistantRoutines(): React.JSX.Element {
       </div>
       {routines.map(({ key, label, hour }) => {
         const entry = settings[key]
+        const shownHour = entry?.hour ?? ROUTINE_DEFAULT_HOURS[key]
         return (
           <div key={key} className="flex items-center justify-between gap-2 text-xs">
             <span className="flex-1">{label}</span>
             {hour && entry?.on ? (
               <Input
+                // Remounted with the saved hour, so a value that isn't saved doesn't stay shown.
+                key={`${key}:${shownHour}`}
                 className="w-16"
                 type="number"
-                defaultValue={entry.hour}
-                onBlur={(event) =>
-                  save({
-                    ...settings,
-                    [key]: { on: true, hour: Number(event.currentTarget.value) }
-                  })
-                }
+                min={0}
+                max={23}
+                defaultValue={shownHour}
+                onBlur={(event) => {
+                  const hour = typedHour(event.currentTarget.value)
+                  if (hour === null) {
+                    event.currentTarget.value = String(shownHour)
+                    return
+                  }
+                  save({ ...settings, [key]: { on: true, hour } })
+                }}
               />
             ) : null}
             <Switch
