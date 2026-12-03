@@ -36,14 +36,27 @@ function field(value: unknown, key: string): unknown {
 const turnOf = (item: AgentJournalRenderItem) =>
   item.turnScope?.kind === 'turn' ? item.turnScope.turnItemId : item.itemId
 
-/** Whose words started a turn: the owner's, another bot's or a schedule's, or a stranger's. */
-function sortOfOpener(item: AgentJournalRenderItem, outsideChat: boolean): ReviewSort {
-  if (outsideChat) {
-    return 'outside'
+/** A message the owner typed: not mail, a delivery, or a memory note (bot-memory-tidy-up.ts's test). */
+const ownersMessage = (item: AgentJournalRenderItem): boolean =>
+  !field(item.body, 'from') && !field(item.body, 'origin') && !field(item.body, 'memorySource')
+
+/** Each turn's sort: the owner's only when every message put into it is the owner's; a turn that
+ *  also took another bot's, a schedule's or a stranger's words is theirs (as Tidy-up's `otherTurns`). */
+function turnSorts(chat: ChatForReview): Map<string, ReviewSort> {
+  const fixed: ReviewSort | null = chat.closed ? 'closed' : chat.outside ? 'outside' : null
+  const sorts = new Map<string, ReviewSort>()
+  for (const item of chat.items) {
+    const { body } = item
+    if (body.kind !== 'message' || body.role !== 'user') {
+      continue
+    }
+    const turn = turnOf(item)
+    const sort = fixed ?? (ownersMessage(item) ? 'yours' : 'bots')
+    if (sorts.get(turn) !== 'bots') {
+      sorts.set(turn, sort)
+    }
   }
-  const body = item.body
-  const owner = !field(body, 'from') && !field(body, 'origin') && !field(body, 'memorySource')
-  return owner ? 'yours' : 'bots'
+  return sorts
 }
 
 export type ChatForReview = QueuedChat & {
@@ -59,7 +72,7 @@ export type ChatForReview = QueuedChat & {
 export function excerptChat(
   chat: ChatForReview
 ): { sort: ReviewSort; line: string; owner?: string }[] {
-  const sorts = new Map<string, ReviewSort>()
+  const sorts = turnSorts(chat)
   const out: { sort: ReviewSort; line: string; owner?: string }[] = []
   for (const item of chat.items) {
     if (item.observedAt <= chat.since) {
@@ -67,18 +80,17 @@ export function excerptChat(
     }
     const body = item.body
     const turn = turnOf(item)
-    if (body.kind === 'message' && body.role === 'user' && !sorts.has(turn)) {
-      sorts.set(turn, chat.closed ? 'closed' : sortOfOpener(item, chat.outside))
-    }
     const sort = sorts.get(turn) ?? (chat.closed ? 'closed' : chat.outside ? 'outside' : 'bots')
-    if (body.kind === 'message') {
+    // Only what a person asked and what the bot answered; its reasoning and system rows are neither.
+    if (body.kind === 'message' && (body.role === 'user' || body.role === 'assistant')) {
       const text = nativeChatProseToMarkdown(body.blocks).replace(/\s+/g, ' ').trim()
       if (text) {
         const who = body.role === 'user' ? 'asked' : `${chat.botName} answered`
+        const owner = body.role === 'user' && sort === 'yours' && ownersMessage(item)
         out.push({
           sort,
           line: clip(`[${chat.botName}] ${who}: ${text}`),
-          ...(body.role === 'user' && sort === 'yours' ? { owner: text } : {})
+          ...(owner ? { owner: text } : {})
         })
       }
     } else if (body.kind === 'tool-call' && body.state === 'failed') {

@@ -176,6 +176,12 @@ async function onCompletion(runtime: OrcaRuntimeService, event: AgentSessionTurn
   if (event.type !== 'completion') {
     return
   }
+  // Orca's own Look around and Tidy-up runs are neither reviewed nor outside chats.
+  const background = (id: string) =>
+    runtime.lookAround.botOfLook(id) !== null || runtime.lookAround.botOfTidyUp(id) !== null
+  if (background(event.completion.sessionId)) {
+    return
+  }
   // Every bot chat's finished turn is queued for the review (A41), however it ended.
   noteFinishedTurn(event.completion.sessionId, event.completion.completedAt)
   if (event.completion.outcome !== 'success') {

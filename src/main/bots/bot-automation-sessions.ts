@@ -121,10 +121,11 @@ export function botAutomationSessions(
 }
 
 /** `refuseDuringShutdown`: its new conversations cancel instead of installing the chat host once
- *  the app or server is shutting down (Tidy-up's). */
+ *  the app or server is shutting down (Tidy-up's). `yours` (fork): its conversations are the
+ *  owner's own, so the assistant's are not taken for outside chats (Tidy-up's, plan 6.1). */
 export function runtimeBotAutomationSessions(
   runtime: OrcaRuntimeService,
-  options: { refuseDuringShutdown?: true } = {}
+  options: { refuseDuringShutdown?: true; yours?: true } = {}
 ): BotAutomationSessions {
   const sessions = botAutomationSessions({
     chats: runtimeBotChats(runtime),
