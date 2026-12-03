@@ -26,3 +26,20 @@ index 3580cdd003b210dd1a93baa759c7cddb05e8c79d..78533adbc0bf8cf29e7b545e1e9adfc3
              )
            } catch (err) {
            // something went wrong downloading the tarball?
+diff --git a/gyp/pylib/gyp/generator/make.py b/gyp/pylib/gyp/generator/make.py
+--- a/gyp/pylib/gyp/generator/make.py
++++ b/gyp/pylib/gyp/generator/make.py
+@@ -2381,10 +2381,12 @@ def WriteAutoRegenerationRule(params, root_makefile, makefile_name, build_files)
+     if not gyp_binary.startswith(os.sep):
+         gyp_binary = os.path.join(".", gyp_binary)
+ 
++    # Indirect deps through a variable so '=' in patched pnpm store paths is not parsed as a target-specific variable.
+     root_makefile.write(
+         "quiet_cmd_regen_makefile = ACTION Regenerating $@\n"
+         "cmd_regen_makefile = cd $(srcdir); %(cmd)s\n"
+-        "%(makefile_name)s: %(deps)s\n"
++        "deps_regen_makefile := %(deps)s\n"
++        "%(makefile_name)s: $(deps_regen_makefile)\n"
+         "\t$(call do_cmd,regen_makefile)\n\n"
+         % {
+             "makefile_name": makefile_name,
