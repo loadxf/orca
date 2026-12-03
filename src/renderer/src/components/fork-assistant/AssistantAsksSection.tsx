@@ -66,12 +66,11 @@ export function AssistantAsksSection({ botId }: { botId: string }): React.JSX.El
 ${JSON.stringify(ask.params, null, 2)}`}
               </pre>
             ) : null}
-            <div className="mt-1.5 flex items-center gap-1.5">
-              <span className="text-muted-foreground">{ask.id}</span>
+            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span className="whitespace-nowrap text-muted-foreground">{ask.id}</span>
               <Button
-                size="sm"
-                variant="ghost"
-                className="mr-auto"
+                size="inlineText"
+                variant="link"
                 aria-expanded={opened === ask.id}
                 onClick={() => setOpened(opened === ask.id ? null : ask.id)}
               >
@@ -79,6 +78,8 @@ ${JSON.stringify(ask.params, null, 2)}`}
                   ? t('fork.assistant.asks.hideCall', 'Hide details')
                   : t('fork.assistant.asks.showCall', 'Show exactly what runs')}
               </Button>
+            </div>
+            <div className="mt-1.5 flex items-center justify-end gap-1.5">
               <Button
                 size="sm"
                 variant="ghost"
