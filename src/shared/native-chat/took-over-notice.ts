@@ -42,6 +42,17 @@ export function tookOverLabel(workspace: string): string {
   return `Took over ${workspace}`
 }
 
+/** A notice's divider words: a chat continued on another agent names the agents (its workspace is
+ *  empty); a hand-over names its workspace. */
+export function tookOverNoticeLabel(notice: TookOverNotice): string {
+  const { continued } = notice
+  if (!continued) {
+    return tookOverLabel(notice.workspace)
+  }
+  const onto = [continued.agent, continued.model].filter(Boolean).join(' · ')
+  return `Continued on ${onto}, from ${continued.fromAgent}`
+}
+
 type MessageBody = Extract<AgentJournalItemBody, { kind: 'message' }>
 
 /** A chat list's prompt for the turn: the owner's goal, else the divider's words; null for any other. */
@@ -50,7 +61,7 @@ export function tookOverPrompt(body: MessageBody): string | null {
     return null
   }
   const notice = readTookOverNotice(body.tookOver)
-  return notice ? (notice.goal ?? tookOverLabel(notice.workspace)) : ''
+  return notice ? (notice.goal ?? tookOverNoticeLabel(notice)) : ''
 }
 
 /** The turn's words as the chat shows them: the owner's goal; null when it has none to show. */

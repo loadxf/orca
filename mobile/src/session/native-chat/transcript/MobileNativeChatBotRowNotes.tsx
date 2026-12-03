@@ -1,7 +1,10 @@
 import React from 'react'
 import { Text, View } from 'react-native'
 import { automationResultsCarriedText } from '../../../../../src/shared/bots/bot-automation-result-note'
-import { tookOverLabel } from '../../../../../src/shared/native-chat/took-over-notice'
+import {
+  tookOverNoticeLabel,
+  type TookOverNotice
+} from '../../../../../src/shared/native-chat/took-over-notice'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
 import { mobileNativeChatRowId } from './viewport/mobile-native-chat-reading-place'
 import { stylesSheet } from './messages/mobile-native-chat-message-styles'
@@ -23,15 +26,15 @@ export function MobileNativeChatBotCreatedRow({ rowId }: { rowId: string }): Rea
 /** Orca's turn handing the bot a workspace: a divider naming it; any goal follows as the owner's words. */
 export function MobileNativeChatTookOverRow({
   rowId,
-  workspace
+  notice
 }: {
   rowId?: string
-  workspace: string
+  notice: TookOverNotice
 }): React.JSX.Element {
   const styles = useThemedStyles(stylesSheet)
   return (
     <View style={styles.row} testID={rowId ? mobileNativeChatRowId(rowId) : undefined}>
-      <MobileNativeChatDivider label={tookOverLabel(workspace)} />
+      <MobileNativeChatDivider label={tookOverNoticeLabel(notice)} />
     </View>
   )
 }
