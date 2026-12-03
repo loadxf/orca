@@ -10,8 +10,9 @@ import { assistantBotId } from './assistant-mark'
 import type { AskAnnouncer, AskFirstRule } from './assistant-ask-hold'
 import { notifyForkBotsChanged } from '../fork-bots/fork-bots-changed'
 
-const ASK_FIRST_VERBS = new Set([
+const SEND_WORDS = [
   'send',
+  'forward',
   'post',
   'reply',
   'publish',
@@ -19,32 +20,82 @@ const ASK_FIRST_VERBS = new Set([
   'invite',
   'comment',
   'merge',
-  'delete',
-  'remove',
-  'trash',
-  'destroy',
+  'submit'
+]
+const DELETE_WORDS = ['delete', 'remove', 'trash', 'destroy']
+const SPEND_WORDS = [
   'purchase',
+  'buy',
   'pay',
+  'payment',
+  'payout',
+  'charge',
+  'refund',
   'checkout',
   'transfer'
+]
+/** Tools that run other tools or code named in their arguments (Composio's multi-execute, a workbench). */
+const META_WORDS = new Set(['execute', 'exec', 'workbench', 'bash'])
+const TOOL_KEYS = new Set([
+  'tool_slug',
+  'toolSlug',
+  'tool',
+  'tool_name',
+  'toolName',
+  'slug',
+  'action'
 ])
 
 export const RELAY_TOOL_CALL = 'relay.toolCall'
 
-/** The kind a tool asks first as, by the words in its name; null when it is free. */
-export function askFirstToolKind(name: string): 'send-outside' | 'delete' | 'spend' | null {
-  const words = name
+type ToolKind = 'send-outside' | 'delete' | 'spend'
+
+function wordsOf(name: string): string[] {
+  return name
     .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
     .toLowerCase()
     .split(/[^a-z0-9]+/)
-  const verb = words.find((word) => ASK_FIRST_VERBS.has(word))
-  if (!verb) {
-    return null
+}
+
+function kindByName(words: readonly string[]): ToolKind | null {
+  if (words.some((word) => SPEND_WORDS.includes(word))) {
+    return 'spend'
   }
-  if (['delete', 'remove', 'trash', 'destroy'].includes(verb)) {
+  if (words.some((word) => DELETE_WORDS.includes(word))) {
     return 'delete'
   }
-  return ['purchase', 'pay', 'checkout', 'transfer'].includes(verb) ? 'spend' : 'send-outside'
+  return words.some((word) => SEND_WORDS.includes(word)) ? 'send-outside' : null
+}
+
+/** The tool names a meta tool's arguments carry, at any depth. */
+function toolNamesIn(value: unknown, found: string[] = []): string[] {
+  if (Array.isArray(value)) {
+    value.forEach((entry) => toolNamesIn(entry, found))
+  } else if (typeof value === 'object' && value !== null) {
+    for (const [key, entry] of Object.entries(value)) {
+      if (TOOL_KEYS.has(key) && typeof entry === 'string') {
+        found.push(entry)
+      } else {
+        toolNamesIn(entry, found)
+      }
+    }
+  }
+  return found
+}
+
+/** The kind a tool asks first as, by the words in its name (or, for a tool that runs others, the
+ *  tools its arguments name); null when it is free. A meta tool naming no tool can't be checked, so it asks. */
+export function askFirstToolKind(name: string, args?: unknown): ToolKind | null {
+  const words = wordsOf(name)
+  const own = kindByName(words)
+  if (own || !words.some((word) => META_WORDS.has(word))) {
+    return own
+  }
+  const inner = toolNamesIn(args)
+  if (inner.length === 0) {
+    return 'send-outside'
+  }
+  return inner.map((tool) => kindByName(wordsOf(tool))).find((kind) => kind !== null) ?? null
 }
 
 type ToolCall = { id: string | number; name: string; arguments: unknown }
@@ -120,7 +171,7 @@ export function answerHeldToolCall(
     return false
   }
   const call = toolCallOf(body)
-  const kind = call ? askFirstToolKind(call.name) : null
+  const kind = call ? askFirstToolKind(call.name, call.arguments) : null
   if (!call || !kind) {
     return false
   }

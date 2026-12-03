@@ -42,6 +42,21 @@ describe('the assistant’s tool calls', () => {
     expect(askFirstToolKind('drive_delete_file')).toBe('delete')
     expect(askFirstToolKind('gmail_archive_thread')).toBeNull()
     expect(askFirstToolKind('calendar_list_events')).toBeNull()
+    expect(askFirstToolKind('forward_email')).toBe('send-outside')
+    expect(askFirstToolKind('stripe_create_payment_intent')).toBe('spend')
+    expect(askFirstToolKind('create_payout')).toBe('spend')
+    expect(askFirstToolKind('buy_domain')).toBe('spend')
+  })
+
+  it('sorts a tool that runs other tools by the tools it names, and asks when it names none', () => {
+    const run = (slug: string) => ({ tools: [{ tool_slug: slug, arguments: {} }] })
+    expect(askFirstToolKind('COMPOSIO_MULTI_EXECUTE_TOOL', run('GMAIL_SEND_EMAIL'))).toBe(
+      'send-outside'
+    )
+    expect(askFirstToolKind('COMPOSIO_MULTI_EXECUTE_TOOL', run('GMAIL_FETCH_EMAILS'))).toBeNull()
+    expect(askFirstToolKind('COMPOSIO_REMOTE_WORKBENCH', { code_to_execute: 'x()' })).toBe(
+      'send-outside'
+    )
   })
 
   it('holds a sending call, lets reads and other bots through, and passes an approved call once', async () => {
