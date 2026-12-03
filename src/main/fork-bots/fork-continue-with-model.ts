@@ -30,6 +30,7 @@ import {
   closeBotSession,
   type BotChatHost
 } from '../bots/bot-chat-session'
+import { underBotChatLock } from '../bots/bot-chat-lock'
 import { botMessageBody } from '../bots/bot-run-message-body'
 import { carryQueuedMessages } from '../bots/bot-chat-queued-carry'
 import { sendAgentTurn } from '../runtime/orchestration/turn-delivery/send-agent-turn'
@@ -195,6 +196,15 @@ function handOverChatRuns(runtime: OrcaRuntimeService, from: string, to: string)
   retireChatRuns(runtime, from)
 }
 
+/** One step of undoing a failed switch; its own failure is logged, never thrown over the switch's. */
+async function undoStep(step: () => unknown): Promise<void> {
+  try {
+    await step()
+  } catch (error) {
+    console.warn('[fork-bots] a failed switch could not undo a step', error)
+  }
+}
+
 /** The owner's switch: the chat continues on `request.agent` in a record that takes its place. */
 export async function continueChatWithModel(
   { runtime, catalog }: Deps,
@@ -223,47 +233,60 @@ export async function continueChatWithModel(
     await discardContinuation(runtime, sessionId)
     throw error
   })
-  // Stopped before the new one runs, so the two never work at once.
-  const closed = await closeBotSession(runtime, record.sessionId)
-  if (!closed.stopped) {
-    await discardContinuation(runtime, sessionId)
-    refuse(closed.reason ?? 'the chat could not be stopped.')
+  const switchChat = async (): Promise<void> => {
+    // Stopped before the new one runs, so the two never work at once.
+    const closed = await closeBotSession(runtime, record.sessionId)
+    if (!closed.stopped) {
+      await discardContinuation(runtime, sessionId)
+      refuse(closed.reason ?? 'the chat could not be stopped.')
+    }
+    // Read under the lock: the bot's Chat as it is now, not as it was before the start.
+    const pointerMoves =
+      ownBot !== null &&
+      runtime.bots.list().find((bot) => bot.id === ownBot.id)?.chatSessionId === record.sessionId
+    try {
+      // Before its first turn launches it, so an agent's chat starts as its bot's agent.
+      recordChatContinuation(store, sessionId, record.sessionId)
+      if (!ownBot) {
+        carrySessionGrant(store, grant, sessionId)
+      }
+      if (ownBot && pointerMoves) {
+        await runtime.bots.setChatSession(ownBot.id, sessionId)
+      }
+      if (filing) {
+        setBotChatProject(catalog, { chatId: sessionId, ...filing })
+      }
+      if (name) {
+        await host.setUserConversationName(sessionId, name, 'rename')
+      }
+      await sendContinuation(host, sessionId, request.prompt, {
+        fromAgent: record.provider,
+        agent: request.agent,
+        ...(request.launch?.model ? { model: request.launch.model } : {})
+      })
+    } catch (error) {
+      // The old chat keeps its Runs, grant, filing and the bot's Chat pointer; it reopens on its next
+      // message. Every step is tried, so one that fails neither skips the rest nor hides `error`.
+      if (ownBot && pointerMoves) {
+        await undoStep(() => runtime.bots.setChatSession(ownBot.id, record.sessionId))
+      }
+      if (filing) {
+        await undoStep(() =>
+          setBotChatProject(catalog, { chatId: sessionId, botId: filing.botId, projectId: null })
+        )
+      }
+      await undoStep(() => discardContinuation(runtime, sessionId))
+      throw error
+    }
+    handOverChatRuns(runtime, record.sessionId, sessionId)
+    retireChatGrant(record.sessionId)
   }
-  const pointerMoves = ownBot?.chatSessionId === record.sessionId
-  try {
-    // Before its first turn launches it, so an agent's chat starts as its bot's agent.
-    recordChatContinuation(store, sessionId, record.sessionId)
-    if (!ownBot) {
-      carrySessionGrant(store, grant, sessionId)
-    }
-    if (ownBot && pointerMoves) {
-      await runtime.bots.setChatSession(ownBot.id, sessionId)
-    }
-    if (filing) {
-      setBotChatProject(catalog, { chatId: sessionId, ...filing })
-    }
-    if (name) {
-      await host.setUserConversationName(sessionId, name, 'rename')
-    }
-    await sendContinuation(host, sessionId, request.prompt, {
-      fromAgent: record.provider,
-      agent: request.agent,
-      ...(request.launch?.model ? { model: request.launch.model } : {})
-    })
-  } catch (error) {
-    // The old chat keeps its Runs, grant, filing and the bot's Chat pointer; it reopens on its next message.
-    if (ownBot && pointerMoves) {
-      await runtime.bots.setChatSession(ownBot.id, record.sessionId)
-    }
-    if (filing) {
-      setBotChatProject(catalog, { chatId: sessionId, botId: filing.botId, projectId: null })
-    }
-    await discardContinuation(runtime, sessionId)
-    throw error
-  }
-  handOverChatRuns(runtime, record.sessionId, sessionId)
-  retireChatGrant(record.sessionId)
-  await carryQueuedMessages(host, record.sessionId, sessionId)
+  // A bot's chat switches under the lock its Chat changes take, so a message can't make another.
+  await (ownBot ? underBotChatLock(ownBot.id, switchChat) : switchChat())
+  // The switch is done and the new chat is live: queued messages that don't follow are no failure.
+  await carryQueuedMessages(host, record.sessionId, sessionId).catch((error: unknown) =>
+    console.warn('[fork-bots] queued messages could not follow a switched chat', error)
+  )
   return { sessionId, workspaceId: record.location.workspaceId }
 }
 
