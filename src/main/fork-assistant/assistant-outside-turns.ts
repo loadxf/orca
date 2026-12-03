@@ -6,6 +6,7 @@ import { clipForOwner } from '../../shared/fork-assistant/assistant-asks'
 import { appendFile, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { AgentJournalRenderItem } from '../../shared/agent-session/journal/agent-session-journal-types'
+import { orchestrationMailNotice } from '../../shared/agent-session/journal/agent-session-message-source'
 import type { AgentSessionTurnCompletionEvent } from '../../shared/agent-session/view/agent-session-turn-completion-wire'
 import { nativeChatProseToMarkdown } from '../../shared/native-chat/transcript/row-content/native-chat-prose'
 import { botHomeFolder } from '../bots/bot-home'
@@ -54,10 +55,26 @@ function text(items: readonly AgentJournalRenderItem[], role: 'user' | 'assistan
   )
 }
 
+/** Mail Orca itself delivered into the chat, from its host-written record, never the sender's text. */
+export type DeliveredMail = { id: string; mailbox: string }
+
+function lastDeliveredMail(items: readonly AgentJournalRenderItem[]): DeliveredMail | null {
+  for (const item of items.toReversed()) {
+    const notice =
+      item.body.kind === 'message' && item.body.role === 'user'
+        ? orchestrationMailNotice(item.body.from)
+        : null
+    const message = notice?.messages.at(-1)
+    if (notice && message) {
+      return { id: message.messageId, mailbox: notice.mailbox }
+    }
+  }
+  return null
+}
+
 /** How an answer to whoever wrote goes back: the thread the chat is linked to, or the mail it got. */
-function replyRoute(sessionId: string, opening: string): Record<string, string> {
-  const mail = /orchestration reply --id (\S+) --from (\S+)/.exec(opening)
-  return mail ? { kind: 'mail', id: mail[1]!, from: mail[2]! } : { kind: 'thread', sessionId }
+function replyRoute(sessionId: string, mail: DeliveredMail | null): Record<string, string> {
+  return mail ? { kind: 'mail', id: mail.id, from: mail.mailbox } : { kind: 'thread', sessionId }
 }
 
 async function writeNotes(assistantId: string, sessionId: string, notes: readonly string[]) {
@@ -103,7 +120,7 @@ export async function actOnOutsideForm(
   assistantId: string,
   sessionId: string,
   form: OutsideForm,
-  opening: string
+  mail: DeliveredMail | null
 ): Promise<string> {
   const announce = runtimeAskAnnouncer(runtime)
   const done: string[] = []
@@ -138,7 +155,7 @@ export async function actOnOutsideForm(
   if (form.reply) {
     ask(OUTSIDE_REPLY, `Send this reply from an outside chat: "${clipForOwner(form.reply, 300)}"`, {
       text: form.reply,
-      ...replyRoute(sessionId, opening)
+      ...replyRoute(sessionId, mail)
     })
   }
   if (form.handoff) {
@@ -187,7 +204,7 @@ async function onCompletion(runtime: OrcaRuntimeService, event: AgentSessionTurn
     assistantId,
     sessionId,
     readOutsideForm(last),
-    text(items, 'user').join('\n')
+    lastDeliveredMail(items)
   )
   const home = runtime.bots.list().find((bot) => bot.id === assistantId)?.chatSessionId
   writeInChat(home ?? undefined, { kind: 'status', text: line }, 'assistant-outside')
