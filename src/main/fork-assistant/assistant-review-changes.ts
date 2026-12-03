@@ -54,7 +54,8 @@ export async function proposeReviewChanges(
   deps: ChangeDeps
 ): Promise<void> {
   const { runtime } = deps
-  for (const change of changes) {
+  // A closed bot's run writes only its own findings (plan 9.2): it proposes nothing.
+  for (const change of run.sort === 'closed' ? [] : changes) {
     const bot = runtime.bots
       .list()
       .find((entry) => entry.name.toLowerCase() === change.bot.toLowerCase())

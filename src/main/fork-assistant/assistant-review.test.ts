@@ -67,5 +67,8 @@ describe('findings per bot (A44)', () => {
       'Forgets deadlines'
     )
     expect(await read(join(home, 'memory', 'bots', 'closed', 'builder.md'))).toBe('')
+    const fresh = await mkdtemp(join(tmpdir(), 'review-'))
+    await applyReviewDraft(fresh, closed, readReviewDraft(DRAFT)!)
+    expect(await read(join(fresh, 'memory', 'notes', 'review.md'))).toBe('')
   })
 })

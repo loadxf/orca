@@ -178,12 +178,17 @@ export async function applyReviewDraft(
   const yours = run.sort === 'yours'
   const memory = yours ? draft.memory.filter((line) => coveredByOwner(line, run.ownerWords)) : []
   const user = yours ? draft.user.filter((line) => coveredByOwner(line, run.ownerWords)) : []
-  const notes = [
-    ...(run.sort === 'closed' ? [] : draft.notes),
-    ...[...draft.memory, ...draft.user].filter(
-      (line) => !memory.includes(line) && !user.includes(line)
-    )
-  ].map((line) => `${day} (${run.key}): ${line}`)
+  // A closed bot's run writes only its BOT findings, in memory/bots/closed/: no notes at all.
+  const notes = (
+    run.sort === 'closed'
+      ? []
+      : [
+          ...draft.notes,
+          ...[...draft.memory, ...draft.user].filter(
+            (line) => !memory.includes(line) && !user.includes(line)
+          )
+        ]
+  ).map((line) => `${day} (${run.key}): ${line}`)
   await appendLines(
     join(home, 'MEMORY.md'),
     memory,
@@ -211,7 +216,7 @@ export async function applyReviewDraft(
     })
   }
   const findings = await writeFindings(home, run, draft.findings, day)
-  return `Review (${run.key}): ${memory.length} memory, ${user.length} profile, ${notes.length} notes, ${findings} findings, ${draft.changes.length} change(s) proposed`
+  return `Review (${run.key}): ${memory.length} memory, ${user.length} profile, ${notes.length} notes, ${findings} findings, ${run.sort === 'closed' ? 0 : draft.changes.length} change(s) proposed`
 }
 
 /** One review run with no tools, on the tool-free agent if one is chosen; its reply, or null. */
