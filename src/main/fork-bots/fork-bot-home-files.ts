@@ -59,28 +59,52 @@ function opensHome(caller: ForkCaller, bot: Pick<Bot, 'id'>): boolean {
   )
 }
 
-async function assertForkFilesTarget(method: string, params: unknown, ctx: RpcContext) {
-  const caller = forkCallerOf(ctx)
-  const selector = worktreeOf(params)
-  if (caller.kind === 'owner' || selector === null || SHOWN_TO_THE_PERSON.has(method)) {
-    return
-  }
-  const homes = ctx.runtime.bots.list().filter((bot) => !opensHome(caller, bot))
-  if (homes.length === 0) {
-    return
-  }
-  const { worktree, executionHostId } = await ctx.runtime.resolveRuntimeFileTarget(selector)
-  if (executionHostId !== LOCAL_EXECUTION_HOST_ID) {
-    return
-  }
-  const named = namedLocalPath(params)
-  const bot =
-    closedHomeAt(homes, worktree.path) ??
-    (named ? homes.find((entry) => isPathInsideOrEqual(botHomeFolder(entry), named)) : undefined)
+function refuseHome(bot: Pick<Bot, 'name'> | undefined): void {
   if (bot) {
     throw new Error(
       `${FORK_BOT_HOME_FILES}: ${bot.name}'s folder is read only through Orca's bot commands (orca bot memory read, orca bot chats); its files are not opened for an agent.`
     )
+  }
+}
+
+/** The homes still closed to the caller on a local target, for a check of where the call landed. */
+async function assertForkFilesTarget(
+  method: string,
+  params: unknown,
+  ctx: RpcContext
+): Promise<readonly Bot[] | null> {
+  const caller = forkCallerOf(ctx)
+  const selector = worktreeOf(params)
+  if (caller.kind === 'owner' || selector === null || SHOWN_TO_THE_PERSON.has(method)) {
+    return null
+  }
+  const homes = ctx.runtime.bots.list().filter((bot) => !opensHome(caller, bot))
+  if (homes.length === 0) {
+    return null
+  }
+  const { worktree, executionHostId } = await ctx.runtime.resolveRuntimeFileTarget(selector)
+  if (executionHostId !== LOCAL_EXECUTION_HOST_ID) {
+    return null
+  }
+  const named = namedLocalPath(params)
+  refuseHome(
+    closedHomeAt(homes, worktree.path) ??
+      (named ? homes.find((entry) => isPathInsideOrEqual(botHomeFolder(entry), named)) : undefined)
+  )
+  return homes
+}
+
+// Resolves a path from text the caller wrote (relative to a cwd, `~/`, `file://`, a terminal's own
+// cwd), so where it lands is known only once it has run.
+const RESOLVES_A_PATH: ReadonlySet<string> = new Set(['files.resolveTerminalPath'])
+
+function assertLandedOutside(homes: readonly Bot[], result: unknown): void {
+  const landed =
+    typeof result === 'object' && result !== null
+      ? Object.getOwnPropertyDescriptor(result, 'absolutePath')?.value
+      : undefined
+  if (typeof landed === 'string') {
+    refuseHome(homes.find((bot) => isPathInsideOrEqual(botHomeFolder(bot), landed)))
   }
 }
 
@@ -152,8 +176,12 @@ function guarded<M extends RpcAnyMethodDeclaration>(method: M): M {
         return erased.handler(params, ctx, emit)
       }
     : async (params: unknown, ctx: RpcContext) => {
-        await assertForkFilesTarget(erased.name, params, ctx)
-        return erased.handler(params, ctx)
+        const closed = await assertForkFilesTarget(erased.name, params, ctx)
+        const result = await erased.handler(params, ctx)
+        if (closed && RESOLVES_A_PATH.has(erased.name)) {
+          assertLandedOutside(closed, result)
+        }
+        return result
       }
   return Object.assign({}, method, { handler })
 }
