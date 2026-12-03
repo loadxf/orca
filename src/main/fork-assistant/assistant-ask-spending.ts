@@ -4,8 +4,16 @@
 // if the tab is still on that page; or the owner finishes it there by hand.
 import type { AskFirstRule, HoldContext } from './assistant-ask-hold'
 
-// Actions that can submit, choose or type on the page; reading it never asks.
+// Actions that can submit, choose, type or run script on the page; reading it never asks.
 export const BROWSER_ACTIONS = [
+  'browser.eval',
+  'browser.exec',
+  'browser.mouseDown',
+  'browser.mouseUp',
+  'browser.drag',
+  'browser.dropFiles',
+  'browser.upload',
+  'browser.fileChooserAnswer',
   'browser.click',
   'browser.dblclick',
   'browser.mouseClick',
@@ -86,9 +94,10 @@ async function readPage(params: unknown, context: HoldContext): Promise<PaymentP
 }
 
 const spending: AskFirstRule = {
+  // A page Orca cannot read is held too: it may be a payment page.
   applies: async (params, context) => {
     const page = await readPage(params, context)
-    return page !== null && isPaymentPage(page)
+    return page === null || isPaymentPage(page)
   },
   // Approval runs the action only while the tab is still on that page (the command's own check).
   prepare: async (params, context) => {
@@ -102,7 +111,7 @@ const spending: AskFirstRule = {
       ? params.expectUrl
       : null,
   summary: (params, url) =>
-    `Act on a payment page (${String(url)}): ${JSON.stringify(params).slice(0, 200)}`
+    `${url ? `Act on a payment page (${String(url)})` : 'Act on a page Orca could not check for payment'}: ${JSON.stringify(params).slice(0, 200)}`
 }
 
 export const SPENDING_ASK_RULES: Readonly<Record<string, AskFirstRule>> = Object.fromEntries(
