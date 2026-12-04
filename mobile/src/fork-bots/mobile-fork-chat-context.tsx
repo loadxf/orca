@@ -16,6 +16,7 @@ import {
 
 export type MobileForkChatContextValue = {
   client: RpcClient | null
+  hostId?: string
   sessionId: string | null
   agent: string | null
   projectName: string | null
@@ -88,6 +89,7 @@ export function MobileForkChatSessionScope({
     <MobileForkChatProvider
       value={{
         client,
+        hostId,
         sessionId,
         openChat,
         agent: nativeChatController.nativeChatAgent,

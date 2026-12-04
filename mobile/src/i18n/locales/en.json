@@ -8951,7 +8951,8 @@
       "failed": "Finish failed"
     },
     "composer": {
-      "projectLabel": "Project: {{name}}"
+      "projectLabel": "Project: {{name}}",
+      "usageLabel": "{{provider}} usage {{summary}}"
     },
     "chatActions": {
       "failed": "Action failed",

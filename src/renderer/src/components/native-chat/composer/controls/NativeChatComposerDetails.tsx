@@ -7,6 +7,11 @@ import { useForkChatComposerContext } from '@/components/fork-bots/ForkChatCompo
 import { useForkBotsSettings } from '@/components/fork-bots/use-fork-bots-settings'
 import { useBotChatProjectFilings } from '@/components/fork-bots/use-bot-chat-projects'
 import { createNativeChatComposerWorkspaceSelector } from './native-chat-composer-workspace'
+import {
+  chatAgentUsageSlot,
+  chatUsageSummary
+} from '../../../../../../shared/fork-bots/chat-usage-summary'
+import { formatAgentTypeLabel } from '../../../../../../shared/agent-status/presentation/agent-type-label'
 import { NativeChatComposerWorkspace } from './NativeChatComposerWorkspace'
 
 function useFiledChatProjectName(): string | undefined {
@@ -22,6 +27,14 @@ function useFiledChatProjectName(): string | undefined {
       ? state.projects.find((project) => project.id === filedProjectId)?.displayName
       : undefined
   )
+}
+
+/** The chat's provider usage on this computer; a chat on another host has its own, unread here. */
+function useChatUsageSummary(): { provider: string; summary: string } | null {
+  const chat = useForkChatComposerContext()
+  const slot = chat?.target.kind === 'local' ? chatAgentUsageSlot(chat.agent) : null
+  const summary = useAppStore((state) => (slot ? chatUsageSummary(state.rateLimits[slot]) : null))
+  return chat && summary ? { provider: formatAgentTypeLabel(chat.agent), summary } : null
 }
 
 function NativeChatComposerProjectLine(
@@ -44,7 +57,8 @@ function NativeChatComposerProjectLine(
   )
   const { projectName, checkout } = useAppStore(useShallow(selector))
   const label = props.filedProjectName ?? projectName ?? checkout
-  if (!label) {
+  const usage = useChatUsageSummary()
+  if (!label && !usage) {
     return null
   }
   return (
@@ -52,10 +66,20 @@ function NativeChatComposerProjectLine(
       data-composer-project=""
       className="mt-1 flex h-5 shrink-0 min-w-0 items-center gap-1 px-3 text-2xs text-chat-foreground-faint"
     >
-      <FolderKanban className="size-3 shrink-0" aria-hidden="true" />
-      <span className="min-w-0 truncate">
-        {t('fork.composer.projectLabel', 'Project: {{name}}', { name: label })}
-      </span>
+      {label ? (
+        <>
+          <FolderKanban className="size-3 shrink-0" aria-hidden="true" />
+          <span className="min-w-0 truncate">
+            {t('fork.composer.projectLabel', 'Project: {{name}}', { name: label })}
+          </span>
+        </>
+      ) : null}
+      {usage ? (
+        <span data-composer-usage="" className="shrink-0 tabular-nums">
+          {label ? '· ' : ''}
+          {t('fork.composer.usageLabel', '{{provider}} usage {{summary}}', usage)}
+        </span>
+      ) : null}
     </div>
   )
 }

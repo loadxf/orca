@@ -276,7 +276,8 @@
       "confirm": "Handoff"
     },
     "composer": {
-      "projectLabel": "Project: {{name}}"
+      "projectLabel": "Project: {{name}}",
+      "usageLabel": "{{provider}} usage {{summary}}"
     }
   }
 }
