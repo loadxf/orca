@@ -90,6 +90,8 @@ export type StructuredMobileSession = Omit<
     usageLimit: MobileNativeChatUsageLimit | null
     /** Rows whose failure no later successful turn resolved. */
     unresolvedFailureRows: ReadonlySet<string>
+    /** The latest root turn failed, was stopped, or its agent exited. */
+    latestTurnStopped: boolean
   }
 
 export type MobileStructuredAgentSessionArgs = {

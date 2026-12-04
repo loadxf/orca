@@ -51,6 +51,7 @@ export function MobileForkChatSessionScope({
     nativeChatAsk: unknown
     nativeChatUsageLimit: unknown
     nativeChatUnresolvedFailureRows: ReadonlySet<string>
+    nativeChatLatestTurnStopped: boolean
     nativeChatSessionLive: boolean
   }
   children: React.ReactNode
@@ -70,7 +71,8 @@ export function MobileForkChatSessionScope({
             nativeChatController.nativeChatAsk !== null,
           hasIssue: Boolean(
             nativeChatController.nativeChatUsageLimit ||
-            nativeChatController.nativeChatUnresolvedFailureRows.size > 0
+            nativeChatController.nativeChatUnresolvedFailureRows.size > 0 ||
+            nativeChatController.nativeChatLatestTurnStopped
           ),
           hasActivity: nativeChatController.nativeChatSessionLive
         }),

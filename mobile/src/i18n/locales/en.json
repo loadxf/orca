@@ -8940,7 +8940,8 @@
       "done": "Done",
       "resolve": "Resolve",
       "working": "Working",
-      "needsYou": "Needs You"
+      "needsYou": "Needs You",
+      "resolveAction": "Resolve: ask the chat to fix it"
     },
     "finishChat": {
       "finishing": "Finishing…",

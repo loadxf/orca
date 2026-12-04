@@ -3,6 +3,10 @@ import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import { BOT_AGENTS, type BotAgent } from '../bots/bot-record-schemas'
 import { BotLaunchSchema } from '../bots/bot-launch'
 
+/** What tapping Resolve sends to a chat whose latest run stopped or failed. */
+export const FORK_RESOLVE_PROMPT =
+  'Your last run stopped or failed before it finished. Find out what went wrong, fix it, and finish what was asked.'
+
 export const ForkSwitchChatModelParams = lazyZodSchema(() =>
   z.object({
     sessionId: z.string().min(8).max(128),

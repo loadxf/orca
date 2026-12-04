@@ -249,7 +249,12 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
             id: 'chat-condition',
             priority: 4,
             content: (
-              <ChatConditionBadge condition={forkChat.condition} size="sm" className="px-1" />
+              <ChatConditionBadge
+                condition={forkChat.condition}
+                size="sm"
+                className="px-1"
+                onClick={forkChat.condition === 'resolve' ? forkChat.onResolve : undefined}
+              />
             )
           }
         ]

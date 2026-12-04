@@ -45,6 +45,8 @@ import { useNativeChatBotHome } from './NativeChatBotHomeScope'
 import { useNativeChatPaneFork } from '@/components/native-chat/messages/actions/use-native-chat-fork'
 import { classifyActiveChatCondition } from '../../../../shared/fork-bots/chat-condition-status'
 import { ForkChatComposerProvider } from '../fork-bots/ForkChatComposerContext'
+import { FORK_RESOLVE_PROMPT } from '../../../../shared/fork-bots/fork-chat-actions'
+import { completeNativeChatStructuredUserAction } from './composer/submit/native-chat-structured-user-action'
 import { NativeChatDockTranscript } from './pane/dock/NativeChatDock'
 import { structuredAgentLabel } from '@/lib/agent-session/launch/structured-agent-session-launch-label'
 import { useNativeChatStructuredComposerTransport } from '@/components/native-chat/composer/submit/use-native-chat-structured-composer-transport'
@@ -353,7 +355,19 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
                       controller.latestTurn?.turn.outcome === 'cancellation'
                     ),
                     hasActivity: session.messages.length > 0
-                  })
+                  }),
+                  onResolve: () => {
+                    const admission = transport.send(FORK_RESOLVE_PROMPT, [], {
+                      callerKeepsText: true
+                    })
+                    if (admission !== false) {
+                      completeNativeChatStructuredUserAction(
+                        props.agent,
+                        transport,
+                        admission === true ? transport.onSubmitted : undefined
+                      )
+                    }
+                  }
                 }}
               >
                 <NativeChatStructuredDockFooter

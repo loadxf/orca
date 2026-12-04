@@ -35,6 +35,7 @@ export function MobileSessionBotIdentity({
       nativeChatAsk: unknown
       nativeChatUsageLimit: unknown
       nativeChatUnresolvedFailureRows: ReadonlySet<string>
+      nativeChatLatestTurnStopped: boolean
       nativeChatSessionLive: boolean
     }
   }

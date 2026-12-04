@@ -244,7 +244,8 @@
       "done": "Done",
       "resolve": "Resolve",
       "working": "Working",
-      "needsYou": "Needs You"
+      "needsYou": "Needs You",
+      "resolveAction": "Resolve: ask the chat to fix it"
     },
     "finishChat": {
       "archived": "Chat finished and archived",
