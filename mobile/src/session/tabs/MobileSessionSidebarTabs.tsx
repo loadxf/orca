@@ -36,9 +36,14 @@ import {
   SidebarRowMark,
   SidebarLabel,
   SidebarRowText,
+  SidebarRowTrailing,
   sidebarRowStylesSheet
 } from './MobileSessionSidebarRow'
 import type { MobileSessionController } from '../use-mobile-session-controller'
+import { classifyAgentDotCondition } from '../../../../src/shared/fork-bots/chat-condition-status'
+import { MobileChatConditionBadge } from '../../fork-bots/MobileChatConditionBadge'
+import { MobileChatFinishPill } from '../../fork-bots/MobileChatFinishPill'
+import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 
 const GROUP_ORDER: readonly MobileSessionTabGroup[] = ['needs-you', 'working', 'other']
 
@@ -54,7 +59,8 @@ export const MobileSessionSidebarTabs = memo(function MobileSessionSidebarTabs({
   frozen,
   onPick,
   onStopTabs,
-  onCurrentLayout
+  onCurrentLayout,
+  client = null
 }: {
   activeSessionTabId: MobileSessionController['activeSessionTabId']
   handleCloseSessionTab: MobileSessionController['handleCloseSessionTab']
@@ -66,6 +72,8 @@ export const MobileSessionSidebarTabs = memo(function MobileSessionSidebarTabs({
   /** Asks before a close that needs it. */
   onStopTabs: (stop: MobileSessionTabStop) => void
   onCurrentLayout: (row: HostInstance) => void
+  /** The workspace's computer, for a done chat's Finish. */
+  client?: RpcClient | null
 }) {
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
@@ -155,8 +163,14 @@ export const MobileSessionSidebarTabs = memo(function MobileSessionSidebarTabs({
   const closeLabel = (title: string) =>
     t('session.tabsSheet.closeTab', 'Close {{title}}', { title })
 
-  const renderTab = (row: MobileSessionTabRow) =>
-    present(
+  const renderTab = (row: MobileSessionTabRow) => {
+    const condition = classifyAgentDotCondition(row.dotState)
+    // As the lists: Finish only for a chat whose turn is over.
+    const finishSessionId =
+      row.tab.type === 'agent-session' && (condition === 'done' || condition === 'resolve')
+        ? row.tab.sessionId
+        : null
+    return present(
       row.tab.id,
       row.tab.id,
       <SidebarRow
@@ -176,6 +190,7 @@ export const MobileSessionSidebarTabs = memo(function MobileSessionSidebarTabs({
       >
         <SidebarRowMark
           state={row.dotState}
+          unread={row.unread}
           mark={<MobileSessionTabMark row={row} size={SIDEBAR_MARK_SIZE - 2} />}
         />
         <SidebarRowText
@@ -185,8 +200,17 @@ export const MobileSessionSidebarTabs = memo(function MobileSessionSidebarTabs({
           {/* Only a waiting agent gets a second line: what it asks. */}
           {row.group === 'needs-you' ? <SidebarRowAsk row={row} /> : null}
         </SidebarRowText>
+        {condition ? (
+          <SidebarRowTrailing>
+            {finishSessionId && client ? (
+              <MobileChatFinishPill client={client} sessionId={finishSessionId} />
+            ) : null}
+            <MobileChatConditionBadge condition={condition} />
+          </SidebarRowTrailing>
+        ) : null}
       </SidebarRow>
     )
+  }
 
   const renderSplit = (entry: Extract<Entry, { kind: 'split' }>) => {
     const { panes } = entry
@@ -218,11 +242,13 @@ export const MobileSessionSidebarTabs = memo(function MobileSessionSidebarTabs({
         >
           <SidebarRowMark
             state={badgeState}
+            unread={entry.unread}
             mark={
               <Columns2 size={SIDEBAR_MARK_SIZE - 2} color={colors.textSecondary} strokeWidth={2} />
             }
           />
           <SidebarRowText title={splitTitle} unread={entry.unread} />
+          <MobileChatConditionBadge condition={classifyAgentDotCondition(entry.dotState)} />
         </SidebarRow>
       ),
       ...panes.flatMap((row) =>

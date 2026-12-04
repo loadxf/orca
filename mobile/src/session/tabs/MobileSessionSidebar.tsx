@@ -169,6 +169,7 @@ export function MobileSessionSidebar({
             onPick={onPick}
             onStopTabs={onStopTabs}
             onCurrentLayout={revealCurrent}
+            client={controller.client}
           />
           <MobileSessionOtherWorkspaces hostId={hostId} worktreeId={worktreeId} now={now} />
         </View>
