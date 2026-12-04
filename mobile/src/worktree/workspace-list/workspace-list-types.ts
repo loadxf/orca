@@ -64,6 +64,8 @@ export type WorktreeRowView = WorktreeHostContextView & {
   botWorkspace?: true
   /** A bot or group row after the first in the Bots list, which draws its own divider above. */
   botDivider?: true
+  /** The bot or group right after the assistant, whose divider runs the list's full width. */
+  botAfterAssistant?: true
   /** A bot's chat row in the Bots list, drawn over its bot's home row. */
   botChat?: MobileBotChatRowFacts
   /** A chat's worker paging row ("Show N more workers · Show fewer"), drawn over its bot's home row. */

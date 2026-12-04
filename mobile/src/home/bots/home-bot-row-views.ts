@@ -34,6 +34,8 @@ import type { ConnectorAccessRequest } from '../../../../src/shared/connector-bo
 import { hostBotWorkerCounts, lazyHostBotLineage } from '../../bots/host-bot-worker-lines'
 import type { Worktree } from '../../worktree/workspace-list/workspace-list-types'
 import { resolveWorktreeHostId } from '../../worktree/row-presentation/worktree-host-context-labels'
+import type { ChatConditionStatus } from '../../../../src/shared/fork-bots/chat-condition-status'
+import { mobileBotRowCondition, unreadAgentThreadCount } from '../../bots/mobile-bot-row-condition'
 
 export type HomeRowBase = {
   /** Unique across computers, and the same whichever computer relays a server's bot. */
@@ -56,6 +58,12 @@ export type HomeRowBase = {
   activityAt: number
   /** Kept from before its computer went offline: dimmed, and tapping it says so. */
   offline?: true
+  /** The permanent personal assistant: labelled, listed first, with a divider after it. */
+  assistant?: true
+  /** How many of its chats the desktop holds unread, for the blue count. */
+  unreadChats?: number
+  /** What its row says on the right: asking, working, or how its latest chat ended. */
+  condition?: ChatConditionStatus | null
 }
 
 /** A bot, or a group room as the computer's Bots list shows it among its bots. */
@@ -165,6 +173,7 @@ export function botRow(
   const line = mobileBotRowLine(facts, rows, now, t)
   const lineAt = line?.kind === 'activity' ? line.at : null
   const needsYou = mobileBotRowNeedsYou(facts.line, rows, now)
+  const dot = botDot(agents, bot.paused, now)
   // One question says itself; a count of several, or one the line can't name, says what makes it up.
   const asking = line?.kind !== 'paused' && (needsYou > 1 || line?.kind === 'needYouElsewhere')
   return {
@@ -177,7 +186,7 @@ export function botRow(
     hostLabel: place.hostLabel,
     title: bot.name,
     bot,
-    dot: botDot(agents, bot.paused, now),
+    dot,
     line,
     asking,
     preview: asking
@@ -195,6 +204,9 @@ export function botRow(
         : '',
     age: lineAt === null ? null : formatTimeAgo(lineAt, now, t),
     unread: agents.some((entry) => listedAgentVerdict(entry.agent)?.unread === true),
+    unreadChats: unreadAgentThreadCount(rows),
+    condition: mobileBotRowCondition({ dot, paused: bot.paused, needsYou, agents: rows, now }),
+    ...(answer.assistantBotId === bot.id ? { assistant: true as const } : {}),
     needsYou,
     activityAt: Math.max(lineAt ?? 0, ...rows.map(agentRowTimeAt))
   }
@@ -270,6 +282,7 @@ export function keptRows(
   return [
     ...bots.map((bot): HomeBotRow => ({
       ...kept(`${place.placeKey}\nbot:${bot.id}`, bot.name),
+      ...(answer.assistantBotId === bot.id ? { assistant: true as const } : {}),
       kind: 'bot',
       bot,
       dot: null,

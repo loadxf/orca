@@ -1916,6 +1916,12 @@
     },
     "diffReviewScreen": {
       "backToDiff": "Back to diff"
+    },
+    "worktreeAgentSummary": {
+      "agents_one": "{{count}} agent",
+      "agents_other": "{{count}} agents",
+      "collapse": "Collapse {{subject}}",
+      "expand": "Expand {{subject}}"
     }
   },
   "pullRequest": {
@@ -6565,7 +6571,8 @@
       "waitingCount": "Waiting on {{count}} events",
       "waitingFor": "Waiting for {{label}}",
       "waitingForUntil": "Waiting for {{label}} · until {{time}}",
-      "idle": "Idle"
+      "idle": "Idle",
+      "assistant": "Assistant"
     },
     "panel": {
       "needYou_one": "{{count}} needs you",
@@ -9010,6 +9017,10 @@
       "routines": {
         "title": "Routines"
       }
+    },
+    "bots": {
+      "unreadChats_one": "{{count}} unread chat",
+      "unreadChats_other": "{{count}} unread chats"
     }
   }
 }

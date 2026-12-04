@@ -36,12 +36,9 @@ export const worktreeListRowStylesSheet = themedStyleSheet((colors) => ({
   indicatorCol: {
     width: WORKTREE_ROW_LAYOUT.indicatorWidth,
     alignItems: 'center',
-    paddingTop: 6,
-    marginRight: spacing.sm,
-    gap: 4
-  },
-  unreadBell: {
-    marginTop: 2
+    // Centres the 10 pt mark on the name's first line.
+    paddingTop: 4,
+    marginRight: spacing.sm
   },
   worktreeMain: {
     flex: 1
@@ -158,8 +155,15 @@ export const worktreeListRowStylesSheet = themedStyleSheet((colors) => ({
     color: colors.textSecondary,
     fontWeight: '600'
   },
-  terminalCount: {
+  // The row's counts and state, pinned right so every row's line up.
+  trailing: {
     marginLeft: 'auto',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    flexShrink: 0
+  },
+  terminalCount: {
     fontSize: typography.metaSize,
     color: colors.textMuted
   }

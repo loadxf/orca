@@ -91,6 +91,7 @@ export async function readHostBotListing(
     hostLabel: target.hostLabel,
     ...(target.installationId ? { installationId: target.installationId } : {}),
     bots: bots.bots,
+    ...(bots.assistantBotId ? { assistantBotId: bots.assistantBotId } : {}),
     hideBotCreated: bots.hideBotCreated,
     view: bots.view,
     workspaceLineage: links.workspaceLineage,

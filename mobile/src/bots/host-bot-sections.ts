@@ -165,11 +165,16 @@ export function buildHostBotSections(inputs: HostBotSectionInputs): HostBotSecti
   // computer's, then each server's, in their saved orders. Show paused lifts its filter for a search.
   const saved = local?.kind === 'listed' ? local.view : DEFAULT_BOT_SIDEBAR_VIEW
   const view = searching && inputs.showPaused ? { ...saved, hidePausedBots: false } : saved
-  const arranged = arrangeBotSidebarEntries(
+  const sorted = arrangeBotSidebarEntries(
     drawn.map((entry) => ({ ...entry.entry, drawn: entry })),
     view,
     ({ drawn: entry }) => entry.activity
   ).map(({ drawn: entry }) => entry)
+  // The assistant leads whatever the order, as on the desktop.
+  const assistant = sorted.find((entry) => entry.assistant)
+  const arranged = assistant
+    ? [assistant, ...sorted.filter((entry) => entry !== assistant)]
+    : sorted
   // Matching paused bots the options hide are counted, as the desktop's search does.
   const pausedMatches =
     searching && view.hidePausedBots
@@ -194,10 +199,17 @@ export function buildHostBotSections(inputs: HostBotSectionInputs): HostBotSecti
     ? []
     : arranged.map((entry, index) => ({
         entry,
-        // Each bot or group after the first draws the divider above it.
+        // Each bot or group after the first draws the divider above it; the one after the assistant a full one.
         items: entry.items.map((item, at) =>
           index > 0 && at === 0
-            ? { row: item.row, view: { ...item.view, botDivider: true as const } }
+            ? {
+                row: item.row,
+                view: {
+                  ...item.view,
+                  botDivider: true as const,
+                  ...(arranged[index - 1]?.assistant ? { botAfterAssistant: true as const } : {})
+                }
+              }
             : item
         )
       }))

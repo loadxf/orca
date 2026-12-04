@@ -249,6 +249,7 @@ export function HostWorkspaceList({
               onToggleLineage={toggleWorktreeLineage}
               unsavedName={unsavedRename(renameDrafts, hostId, item)}
               pairedHostId={hostId ?? null}
+              client={controller.client}
               // worktree.set resolves git worktrees only, so a folder workspace offers no swipe.
               {...(swipeable(item, view)
                 ? {
@@ -280,7 +281,8 @@ export function HostWorkspaceList({
       statusLive,
       setActionTarget,
       toggleWorktreeLineage,
-      offline
+      offline,
+      controller.client
     ]
   )
 

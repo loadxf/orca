@@ -1,4 +1,4 @@
-import { Bell, ChevronDown, ChevronRight } from 'lucide-react-native'
+import { ChevronDown, ChevronRight } from 'lucide-react-native'
 import { Pressable, Text, View } from 'react-native'
 import type { RuntimeWorktreeAgentRow } from '../../../../../src/shared/worktree/catalog/runtime-worktree-contracts'
 import { radii, spacing } from '../../../theme/mobile-theme'
@@ -8,6 +8,8 @@ import { agentDotState } from '../agent-row-display'
 import { AgentStateDot } from '../../../agents/presentation/AgentStateDot'
 import { MobileAgentIcon } from '../../../components/icons/MobileAgentIcon'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
+import { MobileUnreadCountBubble } from '../../../fork-bots/MobileUnreadCountBubble'
+import { ThreadUnreadDot } from '../../../agents/presentation/ThreadLeadingMark'
 
 const MAX_VISIBLE_AGENTS = 3
 
@@ -15,17 +17,34 @@ type Props = {
   agents: RuntimeWorktreeAgentRow[]
   expanded: boolean
   unread: boolean
+  /** How many of its threads the desktop holds unread, for the blue count. */
+  unreadCount: number
   now: number
   onToggle: () => void
 }
 
-export function WorktreeAgentSummary({ agents, expanded, unread, now, onToggle }: Props) {
+// Grows the 32 pt pill to a 44 pt target without pushing the rows apart.
+const SUMMARY_HIT_SLOP = { top: 6, bottom: 6 } as const
+
+export function WorktreeAgentSummary({
+  agents,
+  expanded,
+  unread,
+  unreadCount,
+  now,
+  onToggle
+}: Props) {
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
   const visibleAgents = agents.slice(0, MAX_VISIBLE_AGENTS)
   const hiddenCount = agents.length - visibleAgents.length
-  const subject = `${agents.length} agents`
+  const subject =
+    agents.length === 1
+      ? t('components.worktreeAgentSummary.agents_one', '{{count}} agent', { count: agents.length })
+      : t('components.worktreeAgentSummary.agents_other', '{{count}} agents', {
+          count: agents.length
+        })
 
   return (
     <Pressable
@@ -34,9 +53,12 @@ export function WorktreeAgentSummary({ agents, expanded, unread, now, onToggle }
         !expanded && styles.summaryCollapsed,
         pressed && styles.summaryPressed
       ]}
+      hitSlop={SUMMARY_HIT_SLOP}
       accessibilityRole="button"
       accessibilityLabel={[
-        `${expanded ? 'Collapse' : 'Expand'} ${subject}`,
+        expanded
+          ? t('components.worktreeAgentSummary.collapse', 'Collapse {{subject}}', { subject })
+          : t('components.worktreeAgentSummary.expand', 'Expand {{subject}}', { subject }),
         unread ? t('agents.list.unread', 'Unread') : null
       ]
         .filter(Boolean)
@@ -60,13 +82,10 @@ export function WorktreeAgentSummary({ agents, expanded, unread, now, onToggle }
           {hiddenCount > 0 ? <Text style={styles.hiddenCount}>+{hiddenCount}</Text> : null}
         </View>
       )}
-      {unread ? (
-        <Bell
-          size={12}
-          color={colors.statusAmber}
-          fill={colors.statusAmber}
-          accessibilityLabel={t('agents.list.unread', 'Unread')}
-        />
+      {unreadCount > 0 ? (
+        <MobileUnreadCountBubble count={unreadCount} />
+      ) : unread ? (
+        <ThreadUnreadDot />
       ) : null}
       {expanded ? (
         <ChevronDown size={12} color={colors.textMuted} />
@@ -79,7 +98,7 @@ export function WorktreeAgentSummary({ agents, expanded, unread, now, onToggle }
 
 const stylesSheet = themedStyleSheet((colors) => ({
   summary: {
-    minHeight: 24,
+    minHeight: 32,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
@@ -97,7 +116,7 @@ const stylesSheet = themedStyleSheet((colors) => ({
   expandedLabel: {
     flex: 1,
     paddingLeft: spacing.xs,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '500',
     color: colors.textMuted
   },
