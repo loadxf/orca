@@ -3,6 +3,10 @@ import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import { BOT_AGENTS, type BotAgent } from '../bots/bot-record-schemas'
 import { BotLaunchSchema } from '../bots/bot-launch'
 
+/** What tapping Resolve sends to a chat whose latest run stopped or failed. */
+export const FORK_RESOLVE_PROMPT =
+  'Your last run stopped or failed before it finished. Find out what went wrong, fix it, and finish what was asked.'
+
 export const ForkSwitchChatModelParams = lazyZodSchema(() =>
   z.object({
     sessionId: z.string().min(8).max(128),
@@ -116,7 +120,7 @@ export function parseFinishReviewReply(raw: string): FinishReviewVerdict {
   const headingIndex = lines.findIndex((line) => /^#*\s*still\s+open\s*:?$/i.test(line))
   const itemLines = headingIndex !== -1 ? lines.slice(headingIndex + 1) : lines
   const items = itemLines
-    .map((line) => line.replace(/^(?:[-*•]|\d+[.)])\s*/, '').trim())
+    .map((line) => line.replace(/^(?:[-*\u2022]|\d+[.)])\s*/, '').trim())
     .filter((line) => line.length > 0 && !/^none\.?$/i.test(line))
   if (
     items.length === 0 &&

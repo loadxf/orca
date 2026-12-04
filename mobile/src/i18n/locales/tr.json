@@ -2673,7 +2673,6 @@
       "unmuteNotifications": "Bildirimlerin sesini aç",
       "status": "Durum",
       "handOff": "Devret",
-      "handOffToAgent": "Bir ajana",
       "handOffToBot": "Bir bota"
     },
     "workspaceDetailsSheet": {

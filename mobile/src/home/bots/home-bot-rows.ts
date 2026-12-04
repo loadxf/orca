@@ -66,9 +66,10 @@ export type HomeBotRowsInput = {
   t: Translate
 }
 
-/** Needs you first, then the most recent; name and key keep equal rows in place. */
+/** The assistant first, then Needs you, then the most recent; name and key keep equal rows in place. */
 export function compareHomeBotRows(a: HomeBotRow, b: HomeBotRow): number {
   return (
+    Number(b.assistant === true) - Number(a.assistant === true) ||
     Number(b.needsYou > 0) - Number(a.needsYou > 0) ||
     b.activityAt - a.activityAt ||
     a.title.localeCompare(b.title) ||

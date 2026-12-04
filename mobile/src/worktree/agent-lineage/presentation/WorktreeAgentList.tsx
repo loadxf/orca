@@ -21,6 +21,8 @@ import { WorktreeAgentRow } from './WorktreeAgentRow'
 import { WorktreeAgentSummary } from './WorktreeAgentSummary'
 import { useSharedNow } from '../../../hooks/use-now'
 import { worktreeAgentChildRows } from '../worktree-agent-child-rows'
+import type { RpcClient } from '../../../transport/rpc/rpc-client-contract'
+import { unreadAgentThreadCount } from '../../../bots/mobile-bot-row-condition'
 
 type Props = {
   agents: RuntimeWorktreeAgentRow[]
@@ -28,9 +30,11 @@ type Props = {
   statusLive?: boolean
   isReadOnly?: boolean
   onAgentPress?: (paneKey: string) => void
-  onAgentLongPress?: () => void
+  onAgentLongPress?: (paneKey: string | null) => void
   /** The desktop's "Full list" agent activity layout: every row, no summary. */
   fullList?: boolean
+  /** The computer's client, for a done chat's Finish. */
+  client?: RpcClient | null
 }
 
 // A parent's direct children: its sub-agent rows, then its spawned lineage agents.
@@ -50,7 +54,8 @@ export function WorktreeAgentList({
   isReadOnly = false,
   onAgentPress,
   onAgentLongPress,
-  fullList = false
+  fullList = false,
+  client = null
 }: Props) {
   // Only lists that draw agent times tick, so the rest of the host list skips the 30 s clock.
   const now = useSharedNow(30_000)
@@ -82,6 +87,7 @@ export function WorktreeAgentList({
       isReadOnly={isReadOnly}
       onPress={onAgentPress}
       onLongPress={onAgentLongPress}
+      client={client}
     />
   )
 
@@ -128,6 +134,7 @@ export function WorktreeAgentList({
           isReadOnly={isReadOnly}
           onPress={onAgentPress}
           onLongPress={onAgentLongPress}
+          client={client}
           trailing={
             children.length > 0 ? (
               <WorktreeAgentChildToggle
@@ -168,6 +175,7 @@ export function WorktreeAgentList({
           agents={summaryAgents}
           expanded={expanded}
           unread={hidesUnreadAgent(agents)}
+          unreadCount={unreadAgentThreadCount(agents)}
           now={now}
           onToggle={() => setExpanded((value) => !value)}
         />

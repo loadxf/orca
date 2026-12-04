@@ -1,7 +1,9 @@
 // The bot's Settings list in the desktop's order: its name and picture, then Agent, Schedule, Items,
 // Soul and memory, Access and Notifications, then Delete. Each group is one list; a page is one row here.
+// The assistant's opens with what sets it apart and its own settings, as the desktop's does.
 import { Fragment, type ReactNode } from 'react'
 import { View } from 'react-native'
+import { Bot as BotIcon } from 'lucide-react-native'
 import { BOT_ITEM_DEFAULT_STALE_DAYS } from '../../../src/shared/bots/bot-items'
 import {
   BOT_ITEMS_STALE_CHOICES,
@@ -25,6 +27,7 @@ import type { MobileBotAvatarSource } from './host-bot-row-facts'
 import { botAgentLabel } from './mobile-bot-sheet-copy'
 import { MobileBotAvatar } from './MobileBotAvatar'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
+import { useMobileColors } from '../theme/use-mobile-color-scheme'
 
 /** The pages the list opens. */
 export type SettingsRootPage =
@@ -155,7 +158,8 @@ export function MobileBotSettingsRoot(props: {
       {props.header}
       {/* Offline, as on the desktop: everything dims; rows still open their pages to read. */}
       <View style={!props.online && styles.offline}>
-        <Section first>
+        {props.isAssistant ? <MobileAssistantSettingsIntro /> : null}
+        <Section first={!props.isAssistant}>
           <ListRow
             leading={<MobileBotAvatar avatar={props.avatar} size={40} />}
             title={bot.name}
@@ -260,3 +264,72 @@ export function MobileBotSettingsRoot(props: {
 const stylesSheet = themedStyleSheet(() => ({
   offline: { opacity: 0.6 }
 }))
+
+/** The top of the assistant's settings: what sets it apart from other bots, then its own settings,
+ *  which only the Orca window on the computer changes. */
+function MobileAssistantSettingsIntro() {
+  const t = useMobileTranslation()
+  const colors = useMobileColors()
+  return (
+    <>
+      <Section
+        first
+        footer={t(
+          'fork.assistant.reachNote2',
+          'This is your assistant. It has tools. Messages from other people go to chats of its own that have none, and it asks you before it sends, shares, deletes, spends or changes another bot, unless you switch on Always allow below.'
+        )}
+      >
+        <ListRow
+          leading={<BotIcon size={20} color={colors.textPrimary} />}
+          title={t('fork.assistant.settings.title', 'Personal assistant')}
+          strong
+          subtitle={t(
+            'fork.assistant.settings.about',
+            'Your permanent personal assistant, set apart from your other bots: it can’t be deleted, it reads every bot’s chats and memory, and it reviews your chats each night to learn.'
+          )}
+          subtitleLines={6}
+        />
+      </Section>
+      <Section
+        title={t('fork.assistant.settings.ownTitle', 'Assistant settings')}
+        footer={t(
+          'fork.assistant.settings.onComputer',
+          'Change these in the Orca window on your computer.'
+        )}
+      >
+        <ListRow
+          title={t('fork.assistant.always.title', 'Always allow')}
+          subtitle={t(
+            'fork.assistant.settings.alwaysDetail',
+            'What it may do without asking you first.'
+          )}
+          subtitleLines={2}
+        />
+        <ListRow
+          title={t('fork.assistant.check.title', 'What powers it')}
+          subtitle={t(
+            'fork.assistant.settings.checkDetail',
+            'Its provider, and what its chats with no tools run on.'
+          )}
+          subtitleLines={2}
+        />
+        <ListRow
+          title={t('fork.assistant.limits.title', 'Quiet hours and limits')}
+          subtitle={t(
+            'fork.assistant.settings.limitsDetail',
+            'When it stays quiet, how much it says unasked, and its daily caps.'
+          )}
+          subtitleLines={2}
+        />
+        <ListRow
+          title={t('fork.assistant.routines.title', 'Routines')}
+          subtitle={t(
+            'fork.assistant.settings.routinesDetail',
+            'Morning brief, end-of-day summary, inbox triage and meeting prep.'
+          )}
+          subtitleLines={2}
+        />
+      </Section>
+    </>
+  )
+}

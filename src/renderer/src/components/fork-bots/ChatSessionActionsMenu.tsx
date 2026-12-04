@@ -1,4 +1,5 @@
 import { ArrowLeftRight, Check, Forward, Loader2 } from 'lucide-react'
+import type { SessionOptionDescriptor } from '../../../../shared/native-chat/input/native-chat-session-options'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { useForkChatComposerContext } from './ForkChatComposerContext'
@@ -10,12 +11,17 @@ export type ForkChatActionDialogKind = 'switch' | 'handoff' | null
 
 export function ForkChatActionDialogs({
   dialog,
+  model,
   onClose
 }: {
   dialog: ForkChatActionDialogKind
+  /** The chat's model option, whose value the Switch provider dialog opens on. */
+  model: SessionOptionDescriptor
   onClose: () => void
 }): React.JSX.Element | null {
   const chat = useForkChatComposerContext()
+  const currentModel =
+    model.kind.type === 'select' ? (model.fallbackModel ?? model.kind.currentValue) : undefined
   if (!chat || !dialog) {
     return null
   }
@@ -24,6 +30,7 @@ export function ForkChatActionDialogs({
       sessionId={chat.sessionId}
       target={chat.target}
       currentAgent={chat.agent}
+      {...(currentModel ? { currentModel } : {})}
       worktreeId={chat.worktreeId}
       onOpenChange={(open) => {
         if (!open) {
@@ -66,7 +73,7 @@ export function ChatSessionActionsMenu({
   }
 
   return (
-    <div className="border-t border-border p-1">
+    <div className="border-b border-border p-1">
       <div className="flex flex-col gap-0.5">
         <Button
           type="button"
@@ -79,7 +86,7 @@ export function ChatSessionActionsMenu({
           }}
         >
           <ArrowLeftRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-          <span>{t('fork.switchModel.menuItem', 'Switch model…')}</span>
+          <span>{t('fork.switchModel.menuItem', 'Switch provider…')}</span>
         </Button>
         <Button
           type="button"

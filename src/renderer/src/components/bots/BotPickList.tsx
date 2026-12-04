@@ -107,10 +107,13 @@ export function BotPickRow({
   pop,
   indicator = 'badge',
   trailing,
+  nameTag,
   ...button
 }: {
   picture: React.ReactNode
   name: string
+  /** Beside the name, such as the assistant's label. */
+  nameTag?: React.ReactNode
   detail?: string | null
   /** Picked: the selected look and the check. */
   on: boolean
@@ -151,8 +154,11 @@ export function BotPickRow({
         ) : null}
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-[13px] leading-5" title={name}>
-          {name}
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className="truncate text-[13px] leading-5" title={name}>
+            {name}
+          </span>
+          {nameTag}
         </span>
         {detail ? (
           <span className="truncate text-xs leading-4 text-muted-foreground" title={detail}>

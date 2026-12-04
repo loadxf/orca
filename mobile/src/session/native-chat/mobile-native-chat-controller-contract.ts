@@ -145,4 +145,5 @@ export type MobileNativeChatController = {
   nativeChatUsageLimit: MobileNativeChatUsageLimit | null
   /** Rows whose failure no later successful turn resolved. */
   nativeChatUnresolvedFailureRows: ReadonlySet<string>
+  nativeChatLatestTurnStopped: boolean
 }

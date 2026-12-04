@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/dialog'
 import { DialogCancel, DialogError } from '@/components/ui/dialog-parts'
 import { useTranslate } from '@/i18n/use-translate'
+import { runWithFinally } from '@/lib/run-with-finally'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { activateAiVaultStructuredSession } from '@/lib/agent-session/open/activate-ai-vault-structured-session'
 import { BotAgentLaunchPicker, type BotAgentSetup } from '@/components/bots/BotAgentLaunchPicker'
@@ -29,12 +30,15 @@ export function ForkSwitchModelDialog({
   sessionId,
   target,
   currentAgent,
+  currentModel,
   worktreeId,
   onOpenChange
 }: {
   sessionId: string
   target: RuntimeClientTarget
   currentAgent: string
+  /** The chat's model now, picked first so the dialog opens on where the chat is. */
+  currentModel?: string
   worktreeId?: string
   onOpenChange: (open: boolean) => void
 }): React.JSX.Element {
@@ -66,7 +70,16 @@ export function ForkSwitchModelDialog({
     : menu.choices
   const fallback = choices.find((agent) => agent === currentAgent) ?? choices[0]
   const setup =
-    picked && choices.includes(picked.agent) ? picked : fallback ? { agent: fallback } : null
+    picked && choices.includes(picked.agent)
+      ? picked
+      : fallback
+        ? {
+            agent: fallback,
+            ...(currentModel && fallback === currentAgent
+              ? { launch: { model: currentModel } }
+              : {})
+          }
+        : null
 
   const applySwitch = async (): Promise<void> => {
     if (!setup || busy) {
@@ -74,44 +87,51 @@ export function ForkSwitchModelDialog({
     }
     setBusy(true)
     setError(null)
-    try {
-      const result = await callRuntimeRpc<ForkSwitchChatModelResult>(
-        target,
-        'bots.fork.switchChatModel',
-        {
-          sessionId,
-          agent: setup.agent,
-          ...(setup.launch ? { launch: setup.launch } : {})
-        },
-        { timeoutMs: SWITCH_TIMEOUT_MS }
-      )
-      if (result.kind === 'unmatched') {
-        setError(t('fork.switchModel.unmatched', 'Could not match the selected model.'))
-        return
+    await runWithFinally(
+      async () => {
+        try {
+          const result = await callRuntimeRpc<ForkSwitchChatModelResult>(
+            target,
+            'bots.fork.switchChatModel',
+            {
+              sessionId,
+              agent: setup.agent,
+              ...(setup.launch ? { launch: setup.launch } : {})
+            },
+            { timeoutMs: SWITCH_TIMEOUT_MS }
+          )
+          if (result.kind === 'unmatched') {
+            setError(t('fork.switchModel.unmatched', 'Could not match the selected model.'))
+            return
+          }
+          toast.success(
+            t('fork.switchModel.switched', 'Switched to {{label}}', { label: result.label })
+          )
+          onOpenChange(false)
+          if (result.kind === 'switched') {
+            await activateAiVaultStructuredSession(
+              {
+                structuredSession: { sessionId: result.sessionId, workspaceId: result.workspaceId }
+              },
+              undefined,
+              target
+            )
+          }
+        } catch (failure) {
+          setError(forkRefusalText(failure) ?? botErrorMessage(failure))
+        }
+      },
+      () => {
+        setBusy(false)
       }
-      toast.success(
-        t('fork.switchModel.switched', 'Switched to {{label}}', { label: result.label })
-      )
-      onOpenChange(false)
-      if (result.kind === 'switched') {
-        await activateAiVaultStructuredSession(
-          { structuredSession: { sessionId: result.sessionId, workspaceId: result.workspaceId } },
-          undefined,
-          target
-        )
-      }
-    } catch (failure) {
-      setError(forkRefusalText(failure) ?? botErrorMessage(failure))
-    } finally {
-      setBusy(false)
-    }
+    )
   }
 
   return (
     <Dialog open onOpenChange={(open) => !busy && onOpenChange(open)}>
       <DialogContent size="form">
         <DialogHeader>
-          <DialogTitle>{t('fork.switchModel.title', 'Switch model')}</DialogTitle>
+          <DialogTitle>{t('fork.switchModel.title', 'Switch provider')}</DialogTitle>
           <DialogDescription size="compact">
             {t(
               'fork.switchModel.description',

@@ -1,10 +1,12 @@
-import { Bell, ChevronDown, ChevronRight, Eye, EyeOff, X } from 'lucide-react-native'
+import { ChevronDown, ChevronRight, Eye, EyeOff, X } from 'lucide-react-native'
 import { MobileForkMarkedName } from '../session/fork/MobileForkMarkedName'
 import { mobileForkAccessibleName } from '../session/fork/mobile-fork-marked-name'
 import { Fragment, memo, useCallback, useState } from 'react'
 import { Alert, Pressable, Text, View } from 'react-native'
 import { formatAgentTypeLabel } from '../../../src/shared/agent-status/presentation/agent-type-label'
-import { AgentSpinner, type AgentSpinnerStatus } from './presentation/AgentSpinner'
+import { ThreadLeadingMark } from './presentation/ThreadLeadingMark'
+import { AgentRowFinishPill } from './AgentRowFinishPill'
+import { chatPaneKeySessionId } from '../../../src/shared/agent-session/view/chat-pane-address'
 import { MobileAgentIcon } from '../components/icons/MobileAgentIcon'
 import { MobileBotAvatar } from '../bots/MobileBotAvatar'
 import { mobileBotAvatarSource } from '../bots/host-bot-row-facts'
@@ -17,11 +19,7 @@ import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
 import type { HostProfile } from '../host-catalog/host-profile'
 import { useHostDisplay } from '../host-descriptors/use-host-display'
-import {
-  agentStateLabel,
-  formatTimeAgo,
-  type AgentDotState
-} from '../worktree/agent-lineage/agent-row-display'
+import { agentStateLabel, formatTimeAgo } from '../worktree/agent-lineage/agent-row-display'
 import {
   isDisclosureOpen,
   toggleDisclosure
@@ -32,21 +30,6 @@ import { agentStatusGroup, type AgentListRow } from './agent-list-rows'
 import { agentListPreview } from './agent-list-row-text'
 import { classifyAgentDotCondition } from '../../../src/shared/fork-bots/chat-condition-status'
 import { MobileChatConditionBadge } from '../fork-bots/MobileChatConditionBadge'
-
-// The Home rollup glyph is the list's size; this maps a per-agent state onto its palette.
-const GLYPH_STATUS: Record<AgentDotState, AgentSpinnerStatus> = {
-  working: 'working',
-  monitoring: 'monitoring',
-  blocked: 'blocked',
-  waiting: 'waiting',
-  permission: 'permission',
-  failed: 'failed',
-  done: 'done',
-  interrupted: 'interrupted',
-  unconfirmed: 'unconfirmed',
-  idle: 'inactive',
-  unverifiable: 'inactive'
-}
 
 const WORKER_INDENT = 22
 const TOGGLE_HIT_SLOP = { top: 10, bottom: 10, left: 12, right: 12 } as const
@@ -221,6 +204,12 @@ const MobileAgentListRow = memo(function MobileAgentListRow(props: {
   }
   const actionsLabel = t('agents.list.actions', 'Actions for {{title}}', { title })
   const unread = row.unread === true
+  const condition = row.stale ? null : classifyAgentDotCondition(row.dotState)
+  // As the desktop's compact row: Finish only for a chat's own pane, once its turn is over.
+  const finishSessionId =
+    !row.offline && (condition === 'done' || condition === 'resolve')
+      ? chatPaneKeySessionId(agent.paneKey)
+      : null
   return (
     <SwipeRowActions
       leading={
@@ -295,10 +284,9 @@ const MobileAgentListRow = memo(function MobileAgentListRow(props: {
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"
           >
-            <AgentSpinner
-              status={
-                row.stale && props.staleStateEmpty ? null : GLYPH_STATUS[readDoneIsQuiet(row)]
-              }
+            <ThreadLeadingMark
+              state={row.stale && props.staleStateEmpty ? null : row.dotState}
+              unread={unread}
             />
           </View>
           <View style={[styles.text, row.stale && homeListStyles.rowDisabled]}>
@@ -306,7 +294,10 @@ const MobileAgentListRow = memo(function MobileAgentListRow(props: {
               <Text style={[styles.title, unread && styles.titleUnread]} numberOfLines={1}>
                 {row.forked ? <MobileForkMarkedName name={title} /> : title}
               </Text>
-              <MobileChatConditionBadge condition={classifyAgentDotCondition(row.dotState)} />
+              {finishSessionId ? (
+                <AgentRowFinishPill hostId={row.hostId} sessionId={finishSessionId} />
+              ) : null}
+              <MobileChatConditionBadge condition={condition} />
               {time ? <Text style={styles.time}>{time}</Text> : null}
             </View>
             {stateWord || preview ? (
@@ -338,9 +329,6 @@ const MobileAgentListRow = memo(function MobileAgentListRow(props: {
                 {place}
               </Text>
               <View style={styles.trailing}>
-                {unread ? (
-                  <Bell size={12} color={colors.statusAmber} fill={colors.statusAmber} />
-                ) : null}
                 {props.workersOpen !== undefined ? (
                   <Pressable
                     accessibilityRole="button"
@@ -371,7 +359,7 @@ const MobileAgentListRow = memo(function MobileAgentListRow(props: {
 
 const stylesSheet = themedStyleSheet((colors) => ({
   text: { flex: 1, minWidth: 0, paddingTop: 9, paddingBottom: 10, paddingRight: 14, gap: 3 },
-  titleLine: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
+  titleLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   // Opaque so a swipe's actions stay hidden until the row slides off them.
   row: { backgroundColor: colors.sheetGroup },
   title: { ...type.rowTitle, flex: 1, minWidth: 0, fontWeight: '500', color: colors.textPrimary },
@@ -395,8 +383,3 @@ const stylesSheet = themedStyleSheet((colors) => ({
   },
   foldLabel: { fontSize: 14, color: colors.textSecondary }
 }))
-
-/** The done glyph is news only until the chat is read; read, it shows as idle. */
-function readDoneIsQuiet(row: AgentListRow): AgentListRow['dotState'] {
-  return row.dotState === 'done' && row.unread === false ? 'idle' : row.dotState
-}

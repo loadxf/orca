@@ -25,7 +25,8 @@ export function MobileNativeChatComposerModeRow({
   picker: [picker, setPicker],
   focused,
   fieldRef,
-  goalChip
+  goalChip,
+  onResolve
 }: {
   fade: object | null
   roomReplies: ReactNode
@@ -37,6 +38,8 @@ export function MobileNativeChatComposerModeRow({
   focused: boolean
   fieldRef: RefObject<TextInputInstance | null>
   goalChip: ReactNode
+  /** Asks the chat to fix what stopped or failed its last run. */
+  onResolve: () => void
 }): React.JSX.Element {
   const styles = useThemedStyles(stylesSheet)
   const forkChat = useMobileForkChatContext()
@@ -80,7 +83,11 @@ export function MobileNativeChatComposerModeRow({
         <MobileNativeChatComposerPlanChip options={sessionOptions} inputRef={fieldRef} />
         {goalChip}
         {forkChat?.condition ? (
-          <MobileChatConditionBadge condition={forkChat.condition} size="sm" />
+          <MobileChatConditionBadge
+            condition={forkChat.condition}
+            size="sm"
+            onPress={forkChat.condition === 'resolve' && !sendInFlight ? onResolve : undefined}
+          />
         ) : null}
       </View>
     </Animated.View>

@@ -32,6 +32,7 @@ import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { classifyAgentDotCondition } from '../../../../../../shared/fork-bots/chat-condition-status'
 import { ChatConditionBadge } from '@/components/fork-bots/ChatConditionBadge'
 import { ChatFinishPill } from '@/components/fork-bots/ChatFinishPill'
+import { UnreadThreadDot } from '@/components/fork-bots/UnreadThreadDot'
 import { chatPaneKeySessionId } from '../../../../../../shared/agent-session/view/chat-pane-address'
 
 function getCompactAgentPrimary(
@@ -239,6 +240,7 @@ export const CompactAgentRow = React.memo(function CompactAgentRow({
 
   const rowBody = (
     <>
+      <UnreadThreadDot unread={isUnvisited} />
       {agent.childRow ? (
         <>
           {/* Share chat-strip child content so both surfaces report the same state. */}

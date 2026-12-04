@@ -55,6 +55,8 @@ export type MobileBotRowFacts = {
   paused: boolean
   /** A server's bot: its computer, and that computer's word while it is down. */
   host?: { id: ExecutionHostId; label: string; word?: string }
+  /** The permanent personal assistant, labelled as one. */
+  assistant?: true
 }
 
 /** What a group's row draws over its hidden home's row. */

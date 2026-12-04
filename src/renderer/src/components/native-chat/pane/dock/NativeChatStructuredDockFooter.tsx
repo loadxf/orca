@@ -1,4 +1,5 @@
 import type { RefObject } from 'react'
+import { WorkerChatNote } from '../../../fork-bots/WorkerChatNote'
 import { BotServerOutageCard } from '@/components/bots/BotServerOutageCard'
 import { structuredAgentSessionDraftScopeKey } from '@/components/native-chat/drafts/native-chat-draft-scope'
 import { NativeChatComposer } from '../../composer/NativeChatComposer'
@@ -16,6 +17,7 @@ export function NativeChatStructuredDockFooter({
   paneKey,
   composerRef,
   composerShown,
+  workerChat,
   botServerDown,
   hostOutage,
   install,
@@ -31,6 +33,7 @@ export function NativeChatStructuredDockFooter({
   paneKey: string
   composerRef: RefObject<NativeChatComposerHandle | null>
   composerShown: boolean
+  workerChat: boolean
   botServerDown: boolean
   hostOutage: Parameters<typeof BotServerOutageCard>[0]['outage'] | null
   install: Parameters<typeof NativeChatInstallSlot>[0]['install'] & {
@@ -47,6 +50,7 @@ export function NativeChatStructuredDockFooter({
   return (
     <>
       <NativeChatDockStandaloneJoinedCardSlot />
+      {workerChat ? <WorkerChatNote /> : null}
       {botServerDown && hostOutage ? (
         <BotServerOutageCard key={hostOutage.environmentId} outage={hostOutage} />
       ) : null}

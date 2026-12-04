@@ -9,6 +9,7 @@ import {
 import { BotAvatar } from './BotAvatar'
 import { BotPickRow } from './BotPickList'
 import { useBotHostLabel } from './use-bot-host-label'
+import { AssistantNameTag } from '../fork-assistant/AssistantNameTag'
 
 export function BotGroupMemberRow({
   bot,
@@ -52,6 +53,7 @@ export function BotGroupMemberRow({
         />
       }
       name={bot.name}
+      nameTag={<AssistantNameTag botId={bot.id} />}
       detail={purpose}
       on={on}
       pop={pop}

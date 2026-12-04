@@ -186,7 +186,7 @@
         "gitBlameKeywordAuthor": "作者",
         "gitBlameKeywordCommit": "提交",
         "gitBlameToggleDescription": "显示光标所在行的作者和修改时间，点击可打开对应的提交",
-        "antigravityToggleDescription": "默认关闭。Antigravity 官方不支持此功能，请自行决定是否开启。"
+        "antigravityToggleDescription": "显示当前工作区的 Antigravity 订阅使用情况"
       },
       "menuBarIcon": {
         "description": "在 macOS 菜单栏中保留 Orca 快捷方式和活动指示器",
@@ -5775,10 +5775,6 @@
           "UsageDisplayToggle": {
             "showRemaining": "显示剩余用量",
             "showUsed": "显示已用用量"
-          },
-          "AntigravityUsageNoticeRow": {
-            "aboutAria": "关于 Antigravity 用量",
-            "whyOptIn": "默认关闭。关闭时，Antigravity 在 Orca 中仍可正常使用。"
           }
         }
       },
@@ -10560,7 +10556,7 @@
             "meta": "meta",
             "e8d2710689": "Muse 使用情况",
             "ba1f9d39a6": "Antigravity 用量",
-            "antigravityUsageDescription": "在状态栏中显示 Antigravity 用量（默认关闭，可选）。",
+            "antigravityUsageDescription": "在状态栏中显示 Antigravity 订阅使用情况",
             "antigravityKeyword": "antigravity",
             "51b0ccd6a2": "google"
           }
@@ -24336,9 +24332,7 @@
       "monitoring": "正在监控",
       "offlineLabel": "主机离线",
       "offline": "离线",
-      "needYouCount": "{{count}} 个需要你",
       "needsYou": "需要你",
-      "failed": "失败",
       "detailsRow": "详情行",
       "workspaceUnread": "此工作区中有未读内容",
       "unreadTab": "未读标签页"
@@ -25256,14 +25250,14 @@
         "strandedOne": "有 1 个 Antigravity 会话可能仍在使用 {{previous}}，请手动重启以切换",
         "strandedOther": "有 {{count}} 个 Antigravity 会话可能仍在使用 {{previous}}，请手动重启以切换",
         "settingTitle": "在终端中运行 agy 时切换账户",
-        "settingDescription": "重启后会使用新账户继续每个终端对话；Orca 不知道对应对话时会开始新的对话。忙碌的会话会停止当前工作",
+        "settingDescription": "可恢复的空闲会话会自动切换。忙碌中或没有保存对话记录的会话会保持运行并提供重启选项。",
         "unsavedLogin": "agy 之前的登录",
         "freshRestarts_other": "{{count}} 个会开始新的对话，因为 Orca 不知道原来对应的是哪个对话"
       },
-      "usageMeter": {
-        "title": "显示 Antigravity 用量",
-        "description": "Antigravity 官方不支持。请自行决定是否开启。"
-      }
+      "openSwitcherAria": "打开 Antigravity 详情和账号切换器",
+      "lastReadAgo": "上次读取 {{time}}",
+      "notReadYet": "尚未读取",
+      "notReadYetHint": "此账号处于活跃状态时更新"
     },
     "claude": {
       "added": "已添加账户，选择它即可将其用于你下次启动的 Claude",
@@ -25290,7 +25284,7 @@
           "restart": "重启",
           "running": "运行中"
         },
-        "settingAsk": "询问",
+        "settingAsk": "重启空闲会话",
         "dontAskAgain": "不再询问（自动重启）",
         "keep": "保持不变",
         "restartOne": "重启会话",
@@ -25298,7 +25292,7 @@
         "dontAskAgainHint": "可在设置 → AI 服务商账户中关闭此选项",
         "listLabel": "待重启的 Claude 会话",
         "settingTitle": "Claude 在终端中运行期间切换账户时",
-        "settingDescription": "重启后，每个终端对话都会在新账户上继续。忙碌的会话会中断当前工作",
+        "settingDescription": "空闲会话会自动在新账号上恢复。忙碌中的会话会继续运行并提供重启选项。",
         "settingRestart": "总是重启",
         "session": "Claude 会话",
         "restartingOther": "正在 {{account}} 上重启 {{count}} 个 Claude 会话",
@@ -25328,7 +25322,14 @@
         "hostAskOne": "1 个 Claude 会话仍在 {{previous}} 上",
         "hostAskOther": "{{count}} 个 Claude 会话仍在 {{previous}} 上",
         "hostAskDescription": "重启会停止正在进行的工作",
-        "hostAskRestart": "重启"
+        "hostAskRestart": "重启",
+        "heldBusyAndFresh": "{{count}} 个会话保持运行（{{busy}} 个正在工作，{{fresh}} 个将开启新对话）。",
+        "heldBusyOne": "1 个会话正在工作中，已保持运行。",
+        "heldBusyOther": "{{count}} 个会话正在工作中，已保持运行。",
+        "heldFreshOne": "1 个会话没有可恢复的对话记录，已保持运行。",
+        "heldFreshOther": "{{count}} 个会话没有可恢复的对话记录，已保持运行。",
+        "restartNowOne": "立即重启",
+        "restartNowOther": "重启 {{count}} 个"
       },
       "oauthUsage": {
         "title": "Claude 用量轮询",
@@ -31192,25 +31193,5 @@
     "itemNeedsYou": "需要你",
     "accessContextExpires": "访问请求 · {{source}} · {{left}} 后过期",
     "toDo": "待办"
-  },
-  "antigravity": {
-    "usage": {
-      "toast": {
-        "enabledTitle": "已开启 Antigravity 用量",
-        "enabledDescription": "可随时在用量菜单中关闭。",
-        "disabledTitle": "已关闭 Antigravity 用量",
-        "disabledDescription": "Antigravity 在 Orca 中仍可正常使用。"
-      },
-      "disclaimer": {
-        "title": "在此设备上显示 Antigravity 用量？",
-        "body": "官方不支持从外部应用查询 Antigravity 用量，因此该功能默认关闭。开启后会将此选择保存在此设备上，并检查此处登录的 agy 账号；远程主机各自保留自己的设置。",
-        "reassure": "关闭时，Antigravity 在 Orca 中仍可正常使用。",
-        "cancel": "取消",
-        "confirm": "开启"
-      },
-      "submenuNote": "官方不支持。已由您自行开启。",
-      "turnOff": "关闭用量",
-      "turnOnAction": "开启…"
-    }
   }
 }

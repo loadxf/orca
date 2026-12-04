@@ -291,7 +291,6 @@
       "keywordUnhide": "gizlemeyi kaldır"
     },
     "cardSlot": {
-      "needYouCount": "{{count}} sizi bekliyor",
       "needsYou": "Sizi bekliyor",
       "needsYouLabel": "Sizi bekliyor",
       "failedLabel": "Son yanıt turu başarısız oldu",
@@ -301,7 +300,6 @@
       "monitoring": "İzleniyor",
       "offlineLabel": "Cihaz çevrimdışı",
       "offline": "çevrimdışı",
-      "failed": "Başarısız",
       "detailsRow": "Ayrıntı satırı",
       "workspaceUnread": "Bu çalışma alanında okunmamış öğe var",
       "unreadTab": "Okunmamış sekme"
@@ -930,7 +928,7 @@
         "gitBlameKeywordAuthor": "yazar",
         "gitBlameKeywordCommit": "commit",
         "gitBlameToggleDescription": "İmlecin bulunduğu satırı kimin, ne zaman değiştirdiğini göster. Commit’i açmak için bilgiye tıklayın.",
-        "antigravityToggleDescription": "Varsayılan olarak kapalıdır. Antigravity tarafından resmi olarak desteklenmez; kendi tercihinize göre açın."
+        "antigravityToggleDescription": "Etkin çalışma alanı için Antigravity abonelik kullanımını göster."
       },
       "menuBarIcon": {
         "description": "macOS menü çubuğunda bir Orca kısayolu ve etkinlik göstergesi tutun.",
@@ -6594,10 +6592,6 @@
           "UsageDisplayToggle": {
             "showRemaining": "Kalan kullanımı göster",
             "showUsed": "Kullanılan miktarı göster"
-          },
-          "AntigravityUsageNoticeRow": {
-            "aboutAria": "Antigravity kullanımı hakkında",
-            "whyOptIn": "Varsayılan olarak kapalıdır. Bu kapalıyken de Antigravity, Orca içinde normal şekilde çalışır."
           }
         }
       },
@@ -11501,7 +11495,7 @@
             },
             "e8d2710689": "Muse kullanımı",
             "ba1f9d39a6": "Antigravity kullanımı",
-            "antigravityUsageDescription": "Durum çubuğunda Antigravity kullanımını göster (varsayılan olarak kapalı, isteğe bağlı).",
+            "antigravityUsageDescription": "Durum çubuğunda Antigravity abonelik kullanımını gösterin.",
             "antigravityKeyword": "antigravity",
             "51b0ccd6a2": "google"
           }
@@ -25750,15 +25744,15 @@
         "strandedOne": "1 Antigravity oturumu hâlâ {{previous}} ile çalışıyor olabilir. Geçirmek için kendiniz yeniden başlatın.",
         "strandedOther": "{{count}} Antigravity oturumu hâlâ {{previous}} ile çalışıyor olabilir. Geçirmek için kendiniz yeniden başlatın.",
         "settingTitle": "Terminallerde agy çalışırken hesap değiştirdiğinizde",
-        "settingDescription": "Yeniden başlatma, her terminal konuşmasını yeni hesapta sürdürür; Orca konuşmayı bilmiyorsa yeni bir konuşma başlatır. Meşgul oturumlar yaptıkları işi keser.",
+        "settingDescription": "Devam ettirilebilir boştaki oturumlar otomatik taşınır. Meşgul veya kayıtlı sohbeti olmayan oturumlar yeniden başlatma seçeneğiyle çalışmaya devam eder.",
         "unsavedLogin": "agy'nin önceki hesabı",
         "freshRestarts_one": "{{count}} oturum yeni bir konuşma başlatır çünkü Orca o oturumun hangi konuşmaya ait olduğunu bilmiyor.",
         "freshRestarts_other": "Orca hangi konuşmalarda olduklarını bilmediği için {{count}} oturum yeni konuşma başlatır."
       },
-      "usageMeter": {
-        "title": "Antigravity kullanımını göster",
-        "description": "Antigravity tarafından resmi olarak desteklenmez. Kendi tercihinize göre açın."
-      }
+      "openSwitcherAria": "Antigravity ayrıntılarını ve hesap değiştiriciyi aç",
+      "lastReadAgo": "Son okuma {{time}}",
+      "notReadYet": "Henüz okunmadı",
+      "notReadYetHint": "Bu hesap etkinken güncellenir"
     },
     "claude": {
       "added": "Hesap eklendi. Başlatacağınız bir sonraki Claude'da kullanmak için bu hesabı seçin.",
@@ -25789,12 +25783,12 @@
         "busy": "Çalışıyor",
         "idle": "Boşta",
         "settingTitle": "Claude çalışırken hesap değiştirdiğinizde",
-        "settingDescription": "Yeniden başlatma, devam eden her sohbeti yeni hesapta sürdürür. Meşgul oturumlar yaptıkları işi keser.",
+        "settingDescription": "Boştaki oturumlar yeni hesapta otomatik olarak devam eder. Meşgul oturumlar yeniden başlatma seçeneğiyle çalışmaya devam eder.",
         "keyword": {
           "restart": "yeniden başlat",
           "running": "çalışıyor"
         },
-        "settingAsk": "Sor",
+        "settingAsk": "Boştaki oturumları yeniden başlat",
         "settingRestart": "Her zaman yeniden başlat",
         "settingKeep": "Asla yeniden başlatma",
         "restartingOne": "{{account}} hesabında 1 Claude oturumu yeniden başlatılıyor",
@@ -25826,7 +25820,14 @@
         "hostAskOne": "1 Claude oturumu hâlâ {{previous}} hesabında.",
         "hostAskOther": "{{count}} Claude oturumu hâlâ {{previous}} hesabında.",
         "hostAskDescription": "Yeniden başlatma, süren işi durdurur.",
-        "hostAskRestart": "Yeniden başlat"
+        "hostAskRestart": "Yeniden başlat",
+        "heldBusyAndFresh": "{{count}} oturum çalışmaya devam etti ({{busy}} meşgul, {{fresh}} yeni sohbet başlatır).",
+        "heldBusyOne": "1 oturum çalışıyor ve kesintiye uğratılmadı.",
+        "heldBusyOther": "{{count}} oturum çalışıyor ve kesintiye uğratılmadı.",
+        "heldFreshOne": "1 oturumda devam edilecek kayıtlı sohbet yok ve çalışmaya devam etti.",
+        "heldFreshOther": "{{count}} oturumda devam edilecek kayıtlı sohbet yok ve çalışmaya devam etti.",
+        "restartNowOne": "Şimdi yeniden başlat",
+        "restartNowOther": "{{count}} oturumu yeniden başlat"
       },
       "oauthUsage": {
         "title": "Claude kullanımını sorgula",
@@ -31533,25 +31534,5 @@
     "itemNeedsYou": "Sizi bekliyor",
     "accessContextExpires": "Erişim isteği · {{source}} · {{left}} içinde sona erer",
     "toDo": "Yapılacak"
-  },
-  "antigravity": {
-    "usage": {
-      "toast": {
-        "enabledTitle": "Antigravity kullanımı açıldı",
-        "enabledDescription": "Kullanım menüsünden istediğiniz zaman kapatabilirsiniz.",
-        "disabledTitle": "Antigravity kullanımı kapatıldı",
-        "disabledDescription": "Antigravity, Orca içinde normal şekilde çalışmaya devam eder."
-      },
-      "disclaimer": {
-        "title": "Bu cihazda Antigravity kullanımı gösterilsin mi?",
-        "body": "Dış uygulamalardan Antigravity kullanımını kontrol etmek resmi olarak desteklenmediğinden varsayılan olarak kapalıdır. Açıldığında bu tercih bu cihazda kaydedilir ve burada oturum açmış agy hesabı kontrol edilir; uzak sunucular kendi ayarlarını korur.",
-        "reassure": "Bu kapalıyken de Antigravity, Orca içinde normal şekilde çalışır.",
-        "cancel": "İptal",
-        "confirm": "Aç"
-      },
-      "submenuNote": "Resmi olarak desteklenmez. Kendi tercihinizle açıldı.",
-      "turnOff": "Kullanımı kapat",
-      "turnOnAction": "Aç…"
-    }
   }
 }

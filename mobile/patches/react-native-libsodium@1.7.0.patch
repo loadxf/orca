@@ -35,3 +35,27 @@ index fbc745de0b351ca6193930a5682e5fa44589e8bf..7f75eaa3e62230435bd634882cdb98cd
    return nil;
  }
  
+diff --git a/android/CMakeLists.txt b/android/CMakeLists.txt
+--- a/android/CMakeLists.txt
++++ b/android/CMakeLists.txt
+@@ -3,6 +3,8 @@ cmake_minimum_required(VERSION 3.4.1)
+ set (CMAKE_VERBOSE_MAKEFILE ON)
+ set (CMAKE_CXX_STANDARD 20)
+ 
++file(TO_CMAKE_PATH "${NODE_MODULES_DIR}" NODE_MODULES_DIR)
++
+ # add directories to "include" search paths
+ include_directories(
+             ../cpp
+diff --git a/android/build.gradle b/android/build.gradle
+--- a/android/build.gradle
++++ b/android/build.gradle
+@@ -38,7 +38,7 @@ static def findNodeModules(baseDir) {
+     def nodeModulesPath = Paths.get(basePath.toString(), "node_modules")
+     def reactNativePath = Paths.get(nodeModulesPath.toString(), "react-native")
+     if (nodeModulesPath.toFile().exists() && reactNativePath.toFile().exists()) {
+-      return nodeModulesPath.toString()
++      return nodeModulesPath.toString().replace('\\', '/')
+     }
+     basePath = basePath.getParent()
+   }

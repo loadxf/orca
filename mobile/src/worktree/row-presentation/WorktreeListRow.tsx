@@ -1,14 +1,5 @@
 import { memo } from 'react'
-import {
-  Bell,
-  ChevronDown,
-  ChevronRight,
-  Eye,
-  EyeOff,
-  GitBranch,
-  Pin,
-  PinOff
-} from 'lucide-react-native'
+import { ChevronDown, ChevronRight, Eye, EyeOff, GitBranch, Pin, PinOff } from 'lucide-react-native'
 import { Pressable, Text, View } from 'react-native'
 import type { MobileRenderableRepoIcon } from '../../host-screen/host-screen-reply-schema'
 import { triggerMediumImpact } from '../../platform/haptics/haptics'
@@ -36,7 +27,10 @@ import { BotLineAgentLogos } from './BotLineAgentLogos'
 import { agentDotState } from '../agent-lineage/agent-row-display'
 import { useNow } from '../../hooks/use-now'
 import { BotLineAgentMore } from './BotLineAgentMore'
-import { AgentSpinner } from '../../agents/presentation/AgentSpinner'
+import { ThreadLeadingMark } from '../../agents/presentation/ThreadLeadingMark'
+import { MobileUnreadCountBubble } from '../../fork-bots/MobileUnreadCountBubble'
+import { unreadAgentThreadCount } from '../../bots/mobile-bot-row-condition'
+import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import { HostContextPill } from './HostContextPill'
 import { HostKindIcon } from '../../components/icons/HostKindIcon'
 import { MobileRepoIcon } from '../../components/icons/MobileRepoIcon'
@@ -65,7 +59,8 @@ type Props = {
   onPress: (item: Worktree) => void
   onAgentPress?: (item: Worktree, paneKey: string) => void
   statusLive?: boolean
-  onLongPress?: (item: Worktree) => void
+  /** With the agent row pressed inside it, whose chat the menu's chat actions act on. */
+  onLongPress?: (item: Worktree, agentPaneKey?: string | null) => void
   onToggleLineage?: (item: WorkspaceListItem) => void
   /** A bot row's "2 new": opens the bot's new threads. */
   /** A rename the desktop hasn't taken yet; the row keeps its real name and points to this one. */
@@ -77,6 +72,8 @@ type Props = {
   /** Swipe left pins or unpins it. */
   pinned?: boolean
   onTogglePin?: (item: Worktree) => void
+  /** The computer's client, for an agent row's Finish. */
+  client?: RpcClient | null
 }
 
 function WorktreeListRowComponent({
@@ -98,7 +95,8 @@ function WorktreeListRowComponent({
   pairedHostId = null,
   onToggleRead,
   pinned = false,
-  onTogglePin
+  onTogglePin,
+  client = null
 }: Props) {
   const colors = useMobileColors()
   const styles = useThemedStyles(worktreeListRowStylesSheet)
@@ -149,12 +147,13 @@ function WorktreeListRowComponent({
     cardDetails.metaRow &&
     (lineageDepth > 0 || showHostBadge || showRepoInMetaRow || cardDetails.identity)
   // Agent rows take their own taps, so they share the card's long-press menu.
-  const openActions = onLongPress
-    ? () => {
+  const openAgentActions = onLongPress
+    ? (agentPaneKey: string | null) => {
         triggerMediumImpact()
-        onLongPress(item)
+        onLongPress(item, agentPaneKey)
       }
     : undefined
+  const openActions = openAgentActions ? () => openAgentActions(null) : undefined
 
   if (view.botChatLine) {
     return (
@@ -243,15 +242,7 @@ function WorktreeListRowComponent({
           delayLongPress={400}
         >
           <View style={styles.indicatorCol}>
-            <AgentSpinner status={status} workingMode={item.workingMode} />
-            {item.unread && (
-              <Bell
-                size={10}
-                color={colors.statusAmber}
-                fill={colors.statusAmber}
-                style={styles.unreadBell}
-              />
-            )}
+            <ThreadLeadingMark state={status} unread={item.unread} workingMode={item.workingMode} />
           </View>
 
           <View style={styles.worktreeMain}>
@@ -315,10 +306,13 @@ function WorktreeListRowComponent({
                   ...(view.botWorkspace ? { gitLabMR: false } : {})
                 }}
               />
-              {item.liveTerminalCount > 0 ? (
-                <Text style={styles.terminalCount}>{item.liveTerminalCount}</Text>
-              ) : null}
-              <MobileChatConditionBadge condition={classifyAgentDotCondition(status)} />
+              <View style={styles.trailing}>
+                {item.liveTerminalCount > 0 ? (
+                  <Text style={styles.terminalCount}>{item.liveTerminalCount}</Text>
+                ) : null}
+                <MobileUnreadCountBubble count={unreadAgentThreadCount(item.agents ?? [])} />
+                <MobileChatConditionBadge condition={classifyAgentDotCondition(status)} />
+              </View>
             </View>
             {showMetaRow && (
               <View style={styles.worktreeMetaRow}>
@@ -369,8 +363,9 @@ function WorktreeListRowComponent({
                     ? (paneKey) => guardPress(() => onAgentPress(item, paneKey))()
                     : undefined
                 }
-                onAgentLongPress={openActions}
+                onAgentLongPress={openAgentActions}
                 fullList={agentActivityDisplayMode === 'full'}
+                client={client}
               />
             ) : null}
             {count > 0 && onToggleLineage ? (

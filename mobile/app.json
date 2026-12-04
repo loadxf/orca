@@ -158,6 +158,12 @@
           }
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "a4acd9e7-7dd1-4c81-be0e-6bf09150b309"
+      }
+    },
+    "owner": "loadxf"
   }
 }

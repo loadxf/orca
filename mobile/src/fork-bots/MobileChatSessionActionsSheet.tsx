@@ -1,46 +1,77 @@
-import { useEffect, useState } from 'react'
-import { ActivityIndicator, Text, View } from 'react-native'
-import { ArrowLeftRight, Bot as BotIcon, Check, Forward } from 'lucide-react-native'
-import type { Bot } from '../../../src/shared/bot-types'
-import type { BotAgent } from '../../../src/shared/bots/bot-record-schemas'
-import { formatAgentTypeLabel } from '../../../src/shared/agent-status/presentation/agent-type-label'
-import { getAgentSessionOptionCatalog } from '../../../src/shared/agent-session/options/agent-session-option-catalog'
+import { useState } from 'react'
+import { HandoffBody, SwitchProviderBody } from './MobileForkChatActionBodies'
+import { ActivityIndicator, View } from 'react-native'
+import { ArrowLeftRight, Check, Forward } from 'lucide-react-native'
 import { BottomDrawer } from '../components/bottom-drawer/BottomDrawer'
-import { ListGroup, LIST_LEADING_INSET, SectionHeader } from '../components/list/ListGroup'
+import { ListGroup, LIST_LEADING_INSET } from '../components/list/ListGroup'
 import { ListRow } from '../components/list/ListRow'
 import { SheetHeader } from '../components/nav-bar/SheetHeader'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
+import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import { useMobileForkChatContext } from './mobile-fork-chat-context'
 import {
-  fetchMobileAgentChoices,
-  fetchMobileHostBots,
+  mobileForkActionErrorText,
   runMobileFinishChat,
-  runMobileHandoffChat,
-  runMobileSwitchChatModel
+  type MobileForkChatOpenTarget
 } from './mobile-fork-chat-actions'
 
-type ActionDrawerKind = 'switch' | 'handoff' | null
+export type ActionDrawerKind = 'switch' | 'handoff' | null
 
+export type MobileForkChatActionsProps = {
+  client: RpcClient
+  sessionId: string
+  isWorking: boolean
+  /** The chat's provider and model, marked in the Switch provider list. */
+  current?: { agent: string | null; model: string | null }
+  /** Closes the sheet these rows sit in. */
+  onCloseParent: () => void
+  openChat?: (target: MobileForkChatOpenTarget) => void
+  showToast?: (message: string, durationMs?: number) => void
+}
+
+/** The chat's model sheet: the fork's chat actions for the open chat. */
 export function MobileChatSessionActionsSection({
   isWorking,
+  currentModel,
   onCloseParent
 }: {
   isWorking: boolean
+  currentModel: string | null
   onCloseParent: () => void
 }): React.JSX.Element | null {
-  const colors = useMobileColors()
-  const styles = useThemedStyles(stylesSheet)
-  const t = useMobileTranslation()
   const chat = useMobileForkChatContext()
-  const [finishing, setFinishing] = useState(false)
-  const [drawer, setDrawer] = useState<ActionDrawerKind>(null)
-
   if (!chat?.client || !chat.sessionId) {
     return null
   }
-  const { client, sessionId, showToast } = chat
+  return (
+    <MobileForkChatActions
+      client={chat.client}
+      sessionId={chat.sessionId}
+      isWorking={isWorking}
+      current={{ agent: chat.agent, model: currentModel }}
+      onCloseParent={onCloseParent}
+      openChat={chat.openChat}
+      showToast={chat.showToast}
+    />
+  )
+}
+
+/** Switch provider, Handoff to bot and Finish for one chat, as the first group of a sheet. */
+export function MobileForkChatActions({
+  client,
+  sessionId,
+  isWorking,
+  current,
+  onCloseParent,
+  openChat,
+  showToast
+}: MobileForkChatActionsProps): React.JSX.Element {
+  const colors = useMobileColors()
+  const t = useMobileTranslation()
+  const [finishing, setFinishing] = useState(false)
+  const [drawer, setDrawer] = useState<ActionDrawerKind>(null)
 
   const handleFinish = (): void => {
     if (finishing) {
@@ -50,19 +81,17 @@ export function MobileChatSessionActionsSection({
     onCloseParent()
     void runMobileFinishChat(client, sessionId)
       .then((result) => {
-        if (result.outcome === 'archived') {
-          showToast?.(t('fork.finishChat.archived', 'Chat finished and archived'))
-        } else {
-          showToast?.(
-            t('fork.finishChat.stillOpen', 'Still open ({{count}})', {
-              count: result.items.length
-            })
-          )
-        }
+        showToast?.(
+          result.outcome === 'archived'
+            ? t('fork.finishChat.archived', 'Chat finished and archived')
+            : t('fork.finishChat.stillOpen', 'Still open ({{count}})', {
+                count: result.items.length
+              })
+        )
       })
       .catch((error: unknown) => {
         showToast?.(
-          error instanceof Error ? error.message : t('fork.finishChat.failed', 'Finish failed')
+          mobileForkActionErrorText(error, t('fork.finishChat.failed', 'Finish failed'), t)
         )
       })
       .finally(() => setFinishing(false))
@@ -75,18 +104,17 @@ export function MobileChatSessionActionsSection({
 
   return (
     <>
-      <SectionHeader title={t('fork.chatActions.section', 'Chat actions')} />
       <ListGroup separatorInset={LIST_LEADING_INSET}>
         <ListRow
-          title={t('fork.switchModel.menuItem', 'Switch model…')}
+          title={t('fork.switchModel.menuItem', 'Switch provider…')}
           leading={<ArrowLeftRight size={17} color={colors.textSecondary} />}
-          accessory="chevron"
+          navigates
           onPress={() => setDrawer('switch')}
         />
         <ListRow
           title={t('fork.handoffBot.menuItem', 'Handoff to bot…')}
           leading={<Forward size={17} color={colors.textSecondary} />}
-          accessory="chevron"
+          navigates
           onPress={() => setDrawer('handoff')}
         />
         {!isWorking ? (
@@ -108,189 +136,97 @@ export function MobileChatSessionActionsSection({
           />
         ) : null}
       </ListGroup>
-      <BottomDrawer visible={drawer !== null} onClose={() => setDrawer(null)}>
-        {drawer ? (
-          <View style={styles.sheet}>
-            <SheetHeader
-              title={
-                drawer === 'switch'
-                  ? t('fork.switchModel.title', 'Switch model')
-                  : t('fork.handoffBot.title', 'Handoff to bot')
-              }
-              onBack={{ label: t('common.back', 'Back'), onPress: () => setDrawer(null) }}
-              trailing={{ label: t('common.done', 'Done'), onPress: closeAll }}
-            />
-            <MobileForkChatActionBody kind={drawer} onClose={closeAll} />
-          </View>
-        ) : null}
-      </BottomDrawer>
+      <MobileForkChatActionDrawer
+        kind={drawer}
+        client={client}
+        sessionId={sessionId}
+        current={current}
+        onBack={() => setDrawer(null)}
+        onClose={closeAll}
+        openChat={openChat}
+        showToast={showToast}
+      />
     </>
   )
 }
 
-function MobileForkChatActionBody({
-  kind,
-  onClose
-}: {
-  kind: 'switch' | 'handoff'
+type ActionPanelProps = {
+  client: RpcClient
+  sessionId: string
+  current?: MobileForkChatActionsProps['current']
+  /** Present when another sheet sits under this one. */
+  onBack?: () => void
   onClose: () => void
-}): React.JSX.Element | null {
-  const colors = useMobileColors()
-  const styles = useThemedStyles(stylesSheet)
-  const t = useMobileTranslation()
-  const chat = useMobileForkChatContext()
-  const [agents, setAgents] = useState<BotAgent[]>([])
-  const [bots, setBots] = useState<Bot[]>([])
-  const [loading, setLoading] = useState(true)
-  const [busy, setBusy] = useState(false)
+  openChat?: (target: MobileForkChatOpenTarget) => void
+  showToast?: (message: string, durationMs?: number) => void
+}
 
-  const client = chat?.client ?? null
-  const sessionId = chat?.sessionId ?? null
-
-  useEffect(() => {
-    if (!client) {
-      setLoading(false)
-      return
-    }
-    let active = true
-    setLoading(true)
-    const load =
-      kind === 'switch'
-        ? fetchMobileAgentChoices(client).then((list) => {
-            if (active) {
-              setAgents(list)
-            }
-          })
-        : fetchMobileHostBots(client).then((list) => {
-            if (active) {
-              setBots(list)
-            }
-          })
-    void load.finally(() => {
-      if (active) {
-        setLoading(false)
-      }
-    })
-    return () => {
-      active = false
-    }
-  }, [client, kind])
-
-  if (!client || !sessionId) {
-    return null
-  }
-  if (loading) {
-    return (
-      <View style={styles.center}>
-        <ActivityIndicator color={colors.textSecondary} />
-      </View>
-    )
-  }
-
-  if (kind === 'switch') {
-    type SwitchEntry = { key: string; agent: BotAgent; model?: string; label: string }
-    const entries: SwitchEntry[] = agents.flatMap((agent): SwitchEntry[] => {
-      const models = getAgentSessionOptionCatalog(agent)?.models ?? []
-      if (models.length === 0) {
-        return [{ key: agent, agent, label: formatAgentTypeLabel(agent) }]
-      }
-      return models.map((model) => ({
-        key: `${agent}:${model.id}`,
-        agent,
-        model: model.id,
-        label: `${formatAgentTypeLabel(agent)} · ${model.label}`
-      }))
-    })
-    return entries.length === 0 ? (
-      <Text style={styles.empty}>
-        {t('fork.continueWithModel.noAgents', 'No agent on this computer can take the chat.')}
-      </Text>
-    ) : (
-      <ListGroup>
-        {entries.map((entry) => (
-          <ListRow
-            key={entry.key}
-            title={entry.label}
-            disabled={busy}
-            onPress={() => {
-              setBusy(true)
-              void runMobileSwitchChatModel(client, {
-                sessionId,
-                agent: entry.agent,
-                ...(entry.model ? { launch: { model: entry.model } } : {})
-              })
-                .then((result) => {
-                  if (result.kind !== 'unmatched') {
-                    chat?.showToast?.(
-                      t('fork.switchModel.switched', 'Switched to {{label}}', {
-                        label: result.label
-                      })
-                    )
-                    if (result.kind === 'switched') {
-                      chat?.onSwitchSession?.(result.sessionId)
-                    }
-                    onClose()
-                  }
-                })
-                .catch((error: unknown) => {
-                  chat?.showToast?.(error instanceof Error ? error.message : 'Switch failed')
-                })
-                .finally(() => setBusy(false))
-            }}
-          />
-        ))}
-      </ListGroup>
-    )
-  }
-
-  return bots.length === 0 ? (
-    <Text style={styles.empty}>
-      {t('fork.handoffBot.noBots', 'No bots are available on this computer.')}
-    </Text>
-  ) : (
-    <ListGroup separatorInset={LIST_LEADING_INSET}>
-      {bots.map((bot) => (
-        <ListRow
-          key={bot.id}
-          title={bot.name}
-          leading={<BotIcon size={17} color={colors.textSecondary} />}
-          disabled={busy}
-          onPress={() => {
-            setBusy(true)
-            void runMobileHandoffChat(client, { sessionId, targetBotId: bot.id })
-              .then((result) => {
-                if (result.kind === 'handed-off') {
-                  chat?.showToast?.(
-                    t('fork.handoffBot.handedOff', 'Handed off to {{bot}}', {
-                      bot: result.botName
-                    })
-                  )
-                  onClose()
-                }
-              })
-              .catch((error: unknown) => {
-                chat?.showToast?.(error instanceof Error ? error.message : 'Handoff failed')
-              })
-              .finally(() => setBusy(false))
-          }}
-        />
-      ))}
-    </ListGroup>
+/** The Switch provider or Handoff to bot list for one chat, in its own drawer; null kind hides it. */
+export function MobileForkChatActionDrawer({
+  kind,
+  ...panel
+}: ActionPanelProps & { kind: ActionDrawerKind }): React.JSX.Element {
+  return (
+    <BottomDrawer visible={kind !== null} onClose={panel.onBack ?? panel.onClose}>
+      {kind ? <MobileForkChatActionPanel kind={kind} {...panel} /> : null}
+    </BottomDrawer>
   )
 }
 
-const stylesSheet = themedStyleSheet((colors) => ({
+/** The drawer's page alone, for a sheet that swaps its own content rather than stacking drawers. */
+export function MobileForkChatActionPanel({
+  kind: drawer,
+  client,
+  sessionId,
+  current,
+  onBack,
+  onClose: closeAll,
+  openChat,
+  showToast
+}: ActionPanelProps & { kind: Exclude<ActionDrawerKind, null> }): React.JSX.Element {
+  const styles = useThemedStyles(stylesSheet)
+  const t = useMobileTranslation()
+  return (
+    <View style={styles.sheet}>
+      <SheetHeader
+        title={
+          drawer === 'switch'
+            ? t('fork.switchModel.title', 'Switch provider')
+            : t('fork.handoffBot.title', 'Handoff to bot')
+        }
+        {...(onBack ? { onBack: { label: t('common.back', 'Back'), onPress: onBack } } : {})}
+        trailing={{ label: t('common.done', 'Done'), onPress: closeAll }}
+      />
+      {drawer === 'switch' ? (
+        <SwitchProviderBody
+          client={client}
+          sessionId={sessionId}
+          current={current}
+          onDone={(target, label) => {
+            showToast?.(t('fork.switchModel.switched', 'Switched to {{label}}', { label }))
+            closeAll()
+            if (target) {
+              openChat?.(target)
+            }
+          }}
+        />
+      ) : (
+        <HandoffBody
+          client={client}
+          sessionId={sessionId}
+          onDone={(target, botName) => {
+            showToast?.(t('fork.handoffBot.handedOff', 'Handed off to {{bot}}', { bot: botName }))
+            closeAll()
+            openChat?.(target)
+          }}
+        />
+      )}
+    </View>
+  )
+}
+
+const stylesSheet = themedStyleSheet(() => ({
   sheet: {
     paddingBottom: 16
-  },
-  center: {
-    paddingVertical: 24,
-    alignItems: 'center'
-  },
-  empty: {
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    fontSize: 13,
-    color: colors.textMuted
   }
 }))

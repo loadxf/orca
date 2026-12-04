@@ -36,6 +36,7 @@ import type { LastVisitedWorktreeOnHost } from '../../worktree/row-presentation/
 import { indexHiddenProjects } from '../../../../src/shared/project/catalog/hidden-projects'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../src/shared/execution-host/execution-host'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
+import { withProjectsSection } from './host-projects-section'
 
 export type HostListSectionsInputs = {
   client: RpcClient | null
@@ -324,8 +325,8 @@ export function useHostListSections(inputs: HostListSectionsInputs): HostListSec
     return {
       ...base,
       ...paused,
-      sections: [...drawn, ...base.sections],
+      sections: [...drawn, ...withProjectsSection(base.sections, collapsedGroups, search)],
       rawSections: [...botSections.sections, ...base.rawSections]
     }
-  }, [base, botSections, showPausedBots, inputs.capBots, shownAll])
+  }, [base, botSections, showPausedBots, inputs.capBots, shownAll, collapsedGroups, search])
 }

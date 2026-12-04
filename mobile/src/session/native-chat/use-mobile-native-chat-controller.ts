@@ -313,6 +313,7 @@ export function useMobileNativeChatController(args: {
     nativeChatAcceptsImages: !activeChatStructured || structuredNativeChat.acceptsImages,
     nativeChatForkSupport: activeChatStructured ? structuredNativeChat.forkSupport : undefined,
     nativeChatUsageLimit: activeChatStructured ? structuredNativeChat.usageLimit : null,
-    nativeChatUnresolvedFailureRows: structuredNativeChat.unresolvedFailureRows
+    nativeChatUnresolvedFailureRows: structuredNativeChat.unresolvedFailureRows,
+    nativeChatLatestTurnStopped: activeChatStructured && structuredNativeChat.latestTurnStopped
   }
 }

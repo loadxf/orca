@@ -2756,7 +2756,6 @@
       "unmuteNotifications": "Reactivar notificaciones",
       "status": "Estado",
       "handOff": "Delegar",
-      "handOffToAgent": "A un agente",
       "handOffToBot": "A un bot"
     },
     "workspaceDetailsSheet": {

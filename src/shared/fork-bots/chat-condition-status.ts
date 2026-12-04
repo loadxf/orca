@@ -1,4 +1,11 @@
 import type { AgentDotState } from '../agent-dot-state'
+import type { AgentJournalRenderItem } from '../agent-session/journal/agent-session-journal-types'
+import { isRootAgentJournalItem } from '../agent-session/journal/agent-session-journal-producer'
+import {
+  readAgentJournalTurn,
+  readAgentJournalTurnOutcome
+} from '../agent-session/lifecycle/records/agent-session-turn-record'
+import { agentTurnVerdict } from '../agent-status/lifecycle/agent-turn-outcome'
 import type { BotChatTreeChat, BotChatTreeWorker } from '../bots/bot-chat-tree'
 import type { OrchestrationSessionWorkerState } from '../orchestration-session-workers'
 import type { WorktreeStatus } from '../worktree/row-display/worktree-status-rollup'
@@ -108,4 +115,22 @@ export function classifyActiveChatCondition(input: {
     return 'done'
   }
   return null
+}
+
+/** Whether the chat's latest root turn ended without finishing: a provider failure, a Stop, or a
+ *  proven unsolicited exit. A later successful turn clears it. */
+export function latestRootTurnStoppedOrFailed(items: readonly AgentJournalRenderItem[]): boolean {
+  for (let index = items.length - 1; index >= 0; index -= 1) {
+    const item = items[index]!
+    const turn = readAgentJournalTurn(item.body)
+    if (!turn || !isRootAgentJournalItem(item)) {
+      continue
+    }
+    const verdict = agentTurnVerdict({
+      state: turn.state,
+      outcome: readAgentJournalTurnOutcome(turn)
+    })
+    return verdict === 'failure' || verdict === 'cancellation' || verdict === 'interruption'
+  }
+  return false
 }

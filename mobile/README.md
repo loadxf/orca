@@ -186,6 +186,13 @@ Run `pnpm sync:mobile-localization` from the repo root to add new keys to `src/i
 other catalogs may lag and fall back to English. `pnpm verify:mobile-localization` and
 `pnpm verify:mobile-localization-coverage` run in CI. iOS permission prompts live in `locales/<lang>.json`.
 
+## iOS TestFlight on Expo
+
+The `testflight` profile uses the `loadxf/orca-mobile` Expo project and the
+`com.loadxf.orca.mobile` iOS bundle identifier. From `mobile`, run
+`eas build --platform ios --profile testflight --auto-submit`. The first run
+prompts for Apple Developer authentication to set up signing and App Store Connect.
+
 ## Android Release Signing
 
 `plugins/android-release-signing.js` adds a `release` signing config to the generated

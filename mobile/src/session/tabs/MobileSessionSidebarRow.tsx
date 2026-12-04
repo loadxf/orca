@@ -5,6 +5,7 @@ import { X } from 'lucide-react-native'
 import { pressFeedbackStyle } from '../../components/controls/press-feedback'
 import { TailClippedText } from '../../components/list/TailClippedText'
 import { AgentStateDot } from '../../agents/presentation/AgentStateDot'
+import { isLiveThreadState, ThreadUnreadDot } from '../../agents/presentation/ThreadLeadingMark'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { useReduceMotion } from '../../platform/accessibility/use-reduced-motion'
 import { radii, spacing, type } from '../../theme/mobile-theme'
@@ -89,26 +90,35 @@ export function SidebarRow({
   )
 }
 
-/** The tab's mark with its agent's state on the corner, ringed in the sidebar's ground. */
+/** The tab's mark with its agent's live state on the corner, ringed in the sidebar's ground; a
+ *  settled one shows a green dot there only while unread, as the lists do. */
 export function SidebarRowMark({
   mark,
-  state
+  state,
+  unread = false
 }: {
   mark: ReactNode
   state: MobileSessionTabRow['dotState']
+  unread?: boolean
 }) {
   const sidebarRowStyles = useThemedStyles(sidebarRowStylesSheet)
-  const dot = state && state !== 'idle' ? state : undefined
+  const badge = isLiveThreadState(state) ? (
+    <AgentStateDot state={state} decorative />
+  ) : unread ? (
+    <ThreadUnreadDot />
+  ) : null
   return (
     <View style={sidebarRowStyles.mark}>
       {mark}
-      {dot ? (
-        <View style={sidebarRowStyles.markBadge}>
-          <AgentStateDot state={dot} decorative />
-        </View>
-      ) : null}
+      {badge ? <View style={sidebarRowStyles.markBadge}>{badge}</View> : null}
     </View>
   )
+}
+
+/** A row's right side, as the lists draw it: Finish once a chat is done, then its state. */
+export function SidebarRowTrailing({ children }: { children: ReactNode }) {
+  const sidebarRowStyles = useThemedStyles(sidebarRowStylesSheet)
+  return <View style={sidebarRowStyles.trailing}>{children}</View>
 }
 
 /** The title, bold while unread, and an optional second line (what a waiting agent asks). */
@@ -229,6 +239,7 @@ export const sidebarRowStylesSheet = themedStyleSheet((colors, scheme) => {
     },
     labelText: { ...type.sectionHeader, color: colors.textSecondary },
     text: { flex: 1, minWidth: 0 },
+    trailing: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, flexShrink: 0 },
     // rowTitle at the content weight: a tab is a thing in a list, 600 while unread.
     title: { ...type.rowTitle, fontWeight: '500', color: colors.textPrimary },
     titleUnread: { fontWeight: '600' },

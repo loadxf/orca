@@ -64,6 +64,8 @@ export type WorktreeRowView = WorktreeHostContextView & {
   botWorkspace?: true
   /** A bot or group row after the first in the Bots list, which draws its own divider above. */
   botDivider?: true
+  /** The bot or group right after the assistant, whose divider runs the list's full width. */
+  botAfterAssistant?: true
   /** A bot's chat row in the Bots list, drawn over its bot's home row. */
   botChat?: MobileBotChatRowFacts
   /** A chat's worker paging row ("Show N more workers · Show fewer"), drawn over its bot's home row. */
@@ -116,6 +118,8 @@ export type Section = {
   botCount?: number
   /** Quiet lines after a Bots list's last row, e.g. a computer too old to list its bots. */
   endLines?: BotsListEndLine[]
+  /** The Projects header under the Bots list: it divides the two and folds every project at once. */
+  projectsHeader?: true
   /** Each listed bot's state, which the folded header sums up. */
   botPreview?: {
     status: WorktreeStatus

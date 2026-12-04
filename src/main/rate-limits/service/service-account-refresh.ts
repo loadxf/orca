@@ -121,7 +121,7 @@ export abstract class RateLimitServiceAccountRefresh extends RateLimitServiceIna
   }
 
   async refreshAntigravity(): Promise<RateLimitState> {
-    await this.fetchAntigravityOnly({ force: true })
+    await this.fetchAntigravityOnly({ force: true, allowDisabled: true })
     return this.getState()
   }
 

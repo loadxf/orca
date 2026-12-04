@@ -10,6 +10,8 @@ export type ForkChatComposerContextValue = {
   condition: ChatConditionStatus | null
   isWorking: boolean
   onArchived?: () => void
+  /** Asks the chat to fix what stopped or failed its last run. */
+  onResolve?: () => void
 }
 
 const ForkChatComposerContext = createContext<ForkChatComposerContextValue | null>(null)

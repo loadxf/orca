@@ -60,6 +60,8 @@ export type HostBotsRead =
       connectorStatus?: ConnectorCloudStatus
       /** Its Orca Cloud answers an event in that event's thread, for an automation's results. */
       threadReplies?: boolean
+      /** The permanent personal assistant among its bots; absent from a host without one. */
+      assistantBotId?: string
     }
   | { kind: 'no-capability' }
   | { kind: 'unreadable' }
@@ -123,6 +125,7 @@ export async function readHostBots(
       kind: 'bots',
       ...reply.value,
       bots: orderBotsWithAssistant(reply.value.bots, assistantBotId),
+      ...(assistantBotId ? { assistantBotId } : {}),
       ...(capabilities.includes(BOTS_SESSION_LINKS_RUNTIME_CAPABILITY)
         ? { sessionItemLinks: true as const }
         : {}),

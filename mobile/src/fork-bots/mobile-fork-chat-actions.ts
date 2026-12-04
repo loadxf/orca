@@ -7,7 +7,13 @@ import type {
   ForkSwitchChatModelResult
 } from '../../../src/shared/fork-bots/fork-chat-actions'
 import { parseChatNlCommand } from '../../../src/shared/fork-bots/chat-nl-commands'
+import { translate, type Translate } from '../i18n/mobile-i18n'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
+
+/** Where a switch or handoff left the conversation, for the phone to open it. */
+export type MobileForkChatOpenTarget =
+  | { kind: 'chat'; sessionId: string }
+  | { kind: 'bot-chat'; sessionId: string; folderWorkspaceId: string }
 
 const ACTION_TIMEOUT_MS = 120_000
 const FINISH_TIMEOUT_MS = 190_000
@@ -84,6 +90,41 @@ export async function fetchMobileAgentChoices(client: RpcClient): Promise<BotAge
     return []
   }
   return raw.agents.filter(isBotAgent)
+}
+
+/** Some chats may only continue on Claude; the host refuses any other pick for them. */
+export async function fetchMobileContinueOnlyClaude(
+  client: RpcClient,
+  sessionId: string
+): Promise<boolean> {
+  const limit = await sendMobileRpc(
+    client,
+    'bots.fork.continueWithModelLimit',
+    { sessionId },
+    10_000
+  ).catch(() => null)
+  return isRecord(limit) && limit.onlyClaude === true
+}
+
+/** A host refusal as the person can act on it; a phone not marked as the owner's says how to mark it. */
+export function mobileForkActionErrorText(error: unknown, fallback: string, t: Translate): string {
+  const message = error instanceof Error ? error.message : ''
+  // The assistant's chats are the owner's alone; only "still loading" is worth its own words.
+  if (message.startsWith('fork_memory_not_shared') && !message.includes('still loading')) {
+    return t(
+      'fork.chatActions.assistantChatNotYours',
+      'Your assistant’s chats open only in the Orca window or on a phone marked as yours. In Orca on the computer, open Settings → Mobile and mark this phone as yours.'
+    )
+  }
+  if (message.startsWith('fork_owner_only')) {
+    return t(
+      'fork.chatActions.notYourPhone',
+      'This computer doesn’t count this phone as yours yet. In Orca on the computer, open Settings → Mobile and mark this phone as yours.'
+    )
+  }
+  const coded = /^[a-z]+(?:_[a-z]+)+: (.+)$/s.exec(message)?.[1]
+  const text = coded ?? message
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : fallback
 }
 
 export async function runMobileSwitchChatModel(
@@ -178,13 +219,13 @@ export async function tryHandleMobileForkChatNlCommand({
   sessionId,
   text,
   showToast,
-  onSwitchSession
+  openChat
 }: {
   client: RpcClient | null
   sessionId: string | null
   text: string
   showToast?: (message: string, durationMs?: number) => void
-  onSwitchSession?: (sessionId: string) => void
+  openChat?: (target: MobileForkChatOpenTarget) => void
 }): Promise<boolean> {
   if (!client || !sessionId) {
     return false
@@ -202,9 +243,11 @@ export async function tryHandleMobileForkChatNlCommand({
       if (result.kind === 'unmatched') {
         return false
       }
-      showToast?.(`Switched to ${result.label}`)
+      showToast?.(
+        translate('fork.switchModel.switched', 'Switched to {{label}}', { label: result.label })
+      )
       if (result.kind === 'switched') {
-        onSwitchSession?.(result.sessionId)
+        openChat?.({ kind: 'chat', sessionId: result.sessionId })
       }
       return true
     }
@@ -217,10 +260,23 @@ export async function tryHandleMobileForkChatNlCommand({
     if (result.kind === 'unmatched') {
       return false
     }
-    showToast?.(`Handed off to ${result.botName}`)
+    showToast?.(
+      translate('fork.handoffBot.handedOff', 'Handed off to {{bot}}', { bot: result.botName })
+    )
+    openChat?.({
+      kind: 'bot-chat',
+      sessionId: result.sessionId,
+      folderWorkspaceId: result.folderWorkspaceId
+    })
     return true
   } catch (error) {
-    showToast?.(error instanceof Error ? error.message : 'Action failed')
+    showToast?.(
+      mobileForkActionErrorText(
+        error,
+        translate('fork.chatActions.failed', 'Action failed'),
+        translate
+      )
+    )
     return true
   }
 }

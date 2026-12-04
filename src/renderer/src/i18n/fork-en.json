@@ -238,13 +238,19 @@
         "note": "Make what you just did together a skill of its own.",
         "button": "Learn this",
         "windowOnly": "Use this in the Orca window."
+      },
+      "nameTag": "Assistant",
+      "settings": {
+        "title": "Personal assistant",
+        "about": "Your permanent personal assistant, set apart from your other bots: it can’t be deleted, it reads every bot’s chats and memory, and it reviews your chats each night to learn."
       }
     },
     "chatCondition": {
       "done": "Done",
       "resolve": "Resolve",
       "working": "Working",
-      "needsYou": "Needs You"
+      "needsYou": "Needs You",
+      "resolveAction": "Resolve: ask the chat to fix it"
     },
     "finishChat": {
       "archived": "Chat finished and archived",
@@ -254,10 +260,10 @@
       "tooltip": "Review this chat for open items, update memory, and archive if complete"
     },
     "switchModel": {
-      "menuItem": "Switch model…",
+      "menuItem": "Switch provider…",
       "switched": "Switched to {{label}}",
       "unmatched": "Could not match the selected model.",
-      "title": "Switch model",
+      "title": "Switch provider",
       "description": "Switch this chat to any available provider and model while retaining full context and memory.",
       "pickerLabel": "Provider and model",
       "confirm": "Switch"
@@ -275,7 +281,11 @@
       "confirm": "Handoff"
     },
     "composer": {
-      "projectLabel": "Project: {{name}}"
+      "projectLabel": "Project: {{name}}",
+      "usageLabel": "{{provider}} usage {{summary}}"
+    },
+    "workerChat": {
+      "note": "This is a worker chat. To change its work, message the bot or the agent that started it."
     }
   }
 }

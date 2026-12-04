@@ -1,4 +1,4 @@
-import { Text, View } from 'react-native'
+import { Pressable, Text, View } from 'react-native'
 import { CircleAlert, CircleCheck, CircleDashed, TriangleAlert } from 'lucide-react-native'
 import type { ChatConditionStatus } from '../../../src/shared/fork-bots/chat-condition-status'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
@@ -7,10 +7,13 @@ import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 
 export function MobileChatConditionBadge({
   condition,
-  size = 'xs'
+  size = 'xs',
+  onPress
 }: {
   condition: ChatConditionStatus | null | undefined
   size?: 'xs' | 'sm'
+  /** Makes the badge a button, e.g. Resolve asking the chat to fix itself. */
+  onPress?: () => void
 }): React.JSX.Element | null {
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
@@ -48,12 +51,34 @@ export function MobileChatConditionBadge({
       <TriangleAlert size={iconSize} color={color} />
     )
 
-  return (
-    <View style={styles.root} testID={`chat-condition-${condition}`}>
+  const content = (
+    <>
       {icon}
       <Text style={[styles.label, size === 'sm' && styles.labelSm, { color }]} numberOfLines={1}>
         {label}
       </Text>
+    </>
+  )
+  if (onPress) {
+    return (
+      <Pressable
+        style={({ pressed }) => [styles.root, pressed && styles.pressed]}
+        onPress={onPress}
+        hitSlop={10}
+        accessibilityRole="button"
+        accessibilityLabel={t(
+          'fork.chatCondition.resolveAction',
+          'Resolve: ask the chat to fix it'
+        )}
+        testID={`chat-condition-${condition}`}
+      >
+        {content}
+      </Pressable>
+    )
+  }
+  return (
+    <View style={styles.root} testID={`chat-condition-${condition}`}>
+      {content}
     </View>
   )
 }
@@ -73,5 +98,8 @@ const stylesSheet = themedStyleSheet(() => ({
   labelSm: {
     fontSize: 12,
     lineHeight: 16
+  },
+  pressed: {
+    opacity: 0.6
   }
 }))

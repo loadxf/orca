@@ -57,11 +57,16 @@ vi.mock('@react-native-async-storage/async-storage', () => ({
 }))
 
 vi.mock('lucide-react-native', () => ({
+  Check: 'Check',
   ChevronDown: 'ChevronDown',
   ChevronRight: 'ChevronRight',
+  CircleAlert: 'CircleAlert',
+  CircleCheck: 'CircleCheck',
+  CircleDashed: 'CircleDashed',
   MessageSquare: 'MessageSquare',
   Play: 'Play',
   Sparkles: 'Sparkles',
+  TriangleAlert: 'TriangleAlert',
   Zap: 'Zap'
 }))
 

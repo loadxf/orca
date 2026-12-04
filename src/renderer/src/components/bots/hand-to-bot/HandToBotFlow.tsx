@@ -40,6 +40,7 @@ import { botErrorMessage } from '../bot-presentation'
 import { botOfFolders, selectFolderAncestors } from '../use-worktree-bot'
 import { useBotPurposes } from '../use-bot-purposes'
 import { closeHandToBot, type HandToBotRequest } from './hand-to-bot-open'
+import { AssistantNameTag } from '../../fork-assistant/AssistantNameTag'
 import {
   botHomeParentFor,
   moveUnderParent,
@@ -288,6 +289,7 @@ export function HandToBotFlow({
                       <BotPickRow
                         picture={<BotAvatar bot={bot} className="size-7 rounded-lg text-sm" />}
                         name={bot.name}
+                        nameTag={<AssistantNameTag botId={bot.id} />}
                         detail={purposes.get(botRefKey(bot)) ?? null}
                         on={key === pickedKey}
                         pop={popped === key}

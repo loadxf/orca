@@ -2,8 +2,6 @@ import * as z from 'zod'
 import type { AppUpdateCheckResult, AppUpdateSource } from './app-update-source'
 import { isNewerReleaseVersion } from './app-update-source'
 
-const LOOKUP_URL = 'https://itunes.apple.com/lookup?bundleId=com.stably.orca.mobile'
-
 type Fetch = typeof fetch
 
 const lookupSchema = z.looseObject({ results: z.array(z.unknown()) })
@@ -16,10 +14,14 @@ export function parseAppStoreLookup(reply: unknown): { version: string; url: str
   return listing.success ? { version: listing.data.version, url: listing.data.trackViewUrl } : null
 }
 
-export function createAppStoreUpdateSource(fetchImpl: Fetch): AppUpdateSource {
+export function createAppStoreUpdateSource(
+  fetchImpl: Fetch,
+  bundleIdentifier = 'com.stably.orca.mobile'
+): AppUpdateSource {
+  const lookupUrl = `https://itunes.apple.com/lookup?bundleId=${encodeURIComponent(bundleIdentifier)}`
   return {
     async check(installedVersion, signal): Promise<AppUpdateCheckResult> {
-      const reply = await fetchImpl(LOOKUP_URL, { signal })
+      const reply = await fetchImpl(lookupUrl, { signal })
       if (!reply.ok) {
         throw new Error(`App Store lookup HTTP ${reply.status}`)
       }
@@ -30,5 +32,3 @@ export function createAppStoreUpdateSource(fetchImpl: Fetch): AppUpdateSource {
     }
   }
 }
-
-export const appStoreUpdateSource = createAppStoreUpdateSource((input, init) => fetch(input, init))

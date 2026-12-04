@@ -38,6 +38,7 @@ import { useIsAssistant } from '../fork-assistant/use-is-assistant'
 import { withOngoingChatFirst } from '../fork-assistant/assistant-sidebar-order'
 import { classifyBotChatCondition } from '../../../../shared/fork-bots/chat-condition-status'
 import { ChatFinishPill } from '../fork-bots/ChatFinishPill'
+import { UnreadThreadDot } from '../fork-bots/UnreadThreadDot'
 import { botTarget } from '@/lib/bot-hosts'
 
 /** Not a chat id: chat ids are session ids. */
@@ -342,7 +343,9 @@ function BotSidebarChat({
         <div
           role="button"
           data-bot-sidebar-chat={chat.chatId}
-          aria-label={[label, trailing].filter(Boolean).join(' · ')}
+          aria-label={[label, chat.unread ? t('bots.chats.unread', 'Unread') : null, trailing]
+            .filter(Boolean)
+            .join(' · ')}
           // The chat whose tab is in front reads as the current row, as the open workspace's does.
           aria-current={active ? 'true' : undefined}
           tabIndex={0}
@@ -359,6 +362,7 @@ function BotSidebarChat({
             }
           }}
         >
+          <UnreadThreadDot unread={chat.unread} />
           <BotChatStatusSlot chat={chat} />
           <span
             className={cn(

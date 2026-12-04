@@ -16,8 +16,6 @@ import {
 } from '../../../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../../../theme/themed-styles'
 import { useMobileColors } from '../../../../theme/use-mobile-color-scheme'
-import { useMobileForkChatContext } from '../../../../fork-bots/mobile-fork-chat-context'
-import { MobileChatSessionActionsSection } from '../../../../fork-bots/MobileChatSessionActionsSheet'
 
 /** Below this share used, context is not worth a line in the composer. */
 const NEAR_LIMIT_PERCENTAGE = 80
@@ -119,15 +117,8 @@ export function MobileNativeChatContextSection({
   const styles = useThemedStyles(stylesSheet)
   const colors = useMobileColors()
   const t = useMobileTranslation()
-  const forkChat = useMobileForkChatContext()
-  const actions = (
-    <MobileChatSessionActionsSection
-      isWorking={forkChat?.isWorking ?? false}
-      onCloseParent={() => undefined}
-    />
-  )
   if (!usage) {
-    return actions
+    return null
   }
   const { filled } = contextUsageRingReadout(usage)
   return (
@@ -159,7 +150,6 @@ export function MobileNativeChatContextSection({
           />
         ) : null}
       </ListGroup>
-      {actions}
     </>
   )
 }

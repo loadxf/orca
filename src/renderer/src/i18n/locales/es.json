@@ -186,7 +186,7 @@
         "gitBlameKeywordAuthor": "autor",
         "gitBlameKeywordCommit": "commit",
         "gitBlameToggleDescription": "Muestra el autor y la antigüedad de la línea del cursor. Haz clic para abrir el commit.",
-        "antigravityToggleDescription": "Desactivado de forma predeterminada. No cuenta con soporte oficial de Antigravity; actívalo bajo tu propio criterio."
+        "antigravityToggleDescription": "Muestra el uso de suscripción de Antigravity para el espacio de trabajo activo."
       },
       "menuBarIcon": {
         "description": "Mantén un acceso directo de Orca e indicador de actividad en la barra de menús de macOS.",
@@ -5916,10 +5916,6 @@
           "UsageDisplayToggle": {
             "showRemaining": "Mostrar uso restante",
             "showUsed": "Mostrar uso consumido"
-          },
-          "AntigravityUsageNoticeRow": {
-            "aboutAria": "Acerca del uso de Antigravity",
-            "whyOptIn": "Desactivado de forma predeterminada. Antigravity sigue funcionando con normalidad en Orca con esto desactivado."
           }
         }
       },
@@ -10849,7 +10845,7 @@
             "e8d2710689": "Uso de Muse",
             "aff6e6afdf": "Fuente IDE",
             "ba1f9d39a6": "Uso de Antigravity",
-            "antigravityUsageDescription": "Mostrar el uso de Antigravity en la barra de estado (desactivado de forma predeterminada, opcional).",
+            "antigravityUsageDescription": "Muestra el uso de suscripción de Antigravity en la barra de estado.",
             "antigravityKeyword": "antigravity",
             "51b0ccd6a2": "google"
           }
@@ -25228,7 +25224,7 @@
         "strandedOne": "Es posible que 1 sesión de Antigravity siga en {{previous}}. Reiníciala manualmente para cambiarla.",
         "strandedOther": "Es posible que {{count}} sesiones de Antigravity sigan en {{previous}}. Reinícialas manualmente para cambiarlas.",
         "settingTitle": "Cuando cambias de cuenta mientras agy se está ejecutando en terminales",
-        "settingDescription": "Al reiniciar, cada conversación en un terminal continúa en la nueva cuenta, o se inicia una nueva si Orca no la conoce. Las sesiones ocupadas interrumpen lo que están haciendo.",
+        "settingDescription": "Las sesiones inactivas reanudables se mueven automáticamente. Las ocupadas o sin chat guardado siguen ejecutándose con opción de reiniciar.",
         "unsavedLogin": "el inicio de sesión anterior de agy",
         "freshRestarts_one": "{{count}} sesión inicia una conversación nueva porque Orca no sabe qué conversación tenía abierta esa sesión.",
         "freshRestarts_other": "{{count}} inician conversaciones nuevas, porque Orca no sabe en cuáles estaban.",
@@ -25236,10 +25232,10 @@
         "bodyFreshCount_many": "{{count}} de ellas inician conversaciones nuevas, porque Orca no sabe en cuáles estaban.",
         "body_many": "{{count}} sesiones de Antigravity siguen ejecutándose en {{previous}}. Al reiniciarlas, cada conversación continúa en {{next}}. Las sesiones ocupadas interrumpen lo que están haciendo y se reinician ahora."
       },
-      "usageMeter": {
-        "title": "Mostrar uso de Antigravity",
-        "description": "No cuenta con soporte oficial de Antigravity. Actívalo bajo tu propio criterio."
-      }
+      "openSwitcherAria": "Abrir detalles de Antigravity y selector de cuentas",
+      "lastReadAgo": "Última lectura {{time}}",
+      "notReadYet": "Aún sin leer",
+      "notReadYetHint": "Se actualiza cuando esta cuenta está activa"
     },
     "claude": {
       "added": "Cuenta agregada. Selecciónala para usarla en el próximo Claude que inicies.",
@@ -25266,7 +25262,7 @@
           "restart": "reiniciar",
           "running": "en ejecución"
         },
-        "settingAsk": "Preguntar",
+        "settingAsk": "Reiniciar sesiones inactivas",
         "dontAskAgain": "No volver a preguntar (se reinicia automáticamente)",
         "restartOne": "Reiniciar sesión",
         "title": "Cambiado a {{account}}",
@@ -25277,7 +25273,7 @@
         "settingKeep": "Nunca reiniciar",
         "settingRestart": "Reiniciar siempre",
         "settingTitle": "Cuando cambias de cuenta mientras Claude se está ejecutando en terminales",
-        "settingDescription": "Al reiniciar, cada conversación en un terminal continúa en la nueva cuenta. Las sesiones ocupadas interrumpen lo que están haciendo.",
+        "settingDescription": "Las sesiones inactivas continúan automáticamente con la nueva cuenta. Las sesiones ocupadas siguen ejecutándose con opción de reiniciar.",
         "restartingOther": "Reiniciando {{count}} sesiones de Claude con {{account}}",
         "restartingOne": "Reiniciando 1 sesión de Claude con {{account}}",
         "groupOnAccount": "En ejecución con {{account}}",
@@ -25310,7 +25306,14 @@
         "hostAskOne": "1 sesión de Claude sigue en {{previous}}.",
         "hostAskOther": "{{count}} sesiones de Claude siguen en {{previous}}.",
         "hostAskDescription": "Reiniciar detiene el trabajo en curso.",
-        "hostAskRestart": "Reiniciar"
+        "hostAskRestart": "Reiniciar",
+        "heldBusyAndFresh": "{{count}} sesiones siguieron activas ({{busy}} trabajando, {{fresh}} iniciarían un chat nuevo).",
+        "heldBusyOne": "1 sesión está trabajando y siguió ejecutándose.",
+        "heldBusyOther": "{{count}} sesiones están trabajando y siguieron ejecutándose.",
+        "heldFreshOne": "1 sesión no tiene chat guardado para reanudar y siguió ejecutándose.",
+        "heldFreshOther": "{{count}} sesiones no tienen chat guardado para reanudar y siguieron ejecutándose.",
+        "restartNowOne": "Reiniciar ahora",
+        "restartNowOther": "Reiniciar {{count}}"
       },
       "oauthUsage": {
         "title": "Consulta de uso de Claude",
@@ -25633,9 +25636,7 @@
       "monitoring": "Supervisando",
       "offlineLabel": "Host sin conexión",
       "offline": "sin conexión",
-      "needYouCount": "{{count}} te necesitan",
       "needsYou": "Te necesita",
-      "failed": "Fallido",
       "detailsRow": "Fila de detalles",
       "workspaceUnread": "No leídos en este espacio de trabajo",
       "unreadTab": "Pestaña no leída"
@@ -31600,25 +31601,5 @@
     "itemNeedsYou": "Te necesita",
     "accessContextExpires": "Solicitud de acceso · {{source}} · Caduca en {{left}}",
     "toDo": "Pendiente"
-  },
-  "antigravity": {
-    "usage": {
-      "toast": {
-        "enabledTitle": "Uso de Antigravity activado",
-        "enabledDescription": "Puedes desactivarlo en cualquier momento desde el menú de uso.",
-        "disabledTitle": "Uso de Antigravity desactivado",
-        "disabledDescription": "Antigravity sigue funcionando con normalidad en Orca."
-      },
-      "disclaimer": {
-        "title": "¿Mostrar el uso de Antigravity en este dispositivo?",
-        "body": "Consultar el uso de Antigravity desde aplicaciones externas no cuenta con soporte oficial, por lo que está desactivado de forma predeterminada. Activarlo guarda esta preferencia en este dispositivo y consulta la cuenta de agy iniciada aquí; los hosts remotos mantienen su propia configuración.",
-        "reassure": "Antigravity sigue funcionando con normalidad en Orca con esto desactivado.",
-        "cancel": "Cancelar",
-        "confirm": "Activar"
-      },
-      "submenuNote": "Sin soporte oficial. Activado a tu criterio.",
-      "turnOff": "Desactivar uso",
-      "turnOnAction": "Activar…"
-    }
   }
 }

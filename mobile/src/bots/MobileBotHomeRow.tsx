@@ -1,10 +1,8 @@
 import type React from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { ChevronDown, ChevronRight } from 'lucide-react-native'
-import {
-  splitBotSearchText,
-  type BotSearchRange
-} from '../../../src/shared/bots/bot-sidebar-search'
+import type { BotSearchRange } from '../../../src/shared/bots/bot-sidebar-search'
+import { BotSearchMatches } from './BotSearchMatches'
 import type { Worktree, WorktreeRowView } from '../worktree/workspace-list/workspace-list-types'
 import { formatTimeAgo } from '../worktree/agent-lineage/agent-row-display'
 import {
@@ -36,6 +34,9 @@ import {
 } from './MobileBotRowBadges'
 import type { MobileBotGroupRowFacts } from './host-bot-row-facts'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
+import { MobileChatConditionBadge } from '../fork-bots/MobileChatConditionBadge'
+import { MobileUnreadCountBubble } from '../fork-bots/MobileUnreadCountBubble'
+import { mobileBotRowCondition, unreadAgentThreadCount } from './mobile-bot-row-condition'
 
 /** The bot's home opens through the same workspace control as every other row. */
 export function MobileBotHomeRow({
@@ -99,6 +100,15 @@ export function MobileBotHomeRow({
     !down && !limitText && line?.kind === 'activity' ? (line.place?.source ?? null) : null
   const count = view.lineageChildCount ?? 0
   const Chevron = view.lineageCollapsed ? ChevronRight : ChevronDown
+  const agents = item.agents ?? []
+  const condition = mobileBotRowCondition({
+    dot: down ? null : bot.dot,
+    paused: bot.paused,
+    needsYou,
+    agents,
+    now
+  })
+  const unreadChats = down ? 0 : unreadAgentThreadCount(agents)
   return (
     <MobileBotRowView
       avatar={
@@ -109,6 +119,7 @@ export function MobileBotHomeRow({
         />
       }
       title={item.displayName}
+      assistant={bot.assistant === true}
       unread={item.unread}
       preview={preview}
       previewBold={down ? undefined : bot.searchPurpose?.ranges}
@@ -129,16 +140,19 @@ export function MobileBotHomeRow({
       active={item.isActive}
       dimmed={view.dimmed}
       divider={view.botDivider === true}
+      fullDivider={view.botAfterAssistant === true}
       disabled={isReadOnly}
       onPress={onPress}
       onLongPress={onLongPress}
       titleTrailing={
         <>
+          <MobileUnreadCountBubble count={unreadChats} />
           {/* The line already says "N need you": the count once. */}
           {needsYou > 0 && !(asking && limitText === null) ? (
             <MobileBotNeedsYouCount count={needsYou} />
           ) : null}
           {bot.upNext ? <MobileBotUpNextCount count={bot.upNext} /> : null}
+          <MobileChatConditionBadge condition={condition} />
           {/* Its live chats list under it unfolded, so only a folded bot, or one whose chats this host
               can't list, keeps a chevron; a down host's bot is its row alone. */}
           {!down && (view.lineageCollapsed || (!bot.listsChats && count > 0)) && onToggle ? (
@@ -183,6 +197,7 @@ export function MobileBotGroupRow({
   facts,
   isReadOnly,
   divider = false,
+  fullDivider = false,
   onPress,
   onLongPress
 }: {
@@ -190,6 +205,7 @@ export function MobileBotGroupRow({
   facts: MobileBotGroupRowFacts
   isReadOnly: boolean
   divider?: boolean
+  fullDivider?: boolean
   onPress: () => void
   onLongPress?: () => void
 }) {
@@ -214,6 +230,7 @@ export function MobileBotGroupRow({
       age={line.at === null ? null : formatTimeAgo(line.at, now, t)}
       active={item.isActive}
       divider={divider}
+      fullDivider={fullDivider}
       disabled={isReadOnly}
       onPress={onPress}
       onLongPress={
@@ -232,6 +249,7 @@ export function MobileBotGroupRow({
 export function MobileBotRowView({
   avatar,
   title,
+  assistant = false,
   unread,
   preview,
   previewBold,
@@ -241,6 +259,7 @@ export function MobileBotRowView({
   active = false,
   dimmed = false,
   divider = false,
+  fullDivider = false,
   disabled = false,
   onPress,
   onLongPress,
@@ -248,6 +267,8 @@ export function MobileBotRowView({
 }: {
   avatar: React.ReactNode
   title: string
+  /** The permanent personal assistant: a quiet "Assistant" after its name. */
+  assistant?: boolean
   unread: boolean
   preview: string
   /** Search's matched words in the preview, drawn bold. */
@@ -262,6 +283,8 @@ export function MobileBotRowView({
   /** A hairline above it, from its text's edge: the Bots list's rows draw their own, since a
    *  bot's chats and lines under it have none. */
   divider?: boolean
+  /** The row after the assistant: a line across the list's full width, so the assistant stands apart. */
+  fullDivider?: boolean
   disabled?: boolean
   onPress: () => void
   onLongPress?: () => void
@@ -278,7 +301,12 @@ export function MobileBotRowView({
       delayLongPress={400}
       disabled={disabled}
       accessibilityRole="button"
-      accessibilityLabel={[title, preview, unread ? t('bots.chats.unread', 'Unread') : '']
+      accessibilityLabel={[
+        title,
+        assistant ? t('bots.row.assistant', 'Assistant') : '',
+        preview,
+        unread ? t('bots.chats.unread', 'Unread') : ''
+      ]
         .filter(Boolean)
         .join(', ')}
       style={active ? styles.active : undefined}
@@ -290,7 +318,11 @@ export function MobileBotRowView({
             pressFeedbackStyle('row', pressed, { fill: colors.translucentFill, reduceMotion })
           ]}
         >
-          {divider ? <View style={styles.divider} /> : null}
+          {fullDivider ? (
+            <View style={styles.fullDivider} />
+          ) : divider ? (
+            <View style={styles.divider} />
+          ) : null}
           <View style={styles.avatar}>{avatar}</View>
           <View style={styles.main}>
             <View style={styles.titleRow}>
@@ -300,7 +332,12 @@ export function MobileBotRowView({
               >
                 {title}
               </Text>
-              {titleTrailing}
+              {assistant ? (
+                <Text style={styles.assistant} numberOfLines={1}>
+                  {t('bots.row.assistant', 'Assistant')}
+                </Text>
+              ) : null}
+              <View style={styles.titleTrailing}>{titleTrailing}</View>
             </View>
             <View style={styles.activity}>
               {previewLeading}
@@ -312,7 +349,7 @@ export function MobileBotRowView({
                   asking && styles.previewAsking
                 ]}
               >
-                {previewBold ? <BoldMatches text={preview} ranges={previewBold} /> : preview}
+                {previewBold ? <BotSearchMatches text={preview} ranges={previewBold} /> : preview}
               </Text>
               {age ? <Text style={styles.age}>{age}</Text> : null}
             </View>
@@ -320,42 +357,6 @@ export function MobileBotRowView({
         </MotionView>
       )}
     </Pressable>
-  )
-}
-
-const WORD_CHAR = /[\p{L}\p{N}]/u
-// Scripts written without spaces, where any character can start a word.
-const UNSPACED =
-  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}]/u
-
-/** A search's matches that start a word, drawn bold within the line, keyed by where each starts;
- *  a match inside a word stays plain, as half a word in bold reads as a typo. */
-function BoldMatches({ text, ranges }: { text: string; ranges: readonly BotSearchRange[] }) {
-  const styles = useThemedStyles(stylesSheet)
-  const parts = splitBotSearchText(
-    text,
-    ranges.filter(
-      (range) =>
-        range.start === 0 ||
-        !WORD_CHAR.test(text.charAt(range.start - 1)) ||
-        UNSPACED.test(text.charAt(range.start))
-    )
-  )
-  const starts = parts.map((_, at) =>
-    parts.slice(0, at).reduce((length, part) => length + part.text.length, 0)
-  )
-  return (
-    <>
-      {parts.map((part, at) =>
-        part.marked ? (
-          <Text key={starts[at]} style={styles.previewMatch}>
-            {part.text}
-          </Text>
-        ) : (
-          part.text
-        )
-      )}
-    </>
   )
 }
 
@@ -378,9 +379,26 @@ const stylesSheet = themedStyleSheet((colors) => ({
     height: StyleSheet.hairlineWidth,
     backgroundColor: colors.separator
   },
+  fullDivider: {
+    position: 'absolute',
+    top: 0,
+    right: spacing.lg,
+    left: spacing.lg,
+    height: 1,
+    backgroundColor: colors.separator
+  },
   main: { flex: 1, minWidth: 0 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  title: { ...type.rowTitle, flex: 1, fontWeight: '500', color: colors.textPrimary },
+  title: { ...type.rowTitle, flexShrink: 1, fontWeight: '500', color: colors.textPrimary },
+  assistant: { ...type.meta, flexShrink: 0, color: colors.textMuted },
+  // Right-aligned, so each row's counts and state line up whatever its name's length.
+  titleTrailing: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    marginLeft: 'auto',
+    flexShrink: 0
+  },
   unread: { fontWeight: '600' },
   // Paused or offline: greyer text at full opacity, the line naming the state.
   titleDimmed: { color: colors.textSecondary },
@@ -398,7 +416,6 @@ const stylesSheet = themedStyleSheet((colors) => ({
   preview: { ...type.rowSubtitle, flex: 1, color: colors.textSecondary },
   previewDimmed: { color: colors.textMuted },
   previewAsking: { color: colors.agentQuestion },
-  previewMatch: { fontWeight: '600', color: colors.textPrimary },
   age: { ...type.meta, color: colors.textMuted },
   active: { backgroundColor: colors.bgPanel }
 }))

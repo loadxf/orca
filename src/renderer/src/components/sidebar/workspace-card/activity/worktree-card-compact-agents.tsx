@@ -18,6 +18,7 @@ import {
   summarizeAgents
 } from './worktree-card-agent-summary'
 import { useTranslate } from '@/i18n/use-translate'
+import { UnreadCountBubble } from '@/components/fork-bots/UnreadCountBubble'
 
 import './worktree-card-compact-agent-row'
 
@@ -225,6 +226,7 @@ export function CompactAgentSummaryButton({
               +{hiddenGroupAgentCount}
             </span>
           )}
+          <UnreadCountBubble count={unreadCount} />
         </>
       )}
       <ChevronDown

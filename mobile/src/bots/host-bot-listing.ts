@@ -60,6 +60,8 @@ export type ListedHostBots = {
   /** The host's waiting access requests, every bot's, for each row's Needs you line; absent while
    *  their read fails or the host is signed out of Orca. */
   accessRequests?: readonly ConnectorAccessRequest[]
+  /** The permanent personal assistant among its bots, listed first with a divider after it. */
+  assistantBotId?: string
   /** Each bot's own side chats, by bot id, for its row's line; absent from an older host. */
   ownChats?: Readonly<Record<string, readonly BotRowLineChat[]>>
   /** Absent when the host takes a new bot from this phone. */

@@ -2,15 +2,13 @@ import { agentNoUpdateLabel } from '../../../../../src/shared/agent-status/prese
 import { MobileForkMarkedName } from '../../../session/fork/MobileForkMarkedName'
 import { mobileForkAccessibleName } from '../../../session/fork/mobile-fork-marked-name'
 import { memo, type ReactNode } from 'react'
-import { Bell } from 'lucide-react-native'
 import { listedAgentVerdict } from '../../../agents/agent-list-rows'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
 import { Pressable, Text, View } from 'react-native'
 import type { RuntimeWorktreeAgentRow } from '../../../../../src/shared/worktree/catalog/runtime-worktree-contracts'
 import { withoutNativeChatVisualDirectiveLines } from '../../../../../src/shared/native-chat/visuals/native-chat-visual-directive'
-import { spacing, pressedStyle } from '../../../theme/mobile-theme'
+import { spacing, pressedStyle, type } from '../../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../../theme/themed-styles'
-import { useMobileColors } from '../../../theme/use-mobile-color-scheme'
 import {
   agentDisplayForkedLead,
   agentDisplayLabel,
@@ -18,10 +16,15 @@ import {
   agentRowTimeAt,
   formatTimeAgo
 } from '../agent-row-display'
-import { AgentStateDot } from '../../../agents/presentation/AgentStateDot'
+import { ThreadLeadingMark } from '../../../agents/presentation/ThreadLeadingMark'
 import { MobileAgentIcon } from '../../../components/icons/MobileAgentIcon'
 import type { AgentChildRowModel } from '../../../../../src/shared/agent-status/presentation/agent-child-row-model'
 import { mobileAgentChildRowText } from '../mobile-agent-child-row-text'
+import { chatPaneKeySessionId } from '../../../../../src/shared/agent-session/view/chat-pane-address'
+import { classifyAgentDotCondition } from '../../../../../src/shared/fork-bots/chat-condition-status'
+import { MobileChatConditionBadge } from '../../../fork-bots/MobileChatConditionBadge'
+import { MobileChatFinishPill } from '../../../fork-bots/MobileChatFinishPill'
+import type { RpcClient } from '../../../transport/rpc/rpc-client-contract'
 
 export const AGENT_ROW_INDENT_PER_DEPTH = 14
 
@@ -34,8 +37,11 @@ type Props = {
   childRow?: AgentChildRowModel
   isReadOnly?: boolean
   onPress?: (paneKey: string) => void
-  onLongPress?: () => void
+  /** Gets the pressed chat's pane; a subagent's row has none of its own. */
+  onLongPress?: (paneKey: string | null) => void
   trailing?: ReactNode
+  /** The computer's client, for Finish on a chat that is done. */
+  client?: RpcClient | null
 }
 
 // Match compact desktop DashboardAgentRow: state→identity→message/prompt→age.
@@ -48,9 +54,9 @@ function WorktreeAgentRowComponent({
   isReadOnly,
   onPress,
   onLongPress,
-  trailing
+  trailing,
+  client = null
 }: Props) {
-  const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
   const dotState = childRow?.displayState ?? agentDotState(agent, now)
@@ -73,16 +79,26 @@ function WorktreeAgentRowComponent({
       : !childRow && dotState === 'unverifiable'
         ? agentNoUpdateLabel(agent, now)
         : formatTimeAgo(timeAt, now, t)
+  // Its own read state, as the desktop's Agents list holds it; a subagent has none of its own.
+  const unread = !childRow && listedAgentVerdict(agent)?.unread === true
+  const condition = classifyAgentDotCondition(dotState)
+  // As the desktop's compact row: Finish only for a chat's own pane, once its turn is over.
+  const sessionId = childRow ? null : chatPaneKeySessionId(agent.paneKey)
+  const canFinish = sessionId !== null && (condition === 'done' || condition === 'resolve')
 
   const content = (
     <View style={[styles.row, { paddingLeft: depth * AGENT_ROW_INDENT_PER_DEPTH }]}>
-      <AgentStateDot state={dotState} />
+      <ThreadLeadingMark state={dotState} unread={unread} />
       {/* Use desktop-style agent identity logo instead of two-letter code. */}
       {!childRow && agent.agentType ? (
         <MobileAgentIcon agentId={agent.agentType} size={13} />
       ) : null}
       <Text
-        style={[styles.label, unvisited && styles.labelUnvisited]}
+        style={[
+          styles.label,
+          (unvisited || unread) && styles.labelUnvisited,
+          unread && styles.labelUnread
+        ]}
         numberOfLines={1}
         accessibilityLabel={
           !childText && forkedLead
@@ -104,16 +120,12 @@ function WorktreeAgentRowComponent({
           label
         )}
       </Text>
-      {!childRow && listedAgentVerdict(agent)?.unread ? (
-        <Bell
-          size={12}
-          color={colors.statusAmber}
-          fill={colors.statusAmber}
-          accessibilityLabel={t('agents.list.unread', 'Unread')}
-        />
-      ) : null}
       {trailing}
-      <Text style={styles.time}>{ts}</Text>
+      {canFinish && sessionId && client ? (
+        <MobileChatFinishPill client={client} sessionId={sessionId} disabled={isReadOnly} />
+      ) : null}
+      <MobileChatConditionBadge condition={condition} />
+      {ts ? <Text style={styles.time}>{ts}</Text> : null}
     </View>
   )
   return onPress ? (
@@ -125,7 +137,7 @@ function WorktreeAgentRowComponent({
         event.stopPropagation()
         onPress(agent.paneKey)
       }}
-      onLongPress={onLongPress}
+      onLongPress={onLongPress ? () => onLongPress(childRow ? null : agent.paneKey) : undefined}
       delayLongPress={400}
     >
       {content}
@@ -138,23 +150,27 @@ function WorktreeAgentRowComponent({
 export const WorktreeAgentRow = memo(WorktreeAgentRowComponent)
 
 const stylesSheet = themedStyleSheet((colors) => ({
+  // A thread row as tall as any other list row, so it is as easy to hit.
   row: {
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xs,
-    marginTop: 3
+    gap: spacing.sm
   },
   label: {
     flex: 1,
-    fontSize: 11,
-    color: colors.textMuted
+    fontSize: 14,
+    lineHeight: 20,
+    color: colors.textSecondary
   },
   labelUnvisited: {
-    color: colors.textPrimary,
+    color: colors.textPrimary
+  },
+  labelUnread: {
     fontWeight: '600'
   },
   time: {
-    fontSize: 10,
+    ...type.meta,
     color: colors.textMuted
   }
 }))

@@ -6,11 +6,14 @@ import type { ChatConditionStatus } from '../../../../shared/fork-bots/chat-cond
 export function ChatConditionBadge({
   condition,
   size = 'xs',
-  className
+  className,
+  onClick
 }: {
   condition: ChatConditionStatus | null | undefined
   size?: 'xs' | 'sm'
   className?: string
+  /** Makes the badge a button, e.g. Resolve asking the chat to fix itself. */
+  onClick?: () => void
 }): React.JSX.Element | null {
   const t = useTranslate()
   if (!condition) {
@@ -51,16 +54,31 @@ export function ChatConditionBadge({
       <TriangleAlert className={iconClass} aria-hidden="true" />
     )
 
+  const classes = cn(
+    'inline-flex shrink-0 items-center gap-1 whitespace-nowrap leading-none',
+    textClass,
+    toneClass,
+    className
+  )
+  if (onClick) {
+    return (
+      <button
+        type="button"
+        data-chat-condition={condition}
+        className={cn(
+          classes,
+          'cursor-pointer rounded-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+        )}
+        title={t('fork.chatCondition.resolveAction', 'Resolve: ask the chat to fix it')}
+        onClick={onClick}
+      >
+        {icon}
+        <span>{label}</span>
+      </button>
+    )
+  }
   return (
-    <span
-      data-chat-condition={condition}
-      className={cn(
-        'inline-flex shrink-0 items-center gap-1 whitespace-nowrap leading-none',
-        textClass,
-        toneClass,
-        className
-      )}
-    >
+    <span data-chat-condition={condition} className={classes}>
       {icon}
       <span>{label}</span>
     </span>

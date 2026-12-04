@@ -8,7 +8,7 @@ import {
   saveAppUpdateCheck,
   saveDismissedAppUpdateVersion
 } from '../storage/app-update-preferences'
-import { appStoreUpdateSource } from './app-store-update-source'
+import { createAppStoreUpdateSource } from './app-store-update-source'
 import { createAppUpdateChecker, type AppUpdateState } from './app-update-checker'
 import type { AppUpdateSource } from './app-update-source'
 import {
@@ -40,7 +40,10 @@ function resolveAppUpdateSource(): AppUpdateSource | null {
     )
   }
   if (Platform.OS === 'ios') {
-    return appStoreUpdateSource
+    return createAppStoreUpdateSource(
+      (input, init) => fetch(input, init),
+      Constants.expoConfig?.ios?.bundleIdentifier
+    )
   }
   return null
 }

@@ -16,6 +16,8 @@ import { intlLocaleFor } from '../../i18n/ui-intl-locale'
 import { useMobileTranslation, useMobileUiLocale } from '../../i18n/use-mobile-translation'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import type { HomeBotRow } from './home-bot-rows'
+import { MobileChatConditionBadge } from '../../fork-bots/MobileChatConditionBadge'
+import { MobileUnreadCountBubble } from '../../fork-bots/MobileUnreadCountBubble'
 
 const keepNow = (now: number): number => now
 const noClock = (): number => 0
@@ -24,6 +26,8 @@ const noClock = (): number => 0
 export const MobileHomeBotRow = memo(function MobileHomeBotRow(props: {
   row: HomeBotRow
   divider: boolean
+  /** It follows the assistant, so a full-width line sets the assistant apart. */
+  fullDivider?: boolean
   /** It sits on Feed's grouped panel, which its status ring matches. */
   grouped?: boolean
   /** Another row in its list has the same name on another computer, so its line names its own. */
@@ -72,6 +76,7 @@ export const MobileHomeBotRow = memo(function MobileHomeBotRow(props: {
         )
       }
       title={row.title}
+      assistant={row.assistant === true}
       unread={row.unread}
       preview={
         props.nameComputer
@@ -82,8 +87,15 @@ export const MobileHomeBotRow = memo(function MobileHomeBotRow(props: {
       age={row.age}
       dimmed={row.offline === true || (row.kind === 'bot' && row.bot.paused)}
       divider={props.divider}
+      fullDivider={props.fullDivider}
       onPress={() => props.onOpen(row)}
-      titleTrailing={row.needsYou > 0 ? <MobileBotNeedsYouCount count={row.needsYou} /> : null}
+      titleTrailing={
+        <>
+          <MobileUnreadCountBubble count={row.unreadChats ?? 0} />
+          {row.needsYou > 0 ? <MobileBotNeedsYouCount count={row.needsYou} /> : null}
+          <MobileChatConditionBadge condition={row.condition} />
+        </>
+      }
     />
   )
 })
@@ -101,6 +113,7 @@ export const MobileHomeBotRows = memo(function MobileHomeBotRows(props: {
       key={row.key}
       row={row}
       divider={index > 0}
+      fullDivider={props.rows[index - 1]?.assistant === true}
       grouped={props.grouped}
       nameComputer={props.nameComputer?.has(row.key)}
       onOpen={props.onOpen}

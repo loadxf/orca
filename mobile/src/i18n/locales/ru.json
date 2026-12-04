@@ -2809,7 +2809,6 @@
       "unmuteNotifications": "Включить уведомления",
       "status": "Статус",
       "handOff": "Передать",
-      "handOffToAgent": "Агенту",
       "handOffToBot": "Боту"
     },
     "workspaceDetailsSheet": {

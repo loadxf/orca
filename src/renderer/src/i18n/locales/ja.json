@@ -186,7 +186,7 @@
         "gitBlameKeywordAuthor": "作成者",
         "gitBlameKeywordCommit": "コミット",
         "gitBlameToggleDescription": "カーソル行を最後に変更した人と、その変更からの経過時間を表示します。クリックするとコミットを開きます。",
-        "antigravityToggleDescription": "デフォルトでオフです。Antigravityでは公式サポート対象外のため、ご自身の判断でオンにしてください。"
+        "antigravityToggleDescription": "アクティブなワークスペースの Antigravity サブスクリプション使用量を表示します。"
       },
       "menuBarIcon": {
         "description": "macOS メニューバーに Orca のショートカットとアクティビティインジケーターを表示します。",
@@ -5773,10 +5773,6 @@
           "UsageDisplayToggle": {
             "showRemaining": "残りの使用量を表示",
             "showUsed": "使用済みの使用量を表示"
-          },
-          "AntigravityUsageNoticeRow": {
-            "aboutAria": "Antigravityの使用状況について",
-            "whyOptIn": "デフォルトでオフです。オフのままでも、Orca上でAntigravityは通常通り動作します。"
           }
         }
       },
@@ -10587,7 +10583,7 @@
             "e8d2710689": "Muse 使用量",
             "aff6e6afdf": "IDE フォント",
             "ba1f9d39a6": "Antigravity 使用量",
-            "antigravityUsageDescription": "ステータスバーにAntigravityの使用状況を表示します（デフォルトでオフ・任意）。",
+            "antigravityUsageDescription": "ステータスバーに Antigravity サブスクリプションの使用量を表示します。",
             "antigravityKeyword": "antigravity",
             "51b0ccd6a2": "google"
           }
@@ -24299,9 +24295,7 @@
       "monitoring": "監視中",
       "offlineLabel": "ホストがオフライン",
       "offline": "オフライン",
-      "needYouCount": "要対応 {{count}} 件",
       "needsYou": "要対応",
-      "failed": "失敗",
       "detailsRow": "詳細行",
       "workspaceUnread": "このワークスペースに未読あり",
       "unreadTab": "未読のタブ"
@@ -25219,14 +25213,14 @@
         "strandedOne": "1 件の Antigravity セッションがまだ {{previous}} で実行中の可能性があります。切り替えるには手動で再起動してください。",
         "strandedOther": "{{count}} 件の Antigravity セッションがまだ {{previous}} で実行中の可能性があります。切り替えるには手動で再起動してください。",
         "settingTitle": "ターミナルで agy を実行中にアカウントを切り替える場合",
-        "settingDescription": "再起動すると、ターミナル内の各会話が切り替え後のアカウントで継続されます。Orca が会話を特定できない場合は、新規会話が始まります。処理中のセッションは現在の作業を中断します。",
+        "settingDescription": "再開可能な待機中セッションは自動で切り替わります。作業中または会話履歴のないセッションは維持され、再起動オプションが表示されます。",
         "unsavedLogin": "agy の以前のログイン",
         "freshRestarts_other": "{{count}} 件は、Orca が元の会話を特定できないため、新規会話を開始します。"
       },
-      "usageMeter": {
-        "title": "Antigravityの使用状況を表示",
-        "description": "Antigravityでは公式サポート対象外です。ご自身の判断でオンにしてください。"
-      }
+      "openSwitcherAria": "Antigravity の詳細とアカウント切り替えを開く",
+      "lastReadAgo": "最終取得 {{time}}",
+      "notReadYet": "未取得",
+      "notReadYetHint": "このアカウントがアクティブなときに更新されます"
     },
     "claude": {
       "added": "アカウントを追加しました。次に起動する Claude で使用するには、これを選択してください。",
@@ -25253,7 +25247,7 @@
           "restart": "再起動",
           "running": "実行中"
         },
-        "settingAsk": "確認する",
+        "settingAsk": "待機中のセッションを再起動",
         "title": "{{account}} に切り替えました",
         "dontAskAgainHint": "これは、「設定」→「AI プロバイダーアカウント」でオフにできます。",
         "dontAskAgain": "今後は確認しない（自動で再起動する）",
@@ -25261,7 +25255,7 @@
         "restartOne": "セッションを再起動",
         "keep": "そのままにする",
         "session": "Claude セッション",
-        "settingDescription": "再起動すると、ターミナル内の各会話が新しいアカウントで継続されます。処理中のセッションは現在の作業を中断します。",
+        "settingDescription": "待機中のセッションは新しいアカウントで自動的に再開します。実行中のセッションは維持され、再起動オプションが表示されます。",
         "settingTitle": "ターミナルで Claude を実行中にアカウントを切り替える場合",
         "restartingOne": "{{account}} で Claude セッションを 1 件再起動中",
         "restartingOther": "{{account}} で Claude セッションを {{count}} 件再起動中",
@@ -25291,7 +25285,14 @@
         "hostAskOne": "1 件の Claude セッションがまだ {{previous}} で実行中です。",
         "hostAskOther": "{{count}} 件の Claude セッションがまだ {{previous}} で実行中です。",
         "hostAskDescription": "再起動すると進行中の作業は停止します。",
-        "hostAskRestart": "再起動"
+        "hostAskRestart": "再起動",
+        "heldBusyAndFresh": "{{count}} 件のセッションは実行を継続しました（作業中 {{busy}} 件、新規チャット開始 {{fresh}} 件）。",
+        "heldBusyOne": "1 件のセッションは作業中のため継続しました。",
+        "heldBusyOther": "{{count}} 件のセッションは作業中のため継続しました。",
+        "heldFreshOne": "1 件のセッションは再開できる会話がないため継続しました。",
+        "heldFreshOther": "{{count}} 件のセッションは再開できる会話がないため継続しました。",
+        "restartNowOne": "今すぐ再起動",
+        "restartNowOther": "{{count}} 件を再起動"
       },
       "oauthUsage": {
         "title": "Claude の使用量の定期取得",
@@ -30712,25 +30713,5 @@
     "itemNeedsYou": "要対応",
     "accessContextExpires": "アクセスリクエスト · {{source}} · 残り {{left}}",
     "toDo": "要対応"
-  },
-  "antigravity": {
-    "usage": {
-      "toast": {
-        "enabledTitle": "Antigravityの使用状況を有効にしました",
-        "enabledDescription": "使用状況メニューからいつでもオフにできます。",
-        "disabledTitle": "Antigravityの使用状況をオフにしました",
-        "disabledDescription": "Orca上でAntigravityは引き続き通常通り動作します。"
-      },
-      "disclaimer": {
-        "title": "このデバイスでAntigravityの使用状況を表示しますか？",
-        "body": "外部アプリからAntigravityの使用状況を確認する機能は公式にサポートされていないため、デフォルトでオフになっています。オンにするとこの設定がこのデバイスに保存され、ここでサインインしているagyアカウントが確認されます。リモートホストは独自の設定を保持します。",
-        "reassure": "オフのままでも、Orca上でAntigravityは通常通り動作します。",
-        "cancel": "キャンセル",
-        "confirm": "オンにする"
-      },
-      "submenuNote": "公式サポート対象外です。ご自身の判断で有効化しています。",
-      "turnOff": "使用状況をオフにする",
-      "turnOnAction": "オンにする…"
-    }
   }
 }

@@ -180,6 +180,7 @@ function SessionOptionPopover(props: {
   // Why here: this unmounts with the pill, so a picker that went away comes back closed.
   const [open, setOpen] = useState(false)
   const [actionDialog, setActionDialog] = useState<ForkChatActionDialogKind>(null)
+  const closeDialog = (): void => setActionDialog(null)
   const [seenRequest, setSeenRequest] = useState<NativeChatOptionPickerRequest | null>(null)
   // The option a slash command asked for, focused in place of the search by that opening only.
   const [requestedOptionId, setRequestedOptionId] = useState<string | null>(null)
@@ -314,6 +315,11 @@ function SessionOptionPopover(props: {
           }
         }}
       >
+        <ChatSessionActionsMenu
+          isWorking={props.isWorking}
+          onClosePopover={() => setOpen(false)}
+          onOpenDialog={setActionDialog}
+        />
         {model.kind.type === 'select' && !model.action ? (
           <NativeChatModelCombobox
             choices={model.kind.choices}
@@ -351,13 +357,8 @@ function SessionOptionPopover(props: {
           onSet={set}
           onAction={act}
         />
-        <ChatSessionActionsMenu
-          isWorking={props.isWorking}
-          onClosePopover={() => setOpen(false)}
-          onOpenDialog={setActionDialog}
-        />
       </PopoverContent>
-      <ForkChatActionDialogs dialog={actionDialog} onClose={() => setActionDialog(null)} />
+      <ForkChatActionDialogs dialog={actionDialog} model={model} onClose={closeDialog} />
     </Popover>
   )
 }

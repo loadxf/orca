@@ -1,4 +1,4 @@
-import { Appearance, type TextStyle } from 'react-native'
+import type { TextStyle } from 'react-native'
 import { codeFontFamily } from './mobile-code-font'
 
 // Desktop's main.css tokens per scheme; keep mobile on these instead of introducing inline colors.
@@ -222,26 +222,32 @@ export function paletteForScheme(scheme: MobileColorScheme): MobilePalette {
 
 function readInitialMobileColorScheme(): MobileColorScheme {
   try {
-    return Appearance.getColorScheme() === 'light' ? 'light' : 'dark'
+    return typeof globalThis.matchMedia === 'function' &&
+      globalThis.matchMedia('(prefers-color-scheme: light)').matches
+      ? 'light'
+      : 'dark'
   } catch {
     return 'dark'
   }
 }
 
-let currentScheme: MobileColorScheme = readInitialMobileColorScheme()
+let currentScheme: MobileColorScheme | null = null
 const schemeListeners = new Set<() => void>()
 
 export function getMobileColorScheme(): MobileColorScheme {
+  if (currentScheme === null) {
+    currentScheme = readInitialMobileColorScheme()
+  }
   return currentScheme
 }
 
 // For event handlers and effects; render code reads useMobileColors() so React Compiler sees the dependency.
 export function getMobilePalette(): MobilePalette {
-  return palettes[currentScheme]
+  return palettes[getMobileColorScheme()]
 }
 
 export function applyMobileColorScheme(scheme: MobileColorScheme): void {
-  if (scheme === currentScheme) {
+  if (scheme === getMobileColorScheme()) {
     return
   }
   currentScheme = scheme

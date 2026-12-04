@@ -48,6 +48,7 @@ import { BotsRevealProvider } from './bots-sidebar-reveal-context'
 import { SidebarBotsEmptyState } from './SidebarBotsEmptyState'
 import { BotSidebarVirtualRows } from './BotSidebarVirtualRows'
 import { botSidebarVirtualScrollers } from './bot-sidebar-virtual-scroll'
+import { useForkBotsSettings } from '../fork-bots/use-fork-bots-settings'
 
 /** Lists bots from this computer and paired servers in the sidebar. */
 export function SidebarBotsSection({
@@ -101,6 +102,7 @@ export function SidebarBotsSection({
     [savedHomes, savedHomeWorkers]
   )
   const entries = useBotSidebarArrangement(savedEntries, savedHomeWorkers)
+  const assistantId = useForkBotsSettings()?.assistantBotId
   const listRef = useRef<HTMLDivElement>(null)
   // Search shows the list in place and nothing drags while it is open. Its toggle lives only in the
   // unfolded header, so a search always starts unfolded.
@@ -208,6 +210,7 @@ export function SidebarBotsSection({
         title={t('bots.section.title', 'Bots')}
         sectionId="bots"
         reorderable={reorderable}
+        prominent
         fold={{
           collapsed,
           label: t(
@@ -330,6 +333,10 @@ export function SidebarBotsSection({
                         isActive={activeWorkspaceId === folderWorkspaceKey(entry.home.id)}
                         onOpen={onOpenBot}
                         drag={entryDrag}
+                        // The assistant leads the list; a rule sets it apart from the other bots.
+                        separatorAfter={
+                          index === 0 && entries.length > 1 && entry.bot.id === assistantId
+                        }
                         beginRename={pendingRenameKey === entry.id}
                         onBeginRenameConsumed={() =>
                           setPendingRenameKey((current) => (current === entry.id ? null : current))

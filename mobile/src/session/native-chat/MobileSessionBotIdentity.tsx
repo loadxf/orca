@@ -14,6 +14,7 @@ import {
 } from './slack-mirror/use-mobile-slack-mirror'
 import { MobileSlackMirrorSheet } from './slack-mirror/MobileSlackMirrorSheet'
 import { MobileForkChatSessionScope } from '../../fork-bots/mobile-fork-chat-context'
+import type { StructuredSessionOpenSource } from '../../../../src/shared/agent-session/view/open-structured-agent-session'
 
 /** Gives the open chat its bot's identity: the route's bot, for the chat sessions it owns. */
 export function MobileSessionBotIdentity({
@@ -23,6 +24,9 @@ export function MobileSessionBotIdentity({
   controller: {
     routeBot: RouteBot | null
     client: RpcClient | null
+    hostId: string
+    worktreeId: string
+    openNativeSession: (source: StructuredSessionOpenSource) => Promise<unknown>
     connState: ConnectionState
     activeSessionTab?: { type: string; sessionId?: string | null } | null
     worktreeRepo?: string | null
@@ -35,6 +39,7 @@ export function MobileSessionBotIdentity({
       nativeChatAsk: unknown
       nativeChatUsageLimit: unknown
       nativeChatUnresolvedFailureRows: ReadonlySet<string>
+      nativeChatLatestTurnStopped: boolean
       nativeChatSessionLive: boolean
     }
   }

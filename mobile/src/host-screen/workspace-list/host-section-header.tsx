@@ -1,5 +1,8 @@
 import { memo } from 'react'
 import { ActivityIndicator, View } from 'react-native'
+import { spacing } from '../../theme/mobile-theme'
+import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
+import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { Pin } from 'lucide-react-native'
 import { SectionHeader } from '../../components/list/ListGroup'
 import { MobileRepoIcon } from '../../components/icons/MobileRepoIcon'
@@ -63,3 +66,42 @@ export const HostSectionHeader = memo(function HostSectionHeader(props: {
     </>
   )
 })
+
+/** Projects under the Bots list: a line across the list sets the two apart, and the header folds
+ *  every project at once, as the desktop's does. */
+export const HostProjectsSectionHeader = memo(function HostProjectsSectionHeader(props: {
+  groupByRepo: boolean
+  collapsed: boolean
+  pending: boolean
+  onToggle: () => void
+}) {
+  const colors = useMobileColors()
+  const styles = useThemedStyles(stylesSheet)
+  const t = useMobileTranslation()
+  const title = props.groupByRepo
+    ? t('hostScreen.projectsSection.projects', 'Projects')
+    : t('hostScreen.projectsSection.workspaces', 'Workspaces')
+  return (
+    <View style={styles.block}>
+      <View style={styles.divider} />
+      <SectionHeader
+        title={title}
+        accessibilityLabel={
+          props.collapsed
+            ? t('hostScreen.projectsSection.expand', 'Expand {{title}}', { title })
+            : t('hostScreen.projectsSection.collapse', 'Collapse {{title}}', { title })
+        }
+        trailing={
+          props.pending ? <ActivityIndicator size="small" color={colors.textMuted} /> : undefined
+        }
+        expanded={!props.collapsed}
+        onToggle={props.onToggle}
+      />
+    </View>
+  )
+})
+
+const stylesSheet = themedStyleSheet((colors) => ({
+  block: { marginTop: spacing.lg },
+  divider: { height: 1, marginHorizontal: spacing.lg, backgroundColor: colors.separator }
+}))

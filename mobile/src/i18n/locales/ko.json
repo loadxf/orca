@@ -2696,7 +2696,6 @@
       "unmuteNotifications": "알림 음소거 해제",
       "status": "상태",
       "handOff": "넘기기",
-      "handOffToAgent": "에이전트에게",
       "handOffToBot": "봇에게"
     },
     "workspaceDetailsSheet": {

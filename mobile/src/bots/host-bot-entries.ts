@@ -77,6 +77,8 @@ export type DrawnBotEntry = {
   activity: BotSidebarEntryActivity
   /** Its agents or any workspace it lists are working or asking now, so a capped list keeps it. */
   live: boolean
+  /** The permanent personal assistant: listed first, with a divider after it. */
+  assistant?: true
 }
 
 /** A host's name and down word by id, for worker lines on another computer than their bot's. */
@@ -265,6 +267,7 @@ export function drawHostBotEntries(
       purpose && purposeRanges ? phonePurposeSnippet(purpose, purposeRanges) : null
     // A down host shows no live work.
     const workerCounts = countLiveBotWorkspaces(offline ? [] : workspaceStatuses)
+    const assistant = listing.assistantBotId === bot.id
     const botFacts = {
       botId: bot.id,
       ...(chatItems ? { listsChats: true as const } : {}),
@@ -287,7 +290,8 @@ export function drawHostBotEntries(
       statusLine: botStatusLine(dot, bot.paused, inputs.t),
       ...(purposeMatch ? { searchPurpose: purposeMatch } : {}),
       paused: bot.paused,
-      ...(host ? { host } : {})
+      ...(host ? { host } : {}),
+      ...(assistant ? { assistant: true as const } : {})
     }
     const botRow: WorkspaceListItem = {
       row: { ...drawnHome.row, displayName: bot.name },
@@ -313,6 +317,7 @@ export function drawHostBotEntries(
     }
     drawn.push({
       entry,
+      ...(assistant ? { assistant: true as const } : {}),
       items: [botRow, ...(listsUnder ? shownLines : [])],
       // Every listed workspace counts, nested ones too: Hide bot workspaces lists them under this bot alone.
       live:

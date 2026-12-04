@@ -998,7 +998,6 @@
       "unmuteNotifications": "Unmute notifications",
       "status": "Status",
       "handOff": "Hand off",
-      "handOffToAgent": "To an agent",
       "handOffToBot": "To a bot"
     },
     "workspaceRenameSheet": {
@@ -1104,6 +1103,12 @@
       "thisServer": "this server",
       "keepReachable": "Keep {{server}} reachable",
       "evenWhenAsleep": "Even when {{desktop}} sleeps"
+    },
+    "projectsSection": {
+      "projects": "Projects",
+      "workspaces": "Workspaces",
+      "expand": "Expand {{title}}",
+      "collapse": "Collapse {{title}}"
     }
   },
   "webShell": {
@@ -1910,6 +1915,12 @@
     },
     "diffReviewScreen": {
       "backToDiff": "Back to diff"
+    },
+    "worktreeAgentSummary": {
+      "agents_one": "{{count}} agent",
+      "agents_other": "{{count}} agents",
+      "collapse": "Collapse {{subject}}",
+      "expand": "Expand {{subject}}"
     }
   },
   "pullRequest": {
@@ -6559,7 +6570,8 @@
       "waitingCount": "Waiting on {{count}} events",
       "waitingFor": "Waiting for {{label}}",
       "waitingForUntil": "Waiting for {{label}} · until {{time}}",
-      "idle": "Idle"
+      "idle": "Idle",
+      "assistant": "Assistant"
     },
     "panel": {
       "needYou_one": "{{count}} needs you",
@@ -8940,7 +8952,8 @@
       "done": "Done",
       "resolve": "Resolve",
       "working": "Working",
-      "needsYou": "Needs You"
+      "needsYou": "Needs You",
+      "resolveAction": "Resolve: ask the chat to fix it"
     },
     "finishChat": {
       "finishing": "Finishing…",
@@ -8950,24 +8963,65 @@
       "failed": "Finish failed"
     },
     "composer": {
-      "projectLabel": "Project: {{name}}"
+      "projectLabel": "Project: {{name}}",
+      "usageLabel": "{{provider}} usage {{summary}}"
     },
     "chatActions": {
-      "section": "Chat actions"
+      "failed": "Action failed",
+      "notYourPhone": "This computer doesn’t count this phone as yours yet. In Orca on the computer, open Settings → Mobile and mark this phone as yours.",
+      "assistantChatNotYours": "Your assistant’s chats open only in the Orca window or on a phone marked as yours. In Orca on the computer, open Settings → Mobile and mark this phone as yours.",
+      "tryAgain": "Try again"
     },
     "switchModel": {
-      "menuItem": "Switch model…",
+      "menuItem": "Switch provider…",
       "switched": "Switched to {{label}}",
-      "title": "Switch model"
+      "title": "Switch provider",
+      "failed": "Switch failed",
+      "unmatched": "Could not match the selected model.",
+      "loadFailed": "Couldn’t read this computer’s providers."
     },
     "handoffBot": {
       "menuItem": "Handoff to bot…",
       "noBots": "No bots are available on this computer.",
       "handedOff": "Handed off to {{bot}}",
-      "title": "Handoff to bot"
+      "title": "Handoff to bot",
+      "failed": "Handoff failed",
+      "notFound": "Selected bot could not be found."
     },
     "continueWithModel": {
       "noAgents": "No agent on this computer can take the chat."
+    },
+    "workerChat": {
+      "note": "This is a worker chat. To change its work, message the bot or the agent that started it."
+    },
+    "bots": {
+      "unreadChats_one": "{{count}} unread chat",
+      "unreadChats_other": "{{count}} unread chats"
+    },
+    "assistant": {
+      "settings": {
+        "title": "Personal assistant",
+        "about": "Your permanent personal assistant, set apart from your other bots: it can’t be deleted, it reads every bot’s chats and memory, and it reviews your chats each night to learn.",
+        "ownTitle": "Assistant settings",
+        "onComputer": "Change these in the Orca window on your computer.",
+        "alwaysDetail": "What it may do without asking you first.",
+        "checkDetail": "Its provider, and what its chats with no tools run on.",
+        "limitsDetail": "When it stays quiet, how much it says unasked, and its daily caps.",
+        "routinesDetail": "Morning brief, end-of-day summary, inbox triage and meeting prep."
+      },
+      "reachNote2": "This is your assistant. It has tools. Messages from other people go to chats of its own that have none, and it asks you before it sends, shares, deletes, spends or changes another bot, unless you switch on Always allow below.",
+      "always": {
+        "title": "Always allow"
+      },
+      "check": {
+        "title": "What powers it"
+      },
+      "limits": {
+        "title": "Quiet hours and limits"
+      },
+      "routines": {
+        "title": "Routines"
+      }
     }
   }
 }

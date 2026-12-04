@@ -23,6 +23,7 @@ import {
   useBotAvatarBadgeSleeping
 } from './bot-avatar-status-badge'
 import { BotAvatar } from './BotAvatar'
+import { AssistantNameTag } from '../fork-assistant/AssistantNameTag'
 import { BotGroupFaces } from './BotGroupFaces'
 
 export type BotSearchEntry =
@@ -125,13 +126,16 @@ export const BotSearchResultRow = memo(function BotSearchResultRow({
       )}
       <span className="flex min-w-0 flex-1 flex-col">
         {/* Paused reads in words and a muted color, not opacity, so its marks keep full contrast. */}
-        <span
-          className={cn(
-            'truncate text-[13px] leading-5',
-            paused ? 'text-muted-foreground' : 'text-foreground'
-          )}
-        >
-          <Marked text={name} ranges={nameRanges} />
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span
+            className={cn(
+              'truncate text-[13px] leading-5',
+              paused ? 'text-muted-foreground' : 'text-foreground'
+            )}
+          >
+            <Marked text={name} ranges={nameRanges} />
+          </span>
+          {entry.kind === 'bot' ? <AssistantNameTag botId={entry.bot.id} /> : null}
         </span>
         {paused || detail ? (
           <span className="truncate text-xs leading-4 text-muted-foreground">
