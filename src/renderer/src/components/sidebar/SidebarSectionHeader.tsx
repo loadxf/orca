@@ -30,6 +30,8 @@ type SidebarSectionHeaderProps = {
   titleAccessory?: React.ReactNode
   tourTarget?: string
   reorderable?: boolean
+  /** A louder title, for the section that leads the sidebar (Bots over Projects). */
+  prominent?: boolean
 }
 
 /** A top-level sidebar section's header row: its title on the left, its controls on the right. */
@@ -41,7 +43,8 @@ export function SidebarSectionHeader({
   summary,
   titleAccessory,
   tourTarget,
-  reorderable = false
+  reorderable = false,
+  prominent = false
 }: SidebarSectionHeaderProps): React.JSX.Element {
   const { setNodeRef, setActivatorNodeRef, listeners, isDragging } = useDraggable({
     id: sectionId,
@@ -104,7 +107,8 @@ export function SidebarSectionHeader({
         <span
           // Truncate localized titles because fixed-width actions cannot shrink inside the short header row.
           className={cn(
-            'min-w-0 truncate select-none pr-0.5 text-xs font-semibold text-muted-foreground/80',
+            'min-w-0 truncate select-none pr-0.5 font-semibold',
+            prominent ? 'text-[13px] text-foreground' : 'text-xs text-muted-foreground/80',
             showChevron ? 'pl-0' : 'pl-2',
             fold && 'pointer-events-none'
           )}

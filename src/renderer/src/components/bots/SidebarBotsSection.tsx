@@ -208,6 +208,7 @@ export function SidebarBotsSection({
         title={t('bots.section.title', 'Bots')}
         sectionId="bots"
         reorderable={reorderable}
+        prominent
         fold={{
           collapsed,
           label: t(

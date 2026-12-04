@@ -168,13 +168,14 @@ export function SidebarBotsSplit({
     // min-h-12 keeps the Bots header and its gap when a short sidebar shrinks the section.
     // While Bots search is open the section keeps room for the field and one or two rows,
     // and holds the height it opened with (holdSidebarBotsHeightForSearch).
-    // The border is the Bots/Projects divider, drawn whether or not the seam can be dragged.
+    // The border is the Bots/Projects divider, drawn whether or not the seam can be dragged;
+    // 2px so the two sections read as separate at a glance.
     <div
       ref={containerRef}
       data-sidebar-bots-split=""
       className={cn(
         'relative flex min-h-12 flex-col border-worktree-sidebar-section-divider pb-2',
-        projectsFirst ? 'scroll-mt-1 border-t' : 'scroll-mb-1 border-b',
+        projectsFirst ? 'scroll-mt-1 border-t-2' : 'scroll-mb-1 border-b-2',
         'has-[[data-bot-sidebar-search=single-row]]:min-h-34 has-[[data-bot-sidebar-search=multiple-rows]]:min-h-47',
         fillsSidebar ? 'flex-1' : 'max-h-[40%]'
       )}
