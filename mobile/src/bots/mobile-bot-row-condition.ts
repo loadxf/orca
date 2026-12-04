@@ -6,8 +6,8 @@ import {
 import type { RuntimeWorktreeAgentRow } from '../../../src/shared/worktree/catalog/runtime-worktree-contracts'
 import { agentDotState, agentRowTimeAt } from '../worktree/agent-lineage/agent-row-display'
 
-/** The state a bot row says on its right: asking or working now, else how its latest chat ended. A
- *  paused or unread-state-less row (a down host's, a kept copy's) says nothing. */
+/** The state a bot row says on its right: asking or working now, else how its latest chat ended,
+ *  else Done. A paused or unread-state-less row (a down host's, a kept copy's) says nothing. */
 export function mobileBotRowCondition(input: {
   dot: BotRowStatus | null
   paused: boolean
@@ -32,8 +32,9 @@ export function mobileBotRowCondition(input: {
       latest = agent
     }
   }
+  // A quiet bot with no open chat to read from has nothing running or waiting: it is done.
   if (!latest) {
-    return null
+    return 'done'
   }
   // The desktop's verdict wins over the phone's clock, as the Agents list reads it.
   const state =

@@ -40,7 +40,7 @@ describe('mobileBotRowCondition', () => {
     expect(mobileBotRowCondition({ ...quiet, dot: 'working', needsYou: 1 })).toBe('needs-you')
     expect(mobileBotRowCondition({ ...quiet, paused: true })).toBeNull()
     expect(mobileBotRowCondition({ ...quiet, dot: null })).toBeNull()
-    expect(mobileBotRowCondition({ ...quiet, agents: [] })).toBeNull()
+    expect(mobileBotRowCondition({ ...quiet, agents: [] })).toBe('done')
     expect(unreadAgentThreadCount(agents)).toBe(1)
   })
 })
