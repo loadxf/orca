@@ -163,7 +163,7 @@ export function HandoffBody({
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
-  const bots = useHostList<Bot>(client, sessionId, loadHandoffBots)
+  const bots = useHostList<HandoffBot>(client, sessionId, loadHandoffBots)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -182,63 +182,77 @@ export function HandoffBody({
   return (
     <View>
       {error ? <Text style={styles.error}>{error}</Text> : null}
-      <ListGroup separatorInset={LIST_LEADING_INSET}>
-        {bots.items.map((bot) => (
-          <ListRow
-            key={bot.id}
-            title={bot.name}
-            leading={
-              busyId === bot.id ? (
-                <ActivityIndicator size="small" color={colors.textSecondary} />
-              ) : (
-                <BotIcon size={17} color={colors.textSecondary} />
-              )
-            }
-            busy={busyId !== null}
-            onPress={() => {
-              if (busyId) {
-                return
-              }
-              setBusyId(bot.id)
-              setError(null)
-              void runMobileHandoffChat(client, { sessionId, targetBotId: bot.id })
-                .then((result) => {
-                  if (result.kind !== 'handed-off') {
-                    setError(t('fork.handoffBot.notFound', 'Selected bot could not be found.'))
+      {/* The assistant sits in its own group, set apart from the other bots as in every bot list. */}
+      {[
+        bots.items.filter((entry) => entry.assistant),
+        bots.items.filter((entry) => !entry.assistant)
+      ]
+        .filter((group) => group.length > 0)
+        .map((group) => (
+          <ListGroup key={group[0]!.bot.id} separatorInset={LIST_LEADING_INSET}>
+            {group.map(({ bot, assistant }) => (
+              <ListRow
+                key={bot.id}
+                title={bot.name}
+                {...(assistant ? { value: t('bots.row.assistant', 'Assistant') } : {})}
+                leading={
+                  busyId === bot.id ? (
+                    <ActivityIndicator size="small" color={colors.textSecondary} />
+                  ) : (
+                    <BotIcon size={17} color={colors.textSecondary} />
+                  )
+                }
+                busy={busyId !== null}
+                onPress={() => {
+                  if (busyId) {
                     return
                   }
-                  onDone(
-                    {
-                      kind: 'bot-chat',
-                      sessionId: result.sessionId,
-                      folderWorkspaceId: result.folderWorkspaceId
-                    },
-                    result.botName
-                  )
-                })
-                .catch((failure: unknown) => {
-                  setError(
-                    mobileForkActionErrorText(
-                      failure,
-                      t('fork.handoffBot.failed', 'Handoff failed')
-                    )
-                  )
-                })
-                .finally(() => setBusyId(null))
-            }}
-          />
+                  setBusyId(bot.id)
+                  setError(null)
+                  void runMobileHandoffChat(client, { sessionId, targetBotId: bot.id })
+                    .then((result) => {
+                      if (result.kind !== 'handed-off') {
+                        setError(t('fork.handoffBot.notFound', 'Selected bot could not be found.'))
+                        return
+                      }
+                      onDone(
+                        {
+                          kind: 'bot-chat',
+                          sessionId: result.sessionId,
+                          folderWorkspaceId: result.folderWorkspaceId
+                        },
+                        result.botName
+                      )
+                    })
+                    .catch((failure: unknown) => {
+                      setError(
+                        mobileForkActionErrorText(
+                          failure,
+                          t('fork.handoffBot.failed', 'Handoff failed')
+                        )
+                      )
+                    })
+                    .finally(() => setBusyId(null))
+                }}
+              />
+            ))}
+          </ListGroup>
         ))}
-      </ListGroup>
     </View>
   )
 }
 
-async function loadHandoffBots(client: RpcClient): Promise<Bot[]> {
+type HandoffBot = { bot: Bot; assistant: boolean }
+
+async function loadHandoffBots(client: RpcClient): Promise<HandoffBot[]> {
   const [list, assistantId] = await Promise.all([
     fetchMobileHostBots(client),
     fetchMobileAssistantBotId(client)
   ])
-  return orderBotsWithAssistant(list, assistantId)
+  return orderBotsWithAssistant(list, assistantId).map((bot) => ({
+    bot,
+    assistant: bot.id === assistantId
+  }))
 }
 
 function Loading(): React.JSX.Element {

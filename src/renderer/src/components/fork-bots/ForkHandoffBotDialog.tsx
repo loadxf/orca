@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import { Bot as BotIcon, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -21,7 +21,8 @@ import { botErrorMessage } from '@/components/bots/bot-presentation'
 import { isLocalExecutionHost } from '../../../../shared/execution-host/execution-host'
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { ForkHandoffChatResult } from '../../../../shared/fork-bots/fork-chat-actions'
-import { forkRefusalText } from './use-fork-bots-settings'
+import { forkRefusalText, useForkBotsSettings } from './use-fork-bots-settings'
+import { AssistantNameTag } from '../fork-assistant/AssistantNameTag'
 
 const HANDOFF_TIMEOUT_MS = 120_000
 
@@ -36,7 +37,15 @@ export function ForkHandoffBotDialog({
 }): React.JSX.Element {
   const t = useTranslate()
   const allBots = useBots()
-  const bots = useMemo(() => allBots.filter((bot) => isLocalExecutionHost(bot.hostId)), [allBots])
+  const assistantId = useForkBotsSettings()?.assistantBotId ?? null
+  // The assistant leads, as in every bot list, set apart from the other bots by a rule.
+  const bots = useMemo(() => {
+    const local = allBots.filter((bot) => isLocalExecutionHost(bot.hostId))
+    return [
+      ...local.filter((bot) => bot.id === assistantId),
+      ...local.filter((bot) => bot.id !== assistantId)
+    ]
+  }, [allBots, assistantId])
   const [selectedBotId, setSelectedBotId] = useState<string>(() => bots[0]?.id ?? '')
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
@@ -105,26 +114,38 @@ export function ForkHandoffBotDialog({
               aria-label={t('fork.handoffBot.chooseBot', 'Choose a bot')}
               className="scrollbar-sleek flex max-h-56 flex-col gap-1 overflow-y-auto pr-0.5"
             >
-              {bots.map((bot) => {
+              {bots.map((bot, index) => {
                 const selected = selectedBot?.id === bot.id
                 return (
-                  <button
-                    key={bot.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    disabled={busy}
-                    onClick={() => setSelectedBotId(bot.id)}
-                    className={cn(
-                      'flex w-full cursor-pointer items-center gap-2 rounded-md border px-2.5 py-2 text-left text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                      selected
-                        ? 'border-ring bg-accent text-accent-foreground'
-                        : 'border-border bg-transparent text-foreground hover:bg-accent/60'
-                    )}
-                  >
-                    <BotIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                    <span className="min-w-0 flex-1 truncate font-medium">{bot.name}</span>
-                  </button>
+                  <Fragment key={bot.id}>
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      disabled={busy}
+                      onClick={() => setSelectedBotId(bot.id)}
+                      className={cn(
+                        'flex w-full cursor-pointer items-center gap-2 rounded-md border px-2.5 py-2 text-left text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                        selected
+                          ? 'border-ring bg-accent text-accent-foreground'
+                          : 'border-border bg-transparent text-foreground hover:bg-accent/60'
+                      )}
+                    >
+                      <BotIcon
+                        className="size-4 shrink-0 text-muted-foreground"
+                        aria-hidden="true"
+                      />
+                      <span className="min-w-0 truncate font-medium">{bot.name}</span>
+                      <AssistantNameTag botId={bot.id} className="mr-auto" />
+                    </button>
+                    {index === 0 && bot.id === assistantId && bots.length > 1 ? (
+                      <div
+                        role="separator"
+                        aria-orientation="horizontal"
+                        className="my-0.5 h-px shrink-0 bg-border"
+                      />
+                    ) : null}
+                  </Fragment>
                 )
               })}
             </div>
