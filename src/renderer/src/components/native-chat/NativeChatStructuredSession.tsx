@@ -45,6 +45,8 @@ import { useNativeChatBotHome } from './NativeChatBotHomeScope'
 import { useNativeChatPaneFork } from '@/components/native-chat/messages/actions/use-native-chat-fork'
 import { classifyActiveChatCondition } from '../../../../shared/fork-bots/chat-condition-status'
 import { ForkChatComposerProvider } from '../fork-bots/ForkChatComposerContext'
+import { useAppStore } from '@/store'
+import { selectVisibleAgentOrchestration } from '@/runtime/agent-orchestration/visible-agent-orchestration'
 import { FORK_RESOLVE_PROMPT } from '../../../../shared/fork-bots/fork-chat-actions'
 import { completeNativeChatStructuredUserAction } from './composer/submit/native-chat-structured-user-action'
 import { NativeChatDockTranscript } from './pane/dock/NativeChatDock'
@@ -149,8 +151,13 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
   const pageBot = useBotForWorkspace(ownerWorktreeId ?? null)
   const botServerDown = pageBot !== null && hostOutage !== null && hostOutage.kind !== 'stopped'
   const subagents = useStructuredNativeChatSubagents({ ...props, paneKey, controller })
+  // A worker's chat is driven by its bot or parent agent, so the person gets no composer there.
+  const workerChat = useAppStore((s) => selectVisibleAgentOrchestration(s)[paneKey] !== undefined)
   const composerShown =
-    (prompt === null || promptsUnanswerable) && readFailure?.final !== true && !botServerDown
+    (prompt === null || promptsUnanswerable) &&
+    readFailure?.final !== true &&
+    !botServerDown &&
+    !workerChat
   // An owned prompt keeps its card; otherwise a missing program leaves the composer disabled.
   const installLayout = viewState.kind === 'empty' ? 'hero' : 'strip'
   const install = useNativeChatInstallSlot(props, agentLabel, installLayout)
@@ -375,6 +382,7 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
                   paneKey={paneKey}
                   composerRef={composerRef}
                   composerShown={composerShown}
+                  workerChat={workerChat}
                   botServerDown={botServerDown}
                   hostOutage={hostOutage}
                   install={install}

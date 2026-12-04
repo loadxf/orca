@@ -1,4 +1,6 @@
 import { MobileBotFirstScreen, useMobileBotFirstScreen } from './MobileBotFirstScreen'
+import { useMobileWorkerChat } from '../tabs/mobile-worker-auto-close'
+import { MobileWorkerChatNote } from '../../fork-bots/MobileWorkerChatNote'
 import { MobileBotCardSendContext } from './transcript/bot-cards/mobile-bot-card-host'
 import { mobileNativeChatOtherBotCard } from './transcript/bot-cards/mobile-native-chat-bot-cards'
 import { MobileMarkdownBotCardContext } from '../../components/markdown/blocks/mobile-markdown-bot-card-context'
@@ -204,6 +206,7 @@ export function MobileNativeChatView({
   )
 
   // A bot card's answer: a card answer on hosts that take one, else typed.
+  const workerChat = useMobileWorkerChat(sessionId)
   const sendFromCard = useMemo(() => ({ typed: handleSend, sessionId }), [handleSend, sessionId])
   const drawReplyCard = useCallback(
     (card: NativeChatDirectiveBotCard) =>
@@ -330,7 +333,8 @@ export function MobileNativeChatView({
         {...{ onAnswerInTerminal, notice }}
         collapsedPrompt={collapsed}
       />
-      <View style={promptOwnsInput ? styles.hidden : undefined}>
+      {workerChat ? <MobileWorkerChatNote /> : null}
+      <View style={promptOwnsInput || workerChat ? styles.hidden : undefined}>
         <MobileNativeChatDraftComposer
           draftScopeKey={composerScopeKey}
           structured={structuredActivityUi ? structured : null}

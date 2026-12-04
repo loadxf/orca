@@ -278,6 +278,9 @@
     "composer": {
       "projectLabel": "Project: {{name}}",
       "usageLabel": "{{provider}} usage {{summary}}"
+    },
+    "workerChat": {
+      "note": "This is a worker chat. To change its work, message the bot or the agent that started it."
     }
   }
 }

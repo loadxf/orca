@@ -134,6 +134,18 @@ export function useMobileWorkerAutoClose(
   return { state, nowMs, keepOpen }
 }
 
+/** Whether this chat is an orchestration worker (a bot's or another agent's), from the reads the
+ *  open tab's auto-close strip already makes. */
+export function useMobileWorkerChat(sessionId: string | null | undefined): boolean {
+  const key = sessionId ? JSON.stringify({ sessionId }) : null
+  const subscribe = useCallback(
+    (listener: () => void) => subscribeWorkerAutoClose(key, listener),
+    [key]
+  )
+  const read = () => readPublishedWorkerAutoClose(key)
+  return useSyncExternalStore(subscribe, read, read) !== null
+}
+
 /** For a long-pressed worker tab the user kept open: the sheet's Allow Auto-Close, else nothing. */
 export function useMobileAllowAutoCloseActions(
   client: RpcClient | null,

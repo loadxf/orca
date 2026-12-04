@@ -8976,6 +8976,9 @@
     },
     "continueWithModel": {
       "noAgents": "No agent on this computer can take the chat."
+    },
+    "workerChat": {
+      "note": "This is a worker chat. To change its work, message the bot or the agent that started it."
     }
   }
 }
