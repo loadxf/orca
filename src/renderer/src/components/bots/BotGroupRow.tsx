@@ -23,6 +23,7 @@ import { BotSidebarRow } from './BotSidebarRow'
 import { botErrorMessage } from './bot-presentation'
 import { botGroupFaces } from '../../../../shared/bots/bot-group-face-layout'
 import { BotGroupFaces } from './BotGroupFaces'
+import { AssistantNameTag } from '../fork-assistant/AssistantNameTag'
 
 const createBotGroupStatusSelector = () =>
   createAgentStatusEpochSelector((state: AppState, group: Pick<BotGroup, 'members' | 'threads'>) =>
@@ -141,6 +142,7 @@ function BotGroupHoverDetails({
           <div key={bot.id} className="flex items-center gap-2 text-xs text-foreground">
             <BotAvatar bot={bot} className="size-5 rounded text-2xs" />
             <span className="min-w-0 truncate">{bot.name}</span>
+            <AssistantNameTag botId={bot.id} />
           </div>
         ))}
       </div>

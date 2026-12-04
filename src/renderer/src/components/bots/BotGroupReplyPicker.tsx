@@ -14,6 +14,7 @@ import {
 } from '../../../../shared/bots/bot-group-mentions'
 import { toast } from 'sonner'
 import { BotAvatar } from './BotAvatar'
+import { AssistantNameTag } from '../fork-assistant/AssistantNameTag'
 import { useIsForkProjectRoom } from '../fork-bots/use-fork-project-rooms'
 
 export function BotGroupReplyPicker({
@@ -85,7 +86,10 @@ export function BotGroupReplyPicker({
             onClick={() => void choose({ kind: 'bot', botId: bot.id })}
           >
             <BotAvatar bot={bot} className="size-5" />
-            <span className="flex-1 truncate text-left">{bot.name}</span>
+            <span className="flex min-w-0 flex-1 items-center gap-1.5 text-left">
+              <span className="truncate">{bot.name}</span>
+              <AssistantNameTag botId={bot.id} />
+            </span>
             {mode.kind === 'bot' && mode.botId === bot.id ? <Check className="size-4" /> : null}
           </Button>
         ))}

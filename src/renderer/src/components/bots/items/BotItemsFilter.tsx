@@ -15,6 +15,7 @@ import { useTranslate, type Translate } from '@/i18n/use-translate'
 import type { Bot } from '../../../../../shared/bot-types'
 import type { BotItem } from '../../../../../shared/bots/bot-items'
 import { BotAvatar } from '../BotAvatar'
+import { AssistantNameTag } from '../../fork-assistant/AssistantNameTag'
 import { isBotItemFilterOn, type BotItemFilter } from '../../../../../shared/bots/bot-item-groups'
 
 /** A chat's name as a group's rows say it: Home Chat, else its title. */
@@ -117,7 +118,10 @@ export function BotItemsFilterButton({
                   onCheckedChange={(checked) => toggleBot(bot.id, checked === true)}
                 >
                   <BotAvatar bot={bot} className="size-4 shrink-0 rounded-full text-[9px]" />
-                  <span className="min-w-0 flex-1 truncate">{bot.name}</span>
+                  <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                    <span className="truncate">{bot.name}</span>
+                    <AssistantNameTag botId={bot.id} />
+                  </span>
                   {count > 0 ? (
                     <span className="text-2xs tabular-nums text-muted-foreground">{count}</span>
                   ) : null}

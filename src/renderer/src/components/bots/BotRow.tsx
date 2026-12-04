@@ -29,6 +29,7 @@ import { botSidebarEntryKey } from './bot-sidebar-entry-keys'
 import { UnreadCountBubble } from '../fork-bots/UnreadCountBubble'
 import { useBotUnreadChatCount } from '../fork-bots/use-bot-unread-chat-count'
 import { startBotRowChat } from '../fork-bots/start-bot-row-chat'
+import { AssistantNameTag } from '../fork-assistant/AssistantNameTag'
 
 type BotRowFold = {
   folded: boolean
@@ -109,7 +110,14 @@ export function BotRow({
       // One line, as Capy's: picture and name. Times sit on the chats; the second line stays only
       // to say the bot's computer is down or which computer it is on.
       age={null}
-      nameEnd={<UnreadCountBubble count={unreadChats} />}
+      nameEnd={
+        <>
+          <AssistantNameTag botId={bot.id} />
+          <span className="ml-auto flex shrink-0 items-center gap-1.5">
+            <UnreadCountBubble count={unreadChats} />
+          </span>
+        </>
+      }
       line={
         hostPill || offline ? (
           <BotRowLineView

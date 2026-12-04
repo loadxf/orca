@@ -57,6 +57,7 @@ export function BotSidebarEntry({
   isActive,
   onOpen,
   drag,
+  separatorAfter = false,
   beginRename = false,
   onBeginRenameConsumed
 }: {
@@ -65,6 +66,8 @@ export function BotSidebarEntry({
   isActive: boolean
   onOpen: () => void
   drag?: BotSidebarEntryDrag
+  /** A rule under the entry, inside its frame so it moves with the row in a drag. */
+  separatorAfter?: boolean
   beginRename?: boolean
   onBeginRenameConsumed?: () => void
 }): React.JSX.Element {
@@ -177,6 +180,13 @@ export function BotSidebarEntry({
           />
         </div>
       )}
+      {separatorAfter ? (
+        <div
+          role="separator"
+          aria-orientation="horizontal"
+          className="mx-2 my-1 h-px bg-worktree-sidebar-section-divider"
+        />
+      ) : null}
     </BotSidebarDragFrame>
   )
 }
