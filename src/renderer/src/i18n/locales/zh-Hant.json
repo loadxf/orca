@@ -289,9 +289,7 @@
       "monitoring": "監控中",
       "offlineLabel": "主機離線",
       "offline": "離線",
-      "needYouCount": "{{count}} 個需要你",
       "needsYou": "需要你",
-      "failed": "失敗",
       "detailsRow": "詳細資訊列",
       "workspaceUnread": "此工作區有未讀內容",
       "unreadTab": "未讀分頁"

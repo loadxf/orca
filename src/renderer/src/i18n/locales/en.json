@@ -315,9 +315,7 @@
       "monitoring": "Monitoring",
       "offlineLabel": "Host offline",
       "offline": "offline",
-      "needYouCount": "{{count}} need you",
       "needsYou": "Needs you",
-      "failed": "Failed",
       "detailsRow": "Details row",
       "workspaceUnread": "Unread in this workspace",
       "unreadTab": "Unread tab"

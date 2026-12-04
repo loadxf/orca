@@ -13,6 +13,7 @@ import {
 import { DialogCancel, DialogError } from '@/components/ui/dialog-parts'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
+import { runWithFinally } from '@/lib/run-with-finally'
 import { useBots } from '@/lib/bot-catalog'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { openBotSession } from '@/components/bots/bot-session-open'
@@ -49,31 +50,36 @@ export function ForkHandoffBotDialog({
     }
     setBusy(true)
     setError(null)
-    try {
-      const result = await callRuntimeRpc<ForkHandoffChatResult>(
-        target,
-        'bots.fork.handoffChat',
-        {
-          sessionId,
-          targetBotId: selectedBot.id,
-          ...(note.trim() ? { note: note.trim() } : {})
-        },
-        { timeoutMs: HANDOFF_TIMEOUT_MS }
-      )
-      if (result.kind === 'unmatched') {
-        setError(t('fork.handoffBot.notFound', 'Selected bot could not be found.'))
-        return
+    await runWithFinally(
+      async () => {
+        try {
+          const result = await callRuntimeRpc<ForkHandoffChatResult>(
+            target,
+            'bots.fork.handoffChat',
+            {
+              sessionId,
+              targetBotId: selectedBot.id,
+              ...(note.trim() ? { note: note.trim() } : {})
+            },
+            { timeoutMs: HANDOFF_TIMEOUT_MS }
+          )
+          if (result.kind === 'unmatched') {
+            setError(t('fork.handoffBot.notFound', 'Selected bot could not be found.'))
+            return
+          }
+          toast.success(
+            t('fork.handoffBot.handedOff', 'Handed off to {{bot}}', { bot: result.botName })
+          )
+          onOpenChange(false)
+          openBotSession(selectedBot, result.sessionId)
+        } catch (failure) {
+          setError(forkRefusalText(failure) ?? botErrorMessage(failure))
+        }
+      },
+      () => {
+        setBusy(false)
       }
-      toast.success(
-        t('fork.handoffBot.handedOff', 'Handed off to {{bot}}', { bot: result.botName })
-      )
-      onOpenChange(false)
-      openBotSession(selectedBot, result.sessionId)
-    } catch (failure) {
-      setError(forkRefusalText(failure) ?? botErrorMessage(failure))
-    } finally {
-      setBusy(false)
-    }
+    )
   }
 
   return (

@@ -25633,9 +25633,7 @@
       "monitoring": "Supervisando",
       "offlineLabel": "Host sin conexión",
       "offline": "sin conexión",
-      "needYouCount": "{{count}} te necesitan",
       "needsYou": "Te necesita",
-      "failed": "Fallido",
       "detailsRow": "Fila de detalles",
       "workspaceUnread": "No leídos en este espacio de trabajo",
       "unreadTab": "Pestaña no leída"

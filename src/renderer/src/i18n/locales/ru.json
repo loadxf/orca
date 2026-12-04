@@ -367,9 +367,7 @@
       "monitoring": "Наблюдает",
       "offlineLabel": "Сервер не в сети",
       "offline": "не в сети",
-      "needYouCount": "Ждут вас: {{count}}",
       "needsYou": "Ждёт вас",
-      "failed": "Ошибка",
       "detailsRow": "Строка подробностей",
       "workspaceUnread": "Непрочитанное в этом рабочем пространстве",
       "unreadTab": "Непрочитанная вкладка"

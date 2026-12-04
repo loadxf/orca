@@ -116,7 +116,7 @@ export function parseFinishReviewReply(raw: string): FinishReviewVerdict {
   const headingIndex = lines.findIndex((line) => /^#*\s*still\s+open\s*:?$/i.test(line))
   const itemLines = headingIndex !== -1 ? lines.slice(headingIndex + 1) : lines
   const items = itemLines
-    .map((line) => line.replace(/^(?:[-*•]|\d+[.)])\s*/, '').trim())
+    .map((line) => line.replace(/^(?:[-*\u2022]|\d+[.)])\s*/, '').trim())
     .filter((line) => line.length > 0 && !/^none\.?$/i.test(line))
   if (
     items.length === 0 &&

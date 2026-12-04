@@ -25228,9 +25228,7 @@
       "monitoring": "Surveillance",
       "offlineLabel": "Hôte hors ligne",
       "offline": "hors ligne",
-      "needYouCount": "{{count}} à traiter",
       "needsYou": "À traiter",
-      "failed": "Échec",
       "detailsRow": "Ligne de détails",
       "workspaceUnread": "Non lu dans cet espace de travail",
       "unreadTab": "Onglet non lu"

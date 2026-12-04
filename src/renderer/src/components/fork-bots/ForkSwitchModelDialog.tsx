@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/dialog'
 import { DialogCancel, DialogError } from '@/components/ui/dialog-parts'
 import { useTranslate } from '@/i18n/use-translate'
+import { runWithFinally } from '@/lib/run-with-finally'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { activateAiVaultStructuredSession } from '@/lib/agent-session/open/activate-ai-vault-structured-session'
 import { BotAgentLaunchPicker, type BotAgentSetup } from '@/components/bots/BotAgentLaunchPicker'
@@ -74,37 +75,44 @@ export function ForkSwitchModelDialog({
     }
     setBusy(true)
     setError(null)
-    try {
-      const result = await callRuntimeRpc<ForkSwitchChatModelResult>(
-        target,
-        'bots.fork.switchChatModel',
-        {
-          sessionId,
-          agent: setup.agent,
-          ...(setup.launch ? { launch: setup.launch } : {})
-        },
-        { timeoutMs: SWITCH_TIMEOUT_MS }
-      )
-      if (result.kind === 'unmatched') {
-        setError(t('fork.switchModel.unmatched', 'Could not match the selected model.'))
-        return
+    await runWithFinally(
+      async () => {
+        try {
+          const result = await callRuntimeRpc<ForkSwitchChatModelResult>(
+            target,
+            'bots.fork.switchChatModel',
+            {
+              sessionId,
+              agent: setup.agent,
+              ...(setup.launch ? { launch: setup.launch } : {})
+            },
+            { timeoutMs: SWITCH_TIMEOUT_MS }
+          )
+          if (result.kind === 'unmatched') {
+            setError(t('fork.switchModel.unmatched', 'Could not match the selected model.'))
+            return
+          }
+          toast.success(
+            t('fork.switchModel.switched', 'Switched to {{label}}', { label: result.label })
+          )
+          onOpenChange(false)
+          if (result.kind === 'switched') {
+            await activateAiVaultStructuredSession(
+              {
+                structuredSession: { sessionId: result.sessionId, workspaceId: result.workspaceId }
+              },
+              undefined,
+              target
+            )
+          }
+        } catch (failure) {
+          setError(forkRefusalText(failure) ?? botErrorMessage(failure))
+        }
+      },
+      () => {
+        setBusy(false)
       }
-      toast.success(
-        t('fork.switchModel.switched', 'Switched to {{label}}', { label: result.label })
-      )
-      onOpenChange(false)
-      if (result.kind === 'switched') {
-        await activateAiVaultStructuredSession(
-          { structuredSession: { sessionId: result.sessionId, workspaceId: result.workspaceId } },
-          undefined,
-          target
-        )
-      }
-    } catch (failure) {
-      setError(forkRefusalText(failure) ?? botErrorMessage(failure))
-    } finally {
-      setBusy(false)
-    }
+    )
   }
 
   return (

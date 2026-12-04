@@ -24299,9 +24299,7 @@
       "monitoring": "監視中",
       "offlineLabel": "ホストがオフライン",
       "offline": "オフライン",
-      "needYouCount": "要対応 {{count}} 件",
       "needsYou": "要対応",
-      "failed": "失敗",
       "detailsRow": "詳細行",
       "workspaceUnread": "このワークスペースに未読あり",
       "unreadTab": "未読のタブ"

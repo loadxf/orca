@@ -315,9 +315,7 @@
       "monitoring": "Überwachung aktiv",
       "offlineLabel": "Host offline",
       "offline": "offline",
-      "needYouCount": "{{count}} brauchen dich",
       "needsYou": "Braucht dich",
-      "failed": "Fehlgeschlagen",
       "detailsRow": "Detailzeile",
       "workspaceUnread": "Ungelesenes in diesem Arbeitsbereich",
       "unreadTab": "Ungelesener Tab"

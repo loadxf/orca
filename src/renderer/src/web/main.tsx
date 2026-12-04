@@ -2,8 +2,11 @@ import '../assets/main.css'
 
 import { Suspense, useEffect, useMemo, useState } from 'react'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
-import { applyDocumentTheme } from '@/app-shell/appearance/document-theme'
-import { getStoredSettings } from './preload-api/preferences/web-preferences-store'
+import {
+  applyDocumentTheme,
+  type DocumentThemePreference
+} from '@/app-shell/appearance/document-theme'
+import { readJson, SETTINGS_STORAGE_KEY } from './preload-api/web-storage'
 import ReactDOM from 'react-dom/client'
 import { useTranslation } from 'react-i18next'
 import WebConnect from './pairing/WebConnect'
@@ -32,7 +35,16 @@ import.meta.hot?.dispose(disposeOsFileDropGuard)
 const disposeBodyOverlayAttributes = installBodyOverlayAttributes()
 import.meta.hot?.dispose(disposeBodyOverlayAttributes)
 installAppKeyboardRouter()
-applyDocumentTheme(getStoredSettings().theme ?? 'system', { disableTransitions: false })
+function readStoredWebTheme(): DocumentThemePreference {
+  try {
+    const { theme } = readJson<{ theme?: unknown }>(SETTINGS_STORAGE_KEY, {})
+    return theme === 'dark' || theme === 'light' ? theme : 'system'
+  } catch {
+    return 'system'
+  }
+}
+
+applyDocumentTheme(readStoredWebTheme(), { disableTransitions: false })
 const App = lazy(() => import('../App'))
 
 function WebRoot(): React.JSX.Element {
@@ -71,7 +83,7 @@ function WebRoot(): React.JSX.Element {
     if (hasEnvironment) {
       return
     }
-    const theme = getStoredSettings().theme ?? 'system'
+    const theme = readStoredWebTheme()
     applyDocumentTheme(theme, { disableTransitions: false })
     if (theme !== 'system' || typeof window.matchMedia !== 'function') {
       return

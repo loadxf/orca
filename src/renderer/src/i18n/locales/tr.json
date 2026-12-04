@@ -291,7 +291,6 @@
       "keywordUnhide": "gizlemeyi kaldır"
     },
     "cardSlot": {
-      "needYouCount": "{{count}} sizi bekliyor",
       "needsYou": "Sizi bekliyor",
       "needsYouLabel": "Sizi bekliyor",
       "failedLabel": "Son yanıt turu başarısız oldu",
@@ -301,7 +300,6 @@
       "monitoring": "İzleniyor",
       "offlineLabel": "Cihaz çevrimdışı",
       "offline": "çevrimdışı",
-      "failed": "Başarısız",
       "detailsRow": "Ayrıntı satırı",
       "workspaceUnread": "Bu çalışma alanında okunmamış öğe var",
       "unreadTab": "Okunmamış sekme"

@@ -11,10 +11,12 @@ describe('parseFinishReviewReply', () => {
 
   it('extracts Still Open bullet items without losing wording', () => {
     expect(
-      parseFinishReviewReply('Still Open\n- Update mobile theme test\n- Confirm archive toast')
+      parseFinishReviewReply(
+        'Still Open\n- Update mobile theme test\n• Confirm archive toast\n3) Verify bundle'
+      )
     ).toEqual({
       outcome: 'still-open',
-      items: ['Update mobile theme test', 'Confirm archive toast']
+      items: ['Update mobile theme test', 'Confirm archive toast', 'Verify bundle']
     })
   })
 

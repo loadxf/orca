@@ -24336,9 +24336,7 @@
       "monitoring": "正在监控",
       "offlineLabel": "主机离线",
       "offline": "离线",
-      "needYouCount": "{{count}} 个需要你",
       "needsYou": "需要你",
-      "failed": "失败",
       "detailsRow": "详情行",
       "workspaceUnread": "此工作区中有未读内容",
       "unreadTab": "未读标签页"
