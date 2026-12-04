@@ -255,10 +255,10 @@
       "tooltip": "Review this chat for open items, update memory, and archive if complete"
     },
     "switchModel": {
-      "menuItem": "Switch model…",
+      "menuItem": "Switch provider…",
       "switched": "Switched to {{label}}",
       "unmatched": "Could not match the selected model.",
-      "title": "Switch model",
+      "title": "Switch provider",
       "description": "Switch this chat to any available provider and model while retaining full context and memory.",
       "pickerLabel": "Provider and model",
       "confirm": "Switch"

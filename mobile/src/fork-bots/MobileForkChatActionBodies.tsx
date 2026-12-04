@@ -1,0 +1,273 @@
+import { useEffect, useState } from 'react'
+import { ActivityIndicator, Text, View } from 'react-native'
+import { Bot as BotIcon } from 'lucide-react-native'
+import type { Bot } from '../../../src/shared/bot-types'
+import { ListGroup, LIST_LEADING_INSET, SectionHeader } from '../components/list/ListGroup'
+import { ListRow } from '../components/list/ListRow'
+import { useMobileTranslation } from '../i18n/use-mobile-translation'
+import { useMobileColors } from '../theme/use-mobile-color-scheme'
+import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
+import type { RpcClient } from '../transport/rpc/rpc-client-contract'
+import {
+  fetchMobileAssistantBotId,
+  fetchMobileHostBots,
+  fetchMobileSwitchProviders,
+  mobileForkActionErrorText,
+  orderBotsWithAssistant,
+  runMobileHandoffChat,
+  runMobileSwitchChatModel,
+  type MobileForkChatOpenTarget,
+  type MobileSwitchProvider
+} from './mobile-fork-chat-actions'
+
+/** One read per drawer open; `load` is module-level so the effect runs once per chat. */
+function useHostList<T>(
+  client: RpcClient,
+  sessionId: string,
+  load: (client: RpcClient, sessionId: string) => Promise<T[]>
+): {
+  items: T[]
+  loading: boolean
+  error: unknown
+} {
+  const [state, setState] = useState<{ items: T[]; loading: boolean; error: unknown }>({
+    items: [],
+    loading: true,
+    error: null
+  })
+  useEffect(() => {
+    let active = true
+    void load(client, sessionId).then(
+      (items) => active && setState({ items, loading: false, error: null }),
+      (error: unknown) => active && setState({ items: [], loading: false, error })
+    )
+    return () => {
+      active = false
+    }
+  }, [client, sessionId, load])
+  return state
+}
+
+export function SwitchProviderBody({
+  client,
+  sessionId,
+  current,
+  onDone
+}: {
+  client: RpcClient
+  sessionId: string
+  current: { agent: string | null; model: string | null } | undefined
+  onDone: (target: MobileForkChatOpenTarget | null, label: string) => void
+}): React.JSX.Element {
+  const colors = useMobileColors()
+  const styles = useThemedStyles(stylesSheet)
+  const t = useMobileTranslation()
+  const busyLeading = (busy: boolean): React.ReactNode =>
+    busy ? <ActivityIndicator size="small" color={colors.textSecondary} /> : undefined
+  const providers = useHostList<MobileSwitchProvider>(client, sessionId, fetchMobileSwitchProviders)
+  const [busyKey, setBusyKey] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  if (providers.loading) {
+    return <Loading />
+  }
+  const listError = providers.error
+    ? mobileForkActionErrorText(
+        providers.error,
+        t('fork.switchModel.loadFailed', 'Couldn’t read this computer’s providers.')
+      )
+    : null
+  if (providers.items.length === 0) {
+    return (
+      <Text style={styles.empty}>
+        {listError ??
+          t('fork.continueWithModel.noAgents', 'No agent on this computer can take the chat.')}
+      </Text>
+    )
+  }
+
+  const pick = (provider: MobileSwitchProvider, model: { id: string; label: string } | null) => {
+    const key = `${provider.agent}:${model?.id ?? ''}`
+    if (busyKey) {
+      return
+    }
+    setBusyKey(key)
+    setError(null)
+    void runMobileSwitchChatModel(client, {
+      sessionId,
+      agent: provider.agent,
+      ...(model ? { launch: { model: model.id } } : {})
+    })
+      .then((result) => {
+        if (result.kind === 'unmatched') {
+          setError(t('fork.switchModel.unmatched', 'Could not match the selected model.'))
+          return
+        }
+        const label = model ? `${provider.label} · ${model.label}` : provider.label
+        onDone(
+          result.kind === 'switched' ? { kind: 'chat', sessionId: result.sessionId } : null,
+          label
+        )
+      })
+      .catch((failure: unknown) => {
+        setError(mobileForkActionErrorText(failure, t('fork.switchModel.failed', 'Switch failed')))
+      })
+      .finally(() => setBusyKey(null))
+  }
+
+  return (
+    <View>
+      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {providers.items.map((provider) => {
+        const currentProvider = current?.agent === provider.agent
+        return (
+          <View key={provider.agent}>
+            <SectionHeader title={provider.label} />
+            <ListGroup>
+              {provider.models.length === 0 ? (
+                <ListRow
+                  title={provider.label}
+                  selected={currentProvider}
+                  busy={busyKey !== null}
+                  leading={busyLeading(busyKey === `${provider.agent}:`)}
+                  onPress={() => pick(provider, null)}
+                />
+              ) : (
+                provider.models.map((model) => (
+                  <ListRow
+                    key={model.id}
+                    title={model.label}
+                    selected={currentProvider && current?.model === model.id}
+                    busy={busyKey !== null}
+                    leading={busyLeading(busyKey === `${provider.agent}:${model.id}`)}
+                    onPress={() => pick(provider, model)}
+                  />
+                ))
+              )}
+            </ListGroup>
+          </View>
+        )
+      })}
+    </View>
+  )
+}
+
+export function HandoffBody({
+  client,
+  sessionId,
+  onDone
+}: {
+  client: RpcClient
+  sessionId: string
+  onDone: (target: MobileForkChatOpenTarget, botName: string) => void
+}): React.JSX.Element {
+  const colors = useMobileColors()
+  const styles = useThemedStyles(stylesSheet)
+  const t = useMobileTranslation()
+  const bots = useHostList<Bot>(client, sessionId, loadHandoffBots)
+  const [busyId, setBusyId] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  if (bots.loading) {
+    return <Loading />
+  }
+  if (bots.items.length === 0) {
+    return (
+      <Text style={styles.empty}>
+        {bots.error
+          ? mobileForkActionErrorText(bots.error, t('fork.handoffBot.failed', 'Handoff failed'))
+          : t('fork.handoffBot.noBots', 'No bots are available on this computer.')}
+      </Text>
+    )
+  }
+  return (
+    <View>
+      {error ? <Text style={styles.error}>{error}</Text> : null}
+      <ListGroup separatorInset={LIST_LEADING_INSET}>
+        {bots.items.map((bot) => (
+          <ListRow
+            key={bot.id}
+            title={bot.name}
+            leading={
+              busyId === bot.id ? (
+                <ActivityIndicator size="small" color={colors.textSecondary} />
+              ) : (
+                <BotIcon size={17} color={colors.textSecondary} />
+              )
+            }
+            busy={busyId !== null}
+            onPress={() => {
+              if (busyId) {
+                return
+              }
+              setBusyId(bot.id)
+              setError(null)
+              void runMobileHandoffChat(client, { sessionId, targetBotId: bot.id })
+                .then((result) => {
+                  if (result.kind !== 'handed-off') {
+                    setError(t('fork.handoffBot.notFound', 'Selected bot could not be found.'))
+                    return
+                  }
+                  onDone(
+                    {
+                      kind: 'bot-chat',
+                      sessionId: result.sessionId,
+                      folderWorkspaceId: result.folderWorkspaceId
+                    },
+                    result.botName
+                  )
+                })
+                .catch((failure: unknown) => {
+                  setError(
+                    mobileForkActionErrorText(
+                      failure,
+                      t('fork.handoffBot.failed', 'Handoff failed')
+                    )
+                  )
+                })
+                .finally(() => setBusyId(null))
+            }}
+          />
+        ))}
+      </ListGroup>
+    </View>
+  )
+}
+
+async function loadHandoffBots(client: RpcClient): Promise<Bot[]> {
+  const [list, assistantId] = await Promise.all([
+    fetchMobileHostBots(client),
+    fetchMobileAssistantBotId(client)
+  ])
+  return orderBotsWithAssistant(list, assistantId)
+}
+
+function Loading(): React.JSX.Element {
+  const colors = useMobileColors()
+  const styles = useThemedStyles(stylesSheet)
+  return (
+    <View style={styles.center}>
+      <ActivityIndicator color={colors.textSecondary} />
+    </View>
+  )
+}
+
+const stylesSheet = themedStyleSheet((colors) => ({
+  center: {
+    paddingVertical: 24,
+    alignItems: 'center'
+  },
+  empty: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    fontSize: 13,
+    color: colors.textMuted
+  },
+  error: {
+    marginHorizontal: 16,
+    marginTop: 8,
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.chatConditionResolve
+  }
+}))

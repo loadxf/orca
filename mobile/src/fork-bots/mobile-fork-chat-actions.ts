@@ -7,7 +7,19 @@ import type {
   ForkSwitchChatModelResult
 } from '../../../src/shared/fork-bots/fork-chat-actions'
 import { parseChatNlCommand } from '../../../src/shared/fork-bots/chat-nl-commands'
+import type { AgentSessionModelCatalogResult } from '../../../src/shared/agent-session/agent-session-wire'
+import { agentPickerModels } from '../../../src/shared/agent-launch/picker/agent-launch-picker-catalog'
+import { keptSetupCatalog } from '../../../src/shared/agent-launch/picker/agent-launch-kept-setup-catalog'
+import { isTuiAgent } from '../../../src/shared/agent-launch/catalog/tui-agent-config'
+import { formatAgentTypeLabel } from '../../../src/shared/agent-status/presentation/agent-type-label'
+import { translate } from '../i18n/mobile-i18n'
+import { callAgentSession } from '../session/native-chat/agent-session/mobile-structured-agent-session-rpc'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
+
+/** Where a switch or handoff left the conversation, for the phone to open it. */
+export type MobileForkChatOpenTarget =
+  | { kind: 'chat'; sessionId: string }
+  | { kind: 'bot-chat'; sessionId: string; folderWorkspaceId: string }
 
 const ACTION_TIMEOUT_MS = 120_000
 const FINISH_TIMEOUT_MS = 190_000
@@ -84,6 +96,76 @@ export async function fetchMobileAgentChoices(client: RpcClient): Promise<BotAge
     return []
   }
   return raw.agents.filter(isBotAgent)
+}
+
+export type MobileSwitchProvider = {
+  agent: BotAgent
+  label: string
+  /** The computer's own model list for this agent; empty when it has none saved yet. */
+  models: { id: string; label: string }[]
+}
+
+const MODEL_CATALOG_TIMEOUT_MS = 20_000
+
+/** The providers this computer can run, each with the models its saved lists name, as the
+ *  desktop's model picker reads them. */
+export async function fetchMobileSwitchProviders(
+  client: RpcClient,
+  sessionId: string
+): Promise<MobileSwitchProvider[]> {
+  const [choices, limit] = await Promise.all([
+    fetchMobileAgentChoices(client),
+    sendMobileRpc(client, 'bots.fork.continueWithModelLimit', { sessionId }, 10_000).catch(
+      () => null
+    )
+  ])
+  // Some chats may only continue on Claude; the host refuses any other pick for them.
+  const onlyClaude = isRecord(limit) && limit.onlyClaude === true
+  const agents = onlyClaude ? choices.filter((agent) => agent === 'claude') : choices
+  return Promise.all(
+    agents.map(async (agent): Promise<MobileSwitchProvider> => {
+      const label = formatAgentTypeLabel(agent)
+      if (!isTuiAgent(agent)) {
+        return { agent, label, models: [] }
+      }
+      // slop-ok: an unreadable list still offers the provider, on its default model.
+      const catalog = await callAgentSession<AgentSessionModelCatalogResult>(
+        client,
+        'agentSession.modelCatalog',
+        { agent, savedOnly: true },
+        MODEL_CATALOG_TIMEOUT_MS
+      ).catch(() => null)
+      if (!catalog) {
+        return { agent, label, models: [] }
+      }
+      const models = agentPickerModels(
+        {
+          agent,
+          catalog: keptSetupCatalog(agent, catalog),
+          defaultSurface: 'chat',
+          coherentCatalog: true
+        },
+        'chat'
+      )
+        .filter((model) => !model.hidden)
+        .map((model) => ({ id: model.id, label: model.label }))
+      return { agent, label, models }
+    })
+  )
+}
+
+/** A host refusal as the person can act on it; a phone not marked as the owner's says how to mark it. */
+export function mobileForkActionErrorText(error: unknown, fallback: string): string {
+  const message = error instanceof Error ? error.message : ''
+  if (message.startsWith('fork_owner_only')) {
+    return translate(
+      'fork.chatActions.notYourPhone',
+      'This computer doesn’t count this phone as yours yet. In Orca on the computer, open Settings → Mobile and mark this phone as yours.'
+    )
+  }
+  const coded = /^[a-z]+(?:_[a-z]+)+: (.+)$/s.exec(message)?.[1]
+  const text = coded ?? message
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : fallback
 }
 
 export async function runMobileSwitchChatModel(
@@ -178,13 +260,13 @@ export async function tryHandleMobileForkChatNlCommand({
   sessionId,
   text,
   showToast,
-  onSwitchSession
+  openChat
 }: {
   client: RpcClient | null
   sessionId: string | null
   text: string
   showToast?: (message: string, durationMs?: number) => void
-  onSwitchSession?: (sessionId: string) => void
+  openChat?: (target: MobileForkChatOpenTarget) => void
 }): Promise<boolean> {
   if (!client || !sessionId) {
     return false
@@ -202,9 +284,11 @@ export async function tryHandleMobileForkChatNlCommand({
       if (result.kind === 'unmatched') {
         return false
       }
-      showToast?.(`Switched to ${result.label}`)
+      showToast?.(
+        translate('fork.switchModel.switched', 'Switched to {{label}}', { label: result.label })
+      )
       if (result.kind === 'switched') {
-        onSwitchSession?.(result.sessionId)
+        openChat?.({ kind: 'chat', sessionId: result.sessionId })
       }
       return true
     }
@@ -217,10 +301,19 @@ export async function tryHandleMobileForkChatNlCommand({
     if (result.kind === 'unmatched') {
       return false
     }
-    showToast?.(`Handed off to ${result.botName}`)
+    showToast?.(
+      translate('fork.handoffBot.handedOff', 'Handed off to {{bot}}', { bot: result.botName })
+    )
+    openChat?.({
+      kind: 'bot-chat',
+      sessionId: result.sessionId,
+      folderWorkspaceId: result.folderWorkspaceId
+    })
     return true
   } catch (error) {
-    showToast?.(error instanceof Error ? error.message : 'Action failed')
+    showToast?.(
+      mobileForkActionErrorText(error, translate('fork.chatActions.failed', 'Action failed'))
+    )
     return true
   }
 }

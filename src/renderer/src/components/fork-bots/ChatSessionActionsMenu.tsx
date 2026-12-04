@@ -66,7 +66,7 @@ export function ChatSessionActionsMenu({
   }
 
   return (
-    <div className="border-t border-border p-1">
+    <div className="border-b border-border p-1">
       <div className="flex flex-col gap-0.5">
         <Button
           type="button"
@@ -79,7 +79,7 @@ export function ChatSessionActionsMenu({
           }}
         >
           <ArrowLeftRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-          <span>{t('fork.switchModel.menuItem', 'Switch model…')}</span>
+          <span>{t('fork.switchModel.menuItem', 'Switch provider…')}</span>
         </Button>
         <Button
           type="button"

@@ -119,7 +119,7 @@ export function ForkSwitchModelDialog({
     <Dialog open onOpenChange={(open) => !busy && onOpenChange(open)}>
       <DialogContent size="form">
         <DialogHeader>
-          <DialogTitle>{t('fork.switchModel.title', 'Switch model')}</DialogTitle>
+          <DialogTitle>{t('fork.switchModel.title', 'Switch provider')}</DialogTitle>
           <DialogDescription size="compact">
             {t(
               'fork.switchModel.description',

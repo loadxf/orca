@@ -83,7 +83,7 @@ export function useMobileNativeChatOrcaCommands(input: {
         sessionId: forkChat.sessionId,
         text: draft,
         showToast: forkChat.showToast,
-        onSwitchSession: forkChat.onSwitchSession
+        openChat: forkChat.openChat
       })
       return true
     }

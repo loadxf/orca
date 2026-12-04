@@ -314,6 +314,11 @@ function SessionOptionPopover(props: {
           }
         }}
       >
+        <ChatSessionActionsMenu
+          isWorking={props.isWorking}
+          onClosePopover={() => setOpen(false)}
+          onOpenDialog={setActionDialog}
+        />
         {model.kind.type === 'select' && !model.action ? (
           <NativeChatModelCombobox
             choices={model.kind.choices}
@@ -350,11 +355,6 @@ function SessionOptionPopover(props: {
           pendingIds={pendingIds}
           onSet={set}
           onAction={act}
-        />
-        <ChatSessionActionsMenu
-          isWorking={props.isWorking}
-          onClosePopover={() => setOpen(false)}
-          onOpenDialog={setActionDialog}
         />
       </PopoverContent>
       <ForkChatActionDialogs dialog={actionDialog} onClose={() => setActionDialog(null)} />
