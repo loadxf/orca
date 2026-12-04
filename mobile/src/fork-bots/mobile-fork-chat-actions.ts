@@ -7,13 +7,7 @@ import type {
   ForkSwitchChatModelResult
 } from '../../../src/shared/fork-bots/fork-chat-actions'
 import { parseChatNlCommand } from '../../../src/shared/fork-bots/chat-nl-commands'
-import type { AgentSessionModelCatalogResult } from '../../../src/shared/agent-session/agent-session-wire'
-import { agentPickerModels } from '../../../src/shared/agent-launch/picker/agent-launch-picker-catalog'
-import { keptSetupCatalog } from '../../../src/shared/agent-launch/picker/agent-launch-kept-setup-catalog'
-import { isTuiAgent } from '../../../src/shared/agent-launch/catalog/tui-agent-config'
-import { formatAgentTypeLabel } from '../../../src/shared/agent-status/presentation/agent-type-label'
 import { translate } from '../i18n/mobile-i18n'
-import { callAgentSession } from '../session/native-chat/agent-session/mobile-structured-agent-session-rpc'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 
 /** Where a switch or handoff left the conversation, for the phone to open it. */
@@ -98,60 +92,18 @@ export async function fetchMobileAgentChoices(client: RpcClient): Promise<BotAge
   return raw.agents.filter(isBotAgent)
 }
 
-export type MobileSwitchProvider = {
-  agent: BotAgent
-  label: string
-  /** The computer's own model list for this agent; empty when it has none saved yet. */
-  models: { id: string; label: string }[]
-}
-
-const MODEL_CATALOG_TIMEOUT_MS = 20_000
-
-/** The providers this computer can run, each with the models its saved lists name, as the
- *  desktop's model picker reads them. */
-export async function fetchMobileSwitchProviders(
+/** Some chats may only continue on Claude; the host refuses any other pick for them. */
+export async function fetchMobileContinueOnlyClaude(
   client: RpcClient,
   sessionId: string
-): Promise<MobileSwitchProvider[]> {
-  const [choices, limit] = await Promise.all([
-    fetchMobileAgentChoices(client),
-    sendMobileRpc(client, 'bots.fork.continueWithModelLimit', { sessionId }, 10_000).catch(
-      () => null
-    )
-  ])
-  // Some chats may only continue on Claude; the host refuses any other pick for them.
-  const onlyClaude = isRecord(limit) && limit.onlyClaude === true
-  const agents = onlyClaude ? choices.filter((agent) => agent === 'claude') : choices
-  return Promise.all(
-    agents.map(async (agent): Promise<MobileSwitchProvider> => {
-      const label = formatAgentTypeLabel(agent)
-      if (!isTuiAgent(agent)) {
-        return { agent, label, models: [] }
-      }
-      // slop-ok: an unreadable list still offers the provider, on its default model.
-      const catalog = await callAgentSession<AgentSessionModelCatalogResult>(
-        client,
-        'agentSession.modelCatalog',
-        { agent, savedOnly: true },
-        MODEL_CATALOG_TIMEOUT_MS
-      ).catch(() => null)
-      if (!catalog) {
-        return { agent, label, models: [] }
-      }
-      const models = agentPickerModels(
-        {
-          agent,
-          catalog: keptSetupCatalog(agent, catalog),
-          defaultSurface: 'chat',
-          coherentCatalog: true
-        },
-        'chat'
-      )
-        .filter((model) => !model.hidden)
-        .map((model) => ({ id: model.id, label: model.label }))
-      return { agent, label, models }
-    })
-  )
+): Promise<boolean> {
+  const limit = await sendMobileRpc(
+    client,
+    'bots.fork.continueWithModelLimit',
+    { sessionId },
+    10_000
+  ).catch(() => null)
+  return isRecord(limit) && limit.onlyClaude === true
 }
 
 /** A host refusal as the person can act on it; a phone not marked as the owner's says how to mark it. */

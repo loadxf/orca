@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { fetchMobileSwitchProviders, type MobileSwitchProvider } from './mobile-switch-providers'
 import { ActivityIndicator, Text, View } from 'react-native'
 import { Bot as BotIcon } from 'lucide-react-native'
 import type { Bot } from '../../../src/shared/bot-types'
@@ -11,13 +12,11 @@ import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import {
   fetchMobileAssistantBotId,
   fetchMobileHostBots,
-  fetchMobileSwitchProviders,
   mobileForkActionErrorText,
   orderBotsWithAssistant,
   runMobileHandoffChat,
   runMobileSwitchChatModel,
-  type MobileForkChatOpenTarget,
-  type MobileSwitchProvider
+  type MobileForkChatOpenTarget
 } from './mobile-fork-chat-actions'
 
 /** One read per drawer open; `load` is module-level so the effect runs once per chat. */
