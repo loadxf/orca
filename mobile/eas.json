@@ -1,0 +1,20 @@
+{
+  "cli": {
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "testflight": {
+      "distribution": "store",
+      "ios": {
+        "autoIncrement": "buildNumber",
+        "env": {
+          "ORCA_IOS_APS_ENVIRONMENT": "production",
+          "ORCA_IOS_BUNDLE_IDENTIFIER": "com.loadxf.orca.mobile"
+        }
+      }
+    }
+  },
+  "submit": {
+    "testflight": {}
+  }
+}
