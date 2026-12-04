@@ -1,4 +1,4 @@
-// The settings view's root: the bot's card, then Agent, Schedule, Soul and memory, Access and Notifications, then Delete.
+// The settings view's root: the assistant's own section first (for the assistant), the bot's card, then Agent, Schedule, Soul and memory, Access and Notifications, then Delete.
 import { useContext, useState } from 'react'
 import {
   Activity,
@@ -61,11 +61,7 @@ import { BotItemsSettingsGroup } from './BotItemsSettingsGroup'
 import { ForkBotProjectsGroup } from '../../fork-bots/ForkBotProjectsGroup'
 import { ForkBotAgentSettings } from '../../fork-bots/ForkBotAgentSettings'
 import { useIsAssistant } from '../../fork-assistant/use-is-assistant'
-import { AssistantReachNote } from '../../fork-assistant/AssistantReachNote'
-import { AssistantAlwaysAllow } from '../../fork-assistant/AssistantAlwaysAllow'
-import { AssistantProviderCheck } from '../../fork-assistant/AssistantProviderCheck'
-import { AssistantLimits } from '../../fork-assistant/AssistantLimits'
-import { AssistantRoutines } from '../../fork-assistant/AssistantRoutines'
+import { AssistantSettingsSection } from '../../fork-assistant/AssistantSettingsSection'
 
 type Update = (updates: BotUpdateParams['updates']) => Promise<Bot | null>
 
@@ -311,6 +307,7 @@ export function BotSettingsRoot({
   return (
     <>
       {sharing ? <BotShareFlow bot={bot} onClose={() => setSharing(false)} /> : null}
+      {isAssistant ? <AssistantSettingsSection /> : null}
       <div className="rounded-[10px] bg-foreground/[0.035] p-3">
         <div className="flex min-w-0 items-center gap-2.5">
           <fieldset disabled={controlsOff} className="contents">
@@ -390,11 +387,6 @@ export function BotSettingsRoot({
       {tidyUpSupported(bot.agent) ? <ScheduleGroup bot={bot} update={update} open={open} /> : null}
       <BotItemsSettingsGroup bot={bot} update={update} />
       {home ? <SoulAndMemoryGroup home={home} open={open} /> : null}
-      {isAssistant ? <AssistantReachNote /> : null}
-      {isAssistant ? <AssistantAlwaysAllow /> : null}
-      {isAssistant ? <AssistantProviderCheck /> : null}
-      {isAssistant ? <AssistantLimits /> : null}
-      {isAssistant ? <AssistantRoutines /> : null}
       <AccessGroup bot={bot} open={open} />
       <ForkBotProjectsGroup bot={bot} />
       <ForkBotAgentSettings bot={bot} />

@@ -239,7 +239,11 @@
         "button": "Learn this",
         "windowOnly": "Use this in the Orca window."
       },
-      "nameTag": "Assistant"
+      "nameTag": "Assistant",
+      "settings": {
+        "title": "Personal assistant",
+        "about": "Your permanent personal assistant, set apart from your other bots: it can’t be deleted, it reads every bot’s chats and memory, and it reviews your chats each night to learn."
+      }
     },
     "chatCondition": {
       "done": "Done",
