@@ -1,4 +1,5 @@
 import { isFinalAgentSessionReadRefusal } from '../../../../../src/shared/agent-session/failures/structured-agent-session-read-refusal'
+import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
 import { mobileForkActionErrorText } from '../../../fork-bots/mobile-fork-chat-actions'
 import type { StructuredAgentSessionState } from '../../../../../src/shared/agent-session/view/live-read/structured-agent-session-reducer'
 import { useHostUpdateToast } from '../../../host-update-notice/HostUpdateNotice'
@@ -10,11 +11,12 @@ export function useMobileStructuredReadError(
   state: Pick<StructuredAgentSessionState, 'status' | 'error' | 'readRefusal'>
 ): { error: string | undefined; readFailedFinally: boolean } {
   const hostUpdate = useHostUpdateToast().message
+  const t = useMobileTranslation()
   return {
     error: state.readRefusal
       ? agentSessionReadRefusalText(state.readRefusal, hostUpdate)
       : state.error?.startsWith('fork_')
-        ? mobileForkActionErrorText(new Error(state.error), state.error)
+        ? mobileForkActionErrorText(new Error(state.error), state.error, t)
         : state.error,
     readFailedFinally: state.status === 'error' && isFinalAgentSessionReadRefusal(state.readRefusal)
   }

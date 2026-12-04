@@ -163,7 +163,8 @@ export function HostScreenOverlays({ controller }: { controller: HostScreenContr
                         toast.showToast(
                           mobileForkActionErrorText(
                             error,
-                            t('fork.finishChat.failed', 'Finish failed')
+                            t('fork.finishChat.failed', 'Finish failed'),
+                            t
                           )
                         )
                       )

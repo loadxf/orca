@@ -7,7 +7,7 @@ import type {
   ForkSwitchChatModelResult
 } from '../../../src/shared/fork-bots/fork-chat-actions'
 import { parseChatNlCommand } from '../../../src/shared/fork-bots/chat-nl-commands'
-import { translate } from '../i18n/mobile-i18n'
+import { translate, type Translate } from '../i18n/mobile-i18n'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 
 /** Where a switch or handoff left the conversation, for the phone to open it. */
@@ -107,17 +107,17 @@ export async function fetchMobileContinueOnlyClaude(
 }
 
 /** A host refusal as the person can act on it; a phone not marked as the owner's says how to mark it. */
-export function mobileForkActionErrorText(error: unknown, fallback: string): string {
+export function mobileForkActionErrorText(error: unknown, fallback: string, t: Translate): string {
   const message = error instanceof Error ? error.message : ''
   // The assistant's chats are the owner's alone; only "still loading" is worth its own words.
   if (message.startsWith('fork_memory_not_shared') && !message.includes('still loading')) {
-    return translate(
+    return t(
       'fork.chatActions.assistantChatNotYours',
       'Your assistant’s chats open only in the Orca window or on a phone marked as yours. In Orca on the computer, open Settings → Mobile and mark this phone as yours.'
     )
   }
   if (message.startsWith('fork_owner_only')) {
-    return translate(
+    return t(
       'fork.chatActions.notYourPhone',
       'This computer doesn’t count this phone as yours yet. In Orca on the computer, open Settings → Mobile and mark this phone as yours.'
     )
@@ -271,7 +271,11 @@ export async function tryHandleMobileForkChatNlCommand({
     return true
   } catch (error) {
     showToast?.(
-      mobileForkActionErrorText(error, translate('fork.chatActions.failed', 'Action failed'))
+      mobileForkActionErrorText(
+        error,
+        translate('fork.chatActions.failed', 'Action failed'),
+        translate
+      )
     )
     return true
   }

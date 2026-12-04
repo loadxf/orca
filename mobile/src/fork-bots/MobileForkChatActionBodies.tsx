@@ -73,7 +73,8 @@ export function SwitchProviderBody({
   const listError = providers.error
     ? mobileForkActionErrorText(
         providers.error,
-        t('fork.switchModel.loadFailed', 'Couldn’t read this computer’s providers.')
+        t('fork.switchModel.loadFailed', 'Couldn’t read this computer’s providers.'),
+        t
       )
     : null
   if (providers.items.length === 0) {
@@ -109,7 +110,9 @@ export function SwitchProviderBody({
         )
       })
       .catch((failure: unknown) => {
-        setError(mobileForkActionErrorText(failure, t('fork.switchModel.failed', 'Switch failed')))
+        setError(
+          mobileForkActionErrorText(failure, t('fork.switchModel.failed', 'Switch failed'), t)
+        )
       })
       .finally(() => setBusyKey(null))
   }
@@ -174,7 +177,7 @@ export function HandoffBody({
     return (
       <Text style={styles.empty}>
         {bots.error
-          ? mobileForkActionErrorText(bots.error, t('fork.handoffBot.failed', 'Handoff failed'))
+          ? mobileForkActionErrorText(bots.error, t('fork.handoffBot.failed', 'Handoff failed'), t)
           : t('fork.handoffBot.noBots', 'No bots are available on this computer.')}
       </Text>
     )
@@ -228,7 +231,8 @@ export function HandoffBody({
                       setError(
                         mobileForkActionErrorText(
                           failure,
-                          t('fork.handoffBot.failed', 'Handoff failed')
+                          t('fork.handoffBot.failed', 'Handoff failed'),
+                          t
                         )
                       )
                     })

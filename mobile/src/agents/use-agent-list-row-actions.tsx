@@ -145,7 +145,9 @@ export function useAgentListRowActions(
           )
         )
         .catch((error: unknown) =>
-          showToast(mobileForkActionErrorText(error, t('fork.finishChat.failed', 'Finish failed')))
+          showToast(
+            mobileForkActionErrorText(error, t('fork.finishChat.failed', 'Finish failed'), t)
+          )
         )
     }
     return forkChatMenuActions(
