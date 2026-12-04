@@ -1,6 +1,6 @@
 import { useRef, type RefObject } from 'react'
 import { ActivityIndicator, Pressable, Text, View, type HostInstance } from 'react-native'
-import { Plus } from 'lucide-react-native'
+import { Bot as BotIcon, Plus } from 'lucide-react-native'
 import { summarizeBotPreview } from '../../../src/shared/bots/bot-collapsed-preview'
 import type { BotsListEndLine, Section } from '../worktree/workspace-list/workspace-list-types'
 import { pressedStyle, spacing, type } from '../theme/mobile-theme'
@@ -69,7 +69,8 @@ export function MobileBotsSectionHeader({
   ) : undefined
   return (
     <SectionHeader
-      prominent
+      // The list's leading section: its mark sets Bots apart from the projects under it.
+      icon={<BotIcon size={15} color={colors.textPrimary} />}
       title={t('bots.section.title', 'Bots')}
       count={count > 0 ? count : undefined}
       trailing={trailing}

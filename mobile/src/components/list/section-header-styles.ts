@@ -24,7 +24,6 @@ export const sectionHeaderStylesSheet = themedStyleSheet((colors) => ({
   first: { paddingTop: spacing.xs },
   pressed: { opacity: 0.6 },
   title: { ...type.sectionHeader, color: colors.textSecondary, flexShrink: 1 },
-  titleProminent: { ...type.navTitle, color: colors.textPrimary },
   count: { ...type.footnote, color: colors.textMuted, fontVariant: ['tabular-nums'] },
   spacer: { flex: 1 }
 }))
