@@ -1,4 +1,5 @@
 import { ArrowLeftRight, Check, Forward, Loader2 } from 'lucide-react'
+import type { SessionOptionDescriptor } from '../../../../shared/native-chat/input/native-chat-session-options'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { useForkChatComposerContext } from './ForkChatComposerContext'
@@ -10,12 +11,17 @@ export type ForkChatActionDialogKind = 'switch' | 'handoff' | null
 
 export function ForkChatActionDialogs({
   dialog,
+  model,
   onClose
 }: {
   dialog: ForkChatActionDialogKind
+  /** The chat's model option, whose value the Switch provider dialog opens on. */
+  model: SessionOptionDescriptor
   onClose: () => void
 }): React.JSX.Element | null {
   const chat = useForkChatComposerContext()
+  const currentModel =
+    model.kind.type === 'select' ? (model.fallbackModel ?? model.kind.currentValue) : undefined
   if (!chat || !dialog) {
     return null
   }
@@ -24,6 +30,7 @@ export function ForkChatActionDialogs({
       sessionId={chat.sessionId}
       target={chat.target}
       currentAgent={chat.agent}
+      {...(currentModel ? { currentModel } : {})}
       worktreeId={chat.worktreeId}
       onOpenChange={(open) => {
         if (!open) {

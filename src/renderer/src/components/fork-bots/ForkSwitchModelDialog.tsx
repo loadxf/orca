@@ -30,12 +30,15 @@ export function ForkSwitchModelDialog({
   sessionId,
   target,
   currentAgent,
+  currentModel,
   worktreeId,
   onOpenChange
 }: {
   sessionId: string
   target: RuntimeClientTarget
   currentAgent: string
+  /** The chat's model now, picked first so the dialog opens on where the chat is. */
+  currentModel?: string
   worktreeId?: string
   onOpenChange: (open: boolean) => void
 }): React.JSX.Element {
@@ -67,7 +70,16 @@ export function ForkSwitchModelDialog({
     : menu.choices
   const fallback = choices.find((agent) => agent === currentAgent) ?? choices[0]
   const setup =
-    picked && choices.includes(picked.agent) ? picked : fallback ? { agent: fallback } : null
+    picked && choices.includes(picked.agent)
+      ? picked
+      : fallback
+        ? {
+            agent: fallback,
+            ...(currentModel && fallback === currentAgent
+              ? { launch: { model: currentModel } }
+              : {})
+          }
+        : null
 
   const applySwitch = async (): Promise<void> => {
     if (!setup || busy) {
