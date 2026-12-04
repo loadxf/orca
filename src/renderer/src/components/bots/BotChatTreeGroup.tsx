@@ -40,6 +40,7 @@ import { openBotSession } from './bot-session-open'
 import { classifyBotChatCondition } from '../../../../shared/fork-bots/chat-condition-status'
 import { ChatConditionBadge } from '../fork-bots/ChatConditionBadge'
 import { ChatFinishPill } from '../fork-bots/ChatFinishPill'
+import { UnreadThreadDot } from '../fork-bots/UnreadThreadDot'
 import { botTarget } from '@/lib/bot-hosts'
 
 export function openChat(bot: Bot, chat: BotChatTreeChat): void {
@@ -275,6 +276,8 @@ export function BotChatTreeGroup({
               }
             }}
           />
+          {/* In the row's left padding, centred on the title line, so read and unread rows line up. */}
+          <UnreadThreadDot unread={chat.unread} className="absolute top-3.25 left-0.5" />
           {/* A chat with workers: its source icon turns into the fold chevron on hover, and stays one while unfolded. */}
           <span className="relative flex h-5 w-4 shrink-0 items-center justify-center">
             <BotChatStatusSlot

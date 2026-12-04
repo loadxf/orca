@@ -27,8 +27,12 @@ import { revealBotUpNext } from './bot-up-next-reveal'
 import { setBotPurpose } from './bot-purpose-cache'
 import { botSidebarEntryKey } from './bot-sidebar-entry-keys'
 import { UnreadCountBubble } from '../fork-bots/UnreadCountBubble'
-import { useBotUnreadChatCount } from '../fork-bots/use-bot-unread-chat-count'
+import {
+  useBotLatestChatCondition,
+  useBotUnreadChatCount
+} from '../fork-bots/use-bot-unread-chat-count'
 import { startBotRowChat } from '../fork-bots/start-bot-row-chat'
+import { ChatConditionBadge } from '../fork-bots/ChatConditionBadge'
 import { AssistantNameTag } from '../fork-assistant/AssistantNameTag'
 
 type BotRowFold = {
@@ -68,6 +72,14 @@ export function BotRow({
   const isUnread = home.isUnread && !offline
   const upNextNew = useBotUpNextUnseen(bot)
   const unreadChats = useBotUnreadChatCount(offline ? null : bot)
+  const latestChatCondition = useBotLatestChatCondition(offline ? null : bot)
+  // While the bot works, its working mark at the row's end already says so.
+  const rowCondition =
+    offline || status === 'working'
+      ? null
+      : status === 'permission'
+        ? 'needs-you'
+        : latestChatCondition
   const hostPill = hostLabel ? <BotRowHostIcon label={hostLabel} /> : null
   // The Bots search matches purposes from what each listed row shows; it never reads SOUL.md.
   const purposeKey = botSidebarEntryKey(bot)
@@ -115,6 +127,7 @@ export function BotRow({
           <AssistantNameTag botId={bot.id} />
           <span className="ml-auto flex shrink-0 items-center gap-1.5">
             <UnreadCountBubble count={unreadChats} />
+            <ChatConditionBadge condition={rowCondition} />
           </span>
         </>
       }

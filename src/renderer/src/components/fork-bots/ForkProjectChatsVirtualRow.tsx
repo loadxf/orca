@@ -19,6 +19,7 @@ import { ForkProjectRoomLine } from './ForkProjectRoomLine'
 import { classifyBotChatCondition } from '../../../../shared/fork-bots/chat-condition-status'
 import { ChatConditionBadge } from './ChatConditionBadge'
 import { ChatFinishPill } from './ChatFinishPill'
+import { UnreadThreadDot } from './UnreadThreadDot'
 import { botTarget } from '@/lib/bot-hosts'
 
 type FiledChat = { bot: Bot; chat: BotChatTreeChat }
@@ -59,10 +60,15 @@ function FiledChatLine({ bot, chat }: FiledChat): React.JSX.Element {
         role="button"
         tabIndex={0}
         data-fork-project-chat={chat.chatId}
-        aria-label={t('fork.bots.projectChats.rowLabel', '{{title}}, with {{bot}}', {
-          title: chat.title,
-          bot: bot.name
-        })}
+        aria-label={[
+          t('fork.bots.projectChats.rowLabel', '{{title}}, with {{bot}}', {
+            title: chat.title,
+            bot: bot.name
+          }),
+          chat.unread ? t('bots.chats.unread', 'Unread') : null
+        ]
+          .filter(Boolean)
+          .join(' · ')}
         className="group/fork-chat flex h-6 min-w-0 cursor-pointer items-center gap-1.5 rounded-md pr-2 pl-1 text-xs text-muted-foreground outline-none hover:bg-sidebar-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
         onClick={open}
         onKeyDown={(event) => {
@@ -72,6 +78,7 @@ function FiledChatLine({ bot, chat }: FiledChat): React.JSX.Element {
           }
         }}
       >
+        <UnreadThreadDot unread={chat.unread} />
         <BotChatStatusSlot chat={chat} />
         <span
           className={cn('min-w-0 flex-1 truncate text-foreground', chat.unread && 'font-semibold')}

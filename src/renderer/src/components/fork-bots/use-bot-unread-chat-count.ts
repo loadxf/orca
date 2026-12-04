@@ -7,6 +7,14 @@ import type { BotRef } from '@/lib/bot-hosts'
 import { BOT_CHATS_OWN_MAX_IDS } from '../../../../shared/rpc-contract/bots-params'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
 import type { BotChatPane } from '../../../../shared/fork-bots/bot-chat-project-types'
+import {
+  agentVerdictDisplayMark,
+  type AgentMainAgentVerdictSource
+} from '../../../../shared/agent-status/lifecycle/agent-main-agent-verdict'
+import {
+  classifyAgentDotCondition,
+  type ChatConditionStatus
+} from '../../../../shared/fork-bots/chat-condition-status'
 import { useBotChatProjectFilings } from './use-bot-chat-projects'
 
 const samePanes = (a: readonly BotChatPane[], b: readonly BotChatPane[]): boolean =>
@@ -49,6 +57,26 @@ export function useBotUnreadChatCount(bot: BotRef | null): number {
   const chats = chatPanes.useValue(bot)
   const panes = useMemo(() => chats?.map((chat) => chat.paneKey) ?? NO_PANES, [chats])
   return useUnreadPaneCount(panes)
+}
+
+/** The condition of the bot's chat whose turn changed last, from the same pane reads as its unread
+ *  count; null until its chats are read or while none has a status. */
+export function useBotLatestChatCondition(bot: BotRef | null): ChatConditionStatus | null {
+  const chats = chatPanes.useValue(bot)
+  const panes = useMemo(() => chats?.map((chat) => chat.paneKey) ?? NO_PANES, [chats])
+  const state = useAppStore((s: AppState) => {
+    let latest: AgentMainAgentVerdictSource | null = null
+    let latestAt = -1
+    for (const pane of panes) {
+      const entry = s.agentStatusByPaneKey.get(pane)
+      if (entry && entry.stateStartedAt > latestAt) {
+        latest = entry
+        latestAt = entry.stateStartedAt
+      }
+    }
+    return latest ? (agentVerdictDisplayMark(latest) ?? latest.state) : null
+  })
+  return classifyAgentDotCondition(state)
 }
 
 /** How many chats filed under the project are unread. Filed chats are this computer's bots'. */
