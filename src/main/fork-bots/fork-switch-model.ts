@@ -1,4 +1,5 @@
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
+import { structuredAgentSessionPayloadFingerprint } from '../../shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
 import type { BotAgent } from '../../shared/bots/bot-record-schemas'
 import type { BotLaunch } from '../../shared/bots/bot-launch'
 import { isTuiAgent } from '../../shared/agent-launch/catalog/tui-agent-config'
@@ -126,42 +127,34 @@ export async function switchChatModel(
   // Same-provider switch stays in-place, preserving native provider context and persisting the pick.
   if (targetAgent === record.provider) {
     const modelValue = targetLaunch?.model
-    const runtimeFence = host.deps.store.requireWritableRecord(record.sessionId).lease.runtimeFence
-    if (modelValue) {
-      const setModel = await host.setOption(
+    // The model first, as the desktop's picker sets it, then any other picks that came with it.
+    const picks = [
+      ...(modelValue ? [['model', modelValue] as const] : []),
+      ...Object.entries(targetLaunch?.options ?? {}).filter(([key]) => key !== 'model')
+    ]
+    for (const [key, value] of picks) {
+      const written = await host.setOption(
         { callerKey: CALLER_KEY },
         {
           envelope: {
             sessionId: record.sessionId,
             clientOperationId: mintAgentSessionOperationId(Date.now()),
-            expectedRuntimeFence: runtimeFence,
-            payloadFingerprint: ''
-          },
-          key: 'model',
-          value: modelValue
-        }
-      )
-      if (!setModel.ok) {
-        throw new Error(setModel.refusal.message ?? 'Could not switch model on this chat.')
-      }
-    }
-    for (const [key, value] of Object.entries(targetLaunch?.options ?? {})) {
-      if (key === 'model') {
-        continue
-      }
-      await host.setOption(
-        { callerKey: CALLER_KEY },
-        {
-          envelope: {
-            sessionId: record.sessionId,
-            clientOperationId: mintAgentSessionOperationId(Date.now()),
-            expectedRuntimeFence: runtimeFence,
-            payloadFingerprint: ''
+            // Read per write: a model change can restart the provider under a new fence.
+            expectedRuntimeFence: host.deps.store.requireWritableRecord(record.sessionId).lease
+              .runtimeFence,
+            payloadFingerprint: structuredAgentSessionPayloadFingerprint({
+              method: 'agentSession.setOption',
+              sessionId: record.sessionId,
+              fields: { key, value }
+            })
           },
           key,
           value
         }
       )
+      if (!written.ok) {
+        throw new Error(written.refusal.message ?? 'Could not switch model on this chat.')
+      }
     }
     return {
       kind: 'in-place',
