@@ -1,5 +1,7 @@
 import type { ReservedRect } from '../../modules/orca-reserved-regions/src'
 
+const STRIP_CORNER_CLEARANCE = 20
+
 /** A header can share a top strip only when the system reports its full edge obstruction. */
 export function topChromeSpace(
   frame: ReservedRect | null,
@@ -47,5 +49,13 @@ export function topChromeSpace(
   if (best.end - best.start < 240) {
     return null
   }
-  return { left: best.start - frame.x, right: end - best.end, minHeight: topInset }
+  // In the status-bar strip the display's rounded corner cuts deepest, so a side the gap reaches keeps
+  // the clearance the system's own status items keep there.
+  const left = best.start - frame.x
+  const right = end - best.end
+  return {
+    left: left === 0 ? STRIP_CORNER_CLEARANCE : left,
+    right: right === 0 ? STRIP_CORNER_CLEARANCE : right,
+    minHeight: topInset
+  }
 }
