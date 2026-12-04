@@ -30,7 +30,7 @@ type Props = {
   statusLive?: boolean
   isReadOnly?: boolean
   onAgentPress?: (paneKey: string) => void
-  onAgentLongPress?: () => void
+  onAgentLongPress?: (paneKey: string | null) => void
   /** The desktop's "Full list" agent activity layout: every row, no summary. */
   fullList?: boolean
   /** The computer's client, for a done chat's Finish. */

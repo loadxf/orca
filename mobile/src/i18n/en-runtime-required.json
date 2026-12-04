@@ -1104,6 +1104,10 @@
       "showChildAgents_one": "Show {{count}} child agent",
       "showChildAgents_other": "Show {{count}} child agents"
     },
+    "worktreeAgentSummary": {
+      "agents_one": "{{count}} agent",
+      "agents_other": "{{count}} agents"
+    },
     "worktreeListRow": {
       "children_one": "{{count}} child",
       "children_other": "{{count}} children"
@@ -1138,6 +1142,12 @@
       "lost_other": "{{count}} files weren't uploaded: the phone let go of them. Pick them again.",
       "uploaded_one": "Uploaded {{count}} file to {{folder}}",
       "uploaded_other": "Uploaded {{count}} files to {{folder}}"
+    }
+  },
+  "fork": {
+    "bots": {
+      "unreadChats_one": "{{count}} unread chat",
+      "unreadChats_other": "{{count}} unread chats"
     }
   },
   "home": {

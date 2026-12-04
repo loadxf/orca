@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useNow } from '../hooks/use-now'
 import { openExternalLink } from '../platform/external-links/external-link'
 import { workspaceRouteHref } from '../navigation/workspace-execution-host'
 import { useWorkspaceServer } from '../worktree/execution-hosts/workspace-server'
@@ -28,6 +29,25 @@ import { useRepoLookById } from './catalog/host-repo-looks'
 import { HostUpdateToast } from '../host-update-notice/HostUpdateNotice'
 import { isRemoteExecutionHostId } from '../../../src/shared/execution-host/execution-host'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { TransientToast, useTransientToast } from '../components/feedback/TransientToast'
+import {
+  chatPaneKey,
+  chatPaneKeySessionId
+} from '../../../src/shared/agent-session/view/chat-pane-address'
+import { classifyAgentDotCondition } from '../../../src/shared/fork-bots/chat-condition-status'
+import { folderWorkspaceKey } from '../../../src/shared/workspace/identity/workspace-scope'
+import {
+  MobileForkChatActionPanel,
+  type ActionDrawerKind
+} from '../fork-bots/MobileChatSessionActionsSheet'
+import {
+  mobileForkActionErrorText,
+  runMobileFinishChat,
+  type MobileForkChatOpenTarget
+} from '../fork-bots/mobile-fork-chat-actions'
+import { workspaceRowChatSessionId } from '../fork-bots/workspace-row-chat-session'
+import { agentDotState } from '../worktree/agent-lineage/agent-row-display'
+import { useOpenMobileSession } from '../session/use-open-mobile-session'
 
 // The sheet's one muted line: the project, then the branch when the name doesn't already say it.
 function workspaceSubjectLine(row: Worktree): string {
@@ -64,6 +84,34 @@ export function HostScreenOverlays({ controller }: { controller: HostScreenContr
   const [statusTarget, setStatusTarget] = useState<Worktree | null>(null)
   // Hand off's two choices, swapped into the drawer when both are offered.
   const [handOffChoices, setHandOffChoices] = useState<ActionSheetAction[] | null>(null)
+  // The row chat's Switch provider or Handoff to bot page, swapped into the same drawer.
+  const [chatPanel, setChatPanel] = useState<Exclude<ActionDrawerKind, null> | null>(null)
+  const toast = useTransientToast()
+  const now = useNow(30_000, actionTarget !== null)
+  const openMobileSession = useOpenMobileSession()
+  const chatSessionId = actionTarget
+    ? workspaceRowChatSessionId(actionTarget.agents, state.actionAgentPaneKey)
+    : null
+  const chatAgent = chatSessionId
+    ? actionTarget?.agents?.find((agent) => chatPaneKeySessionId(agent.paneKey) === chatSessionId)
+    : undefined
+  const chatCondition = chatAgent ? classifyAgentDotCondition(agentDotState(chatAgent, now)) : null
+  const openForkChat = (target: MobileForkChatOpenTarget): void => {
+    if (!hostId || !actionTarget) {
+      return
+    }
+    openMobileSession({
+      hostId,
+      worktreeId:
+        target.kind === 'chat'
+          ? actionTarget.worktreeId
+          : folderWorkspaceKey(target.folderWorkspaceId),
+      paneKey: chatPaneKey(target.sessionId),
+      ...(target.kind === 'chat' && actionTarget.hostId
+        ? { executionHost: actionTarget.hostId }
+        : {})
+    })
+  }
   const handToBot = useWorkspaceHandToBot({
     controller,
     closeMenuThen: (then) => menuFollowUp.closeThen(then)
@@ -72,6 +120,7 @@ export function HostScreenOverlays({ controller }: { controller: HostScreenContr
     setRenameTarget(null)
     setStatusTarget(null)
     setHandOffChoices(null)
+    setChatPanel(null)
     handToBot.reset()
     state.setConfirmDelete(null)
     state.setActionTarget(null)
@@ -91,7 +140,38 @@ export function HostScreenOverlays({ controller }: { controller: HostScreenContr
     onRename: setRenameTarget,
     onMoveToStatus: setStatusTarget,
     onHandToBot: handToBot.open,
-    onChooseHandOff: setHandOffChoices
+    onChooseHandOff: setHandOffChoices,
+    chatActions:
+      client && chatSessionId
+        ? {
+            onSwitchProvider: () => setChatPanel('switch'),
+            onHandoffToBot: () => setChatPanel('handoff'),
+            ...(chatCondition === 'done' || chatCondition === 'resolve'
+              ? {
+                  onFinish: () => {
+                    void runMobileFinishChat(client, chatSessionId)
+                      .then((result) =>
+                        toast.showToast(
+                          result.outcome === 'archived'
+                            ? t('fork.finishChat.archived', 'Chat finished and archived')
+                            : t('fork.finishChat.stillOpen', 'Still open ({{count}})', {
+                                count: result.items.length
+                              })
+                        )
+                      )
+                      .catch((error: unknown) =>
+                        toast.showToast(
+                          mobileForkActionErrorText(
+                            error,
+                            t('fork.finishChat.failed', 'Finish failed')
+                          )
+                        )
+                      )
+                  }
+                }
+              : {})
+          }
+        : null
   })
   const repoLook = actionTarget ? repoLookById.get(actionTarget.repoId) : undefined
 
@@ -142,6 +222,16 @@ export function HostScreenOverlays({ controller }: { controller: HostScreenContr
               statuses={state.view.workspaceStatuses}
               onPick={actions.setWorktreeStatus}
               onClose={closeActionSheet}
+            />
+          ) : chatPanel && client && chatSessionId ? (
+            <MobileForkChatActionPanel
+              kind={chatPanel}
+              client={client}
+              sessionId={chatSessionId}
+              onBack={() => setChatPanel(null)}
+              onClose={closeActionSheet}
+              openChat={openForkChat}
+              showToast={toast.showToast}
             />
           ) : actionTarget && handToBot.target === actionTarget ? (
             handToBot.sheet(actionTarget, closeActionSheet)
@@ -218,6 +308,8 @@ export function HostScreenOverlays({ controller }: { controller: HostScreenContr
           onCancel={actions.dismissDeleteFailure}
         />
       </BottomDrawerModalHost>
+
+      <TransientToast message={toast.message} bottomInset={insets.bottom} />
 
       <HostUpdateToast
         visible={actions.deleteFailure?.hostUpdate === true}

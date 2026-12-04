@@ -67,7 +67,16 @@ export function useHostScreenState(
   const [serverWorkspaces, setServerWorkspaces] = useState<ServerWorkspaces>(NO_SERVER_WORKSPACES)
   const [serverNotice, setServerNotice] = useState<string | null>(null)
   const [showWorkspaceOptions, setShowWorkspaceOptions] = useState(false)
-  const [actionTarget, setActionTarget] = useState<Worktree | null>(null)
+  const [actionTarget, setActionTargetRow] = useState<Worktree | null>(null)
+  // The agent row long-pressed inside the workspace, whose chat the sheet's chat actions act on.
+  const [actionAgentPaneKey, setActionAgentPaneKey] = useState<string | null>(null)
+  const setActionTarget = useCallback(
+    (row: Worktree | null, agentPaneKey: string | null = null) => {
+      setActionTargetRow(row)
+      setActionAgentPaneKey(row ? agentPaneKey : null)
+    },
+    []
+  )
   const [confirmDelete, setConfirmDelete] = useState<Worktree | null>(null)
   const [confirmRemoveHost, setConfirmRemoveHost] = useState(false)
   const [showNewWorktree, setShowNewWorktree] = useState(false)
@@ -101,6 +110,7 @@ export function useHostScreenState(
     serverNotice,
     serverWorkspaces,
     setActionTarget,
+    actionAgentPaneKey,
     setCatalogError,
     setConfirmDelete,
     setConfirmRemoveHost,

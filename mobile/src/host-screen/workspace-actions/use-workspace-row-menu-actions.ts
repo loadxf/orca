@@ -11,6 +11,10 @@ import {
   PinOff,
   Smartphone
 } from 'lucide-react-native'
+import {
+  forkChatMenuActions,
+  type ForkChatMenuHandlers
+} from '../../fork-bots/fork-chat-menu-actions'
 import { DELEGATED_PHONE_SERVER_OFFER_RUNTIME_CAPABILITY } from '../../../../src/shared/remote-runtime/pairing/delegated-phone-server-offer-contract'
 import { useServerOwnPairingRequest } from './server-own-pairing'
 import { BRIDGE_MAX_ROUTE_HREF_CHARS } from '../../mobile-web-shell/bridge/protocol/bridge-caps'
@@ -42,8 +46,19 @@ export function useWorkspaceRowMenuActions(args: {
   onHandToBot: ((row: Worktree) => void) | null
   /** Both hand-offs are offered: the one Hand off row asks which. */
   onChooseHandOff: (choices: ActionSheetAction[]) => void
+  /** The row's chat's own actions, first in the sheet; null when the row has no chat. */
+  chatActions: ForkChatMenuHandlers | null
 }): ActionSheetAction[] {
-  const { controller, row, server, onRename, onMoveToStatus, onHandToBot, onChooseHandOff } = args
+  const {
+    controller,
+    row,
+    server,
+    onRename,
+    onMoveToStatus,
+    onHandToBot,
+    onChooseHandOff,
+    chatActions
+  } = args
   const { actions, client, connState, hostCapabilities, hostId, state } = controller
   const colors = useMobileColors()
   const t = useMobileTranslation()
@@ -81,19 +96,12 @@ export function useWorkspaceRowMenuActions(args: {
     t,
     colors
   })
-  // One Hand off: to an agent (picked from history) or, from a desktop row, to a bot.
-  const handOffChoices: ActionSheetAction[] = [
-    ...navigation
-      .filter((action) => action.id === 'handoffAgentSession')
-      .map((action) => ({
-        ...action,
-        label: t('hostScreen.hostScreenOverlays.handOffToAgent', 'To an agent'),
-        group: undefined,
-        navigates: true
-      })),
-    // A server's workspace would move under a bot on another computer, which only the desktop
-    // builds; a folder workspace can't be handed to a bot (worktree.set refuses its id).
-    ...(onHandToBot && !server.server && !isFolder
+  const chatMenu = chatActions ? forkChatMenuActions(chatActions, t, 'in-sheet') : []
+  // Hand-offs go to bots only. A row with a chat hands that chat off above; a row without one can
+  // still move the workspace under a bot. A server's workspace would move under a bot on another
+  // computer, which only the desktop builds; a folder workspace can't (worktree.set refuses its id).
+  const handOffChoices: ActionSheetAction[] =
+    !chatActions && onHandToBot && !server.server && !isFolder
       ? [
           {
             id: 'handToBot',
@@ -102,8 +110,7 @@ export function useWorkspaceRowMenuActions(args: {
             onPress: () => onHandToBot(row)
           }
         ]
-      : [])
-  ]
+      : []
   const handOffLabel = t('hostScreen.hostScreenOverlays.handOff', 'Hand off')
   const handOff: ActionSheetAction[] =
     handOffChoices.length === 0
@@ -130,6 +137,7 @@ export function useWorkspaceRowMenuActions(args: {
     status = statusDefinition ? translateWorkspaceStatusLabel(statusDefinition, t) : ''
   }
   const menu: ActionSheetAction[] = [
+    ...chatMenu,
     ...navigation
       .filter((action) => action.id !== 'handoffAgentSession')
       .map((action) => ({ ...action, group: 'open', navigates: true })),

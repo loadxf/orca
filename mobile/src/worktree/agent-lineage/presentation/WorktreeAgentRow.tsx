@@ -37,7 +37,8 @@ type Props = {
   childRow?: AgentChildRowModel
   isReadOnly?: boolean
   onPress?: (paneKey: string) => void
-  onLongPress?: () => void
+  /** Gets the pressed chat's pane; a subagent's row has none of its own. */
+  onLongPress?: (paneKey: string | null) => void
   trailing?: ReactNode
   /** The computer's client, for Finish on a chat that is done. */
   client?: RpcClient | null
@@ -136,7 +137,7 @@ function WorktreeAgentRowComponent({
         event.stopPropagation()
         onPress(agent.paneKey)
       }}
-      onLongPress={onLongPress}
+      onLongPress={onLongPress ? () => onLongPress(childRow ? null : agent.paneKey) : undefined}
       delayLongPress={400}
     >
       {content}

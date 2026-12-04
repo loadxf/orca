@@ -59,7 +59,8 @@ type Props = {
   onPress: (item: Worktree) => void
   onAgentPress?: (item: Worktree, paneKey: string) => void
   statusLive?: boolean
-  onLongPress?: (item: Worktree) => void
+  /** With the agent row pressed inside it, whose chat the menu's chat actions act on. */
+  onLongPress?: (item: Worktree, agentPaneKey?: string | null) => void
   onToggleLineage?: (item: WorkspaceListItem) => void
   /** A bot row's "2 new": opens the bot's new threads. */
   /** A rename the desktop hasn't taken yet; the row keeps its real name and points to this one. */
@@ -146,12 +147,13 @@ function WorktreeListRowComponent({
     cardDetails.metaRow &&
     (lineageDepth > 0 || showHostBadge || showRepoInMetaRow || cardDetails.identity)
   // Agent rows take their own taps, so they share the card's long-press menu.
-  const openActions = onLongPress
-    ? () => {
+  const openAgentActions = onLongPress
+    ? (agentPaneKey: string | null) => {
         triggerMediumImpact()
-        onLongPress(item)
+        onLongPress(item, agentPaneKey)
       }
     : undefined
+  const openActions = openAgentActions ? () => openAgentActions(null) : undefined
 
   if (view.botChatLine) {
     return (
@@ -361,7 +363,7 @@ function WorktreeListRowComponent({
                     ? (paneKey) => guardPress(() => onAgentPress(item, paneKey))()
                     : undefined
                 }
-                onAgentLongPress={openActions}
+                onAgentLongPress={openAgentActions}
                 fullList={agentActivityDisplayMode === 'full'}
                 client={client}
               />

@@ -2687,7 +2687,6 @@
       "unmuteNotifications": "Benachrichtigungen aktivieren",
       "status": "Status",
       "handOff": "Übergeben",
-      "handOffToAgent": "An einen Agenten",
       "handOffToBot": "An einen Bot"
     },
     "workspaceDetailsSheet": {

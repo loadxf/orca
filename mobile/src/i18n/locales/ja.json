@@ -2677,7 +2677,6 @@
       "unmuteNotifications": "通知のミュートを解除",
       "status": "状態",
       "handOff": "引き継ぐ",
-      "handOffToAgent": "Agent に引き継ぐ",
       "handOffToBot": "ボットに引き継ぐ"
     },
     "workspaceDetailsSheet": {

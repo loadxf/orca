@@ -998,7 +998,6 @@
       "unmuteNotifications": "Unmute notifications",
       "status": "Status",
       "handOff": "Hand off",
-      "handOffToAgent": "To an agent",
       "handOffToBot": "To a bot"
     },
     "workspaceRenameSheet": {
@@ -8993,6 +8992,10 @@
     "workerChat": {
       "note": "This is a worker chat. To change its work, message the bot or the agent that started it."
     },
+    "bots": {
+      "unreadChats_one": "{{count}} unread chat",
+      "unreadChats_other": "{{count}} unread chats"
+    },
     "assistant": {
       "settings": {
         "title": "Personal assistant",
@@ -9017,10 +9020,6 @@
       "routines": {
         "title": "Routines"
       }
-    },
-    "bots": {
-      "unreadChats_one": "{{count}} unread chat",
-      "unreadChats_other": "{{count}} unread chats"
     }
   }
 }

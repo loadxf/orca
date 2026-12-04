@@ -1,4 +1,5 @@
 import { ArrowUpRight, Copy, Eye, EyeOff, Folder, X } from 'lucide-react-native'
+import { forkChatMenuActions } from '../fork-bots/fork-chat-menu-actions'
 import { useCallback, useMemo, useState } from 'react'
 import { Alert } from 'react-native'
 import { ActionSheetModal, type ActionSheetAction } from '../components/sheets/ActionSheetModal'
@@ -10,6 +11,22 @@ import type { HostProfile } from '../host-catalog/host-profile'
 import type { AgentActivityChange, AgentListRow } from './agent-list-rows'
 import type { AgentListRowHandlers } from './MobileAgentListRows'
 import type { AgentActivityFailure } from './use-agent-activity-writes'
+import {
+  chatPaneKey,
+  chatPaneKeySessionId
+} from '../../../src/shared/agent-session/view/chat-pane-address'
+import { classifyAgentDotCondition } from '../../../src/shared/fork-bots/chat-condition-status'
+import { folderWorkspaceKey } from '../../../src/shared/workspace/identity/workspace-scope'
+import {
+  MobileForkChatActionDrawer,
+  type ActionDrawerKind
+} from '../fork-bots/MobileChatSessionActionsSheet'
+import {
+  mobileForkActionErrorText,
+  runMobileFinishChat,
+  type MobileForkChatOpenTarget
+} from '../fork-bots/mobile-fork-chat-actions'
+import { useHostClient } from '../transport/connection/host-client-hooks'
 
 /**
  * Tap opens the agent's tab and marks it read; long-press offers it, its workspace, its title and
@@ -28,6 +45,13 @@ export function useAgentListRowActions(
   const clipboard = useClipboardWriter()
   const { message, showToast } = useTransientToast()
   const [target, setTarget] = useState<AgentListRow | null>(null)
+  // Switch provider or Handoff to bot for a row's chat, opened once the row's sheet has closed.
+  const [chatDrawer, setChatDrawer] = useState<{
+    kind: Exclude<ActionDrawerKind, null>
+    row: AgentListRow
+    sessionId: string
+  } | null>(null)
+  const { client: drawerClient } = useHostClient(chatDrawer?.row.hostId ?? target?.hostId)
 
   const open = useCallback(
     (row: AgentListRow, withPane: boolean) =>
@@ -92,7 +116,50 @@ export function useAgentListRowActions(
   const offlineHint = target?.offline
     ? t('agents.actions.offlineHint', 'Its desktop is offline.')
     : undefined
+  const openForkChat = (row: AgentListRow, next: MobileForkChatOpenTarget): void =>
+    openMobileSession({
+      hostId: row.hostId,
+      worktreeId:
+        next.kind === 'chat' ? row.entry.worktreeId : folderWorkspaceKey(next.folderWorkspaceId),
+      paneKey: chatPaneKey(next.sessionId),
+      standalone: true
+    })
+  const chatActions = (row: AgentListRow): ActionSheetAction[] => {
+    const sessionId = chatPaneKeySessionId(row.entry.agent.paneKey)
+    if (!sessionId || row.offline) {
+      return []
+    }
+    const condition = classifyAgentDotCondition(row.dotState)
+    const finish = (): void => {
+      if (!drawerClient) {
+        return
+      }
+      void runMobileFinishChat(drawerClient, sessionId)
+        .then((result) =>
+          showToast(
+            result.outcome === 'archived'
+              ? t('fork.finishChat.archived', 'Chat finished and archived')
+              : t('fork.finishChat.stillOpen', 'Still open ({{count}})', {
+                  count: result.items.length
+                })
+          )
+        )
+        .catch((error: unknown) =>
+          showToast(mobileForkActionErrorText(error, t('fork.finishChat.failed', 'Finish failed')))
+        )
+    }
+    return forkChatMenuActions(
+      {
+        onSwitchProvider: () => setChatDrawer({ kind: 'switch', row, sessionId }),
+        onHandoffToBot: () => setChatDrawer({ kind: 'handoff', row, sessionId }),
+        ...(condition === 'done' || condition === 'resolve' ? { onFinish: finish } : {})
+      },
+      t,
+      'after-close'
+    )
+  }
   const actions = (row: AgentListRow): ActionSheetAction[] => [
+    ...chatActions(row),
     {
       id: 'open',
       label: t('agents.actions.open', 'Open'),
@@ -155,6 +222,16 @@ export function useAgentListRowActions(
         actions={target ? actions(target) : []}
         onClose={() => setTarget(null)}
       />
+      {chatDrawer && drawerClient ? (
+        <MobileForkChatActionDrawer
+          kind={chatDrawer.kind}
+          client={drawerClient}
+          sessionId={chatDrawer.sessionId}
+          onClose={() => setChatDrawer(null)}
+          openChat={(next) => openForkChat(chatDrawer.row, next)}
+          showToast={showToast}
+        />
+      ) : null}
       <TransientToast message={message} bottomInset={toastBottomInset} />
     </>
   )
