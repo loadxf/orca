@@ -28,23 +28,54 @@ function useHostList<T>(
   items: T[]
   loading: boolean
   error: unknown
+  retry: () => void
 } {
   const [state, setState] = useState<{ items: T[]; loading: boolean; error: unknown }>({
     items: [],
     loading: true,
     error: null
   })
+  const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     let active = true
-    void load(client, sessionId).then(
+    const read = async (): Promise<T[]> => {
+      const first = await load(client, sessionId)
+      // A computer still starting can answer with nothing yet; the first open asks once more.
+      if (first.length > 0 || attempt > 0) {
+        return first
+      }
+      await new Promise((resolve) => setTimeout(resolve, EMPTY_LIST_RETRY_MS))
+      return active ? load(client, sessionId) : first
+    }
+    void read().then(
       (items) => active && setState({ items, loading: false, error: null }),
       (error: unknown) => active && setState({ items: [], loading: false, error })
     )
     return () => {
       active = false
     }
-  }, [client, sessionId, load])
-  return state
+  }, [client, sessionId, load, attempt])
+  const retry = (): void => {
+    setState({ items: [], loading: true, error: null })
+    setAttempt((value) => value + 1)
+  }
+  return { ...state, retry }
+}
+
+const EMPTY_LIST_RETRY_MS = 3_000
+
+/** An empty or failed list's line, with a Try again that reads the computer again. */
+function EmptyListState({ text, onRetry }: { text: string; onRetry: () => void }) {
+  const styles = useThemedStyles(stylesSheet)
+  const t = useMobileTranslation()
+  return (
+    <View>
+      <Text style={styles.empty}>{text}</Text>
+      <ListGroup>
+        <ListRow title={t('fork.chatActions.tryAgain', 'Try again')} accent onPress={onRetry} />
+      </ListGroup>
+    </View>
+  )
 }
 
 export function SwitchProviderBody({
@@ -79,10 +110,13 @@ export function SwitchProviderBody({
     : null
   if (providers.items.length === 0) {
     return (
-      <Text style={styles.empty}>
-        {listError ??
-          t('fork.continueWithModel.noAgents', 'No agent on this computer can take the chat.')}
-      </Text>
+      <EmptyListState
+        text={
+          listError ??
+          t('fork.continueWithModel.noAgents', 'No agent on this computer can take the chat.')
+        }
+        onRetry={providers.retry}
+      />
     )
   }
 
@@ -175,11 +209,18 @@ export function HandoffBody({
   }
   if (bots.items.length === 0) {
     return (
-      <Text style={styles.empty}>
-        {bots.error
-          ? mobileForkActionErrorText(bots.error, t('fork.handoffBot.failed', 'Handoff failed'), t)
-          : t('fork.handoffBot.noBots', 'No bots are available on this computer.')}
-      </Text>
+      <EmptyListState
+        text={
+          bots.error
+            ? mobileForkActionErrorText(
+                bots.error,
+                t('fork.handoffBot.failed', 'Handoff failed'),
+                t
+              )
+            : t('fork.handoffBot.noBots', 'No bots are available on this computer.')
+        }
+        onRetry={bots.retry}
+      />
     )
   }
   return (
