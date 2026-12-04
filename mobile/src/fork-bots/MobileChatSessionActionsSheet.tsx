@@ -108,13 +108,13 @@ export function MobileForkChatActions({
         <ListRow
           title={t('fork.switchModel.menuItem', 'Switch provider…')}
           leading={<ArrowLeftRight size={17} color={colors.textSecondary} />}
-          accessory="chevron"
+          navigates
           onPress={() => setDrawer('switch')}
         />
         <ListRow
           title={t('fork.handoffBot.menuItem', 'Handoff to bot…')}
           leading={<Forward size={17} color={colors.textSecondary} />}
-          accessory="chevron"
+          navigates
           onPress={() => setDrawer('handoff')}
         />
         {!isWorking ? (
