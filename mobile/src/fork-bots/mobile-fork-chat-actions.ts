@@ -109,6 +109,13 @@ export async function fetchMobileContinueOnlyClaude(
 /** A host refusal as the person can act on it; a phone not marked as the owner's says how to mark it. */
 export function mobileForkActionErrorText(error: unknown, fallback: string): string {
   const message = error instanceof Error ? error.message : ''
+  // The assistant's chats are the owner's alone; only "still loading" is worth its own words.
+  if (message.startsWith('fork_memory_not_shared') && !message.includes('still loading')) {
+    return translate(
+      'fork.chatActions.assistantChatNotYours',
+      'Your assistant’s chats open only in the Orca window or on a phone marked as yours. In Orca on the computer, open Settings → Mobile and mark this phone as yours.'
+    )
+  }
   if (message.startsWith('fork_owner_only')) {
     return translate(
       'fork.chatActions.notYourPhone',

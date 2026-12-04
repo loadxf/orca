@@ -8968,7 +8968,8 @@
     },
     "chatActions": {
       "failed": "Action failed",
-      "notYourPhone": "This computer doesn’t count this phone as yours yet. In Orca on the computer, open Settings → Mobile and mark this phone as yours."
+      "notYourPhone": "This computer doesn’t count this phone as yours yet. In Orca on the computer, open Settings → Mobile and mark this phone as yours.",
+      "assistantChatNotYours": "Your assistant’s chats open only in the Orca window or on a phone marked as yours. In Orca on the computer, open Settings → Mobile and mark this phone as yours."
     },
     "switchModel": {
       "menuItem": "Switch provider…",
