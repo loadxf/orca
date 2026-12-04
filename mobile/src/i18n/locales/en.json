@@ -8985,6 +8985,31 @@
     },
     "workerChat": {
       "note": "This is a worker chat. To change its work, message the bot or the agent that started it."
+    },
+    "assistant": {
+      "settings": {
+        "title": "Personal assistant",
+        "about": "Your permanent personal assistant, set apart from your other bots: it can’t be deleted, it reads every bot’s chats and memory, and it reviews your chats each night to learn.",
+        "ownTitle": "Assistant settings",
+        "onComputer": "Change these in the Orca window on your computer.",
+        "alwaysDetail": "What it may do without asking you first.",
+        "checkDetail": "Its provider, and what its chats with no tools run on.",
+        "limitsDetail": "When it stays quiet, how much it says unasked, and its daily caps.",
+        "routinesDetail": "Morning brief, end-of-day summary, inbox triage and meeting prep."
+      },
+      "reachNote2": "This is your assistant. It has tools. Messages from other people go to chats of its own that have none, and it asks you before it sends, shares, deletes, spends or changes another bot, unless you switch on Always allow below.",
+      "always": {
+        "title": "Always allow"
+      },
+      "check": {
+        "title": "What powers it"
+      },
+      "limits": {
+        "title": "Quiet hours and limits"
+      },
+      "routines": {
+        "title": "Routines"
+      }
     }
   }
 }
