@@ -72,6 +72,8 @@ type SectionHeaderProps = {
   first?: boolean
   /** Cut a long title in the middle, for a path whose end is the part that differs. */
   clipMiddle?: boolean
+  /** A list's leading section, its title a step larger and in the primary ink (the host list's Bots). */
+  prominent?: boolean
 }
 
 /** A section's label above a ListGroup: 13 pt in sentence case, lined up with the row text. */
@@ -85,17 +87,19 @@ export function SectionHeader({
   expanded,
   onToggle,
   first = false,
-  clipMiddle = false
+  clipMiddle = false,
+  prominent = false
 }: SectionHeaderProps) {
   const colors = useMobileColors()
   const sectionHeaderStyles = useThemedStyles(sectionHeaderStylesSheet)
+  const titleStyle = [sectionHeaderStyles.title, prominent && sectionHeaderStyles.titleProminent]
   const label = (
     <>
       {icon}
       {clipMiddle ? (
-        <MiddleClippedText style={sectionHeaderStyles.title}>{title}</MiddleClippedText>
+        <MiddleClippedText style={titleStyle}>{title}</MiddleClippedText>
       ) : (
-        <Text style={sectionHeaderStyles.title} numberOfLines={1}>
+        <Text style={titleStyle} numberOfLines={1}>
           {title}
         </Text>
       )}

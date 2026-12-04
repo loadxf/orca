@@ -28,7 +28,8 @@ import { DEFAULT_REPO_BADGE_COLOR } from '../../../../src/shared/repository/appe
 import { getWorktreeCardDetails } from '../../../../src/shared/worktree/row-display/card-properties'
 import { hostScreenStylesSheet as stylesSheet } from '../host-screen-styles'
 import { useRepoLookById } from '../catalog/host-repo-looks'
-import { HostSectionHeader } from './host-section-header'
+import { HostProjectsSectionHeader, HostSectionHeader } from './host-section-header'
+import { PROJECTS_SECTION_GROUP_KEY } from '../../../../src/shared/sidebar-list/sections/group-keys'
 import { useSlowPendingKeys } from './use-slow-pending-keys'
 import { FoldRow, useHostListFolds } from './host-list-fold'
 import { useReduceMotion } from '../../platform/accessibility/use-reduced-motion'
@@ -165,10 +166,22 @@ export function HostWorkspaceList({
   )
   const toggleRowPin = useCallback((row: Worktree) => rowWrites.current.togglePin(row), [])
   const statusLive = connState === 'connected'
+  const searching = state.search.trim().length > 0
 
   const renderSectionHeader = useCallback(
     ({ section }: { section: Section }) => {
       const collapseKey = section.collapseKey ?? section.key
+      if (section.projectsHeader) {
+        return (
+          <HostProjectsSectionHeader
+            groupByRepo={groupBy === 'repo'}
+            // A search shows every match, so the fold reads open meanwhile.
+            collapsed={collapsedGroups.has(PROJECTS_SECTION_GROUP_KEY) && !searching}
+            pending={pendingCollapseKeys.has(PROJECTS_SECTION_GROUP_KEY)}
+            onToggle={() => toggleCollapsed(PROJECTS_SECTION_GROUP_KEY)}
+          />
+        )
+      }
       return (
         bots.header(section, collapsedGroups, pendingCollapseKeys, toggleCollapsed) ?? (
           <HostSectionHeader
@@ -195,7 +208,8 @@ export function HostWorkspaceList({
       groupBy,
       repoLookById,
       toggleCollapsed,
-      bots
+      bots,
+      searching
     ]
   )
 

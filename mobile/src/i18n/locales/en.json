@@ -1104,6 +1104,12 @@
       "thisServer": "this server",
       "keepReachable": "Keep {{server}} reachable",
       "evenWhenAsleep": "Even when {{desktop}} sleeps"
+    },
+    "projectsSection": {
+      "projects": "Projects",
+      "workspaces": "Workspaces",
+      "expand": "Expand {{title}}",
+      "collapse": "Collapse {{title}}"
     }
   },
   "webShell": {

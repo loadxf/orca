@@ -69,6 +69,7 @@ export function MobileBotsSectionHeader({
   ) : undefined
   return (
     <SectionHeader
+      prominent
       title={t('bots.section.title', 'Bots')}
       count={count > 0 ? count : undefined}
       trailing={trailing}

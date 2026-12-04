@@ -116,6 +116,8 @@ export type Section = {
   botCount?: number
   /** Quiet lines after a Bots list's last row, e.g. a computer too old to list its bots. */
   endLines?: BotsListEndLine[]
+  /** The Projects header under the Bots list: it divides the two and folds every project at once. */
+  projectsHeader?: true
   /** Each listed bot's state, which the folded header sums up. */
   botPreview?: {
     status: WorktreeStatus
