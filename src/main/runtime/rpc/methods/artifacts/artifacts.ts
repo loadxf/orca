@@ -18,8 +18,28 @@ export const ARTIFACT_METHODS = [
     name: 'artifacts.mobileList',
     permission: 'workspace',
     params: MobileListOptions,
-    handler: (params, { runtime }) =>
-      runtime.listArtifacts(params.cursor ? { cursor: params.cursor } : {})
+    handler: async (params, { runtime }) => {
+      const page = await runtime.listArtifacts(params.cursor ? { cursor: params.cursor } : {})
+      if (page.status !== 'ok') {
+        return page
+      }
+      // Only what the phone lists leaves this computer, whatever else the cloud's reply carries.
+      return {
+        status: page.status,
+        value: {
+          artifacts: page.value.artifacts.map(({ artifact, shareUrl }) => ({
+            artifact: {
+              slug: artifact.slug,
+              title: artifact.title,
+              originalFileName: artifact.originalFileName,
+              updatedAt: artifact.updatedAt
+            },
+            shareUrl
+          })),
+          ...(page.value.nextCursor ? { nextCursor: page.value.nextCursor } : {})
+        }
+      }
+    }
   }),
   defineMethod({
     name: 'artifacts.getPublishedLink',
