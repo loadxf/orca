@@ -57,18 +57,11 @@ export function guardedRpcCallContext(...args: Parameters<typeof rpcCallContext>
   assertNotTypingIntoWorker(
     request,
     context,
-    (sessionId) => resolveStructuredWorkerIdentityForSession(sessionId, workerDb(runtime)) !== null
+    // Only a database already there: a profile that never ran orchestration has no workers, and a
+    // person's send must not create one.
+    (sessionId) =>
+      resolveStructuredWorkerIdentityForSession(sessionId, runtime.getExistingOrchestrationDb()) !==
+      null
   )
   return context
-}
-
-/** Null once the database has closed for quit, when no send would land anyway. */
-function workerDb(
-  runtime: OrcaRuntimeService
-): ReturnType<OrcaRuntimeService['getOrchestrationDb']> | null {
-  try {
-    return runtime.getOrchestrationDb()
-  } catch {
-    return null
-  }
 }
