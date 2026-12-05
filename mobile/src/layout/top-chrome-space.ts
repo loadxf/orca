@@ -59,3 +59,32 @@ export function topChromeSpace(
     minHeight: topInset
   }
 }
+
+/**
+ * The same for a header spanning only part of `area`, as a sidebar's or a drawer's does: it shares
+ * the strip when the area's whole top strip can be shared, clear of what obstructs its own span.
+ * The area is the one screens lay out in, so a side status column beside it never counts.
+ */
+export function topChromeSpaceAcross(
+  frame: ReservedRect | null,
+  area: { x: number; width: number },
+  topInset: number,
+  occlusions: readonly ReservedRect[]
+): { left: number; right: number; minHeight: number } | null {
+  if (!frame) {
+    return null
+  }
+  // A column beside the area can measure a fraction of a point into it; only a real overlap counts.
+  const inArea = occlusions.filter(
+    (rect) => Math.min(rect.x + rect.width, area.x + area.width) - Math.max(rect.x, area.x) > 1
+  )
+  const whole = topChromeSpace({ ...frame, x: area.x, width: area.width }, topInset, inArea)
+  if (!whole) {
+    return null
+  }
+  return {
+    left: Math.max(0, area.x + whole.left - frame.x),
+    right: Math.max(0, frame.x + frame.width - (area.x + area.width - whole.right)),
+    minHeight: whole.minHeight
+  }
+}

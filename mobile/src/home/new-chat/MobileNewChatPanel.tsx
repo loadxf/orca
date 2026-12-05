@@ -15,7 +15,6 @@ import { ListGroup, ListRow } from '../../components/list/ListGroup'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { useReduceMotion } from '../../platform/accessibility/use-reduced-motion'
 import { concentricRadius, pressedStyle, radii, spacing, type } from '../../theme/mobile-theme'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import { HOME_EASE_OUT } from '../home-motion'
@@ -68,13 +67,14 @@ export function MobileNewChatPanel(props: {
   nameComputers: boolean
   /** Absent while no computer is connected to start a workspace on. */
   onNewProject?: () => void
+  /** Room under the card where no bar is below it (its buttons are in a side status column). */
+  bottomInset?: number
 }) {
   const t = useMobileTranslation()
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
   const drawer = useThemedStyles(bottomDrawerStylesSheet)
   const reduceMotion = useReduceMotion()
-  const insets = useSafeAreaInsets()
   const [list, setList] = useState<'bot' | 'agent' | null>(null)
   const { chat } = props
   const picked = chat.picked
@@ -198,12 +198,8 @@ export function MobileNewChatPanel(props: {
 
   return (
     <>
-      {/* Up under the status bar too, as a sheet's dimming is. */}
-      <Animated.View
-        style={[drawer.backdrop, { top: -insets.top }]}
-        entering={fadeIn}
-        exiting={fadeOut}
-      >
+      {/* The menu's pane starts at the top, so this dims under the status bar too, as a sheet's does. */}
+      <Animated.View style={drawer.backdrop} entering={fadeIn} exiting={fadeOut}>
         <Pressable
           style={drawer.backdropPressable}
           accessibilityRole="button"
@@ -212,7 +208,7 @@ export function MobileNewChatPanel(props: {
         />
       </Animated.View>
       <Animated.View
-        style={styles.card}
+        style={[styles.card, { bottom: spacing.md + (props.bottomInset ?? 0) }]}
         entering={reduceMotion ? fadeIn : riseIn}
         exiting={reduceMotion ? fadeOut : sinkOut}
         accessibilityViewIsModal

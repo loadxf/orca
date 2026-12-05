@@ -1,4 +1,5 @@
 import { ArrowUp, Settings, SquarePen, X, type LucideIcon } from 'lucide-react-native'
+import type { ReactElement } from 'react'
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native'
 import { pressFeedbackStyle } from '../../components/controls/press-feedback'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
@@ -19,23 +20,51 @@ export type MenuBarChoosing = Readonly<{
   onCancel: () => void
 }>
 
-/**
- * The menu's foot, as in the Claude app: a round Settings button at the left and the dark New chat
- * button at the right. While choosing, they become Cancel and Start chat in the same places.
- */
-export function MobileHomeMenuBar(props: {
-  bottomInset: number
+export type MenuBarActions = Readonly<{
   onOpenSettings: () => void
   /** Absent until something can start a chat. */
   onNewChat?: () => void
   choosing?: MenuBarChoosing | null
-  onHeightChange: (height: number) => void
-}) {
+}>
+
+/**
+ * The menu's foot, as in the Claude app: a round Settings button at the left and the dark New chat
+ * button at the right. While choosing, they become Cancel and Start chat in the same places.
+ */
+export function MobileHomeMenuBar(
+  props: MenuBarActions & {
+    bottomInset: number
+    onHeightChange: (height: number) => void
+  }
+) {
+  const styles = useThemedStyles(stylesSheet)
+  const { isWideLayout, contentMaxWidth } = useResponsiveLayout()
+  const { quiet, primary } = useMenuBarButtons(props)
+  return (
+    <View
+      style={[
+        styles.bar,
+        { paddingBottom: Math.max(props.bottomInset, spacing.md) },
+        // On a wide screen the bar keeps to the menu's column, as its header does.
+        isWideLayout && { maxWidth: contentMaxWidth, width: '100%', alignSelf: 'center' }
+      ]}
+      onLayout={(event) => props.onHeightChange(event.nativeEvent.layout.height)}
+    >
+      {quiet}
+      {primary}
+    </View>
+  )
+}
+
+/** The bar's Settings (or Cancel) and New chat (or Start chat) buttons, for a bar or a side column. */
+export function useMenuBarButtons(props: MenuBarActions): {
+  quiet: ReactElement
+  primary: ReactElement | null
+} {
   const t = useMobileTranslation()
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
   const reduceMotion = useReduceMotion()
-  const { isWideLayout, contentMaxWidth } = useResponsiveLayout()
   const { choosing } = props
   const quiet = choosing
     ? { label: t('common.cancel', 'Cancel'), icon: X, onPress: choosing.onCancel }
@@ -57,29 +86,10 @@ export function MobileHomeMenuBar(props: {
         }
       : null
   const PrimaryIcon: LucideIcon | undefined = primary?.icon
-  return (
-    <View
-      style={[
-        styles.bar,
-        { paddingBottom: Math.max(props.bottomInset, spacing.md) },
-        // On a wide screen the bar keeps to the menu's column, as its header does.
-        isWideLayout && { maxWidth: contentMaxWidth, width: '100%', alignSelf: 'center' }
-      ]}
-      onLayout={(event) => props.onHeightChange(event.nativeEvent.layout.height)}
-    >
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={quiet.label}
-        onPress={quiet.onPress}
-        hitSlop={4}
-        style={({ pressed }) => [
-          styles.quiet,
-          pressFeedbackStyle('button', pressed, { fill: colors.translucentFill, reduceMotion })
-        ]}
-      >
-        <QuietIcon size={20} color={colors.textPrimary} />
-      </Pressable>
-      {primary && PrimaryIcon ? (
+  return {
+    quiet: <MenuRoundButton label={quiet.label} icon={QuietIcon} onPress={quiet.onPress} />,
+    primary:
+      primary && PrimaryIcon ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={primary.label}
@@ -100,8 +110,29 @@ export function MobileHomeMenuBar(props: {
             <PrimaryIcon size={22} color={colors.onCreateActionFill} strokeWidth={2.2} />
           )}
         </Pressable>
-      ) : null}
-    </View>
+      ) : null
+  }
+}
+
+/** The bar's quiet round button: Settings or Cancel there, and the side column's others. */
+export function MenuRoundButton(props: { label: string; icon: LucideIcon; onPress: () => void }) {
+  const colors = useMobileColors()
+  const styles = useThemedStyles(stylesSheet)
+  const reduceMotion = useReduceMotion()
+  const Icon = props.icon
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={props.label}
+      onPress={props.onPress}
+      hitSlop={4}
+      style={({ pressed }) => [
+        styles.quiet,
+        pressFeedbackStyle('button', pressed, { fill: colors.translucentFill, reduceMotion })
+      ]}
+    >
+      <Icon size={20} color={colors.textPrimary} />
+    </Pressable>
   )
 }
 

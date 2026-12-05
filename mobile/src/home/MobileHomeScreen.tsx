@@ -2,7 +2,8 @@ import { useFocusEffect } from 'expo-router'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Alert, BackHandler, StyleSheet, View } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { useHasSideRail } from '../layout/side-rail'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { useSoftKeyboard } from '../platform/keyboard/keyboard-occlusion'
 import { useMobileDictationClearance } from '../dictation/mobile-dictation-host-context'
@@ -22,8 +23,10 @@ import { homeNewBotComputers, type HomeBotRow } from './bots/home-bot-rows'
 import { useOpenBotHome } from '../bots/use-open-bot-home'
 import { MobileHomeFab } from './pages/MobileHomeFab'
 import { publishHomeUsageFacts } from './usage/home-usage-facts'
-import { MobileHomeMenu } from './menu/MobileHomeMenu'
-import { MobileHomeMenuBar } from './menu/MobileHomeMenuBar'
+import { MobileHomeMenu, menuSearchable } from './menu/MobileHomeMenu'
+import { MobileHomeMenuBar, type MenuBarActions } from './menu/MobileHomeMenuBar'
+import { usePublishedMenuRail } from './menu/MobileHomeMenuRail'
+import { useHomeMenuSearch } from './menu/use-home-menu-search'
 import { MobileHomeMenuPage, type HomeMenuPage } from './menu/MobileHomeMenuPage'
 import { MobileHomeMenuPageContent } from './menu/MobileHomeMenuPageContent'
 import { useHomePanes } from './menu/home-panes'
@@ -63,6 +66,9 @@ export function MobileHomeScreen() {
   // Side by side on an open foldable or a wide screen, where a page always shows beside the menu.
   const panes = useHomePanes()
   const shownPage = page ?? (panes ? 'needs-me' : null)
+  // A closed iPhone Duo lays bars out down its side status column; open, the menu keeps them.
+  const inRail = useHasSideRail() && panes === null
+  const search = useHomeMenuSearch()
   const [automationsHostId, setAutomationsHostId] = useState<string | null>(null)
   const [newBotOpen, setNewBotOpen] = useState(false)
   const openBotHome = useOpenBotHome({ standalone: true })
@@ -79,7 +85,9 @@ export function MobileHomeScreen() {
   // What Home's bottom chrome covers: the menu's bar, or the open page's search bar.
   const bottomCovered =
     shownPage === null
-      ? menuBarHeight
+      ? inRail
+        ? 0
+        : menuBarHeight
       : shownPage === 'projects'
         ? agentsBarHeight
         : shownPage === 'bots'
@@ -167,15 +175,20 @@ export function MobileHomeScreen() {
   const lastChat = useLastChat()
   const openMobileSession = useOpenMobileSession()
   // Not once its computer is unpaired: the chat it names is gone with it.
-  const backToChat =
-    lastChat && data.hostCatalog.some((host) => host.id === lastChat.params.hostId)
-      ? {
-          accessibilityLabel: lastChat.params.name
-            ? t('home.menu.backToNamedChat', 'Back to {{chat}}', { chat: lastChat.params.name })
-            : t('home.menu.backToChat', 'Back to the last chat'),
-          onPress: () => openMobileSession(lastChat.params)
-        }
-      : null
+  const lastChatPaired =
+    lastChat !== null && data.hostCatalog.some((host) => host.id === lastChat.params.hostId)
+  const backToChat = useMemo(
+    () =>
+      lastChat && lastChatPaired
+        ? {
+            accessibilityLabel: lastChat.params.name
+              ? t('home.menu.backToNamedChat', 'Back to {{chat}}', { chat: lastChat.params.name })
+              : t('home.menu.backToChat', 'Back to the last chat'),
+            onPress: () => openMobileSession(lastChat.params)
+          }
+        : null,
+    [lastChat, lastChatPaired, openMobileSession, t]
+  )
   const openBot = useCallback(
     (row: HomeBotRow) =>
       row.offline
@@ -219,6 +232,26 @@ export function MobileHomeScreen() {
   // Pages have no bar under them: their lists clear the home indicator, and the floating + when it shows.
   const pageBottom = insets.bottom + (fab ? FAB_CLEARANCE : 0)
 
+  const canChat = data.hostCatalog.length > 0
+  const { show: showChoices, start: startChat, starting } = newChat
+  const canStart = newChat.picked !== undefined
+  const barActions = useMemo(
+    (): MenuBarActions => ({
+      onOpenSettings: openSettings,
+      // A paired computer is what a chat starts on; with none, the menu offers pairing.
+      onNewChat: canChat ? showChoices : undefined,
+      choosing: choosing
+        ? { canStart, starting, onStart: () => void startChat(), onCancel: hideNewChat }
+        : null
+    }),
+    [openSettings, canChat, showChoices, choosing, canStart, starting, startChat, hideNewChat]
+  )
+  usePublishedMenuRail(focused && inRail && page === null, {
+    ...barActions,
+    panel: backToChat,
+    onSearch: menuSearchable(data) && !search.searching ? search.open : undefined
+  })
+
   // What was picked in the menu drawer over a chat, which brought the app back here to do it.
   const { show: showNewChat } = newChat
   const openChat = agentActions.handlers.onOpen
@@ -240,7 +273,8 @@ export function MobileHomeScreen() {
   return (
     // Agent rows swipe; no gesture root sits above Home.
     <GestureHandlerRootView style={styles.fill}>
-      <SafeAreaView style={styles.container} edges={['top']}>
+      {/* Each pane keeps clear of the top itself, so the menu's header can share an iPhone Duo's strip. */}
+      <View style={styles.container}>
         <View style={[styles.fill, panes && styles.panes]}>
           <View
             style={panes ? { width: panes.menuWidth } : styles.fill}
@@ -257,7 +291,11 @@ export function MobileHomeScreen() {
               >
                 <MobileHomeMenu
                   data={data}
-                  bottomInset={0}
+                  // The bar under the list clears the home indicator, unless it is in the side column.
+                  bottomInset={inRail ? insets.bottom : 0}
+                  topInset={insets.top}
+                  search={search}
+                  buttonsInRail={inRail}
                   panel={backToChat}
                   selectedPage={panes ? shownPage : null}
                   onOpenPage={setPage}
@@ -270,6 +308,7 @@ export function MobileHomeScreen() {
               {choosing ? (
                 <MobileNewChatPanel
                   chat={newChat}
+                  bottomInset={inRail ? insets.bottom : 0}
                   nameComputers={data.sortedHosts.length > 1}
                   onNewProject={
                     data.connectedHosts.length > 0
@@ -282,25 +321,15 @@ export function MobileHomeScreen() {
                 />
               ) : null}
             </View>
-            <HomeMenuBarUnderKeyboard focused={focused && (page === null || panes !== null)}>
-              <MobileHomeMenuBar
-                bottomInset={insets.bottom}
-                onOpenSettings={openSettings}
-                // A paired computer is what a chat starts on; with none, the menu offers pairing.
-                onNewChat={data.hostCatalog.length > 0 ? newChat.show : undefined}
-                choosing={
-                  choosing
-                    ? {
-                        canStart: newChat.picked !== undefined,
-                        starting: newChat.starting,
-                        onStart: () => void newChat.start(),
-                        onCancel: hideNewChat
-                      }
-                    : null
-                }
-                onHeightChange={setMenuBarHeight}
-              />
-            </HomeMenuBarUnderKeyboard>
+            {inRail ? null : (
+              <HomeMenuBarUnderKeyboard focused={focused && (page === null || panes !== null)}>
+                <MobileHomeMenuBar
+                  {...barActions}
+                  bottomInset={insets.bottom}
+                  onHeightChange={setMenuBarHeight}
+                />
+              </HomeMenuBarUnderKeyboard>
+            )}
           </View>
           {/* The fold's own width, so neither pane runs across the crease. */}
           {panes && panes.gap > 0 ? <View style={{ width: panes.gap }} /> : null}
@@ -313,7 +342,11 @@ export function MobileHomeScreen() {
                     StyleSheet.absoluteFill
               }
             >
-              <MobileHomeMenuPage key={shownPage} onBack={panes ? undefined : backToMenu}>
+              <MobileHomeMenuPage
+                key={shownPage}
+                topInset={insets.top}
+                onBack={panes ? undefined : backToMenu}
+              >
                 <MobileHomeMenuPageContent
                   page={shownPage}
                   data={data}
@@ -352,7 +385,7 @@ export function MobileHomeScreen() {
           clientOf={clientOf}
           onClose={() => setNewBotOpen(false)}
         />
-      </SafeAreaView>
+      </View>
     </GestureHandlerRootView>
   )
 }

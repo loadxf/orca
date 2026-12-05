@@ -76,9 +76,12 @@ const BACK_VELOCITY = 600
  *  from its left edge takes it back; Reduce Motion fades it. */
 export function MobileHomeMenuPage({
   children,
+  topInset,
   onBack
 }: {
   children: ReactNode
+  /** Room the page keeps above its header, which slides in with it. */
+  topInset: number
   /** Absent beside the menu, where the page has nothing to go back to. */
   onBack?: () => void
 }) {
@@ -113,7 +116,9 @@ export function MobileHomeMenuPage({
       exiting={reduceMotion ? fadeOut : popOut}
     >
       <GestureDetector gesture={swipeBack}>
-        <Animated.View style={[styles.fill, styles.page, dragStyle]}>{children}</Animated.View>
+        <Animated.View style={[styles.fill, styles.page, { paddingTop: topInset }, dragStyle]}>
+          {children}
+        </Animated.View>
       </GestureDetector>
     </Animated.View>
   )

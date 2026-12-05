@@ -5,20 +5,24 @@ import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-g
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 import { bottomDrawerStylesSheet } from '../../components/bottom-drawer/bottom-drawer-styles'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
+import { useHasSideRail, useSideRailStrip } from '../../layout/side-rail'
 import { useWindowSafeAreaInsets } from '../../layout/side-safe-area'
 import { useFoldSplit } from '../../layout/use-fold-split'
 import { handOffPastedPairingCode } from '../../pairing/pasted-pairing-code'
 import { useReduceMotion } from '../../platform/accessibility/use-reduced-motion'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { HOME_EASE_OUT } from '../home-motion'
+import { useHomePanes } from './home-panes'
 import {
   requestHomeMenuIntent,
   useHomeMenuData,
   useKeepHomeReading,
   type HomeMenuIntent
 } from './home-menu-bridge'
-import { MobileHomeMenu } from './MobileHomeMenu'
+import { MobileHomeMenu, menuSearchable } from './MobileHomeMenu'
 import { MobileHomeMenuBar } from './MobileHomeMenuBar'
+import { MobileHomeMenuRail } from './MobileHomeMenuRail'
+import { useHomeMenuSearch } from './use-home-menu-search'
 
 const OPEN_MS = 280
 const CLOSE_MS = 220
@@ -48,13 +52,23 @@ export function MobileMenuDrawer() {
   const reduceMotion = useReduceMotion()
   const { width } = useWindowDimensions()
   const fold = useFoldSplit()
+  // A closed iPhone Duo's bars go down its side status column, and the menu fills the screen beside
+  // it, as Claude's does; open, the drawer leaves the chat in sight.
+  const hasRail = useHasSideRail()
+  const inRail = useHomePanes() === null && hasRail
+  const strip = useSideRailStrip()
+  // The strip goes while the keyboard covers it; the column it was in stays.
+  const railSide = strip?.side ?? (insets.right >= insets.left ? 'right' : 'left')
+  const search = useHomeMenuSearch()
   const usableWidth = width - insets.left - insets.right
-  // On an open book-posture foldable the drawer ends at the fold, so the menu never runs across it.
+  // On a partly folded book-posture foldable the drawer ends at the fold, never running across it.
   const drawerWidth =
     insets.left +
-    (fold?.axis === 'vertical' && fold.start >= DRAWER_MIN_FOLD_WIDTH
-      ? fold.start
-      : Math.min(Math.round(usableWidth * DRAWER_SHARE), DRAWER_MAX_WIDTH))
+    (inRail
+      ? usableWidth
+      : fold?.axis === 'vertical' && fold.start >= DRAWER_MIN_FOLD_WIDTH
+        ? fold.start
+        : Math.min(Math.round(usableWidth * DRAWER_SHARE), DRAWER_MAX_WIDTH))
   const data = useHomeMenuData()
   useKeepHomeReading()
   const shown = useSharedValue(0)
@@ -123,6 +137,12 @@ export function MobileMenuDrawer() {
     transform: [{ translateX: (shown.get() - 1) * drawerWidth }]
   }))
   const scrimStyle = useAnimatedStyle(() => ({ opacity: shown.get() }))
+  const panel = { accessibilityLabel: t('home.menu.closeMenu', 'Close menu'), onPress: close }
+  const barActions = {
+    // Settings opens over the chat in the drawer's place, so Back returns to the chat.
+    onOpenSettings: () => router.replace('/settings'),
+    onNewChat: () => carryOut({ kind: 'new-chat' })
+  }
 
   if (!data) {
     return null
@@ -147,20 +167,16 @@ export function MobileMenuDrawer() {
         </Animated.View>
         <GestureDetector gesture={swipe}>
           <Animated.View
-            style={[
-              styles.drawer,
-              { width: drawerWidth, paddingTop: insets.top, paddingLeft: insets.left },
-              drawerStyle
-            ]}
+            style={[styles.drawer, { width: drawerWidth, paddingLeft: insets.left }, drawerStyle]}
           >
             <View style={styles.fill}>
               <MobileHomeMenu
                 data={data}
-                bottomInset={0}
-                panel={{
-                  accessibilityLabel: t('home.menu.closeMenu', 'Close menu'),
-                  onPress: close
-                }}
+                bottomInset={inRail ? insets.bottom : 0}
+                topInset={insets.top}
+                search={search}
+                buttonsInRail={inRail}
+                panel={panel}
                 onOpenPage={(page) => carryOut({ kind: 'page', page })}
                 onOpenChat={(row) => carryOut({ kind: 'chat', row })}
                 onOpenBot={(row) => carryOut({ kind: 'bot', row })}
@@ -171,15 +187,37 @@ export function MobileMenuDrawer() {
                 }}
               />
             </View>
-            <MobileHomeMenuBar
-              bottomInset={insets.bottom}
-              // Settings opens over the chat in the drawer's place, so Back returns to the chat.
-              onOpenSettings={() => router.replace('/settings')}
-              onNewChat={() => carryOut({ kind: 'new-chat' })}
-              onHeightChange={noHeight}
-            />
+            {inRail ? null : (
+              <MobileHomeMenuBar
+                {...barActions}
+                bottomInset={insets.bottom}
+                onHeightChange={noHeight}
+              />
+            )}
           </Animated.View>
         </GestureDetector>
+        {inRail ? (
+          // Over the chat's own column, whose buttons (a terminal's keys) would otherwise show through.
+          <Animated.View
+            style={[
+              styles.column,
+              railSide === 'right'
+                ? { right: 0, width: insets.right }
+                : { left: 0, width: insets.left },
+              scrimStyle
+            ]}
+          >
+            {strip ? (
+              <View style={{ marginTop: strip.top, height: strip.height }}>
+                <MobileHomeMenuRail
+                  {...barActions}
+                  panel={panel}
+                  onSearch={menuSearchable(data) && !search.searching ? search.open : undefined}
+                />
+              </View>
+            ) : null}
+          </Animated.View>
+        ) : null}
       </GestureHandlerRootView>
     </Modal>
   )
@@ -190,6 +228,7 @@ const noHeight = () => {}
 const stylesSheet = themedStyleSheet((colors) => ({
   root: { flex: 1 },
   fill: { flex: 1 },
+  column: { position: 'absolute', top: 0, bottom: 0, backgroundColor: colors.bgBase },
   drawer: {
     position: 'absolute',
     top: 0,

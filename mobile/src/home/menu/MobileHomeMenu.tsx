@@ -14,6 +14,7 @@ import { MobileSearchField } from '../../components/controls/MobileSearchField'
 import { NavBarButton, NavBarButtonOnSheetContext } from '../../components/nav-bar/NavBarButton'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { useResponsiveLayout } from '../../layout/responsive-layout'
+import { useTopChromeSpace } from '../../layout/use-top-chrome-space'
 import { pressedStyle, spacing, type } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
@@ -28,6 +29,7 @@ import { MobileHomeMenuSearchResults } from './MobileHomeMenuSearchResults'
 import { MobileHomeRecentChats } from './MobileHomeRecentChats'
 import { needsMeChats } from './needs-me'
 import { recentChatRows } from './recent-chats'
+import type { HomeMenuSearch } from './use-home-menu-search'
 
 /** The sidebar button in the menu's corner: back to the chat the menu came from. */
 export type HomeMenuPanelButton = Readonly<{ accessibilityLabel: string; onPress: () => void }>
@@ -37,6 +39,11 @@ export function MobileHomeMenu(props: {
   data: MobileHomeData
   /** Space the bar under the list covers. */
   bottomInset: number
+  /** Room above the header: the window's top inset, which the header shares where it can. */
+  topInset: number
+  search: HomeMenuSearch
+  /** The header's buttons are in a side status column (a closed iPhone Duo's), so it shows none. */
+  buttonsInRail?: boolean
   panel?: HomeMenuPanelButton | null
   /** The page showing beside the menu, marked in its rows; null when pages slide over it. */
   selectedPage?: HomeMenuPage | null
@@ -51,9 +58,11 @@ export function MobileHomeMenu(props: {
   const styles = useThemedStyles(stylesSheet)
   const { isWideLayout, contentMaxWidth } = useResponsiveLayout()
   const { data } = props
-  const [searching, setSearching] = useState(false)
-  const [query, setQuery] = useState('')
+  const { searching, query, setQuery, open: openSearch, close: closeSearch } = props.search
   const [refreshing, setRefreshing] = useState(false)
+  // Beside the clock in an open iPhone Duo's top strip, as Claude's sidebar header sits there.
+  const topChrome = useTopChromeSpace({ acrossArea: true })
+  const band = topChrome.space
   const recent = useMemo(() => recentChatRows(data.agentList), [data.agentList])
   const { bots, agentsNeedingYou, activeAgents, sortedHosts, hostStates, worktreeInfo } = data
   const counts = useMemo((): HomeMenuCounts => {
@@ -67,11 +76,7 @@ export function MobileHomeMenu(props: {
       online: sortedHosts.filter((host) => hostStates[host.id] === 'connected').length
     }
   }, [bots, agentsNeedingYou, activeAgents, sortedHosts, hostStates, worktreeInfo])
-  const paired = data.homeListsReady && data.hostCatalog.length > 0
-  const closeSearch = () => {
-    setSearching(false)
-    setQuery('')
-  }
+  const paired = menuSearchable(data)
 
   // Back closes search before it leaves the menu.
   useEffect(() => {
@@ -79,17 +84,24 @@ export function MobileHomeMenu(props: {
       return undefined
     }
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      setSearching(false)
-      setQuery('')
+      closeSearch()
       return true
     })
     return () => subscription.remove()
-  }, [searching])
+  }, [searching, closeSearch])
   // On a wide screen the header keeps to the list's column.
   const column = isWideLayout ? [styles.column, { maxWidth: contentMaxWidth }] : null
+  const inBand = band
+    ? {
+        minHeight: band.minHeight,
+        paddingLeft: Math.max(spacing.lgx, band.left),
+        // Clear of the clock by the gap its own items keep.
+        paddingRight: band.right > spacing.lgx ? band.right + spacing.sm : spacing.lgx
+      }
+    : null
 
   const header = searching ? (
-    <View style={[styles.header, column]}>
+    <View style={[styles.header, column, inBand]}>
       <MobileSearchField
         value={query}
         onChangeText={setQuery}
@@ -108,18 +120,18 @@ export function MobileHomeMenu(props: {
   ) : (
     // The page is grey, so the round buttons take the fill that reads on it.
     <NavBarButtonOnSheetContext value>
-      <View style={[styles.header, column]}>
+      <View style={[styles.header, column, inBand]}>
         <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>
           {t('home.menu.title', 'Orca')}
         </Text>
-        {paired ? (
+        {paired && !props.buttonsInRail ? (
           <NavBarButton
             icon={Search}
             accessibilityLabel={t('home.menu.search', 'Search')}
-            onPress={() => setSearching(true)}
+            onPress={openSearch}
           />
         ) : null}
-        {props.panel ? (
+        {props.panel && !props.buttonsInRail ? (
           <NavBarButton
             icon={PanelLeft}
             accessibilityLabel={props.panel.accessibilityLabel}
@@ -130,14 +142,25 @@ export function MobileHomeMenu(props: {
     </NavBarButtonOnSheetContext>
   )
 
+  // Measured from the window's top, so it can tell whether it may share the strip there.
+  const top = (
+    <View
+      ref={topChrome.ref}
+      onLayout={topChrome.onLayout}
+      style={!band && { paddingTop: props.topInset }}
+    >
+      {header}
+    </View>
+  )
+
   // Keychain reads can outlast the splash; show the title instead of a blank frame.
   if (!data.homeListsReady) {
-    return header
+    return top
   }
   if (data.hostCatalog.length === 0) {
     return (
       <>
-        {header}
+        {top}
         <MobileHomeEmptyState
           contentMaxWidth={contentMaxWidth}
           isWideLayout={isWideLayout}
@@ -154,7 +177,7 @@ export function MobileHomeMenu(props: {
   }
   return (
     <>
-      {header}
+      {top}
       <ScrollView
         contentContainerStyle={[
           styles.content,
@@ -206,6 +229,11 @@ export function MobileHomeMenu(props: {
       </ScrollView>
     </>
   )
+}
+
+/** Search finds bots and chats, so it shows once a computer is paired. */
+export function menuSearchable(data: MobileHomeData): boolean {
+  return data.homeListsReady && data.hostCatalog.length > 0
 }
 
 const stylesSheet = themedStyleSheet((colors) => ({
