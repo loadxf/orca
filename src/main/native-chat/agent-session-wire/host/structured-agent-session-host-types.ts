@@ -297,6 +297,9 @@ export type StructuredAgentSessionHostDeps = {
   quietTurnEnd?: QuietTurnEnd
   /** Whether a workspace is a bot's home, whose quiet-marker answers previews skip; absent: none is. */
   isBotHome?: (workspaceId: string) => boolean
+  /** A bot's own background run (Look around, Tidy-up, a review): it runs with no tab and lists in
+   *  no agent list, so it never piles up as an open chat; absent: no session is one. */
+  backgroundRun?: (sessionId: string) => boolean
   /** Carries the user's chat name into the agent's own conversation; never delays the caller. */
   nameProviderConversation?: (record: AgentSessionRecord) => void
 }
