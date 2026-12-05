@@ -31,7 +31,7 @@ import { resolveRowProgramStatus } from '@/lib/program-status/agent-row-presenta
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { classifyAgentDotCondition } from '../../../../../../shared/fork-bots/chat-condition-status'
 import { ChatConditionBadge } from '@/components/fork-bots/ChatConditionBadge'
-import { ChatFinishPill } from '@/components/fork-bots/ChatFinishPill'
+import { ChatFinalizeContextMenu } from '@/components/fork-bots/ChatFinalizeContextMenu'
 import { UnreadThreadDot } from '@/components/fork-bots/UnreadThreadDot'
 import { chatPaneKeySessionId } from '../../../../../../shared/agent-session/view/chat-pane-address'
 
@@ -297,13 +297,6 @@ export const CompactAgentRow = React.memo(function CompactAgentRow({
         </span>
       )}
       {cacheTimer && <CacheTimer startedAt={cacheTimer.startedAt} ttlMs={cacheTimer.ttlMs} />}
-      {canFinish ? (
-        <ChatFinishPill
-          target={finishTarget}
-          sessionId={sessionId}
-          className="group-hover/compact-agent-row:opacity-90"
-        />
-      ) : null}
       {condition ? <ChatConditionBadge condition={condition} /> : null}
       {hasChildDisclosure ? (
         <DashboardAgentChildDisclosure
@@ -318,7 +311,7 @@ export const CompactAgentRow = React.memo(function CompactAgentRow({
     </>
   )
 
-  return (
+  const row = (
     <div
       draggable={false}
       className={cn(
@@ -352,5 +345,13 @@ export const CompactAgentRow = React.memo(function CompactAgentRow({
     >
       {rowBody}
     </div>
+  )
+  // Finalize Chat is on the row's right-click only, so a stray click on the row never finalizes it.
+  return canFinish && sessionId !== null ? (
+    <ChatFinalizeContextMenu target={finishTarget} sessionId={sessionId}>
+      {row}
+    </ChatFinalizeContextMenu>
+  ) : (
+    row
   )
 })

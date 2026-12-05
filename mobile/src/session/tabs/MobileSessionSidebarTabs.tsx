@@ -42,7 +42,7 @@ import {
 import type { MobileSessionController } from '../use-mobile-session-controller'
 import { classifyAgentDotCondition } from '../../../../src/shared/fork-bots/chat-condition-status'
 import { MobileChatConditionBadge } from '../../fork-bots/MobileChatConditionBadge'
-import { MobileChatFinishPill } from '../../fork-bots/MobileChatFinishPill'
+import { useFinalizeChatSheet } from '../../fork-bots/use-finalize-chat-sheet'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 
 const GROUP_ORDER: readonly MobileSessionTabGroup[] = ['needs-you', 'working', 'other']
@@ -72,7 +72,7 @@ export const MobileSessionSidebarTabs = memo(function MobileSessionSidebarTabs({
   /** Asks before a close that needs it. */
   onStopTabs: (stop: MobileSessionTabStop) => void
   onCurrentLayout: (row: HostInstance) => void
-  /** The workspace's computer, for a done chat's Finish. */
+  /** The workspace's computer, for a done chat's Finalize Chat on its long-press. */
   client?: RpcClient | null
 }) {
   const colors = useMobileColors()
@@ -160,12 +160,14 @@ export const MobileSessionSidebarTabs = memo(function MobileSessionSidebarTabs({
     }
     return [<Presence key={key}>{state === 'folding' ? null : row}</Presence>]
   }
+  // Finalize Chat is on a done chat's long-press only, so a stray tap never finalizes it.
+  const finalize = useFinalizeChatSheet(client)
   const closeLabel = (title: string) =>
     t('session.tabsSheet.closeTab', 'Close {{title}}', { title })
 
   const renderTab = (row: MobileSessionTabRow) => {
     const condition = classifyAgentDotCondition(row.dotState)
-    // As the lists: Finish only for a chat whose turn is over.
+    // As the lists: Finalize Chat only for a chat whose turn is over.
     const finishSessionId =
       row.tab.type === 'agent-session' && (condition === 'done' || condition === 'resolve')
         ? row.tab.sessionId
@@ -185,6 +187,14 @@ export const MobileSessionSidebarTabs = memo(function MobileSessionSidebarTabs({
         current={row.tab.id === activeSessionTabId}
         closeLabel={closeLabel(row.title)}
         onPress={() => onPick(row.tab)}
+        onLongPress={
+          finishSessionId && client
+            ? () => finalize.offer({ sessionId: finishSessionId, title: row.title })
+            : undefined
+        }
+        longPressLabel={
+          finishSessionId && client ? t('fork.finishChat.action', 'Finalize Chat') : undefined
+        }
         onClose={() => closeRows(row.tab.id, [row])}
         onCurrentLayout={onCurrentLayout}
       >
@@ -202,9 +212,6 @@ export const MobileSessionSidebarTabs = memo(function MobileSessionSidebarTabs({
         </SidebarRowText>
         {condition ? (
           <SidebarRowTrailing>
-            {finishSessionId && client ? (
-              <MobileChatFinishPill client={client} sessionId={finishSessionId} />
-            ) : null}
             <MobileChatConditionBadge condition={condition} />
           </SidebarRowTrailing>
         ) : null}
@@ -337,6 +344,7 @@ export const MobileSessionSidebarTabs = memo(function MobileSessionSidebarTabs({
           )}
         </Pressable>
       ) : null}
+      {finalize.sheet}
     </>
   )
 })

@@ -9023,11 +9023,11 @@
       "resolveAction": "Resolve: ask the chat to fix it"
     },
     "finishChat": {
-      "finishing": "Finishing…",
-      "action": "Finish",
-      "archived": "Chat finished and archived",
+      "finishing": "Finalizing…",
+      "action": "Finalize Chat",
+      "archived": "Chat finalized and archived",
       "stillOpen": "Still open ({{count}})",
-      "failed": "Finish failed"
+      "failed": "Couldn’t finalize the chat"
     },
     "composer": {
       "projectLabel": "Project: {{name}}",

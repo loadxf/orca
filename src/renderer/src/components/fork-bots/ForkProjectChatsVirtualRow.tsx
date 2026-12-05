@@ -18,9 +18,7 @@ import type { ForkProjectChatsRow } from '../../../../shared/fork-bots/fork-proj
 import { ForkProjectRoomLine } from './ForkProjectRoomLine'
 import { classifyBotChatCondition } from '../../../../shared/fork-bots/chat-condition-status'
 import { ChatConditionBadge } from './ChatConditionBadge'
-import { ChatFinishPill } from './ChatFinishPill'
 import { UnreadThreadDot } from './UnreadThreadDot'
-import { botTarget } from '@/lib/bot-hosts'
 
 type FiledChat = { bot: Bot; chat: BotChatTreeChat }
 
@@ -55,7 +53,7 @@ function FiledChatLine({ bot, chat }: FiledChat): React.JSX.Element {
     chat.live === 'idle' &&
     chat.runningTotal === 0
   return (
-    <BotChatContextMenu bot={bot} chat={chat} onOpen={open}>
+    <BotChatContextMenu bot={bot} chat={chat} canFinish={canFinish} onOpen={open}>
       <div
         role="button"
         tabIndex={0}
@@ -88,13 +86,6 @@ function FiledChatLine({ bot, chat }: FiledChat): React.JSX.Element {
         <span className="max-w-[30%] shrink-0 truncate rounded-sm bg-muted px-1 text-2xs">
           {bot.name}
         </span>
-        {canFinish ? (
-          <ChatFinishPill
-            target={botTarget(bot)}
-            sessionId={chat.liveSessionId ?? chat.chatId}
-            className="group-hover/fork-chat:opacity-90"
-          />
-        ) : null}
         {condition ? (
           <ChatConditionBadge condition={condition} />
         ) : chat.lastActiveAt > 0 ? (

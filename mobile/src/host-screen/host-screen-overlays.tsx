@@ -153,7 +153,7 @@ export function HostScreenOverlays({ controller }: { controller: HostScreenContr
                       .then((result) =>
                         toast.showToast(
                           result.outcome === 'archived'
-                            ? t('fork.finishChat.archived', 'Chat finished and archived')
+                            ? t('fork.finishChat.archived', 'Chat finalized and archived')
                             : t('fork.finishChat.stillOpen', 'Still open ({{count}})', {
                                 count: result.items.length
                               })
@@ -163,7 +163,7 @@ export function HostScreenOverlays({ controller }: { controller: HostScreenContr
                         toast.showToast(
                           mobileForkActionErrorText(
                             error,
-                            t('fork.finishChat.failed', 'Finish failed'),
+                            t('fork.finishChat.failed', 'Couldn’t finalize the chat'),
                             t
                           )
                         )

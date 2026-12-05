@@ -41,7 +41,7 @@ export function forkChatMenuActions(
           {
             id: 'forkFinish',
             group: 'chat',
-            label: t('fork.finishChat.action', 'Finish'),
+            label: t('fork.finishChat.action', 'Finalize Chat'),
             icon: Check,
             onPress: handlers.onFinish
           }

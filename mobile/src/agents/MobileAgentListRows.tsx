@@ -5,8 +5,6 @@ import { Fragment, memo, useCallback, useState } from 'react'
 import { Alert, Pressable, Text, View } from 'react-native'
 import { formatAgentTypeLabel } from '../../../src/shared/agent-status/presentation/agent-type-label'
 import { ThreadLeadingMark } from './presentation/ThreadLeadingMark'
-import { AgentRowFinishPill } from './AgentRowFinishPill'
-import { chatPaneKeySessionId } from '../../../src/shared/agent-session/view/chat-pane-address'
 import { MobileAgentIcon } from '../components/icons/MobileAgentIcon'
 import { MobileBotAvatar } from '../bots/MobileBotAvatar'
 import { mobileBotAvatarSource } from '../bots/host-bot-row-facts'
@@ -205,11 +203,6 @@ const MobileAgentListRow = memo(function MobileAgentListRow(props: {
   const actionsLabel = t('agents.list.actions', 'Actions for {{title}}', { title })
   const unread = row.unread === true
   const condition = row.stale ? null : classifyAgentDotCondition(row.dotState)
-  // As the desktop's compact row: Finish only for a chat's own pane, once its turn is over.
-  const finishSessionId =
-    !row.offline && (condition === 'done' || condition === 'resolve')
-      ? chatPaneKeySessionId(agent.paneKey)
-      : null
   return (
     <SwipeRowActions
       leading={
@@ -294,9 +287,6 @@ const MobileAgentListRow = memo(function MobileAgentListRow(props: {
               <Text style={[styles.title, unread && styles.titleUnread]} numberOfLines={1}>
                 {row.forked ? <MobileForkMarkedName name={title} /> : title}
               </Text>
-              {finishSessionId ? (
-                <AgentRowFinishPill hostId={row.hostId} sessionId={finishSessionId} />
-              ) : null}
               <MobileChatConditionBadge condition={condition} />
               {time ? <Text style={styles.time}>{time}</Text> : null}
             </View>

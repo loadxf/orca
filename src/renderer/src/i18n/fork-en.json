@@ -253,10 +253,10 @@
       "resolveAction": "Resolve: ask the chat to fix it"
     },
     "finishChat": {
-      "archived": "Chat finished and archived",
+      "archived": "Chat finalized and archived",
       "stillOpen": "Still open ({{count}})",
-      "finishing": "Finishing…",
-      "action": "Finish",
+      "finishing": "Finalizing…",
+      "action": "Finalize Chat",
       "tooltip": "Review this chat for open items, update memory, and archive if complete"
     },
     "switchModel": {
