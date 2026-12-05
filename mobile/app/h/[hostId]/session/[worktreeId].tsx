@@ -50,12 +50,9 @@ export default withWorkspaceRoute(function MobileSessionScreen() {
   const paneKey = firstParam(params.paneKey) ?? ''
   const botItem = firstParam(params.botItem) ?? ''
   const homeDraft = firstParam(params.homeDraft) ?? ''
-  // The menu's way back to this chat: the tab it opened on, standalone so Back returns to the menu.
-  // Read once: a spent paneKey clears from the route without making this another chat.
-  const [opened] = useState(() => ({
-    name: firstParam(params.name),
-    paneKey: firstParam(params.paneKey)
-  }))
+  // The menu's way back to this chat, standalone so Back returns to the menu. No tab: the chat opens
+  // on the one shown last, not the one it was opened on, which may be gone.
+  const [opened] = useState(() => ({ name: firstParam(params.name) }))
   useEffect(() => {
     if (hostId && worktreeId) {
       rememberLastChat({
@@ -63,7 +60,6 @@ export default withWorkspaceRoute(function MobileSessionScreen() {
         worktreeId,
         standalone: true,
         ...(opened.name ? { name: opened.name } : {}),
-        ...(opened.paneKey ? { paneKey: opened.paneKey } : {}),
         ...(executionHost && executionHost !== LOCAL_EXECUTION_HOST_ID ? { executionHost } : {})
       })
     }

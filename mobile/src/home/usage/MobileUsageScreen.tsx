@@ -7,6 +7,7 @@ import type { AccountsSnapshot } from '../../accounts/accounts-snapshot'
 import { useOpenMobileAccounts } from '../../accounts/use-open-mobile-accounts'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { MobileHomeUsageView } from '../pages/MobileHomeUsageView'
+import { useKeepHomeReading } from '../menu/home-menu-bridge'
 import { useHomeUsageFacts } from './home-usage-facts'
 
 /** Settings › Usage: Home's usage view as its own screen, over the Home that keeps each computer's usage stream. */
@@ -16,6 +17,8 @@ export function MobileUsageScreen() {
   const insets = useSafeAreaInsets()
   const openMobileAccounts = useOpenMobileAccounts()
   const facts = useHomeUsageFacts()
+  // Home under Settings keeps its totals read while they show here.
+  useKeepHomeReading()
   const { hosts, hostStates, hostLastConnected } = facts
   // As Home reads it: only a snapshot from this connection shows, never a stored or disconnected one.
   const combine = useCallback(

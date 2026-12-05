@@ -48,7 +48,7 @@ import { homeWorktreeRead } from './home-worktree-read'
 import { useHomeUnreachableHosts } from './use-home-unreachable-hosts'
 import { useMobileHomeHostConnections } from './use-mobile-home-host-connections'
 import { useHomeActiveAgents } from './use-home-active-agents'
-import { useHomeMenuDrawerOpen } from './menu/home-menu-bridge'
+import { useHomeKeptReading } from './menu/home-menu-bridge'
 
 export type MobileHomeData = ReturnType<typeof useMobileHomeData>
 
@@ -71,9 +71,9 @@ export function useMobileHomeData() {
   const onboardingCheckedRef = useRef(false)
   // Drives the agent clock and Home's reads; Home stays mounted under other screens.
   const [homeFocused, setHomeFocused] = useState(false)
-  // The menu drawer over a chat shows Home's data, so Home reads as if focused while it is open.
-  const drawerOpen = useHomeMenuDrawerOpen()
-  const reading = homeFocused || drawerOpen
+  // The menu drawer over a chat and Settings › Usage show Home's data, so Home reads while they show.
+  const keptReading = useHomeKeptReading()
+  const reading = homeFocused || keptReading
   const hosts = useMemo(() => selectConnectableHostProfiles(hostCatalog), [hostCatalog])
   const connections = useMobileHomeHostConnections(hosts, hostCatalog)
   const { allClients, hostLastConnected, hostStates } = connections

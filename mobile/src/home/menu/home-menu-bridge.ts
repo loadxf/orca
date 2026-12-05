@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 import type { AgentListRow } from '../../agents/agent-list-rows'
 import type { HomeBotRow } from '../bots/home-bot-rows'
 import type { MobileHomeData } from '../use-mobile-home-data'
@@ -16,10 +16,11 @@ export type HomeMenuIntent =
   | { kind: 'new-chat' }
 
 let data: MobileHomeData | null = null
-let drawerOpen = false
+// Screens showing Home's data now: the drawer, Settings › Usage.
+let readers = 0
 let intent: HomeMenuIntent | null = null
 const dataListeners = new Set<() => void>()
-const drawerListeners = new Set<() => void>()
+const readerListeners = new Set<() => void>()
 
 const notify = (listeners: Set<() => void>) => {
   for (const listener of listeners) {
@@ -27,7 +28,8 @@ const notify = (listeners: Set<() => void>) => {
   }
 }
 
-export function publishHomeMenuData(next: MobileHomeData): void {
+/** Null once Home is gone, so a screen borrowing its data doesn't show it frozen. */
+export function publishHomeMenuData(next: MobileHomeData | null): void {
   if (next !== data) {
     data = next
     notify(dataListeners)
@@ -46,24 +48,29 @@ export function useHomeMenuData(): MobileHomeData | null {
   return useSyncExternalStore(subscribeData, readData, readData)
 }
 
-export function setHomeMenuDrawerOpen(open: boolean): void {
-  if (open !== drawerOpen) {
-    drawerOpen = open
-    notify(drawerListeners)
-  }
+/** While the calling screen shows, Home keeps reading as if it were focused. */
+export function useKeepHomeReading(): void {
+  useEffect(() => {
+    readers += 1
+    notify(readerListeners)
+    return () => {
+      readers -= 1
+      notify(readerListeners)
+    }
+  }, [])
 }
 
-const readDrawerOpen = () => drawerOpen
-const subscribeDrawer = (listener: () => void) => {
-  drawerListeners.add(listener)
+const readKeptReading = () => readers > 0
+const subscribeReaders = (listener: () => void) => {
+  readerListeners.add(listener)
   return () => {
-    drawerListeners.delete(listener)
+    readerListeners.delete(listener)
   }
 }
 
-/** The drawer shows Home's data, so Home reads as if it were focused while the drawer is open. */
-export function useHomeMenuDrawerOpen(): boolean {
-  return useSyncExternalStore(subscribeDrawer, readDrawerOpen, readDrawerOpen)
+/** A screen over Home shows Home's data, so Home reads as if it were focused while one does. */
+export function useHomeKeptReading(): boolean {
+  return useSyncExternalStore(subscribeReaders, readKeptReading, readKeptReading)
 }
 
 export function requestHomeMenuIntent(next: HomeMenuIntent): void {

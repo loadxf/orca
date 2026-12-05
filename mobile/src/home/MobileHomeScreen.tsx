@@ -51,6 +51,7 @@ export function MobileHomeScreen() {
     [sortedHosts, connectedHosts, hostStates, hostLastConnected, stats]
   )
   useEffect(() => publishHomeMenuData(data), [data])
+  useEffect(() => () => publishHomeMenuData(null), [])
   const insets = useSafeAreaInsets()
   const hostActions = useHomeHostActions(data)
   const { openHostActions } = hostActions
@@ -160,14 +161,16 @@ export function MobileHomeScreen() {
   // The chat the app showed last: the menu's sidebar button goes back to it, as the chat's came here.
   const lastChat = useLastChat()
   const openMobileSession = useOpenMobileSession()
-  const backToChat = lastChat
-    ? {
-        accessibilityLabel: lastChat.params.name
-          ? t('home.menu.backToNamedChat', 'Back to {{chat}}', { chat: lastChat.params.name })
-          : t('home.menu.backToChat', 'Back to the last chat'),
-        onPress: () => openMobileSession(lastChat.params)
-      }
-    : null
+  // Not once its computer is unpaired: the chat it names is gone with it.
+  const backToChat =
+    lastChat && data.hostCatalog.some((host) => host.id === lastChat.params.hostId)
+      ? {
+          accessibilityLabel: lastChat.params.name
+            ? t('home.menu.backToNamedChat', 'Back to {{chat}}', { chat: lastChat.params.name })
+            : t('home.menu.backToChat', 'Back to the last chat'),
+          onPress: () => openMobileSession(lastChat.params)
+        }
+      : null
   const openBot = useCallback(
     (row: HomeBotRow) =>
       row.offline
