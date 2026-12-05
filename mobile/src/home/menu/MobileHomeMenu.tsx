@@ -1,39 +1,36 @@
-import { Menu } from 'lucide-react-native'
+import { PanelLeft, Search } from 'lucide-react-native'
 import { useMemo, useState } from 'react'
-import { Animated as ScrollAnimated, RefreshControl, View } from 'react-native'
-import type { AgentListRowHandlers } from '../../agents/MobileAgentListRows'
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
+import type { AgentListRow } from '../../agents/agent-list-rows'
 import { MobileSearchField } from '../../components/controls/MobileSearchField'
-import { NavBarButton } from '../../components/nav-bar/NavBarButton'
+import { NavBarButton, NavBarButtonOnSheetContext } from '../../components/nav-bar/NavBarButton'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { useResponsiveLayout } from '../../layout/responsive-layout'
-import { spacing } from '../../theme/mobile-theme'
+import { pressedStyle, spacing, type } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
-import { useOpenMobileSession } from '../../session/use-open-mobile-session'
 import type { HomeBotRow } from '../bots/home-bot-rows'
 import { MobileHomeAppMoveBanner } from '../MobileHomeAppMoveBanner'
 import { MobileHomeAppUpdateCard } from '../MobileHomeAppUpdateCard'
 import { MobileHomeEmptyState } from '../MobileHomeEmptyState'
-import {
-  MobileHomePageHeader,
-  MobileHomePageTitle,
-  useMobileHomePageTitle
-} from '../pages/MobileHomePageHeader'
 import type { MobileHomeData } from '../use-mobile-home-data'
 import type { HomeMenuPage } from './MobileHomeMenuPage'
 import { MobileHomeMenuRows, type HomeMenuCounts } from './MobileHomeMenuRows'
 import { MobileHomeMenuSearchResults } from './MobileHomeMenuSearchResults'
 import { MobileHomeRecentChats } from './MobileHomeRecentChats'
-import { useLastChat } from './last-chat-store'
 import { recentChatRows } from './recent-chats'
 
-/** What the app opens on: search, the places to go, and the latest chats. */
+/** The sidebar button in the menu's corner: back to the chat the menu came from. */
+export type HomeMenuPanelButton = Readonly<{ accessibilityLabel: string; onPress: () => void }>
+
+/** What the app opens on, and what slides over a chat: the places to go and the latest chats. */
 export function MobileHomeMenu(props: {
   data: MobileHomeData
-  agentHandlers: AgentListRowHandlers
   /** Space the bar under the list covers. */
   bottomInset: number
+  panel?: HomeMenuPanelButton | null
   onOpenPage: (page: HomeMenuPage) => void
+  onOpenChat: (row: AgentListRow) => void
   onOpenBot: (row: HomeBotRow) => void
   onPairDesktop: () => void
   onPastePairingCode: (code: string) => void
@@ -43,14 +40,9 @@ export function MobileHomeMenu(props: {
   const styles = useThemedStyles(stylesSheet)
   const { isWideLayout, contentMaxWidth } = useResponsiveLayout()
   const { data } = props
+  const [searching, setSearching] = useState(false)
   const [query, setQuery] = useState('')
   const [refreshing, setRefreshing] = useState(false)
-  const tabTitle = useMobileHomePageTitle({ refreshable: true })
-  const title = t('home.menu.title', 'Orca')
-  const header = (
-    <MobileHomePageHeader title={title} tabTitle={tabTitle} leading={<BackToChatButton />} />
-  )
-  const pageTitle = <MobileHomePageTitle title={title} tabTitle={tabTitle} />
   const recent = useMemo(() => recentChatRows(data.agentList), [data.agentList])
   const { bots, agentsNeedingYou, activeAgents, sortedHosts, hostStates } = data
   const counts = useMemo((): HomeMenuCounts => {
@@ -64,21 +56,63 @@ export function MobileHomeMenu(props: {
       online: sortedHosts.filter((host) => hostStates[host.id] === 'connected').length
     }
   }, [bots, agentsNeedingYou, activeAgents, sortedHosts, hostStates])
+  const paired = data.homeListsReady && data.hostCatalog.length > 0
+  const closeSearch = () => {
+    setSearching(false)
+    setQuery('')
+  }
+
+  const header = searching ? (
+    <View style={styles.header}>
+      <MobileSearchField
+        value={query}
+        onChangeText={setQuery}
+        placeholder={t('home.menu.searchPlaceholder', 'Search bots and chats')}
+        autoFocus
+        style={styles.searchField}
+      />
+      <Pressable
+        accessibilityRole="button"
+        onPress={closeSearch}
+        hitSlop={8}
+        style={({ pressed }) => pressed && pressedStyle}
+      >
+        <Text style={styles.cancel}>{t('common.cancel', 'Cancel')}</Text>
+      </Pressable>
+    </View>
+  ) : (
+    // The page is grey, so the round buttons take the fill that reads on it.
+    <NavBarButtonOnSheetContext value>
+      <View style={styles.header}>
+        <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>
+          {t('home.menu.title', 'Orca')}
+        </Text>
+        {paired ? (
+          <NavBarButton
+            icon={Search}
+            accessibilityLabel={t('home.menu.search', 'Search')}
+            onPress={() => setSearching(true)}
+          />
+        ) : null}
+        {props.panel ? (
+          <NavBarButton
+            icon={PanelLeft}
+            accessibilityLabel={props.panel.accessibilityLabel}
+            onPress={props.panel.onPress}
+          />
+        ) : null}
+      </View>
+    </NavBarButtonOnSheetContext>
+  )
 
   // Keychain reads can outlast the splash; show the title instead of a blank frame.
   if (!data.homeListsReady) {
-    return (
-      <>
-        {header}
-        {pageTitle}
-      </>
-    )
+    return header
   }
   if (data.hostCatalog.length === 0) {
     return (
       <>
         {header}
-        {pageTitle}
         <MobileHomeEmptyState
           contentMaxWidth={contentMaxWidth}
           isWideLayout={isWideLayout}
@@ -93,13 +127,12 @@ export function MobileHomeMenu(props: {
     setRefreshing(true)
     void data.refreshAgents().finally(() => setRefreshing(false))
   }
-  const searching = query.trim() !== ''
   return (
     <>
       {header}
-      <ScrollAnimated.ScrollView
-        {...tabTitle.scrollProps}
+      <ScrollView
         contentContainerStyle={[
+          styles.content,
           { paddingBottom: props.bottomInset + spacing.lg },
           isWideLayout && { maxWidth: contentMaxWidth, width: '100%', alignSelf: 'center' }
         ]}
@@ -114,65 +147,48 @@ export function MobileHomeMenu(props: {
           />
         }
       >
-        {pageTitle}
-        <View style={styles.content}>
-          <MobileSearchField
-            value={query}
-            onChangeText={setQuery}
-            placeholder={t('home.menu.searchPlaceholder', 'Search bots and chats')}
-            style={styles.search}
+        {searching && query.trim() !== '' ? (
+          <MobileHomeMenuSearchResults
+            query={query}
+            data={data}
+            onOpenChat={props.onOpenChat}
+            onOpenBot={props.onOpenBot}
+            onClear={() => setQuery('')}
           />
-          {searching ? (
-            <MobileHomeMenuSearchResults
-              query={query}
-              data={data}
-              handlers={props.agentHandlers}
-              onOpenBot={props.onOpenBot}
-              onClear={() => setQuery('')}
-            />
-          ) : (
-            <>
+        ) : searching ? null : (
+          <>
+            <View style={styles.notice}>
               <MobileHomeAppMoveBanner />
-              <MobileHomeMenuRows counts={counts} onOpen={props.onOpenPage} />
-              <MobileHomeRecentChats
-                rows={recent}
-                hosts={sortedHosts}
-                now={data.agentList.now}
-                handlers={props.agentHandlers}
-                onViewAll={() => props.onOpenPage('chats')}
-              />
+            </View>
+            <MobileHomeMenuRows counts={counts} onOpen={props.onOpenPage} />
+            <MobileHomeRecentChats
+              rows={recent}
+              onOpen={props.onOpenChat}
+              onViewAll={() => props.onOpenPage('chats')}
+            />
+            <View style={styles.notice}>
               <MobileHomeAppUpdateCard />
-            </>
-          )}
-        </View>
-      </ScrollAnimated.ScrollView>
+            </View>
+          </>
+        )}
+      </ScrollView>
     </>
   )
 }
 
-/** The chat's own menu button, mirrored here: pressing it again goes back to the chat it came from. */
-function BackToChatButton() {
-  const t = useMobileTranslation()
-  const lastChat = useLastChat()
-  const openMobileSession = useOpenMobileSession()
-  if (!lastChat) {
-    return null
-  }
-  const { params } = lastChat
-  return (
-    <NavBarButton
-      icon={Menu}
-      accessibilityLabel={
-        params.name
-          ? t('home.menu.backToNamedChat', 'Back to {{chat}}', { chat: params.name })
-          : t('home.menu.backToChat', 'Back to the last chat')
-      }
-      onPress={() => openMobileSession(params)}
-    />
-  )
-}
-
-const stylesSheet = themedStyleSheet(() => ({
-  content: { paddingHorizontal: spacing.lg },
-  search: { marginBottom: spacing.lg }
+const stylesSheet = themedStyleSheet((colors) => ({
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    minHeight: 64,
+    paddingHorizontal: spacing.lg,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.separator
+  },
+  title: { ...type.pageTitle, flex: 1, color: colors.textPrimary },
+  searchField: { flex: 1 },
+  cancel: { ...type.navAction, color: colors.accentBlue },
+  content: { paddingTop: spacing.sm, paddingHorizontal: spacing.xs },
+  notice: { paddingHorizontal: spacing.md }
 }))

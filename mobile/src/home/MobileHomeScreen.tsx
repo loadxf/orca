@@ -27,7 +27,8 @@ import { MobileHomeMenuBar } from './menu/MobileHomeMenuBar'
 import { MobileHomeMenuPage, type HomeMenuPage } from './menu/MobileHomeMenuPage'
 import { MobileHomeMenuPageContent } from './menu/MobileHomeMenuPageContent'
 import { MobileNewChatPanel } from './new-chat/MobileNewChatPanel'
-import { readLastChat } from './menu/last-chat-store'
+import { readLastChat, useLastChat } from './menu/last-chat-store'
+import { useOpenMobileSession } from '../session/use-open-mobile-session'
 import { useNewChat } from './new-chat/use-new-chat'
 import { useHomeHostActions } from './use-home-host-actions'
 
@@ -154,6 +155,17 @@ export function MobileHomeScreen() {
     [router]
   )
   const openSettings = useCallback(() => router.push('/settings'), [router])
+  // The chat the app showed last: the menu's sidebar button goes back to it, as the chat's came here.
+  const lastChat = useLastChat()
+  const openMobileSession = useOpenMobileSession()
+  const backToChat = lastChat
+    ? {
+        accessibilityLabel: lastChat.params.name
+          ? t('home.menu.backToNamedChat', 'Back to {{chat}}', { chat: lastChat.params.name })
+          : t('home.menu.backToChat', 'Back to the last chat'),
+        onPress: () => openMobileSession(lastChat.params)
+      }
+    : null
   const openBot = useCallback(
     (row: HomeBotRow) =>
       row.offline
@@ -211,9 +223,10 @@ export function MobileHomeScreen() {
             <View style={styles.fill}>
               <MobileHomeMenu
                 data={data}
-                agentHandlers={agentActions.handlers}
                 bottomInset={0}
+                panel={backToChat}
                 onOpenPage={setPage}
+                onOpenChat={agentActions.handlers.onOpen}
                 onOpenBot={openBot}
                 onPairDesktop={pairDesktop}
                 onPastePairingCode={pastePairingCode}

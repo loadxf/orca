@@ -95,6 +95,8 @@ export function MobileHomePageHeader(props: {
   const folded = useSyncExternalStore(tabTitle.fold.subscribe, tabTitle.fold.get)
   return (
     <NavBar
+      // Home's pages are grey under white groups, so the bar takes their grey.
+      grouped
       leading={
         props.leading ??
         (props.onBack ? (

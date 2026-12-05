@@ -1,13 +1,14 @@
-import { Settings, SquarePen, X, type LucideIcon } from 'lucide-react-native'
-import { ActivityIndicator, Pressable, Text, View } from 'react-native'
+import { ArrowUp, Settings, SquarePen, X, type LucideIcon } from 'lucide-react-native'
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native'
 import { pressFeedbackStyle } from '../../components/controls/press-feedback'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { useReduceMotion } from '../../platform/accessibility/use-reduced-motion'
-import { radii, spacing, type } from '../../theme/mobile-theme'
+import { radii, spacing } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 
-const ACTION_HEIGHT = 44
+const QUIET_SIZE = 48
+const PRIMARY_SIZE = 56
 
 /** While New chat's choices are open, the bar's buttons cancel or start that chat. */
 export type MenuBarChoosing = Readonly<{
@@ -18,8 +19,8 @@ export type MenuBarChoosing = Readonly<{
 }>
 
 /**
- * The menu's foot: Settings at the left, New chat at the right, as in the Claude app. While choosing,
- * Settings becomes Cancel and New chat becomes Start chat in the same place.
+ * The menu's foot, as in the Claude app: a round Settings button at the left and the dark New chat
+ * button at the right. While choosing, they become Cancel and Start chat in the same places.
  */
 export function MobileHomeMenuBar(props: {
   bottomInset: number
@@ -41,12 +42,19 @@ export function MobileHomeMenuBar(props: {
   const primary = choosing
     ? {
         label: t('home.menu.startChat', 'Start chat'),
+        icon: ArrowUp,
         onPress: choosing.onStart,
         disabled: !choosing.canStart || choosing.starting
       }
     : props.onNewChat
-      ? { label: t('home.menu.newChat', 'New chat'), onPress: props.onNewChat, disabled: false }
+      ? {
+          label: t('home.menu.newChat', 'New chat'),
+          icon: SquarePen,
+          onPress: props.onNewChat,
+          disabled: false
+        }
       : null
+  const PrimaryIcon: LucideIcon | undefined = primary?.icon
   return (
     <View
       style={[styles.bar, { paddingBottom: Math.max(props.bottomInset, spacing.md) }]}
@@ -62,10 +70,9 @@ export function MobileHomeMenuBar(props: {
           pressFeedbackStyle('button', pressed, { fill: colors.translucentFill, reduceMotion })
         ]}
       >
-        <QuietIcon size={20} color={colors.textSecondary} />
-        <Text style={styles.quietLabel}>{quiet.label}</Text>
+        <QuietIcon size={20} color={colors.textPrimary} />
       </Pressable>
-      {primary ? (
+      {primary && PrimaryIcon ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={primary.label}
@@ -75,16 +82,16 @@ export function MobileHomeMenuBar(props: {
           hitSlop={4}
           style={({ pressed }) => [
             styles.primary,
-            primary.disabled && !choosing?.starting && styles.primaryDisabled,
-            pressFeedbackStyle('button', pressed, { fill: colors.translucentFill, reduceMotion })
+            pressFeedbackStyle('button', pressed, { fill: colors.translucentFill, reduceMotion }),
+            // After the press feedback, whose resting opacity would undo the dimming.
+            primary.disabled && !choosing?.starting && styles.primaryDisabled
           ]}
         >
           {choosing?.starting ? (
             <ActivityIndicator size="small" color={colors.onCreateActionFill} />
           ) : (
-            <SquarePen size={18} color={colors.onCreateActionFill} strokeWidth={2.2} />
+            <PrimaryIcon size={22} color={colors.onCreateActionFill} strokeWidth={2.2} />
           )}
-          <Text style={styles.primaryLabel}>{primary.label}</Text>
         </Pressable>
       ) : null}
     </View>
@@ -96,29 +103,29 @@ const stylesSheet = themedStyleSheet((colors) => ({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingTop: spacing.sm,
+    paddingTop: spacing.md,
     paddingHorizontal: spacing.lg,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.separator,
     backgroundColor: colors.groupedPage
   },
   quiet: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    minHeight: ACTION_HEIGHT,
-    paddingHorizontal: spacing.md,
-    marginLeft: -spacing.md,
-    borderRadius: radii.control
-  },
-  quietLabel: { ...type.button, fontWeight: '500', color: colors.textPrimary },
-  primary: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    height: ACTION_HEIGHT,
-    paddingHorizontal: spacing.lg,
+    width: QUIET_SIZE,
+    height: QUIET_SIZE,
     borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.floatingCardBorder,
+    backgroundColor: colors.sheetGroup
+  },
+  primary: {
+    width: PRIMARY_SIZE,
+    height: PRIMARY_SIZE,
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
     backgroundColor: colors.createActionFill
   },
-  primaryDisabled: { opacity: 0.45 },
-  primaryLabel: { ...type.button, color: colors.onCreateActionFill }
+  primaryDisabled: { opacity: 0.45 }
 }))

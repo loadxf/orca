@@ -1,37 +1,36 @@
+import { Users } from 'lucide-react-native'
 import { useMemo } from 'react'
-import { View } from 'react-native'
+import { Pressable, Text, View } from 'react-native'
 import type { AgentListRow } from '../../agents/agent-list-rows'
-import { MobileAgentListRows, type AgentListRowHandlers } from '../../agents/MobileAgentListRows'
+import { mobileBotAvatarSource } from '../../bots/host-bot-row-facts'
+import { MobileBotAvatar } from '../../bots/MobileBotAvatar'
 import { MobileNoMatchState } from '../../components/feedback/MobileStateView'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
-import { useThemedStyles } from '../../theme/themed-styles'
+import { radii, spacing, type } from '../../theme/mobile-theme'
+import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
+import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import type { HomeBotRow } from '../bots/home-bot-rows'
-import { MobileHomeBotRows } from '../bots/MobileHomeBotRow'
-import { homeListStylesSheet } from '../home-list-styles'
-import { MobileHomeSectionHeading } from '../MobileHomeSectionHeading'
 import { DEFAULT_HOME_BOTS_FILTER, filterHomeBotRows } from '../pages/MobileHomeBotsBottomBar'
 import type { MobileHomeData } from '../use-mobile-home-data'
+import { MobileHomeChatList } from './MobileHomeRecentChats'
 import { recentChatRows } from './recent-chats'
 
 /** What the menu's search finds: bots by name or computer, then open chats by their title, workspace or project. */
 export function MobileHomeMenuSearchResults(props: {
   query: string
   data: MobileHomeData
-  handlers: AgentListRowHandlers
+  onOpenChat: (row: AgentListRow) => void
   onOpenBot: (row: HomeBotRow) => void
   onClear: () => void
 }) {
   const t = useMobileTranslation()
-  const list = useThemedStyles(homeListStylesSheet)
+  const styles = useThemedStyles(stylesSheet)
   const { query, data } = props
   const bots = useMemo(
     () => filterHomeBotRows(data.bots.rows, query, DEFAULT_HOME_BOTS_FILTER),
     [data.bots.rows, query]
   )
-  const chats: AgentListRow[] = useMemo(
-    () => recentChatRows(data.agentList, query),
-    [data.agentList, query]
-  )
+  const chats = useMemo(() => recentChatRows(data.agentList, query), [data.agentList, query])
   if (bots.length === 0 && chats.length === 0) {
     return (
       <MobileNoMatchState
@@ -47,35 +46,72 @@ export function MobileHomeMenuSearchResults(props: {
     <>
       {bots.length > 0 ? (
         <>
-          <MobileHomeSectionHeading
-            title={t('home.menu.bots', 'Bots')}
-            count={bots.length}
-            first={false}
-          />
-          <View style={list.group}>
-            <MobileHomeBotRows rows={bots} grouped onOpen={props.onOpenBot} />
-          </View>
+          <Text style={styles.heading} accessibilityRole="header">
+            {t('home.menu.bots', 'Bots')}
+          </Text>
+          {bots.map((row) => (
+            <BotResult key={row.key} row={row} onOpen={props.onOpenBot} />
+          ))}
         </>
       ) : null}
       {chats.length > 0 ? (
         <>
-          <MobileHomeSectionHeading
-            title={t('home.menu.chats', 'Chats')}
-            count={chats.length}
-            first={false}
-          />
-          <View style={list.group}>
-            <MobileAgentListRows
-              rows={chats}
-              footer="workspace"
-              nameDesktop={data.sortedHosts.length > 1}
-              hosts={data.sortedHosts}
-              now={data.agentList.now}
-              handlers={props.handlers}
-            />
-          </View>
+          <Text style={styles.heading} accessibilityRole="header">
+            {t('home.menu.chats', 'Chats')}
+          </Text>
+          <MobileHomeChatList rows={chats} onOpen={props.onOpenChat} />
         </>
       ) : null}
     </>
   )
 }
+
+function BotResult(props: { row: HomeBotRow; onOpen: (row: HomeBotRow) => void }) {
+  const colors = useMobileColors()
+  const styles = useThemedStyles(stylesSheet)
+  const { row } = props
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${row.title}, ${row.hostLabel}`}
+      onPress={() => props.onOpen(row)}
+      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+    >
+      <View style={styles.mark}>
+        {row.kind === 'bot' ? (
+          <MobileBotAvatar avatar={mobileBotAvatarSource(row.bot)} size={20} />
+        ) : (
+          <Users size={18} color={colors.textSecondary} />
+        )}
+      </View>
+      <Text style={styles.title} numberOfLines={1}>
+        {row.title}
+      </Text>
+      <Text style={styles.place} numberOfLines={1}>
+        {row.hostLabel}
+      </Text>
+    </Pressable>
+  )
+}
+
+const stylesSheet = themedStyleSheet((colors) => ({
+  heading: {
+    ...type.body,
+    color: colors.textMuted,
+    paddingHorizontal: spacing.lg,
+    marginTop: spacing.lg,
+    marginBottom: spacing.xs
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.lg,
+    minHeight: 48,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radii.control
+  },
+  rowPressed: { backgroundColor: colors.translucentFill },
+  mark: { width: 22, alignItems: 'center' },
+  title: { ...type.body, flex: 1, color: colors.textPrimary },
+  place: { ...type.footnote, color: colors.textMuted, maxWidth: '40%' }
+}))

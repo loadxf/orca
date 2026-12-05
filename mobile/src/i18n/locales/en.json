@@ -931,7 +931,6 @@
       "offline": "Offline",
       "onlineOf": "{{online}} of {{total}} online",
       "needsMe": "Needs me",
-      "allClear": "All clear",
       "bots": "Bots",
       "projects": "Projects",
       "activeCount": "{{count}} active",
@@ -940,12 +939,15 @@
       "noMatches": "No bots or chats match “{{query}}”",
       "clearSearch": "Clear search",
       "chats": "Chats",
-      "recent": "Recent",
+      "recent": "Recents",
       "noChats": "No open chats yet.",
       "viewAll": "View all",
       "startChat": "Start chat",
       "backToNamedChat": "Back to {{chat}}",
-      "backToChat": "Back to the last chat"
+      "backToChat": "Back to the last chat",
+      "search": "Search",
+      "chatNeedsYou": "needs you",
+      "chatUnread": "unread"
     },
     "chats": {
       "emptyTitle": "No open chats",
