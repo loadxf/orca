@@ -3515,7 +3515,6 @@
       "requestFailed": "Anfrage fehlgeschlagen: {{method}}"
     },
     "header": {
-      "backToWorktrees": "Zurück zu den Worktrees",
       "moreActions": "Weitere Sitzungsaktionen",
       "reconnectToDesktop": "Erneut mit dem Desktop verbinden",
       "showSidebar": "Seitenleiste anzeigen",

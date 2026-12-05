@@ -2,7 +2,7 @@ import { useRef, useSyncExternalStore } from 'react'
 import { StyleSheet, View, type HostInstance } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { GestureDetector } from 'react-native-gesture-handler'
-import { ChevronLeft, MoreHorizontal, PanelLeftOpen } from 'lucide-react-native'
+import { Menu, MoreHorizontal, PanelLeftOpen } from 'lucide-react-native'
 import { MobileBotAvatar } from '../bots/MobileBotAvatar'
 import { NavBar, NavBarRefreshLine } from '../components/nav-bar/NavBar'
 import { useRefreshHint } from '../query/refresh-hint'
@@ -28,7 +28,7 @@ import type { MobileSessionController } from './use-mobile-session-controller'
 import { useTopChromeSpace } from '../layout/use-top-chrome-space'
 import { useKeyboardPersistingTaps } from '../platform/keyboard/keyboard-persisting-taps'
 
-/** One 52 pt bar: back, the open tab (the workspace under it), ⋯, and the tab count that opens the sidebar. */
+/** One 52 pt bar: the app's menu, the open tab (the workspace under it), ⋯, and the tab count that opens the sidebar. */
 export function MobileSessionHeader({
   controller,
   homeChatId,
@@ -50,7 +50,7 @@ export function MobileSessionHeader({
     forceReconnectHost,
     worktreeName,
     setShowHeaderMoreActions,
-    requestLeaveSession,
+    requestOpenMenu,
     showConnectionRetry,
     terminalSummary,
     routeBot,
@@ -97,9 +97,9 @@ export function MobileSessionHeader({
         />
       ) : null}
       <NavBarButton
-        accessibilityLabel={t('session.header.backToWorktrees', 'Back to worktrees')}
-        icon={ChevronLeft}
-        onPress={press(requestLeaveSession)}
+        accessibilityLabel={t('session.header.openMenu', 'Open menu')}
+        icon={Menu}
+        onPress={press(requestOpenMenu)}
       />
     </>
   )

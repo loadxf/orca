@@ -1,5 +1,5 @@
 import { useFocusEffect } from 'expo-router'
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Alert, BackHandler, View } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
@@ -42,6 +42,7 @@ import { MobileHomeMenuBar } from './menu/MobileHomeMenuBar'
 import { MobileHomeMenuPage, type HomeMenuPage } from './menu/MobileHomeMenuPage'
 import { MobileHomeMenuPageContent } from './menu/MobileHomeMenuPageContent'
 import { MobileNewChatPanel } from './new-chat/MobileNewChatPanel'
+import { readLastChat } from './menu/last-chat-store'
 import { useNewChat } from './new-chat/use-new-chat'
 
 export function MobileHomeScreen() {
@@ -107,6 +108,18 @@ export function MobileHomeScreen() {
   const newChat = useNewChat(data)
   const { hide: hideNewChat } = newChat
   const choosing = newChat.open && page === null
+  // Leaving a chat, by its menu button or Back, lands on the menu, not the page it was opened from.
+  const chatSeenAt = useRef(0)
+  useFocusEffect(
+    useCallback(() => {
+      const shownAt = readLastChat()?.shownAt ?? 0
+      if (shownAt > chatSeenAt.current) {
+        chatSeenAt.current = shownAt
+        setPage(null)
+        hideNewChat()
+      }
+    }, [hideNewChat])
+  )
 
   // Android Back closes New chat's choices, or a page back to the menu, before it leaves the app.
   useFocusEffect(

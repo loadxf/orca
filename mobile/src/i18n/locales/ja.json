@@ -3503,7 +3503,6 @@
       "requestFailed": "リクエストに失敗しました: {{method}}"
     },
     "header": {
-      "backToWorktrees": "ワークツリー一覧に戻る",
       "moreActions": "セッションのその他の操作",
       "reconnectToDesktop": "デスクトップに再接続",
       "showSidebar": "サイドバーを表示",

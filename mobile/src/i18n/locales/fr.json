@@ -3630,7 +3630,6 @@
       "requestFailed": "Échec de la requête : {{method}}"
     },
     "header": {
-      "backToWorktrees": "Retour aux worktrees",
       "moreActions": "Autres actions de la session",
       "reconnectToDesktop": "Se reconnecter à l'ordinateur",
       "showSidebar": "Afficher la barre latérale",

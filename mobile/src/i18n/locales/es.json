@@ -3630,7 +3630,6 @@
       "requestFailed": "La solicitud falló: {{method}}"
     },
     "header": {
-      "backToWorktrees": "Volver a los worktrees",
       "moreActions": "Más acciones de la sesión",
       "reconnectToDesktop": "Volver a conectar con el escritorio",
       "showSidebar": "Mostrar barra lateral",

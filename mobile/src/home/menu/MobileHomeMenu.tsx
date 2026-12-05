@@ -1,12 +1,15 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { Menu } from 'lucide-react-native'
+import { useMemo, useState } from 'react'
 import { Animated as ScrollAnimated, RefreshControl, View } from 'react-native'
 import type { AgentListRowHandlers } from '../../agents/MobileAgentListRows'
 import { MobileSearchField } from '../../components/controls/MobileSearchField'
+import { NavBarButton } from '../../components/nav-bar/NavBarButton'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { useResponsiveLayout } from '../../layout/responsive-layout'
 import { spacing } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
+import { useOpenMobileSession } from '../../session/use-open-mobile-session'
 import type { HomeBotRow } from '../bots/home-bot-rows'
 import { MobileHomeAppMoveBanner } from '../MobileHomeAppMoveBanner'
 import { MobileHomeAppUpdateCard } from '../MobileHomeAppUpdateCard'
@@ -21,6 +24,7 @@ import type { HomeMenuPage } from './MobileHomeMenuPage'
 import { MobileHomeMenuRows, type HomeMenuCounts } from './MobileHomeMenuRows'
 import { MobileHomeMenuSearchResults } from './MobileHomeMenuSearchResults'
 import { MobileHomeRecentChats } from './MobileHomeRecentChats'
+import { useLastChat } from './last-chat-store'
 import { recentChatRows } from './recent-chats'
 
 /** What the app opens on: search, the places to go, and the latest chats. */
@@ -29,8 +33,6 @@ export function MobileHomeMenu(props: {
   agentHandlers: AgentListRowHandlers
   /** Space the bar under the list covers. */
   bottomInset: number
-  /** The bar's leading button, e.g. the way back to the last chat. */
-  leading?: ReactNode
   onOpenPage: (page: HomeMenuPage) => void
   onOpenBot: (row: HomeBotRow) => void
   onPairDesktop: () => void
@@ -45,7 +47,9 @@ export function MobileHomeMenu(props: {
   const [refreshing, setRefreshing] = useState(false)
   const tabTitle = useMobileHomeTabTitle({ refreshable: true })
   const title = t('home.menu.title', 'Orca')
-  const header = <MobileHomeTabHeader title={title} tabTitle={tabTitle} leading={props.leading} />
+  const header = (
+    <MobileHomeTabHeader title={title} tabTitle={tabTitle} leading={<BackToChatButton />} />
+  )
   const pageTitle = <MobileHomeTabTitle title={title} tabTitle={tabTitle} />
   const recent = useMemo(() => recentChatRows(data.agentList), [data.agentList])
   const { bots, agentsNeedingYou, activeAgents, sortedHosts, hostStates } = data
@@ -143,6 +147,28 @@ export function MobileHomeMenu(props: {
         </View>
       </ScrollAnimated.ScrollView>
     </>
+  )
+}
+
+/** The chat's own menu button, mirrored here: pressing it again goes back to the chat it came from. */
+function BackToChatButton() {
+  const t = useMobileTranslation()
+  const lastChat = useLastChat()
+  const openMobileSession = useOpenMobileSession()
+  if (!lastChat) {
+    return null
+  }
+  const { params } = lastChat
+  return (
+    <NavBarButton
+      icon={Menu}
+      accessibilityLabel={
+        params.name
+          ? t('home.menu.backToNamedChat', 'Back to {{chat}}', { chat: params.name })
+          : t('home.menu.backToChat', 'Back to the last chat')
+      }
+      onPress={() => openMobileSession(params)}
+    />
   )
 }
 

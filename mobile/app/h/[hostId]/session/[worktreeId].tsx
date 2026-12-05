@@ -3,7 +3,7 @@ import {
   useWorkspaceExecutionHost,
   workspaceRouteParams
 } from '../../../../src/navigation/workspace-execution-host'
-import { useCallback } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { firstParam } from '../../../../src/navigation/route-param-reader'
 import { STANDALONE_SESSION_PARAM } from '../../../../src/navigation/host-stack-navigation'
@@ -22,6 +22,8 @@ import {
 import { MobileWebShellScreen } from '../../../../src/mobile-web-shell/MobileWebShellScreen'
 import type { BridgeClearableRouteParam } from '../../../../src/mobile-web-shell/bridge/page-lifecycle/bridge-route-update'
 import { PageRouteUnavailableScreen } from '../../../../src/mobile-web-shell/presentation/PageRouteUnavailableScreen'
+import { rememberLastChat } from '../../../../src/home/menu/last-chat-store'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../../src/shared/execution-host/execution-host'
 
 // paneKey selects a tab within the current session, not a new identity; remounting on it reloads the page and loses repeated taps.
 // Deliver it as a route update via repeated init only to supporting pages, then clear the native param so later init cannot replay it (ruling 33.1).
@@ -48,6 +50,24 @@ export default withWorkspaceRoute(function MobileSessionScreen() {
   const paneKey = firstParam(params.paneKey) ?? ''
   const botItem = firstParam(params.botItem) ?? ''
   const homeDraft = firstParam(params.homeDraft) ?? ''
+  // The menu's way back to this chat: the tab it opened on, standalone so Back returns to the menu.
+  // Read once: a spent paneKey clears from the route without making this another chat.
+  const [opened] = useState(() => ({
+    name: firstParam(params.name),
+    paneKey: firstParam(params.paneKey)
+  }))
+  useEffect(() => {
+    if (hostId && worktreeId) {
+      rememberLastChat({
+        hostId,
+        worktreeId,
+        standalone: true,
+        ...(opened.name ? { name: opened.name } : {}),
+        ...(opened.paneKey ? { paneKey: opened.paneKey } : {}),
+        ...(executionHost && executionHost !== LOCAL_EXECUTION_HOST_ID ? { executionHost } : {})
+      })
+    }
+  }, [hostId, worktreeId, executionHost, opened])
   // Clear only the consumed request; a newer tap must survive.
   const eraseRequest = useCallback(
     (param: BridgeClearableRouteParam, value: string) => {

@@ -943,7 +943,9 @@
       "recent": "Recent",
       "noChats": "No open chats yet.",
       "viewAll": "View all",
-      "startChat": "Start chat"
+      "startChat": "Start chat",
+      "backToNamedChat": "Back to {{chat}}",
+      "backToChat": "Back to the last chat"
     },
     "chats": {
       "emptyTitle": "No open chats",
@@ -2698,7 +2700,6 @@
     },
     "header": {
       "showSidebar": "Show sidebar",
-      "backToWorktrees": "Back to worktrees",
       "terminalTitle": "Terminal",
       "reconnectToDesktop": "Reconnect to desktop",
       "moreActions": "More session actions",
@@ -2707,7 +2708,8 @@
       "sourceControl": "Source control",
       "itemsNeedYou": "Items, {{count}} need you",
       "items": "Items",
-      "textSize": "Text size"
+      "textSize": "Text size",
+      "openMenu": "Open menu"
     },
     "headerMoreActionsSheet": {
       "agentHistory": "Agent history",

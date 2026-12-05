@@ -3508,7 +3508,6 @@
       "requestFailed": "请求失败：{{method}}"
     },
     "header": {
-      "backToWorktrees": "返回工作树",
       "moreActions": "更多会话操作",
       "reconnectToDesktop": "重新连接到桌面",
       "showSidebar": "显示侧边栏",

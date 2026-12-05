@@ -116,7 +116,15 @@ export function useMobileSessionMarkdownActions(scope: MobileSessionMarkdownActi
     return drafts
   }, [markdownDocs, sessionTabs, t])
 
+  // Where the leave asked for lands: the opener (Back), or the app's menu (the header's menu button).
+  const leaveTargetRef = useRef<'back' | 'menu'>('back')
   const leaveSession = useCallback(() => {
+    if (leaveTargetRef.current === 'menu') {
+      leaveTargetRef.current = 'back'
+      // The menu is the app's first screen; the page hands this to the shell, which pops back to it.
+      router.dismissTo('/')
+      return
+    }
     // A standalone session has no list beneath; the page's Back hands the exit to the shell.
     if (router.canGoBack() || standalone) {
       router.back()
@@ -137,18 +145,24 @@ export function useMobileSessionMarkdownActions(scope: MobileSessionMarkdownActi
     [draftScope, leaveSession]
   )
 
-  const requestLeaveSession = useCallback(() => {
-    if (holdLeaveForDictation()) {
-      return
-    }
-    const dirtyDrafts = getDirtyMarkdownDrafts()
-    if (dirtyDrafts.length === 0) {
-      leaveSession()
-      return
-    }
-    Keyboard.dismiss()
-    setLeaveDrafts(dirtyDrafts)
-  }, [getDirtyMarkdownDrafts, holdLeaveForDictation, leaveSession])
+  const requestLeave = useCallback(
+    (target: 'back' | 'menu') => {
+      leaveTargetRef.current = target
+      if (holdLeaveForDictation()) {
+        return
+      }
+      const dirtyDrafts = getDirtyMarkdownDrafts()
+      if (dirtyDrafts.length === 0) {
+        leaveSession()
+        return
+      }
+      Keyboard.dismiss()
+      setLeaveDrafts(dirtyDrafts)
+    },
+    [getDirtyMarkdownDrafts, holdLeaveForDictation, leaveSession]
+  )
+  const requestLeaveSession = useCallback(() => requestLeave('back'), [requestLeave])
+  const requestOpenMenu = useCallback(() => requestLeave('menu'), [requestLeave])
 
   // Native always claims Back to avoid root exit; the web shell already pops, so only dirty drafts and dictation need a claim.
   const hasDirtyDraft = getDirtyMarkdownDrafts().length > 0
@@ -290,6 +304,7 @@ export function useMobileSessionMarkdownActions(scope: MobileSessionMarkdownActi
     leaveSession,
     leaveSessionDroppingDrafts,
     requestLeaveSession,
+    requestOpenMenu,
     discardMarkdownLocalContent,
     confirmDiscardMarkdown,
     saveMarkdownTab
