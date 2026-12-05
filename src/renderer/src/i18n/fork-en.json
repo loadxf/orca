@@ -256,8 +256,7 @@
       "archived": "Chat finalized and archived",
       "stillOpen": "Still open ({{count}})",
       "finishing": "Finalizing…",
-      "action": "Finalize Chat",
-      "tooltip": "Review this chat for open items, update memory, and archive if complete"
+      "action": "Finalize Chat"
     },
     "switchModel": {
       "menuItem": "Switch provider…",
