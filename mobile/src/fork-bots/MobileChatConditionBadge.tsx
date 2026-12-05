@@ -1,4 +1,4 @@
-import { Pressable, Text, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import { CircleAlert, CircleCheck, CircleDashed, TriangleAlert } from 'lucide-react-native'
 import type { ChatConditionStatus } from '../../../src/shared/fork-bots/chat-condition-status'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
@@ -21,7 +21,8 @@ export function MobileChatConditionBadge({
   if (!condition) {
     return null
   }
-  const iconSize = size === 'sm' ? 13 : 11
+  // The icon alone stands for the status; its word is what a screen reader says.
+  const iconSize = size === 'sm' ? 16 : 14
   const color =
     condition === 'done'
       ? colors.chatConditionDone
@@ -51,14 +52,6 @@ export function MobileChatConditionBadge({
       <TriangleAlert size={iconSize} color={color} />
     )
 
-  const content = (
-    <>
-      {icon}
-      <Text style={[styles.label, size === 'sm' && styles.labelSm, { color }]} numberOfLines={1}>
-        {label}
-      </Text>
-    </>
-  )
   if (onPress) {
     return (
       <Pressable
@@ -72,13 +65,19 @@ export function MobileChatConditionBadge({
         )}
         testID={`chat-condition-${condition}`}
       >
-        {content}
+        {icon}
       </Pressable>
     )
   }
   return (
-    <View style={styles.root} testID={`chat-condition-${condition}`}>
-      {content}
+    <View
+      style={styles.root}
+      testID={`chat-condition-${condition}`}
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel={label}
+    >
+      {icon}
     </View>
   )
 }
@@ -87,17 +86,7 @@ const stylesSheet = themedStyleSheet(() => ({
   root: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
     flexShrink: 0
-  },
-  label: {
-    fontSize: 11,
-    fontWeight: '500',
-    lineHeight: 14
-  },
-  labelSm: {
-    fontSize: 12,
-    lineHeight: 16
   },
   pressed: {
     opacity: 0.6

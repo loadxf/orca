@@ -19,8 +19,8 @@ export function ChatConditionBadge({
   if (!condition) {
     return null
   }
-  const iconClass = size === 'sm' ? 'size-3.5 shrink-0' : 'size-3 shrink-0'
-  const textClass = size === 'sm' ? 'text-xs font-medium' : 'text-2xs font-medium'
+  // The icon alone stands for the status; its word is the tooltip and what a screen reader says.
+  const iconClass = size === 'sm' ? 'size-4 shrink-0' : 'size-3.5 shrink-0'
 
   const label =
     condition === 'done'
@@ -54,12 +54,7 @@ export function ChatConditionBadge({
       <TriangleAlert className={iconClass} aria-hidden="true" />
     )
 
-  const classes = cn(
-    'inline-flex shrink-0 items-center gap-1 whitespace-nowrap leading-none',
-    textClass,
-    toneClass,
-    className
-  )
+  const classes = cn('inline-flex shrink-0 items-center leading-none', toneClass, className)
   if (onClick) {
     return (
       <button
@@ -67,20 +62,25 @@ export function ChatConditionBadge({
         data-chat-condition={condition}
         className={cn(
           classes,
-          'cursor-pointer rounded-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+          'cursor-pointer rounded-sm hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
         )}
         title={t('fork.chatCondition.resolveAction', 'Resolve: ask the chat to fix it')}
+        aria-label={t('fork.chatCondition.resolveAction', 'Resolve: ask the chat to fix it')}
         onClick={onClick}
       >
         {icon}
-        <span>{label}</span>
       </button>
     )
   }
   return (
-    <span data-chat-condition={condition} className={classes}>
+    <span
+      data-chat-condition={condition}
+      className={classes}
+      role="img"
+      aria-label={label}
+      title={label}
+    >
       {icon}
-      <span>{label}</span>
     </span>
   )
 }

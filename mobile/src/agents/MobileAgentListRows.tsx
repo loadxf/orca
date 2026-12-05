@@ -300,22 +300,9 @@ const MobileAgentListRow = memo(function MobileAgentListRow(props: {
               <MobileChatConditionBadge condition={condition} />
               {time ? <Text style={styles.time}>{time}</Text> : null}
             </View>
-            {stateWord || preview ? (
+            {/* The status shows as the badge's icon; its word is in the row's spoken label. */}
+            {preview ? (
               <Text style={styles.preview} numberOfLines={1}>
-                {stateWord ? (
-                  <Text
-                    style={
-                      row.dotState === 'failed'
-                        ? styles.stateFailed
-                        : needsYou
-                          ? styles.stateNeedsYou
-                          : undefined
-                    }
-                  >
-                    {stateWord}
-                  </Text>
-                ) : null}
-                {stateWord && preview ? ' · ' : ''}
                 {preview}
               </Text>
             ) : null}
@@ -366,8 +353,6 @@ const stylesSheet = themedStyleSheet((colors) => ({
   titleUnread: { fontWeight: '600' },
   time: { ...type.meta, color: colors.textMuted },
   preview: { ...type.rowSubtitle, color: colors.textSecondary },
-  stateNeedsYou: { color: colors.agentQuestionText, fontWeight: '600' },
-  stateFailed: { color: colors.statusRed, fontWeight: '600' },
   footer: { flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 },
   place: { ...type.meta, flexShrink: 1, color: colors.textMuted },
   trailing: { flexDirection: 'row', alignItems: 'center', gap: 8, marginLeft: 'auto' },
