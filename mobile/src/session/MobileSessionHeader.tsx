@@ -2,7 +2,7 @@ import { useRef, useSyncExternalStore } from 'react'
 import { StyleSheet, View, type HostInstance } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { GestureDetector } from 'react-native-gesture-handler'
-import { Menu, MoreHorizontal, PanelLeftOpen } from 'lucide-react-native'
+import { MoreHorizontal, PanelLeft, PanelLeftOpen } from 'lucide-react-native'
 import { MobileBotAvatar } from '../bots/MobileBotAvatar'
 import { NavBar, NavBarRefreshLine } from '../components/nav-bar/NavBar'
 import { useRefreshHint } from '../query/refresh-hint'
@@ -27,6 +27,7 @@ import { useHostSidebarReveal } from '../layout/host-sidebar-reveal'
 import type { MobileSessionController } from './use-mobile-session-controller'
 import { useTopChromeSpace } from '../layout/use-top-chrome-space'
 import { useKeyboardPersistingTaps } from '../platform/keyboard/keyboard-persisting-taps'
+import { useRouteHandoff } from '../navigation/route-handoff'
 
 /** One 52 pt bar: the app's menu, the open tab (the workspace under it), ⋯, and the tab count that opens the sidebar. */
 export function MobileSessionHeader({
@@ -45,12 +46,12 @@ export function MobileSessionHeader({
 }) {
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
+  const router = useRouteHandoff()
   const {
     hostId,
     forceReconnectHost,
     worktreeName,
     setShowHeaderMoreActions,
-    requestOpenMenu,
     showConnectionRetry,
     terminalSummary,
     routeBot,
@@ -98,8 +99,9 @@ export function MobileSessionHeader({
       ) : null}
       <NavBarButton
         accessibilityLabel={t('session.header.openMenu', 'Open menu')}
-        icon={Menu}
-        onPress={press(requestOpenMenu)}
+        icon={PanelLeft}
+        // The menu slides over this chat, which stays open under it.
+        onPress={press(() => router.push('/menu'))}
       />
     </>
   )

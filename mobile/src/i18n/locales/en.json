@@ -947,7 +947,8 @@
       "backToChat": "Back to the last chat",
       "search": "Search",
       "chatNeedsYou": "needs you",
-      "chatUnread": "unread"
+      "chatUnread": "unread",
+      "closeMenu": "Close menu"
     },
     "chats": {
       "emptyTitle": "No open chats",

@@ -28,6 +28,7 @@ import { MobileHomeMenuPage, type HomeMenuPage } from './menu/MobileHomeMenuPage
 import { MobileHomeMenuPageContent } from './menu/MobileHomeMenuPageContent'
 import { MobileNewChatPanel } from './new-chat/MobileNewChatPanel'
 import { readLastChat, useLastChat } from './menu/last-chat-store'
+import { publishHomeMenuData, takeHomeMenuIntent } from './menu/home-menu-bridge'
 import { useOpenMobileSession } from '../session/use-open-mobile-session'
 import { useNewChat } from './new-chat/use-new-chat'
 import { useHomeHostActions } from './use-home-host-actions'
@@ -49,6 +50,7 @@ export function MobileHomeScreen() {
       }),
     [sortedHosts, connectedHosts, hostStates, hostLastConnected, stats]
   )
+  useEffect(() => publishHomeMenuData(data), [data])
   const insets = useSafeAreaInsets()
   const hostActions = useHomeHostActions(data)
   const { openHostActions } = hostActions
@@ -208,6 +210,24 @@ export function MobileHomeScreen() {
       : null
   // Pages have no bar under them: their lists clear the home indicator, and the floating + when it shows.
   const pageBottom = insets.bottom + (fab ? FAB_CLEARANCE : 0)
+
+  // What was picked in the menu drawer over a chat, which brought the app back here to do it.
+  const { show: showNewChat } = newChat
+  const openChat = agentActions.handlers.onOpen
+  useFocusEffect(
+    useCallback(() => {
+      const intent = takeHomeMenuIntent()
+      if (intent?.kind === 'page') {
+        setPage(intent.page)
+      } else if (intent?.kind === 'chat') {
+        openChat(intent.row)
+      } else if (intent?.kind === 'bot') {
+        openBot(intent.row)
+      } else if (intent?.kind === 'new-chat') {
+        showNewChat()
+      }
+    }, [openChat, openBot, showNewChat])
+  )
 
   return (
     // Agent rows swipe; no gesture root sits above Home.

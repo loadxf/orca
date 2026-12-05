@@ -48,6 +48,7 @@ import { homeWorktreeRead } from './home-worktree-read'
 import { useHomeUnreachableHosts } from './use-home-unreachable-hosts'
 import { useMobileHomeHostConnections } from './use-mobile-home-host-connections'
 import { useHomeActiveAgents } from './use-home-active-agents'
+import { useHomeMenuDrawerOpen } from './menu/home-menu-bridge'
 
 export type MobileHomeData = ReturnType<typeof useMobileHomeData>
 
@@ -70,6 +71,9 @@ export function useMobileHomeData() {
   const onboardingCheckedRef = useRef(false)
   // Drives the agent clock and Home's reads; Home stays mounted under other screens.
   const [homeFocused, setHomeFocused] = useState(false)
+  // The menu drawer over a chat shows Home's data, so Home reads as if focused while it is open.
+  const drawerOpen = useHomeMenuDrawerOpen()
+  const reading = homeFocused || drawerOpen
   const hosts = useMemo(() => selectConnectableHostProfiles(hostCatalog), [hostCatalog])
   const connections = useMobileHomeHostConnections(hosts, hostCatalog)
   const { allClients, hostLastConnected, hostStates } = connections
@@ -116,7 +120,7 @@ export function useMobileHomeData() {
   const worktreeInfo = useQueries({
     queries: countsQueries,
     combine: combineCounts,
-    subscribed: homeFocused
+    subscribed: reading
   })
   const statsQueries = useMemo(
     () => homeHosts.map((host) => homeQueryOptions(homeStatsQuery, host)),
@@ -130,7 +134,7 @@ export function useMobileHomeData() {
   const statsByHost = useQueries({
     queries: statsQueries,
     combine: combineStats,
-    subscribed: homeFocused
+    subscribed: reading
   })
   const accountsQueries = useMemo(
     () => homeHosts.map(({ hostId }) => accountsSnapshotOptions(hostId)),
@@ -157,7 +161,7 @@ export function useMobileHomeData() {
   const accountsByHost = useQueries({
     queries: accountsQueries,
     combine: combineAccounts,
-    subscribed: homeFocused
+    subscribed: reading
   })
 
   const hasPairedHost = hosts.length > 0
@@ -207,7 +211,7 @@ export function useMobileHomeData() {
   const sortedHosts = useMemo(() => sortHostsByLastConnected(hosts), [hosts])
   const sortedHostCatalog = useMemo(() => sortHostsByLastConnected(hostCatalog), [hostCatalog])
   // One clock for every agent count, so Feed, the Agents badge and each desktop agree.
-  const now = useNow(30_000, homeFocused)
+  const now = useNow(30_000, reading)
   // A write's read is fresh, not one already out: that one may predate the write it must carry. The cached
   // rows stay its delta base, so the desktop answers with only what changed. Pull to refresh joins a read
   // already out instead, so it never cancels the one a write awaits.
@@ -285,7 +289,7 @@ export function useMobileHomeData() {
     unreachableHosts,
     worktreeInfo,
     now,
-    subscribed: homeFocused
+    subscribed: reading
   })
 
   return {

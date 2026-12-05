@@ -237,6 +237,16 @@ export default function RootLayout() {
                 />
                 <Stack.Screen name="settings" options={{ headerShown: false }} />
                 <Stack.Screen name="usage" options={{ headerShown: false }} />
+                <Stack.Screen
+                  name="menu"
+                  options={{
+                    headerShown: false,
+                    // The drawer draws its own slide over the chat, which stays in sight under it.
+                    presentation: 'transparentModal',
+                    animation: 'none',
+                    contentStyle: { backgroundColor: 'transparent' }
+                  }}
+                />
                 <Stack.Screen name="appearance-settings" options={{ headerShown: false }} />
                 <Stack.Screen name="terminal-settings" options={{ headerShown: false }} />
                 <Stack.Screen name="terminal-font-settings" options={{ headerShown: false }} />

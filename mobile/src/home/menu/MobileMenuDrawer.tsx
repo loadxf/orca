@@ -1,0 +1,145 @@
+import { useRouter } from 'expo-router'
+import { useCallback, useEffect, useRef } from 'react'
+import { BackHandler, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native'
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { bottomDrawerStylesSheet } from '../../components/bottom-drawer/bottom-drawer-styles'
+import { useMobileTranslation } from '../../i18n/use-mobile-translation'
+import { handOffPastedPairingCode } from '../../pairing/pasted-pairing-code'
+import { useReduceMotion } from '../../platform/accessibility/use-reduced-motion'
+import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
+import { HOME_EASE_OUT } from '../home-motion'
+import {
+  requestHomeMenuIntent,
+  setHomeMenuDrawerOpen,
+  useHomeMenuData,
+  type HomeMenuIntent
+} from './home-menu-bridge'
+import { MobileHomeMenu } from './MobileHomeMenu'
+import { MobileHomeMenuBar } from './MobileHomeMenuBar'
+
+const OPEN_MS = 280
+const CLOSE_MS = 220
+// The chat stays in sight beside the drawer, as in the Claude app.
+const DRAWER_SHARE = 0.86
+const DRAWER_MAX_WIDTH = 420
+
+/**
+ * The menu slid over a chat: the same menu Home shows, with Home's data. Its sidebar button, a tap on
+ * the dimmed chat, or Back closes it onto the chat, still open beneath. Anything picked in it is
+ * Home's to carry out, so the drawer hands the pick to Home and takes the app back there.
+ */
+export function MobileMenuDrawer() {
+  const t = useMobileTranslation()
+  const styles = useThemedStyles(stylesSheet)
+  const sheet = useThemedStyles(bottomDrawerStylesSheet)
+  const router = useRouter()
+  const insets = useSafeAreaInsets()
+  const reduceMotion = useReduceMotion()
+  const { width } = useWindowDimensions()
+  const drawerWidth = Math.min(Math.round(width * DRAWER_SHARE), DRAWER_MAX_WIDTH)
+  const data = useHomeMenuData()
+  const shown = useSharedValue(0)
+
+  useEffect(() => {
+    setHomeMenuDrawerOpen(true)
+    return () => setHomeMenuDrawerOpen(false)
+  }, [])
+  useEffect(() => {
+    shown.set(withTiming(1, { duration: reduceMotion ? 0 : OPEN_MS, easing: HOME_EASE_OUT }))
+  }, [shown, reduceMotion])
+  // Home lends the drawer its data; without Home under the chat, the app opens Home instead.
+  useEffect(() => {
+    if (!data) {
+      router.replace('/')
+    }
+  }, [data, router])
+
+  const closing = useRef(false)
+  const close = useCallback(() => {
+    if (closing.current) {
+      return
+    }
+    closing.current = true
+    const duration = reduceMotion ? 0 : CLOSE_MS
+    shown.set(withTiming(0, { duration }))
+    // The slide finishes before the screen goes, so the chat is not uncovered mid-way.
+    setTimeout(() => router.back(), duration)
+  }, [router, shown, reduceMotion])
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      close()
+      return true
+    })
+    return () => subscription.remove()
+  }, [close])
+
+  const carryOut = (intent: HomeMenuIntent) => {
+    requestHomeMenuIntent(intent)
+    router.dismissTo('/')
+  }
+
+  const drawerStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: (shown.get() - 1) * drawerWidth }]
+  }))
+  const scrimStyle = useAnimatedStyle(() => ({ opacity: shown.get() }))
+
+  if (!data) {
+    return null
+  }
+  return (
+    <View style={styles.root}>
+      <Animated.View style={[sheet.backdrop, scrimStyle]}>
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          accessibilityRole="button"
+          accessibilityLabel={t('home.menu.closeMenu', 'Close menu')}
+          onPress={close}
+        />
+      </Animated.View>
+      <Animated.View
+        style={[styles.drawer, { width: drawerWidth, paddingTop: insets.top }, drawerStyle]}
+        accessibilityViewIsModal
+      >
+        <View style={styles.fill}>
+          <MobileHomeMenu
+            data={data}
+            bottomInset={0}
+            panel={{ accessibilityLabel: t('home.menu.closeMenu', 'Close menu'), onPress: close }}
+            onOpenPage={(page) => carryOut({ kind: 'page', page })}
+            onOpenChat={(row) => carryOut({ kind: 'chat', row })}
+            onOpenBot={(row) => carryOut({ kind: 'bot', row })}
+            onPairDesktop={() => router.replace('/pair-scan')}
+            onPastePairingCode={(code) => {
+              handOffPastedPairingCode(code)
+              router.replace('/pair-scan')
+            }}
+          />
+        </View>
+        <MobileHomeMenuBar
+          bottomInset={insets.bottom}
+          // Settings opens over the chat in the drawer's place, so Back returns to the chat.
+          onOpenSettings={() => router.replace('/settings')}
+          onNewChat={() => carryOut({ kind: 'new-chat' })}
+          onHeightChange={noHeight}
+        />
+      </Animated.View>
+    </View>
+  )
+}
+
+const noHeight = () => {}
+
+const stylesSheet = themedStyleSheet((colors) => ({
+  root: { flex: 1 },
+  fill: { flex: 1 },
+  drawer: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: colors.groupedPage,
+    borderRightWidth: StyleSheet.hairlineWidth,
+    borderRightColor: colors.separator
+  }
+}))
