@@ -255,6 +255,17 @@ export function MobileHomeBotsPage(props: {
               </View>
             ) : (
               <>
+                {rows.length === 0 ? (
+                  <MobileHomePageEmpty
+                    icon={Bot}
+                    title={t('home.bots.noBotsTitle', 'No bots yet')}
+                    message={
+                      props.onNewBot
+                        ? t('home.bots.makeOne', 'Tap + to make one.')
+                        : t('home.bots.pairComputer', 'Pair a computer to see its bots here.')
+                    }
+                  />
+                ) : null}
                 {notice.lines.length > 0 ? (
                   <MobileBotsListEnd lines={notice.lines} underRows={rows.length > 0} />
                 ) : null}
@@ -310,14 +321,10 @@ export function homeBotsNotice(
   ) {
     return emptyNotice(only, reasons, t)
   }
-  const lines = [
-    ...(bots.rows.length === 0
-      ? [{ key: 'no-bots', text: t('bots.list.noBotsYet', 'No bots yet.') }]
-      : []),
-    ...reasons
-      .filter((entry): entry is QuietReason => entry.reason !== 'update')
-      .map((entry) => ({ key: `${entry.reason}:${entry.key}`, text: endLine(entry, t) }))
-  ]
+  // No bot anywhere is the page's own empty state, drawn above these lines.
+  const lines = reasons
+    .filter((entry): entry is QuietReason => entry.reason !== 'update')
+    .map((entry) => ({ key: `${entry.reason}:${entry.key}`, text: endLine(entry, t) }))
   return {
     kind: 'lines',
     lines,

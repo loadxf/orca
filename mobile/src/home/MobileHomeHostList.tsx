@@ -30,6 +30,8 @@ type MobileHomeHostListProps = {
   onOpen: (host: HostCatalogEntry) => void
   onOpenActions: (host: HostCatalogEntry) => void
   onPairDesktop: () => void
+  /** False under a page already titled Computers. */
+  heading?: boolean
 }
 
 /** Home's Computers section: one row per paired computer, then "Pair a computer". */
@@ -39,10 +41,14 @@ export function MobileHomeHostList(props: MobileHomeHostListProps) {
   const homeListStyles = useThemedStyles(homeListStylesSheet)
   return (
     <>
-      <MobileHomeSectionHeading
-        title={t('home.listHeader.computersHeading', 'Computers')}
-        first={props.first}
-      />
+      {props.heading === false ? (
+        <View style={homeListStyles.headinglessGroup} />
+      ) : (
+        <MobileHomeSectionHeading
+          title={t('home.listHeader.computersHeading', 'Computers')}
+          first={props.first}
+        />
+      )}
       <View style={homeListStyles.group}>
         {props.hosts.map((host) => (
           <Fragment key={host.id}>

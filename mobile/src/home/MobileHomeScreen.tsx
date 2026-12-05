@@ -297,7 +297,7 @@ export function MobileHomeScreen() {
             </HomeMenuBarUnderKeyboard>
           </View>
           {page ? (
-            <MobileHomeMenuPage key={page}>
+            <MobileHomeMenuPage key={page} onBack={backToMenu}>
               <MobileHomeMenuPageContent
                 page={page}
                 data={data}

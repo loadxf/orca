@@ -60,6 +60,7 @@ export function MobileHomeComputersPage(props: {
           <MobileHomeHostList
             autoConnectHostIds={data.autoConnectHostIds}
             first
+            heading={false}
             hostAttempts={data.hostAttempts}
             hostLastConnected={data.hostLastConnected}
             hostConnections={data.hostConnections}

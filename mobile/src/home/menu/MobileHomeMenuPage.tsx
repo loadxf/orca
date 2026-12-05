@@ -1,6 +1,9 @@
 import type { ReactNode } from 'react'
-import { StyleSheet } from 'react-native'
+import { StyleSheet, useWindowDimensions } from 'react-native'
+import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
   withTiming,
   type EntryAnimationsValues,
   type ExitAnimationsValues
@@ -64,21 +67,55 @@ function fadeOut() {
   }
 }
 
-/** A page over the menu: it slides in from the right as a pushed screen does, and back out; Reduce Motion fades it. */
-export function MobileHomeMenuPage({ children }: { children: ReactNode }) {
+// A swipe from the left edge this far, or this fast, goes back, as on a pushed screen.
+const EDGE_WIDTH = 24
+const BACK_SHARE = 0.35
+const BACK_VELOCITY = 600
+
+/** A page over the menu: it slides in from the right as a pushed screen does, and back out, and a swipe
+ *  from its left edge takes it back; Reduce Motion fades it. */
+export function MobileHomeMenuPage({
+  children,
+  onBack
+}: {
+  children: ReactNode
+  onBack: () => void
+}) {
   const styles = useThemedStyles(stylesSheet)
   const reduceMotion = useReduceMotion()
+  const { width } = useWindowDimensions()
+  const dragged = useSharedValue(0)
+  const swipeBack = Gesture.Pan()
+    .runOnJS(true)
+    .hitSlop({ left: 0, width: EDGE_WIDTH })
+    .activeOffsetX(10)
+    .failOffsetY([-12, 12])
+    .onUpdate((event) => dragged.set(Math.max(0, event.translationX)))
+    .onEnd((event) => {
+      if (event.translationX > width * BACK_SHARE || event.velocityX > BACK_VELOCITY) {
+        dragged.set(withTiming(width, { duration: POP_MS, easing: HOME_EASE_OUT }))
+        // The page has left by the time it unmounts, so its exit has nothing left to show.
+        setTimeout(onBack, reduceMotion ? 0 : POP_MS)
+      } else {
+        dragged.set(withTiming(0, { duration: POP_MS, easing: HOME_EASE_OUT }))
+      }
+    })
+  // Its own layer, so the drag never fights the enter and exit animations.
+  const dragStyle = useAnimatedStyle(() => ({ transform: [{ translateX: dragged.get() }] }))
   return (
     <Animated.View
       style={styles.page}
       entering={reduceMotion ? fadeIn : pushIn}
       exiting={reduceMotion ? fadeOut : popOut}
     >
-      {children}
+      <GestureDetector gesture={swipeBack}>
+        <Animated.View style={[styles.fill, styles.page, dragStyle]}>{children}</Animated.View>
+      </GestureDetector>
     </Animated.View>
   )
 }
 
 const stylesSheet = themedStyleSheet((colors) => ({
-  page: { ...StyleSheet.absoluteFill, backgroundColor: colors.groupedPage }
+  page: { ...StyleSheet.absoluteFill, backgroundColor: colors.groupedPage },
+  fill: { flex: 1 }
 }))
