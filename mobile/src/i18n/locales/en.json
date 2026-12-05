@@ -942,7 +942,8 @@
       "chats": "Chats",
       "recent": "Recent",
       "noChats": "No open chats yet.",
-      "viewAll": "View all"
+      "viewAll": "View all",
+      "startChat": "Start chat"
     },
     "chats": {
       "emptyTitle": "No open chats",
@@ -965,6 +966,17 @@
       "updatedJustNow": "Updated just now",
       "updatedAgo": "Updated {{ago}} ago",
       "showMore": "Show more"
+    },
+    "newChat": {
+      "title": "New chat",
+      "withBot": "With a bot",
+      "noBots": "No bot is on a connected computer right now.",
+      "assistant": "Your assistant",
+      "agent": "Agent",
+      "botDefault": "What this bot runs on",
+      "orProject": "Or in a project",
+      "newWorkspace": "New workspace…",
+      "newWorkspaceHint": "Pick the computer, project and agent"
     }
   },
   "hooks": {

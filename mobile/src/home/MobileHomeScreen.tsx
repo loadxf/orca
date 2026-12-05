@@ -41,6 +41,8 @@ import { MobileHomeMenu } from './menu/MobileHomeMenu'
 import { MobileHomeMenuBar } from './menu/MobileHomeMenuBar'
 import { MobileHomeMenuPage, type HomeMenuPage } from './menu/MobileHomeMenuPage'
 import { MobileHomeMenuPageContent } from './menu/MobileHomeMenuPageContent'
+import { MobileNewChatPanel } from './new-chat/MobileNewChatPanel'
+import { useNewChat } from './new-chat/use-new-chat'
 
 export function MobileHomeScreen() {
   const styles = useThemedStyles(stylesSheet)
@@ -102,19 +104,26 @@ export function MobileHomeScreen() {
   )
 
   const backToMenu = useCallback(() => setPage(null), [])
+  const newChat = useNewChat(data)
+  const { hide: hideNewChat } = newChat
+  const choosing = newChat.open && page === null
 
-  // Android Back from a page returns to the menu before it leaves the app.
+  // Android Back closes New chat's choices, or a page back to the menu, before it leaves the app.
   useFocusEffect(
     useCallback(() => {
-      if (page === null) {
+      if (page === null && !choosing) {
         return undefined
       }
       const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-        setPage(null)
+        if (choosing) {
+          hideNewChat()
+        } else {
+          setPage(null)
+        }
         return true
       })
       return () => subscription.remove()
-    }, [page])
+    }, [page, choosing, hideNewChat])
   )
 
   // Stable handlers keep the memoized desktop rows from redrawing on every Home update.
@@ -236,19 +245,47 @@ export function MobileHomeScreen() {
             accessibilityElementsHidden={page !== null}
             importantForAccessibility={page === null ? 'auto' : 'no-hide-descendants'}
           >
-            <MobileHomeMenu
-              data={data}
-              agentHandlers={agentActions.handlers}
-              bottomInset={0}
-              onOpenPage={setPage}
-              onOpenBot={openBot}
-              onPairDesktop={pairDesktop}
-              onPastePairingCode={pastePairingCode}
-            />
+            <View style={styles.fill}>
+              <MobileHomeMenu
+                data={data}
+                agentHandlers={agentActions.handlers}
+                bottomInset={0}
+                onOpenPage={setPage}
+                onOpenBot={openBot}
+                onPairDesktop={pairDesktop}
+                onPastePairingCode={pastePairingCode}
+              />
+              {choosing ? (
+                <MobileNewChatPanel
+                  chat={newChat}
+                  nameComputers={data.sortedHosts.length > 1}
+                  onNewProject={
+                    data.connectedHosts.length > 0
+                      ? () => {
+                          hideNewChat()
+                          newWorkspace()
+                        }
+                      : undefined
+                  }
+                />
+              ) : null}
+            </View>
             <HomeMenuBarUnderKeyboard focused={focused && page === null}>
               <MobileHomeMenuBar
                 bottomInset={insets.bottom}
                 onOpenSettings={openSettings}
+                // A paired computer is what a chat starts on; with none, the menu offers pairing.
+                onNewChat={data.hostCatalog.length > 0 ? newChat.show : undefined}
+                choosing={
+                  choosing
+                    ? {
+                        canStart: newChat.picked !== undefined,
+                        starting: newChat.starting,
+                        onStart: () => void newChat.start(),
+                        onCancel: hideNewChat
+                      }
+                    : null
+                }
                 onHeightChange={setMenuBarHeight}
               />
             </HomeMenuBarUnderKeyboard>
