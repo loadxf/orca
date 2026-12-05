@@ -1,5 +1,6 @@
 import {
   Bell,
+  Gauge,
   Globe,
   Info,
   LifeBuoy,
@@ -13,7 +14,7 @@ import {
 import type { MobileSettingsMenuItem } from './mobile-settings-menu'
 import type { Translate } from '../i18n/mobile-i18n'
 
-/** Settings' rows in three groups: how the app looks and sounds, its surfaces, then help. */
+/** Settings' rows in three groups: how the app looks and sounds, its surfaces and usage, then help. */
 export function mobileSettingsMenuGroups({
   push,
   openExternal,
@@ -50,6 +51,12 @@ export function mobileSettingsMenuGroups({
       }
     ],
     [
+      {
+        id: 'usage',
+        label: t('settings.menuItems.usage', 'Usage'),
+        icon: Gauge,
+        onPress: () => push('/usage')
+      },
       {
         id: 'terminal',
         label: t('settings.menuItems.terminal', 'Terminal'),

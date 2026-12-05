@@ -66,7 +66,8 @@
       "troubleshooting": "Troubleshooting",
       "about": "About",
       "chat": "Chat",
-      "updateAvailable": "Update available"
+      "updateAvailable": "Update available",
+      "usage": "Usage"
     },
     "nativeChatSettingsScreen": {
       "defaultViewFooter": "Switch one session from its long-press menu.",

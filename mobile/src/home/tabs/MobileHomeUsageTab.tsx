@@ -66,6 +66,7 @@ export function MobileHomeUsageTab(props: {
   stats: HomeStatsSummary | null
   bottomInset: number
   onOpenAccounts: (hostId: string) => void
+  onBack?: () => void
 }) {
   const styles = useThemedStyles(mobileHomeUsageStylesSheet)
   const t = useMobileTranslation()
@@ -114,6 +115,7 @@ export function MobileHomeUsageTab(props: {
       <MobileHomeTabHeader
         title={title}
         tabTitle={tabTitle}
+        onBack={props.onBack}
         computer={host ? computer : null}
         trailing={
           host ? (

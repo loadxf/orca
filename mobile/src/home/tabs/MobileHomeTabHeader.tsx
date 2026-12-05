@@ -1,6 +1,9 @@
 import { useCallback, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { StyleSheet, View, type LayoutChangeEvent, type ScrollViewInstance } from 'react-native'
+import { ChevronLeft } from 'lucide-react-native'
 import { NavBar, NavBarTitleButton } from '../../components/nav-bar/NavBar'
+import { NavBarButton } from '../../components/nav-bar/NavBarButton'
+import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { PageTitle, useCollapsingTitle } from '../../components/nav-bar/PageTitle'
 import { MobileHomeTabComputerLine, type HomeTabComputer } from './MobileHomeTabComputer'
 
@@ -75,19 +78,30 @@ export function useMobileHomeTabTitle(options: { refreshable?: boolean } = {}) {
   }
 }
 
-/** A Home tab's bar: no back, its buttons trailing, and its title once the page title has scrolled under. */
+/** A Home page's bar: back when it has one, its buttons trailing, and its title once the page title has scrolled under. */
 export function MobileHomeTabHeader(props: {
   title: string
   tabTitle: MobileHomeTabTitleState
   /** At most two NavBarButtons. */
   trailing?: ReactNode
   computer?: HomeTabComputer | null
+  onBack?: () => void
 }) {
+  const t = useMobileTranslation()
   const { tabTitle, computer } = props
   // Only a folded bar takes touches on its title: unfolded, the page title's own line is the picker.
   const folded = useSyncExternalStore(tabTitle.fold.subscribe, tabTitle.fold.get)
   return (
     <NavBar
+      leading={
+        props.onBack ? (
+          <NavBarButton
+            icon={ChevronLeft}
+            accessibilityLabel={t('common.back', 'Back')}
+            onPress={props.onBack}
+          />
+        ) : undefined
+      }
       title={props.title}
       subtitle={computer ? computer.label : undefined}
       center={
