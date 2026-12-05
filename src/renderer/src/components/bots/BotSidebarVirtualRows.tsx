@@ -29,11 +29,14 @@ export function BotSidebarVirtualRows<Entry extends { id: string }>({
   entries,
   draggingId,
   revealId,
+  stickyFirst = false,
   renderEntry
 }: {
   entries: readonly Entry[]
   draggingId: string | null
   revealId: string | undefined
+  /** The first entry (the assistant) stays at the top of the list while the rest scroll under it. */
+  stickyFirst?: boolean
   renderEntry: (entry: Entry, index: number) => ReactNode
 }): React.JSX.Element {
   const [focusedId, setFocusedId] = useState<string | null>(null)
@@ -47,11 +50,12 @@ export function BotSidebarVirtualRows<Entry extends { id: string }>({
   const indexById = useMemo(() => new Map(entries.map(({ id }, index) => [id, index])), [entries])
   const rangeExtractor = useCallback(
     (range: Range) =>
-      extractPinnedVirtualRange(
-        range,
-        [draggingId, revealId, focusedId].map((id) => (id ? indexById.get(id) : undefined))
-      ),
-    [draggingId, revealId, focusedId, indexById]
+      extractPinnedVirtualRange(range, [
+        // A frozen first entry stays rendered however far down the list is scrolled.
+        stickyFirst ? 0 : undefined,
+        ...[draggingId, revealId, focusedId].map((id) => (id ? indexById.get(id) : undefined))
+      ]),
+    [draggingId, revealId, focusedId, indexById, stickyFirst]
   )
   const getItemKey = useCallback((index: number) => entries[index]!.id, [entries])
   const { virtualizer, totalSize, virtualRows } = useSidebarRowsVirtualizer<Element>({
@@ -107,6 +111,7 @@ export function BotSidebarVirtualRows<Entry extends { id: string }>({
   // offset, a stale measure drew the next entry over those lines. In flow, the next entry always
   // starts below it, and a stale measure can only misjudge the spacers.
   const { gaps, tail } = flowSpacers(virtualRows, totalSize)
+  const stickyRef = useStickyScrollPadding(getList, stickyFirst)
   return (
     <div ref={rowsRef} className="shrink-0">
       {/* flatMap, not map: nested arrays would key rows by window position and remount them on scroll. */}
@@ -117,8 +122,22 @@ export function BotSidebarVirtualRows<Entry extends { id: string }>({
           gap > 0 ? <div key={`gap:${key}`} aria-hidden style={{ height: gap }} /> : null,
           <div
             key={key}
-            ref={virtualizer.measureElement}
+            ref={
+              stickyFirst && index === 0
+                ? (node) => {
+                    virtualizer.measureElement(node)
+                    stickyRef(node)
+                  }
+                : virtualizer.measureElement
+            }
             data-index={index}
+            data-bot-sidebar-frozen={stickyFirst && index === 0 ? '' : undefined}
+            // In flow with the rows, so it sticks for the whole list; opaque, so rows pass under it.
+            className={
+              stickyFirst && index === 0
+                ? 'sticky top-0 z-10 -mx-1 bg-worktree-sidebar px-1'
+                : undefined
+            }
             onFocus={(event) => {
               if (event.currentTarget.contains(event.target)) {
                 setFocusedId(entry.id)
@@ -136,6 +155,42 @@ export function BotSidebarVirtualRows<Entry extends { id: string }>({
       })}
       {tail > 0 ? <div aria-hidden style={{ height: tail }} /> : null}
     </div>
+  )
+}
+
+/**
+ * Keeps the list's scroll padding as tall as its frozen first entry, so a row revealed or focused
+ * by keyboard scrolls into view below it, not under it.
+ */
+function useStickyScrollPadding(
+  getList: () => HTMLDivElement | null,
+  enabled: boolean
+): (node: HTMLDivElement | null) => void {
+  const observer = useRef<ResizeObserver | null>(null)
+  useLayoutEffect(() => {
+    if (!enabled) {
+      const list = getList()
+      if (list) {
+        list.style.scrollPaddingTop = ''
+      }
+    }
+    return () => observer.current?.disconnect()
+  }, [enabled, getList])
+  return useCallback(
+    (node: HTMLDivElement | null) => {
+      observer.current?.disconnect()
+      observer.current = null
+      const list = getList()
+      if (!node || !list) {
+        return
+      }
+      const resize = new ResizeObserver(() => {
+        list.style.scrollPaddingTop = `${node.offsetHeight}px`
+      })
+      resize.observe(node)
+      observer.current = resize
+    },
+    [getList]
   )
 }
 

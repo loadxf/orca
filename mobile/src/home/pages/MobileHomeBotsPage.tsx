@@ -20,10 +20,13 @@ import { layout, spacing } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import type { HomeBotRow, HomeBots, HomeBotsUnavailable } from '../bots/home-bot-rows'
 import type { Translate } from '../../i18n/mobile-i18n'
-import { homeBotRowsByComputer, MobileHomeBotRows, spansComputers } from '../bots/MobileHomeBotRow'
-import { homeListStylesSheet } from '../home-list-styles'
+import { spansComputers } from '../bots/MobileHomeBotRow'
+import {
+  MobileHomeBotGroups,
+  MobileHomeFrozenAssistant,
+  useFrozenAssistantList
+} from '../bots/MobileHomeFrozenAssistant'
 import { useHomeNewGroup } from '../bots/use-home-new-group'
-import { MobileHomeSectionHeading } from '../MobileHomeSectionHeading'
 import type { MobileHomeData } from '../use-mobile-home-data'
 import {
   DEFAULT_HOME_BOTS_FILTER,
@@ -53,7 +56,6 @@ export function MobileHomeBotsPage(props: {
 }) {
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
-  const list = useThemedStyles(homeListStylesSheet)
   const t = useMobileTranslation()
   const { isWideLayout, contentMaxWidth } = useResponsiveLayout()
   const { data } = props
@@ -146,7 +148,8 @@ export function MobileHomeBotsPage(props: {
   const notice = useMemo(() => homeBotsNotice(data.bots, t), [data.bots, t])
   const { rows } = data.bots
   const shown = useMemo(() => filterHomeBotRows(rows, query, filter), [rows, query, filter])
-  const computers = useMemo(() => homeBotRowsByComputer(shown), [shown])
+  // The assistant leads the list and stays frozen at its top while the other bots scroll under it.
+  const { frozen, computers, frozenComputer } = useFrozenAssistantList(shown)
   // Grouping follows every listed bot, not the matches, so typing never swaps the rows' wrappers.
   const grouped = useMemo(() => spansComputers(rows), [rows])
   const searchable = rows.length > 0
@@ -217,8 +220,22 @@ export function MobileHomeBotsPage(props: {
           contentContainerStyle={listStyle}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
+          // The frozen assistant is the child after the title.
+          stickyHeaderIndices={frozen ? [1] : undefined}
         >
           {pageTitle}
+          {frozen ? (
+            <MobileHomeFrozenAssistant
+              row={frozen}
+              heading={
+                grouped && frozenComputer
+                  ? { title: frozenComputer.label, count: frozenComputer.rows.length }
+                  : null
+              }
+              continued={!grouped || computers[0]?.placeKey === frozenComputer?.placeKey}
+              onOpen={props.onOpenBot}
+            />
+          ) : null}
           <View style={styles.content}>
             {shown.length === 0 && narrowed ? (
               <MobileNoMatchState
@@ -232,23 +249,13 @@ export function MobileHomeBotsPage(props: {
                     : undefined
                 }
               />
-            ) : grouped ? (
-              computers.map((computer, index) => (
-                <View key={computer.placeKey}>
-                  <MobileHomeSectionHeading
-                    title={computer.label}
-                    count={computer.rows.length}
-                    first={index === 0}
-                  />
-                  <View style={list.group}>
-                    <MobileHomeBotRows rows={computer.rows} grouped onOpen={props.onOpenBot} />
-                  </View>
-                </View>
-              ))
             ) : shown.length > 0 ? (
-              <View style={[list.group, styles.onlyGroup]}>
-                <MobileHomeBotRows rows={shown} grouped onOpen={props.onOpenBot} />
-              </View>
+              <MobileHomeBotGroups
+                rows={frozen ? shown.slice(1) : shown}
+                computers={grouped ? computers : null}
+                frozenPlaceKey={frozen ? (frozenComputer?.placeKey ?? null) : undefined}
+                onOpen={props.onOpenBot}
+              />
             ) : null}
             {narrowed ? null : notice.kind === 'waiting' ? (
               <View style={styles.connecting}>
@@ -418,6 +425,5 @@ function emptyNotice(
 const stylesSheet = themedStyleSheet(() => ({
   // Grouped like the Feed's Bots section: inset groups on the grey page.
   content: { paddingHorizontal: layout.screenInset },
-  onlyGroup: { marginTop: spacing.sm },
   connecting: { alignItems: 'center', paddingVertical: spacing.xl, marginTop: 32 }
 }))

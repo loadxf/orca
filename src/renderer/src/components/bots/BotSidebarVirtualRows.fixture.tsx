@@ -11,11 +11,13 @@ const ROW_HEIGHT = 48
 function Rows({
   count,
   initialHeights,
-  mountWithList = false
+  mountWithList = false,
+  stickyFirst = false
 }: {
   count: number
   initialHeights: Record<string, number>
   mountWithList?: boolean
+  stickyFirst?: boolean
 }): React.JSX.Element {
   const listRef = useRef<HTMLDivElement | null>(null)
   const [entries] = useState(() =>
@@ -77,6 +79,7 @@ function Rows({
               entries={entries}
               draggingId={null}
               revealId={undefined}
+              stickyFirst={stickyFirst}
               renderEntry={(entry) => (
                 <div
                   data-bot-sidebar-entry={entry.id}
@@ -106,6 +109,21 @@ export const revealAfterHiddenShrink = defineFixture({
 export const growingRow = defineFixture({
   width: 320,
   render: () => <Rows count={20} initialHeights={{}} />
+})
+
+// The assistant (Bot 0) stays frozen at the top while the list is scrolled far down under it.
+export const frozenFirstScrolled = defineFixture({
+  width: 320,
+  render: () => (
+    <Rows count={30} initialHeights={{ 'bot-0': ROW_HEIGHT + 32 }} mountWithList stickyFirst />
+  ),
+  interact: async (frame) => {
+    const list = frame.querySelector<HTMLElement>('[data-bot-sidebar-list]')
+    if (list) {
+      list.scrollTop = 600
+    }
+    await new Promise((resolve) => requestAnimationFrame(resolve))
+  }
 })
 
 // Reopening the sidebar mounts the list and its rows in one commit, all at the estimated height.

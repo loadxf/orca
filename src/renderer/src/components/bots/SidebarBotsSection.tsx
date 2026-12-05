@@ -301,6 +301,12 @@ export function SidebarBotsSection({
               <>
                 <BotSidebarVirtualRows
                   entries={entries}
+                  // The assistant leads the list and stays frozen at its top while the rest scroll.
+                  stickyFirst={
+                    entries.length > 1 &&
+                    entries[0]?.kind === 'bot' &&
+                    entries[0].bot.id === assistantId
+                  }
                   draggingId={drag.state.draggingGroupId}
                   revealId={pendingRenameKey ?? reveal.request?.target.entryKey}
                   renderEntry={(entry, index) => {
