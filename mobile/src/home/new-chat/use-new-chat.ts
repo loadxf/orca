@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Alert } from 'react-native'
 import { chatPaneKey } from '../../../../src/shared/agent-session/view/chat-pane-address'
 import { readAgentSessionErrorRefusal } from '../../../../src/shared/agent-session/failures/agent-session-write-failure'
@@ -28,12 +28,17 @@ export function useNewChat(data: MobileHomeData) {
     null
   )
   const [starting, setStarting] = useState(false)
-  const { allClients } = data
-  // Only a bot on a computer reached now can start a chat; the rows keep the assistant first.
+  // Two taps in one frame both see `starting` false; this holds the second off.
+  const startingRef = useRef(false)
+  const { allClients, hostStates } = data
+  // Only a bot on a computer connected now can start a chat; a kept row of one still dialing can't.
   const bots = useMemo(
     () =>
-      data.bots.rows.filter((row): row is NewChatBot => row.kind === 'bot' && row.offline !== true),
-    [data.bots.rows]
+      data.bots.rows.filter(
+        (row): row is NewChatBot =>
+          row.kind === 'bot' && row.offline !== true && hostStates[row.pairedHostId] === 'connected'
+      ),
+    [data.bots.rows, hostStates]
   )
   const picked =
     bots.find((row) => row.key === pickedKey) ?? bots.find((row) => row.assistant) ?? bots[0]
@@ -81,11 +86,12 @@ export function useNewChat(data: MobileHomeData) {
     return ownAgent ? [ownAgent, ...offered.filter((choice) => choice !== ownAgent)] : offered
   }, [choices, picked, ownAgent])
 
+  // The default is fixed as the choices open, so a re-sort while they show can't swap the bot.
   const show = useCallback(() => {
-    setPickedKey(null)
+    setPickedKey((bots.find((row) => row.assistant) ?? bots[0])?.key ?? null)
     setAgentPick(null)
     setOpen(true)
-  }, [])
+  }, [bots])
   const hide = useCallback(() => setOpen(false), [])
   const pickBot = useCallback((row: NewChatBot) => setPickedKey(row.key), [])
   const pickAgent = useCallback(
@@ -94,7 +100,7 @@ export function useNewChat(data: MobileHomeData) {
   )
 
   const start = useCallback(async () => {
-    if (!picked || starting) {
+    if (!picked || startingRef.current) {
       return
     }
     const client = clientFor(picked)
@@ -107,6 +113,7 @@ export function useNewChat(data: MobileHomeData) {
       )
       return
     }
+    startingRef.current = true
     setStarting(true)
     try {
       const { sessionId } = botSessionStart.interpret(
@@ -135,9 +142,10 @@ export function useNewChat(data: MobileHomeData) {
         refusal ? mobileAgentSessionRefusalText(refusal, t) : undefined
       )
     } finally {
+      startingRef.current = false
       setStarting(false)
     }
-  }, [picked, starting, clientFor, agent, ownAgent, openMobileSession, t])
+  }, [picked, clientFor, agent, ownAgent, openMobileSession, t])
 
   return { open, show, hide, bots, picked, pickBot, agent, agents, pickAgent, starting, start }
 }

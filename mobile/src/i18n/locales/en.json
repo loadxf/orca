@@ -982,10 +982,9 @@
       "assistant": "Your assistant",
       "agent": "Agent",
       "botDefault": "What this bot runs on",
-      "newWorkspace": "New workspace",
       "bot": "Bot",
       "noBot": "None reachable",
-      "project": "Project"
+      "inProject": "New workspace in a project"
     }
   },
   "hooks": {

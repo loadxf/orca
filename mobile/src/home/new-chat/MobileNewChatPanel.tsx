@@ -14,7 +14,8 @@ import { MobileAgentIcon } from '../../components/icons/MobileAgentIcon'
 import { ListGroup, ListRow } from '../../components/list/ListGroup'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { useReduceMotion } from '../../platform/accessibility/use-reduced-motion'
-import { pressedStyle, radii, spacing, type } from '../../theme/mobile-theme'
+import { concentricRadius, pressedStyle, radii, spacing, type } from '../../theme/mobile-theme'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import { HOME_EASE_OUT } from '../home-motion'
@@ -73,6 +74,7 @@ export function MobileNewChatPanel(props: {
   const styles = useThemedStyles(stylesSheet)
   const drawer = useThemedStyles(bottomDrawerStylesSheet)
   const reduceMotion = useReduceMotion()
+  const insets = useSafeAreaInsets()
   const [list, setList] = useState<'bot' | 'agent' | null>(null)
   const { chat } = props
   const picked = chat.picked
@@ -80,7 +82,7 @@ export function MobileNewChatPanel(props: {
 
   const main = (
     <>
-      <ListGroup separatorInset={spacing.lg}>
+      <ListGroup separatorInset={spacing.lg} style={styles.group}>
         <ListRow
           title={t('home.newChat.bot', 'Bot')}
           leading={<Bot size={18} color={iconColor} />}
@@ -105,11 +107,12 @@ export function MobileNewChatPanel(props: {
         />
       </ListGroup>
       {props.onNewProject ? (
-        <ListGroup style={styles.secondGroup}>
+        <ListGroup style={[styles.group, styles.secondGroup]}>
           <ListRow
-            title={t('home.newChat.project', 'Project')}
-            leading={<FolderGit2 size={18} color={iconColor} />}
-            value={t('home.newChat.newWorkspace', 'New workspace')}
+            // An action, not a value: it leaves these choices for New workspace.
+            title={t('home.newChat.inProject', 'New workspace in a project')}
+            leading={<FolderGit2 size={18} color={colors.accentBlue} />}
+            accent
             navigates
             onPress={props.onNewProject}
           />
@@ -141,7 +144,7 @@ export function MobileNewChatPanel(props: {
   const botList = (
     <>
       {back(t('home.newChat.bot', 'Bot'))}
-      <ListGroup separatorInset={spacing.lg}>
+      <ListGroup separatorInset={spacing.lg} style={styles.group}>
         {chat.bots.map((row) => (
           <ListRow
             key={row.key}
@@ -171,7 +174,7 @@ export function MobileNewChatPanel(props: {
   const agentList = (
     <>
       {back(t('home.newChat.agent', 'Agent'))}
-      <ListGroup separatorInset={spacing.lg}>
+      <ListGroup separatorInset={spacing.lg} style={styles.group}>
         {chat.agents.map((agent, index) => (
           <ListRow
             key={agent}
@@ -195,7 +198,12 @@ export function MobileNewChatPanel(props: {
 
   return (
     <>
-      <Animated.View style={drawer.backdrop} entering={fadeIn} exiting={fadeOut}>
+      {/* Up under the status bar too, as a sheet's dimming is. */}
+      <Animated.View
+        style={[drawer.backdrop, { top: -insets.top }]}
+        entering={fadeIn}
+        exiting={fadeOut}
+      >
         <Pressable
           style={drawer.backdropPressable}
           accessibilityRole="button"
@@ -235,6 +243,8 @@ const stylesSheet = themedStyleSheet((colors) => ({
     overflow: 'hidden'
   },
   content: { padding: spacing.md },
+  // Groups follow the card's curve at the card's padding.
+  group: { borderRadius: concentricRadius(radii.floating, spacing.md) },
   secondGroup: { marginTop: spacing.md },
   note: {
     ...type.footnote,

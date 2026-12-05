@@ -241,16 +241,23 @@ export function MobileHomeScreen() {
             importantForAccessibility={page === null ? 'auto' : 'no-hide-descendants'}
           >
             <View style={styles.fill}>
-              <MobileHomeMenu
-                data={data}
-                bottomInset={0}
-                panel={backToChat}
-                onOpenPage={setPage}
-                onOpenChat={agentActions.handlers.onOpen}
-                onOpenBot={openBot}
-                onPairDesktop={pairDesktop}
-                onPastePairingCode={pastePairingCode}
-              />
+              <View
+                style={styles.fill}
+                // While New chat's choices show, they and the bar under them are what a screen reader reads.
+                accessibilityElementsHidden={choosing}
+                importantForAccessibility={choosing ? 'no-hide-descendants' : 'auto'}
+              >
+                <MobileHomeMenu
+                  data={data}
+                  bottomInset={0}
+                  panel={backToChat}
+                  onOpenPage={setPage}
+                  onOpenChat={agentActions.handlers.onOpen}
+                  onOpenBot={openBot}
+                  onPairDesktop={pairDesktop}
+                  onPastePairingCode={pastePairingCode}
+                />
+              </View>
               {choosing ? (
                 <MobileNewChatPanel
                   chat={newChat}
