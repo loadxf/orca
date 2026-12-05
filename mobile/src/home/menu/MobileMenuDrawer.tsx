@@ -3,9 +3,10 @@ import { useCallback, useEffect, useRef } from 'react'
 import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler'
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { bottomDrawerStylesSheet } from '../../components/bottom-drawer/bottom-drawer-styles'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
+import { useWindowSafeAreaInsets } from '../../layout/side-safe-area'
+import { useFoldSplit } from '../../layout/use-fold-split'
 import { handOffPastedPairingCode } from '../../pairing/pasted-pairing-code'
 import { useReduceMotion } from '../../platform/accessibility/use-reduced-motion'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
@@ -24,6 +25,8 @@ const CLOSE_MS = 220
 // The chat stays in sight beside the drawer, as in the Claude app.
 const DRAWER_SHARE = 0.86
 const DRAWER_MAX_WIDTH = 420
+// A fold leaving less than this before it is too narrow for the menu; the drawer then sizes as on a phone.
+const DRAWER_MIN_FOLD_WIDTH = 300
 // A swipe this far left, or this fast, closes the drawer; a shorter one springs it back.
 const SWIPE_CLOSE_SHARE = 0.3
 const SWIPE_CLOSE_VELOCITY = 600
@@ -39,10 +42,19 @@ export function MobileMenuDrawer() {
   const styles = useThemedStyles(stylesSheet)
   const sheet = useThemedStyles(bottomDrawerStylesSheet)
   const router = useRouter()
-  const insets = useSafeAreaInsets()
+  // A modal is its own window, outside the side padding every screen gets: a side status column
+  // (the iPhone Duo's) or a cutout is this window's to keep clear of.
+  const insets = useWindowSafeAreaInsets()
   const reduceMotion = useReduceMotion()
   const { width } = useWindowDimensions()
-  const drawerWidth = Math.min(Math.round(width * DRAWER_SHARE), DRAWER_MAX_WIDTH)
+  const fold = useFoldSplit()
+  const usableWidth = width - insets.left - insets.right
+  // On an open book-posture foldable the drawer ends at the fold, so the menu never runs across it.
+  const drawerWidth =
+    insets.left +
+    (fold?.axis === 'vertical' && fold.start >= DRAWER_MIN_FOLD_WIDTH
+      ? fold.start
+      : Math.min(Math.round(usableWidth * DRAWER_SHARE), DRAWER_MAX_WIDTH))
   const data = useHomeMenuData()
   useKeepHomeReading()
   const shown = useSharedValue(0)
