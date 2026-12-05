@@ -29,17 +29,17 @@ import { formatTimeAgo } from '../../worktree/agent-lineage/agent-row-display'
 import { homeListStylesSheet } from '../home-list-styles'
 import { MobileHomeSectionHeading } from '../MobileHomeSectionHeading'
 import type { MobileHomeData } from '../use-mobile-home-data'
-import { MobileHomeAgentsBottomBar } from './MobileHomeAgentsBottomBar'
-import { MobileHomeTabEmpty } from './MobileHomeTabEmpty'
-import { useHomeTabComputer } from './MobileHomeTabComputer'
+import { MobileHomeProjectsBottomBar } from './MobileHomeProjectsBottomBar'
+import { MobileHomePageEmpty } from './MobileHomePageEmpty'
+import { useHomePageComputer } from './MobileHomePageComputer'
 import {
-  MobileHomeTabHeader,
-  MobileHomeTabTitle,
-  useMobileHomeTabTitle
-} from './MobileHomeTabHeader'
+  MobileHomePageHeader,
+  MobileHomePageTitle,
+  useMobileHomePageTitle
+} from './MobileHomePageHeader'
 
 /** Projects: every agent on every paired computer under the project it runs in, or grouped the way the user picked. */
-export function MobileHomeAgentsTab(props: {
+export function MobileHomeProjectsPage(props: {
   data: MobileHomeData
   handlers: AgentListRowHandlers
   /** The tab is showing; a hidden tab keeps its list but drops its bar. */
@@ -199,7 +199,7 @@ export function MobileHomeAgentsTab(props: {
         ))
 
   // Pull to refresh needs the fold settled after the scroll, not snapped.
-  const tabTitle = useMobileHomeTabTitle({ refreshable: true })
+  const tabTitle = useMobileHomePageTitle({ refreshable: true })
   const title = t('home.menu.projects', 'Projects')
   const allComputers = t('agents.filterSheet.allComputers', 'All computers')
   const filteredTitle = useHostDisplay(hosts.find((host) => host.id === hostFilter) ?? null).title
@@ -208,7 +208,7 @@ export function MobileHomeAgentsTab(props: {
     () => [{ value: ALL_COMPUTERS, label: allComputers }, ...hostPickerOptions([...hosts])],
     [allComputers, hosts]
   )
-  const { computer, picker } = useHomeTabComputer({
+  const { computer, picker } = useHomePageComputer({
     label,
     state: hostFilter === null ? null : (data.hostStates[hostFilter] ?? 'disconnected'),
     pickerTitle: t('agents.filterSheet.computer', 'Computer'),
@@ -224,7 +224,7 @@ export function MobileHomeAgentsTab(props: {
 
   return (
     <>
-      <MobileHomeTabHeader
+      <MobileHomePageHeader
         title={title}
         tabTitle={tabTitle}
         onBack={props.onBack}
@@ -256,11 +256,11 @@ export function MobileHomeAgentsTab(props: {
           />
         }
       >
-        <MobileHomeTabTitle title={title} tabTitle={tabTitle} computer={shownComputer} />
+        <MobileHomePageTitle title={title} tabTitle={tabTitle} computer={shownComputer} />
         <View style={styles.content}>{body}</View>
       </ScrollAnimated.ScrollView>
       {props.active ? (
-        <MobileHomeAgentsBottomBar
+        <MobileHomeProjectsBottomBar
           query={query}
           onQueryChange={setQuery}
           onCoveredHeightChange={onBarHeight}
@@ -342,7 +342,7 @@ function AgentListSectionHeading(props: {
 }
 
 function AgentsEmpty(props: { title: string; message?: string }) {
-  return <MobileHomeTabEmpty icon={SquareTerminal} {...props} />
+  return <MobileHomePageEmpty icon={SquareTerminal} {...props} />
 }
 
 const stylesSheet = themedStyleSheet(() => ({

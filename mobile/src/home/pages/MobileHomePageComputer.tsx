@@ -10,15 +10,15 @@ import type { ConnectionState } from '../../transport/connection/connection-stat
 import type { HostProfile } from '../../host-catalog/host-profile'
 
 /** The desktop a per-desktop tab shows; it stays put until the user picks another or it is unpaired. */
-export function useHomeTabHost(hosts: readonly HostProfile[], preferred: readonly HostProfile[]) {
+export function useHomePageHost(hosts: readonly HostProfile[], preferred: readonly HostProfile[]) {
   const [picked, setPicked] = useState<string | null>(null)
   const host =
     hosts.find((candidate) => candidate.id === picked) ?? preferred[0] ?? hosts[0] ?? null
   return { host, pick: setPicked }
 }
 
-/** The computer a Home tab shows, named under its title; `choose` is absent with nothing to choose from. */
-export type HomeTabComputer = {
+/** The computer a Home page shows, named under its title; `choose` is absent with nothing to choose from. */
+export type HomePageComputer = {
   label: string
   /** The shown computer's connection, as its dot; none for every computer at once. */
   state: ConnectionState | null
@@ -26,8 +26,8 @@ export type HomeTabComputer = {
   accessibilityLabel: string
 }
 
-/** The tab's computer and the sheet that picks another; one option leaves it a plain label. */
-export function useHomeTabComputer(props: {
+/** The page's computer and the sheet that picks another; one option leaves it a plain label. */
+export function useHomePageComputer(props: {
   label: string
   state: ConnectionState | null
   pickerTitle: string
@@ -36,7 +36,7 @@ export function useHomeTabComputer(props: {
   onPick: (value: string) => void
   /** "{{desktop}}, choose another computer" */
   chooseLabel: string
-}): { computer: HomeTabComputer; picker: ReactNode } {
+}): { computer: HomePageComputer; picker: ReactNode } {
   const [open, setOpen] = useState(false)
   const choosable = props.options.length > 1
   return {
@@ -63,8 +63,8 @@ export function useHomeTabComputer(props: {
 // title) and its 12 pt bottom padding, so the target is 31 pt without moving anything.
 const LINE_HIT_SLOP = { top: 3, bottom: spacing.md, left: spacing.sm, right: spacing.sm } as const
 
-/** The page title's line under a tab's name, as a computer page's status line: dot, name, and a chevron to choose. */
-export function MobileHomeTabComputerLine({ computer }: { computer: HomeTabComputer }) {
+/** The page title's line under a page's name, as a computer page's status line: dot, name, and a chevron to choose. */
+export function MobileHomePageComputerLine({ computer }: { computer: HomePageComputer }) {
   const colors = useMobileColors()
   const content = (
     <>

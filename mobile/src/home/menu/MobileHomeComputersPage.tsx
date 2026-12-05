@@ -9,10 +9,10 @@ import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import { MobileHomeHostList } from '../MobileHomeHostList'
 import { MobileHomeTasksSection } from '../MobileHomeTasksSection'
 import {
-  MobileHomeTabHeader,
-  MobileHomeTabTitle,
-  useMobileHomeTabTitle
-} from '../tabs/MobileHomeTabHeader'
+  MobileHomePageHeader,
+  MobileHomePageTitle,
+  useMobileHomePageTitle
+} from '../pages/MobileHomePageHeader'
 import type { MobileHomeData } from '../use-mobile-home-data'
 
 /** The paired computers, each opening its projects and workspaces, then Pair and each computer's Tasks. */
@@ -31,7 +31,7 @@ export function MobileHomeComputersPage(props: {
   const { isWideLayout, contentMaxWidth } = useResponsiveLayout()
   const { data } = props
   const [refreshing, setRefreshing] = useState(false)
-  const tabTitle = useMobileHomeTabTitle({ refreshable: true })
+  const tabTitle = useMobileHomePageTitle({ refreshable: true })
   const title = t('home.menu.computers', 'Computers')
   const refresh = () => {
     setRefreshing(true)
@@ -39,7 +39,7 @@ export function MobileHomeComputersPage(props: {
   }
   return (
     <>
-      <MobileHomeTabHeader title={title} tabTitle={tabTitle} onBack={props.onBack} />
+      <MobileHomePageHeader title={title} tabTitle={tabTitle} onBack={props.onBack} />
       <ScrollAnimated.ScrollView
         {...tabTitle.scrollProps}
         contentContainerStyle={[
@@ -55,7 +55,7 @@ export function MobileHomeComputersPage(props: {
           />
         }
       >
-        <MobileHomeTabTitle title={title} tabTitle={tabTitle} />
+        <MobileHomePageTitle title={title} tabTitle={tabTitle} />
         <View style={styles.content}>
           <MobileHomeHostList
             autoConnectHostIds={data.autoConnectHostIds}

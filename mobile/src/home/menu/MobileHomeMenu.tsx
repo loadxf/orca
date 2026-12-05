@@ -15,10 +15,10 @@ import { MobileHomeAppMoveBanner } from '../MobileHomeAppMoveBanner'
 import { MobileHomeAppUpdateCard } from '../MobileHomeAppUpdateCard'
 import { MobileHomeEmptyState } from '../MobileHomeEmptyState'
 import {
-  MobileHomeTabHeader,
-  MobileHomeTabTitle,
-  useMobileHomeTabTitle
-} from '../tabs/MobileHomeTabHeader'
+  MobileHomePageHeader,
+  MobileHomePageTitle,
+  useMobileHomePageTitle
+} from '../pages/MobileHomePageHeader'
 import type { MobileHomeData } from '../use-mobile-home-data'
 import type { HomeMenuPage } from './MobileHomeMenuPage'
 import { MobileHomeMenuRows, type HomeMenuCounts } from './MobileHomeMenuRows'
@@ -45,12 +45,12 @@ export function MobileHomeMenu(props: {
   const { data } = props
   const [query, setQuery] = useState('')
   const [refreshing, setRefreshing] = useState(false)
-  const tabTitle = useMobileHomeTabTitle({ refreshable: true })
+  const tabTitle = useMobileHomePageTitle({ refreshable: true })
   const title = t('home.menu.title', 'Orca')
   const header = (
-    <MobileHomeTabHeader title={title} tabTitle={tabTitle} leading={<BackToChatButton />} />
+    <MobileHomePageHeader title={title} tabTitle={tabTitle} leading={<BackToChatButton />} />
   )
-  const pageTitle = <MobileHomeTabTitle title={title} tabTitle={tabTitle} />
+  const pageTitle = <MobileHomePageTitle title={title} tabTitle={tabTitle} />
   const recent = useMemo(() => recentChatRows(data.agentList), [data.agentList])
   const { bots, agentsNeedingYou, activeAgents, sortedHosts, hostStates } = data
   const counts = useMemo((): HomeMenuCounts => {

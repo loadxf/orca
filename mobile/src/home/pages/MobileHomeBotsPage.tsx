@@ -31,16 +31,16 @@ import {
   homeBotsFilterCount,
   MobileHomeBotsBottomBar
 } from './MobileHomeBotsBottomBar'
-import { MobileHomeTabEmpty } from './MobileHomeTabEmpty'
+import { MobileHomePageEmpty } from './MobileHomePageEmpty'
 import {
-  MobileHomeTabHeader,
-  MobileHomeTabTitle,
-  useMobileHomeTabTitle
-} from './MobileHomeTabHeader'
+  MobileHomePageHeader,
+  MobileHomePageTitle,
+  useMobileHomePageTitle
+} from './MobileHomePageHeader'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 
 /** Every bot on every paired computer and the servers they relay, needs-you first. */
-export function MobileHomeBotsTab(props: {
+export function MobileHomeBotsPage(props: {
   data: MobileHomeData
   bottomInset: number
   /** What the bar and keyboard cover, for Home's toasts. */
@@ -56,7 +56,7 @@ export function MobileHomeBotsTab(props: {
   const t = useMobileTranslation()
   const { isWideLayout, contentMaxWidth } = useResponsiveLayout()
   const { data } = props
-  const tabTitle = useMobileHomeTabTitle()
+  const tabTitle = useMobileHomePageTitle()
   const title = t('home.tabs.bots', 'Bots')
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState(DEFAULT_HOME_BOTS_FILTER)
@@ -110,7 +110,7 @@ export function MobileHomeBotsTab(props: {
   ]
   // Home has no manual order, so Reorder… stays on the computer's page.
   const header = (
-    <MobileHomeTabHeader
+    <MobileHomePageHeader
       title={title}
       tabTitle={tabTitle}
       onBack={props.onBack}
@@ -141,7 +141,7 @@ export function MobileHomeBotsTab(props: {
       {newGroup.sheets}
     </>
   )
-  const pageTitle = <MobileHomeTabTitle title={title} tabTitle={tabTitle} />
+  const pageTitle = <MobileHomePageTitle title={title} tabTitle={tabTitle} />
   const notice = useMemo(() => homeBotsNotice(data.bots, t), [data.bots, t])
   const { rows } = data.bots
   const shown = useMemo(() => filterHomeBotRows(rows, query, filter), [rows, query, filter])
@@ -168,7 +168,7 @@ export function MobileHomeBotsTab(props: {
       <>
         {header}
         {pageTitle}
-        <MobileHomeTabEmpty
+        <MobileHomePageEmpty
           icon={Bot}
           title={t('home.bots.noBotsTitle', 'No bots yet')}
           message={t('home.bots.pairComputer', 'Pair a computer to see its bots here.')}
@@ -191,7 +191,7 @@ export function MobileHomeBotsTab(props: {
       {notice.kind === 'empty' ? (
         <>
           {pageTitle}
-          <MobileHomeTabEmpty icon={Bot} title={notice.title} message={notice.message} />
+          <MobileHomePageEmpty icon={Bot} title={notice.title} message={notice.message} />
         </>
       ) : notice.kind === 'update' && notice.entries.length === 1 && notice.entries[0] ? (
         <>
@@ -291,7 +291,7 @@ type HomeBotsNotice =
       updates: readonly HomeBotsUnavailable[]
     }
 
-/** What the tab says beside its rows: a wait for a first answer, one empty state when every computer
+/** What the page says beside its rows: a wait for a first answer, one empty state when every computer
  *  is too old or switched off, else a quiet line per computer it can't list. */
 export function homeBotsNotice(
   bots: Pick<HomeBots, 'rows' | 'unavailable' | 'listable' | 'awaiting'>,

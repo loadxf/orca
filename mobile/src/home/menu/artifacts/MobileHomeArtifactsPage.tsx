@@ -13,12 +13,12 @@ import { useMobileColors } from '../../../theme/use-mobile-color-scheme'
 import type { RpcClient } from '../../../transport/rpc/rpc-client-contract'
 import { formatTimeAgo } from '../../../worktree/agent-lineage/agent-row-display'
 import { MobileHomeSectionHeading } from '../../MobileHomeSectionHeading'
-import { MobileHomeTabEmpty } from '../../tabs/MobileHomeTabEmpty'
+import { MobileHomePageEmpty } from '../../pages/MobileHomePageEmpty'
 import {
-  MobileHomeTabHeader,
-  MobileHomeTabTitle,
-  useMobileHomeTabTitle
-} from '../../tabs/MobileHomeTabHeader'
+  MobileHomePageHeader,
+  MobileHomePageTitle,
+  useMobileHomePageTitle
+} from '../../pages/MobileHomePageHeader'
 import type { MobileHomeData } from '../../use-mobile-home-data'
 import { readMobileArtifacts, type MobileArtifactsPage } from './mobile-artifacts-read'
 
@@ -37,7 +37,7 @@ export function MobileHomeArtifactsPage(props: {
   const { connectedHosts, allClients } = props.data
   const [byHost, setByHost] = useState<Readonly<Record<string, HostArtifacts>>>({})
   const [refreshing, setRefreshing] = useState(false)
-  const tabTitle = useMobileHomeTabTitle({ refreshable: true })
+  const tabTitle = useMobileHomePageTitle({ refreshable: true })
   const title = t('home.menu.artifacts', 'Artifacts')
   const clientOf = useCallback(
     (hostId: string): RpcClient | null =>
@@ -98,7 +98,7 @@ export function MobileHomeArtifactsPage(props: {
 
   return (
     <>
-      <MobileHomeTabHeader title={title} tabTitle={tabTitle} onBack={props.onBack} />
+      <MobileHomePageHeader title={title} tabTitle={tabTitle} onBack={props.onBack} />
       <ScrollAnimated.ScrollView
         {...tabTitle.scrollProps}
         contentContainerStyle={[
@@ -114,10 +114,10 @@ export function MobileHomeArtifactsPage(props: {
           />
         }
       >
-        <MobileHomeTabTitle title={title} tabTitle={tabTitle} />
+        <MobileHomePageTitle title={title} tabTitle={tabTitle} />
         <View style={styles.content}>
           {connectedHosts.length === 0 ? (
-            <MobileHomeTabEmpty
+            <MobileHomePageEmpty
               icon={FileText}
               title={t('home.artifacts.noComputerTitle', 'No computer connected')}
               message={t(
@@ -215,7 +215,7 @@ function HostArtifactsSection(props: {
     return (
       <>
         {heading}
-        <MobileHomeTabEmpty
+        <MobileHomePageEmpty
           icon={FileText}
           title={t('home.artifacts.emptyTitle', 'No artifacts yet')}
           message={t(

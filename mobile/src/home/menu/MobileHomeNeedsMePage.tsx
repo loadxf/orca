@@ -10,12 +10,12 @@ import type { HomeBotRow } from '../bots/home-bot-rows'
 import { MobileHomeBotRows } from '../bots/MobileHomeBotRow'
 import { homeListStylesSheet } from '../home-list-styles'
 import { MobileHomeSectionHeading } from '../MobileHomeSectionHeading'
-import { MobileHomeTabEmpty } from '../tabs/MobileHomeTabEmpty'
+import { MobileHomePageEmpty } from '../pages/MobileHomePageEmpty'
 import {
-  MobileHomeTabHeader,
-  MobileHomeTabTitle,
-  useMobileHomeTabTitle
-} from '../tabs/MobileHomeTabHeader'
+  MobileHomePageHeader,
+  MobileHomePageTitle,
+  useMobileHomePageTitle
+} from '../pages/MobileHomePageHeader'
 import type { MobileHomeData } from '../use-mobile-home-data'
 
 /** Everything waiting on the owner: bots with asks, items or requests, then chats outside the bots that wait. */
@@ -31,7 +31,7 @@ export function MobileHomeNeedsMePage(props: {
   const list = useThemedStyles(homeListStylesSheet)
   const { isWideLayout, contentMaxWidth } = useResponsiveLayout()
   const { data } = props
-  const tabTitle = useMobileHomeTabTitle()
+  const tabTitle = useMobileHomePageTitle()
   const title = t('home.menu.needsMe', 'Needs me')
   const bots = useMemo(() => data.bots.rows.filter((row) => row.needsYou > 0), [data.bots.rows])
   // A bot's own chats wait under its row.
@@ -41,7 +41,7 @@ export function MobileHomeNeedsMePage(props: {
   )
   return (
     <>
-      <MobileHomeTabHeader title={title} tabTitle={tabTitle} onBack={props.onBack} />
+      <MobileHomePageHeader title={title} tabTitle={tabTitle} onBack={props.onBack} />
       <ScrollAnimated.ScrollView
         {...tabTitle.scrollProps}
         contentContainerStyle={[
@@ -49,10 +49,10 @@ export function MobileHomeNeedsMePage(props: {
           isWideLayout && { maxWidth: contentMaxWidth, width: '100%', alignSelf: 'center' }
         ]}
       >
-        <MobileHomeTabTitle title={title} tabTitle={tabTitle} />
+        <MobileHomePageTitle title={title} tabTitle={tabTitle} />
         <View style={styles.content}>
           {bots.length === 0 && chats.length === 0 ? (
-            <MobileHomeTabEmpty
+            <MobileHomePageEmpty
               icon={BellDot}
               title={t('home.needsMe.emptyTitle', 'Nothing needs you')}
               message={t(

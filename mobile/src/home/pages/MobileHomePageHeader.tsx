@@ -5,9 +5,9 @@ import { NavBar, NavBarTitleButton } from '../../components/nav-bar/NavBar'
 import { NavBarButton } from '../../components/nav-bar/NavBarButton'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { PageTitle, useCollapsingTitle } from '../../components/nav-bar/PageTitle'
-import { MobileHomeTabComputerLine, type HomeTabComputer } from './MobileHomeTabComputer'
+import { MobileHomePageComputerLine, type HomePageComputer } from './MobileHomePageComputer'
 
-export type MobileHomeTabTitleState = ReturnType<typeof useMobileHomeTabTitle>
+export type MobileHomePageTitleState = ReturnType<typeof useMobileHomePageTitle>
 
 // Whether the page title has slid under the bar; only the bar reads it, so a fold never redraws the list.
 function createFoldStore() {
@@ -32,8 +32,8 @@ function createFoldStore() {
   }
 }
 
-/** A Home tab's fold, as a computer's page: its list's title slides under the bar and the bar's title fades in. */
-export function useMobileHomeTabTitle(options: { refreshable?: boolean } = {}) {
+/** A Home page's fold, as a computer's page: its list's title slides under the bar and the bar's title fades in. */
+export function useMobileHomePageTitle(options: { refreshable?: boolean } = {}) {
   const scrollRef = useRef<ScrollViewInstance | null>(null)
   const titleHeight = useRef(0)
   const [fold] = useState(createFoldStore)
@@ -79,12 +79,12 @@ export function useMobileHomeTabTitle(options: { refreshable?: boolean } = {}) {
 }
 
 /** A Home page's bar: back when it has one, its buttons trailing, and its title once the page title has scrolled under. */
-export function MobileHomeTabHeader(props: {
+export function MobileHomePageHeader(props: {
   title: string
-  tabTitle: MobileHomeTabTitleState
+  tabTitle: MobileHomePageTitleState
   /** At most two NavBarButtons. */
   trailing?: ReactNode
-  computer?: HomeTabComputer | null
+  computer?: HomePageComputer | null
   onBack?: () => void
   /** A leading button of the page's own, in place of back. */
   leading?: ReactNode
@@ -131,17 +131,17 @@ export function MobileHomeTabHeader(props: {
   )
 }
 
-/** The tab's 24 pt title at the top of its list, or above an empty state; the computer it shows under it. */
-export function MobileHomeTabTitle(props: {
+/** The page's 24 pt title at the top of its list, or above an empty state; the computer it shows under it. */
+export function MobileHomePageTitle(props: {
   title: string
-  tabTitle: MobileHomeTabTitleState
-  computer?: HomeTabComputer | null
+  tabTitle: MobileHomePageTitleState
+  computer?: HomePageComputer | null
 }) {
   return (
     <PageTitle
       title={props.title}
       subtitle={
-        props.computer ? <MobileHomeTabComputerLine computer={props.computer} /> : undefined
+        props.computer ? <MobileHomePageComputerLine computer={props.computer} /> : undefined
       }
       onLayout={props.tabTitle.onTitleLayout}
     />

@@ -28,12 +28,12 @@ import { useHostDisplay } from '../../host-descriptors/use-host-display'
 import { homeListStylesSheet } from '../home-list-styles'
 import { MobileHomeSectionHeading } from '../MobileHomeSectionHeading'
 import { MobileHomeAutomationRow, MobileHomeAutomationRunRow } from './MobileHomeAutomationRows'
-import { useHomeTabComputer, useHomeTabHost } from './MobileHomeTabComputer'
+import { useHomePageComputer, useHomePageHost } from './MobileHomePageComputer'
 import {
-  MobileHomeTabHeader,
-  MobileHomeTabTitle,
-  useMobileHomeTabTitle
-} from './MobileHomeTabHeader'
+  MobileHomePageHeader,
+  MobileHomePageTitle,
+  useMobileHomePageTitle
+} from './MobileHomePageHeader'
 import { HostUpdateNotice } from '../../host-update-notice/HostUpdateNotice'
 
 const RECENT_RUN_LIMIT = 5
@@ -41,30 +41,30 @@ const UPDATE_OPTIONS = { failWhenDisconnected: true }
 type AutomationCatalog = ReturnType<typeof useAutomationCatalog>
 
 /** One desktop's automations and recent runs; managing them happens on the Automations page. */
-export function MobileHomeAutomationsTab(props: {
+export function MobileHomeScheduledPage(props: {
   active?: boolean
   hosts: readonly HostProfile[]
   connectedHosts: readonly HostProfile[]
   hostStates: Record<string, ConnectionState>
   bottomInset: number
   onOpenAutomations: (hostId: string) => void
-  /** Reports the desktop the tab is showing, so the floating + can create on it. */
+  /** Reports the desktop the page is showing, so the floating + can create on it. */
   onHostChange: (hostId: string | null) => void
   onBack: () => void
 }) {
   const t = useMobileTranslation()
   const styles = useThemedStyles(stylesSheet)
-  const { host, pick } = useHomeTabHost(props.hosts, props.connectedHosts)
+  const { host, pick } = useHomePageHost(props.hosts, props.connectedHosts)
   const hostId = host?.id ?? null
   const { onHostChange } = props
   useEffect(() => {
     onHostChange(hostId)
   }, [hostId, onHostChange])
-  const tabTitle = useMobileHomeTabTitle()
+  const tabTitle = useMobileHomePageTitle()
   const title = t('home.menu.scheduled', 'Scheduled')
   const hostTitle = useHostDisplay(host).title
   const computerOptions = useMemo(() => hostPickerOptions([...props.hosts]), [props.hosts])
-  const { computer, picker } = useHomeTabComputer({
+  const { computer, picker } = useHomePageComputer({
     label: hostTitle,
     state: host ? (props.hostStates[host.id] ?? 'disconnected') : null,
     pickerTitle: t('home.automationsTab.showFor', 'Show automations for'),
@@ -77,7 +77,7 @@ export function MobileHomeAutomationsTab(props: {
   })
   return (
     <>
-      <MobileHomeTabHeader
+      <MobileHomePageHeader
         title={title}
         tabTitle={tabTitle}
         onBack={props.onBack}
@@ -88,7 +88,7 @@ export function MobileHomeAutomationsTab(props: {
         contentContainerStyle={{ paddingBottom: props.bottomInset }}
         showsVerticalScrollIndicator={false}
       >
-        <MobileHomeTabTitle title={title} tabTitle={tabTitle} computer={host ? computer : null} />
+        <MobileHomePageTitle title={title} tabTitle={tabTitle} computer={host ? computer : null} />
         <View style={styles.content}>
           {host ? (
             <HostAutomations

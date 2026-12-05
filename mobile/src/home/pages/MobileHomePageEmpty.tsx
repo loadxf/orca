@@ -4,12 +4,12 @@ import { MobileStateView } from '../../components/feedback/MobileStateView'
 import { spacing } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 
-/** A Home tab with nothing to list: every screen's empty state, its glyph, a title and a line. */
-export function MobileHomeTabEmpty(props: {
+/** A Home page with nothing to list: every screen's empty state, its glyph, a title and a line. */
+export function MobileHomePageEmpty(props: {
   icon: LucideIcon
   title: string
   message?: string
-  /** Centres in the space it is given, for a tab with nothing else on it but a foot. */
+  /** Centres in the space it is given, for a page with nothing else on it but a foot. */
   centred?: boolean
 }) {
   const styles = useThemedStyles(stylesSheet)

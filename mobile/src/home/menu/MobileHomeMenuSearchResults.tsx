@@ -9,7 +9,7 @@ import type { HomeBotRow } from '../bots/home-bot-rows'
 import { MobileHomeBotRows } from '../bots/MobileHomeBotRow'
 import { homeListStylesSheet } from '../home-list-styles'
 import { MobileHomeSectionHeading } from '../MobileHomeSectionHeading'
-import { DEFAULT_HOME_BOTS_FILTER, filterHomeBotRows } from '../tabs/MobileHomeBotsBottomBar'
+import { DEFAULT_HOME_BOTS_FILTER, filterHomeBotRows } from '../pages/MobileHomeBotsBottomBar'
 import type { MobileHomeData } from '../use-mobile-home-data'
 import { recentChatRows } from './recent-chats'
 

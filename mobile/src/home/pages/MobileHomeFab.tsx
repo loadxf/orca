@@ -12,8 +12,8 @@ import { HOME_EASE_OUT } from '../home-motion'
 const SIZE = 56
 
 /**
- * The tab's one creating action, floating bottom-right above the tab bar.
- * It scales in from 0.9 when a tab gains it and fades out when one loses it.
+ * A page's one creating action, floating bottom-right.
+ * It scales in from 0.9 when a page gains it and fades out when one loses it.
  */
 export function MobileHomeFab(props: {
   visible: boolean
@@ -27,7 +27,7 @@ export function MobileHomeFab(props: {
   const shown = useSharedValue(props.visible ? 1 : 0)
   const [pressed, setPressed] = useState(false)
 
-  // Stays mounted while hidden, so a quick flip back to the tab reverses the fade mid-way.
+  // Stays mounted while hidden, so a quick flip back to the page reverses the fade mid-way.
   useEffect(() => {
     shown.value = withTiming(props.visible ? 1 : 0, {
       duration: reducedMotion ? 0 : props.visible ? 220 : 140,

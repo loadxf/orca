@@ -8,12 +8,12 @@ import { spacing } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import { homeListStylesSheet } from '../home-list-styles'
-import { MobileHomeTabEmpty } from '../tabs/MobileHomeTabEmpty'
+import { MobileHomePageEmpty } from '../pages/MobileHomePageEmpty'
 import {
-  MobileHomeTabHeader,
-  MobileHomeTabTitle,
-  useMobileHomeTabTitle
-} from '../tabs/MobileHomeTabHeader'
+  MobileHomePageHeader,
+  MobileHomePageTitle,
+  useMobileHomePageTitle
+} from '../pages/MobileHomePageHeader'
 import type { MobileHomeData } from '../use-mobile-home-data'
 import { recentChatRows } from './recent-chats'
 
@@ -31,7 +31,7 @@ export function MobileHomeChatsPage(props: {
   const { isWideLayout, contentMaxWidth } = useResponsiveLayout()
   const { data } = props
   const [refreshing, setRefreshing] = useState(false)
-  const tabTitle = useMobileHomeTabTitle({ refreshable: true })
+  const tabTitle = useMobileHomePageTitle({ refreshable: true })
   const title = t('home.menu.allChats', 'All chats')
   const rows = useMemo(() => recentChatRows(data.agentList), [data.agentList])
   const refresh = () => {
@@ -40,7 +40,7 @@ export function MobileHomeChatsPage(props: {
   }
   return (
     <>
-      <MobileHomeTabHeader title={title} tabTitle={tabTitle} onBack={props.onBack} />
+      <MobileHomePageHeader title={title} tabTitle={tabTitle} onBack={props.onBack} />
       <ScrollAnimated.ScrollView
         {...tabTitle.scrollProps}
         contentContainerStyle={[
@@ -56,10 +56,10 @@ export function MobileHomeChatsPage(props: {
           />
         }
       >
-        <MobileHomeTabTitle title={title} tabTitle={tabTitle} />
+        <MobileHomePageTitle title={title} tabTitle={tabTitle} />
         <View style={styles.content}>
           {rows.length === 0 ? (
-            <MobileHomeTabEmpty
+            <MobileHomePageEmpty
               icon={MessagesSquare}
               title={t('home.chats.emptyTitle', 'No open chats')}
               message={t(

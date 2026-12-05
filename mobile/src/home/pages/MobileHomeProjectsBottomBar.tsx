@@ -33,7 +33,7 @@ function agentsFilterCount(view: AgentListView): number {
 }
 
 /** The Projects page's bar at the foot, like the workspace list's: filter, search, and + for new work. */
-export function MobileHomeAgentsBottomBar({
+export function MobileHomeProjectsBottomBar({
   query,
   onQueryChange,
   onCoveredHeightChange,

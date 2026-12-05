@@ -31,12 +31,12 @@ import { MobileHomeSectionHeading } from '../MobileHomeSectionHeading'
 import { MobileHomeStats } from '../MobileHomeStats'
 import { selectHomeUsageSections, type HomeUsageCard } from './home-usage-cards'
 import { MobileHomeUsageMeter } from './MobileHomeUsageMeter'
-import { useHomeTabComputer, useHomeTabHost } from './MobileHomeTabComputer'
+import { useHomePageComputer, useHomePageHost } from './MobileHomePageComputer'
 import {
-  MobileHomeTabHeader,
-  MobileHomeTabTitle,
-  useMobileHomeTabTitle
-} from './MobileHomeTabHeader'
+  MobileHomePageHeader,
+  MobileHomePageTitle,
+  useMobileHomePageTitle
+} from './MobileHomePageHeader'
 import { mobileHomeUsageStylesSheet } from './mobile-home-usage-styles'
 import { getManagedAccountPrimaryLabel } from '../../../../src/shared/agent-accounts/managed-account-display-names'
 import { getProviderDisplayName } from '../../../../src/shared/agent-usage/display/usage-provider-windows'
@@ -57,7 +57,7 @@ function formatUpdatedLabel(
 }
 
 /** Usage: agent account quota on one desktop, after the totals across all of them. */
-export function MobileHomeUsageTab(props: {
+export function MobileHomeUsageView(props: {
   active?: boolean
   hosts: readonly HostProfile[]
   connectedHosts: readonly HostProfile[]
@@ -71,7 +71,7 @@ export function MobileHomeUsageTab(props: {
   const styles = useThemedStyles(mobileHomeUsageStylesSheet)
   const t = useMobileTranslation()
   const { isWideLayout, contentMaxWidth } = useResponsiveLayout()
-  const { host, pick } = useHomeTabHost(props.hosts, props.connectedHosts)
+  const { host, pick } = useHomePageHost(props.hosts, props.connectedHosts)
   const { client } = useHostClient(host?.id)
   const connected = host != null && props.hostStates[host.id] === 'connected'
   const [refreshingHostId, setRefreshingHostId] = useState<string | null>(null)
@@ -92,11 +92,11 @@ export function MobileHomeUsageTab(props: {
     }
   }, [client, host, refreshing])
 
-  const tabTitle = useMobileHomeTabTitle()
+  const tabTitle = useMobileHomePageTitle()
   const title = t('home.tabs.usage', 'Usage')
   const hostTitle = useHostDisplay(host).title
   const computerOptions = useMemo(() => hostPickerOptions([...props.hosts]), [props.hosts])
-  const { computer, picker } = useHomeTabComputer({
+  const { computer, picker } = useHomePageComputer({
     label: hostTitle,
     state: host ? (props.hostStates[host.id] ?? 'disconnected') : null,
     pickerTitle: t('home.usage.showUsageFor', 'Show usage for'),
@@ -112,7 +112,7 @@ export function MobileHomeUsageTab(props: {
 
   return (
     <View style={styles.screen}>
-      <MobileHomeTabHeader
+      <MobileHomePageHeader
         title={title}
         tabTitle={tabTitle}
         onBack={props.onBack}
@@ -136,7 +136,7 @@ export function MobileHomeUsageTab(props: {
           isWideLayout && { maxWidth: contentMaxWidth, width: '100%', alignSelf: 'center' }
         ]}
       >
-        <MobileHomeTabTitle title={title} tabTitle={tabTitle} computer={host ? computer : null} />
+        <MobileHomePageTitle title={title} tabTitle={tabTitle} computer={host ? computer : null} />
         <View style={styles.content}>
           {props.stats ? <MobileHomeStats stats={props.stats} first /> : null}
           {host ? (
@@ -193,7 +193,7 @@ function HostUsage(props: {
   const desktop = useHostDisplay(props.host).title
   // Why: the reset countdowns and "Updated" note only flip on minute boundaries; pause while hidden.
   const now = useNow(60_000, props.connected && props.active)
-  // The tab's first desktop appears in place; only a switch to another one fades in.
+  // The view's first desktop appears in place; only a switch to another one fades in.
   const [initialHostId] = useState(props.host.id)
 
   if (!props.connected) {

@@ -1,9 +1,9 @@
 import type { AgentListRowHandlers } from '../../agents/MobileAgentListRows'
 import type { HostCatalogEntry } from '../../host-catalog/host-profile'
 import type { HomeBotRow } from '../bots/home-bot-rows'
-import { MobileHomeAgentsTab } from '../tabs/MobileHomeAgentsTab'
-import { MobileHomeAutomationsTab } from '../tabs/MobileHomeAutomationsTab'
-import { MobileHomeBotsTab } from '../tabs/MobileHomeBotsTab'
+import { MobileHomeProjectsPage } from '../pages/MobileHomeProjectsPage'
+import { MobileHomeScheduledPage } from '../pages/MobileHomeScheduledPage'
+import { MobileHomeBotsPage } from '../pages/MobileHomeBotsPage'
 import type { MobileHomeData } from '../use-mobile-home-data'
 import { MobileHomeArtifactsPage } from './artifacts/MobileHomeArtifactsPage'
 import { MobileHomeChatsPage } from './MobileHomeChatsPage'
@@ -47,7 +47,7 @@ export function MobileHomeMenuPageContent(props: {
       )
     case 'bots':
       return (
-        <MobileHomeBotsTab
+        <MobileHomeBotsPage
           data={data}
           bottomInset={props.bottomInset}
           onBarHeightChange={props.onBotsBarHeightChange}
@@ -58,7 +58,7 @@ export function MobileHomeMenuPageContent(props: {
       )
     case 'projects':
       return (
-        <MobileHomeAgentsTab
+        <MobileHomeProjectsPage
           data={data}
           handlers={props.agentHandlers}
           active
@@ -70,7 +70,7 @@ export function MobileHomeMenuPageContent(props: {
       )
     case 'scheduled':
       return (
-        <MobileHomeAutomationsTab
+        <MobileHomeScheduledPage
           active
           hosts={data.sortedHosts}
           connectedHosts={data.connectedHosts}

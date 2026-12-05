@@ -6,7 +6,7 @@ import { accountsSnapshotOptions } from '../../accounts/accounts-snapshot-stream
 import type { AccountsSnapshot } from '../../accounts/accounts-snapshot'
 import { useOpenMobileAccounts } from '../../accounts/use-open-mobile-accounts'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
-import { MobileHomeUsageTab } from '../tabs/MobileHomeUsageTab'
+import { MobileHomeUsageView } from '../pages/MobileHomeUsageView'
 import { useHomeUsageFacts } from './home-usage-facts'
 
 /** Settings › Usage: Home's usage view as its own screen, over the Home that keeps each computer's usage stream. */
@@ -43,7 +43,7 @@ export function MobileUsageScreen() {
   })
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <MobileHomeUsageTab
+      <MobileHomeUsageView
         hosts={hosts}
         connectedHosts={facts.connectedHosts}
         hostStates={hostStates}
