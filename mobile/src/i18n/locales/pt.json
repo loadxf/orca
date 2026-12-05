@@ -3639,7 +3639,8 @@
       "itemsNeedYou": "Itens, {{count}} precisam de você",
       "quickCommands": "Comandos rápidos",
       "items": "Itens",
-      "textSize": "Tamanho do texto"
+      "textSize": "Tamanho do texto",
+      "backToWorktrees": "Voltar às worktrees"
     },
     "headerMoreActionsSheet": {
       "agentHistory": "Histórico de Agentes",

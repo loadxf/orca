@@ -2715,7 +2715,8 @@
       "itemsNeedYou": "Items, {{count}} need you",
       "items": "Items",
       "textSize": "Text size",
-      "openMenu": "Open menu"
+      "openMenu": "Open menu",
+      "backToWorktrees": "Back to worktrees"
     },
     "headerMoreActionsSheet": {
       "agentHistory": "Agent history",

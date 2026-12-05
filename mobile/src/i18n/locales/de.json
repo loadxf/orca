@@ -3524,7 +3524,8 @@
       "itemsNeedYou": "Einträge, {{count}} brauchen dich",
       "quickCommands": "Schnellbefehle",
       "items": "Einträge",
-      "textSize": "Textgröße"
+      "textSize": "Textgröße",
+      "backToWorktrees": "Zurück zu den Worktrees"
     },
     "headerMoreActionsSheet": {
       "agentHistory": "Agentenverlauf",

@@ -116,7 +116,15 @@ export function useMobileSessionMarkdownActions(scope: MobileSessionMarkdownActi
     return drafts
   }, [markdownDocs, sessionTabs, t])
 
+  // What a settled leave does: go back, or open the menu drawer over this chat, which stays.
+  const leaveTargetRef = useRef<'back' | 'menu'>('back')
   const leaveSession = useCallback(() => {
+    if (leaveTargetRef.current === 'menu') {
+      leaveTargetRef.current = 'back'
+      // A pick in the drawer can close this chat, so its drafts and dictation are settled first.
+      router.push('/menu')
+      return
+    }
     // A standalone session has no list beneath; the page's Back hands the exit to the shell.
     if (router.canGoBack() || standalone) {
       router.back()
@@ -137,18 +145,24 @@ export function useMobileSessionMarkdownActions(scope: MobileSessionMarkdownActi
     [draftScope, leaveSession]
   )
 
-  const requestLeaveSession = useCallback(() => {
-    if (holdLeaveForDictation()) {
-      return
-    }
-    const dirtyDrafts = getDirtyMarkdownDrafts()
-    if (dirtyDrafts.length === 0) {
-      leaveSession()
-      return
-    }
-    Keyboard.dismiss()
-    setLeaveDrafts(dirtyDrafts)
-  }, [getDirtyMarkdownDrafts, holdLeaveForDictation, leaveSession])
+  const requestLeave = useCallback(
+    (target: 'back' | 'menu') => {
+      leaveTargetRef.current = target
+      if (holdLeaveForDictation()) {
+        return
+      }
+      const dirtyDrafts = getDirtyMarkdownDrafts()
+      if (dirtyDrafts.length === 0) {
+        leaveSession()
+        return
+      }
+      Keyboard.dismiss()
+      setLeaveDrafts(dirtyDrafts)
+    },
+    [getDirtyMarkdownDrafts, holdLeaveForDictation, leaveSession]
+  )
+  const requestLeaveSession = useCallback(() => requestLeave('back'), [requestLeave])
+  const requestOpenMenu = useCallback(() => requestLeave('menu'), [requestLeave])
 
   // Native always claims Back to avoid root exit; the web shell already pops, so only dirty drafts and dictation need a claim.
   const hasDirtyDraft = getDirtyMarkdownDrafts().length > 0
@@ -290,6 +304,7 @@ export function useMobileSessionMarkdownActions(scope: MobileSessionMarkdownActi
     leaveSession,
     leaveSessionDroppingDrafts,
     requestLeaveSession,
+    requestOpenMenu,
     discardMarkdownLocalContent,
     confirmDiscardMarkdown,
     saveMarkdownTab

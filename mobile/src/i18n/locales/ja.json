@@ -3512,7 +3512,8 @@
       "itemsNeedYou": "アイテム、確認が必要 {{count}} 件",
       "quickCommands": "クイックコマンド",
       "items": "アイテム",
-      "textSize": "テキストサイズ"
+      "textSize": "テキストサイズ",
+      "backToWorktrees": "ワークツリー一覧に戻る"
     },
     "headerMoreActionsSheet": {
       "agentHistory": "Agent の履歴",

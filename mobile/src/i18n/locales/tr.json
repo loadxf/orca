@@ -3518,7 +3518,8 @@
       "quickCommands": "Hızlı komutlar",
       "items": "Öğeler",
       "itemsNeedYou": "Öğeler, {{count}} tanesi sizi bekliyor",
-      "textSize": "Metin boyutu"
+      "textSize": "Metin boyutu",
+      "backToWorktrees": "Worktree'lere dön"
     },
     "headerMoreActionsSheet": {
       "agentHistory": "Ajan Geçmişi",

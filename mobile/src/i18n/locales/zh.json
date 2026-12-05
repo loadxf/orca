@@ -3517,7 +3517,8 @@
       "itemsNeedYou": "事项，{{count}} 个需要你",
       "quickCommands": "快捷命令",
       "items": "事项",
-      "textSize": "文字大小"
+      "textSize": "文字大小",
+      "backToWorktrees": "返回工作树"
     },
     "headerMoreActionsSheet": {
       "agentHistory": "智能体历史记录",

@@ -49,6 +49,9 @@ export const BRIDGE_SESSION_PANE_RETURN_GRANT = 'sessionPaneReturn'
 // This shell serves the chat visual frame, so visuals run their scripts in it; older shells keep them sealed.
 export const BRIDGE_CHAT_VISUAL_FRAME_GRANT = 'chatVisualFrame'
 
+// This shell has the menu drawer at /menu, so a chat's top-left button can open it; older shells keep Back.
+export const BRIDGE_MENU_DRAWER_GRANT = 'menuDrawer'
+
 // Granted to every page this shell opens, whatever its route declares.
 export const BRIDGE_SHELL_GRANTS: readonly string[] = [
   BRIDGE_FAULT_GRANT,
@@ -56,5 +59,6 @@ export const BRIDGE_SHELL_GRANTS: readonly string[] = [
   BRIDGE_HOST_CATALOGS_GRANT,
   BRIDGE_SESSION_PANE_RETURN_GRANT,
   BRIDGE_CHAT_VISUAL_FRAME_GRANT,
-  BRIDGE_LONG_EXTERNAL_LINK_GRANT
+  BRIDGE_LONG_EXTERNAL_LINK_GRANT,
+  BRIDGE_MENU_DRAWER_GRANT
 ]

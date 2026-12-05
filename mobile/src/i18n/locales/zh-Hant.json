@@ -3512,7 +3512,8 @@
       "itemsNeedYou": "項目，{{count}} 個需要你",
       "quickCommands": "快速命令",
       "items": "項目",
-      "textSize": "文字大小"
+      "textSize": "文字大小",
+      "backToWorktrees": "返回工作樹"
     },
     "headerMoreActionsSheet": {
       "agentHistory": "代理程式歷史紀錄",

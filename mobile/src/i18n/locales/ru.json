@@ -3754,7 +3754,8 @@
       "quickCommands": "Быстрые команды",
       "items": "Элементы",
       "itemsNeedYou": "Элементы, вас ждут: {{count}}",
-      "textSize": "Размер текста"
+      "textSize": "Размер текста",
+      "backToWorktrees": "Вернуться к рабочим деревьям"
     },
     "headerMoreActionsSheet": {
       "agentHistory": "История агентов",
