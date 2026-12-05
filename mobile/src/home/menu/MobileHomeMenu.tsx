@@ -38,6 +38,8 @@ export function MobileHomeMenu(props: {
   /** Space the bar under the list covers. */
   bottomInset: number
   panel?: HomeMenuPanelButton | null
+  /** The page showing beside the menu, marked in its rows; null when pages slide over it. */
+  selectedPage?: HomeMenuPage | null
   onOpenPage: (page: HomeMenuPage) => void
   onOpenChat: (row: AgentListRow) => void
   onOpenBot: (row: HomeBotRow) => void
@@ -186,7 +188,11 @@ export function MobileHomeMenu(props: {
             <View style={styles.notice}>
               <MobileHomeAppMoveBanner />
             </View>
-            <MobileHomeMenuRows counts={counts} onOpen={props.onOpenPage} />
+            <MobileHomeMenuRows
+              counts={counts}
+              selected={props.selectedPage ?? null}
+              onOpen={props.onOpenPage}
+            />
             <MobileHomeRecentChats
               rows={recent}
               onOpen={props.onOpenChat}

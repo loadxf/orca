@@ -23,7 +23,8 @@ export function MobileHomeComputersPage(props: {
   onOpenHostActions: (host: HostCatalogEntry) => void
   onPairDesktop: () => void
   onOpenTasks: (hostId: string) => void
-  onBack: () => void
+  /** Absent beside the menu, where a page has nothing to go back to. */
+  onBack?: () => void
 }) {
   const t = useMobileTranslation()
   const colors = useMobileColors()

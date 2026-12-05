@@ -1,6 +1,6 @@
 import { useFocusEffect } from 'expo-router'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Alert, BackHandler, View } from 'react-native'
+import { Alert, BackHandler, StyleSheet, View } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
@@ -26,6 +26,7 @@ import { MobileHomeMenu } from './menu/MobileHomeMenu'
 import { MobileHomeMenuBar } from './menu/MobileHomeMenuBar'
 import { MobileHomeMenuPage, type HomeMenuPage } from './menu/MobileHomeMenuPage'
 import { MobileHomeMenuPageContent } from './menu/MobileHomeMenuPageContent'
+import { useHomePanes } from './menu/home-panes'
 import { MobileNewChatPanel } from './new-chat/MobileNewChatPanel'
 import { readLastChat, useLastChat } from './menu/last-chat-store'
 import { publishHomeMenuData, takeHomeMenuIntent } from './menu/home-menu-bridge'
@@ -59,6 +60,9 @@ export function MobileHomeScreen() {
   const openMobileAutomations = useOpenMobileAutomations()
   // The page open over the menu; null shows the menu.
   const [page, setPage] = useState<HomeMenuPage | null>(null)
+  // Side by side on an open foldable or a wide screen, where a page always shows beside the menu.
+  const panes = useHomePanes()
+  const shownPage = page ?? (panes ? 'needs-me' : null)
   const [automationsHostId, setAutomationsHostId] = useState<string | null>(null)
   const [newBotOpen, setNewBotOpen] = useState(false)
   const openBotHome = useOpenBotHome({ standalone: true })
@@ -74,11 +78,11 @@ export function MobileHomeScreen() {
   )
   // What Home's bottom chrome covers: the menu's bar, or the open page's search bar.
   const bottomCovered =
-    page === null
+    shownPage === null
       ? menuBarHeight
-      : page === 'projects'
+      : shownPage === 'projects'
         ? agentsBarHeight
-        : page === 'bots'
+        : shownPage === 'bots'
           ? botsBarHeight
           : 0
   // The pill floats over whatever screen is on top, so only a focused Home asks it to clear Home's bars.
@@ -92,7 +96,8 @@ export function MobileHomeScreen() {
   const backToMenu = useCallback(() => setPage(null), [])
   const newChat = useNewChat(data)
   const { hide: hideNewChat } = newChat
-  const choosing = newChat.open && page === null
+  // Beside a page the menu still shows, so its New chat still can.
+  const choosing = newChat.open && (page === null || panes !== null)
   // Leaving a chat, by its menu button or Back, lands on the menu, not the page it was opened from.
   const chatSeenAt = useRef(0)
   useFocusEffect(
@@ -205,7 +210,7 @@ export function MobileHomeScreen() {
     data.router.push(newWorkspaceOverlayHref(data.connectedHosts.map((host) => host.id)))
   // Scheduled's +: a new automation on the connected computer it shows.
   const fab =
-    page === 'scheduled' && automationsHostId && automationsHostConnected
+    shownPage === 'scheduled' && automationsHostId && automationsHostConnected
       ? {
           label: t('home.automationsTab.newAutomation', 'New automation'),
           onPress: () => openMobileAutomations(automationsHostId, { create: true })
@@ -236,12 +241,12 @@ export function MobileHomeScreen() {
     // Agent rows swipe; no gesture root sits above Home.
     <GestureHandlerRootView style={styles.fill}>
       <SafeAreaView style={styles.container} edges={['top']}>
-        <View style={styles.fill}>
+        <View style={[styles.fill, panes && styles.panes]}>
           <View
-            style={styles.fill}
-            // The page over the menu is the screen; the menu under it is hidden from screen readers.
-            accessibilityElementsHidden={page !== null}
-            importantForAccessibility={page === null ? 'auto' : 'no-hide-descendants'}
+            style={panes ? { width: panes.menuWidth } : styles.fill}
+            // A page over the menu is the screen; the menu under it is hidden from screen readers.
+            accessibilityElementsHidden={page !== null && !panes}
+            importantForAccessibility={page === null || panes ? 'auto' : 'no-hide-descendants'}
           >
             <View style={styles.fill}>
               <View
@@ -254,6 +259,7 @@ export function MobileHomeScreen() {
                   data={data}
                   bottomInset={0}
                   panel={backToChat}
+                  selectedPage={panes ? shownPage : null}
                   onOpenPage={setPage}
                   onOpenChat={agentActions.handlers.onOpen}
                   onOpenBot={openBot}
@@ -276,7 +282,7 @@ export function MobileHomeScreen() {
                 />
               ) : null}
             </View>
-            <HomeMenuBarUnderKeyboard focused={focused && page === null}>
+            <HomeMenuBarUnderKeyboard focused={focused && (page === null || panes !== null)}>
               <MobileHomeMenuBar
                 bottomInset={insets.bottom}
                 onOpenSettings={openSettings}
@@ -296,28 +302,40 @@ export function MobileHomeScreen() {
               />
             </HomeMenuBarUnderKeyboard>
           </View>
-          {page ? (
-            <MobileHomeMenuPage key={page} onBack={backToMenu}>
-              <MobileHomeMenuPageContent
-                page={page}
-                data={data}
-                agentHandlers={agentActions.handlers}
-                bottomInset={insets.bottom}
-                pageBottom={pageBottom}
-                onBack={backToMenu}
-                onOpenBot={openBot}
-                onNewBot={canCreateBot ? openNewBot : undefined}
-                onNewWorkspace={data.connectedHosts.length > 0 ? newWorkspace : undefined}
-                onOpenAutomations={openMobileAutomations}
-                onAutomationsHostChange={setAutomationsHostId}
-                onBotsBarHeightChange={setBotsBarHeight}
-                onProjectsBarHeightChange={setAgentsBarHeight}
-                onOpenHost={openHost}
-                onOpenHostActions={openHostActions}
-                onPairDesktop={pairDesktop}
-                onOpenTasks={openTasks}
-              />
-            </MobileHomeMenuPage>
+          {/* The fold's own width, so neither pane runs across the crease. */}
+          {panes && panes.gap > 0 ? <View style={{ width: panes.gap }} /> : null}
+          {shownPage ? (
+            <View
+              style={
+                panes
+                  ? [styles.pagePane, panes.gap === 0 && styles.pageDivider]
+                  : // Over the whole menu, as a pushed screen is.
+                    StyleSheet.absoluteFill
+              }
+            >
+              <MobileHomeMenuPage key={shownPage} onBack={panes ? undefined : backToMenu}>
+                <MobileHomeMenuPageContent
+                  page={shownPage}
+                  data={data}
+                  agentHandlers={agentActions.handlers}
+                  bottomInset={insets.bottom}
+                  pageBottom={pageBottom}
+                  // Beside the menu a page has nothing to go back to.
+                  onBack={panes ? undefined : backToMenu}
+                  onOpenBot={openBot}
+                  onNewBot={canCreateBot ? openNewBot : undefined}
+                  onNewWorkspace={data.connectedHosts.length > 0 ? newWorkspace : undefined}
+                  onOpenAutomations={openMobileAutomations}
+                  onAutomationsHostChange={setAutomationsHostId}
+                  onBotsBarHeightChange={setBotsBarHeight}
+                  onProjectsBarHeightChange={setAgentsBarHeight}
+                  onOpenHost={openHost}
+                  onOpenHostActions={openHostActions}
+                  onPairDesktop={pairDesktop}
+                  onOpenTasks={openTasks}
+                />
+              </MobileHomeMenuPage>
+            </View>
           ) : null}
         </View>
         <MobileHomeFab
@@ -354,5 +372,9 @@ const stylesSheet = themedStyleSheet((colors) => ({
   // Settings' grouped grey, so Home's white groups read in light.
   container: { flex: 1, backgroundColor: colors.groupedPage },
   fill: { flex: 1 },
-  hidden: { display: 'none' }
+  hidden: { display: 'none' },
+  panes: { flexDirection: 'row' },
+  pagePane: { flex: 1, overflow: 'hidden' },
+  // With no fold between them, a hairline parts the menu from the page.
+  pageDivider: { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.separator }
 }))

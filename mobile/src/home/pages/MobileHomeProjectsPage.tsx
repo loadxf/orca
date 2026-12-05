@@ -50,7 +50,8 @@ export function MobileHomeProjectsPage(props: {
   onNewWorkspace?: () => void
   /** The home indicator's room under the bar. */
   bottomInset: number
-  onBack: () => void
+  /** Absent beside the menu, where a page has nothing to go back to. */
+  onBack?: () => void
 }) {
   const t = useMobileTranslation()
   const colors = useMobileColors()

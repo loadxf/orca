@@ -79,7 +79,8 @@ export function MobileHomeMenuPage({
   onBack
 }: {
   children: ReactNode
-  onBack: () => void
+  /** Absent beside the menu, where the page has nothing to go back to. */
+  onBack?: () => void
 }) {
   const styles = useThemedStyles(stylesSheet)
   const reduceMotion = useReduceMotion()
@@ -87,6 +88,7 @@ export function MobileHomeMenuPage({
   const dragged = useSharedValue(0)
   const swipeBack = Gesture.Pan()
     .runOnJS(true)
+    .enabled(onBack !== undefined)
     .hitSlop({ left: 0, width: EDGE_WIDTH })
     .activeOffsetX(10)
     .failOffsetY([-12, 12])
@@ -95,7 +97,9 @@ export function MobileHomeMenuPage({
       if (event.translationX > width * BACK_SHARE || event.velocityX > BACK_VELOCITY) {
         dragged.set(withTiming(width, { duration: POP_MS, easing: HOME_EASE_OUT }))
         // The page has left by the time it unmounts, so its exit has nothing left to show.
-        setTimeout(onBack, reduceMotion ? 0 : POP_MS)
+        if (onBack) {
+          setTimeout(onBack, reduceMotion ? 0 : POP_MS)
+        }
       } else {
         dragged.set(withTiming(0, { duration: POP_MS, easing: HOME_EASE_OUT }))
       }

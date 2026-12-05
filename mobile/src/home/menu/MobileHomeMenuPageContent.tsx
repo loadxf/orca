@@ -20,7 +20,8 @@ export function MobileHomeMenuPageContent(props: {
   bottomInset: number
   /** Room under a page's list: the home indicator, and the floating + when it shows. */
   pageBottom: number
-  onBack: () => void
+  /** Absent beside the menu, where a page has nothing to go back to. */
+  onBack?: () => void
   onOpenBot: (row: HomeBotRow) => void
   onNewBot?: () => void
   onNewWorkspace?: () => void

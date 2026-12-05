@@ -27,6 +27,8 @@ export type HomeMenuCounts = Readonly<{
 /** The menu's places, in the owner's order: what needs them first, then everything they run. */
 export function MobileHomeMenuRows(props: {
   counts: HomeMenuCounts
+  /** The page showing beside the menu. */
+  selected: HomeMenuPage | null
   onOpen: (page: HomeMenuPage) => void
 }) {
   const t = useMobileTranslation()
@@ -48,12 +50,14 @@ export function MobileHomeMenuRows(props: {
         icon={BellDot}
         title={t('home.menu.needsMe', 'Needs me')}
         badge={counts.needsMe}
+        selected={props.selected === 'needs-me'}
         onPress={() => props.onOpen('needs-me')}
       />
       <MenuRow
         icon={Bot}
         title={t('home.menu.bots', 'Bots')}
         value={counts.bots > 0 ? String(counts.bots) : undefined}
+        selected={props.selected === 'bots'}
         onPress={() => props.onOpen('bots')}
       />
       <MenuRow
@@ -66,22 +70,26 @@ export function MobileHomeMenuRows(props: {
               ? t('home.menu.activeCount_one', '{{count}} active', { count: counts.active })
               : t('home.menu.activeCount_other', '{{count}} active', { count: counts.active })
         }
+        selected={props.selected === 'projects'}
         onPress={() => props.onOpen('projects')}
       />
       <MenuRow
         icon={CalendarClock}
         title={t('home.menu.scheduled', 'Scheduled')}
+        selected={props.selected === 'scheduled'}
         onPress={() => props.onOpen('scheduled')}
       />
       <MenuRow
         icon={FileText}
         title={t('home.menu.artifacts', 'Artifacts')}
+        selected={props.selected === 'artifacts'}
         onPress={() => props.onOpen('artifacts')}
       />
       <MenuRow
         icon={Monitor}
         title={t('home.menu.computers', 'Computers')}
         value={computersValue}
+        selected={props.selected === 'computers'}
         onPress={() => props.onOpen('computers')}
       />
     </View>
@@ -95,6 +103,8 @@ function MenuRow(props: {
   value?: string
   /** Something waits there: the needs-you count, in its orange. */
   badge?: number
+  /** Its page shows beside the menu. */
+  selected: boolean
   onPress: () => void
 }) {
   const t = useMobileTranslation()
@@ -124,8 +134,9 @@ function MenuRow(props: {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={{ selected: props.selected }}
       onPress={props.onPress}
-      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+      style={({ pressed }) => [styles.row, (pressed || props.selected) && styles.rowPressed]}
     >
       <Icon size={22} strokeWidth={1.75} color={colors.textPrimary} />
       <Text style={styles.title} numberOfLines={1}>

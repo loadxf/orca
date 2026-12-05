@@ -25,7 +25,8 @@ export function MobileHomeNeedsMePage(props: {
   handlers: AgentListRowHandlers
   bottomInset: number
   onOpenBot: (row: HomeBotRow) => void
-  onBack: () => void
+  /** Absent beside the menu, where a page has nothing to go back to. */
+  onBack?: () => void
 }) {
   const t = useMobileTranslation()
   const styles = useThemedStyles(stylesSheet)

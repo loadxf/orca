@@ -34,7 +34,8 @@ type HostArtifacts =
 export function MobileHomeArtifactsPage(props: {
   data: MobileHomeData
   bottomInset: number
-  onBack: () => void
+  /** Absent beside the menu, where a page has nothing to go back to. */
+  onBack?: () => void
 }) {
   const t = useMobileTranslation()
   const colors = useMobileColors()

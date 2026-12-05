@@ -50,7 +50,8 @@ export function MobileHomeScheduledPage(props: {
   onOpenAutomations: (hostId: string) => void
   /** Reports the desktop the page is showing, so the floating + can create on it. */
   onHostChange: (hostId: string | null) => void
-  onBack: () => void
+  /** Absent beside the menu, where a page has nothing to go back to. */
+  onBack?: () => void
 }) {
   const t = useMobileTranslation()
   const styles = useThemedStyles(stylesSheet)

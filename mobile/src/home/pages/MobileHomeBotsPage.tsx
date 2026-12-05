@@ -48,7 +48,8 @@ export function MobileHomeBotsPage(props: {
   /** Absent when no connected computer takes a new bot. */
   onNewBot?: () => void
   onOpenBot: (row: HomeBotRow) => void
-  onBack: () => void
+  /** Absent beside the menu, where a page has nothing to go back to. */
+  onBack?: () => void
 }) {
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
