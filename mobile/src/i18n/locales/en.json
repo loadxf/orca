@@ -970,7 +970,12 @@
       "emptyBody": "Pages a chat publishes to Orca Cloud from {{host}} show here.",
       "updatedJustNow": "Updated just now",
       "updatedAgo": "Updated {{ago}} ago",
-      "showMore": "Show more"
+      "showMore": "Show more",
+      "signedOutTitle": "Not signed in to Orca Cloud",
+      "updateNeededTitle": "Update Orca",
+      "unconfiguredTitle": "Artifacts aren’t set up",
+      "failedTitle": "Couldn’t load artifacts",
+      "showMoreFailed": "Couldn’t load more. Try again"
     },
     "newChat": {
       "noBots": "No bot is on a connected computer right now.",

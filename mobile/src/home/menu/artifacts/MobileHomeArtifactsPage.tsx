@@ -1,13 +1,13 @@
-import { ArrowUpRight, FileText } from 'lucide-react-native'
-import { useCallback, useEffect, useState } from 'react'
-import { Animated as ScrollAnimated, Linking, RefreshControl, Text, View } from 'react-native'
+import { ArrowUpRight, CloudOff, FileText, RefreshCw, type LucideIcon } from 'lucide-react-native'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Animated as ScrollAnimated, Linking, RefreshControl, View } from 'react-native'
 import { ListGroup, ListRow } from '../../../components/list/ListGroup'
 import { MobileStateView } from '../../../components/feedback/MobileStateView'
 import type { HostProfile } from '../../../host-catalog/host-profile'
 import { useHostDisplay } from '../../../host-descriptors/use-host-display'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
 import { useResponsiveLayout } from '../../../layout/responsive-layout'
-import { spacing, type } from '../../../theme/mobile-theme'
+import { spacing } from '../../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../../theme/themed-styles'
 import { useMobileColors } from '../../../theme/use-mobile-color-scheme'
 import type { RpcClient } from '../../../transport/rpc/rpc-client-contract'
@@ -22,7 +22,13 @@ import {
 import type { MobileHomeData } from '../../use-mobile-home-data'
 import { readMobileArtifacts, type MobileArtifactsPage } from './mobile-artifacts-read'
 
-type HostArtifacts = MobileArtifactsPage | { kind: 'loading' }
+type HostArtifacts =
+  | { kind: 'loading' }
+  | Exclude<MobileArtifactsPage, { kind: 'listed' }>
+  | (Extract<MobileArtifactsPage, { kind: 'listed' }> & {
+      /** A next page is being read. */
+      more?: 'loading' | 'failed'
+    })
 
 /** The artifacts each connected computer published to Orca Cloud; one opens at its share link. */
 export function MobileHomeArtifactsPage(props: {
@@ -37,6 +43,8 @@ export function MobileHomeArtifactsPage(props: {
   const { connectedHosts, allClients } = props.data
   const [byHost, setByHost] = useState<Readonly<Record<string, HostArtifacts>>>({})
   const [refreshing, setRefreshing] = useState(false)
+  // Each first-page read gets a number, so a next page read for an older list is dropped.
+  const generation = useRef<Record<string, number>>({})
   const tabTitle = useMobileHomePageTitle({ refreshable: true })
   const title = t('home.menu.artifacts', 'Artifacts')
   const clientOf = useCallback(
@@ -53,9 +61,13 @@ export function MobileHomeArtifactsPage(props: {
           if (!client) {
             return
           }
+          const read = (generation.current[hostId] ?? 0) + 1
+          generation.current[hostId] = read
           setByHost((current) => ({ ...current, [hostId]: { kind: 'loading' } }))
           const page = await readMobileArtifacts(client)
-          setByHost((current) => ({ ...current, [hostId]: page }))
+          if (generation.current[hostId] === read) {
+            setByHost((current) => ({ ...current, [hostId]: page }))
+          }
         })
       )
     },
@@ -75,18 +87,32 @@ export function MobileHomeArtifactsPage(props: {
 
   const showMore = async (hostId: string, cursor: string) => {
     const client = clientOf(hostId)
-    if (!client) {
+    const held = byHost[hostId]
+    if (!client || held?.kind !== 'listed' || held.more === 'loading') {
       return
     }
+    const read = generation.current[hostId]
+    setByHost((current) => ({ ...current, [hostId]: { ...held, more: 'loading' } }))
     const next = await readMobileArtifacts(client, cursor)
+    if (generation.current[hostId] !== read) {
+      return
+    }
     setByHost((current) => {
-      const held = current[hostId]
-      if (held?.kind !== 'listed' || next.kind !== 'listed') {
+      const now = current[hostId]
+      if (now?.kind !== 'listed') {
         return current
       }
+      if (next.kind !== 'listed') {
+        return { ...current, [hostId]: { ...now, more: 'failed' } }
+      }
+      const seen = new Set(now.artifacts.map((artifact) => artifact.slug))
       return {
         ...current,
-        [hostId]: { ...next, artifacts: [...held.artifacts, ...next.artifacts] }
+        [hostId]: {
+          kind: 'listed',
+          artifacts: [...now.artifacts, ...next.artifacts.filter((a) => !seen.has(a.slug))],
+          ...(next.nextCursor ? { nextCursor: next.nextCursor } : {})
+        }
       }
     })
   }
@@ -175,39 +201,53 @@ function HostArtifactsSection(props: {
     )
   }
   if (state.kind !== 'listed') {
-    const message =
+    const unavailable: { icon: LucideIcon; title: string; message: string } =
       state.kind === 'signed-out'
-        ? t(
-            'home.artifacts.signedOut',
-            'Sign in to Orca on {{host}} to see the artifacts it published.',
-            { host: hostName }
-          )
-        : state.kind === 'update-needed'
-          ? t(
-              'home.artifacts.updateNeeded',
-              'Update Orca on {{host}} to list its artifacts here.',
-              {
-                host: hostName
-              }
+        ? {
+            icon: CloudOff,
+            title: t('home.artifacts.signedOutTitle', 'Not signed in to Orca Cloud'),
+            message: t(
+              'home.artifacts.signedOut',
+              'Sign in to Orca on {{host}} to see the artifacts it published.',
+              { host: hostName }
             )
+          }
+        : state.kind === 'update-needed'
+          ? {
+              icon: RefreshCw,
+              title: t('home.artifacts.updateNeededTitle', 'Update Orca'),
+              message: t(
+                'home.artifacts.updateNeeded',
+                'Update Orca on {{host}} to list its artifacts here.',
+                { host: hostName }
+              )
+            }
           : state.kind === 'unconfigured'
-            ? state.message
-            : t('home.artifacts.failed', 'Couldn’t load the artifacts on {{host}}.', {
-                host: hostName
-              })
+            ? {
+                icon: CloudOff,
+                title: t('home.artifacts.unconfiguredTitle', 'Artifacts aren’t set up'),
+                message: state.message
+              }
+            : {
+                icon: CloudOff,
+                title: t('home.artifacts.failedTitle', 'Couldn’t load artifacts'),
+                message: t('home.artifacts.failed', 'Couldn’t load the artifacts on {{host}}.', {
+                  host: hostName
+                })
+              }
     return (
       <>
         {heading}
-        <Text style={styles.note}>{message}</Text>
-        {state.kind === 'failed' ? (
-          <ListGroup>
-            <ListRow
-              title={t('home.artifacts.tryAgain', 'Try again')}
-              accent
-              onPress={props.onRetry}
-            />
-          </ListGroup>
-        ) : null}
+        <MobileStateView
+          icon={unavailable.icon}
+          title={unavailable.title}
+          message={unavailable.message}
+          action={
+            state.kind === 'failed'
+              ? { label: t('home.artifacts.tryAgain', 'Try again'), onPress: props.onRetry }
+              : null
+          }
+        />
       </>
     )
   }
@@ -227,7 +267,7 @@ function HostArtifactsSection(props: {
       </>
     )
   }
-  const { nextCursor } = state
+  const { nextCursor, more } = state
   return (
     <>
       {heading}
@@ -256,8 +296,13 @@ function HostArtifactsSection(props: {
             ? [
                 <ListRow
                   key="more"
-                  title={t('home.artifacts.showMore', 'Show more')}
+                  title={
+                    more === 'failed'
+                      ? t('home.artifacts.showMoreFailed', 'Couldn’t load more. Try again')
+                      : t('home.artifacts.showMore', 'Show more')
+                  }
                   accent
+                  busy={more === 'loading'}
                   onPress={() => props.onShowMore(nextCursor)}
                 />
               ]
@@ -268,13 +313,7 @@ function HostArtifactsSection(props: {
   )
 }
 
-const stylesSheet = themedStyleSheet((colors) => ({
+const stylesSheet = themedStyleSheet(() => ({
   content: { paddingHorizontal: spacing.lg },
-  firstGroup: { marginTop: spacing.sm },
-  note: {
-    ...type.footnote,
-    color: colors.textSecondary,
-    paddingHorizontal: spacing.lg,
-    marginBottom: spacing.sm
-  }
+  firstGroup: { marginTop: spacing.sm }
 }))

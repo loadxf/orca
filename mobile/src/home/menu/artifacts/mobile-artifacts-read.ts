@@ -2,6 +2,7 @@ import * as z from 'zod'
 import type { RpcClient } from '../../../transport/rpc/rpc-client-contract'
 import { bindDeferredRpcOperation, defineRpcOperation } from '../../../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../../../transport/rpc/rpc-operation-result-reader'
+import { isMobileMethodUnavailableError } from '../../../transport/rpc/mobile-method-unavailable'
 
 const ArtifactItemSchema = z.looseObject({
   artifact: z.looseObject({
@@ -51,8 +52,20 @@ export type MobileArtifactsPage =
   | { kind: 'update-needed' }
   | { kind: 'failed'; message: string }
 
-// The share link opens in the phone's browser, so only a web address is kept.
-const isWebLink = (url: string): boolean => /^https:\/\//i.test(url)
+// The share link opens in the phone's browser, so only an HTTPS link on Orca's own sites is kept (the
+// desktop's cloud fence): a computer can't list a lookalike page as an artifact.
+function isOrcaShareLink(value: string): boolean {
+  try {
+    const url = new URL(value)
+    const host = url.hostname.toLowerCase()
+    return (
+      url.protocol === 'https:' &&
+      ['onorca.dev', 'orca.dev'].some((domain) => host === domain || host.endsWith(`.${domain}`))
+    )
+  } catch {
+    return false
+  }
+}
 
 export async function readMobileArtifacts(
   client: RpcClient,
@@ -60,7 +73,11 @@ export async function readMobileArtifacts(
 ): Promise<MobileArtifactsPage> {
   try {
     const response = await artifactsMobileList.request(client, cursor ? { cursor } : {})
-    if (!response.ok && response.error.code === 'method_not_found') {
+    // An older computer refuses a method its phone allowlist lacks before it can say it has none.
+    if (
+      !response.ok &&
+      isMobileMethodUnavailableError(response.error.code, response.error.message)
+    ) {
       return { kind: 'update-needed' }
     }
     const reply = artifactsMobileList.interpret(response)
@@ -73,7 +90,7 @@ export async function readMobileArtifacts(
     return {
       kind: 'listed',
       artifacts: reply.value.artifacts
-        .filter((item) => isWebLink(item.shareUrl))
+        .filter((item) => isOrcaShareLink(item.shareUrl))
         .map((item) => ({
           slug: item.artifact.slug,
           title: item.artifact.title ?? item.artifact.originalFileName ?? item.artifact.slug,
