@@ -1,14 +1,9 @@
 import { useFocusEffect } from 'expo-router'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
 import { Alert, BackHandler, View } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
-import { ActionSheetModal } from '../components/sheets/ActionSheetModal'
-import { ConfirmModal } from '../components/sheets/ConfirmModal'
-import { getHostListActionSheetActions } from '../host-list-action-sheet-actions'
-import { triggerError, triggerMediumImpact } from '../platform/haptics/haptics'
 import { useSoftKeyboard } from '../platform/keyboard/keyboard-occlusion'
 import { useMobileDictationClearance } from '../dictation/mobile-dictation-host-context'
 import { useAgentListRowActions } from '../agents/use-agent-list-row-actions'
@@ -16,18 +11,8 @@ import { useOpenMobileTasks } from '../tasks/use-open-mobile-tasks'
 import { useOpenMobileAutomations } from '../automations/use-open-mobile-automations'
 import { spacing } from '../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
-import {
-  useDisconnectHostClient,
-  useForceReconnect,
-  useForgetHostClient
-} from '../transport/connection/host-client-hooks'
-import { hostEndpointLabel } from '../transport/hosts/host-endpoint-label'
-import { resolveHomeHostConnectionState } from '../transport/hosts/home-host-auto-connect'
-import { removeHostAndCloseClient } from '../host-catalog/host-removal-lifecycle'
 import { loadHostCatalog } from '../host-catalog/host-store'
-import type { HostCatalogEntry, HostProfile } from '../host-catalog/host-profile'
-import { useOpenMobileHostEdit } from '../host-screen/identity/use-open-mobile-host-edit'
-import { mobileConnectionPathLabel } from '../transport/connection/mobile-connection-path-label'
+import type { HostCatalogEntry } from '../host-catalog/host-profile'
 import { newWorkspaceOverlayHref } from '../new-workspace/new-workspace-overlay-route'
 import { handOffPastedPairingCode } from '../pairing/pasted-pairing-code'
 import { useMobileHomeData } from './use-mobile-home-data'
@@ -44,6 +29,7 @@ import { MobileHomeMenuPageContent } from './menu/MobileHomeMenuPageContent'
 import { MobileNewChatPanel } from './new-chat/MobileNewChatPanel'
 import { readLastChat } from './menu/last-chat-store'
 import { useNewChat } from './new-chat/use-new-chat'
+import { useHomeHostActions } from './use-home-host-actions'
 
 export function MobileHomeScreen() {
   const styles = useThemedStyles(stylesSheet)
@@ -63,15 +49,10 @@ export function MobileHomeScreen() {
     [sortedHosts, connectedHosts, hostStates, hostLastConnected, stats]
   )
   const insets = useSafeAreaInsets()
-  const openMobileHostEdit = useOpenMobileHostEdit()
+  const hostActions = useHomeHostActions(data)
+  const { openHostActions } = hostActions
   const openMobileTasks = useOpenMobileTasks()
   const openMobileAutomations = useOpenMobileAutomations()
-  const disconnectHostClient = useDisconnectHostClient()
-  const forgetHostClient = useForgetHostClient()
-  const queryClient = useQueryClient()
-  const forceReconnectHost = useForceReconnect()
-  const [actionTarget, setActionTarget] = useState<HostProfile | null>(null)
-  const [confirmRemove, setConfirmRemove] = useState<{ id: string; name: string } | null>(null)
   // The page open over the menu; null shows the menu.
   const [page, setPage] = useState<HomeMenuPage | null>(null)
   const [automationsHostId, setAutomationsHostId] = useState<string | null>(null)
@@ -162,35 +143,7 @@ export function MobileHomeScreen() {
     [router, setHostCatalog, t]
   )
 
-  const openHostActions = useCallback((host: HostCatalogEntry) => {
-    triggerMediumImpact()
-    if (host.profile) {
-      setActionTarget(host.profile)
-    } else {
-      setConfirmRemove(host)
-    }
-  }, [])
-
   const openTasks = useCallback((hostId: string) => openMobileTasks(hostId), [openMobileTasks])
-
-  async function handleRemove(): Promise<void> {
-    if (!confirmRemove) {
-      return
-    }
-    const host = confirmRemove
-    try {
-      await removeHostAndCloseClient(host.id, forgetHostClient, queryClient)
-      setConfirmRemove(null)
-      data.setHostCatalog(await loadHostCatalog())
-    } catch {
-      setConfirmRemove(host)
-      triggerError()
-      Alert.alert(
-        t('home.screen.removeComputerFailed', 'Couldn’t remove computer'),
-        t('home.screen.tryAgain', 'Please try again.')
-      )
-    }
-  }
 
   const pairDesktop = useCallback(() => router.push('/pair-scan'), [router])
   const pastePairingCode = useCallback(
@@ -228,9 +181,6 @@ export function MobileHomeScreen() {
       allClients.find((entry) => entry.hostId === pairedHostId)?.client ?? null,
     [allClients]
   )
-  const actionTargetPath = actionTarget ? data.hostConnections[actionTarget.id]?.path : undefined
-  const actionTargetConnected =
-    actionTarget != null && data.hostStates[actionTarget.id] === 'connected'
 
   const automationsHostConnected =
     automationsHostId != null && data.hostStates[automationsHostId] === 'connected'
@@ -334,75 +284,12 @@ export function MobileHomeScreen() {
           onPress={() => fab?.onPress()}
         />
         {agentActions.sheet}
+        {hostActions.overlays}
         <HomeNewBotSheet
           visible={newBotOpen}
           bots={bots}
           clientOf={clientOf}
           onClose={() => setNewBotOpen(false)}
-        />
-        <ActionSheetModal
-          visible={actionTarget != null}
-          title={actionTarget?.name}
-          message={
-            actionTarget
-              ? [
-                  [
-                    actionTargetConnected && actionTargetPath
-                      ? mobileConnectionPathLabel(actionTargetPath, t)
-                      : null,
-                    hostEndpointLabel(actionTarget.endpoint)
-                  ]
-                    .filter(Boolean)
-                    .join(' · '),
-                  // The why behind a row's "same Wi-Fi only".
-                  actionTarget.relay
-                    ? null
-                    : t(
-                        'home.screen.sameNetworkOnly',
-                        'Connects on the same Wi-Fi or Tailscale. To connect from anywhere, sign in to Orca on your computer and pair again.'
-                      )
-                ]
-                  .filter(Boolean)
-                  .join('\n')
-              : undefined
-          }
-          actions={getHostListActionSheetActions({
-            host: actionTarget,
-            state: actionTarget
-              ? resolveHomeHostConnectionState(
-                  actionTarget.id,
-                  data.hostStates[actionTarget.id],
-                  data.autoConnectHostIds
-                )
-              : 'disconnected',
-            hasEverConnected: actionTarget
-              ? (data.hostLastConnected[actionTarget.id] ?? null) != null
-              : false,
-            onDismiss: () => setActionTarget(null),
-            onReconnect: (hostId) => void forceReconnectHost?.(hostId),
-            onDisconnect: disconnectHostClient,
-            onDiagnostics: (hostId) =>
-              data.router.push({ pathname: '/connection-log', params: { hostId } }),
-            onEdit: openMobileHostEdit,
-            onRemove: (host) => setConfirmRemove(host),
-            t
-          })}
-          onClose={() => setActionTarget(null)}
-        />
-        <ConfirmModal
-          visible={confirmRemove != null}
-          title={t('home.screen.removeComputerTitle', 'Remove computer')}
-          message={t(
-            'home.screen.removeComputerMessage',
-            'Remove “{{name}}”? You can pair it again later.',
-            {
-              name: confirmRemove?.name
-            }
-          )}
-          confirmLabel={t('common.remove', 'Remove')}
-          destructive
-          onConfirm={() => void handleRemove()}
-          onCancel={() => setConfirmRemove(null)}
         />
       </SafeAreaView>
     </GestureHandlerRootView>
