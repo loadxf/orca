@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore
+} from 'react'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { runtimeEnvironmentSupportsCapability } from '@/runtime/rpc/compatibility/runtime-capability-proof'
 import {
@@ -20,6 +27,7 @@ import {
   publishWorkerAutoClose,
   readPublishedWorkerAutoClose,
   readWorkerAutoCloseReply,
+  readWorkerChatReply,
   subscribeWorkerAutoClose,
   type WorkerAutoCloseState
 } from '../../../../shared/orchestration/workers/worker-auto-close'
@@ -72,6 +80,55 @@ export function readWorkerAutoClose(
     )
     .then(readWorkerAutoCloseReply)
     .catch(() => null)
+}
+
+// Only a yes is kept: a chat asked about before its worker record lands is asked again next time.
+const workerChats = new Map<string, true>()
+
+/** Whether a chat runs as a worker by its host's durable record, which a finished dispatch or a
+ *  restart keeps; the person then reads the chat but has no composer. */
+export function useHostWorkerChat(target: RuntimeClientTarget, sessionId: string): boolean {
+  const key = workerAutoCloseKey(target, { sessionId })
+  const [worker, setWorker] = useState(() => workerChats.has(key))
+  // Asked once per target and session (the key), whatever object the target arrives as.
+  const latest = useRef({ target, sessionId })
+  useLayoutEffect(() => {
+    latest.current = { target, sessionId }
+  })
+  useEffect(() => {
+    const { target, sessionId } = latest.current
+    if (workerChats.has(key)) {
+      setWorker(true)
+      return
+    }
+    setWorker(false)
+    let live = true
+    void hostKeepsWorkersOpen(target)
+      .then((supported) =>
+        supported
+          ? callRuntimeRpc<unknown>(
+              target,
+              'orchestration.workerAutoClose',
+              { sessionId },
+              RPC_OPTIONS
+            )
+          : null
+      )
+      .then(readWorkerChatReply)
+      .catch(() => false)
+      .then((isWorker) => {
+        if (isWorker) {
+          workerChats.set(key, true)
+        }
+        if (live) {
+          setWorker(isWorker)
+        }
+      })
+    return () => {
+      live = false
+    }
+  }, [key])
+  return worker
 }
 
 export function setWorkerKeptOpen(

@@ -47,6 +47,7 @@ import { classifyActiveChatCondition } from '../../../../shared/fork-bots/chat-c
 import { ForkChatComposerProvider } from '../fork-bots/ForkChatComposerContext'
 import { useAppStore } from '@/store'
 import { selectVisibleAgentOrchestration } from '@/runtime/agent-orchestration/visible-agent-orchestration'
+import { useHostWorkerChat } from '@/runtime/agent-orchestration/worker-auto-close'
 import { FORK_RESOLVE_PROMPT } from '../../../../shared/fork-bots/fork-chat-actions'
 import { completeNativeChatStructuredUserAction } from './composer/submit/native-chat-structured-user-action'
 import { NativeChatDockTranscript } from './pane/dock/NativeChatDock'
@@ -152,7 +153,9 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
   const botServerDown = pageBot !== null && hostOutage !== null && hostOutage.kind !== 'stopped'
   const subagents = useStructuredNativeChatSubagents({ ...props, paneKey, controller })
   // A worker's chat is driven by its bot or parent agent, so the person gets no composer there.
-  const workerChat = useAppStore((s) => selectVisibleAgentOrchestration(s)[paneKey] !== undefined)
+  const liveWorker = useAppStore((s) => selectVisibleAgentOrchestration(s)[paneKey] !== undefined)
+  // Its host's record too, so a finished or restarted worker still has none.
+  const workerChat = useHostWorkerChat(props.target, props.sessionId) || liveWorker
   const composerShown =
     (prompt === null || promptsUnanswerable) &&
     readFailure?.final !== true &&

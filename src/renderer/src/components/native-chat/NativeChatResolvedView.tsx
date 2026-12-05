@@ -49,6 +49,8 @@ import { useNativeChatFileLinkContext } from './links/actions/use-native-chat-fi
 import { useRecheckNativeChatFileLinksWhenTurnEnds } from './links/actions/use-native-chat-file-link-existence'
 import { useNativeChatLocalCommandAnswer } from './session/options/terminal/use-native-chat-local-command-answer'
 import { useNativeChatImageRuntimeContext } from './media/images/native-chat-image-runtime-context'
+import { selectVisibleAgentOrchestration } from '@/runtime/agent-orchestration/visible-agent-orchestration'
+import { WorkerChatNote } from '../fork-bots/WorkerChatNote'
 
 export function NativeChatResolvedView({
   paneKey,
@@ -177,7 +179,9 @@ export function NativeChatResolvedView({
   })
   const { card: shownPromptCard, collapsedCard } = promptCardPresentation
   const mountedPromptCard = shownPromptCard ?? collapsedCard
-  const composerReady = shownPromptCard === null && targetPtyId !== null && canSend
+  // A worker's chat is driven by its bot or parent agent, so the person reads it with no composer.
+  const workerChat = useAppStore((s) => selectVisibleAgentOrchestration(s)[paneKey] !== undefined)
+  const composerReady = shownPromptCard === null && targetPtyId !== null && canSend && !workerChat
   const pendingMessages = useMemo(
     () => pendingSendsAsMessages(pending, sessionAfterCommandBoundaries.messages, sendWorkingEpoch),
     [pending, sessionAfterCommandBoundaries.messages, sendWorkingEpoch]
@@ -330,9 +334,10 @@ export function NativeChatResolvedView({
           <NativeChatPromptStrip card={collapsedCard} onExpand={promptCardPresentation.expand} />
         ) : null}
         {/* Honor mobile PTY ownership; retain the hidden composer’s state but detach its ref from typing, paste and focus routes. */}
-        <div hidden={shownPromptCard !== null} className="contents">
+        {workerChat ? <WorkerChatNote /> : null}
+        <div hidden={shownPromptCard !== null || workerChat} className="contents">
           <NativeChatComposer
-            ref={shownPromptCard ? undefined : composerRef}
+            ref={shownPromptCard || workerChat ? undefined : composerRef}
             inputOwnedByCard={shownPromptCard !== null}
             terminalTabId={terminalTabId}
             paneKey={paneKey}

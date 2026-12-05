@@ -14,6 +14,7 @@ import {
   publishWorkerAutoClose,
   readPublishedWorkerAutoClose,
   readWorkerAutoCloseReply,
+  readWorkerChatReply,
   subscribeWorkerAutoClose,
   type WorkerAutoCloseState
 } from '../../../../src/shared/orchestration/workers/worker-auto-close'
@@ -52,7 +53,36 @@ const workerKeepOpenSet = bindDeferredRpcOperation(
   })
 )
 
+const workerChatRead = bindDeferredRpcOperation(
+  defineRpcOperation({
+    name: 'orchestration.worker-chat',
+    method: 'orchestration.workerAutoClose',
+    acceptance: 'object-result-or-null',
+    barrier: 'after-caller-barrier',
+    read: rpcResultVariant('worker-chat', z.unknown().transform(readWorkerChatReply))
+  })
+)
+
 const REQUEST_OPTIONS = { timeoutMs: 5_000, budgetSpansConnect: true }
+
+// Chats their hosts say run as workers, by the host's own record, which a finished dispatch or a
+// restart keeps. A worker stays one, so only a yes is kept; a chat not yet recorded is asked again.
+const workerChatIds = new Set<string>()
+const workerChatListeners = new Set<() => void>()
+
+function markWorkerChat(sessionId: string): void {
+  if (!workerChatIds.has(sessionId)) {
+    workerChatIds.add(sessionId)
+    workerChatListeners.forEach((listener) => listener())
+  }
+}
+
+function subscribeWorkerChats(listener: () => void): () => void {
+  workerChatListeners.add(listener)
+  return () => {
+    workerChatListeners.delete(listener)
+  }
+}
 
 export function readMobileWorkerAutoClose(
   client: RpcClient,
@@ -106,6 +136,17 @@ export function useMobileWorkerAutoClose(
     if (!key || !client || connState !== 'connected' || !subject || !supported) {
       return
     }
+    if ('sessionId' in subject && !workerChatIds.has(subject.sessionId)) {
+      const { sessionId } = subject
+      void workerChatRead
+        .request(client, subject, REQUEST_OPTIONS)
+        .then((reply) => {
+          if (workerChatRead.interpret(reply) === true) {
+            markWorkerChat(sessionId)
+          }
+        })
+        .catch(() => undefined)
+    }
     return pollWorkerAutoClose(
       () => readMobileWorkerAutoClose(client, subject),
       (next) => publishWorkerAutoClose(key, next)
@@ -135,7 +176,7 @@ export function useMobileWorkerAutoClose(
 }
 
 /** Whether this chat is an orchestration worker (a bot's or another agent's), from the reads the
- *  open tab's auto-close strip already makes. */
+ *  open tab's auto-close strip already makes: its countdown, or its host's worker record. */
 export function useMobileWorkerChat(sessionId: string | null | undefined): boolean {
   const key = sessionId ? JSON.stringify({ sessionId }) : null
   const subscribe = useCallback(
@@ -143,7 +184,10 @@ export function useMobileWorkerChat(sessionId: string | null | undefined): boole
     [key]
   )
   const read = () => readPublishedWorkerAutoClose(key)
-  return useSyncExternalStore(subscribe, read, read) !== null
+  const counting = useSyncExternalStore(subscribe, read, read) !== null
+  const readRecord = () => (sessionId ? workerChatIds.has(sessionId) : false)
+  const recorded = useSyncExternalStore(subscribeWorkerChats, readRecord, readRecord)
+  return counting || recorded
 }
 
 /** For a long-pressed worker tab the user kept open: the sheet's Allow Auto-Close, else nothing. */
