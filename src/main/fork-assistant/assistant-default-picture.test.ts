@@ -9,6 +9,9 @@ function pictureHost() {
     written,
     setAvatarImage: async (botId: string): Promise<Bot> => {
       written.push(botId)
+      if (botId === 'raced') {
+        throw new Error('bot_avatar_changed')
+      }
       return assistant(botId, 'upload:orca')
     },
     readDefaultPicture: async () => new Uint8Array([1])
@@ -36,6 +39,15 @@ describe('the assistant default picture', () => {
     const kept = await giveAssistantDefaultPicture(host, store, assistant('willy', 'upload:mine'))
     expect(host.written).toEqual([])
     expect(kept.avatar).toBe('upload:mine')
+  })
+
+  it('leaves a picture the owner set while it was being written', async () => {
+    const store = ForkStore.inMemory()
+    const host = pictureHost()
+    const kept = await giveAssistantDefaultPicture(host, store, assistant('raced', 'mascot:A1'))
+    expect(kept.avatar).toBe('mascot:A1')
+    await giveAssistantDefaultPicture(host, store, assistant('raced', 'upload:theirs'))
+    expect(host.written).toEqual(['raced'])
   })
 
   it('is given again to an assistant made anew', async () => {

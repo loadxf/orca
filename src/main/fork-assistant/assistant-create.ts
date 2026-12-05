@@ -17,7 +17,12 @@ export type AssistantHost = {
     create(input: { name: string; agent?: Bot['agent'] }): Promise<Bot>
     update(botId: string, edit: Pick<Bot, 'lookAround'>): Promise<Bot>
     endFirstRun(botId: string): Promise<void>
-    setAvatarImage(botId: string, png: Uint8Array): Promise<Bot>
+    setAvatarImage(
+      botId: string,
+      png: Uint8Array,
+      expectedAvatarRevision?: number,
+      expectedAvatarEpoch?: string
+    ): Promise<Bot>
   }
   /** The agent a new bot gets on this host now: the host's ready default, else the first ready one. */
   newBotAgent(): Promise<Bot['agent'] | undefined>
@@ -61,7 +66,8 @@ async function withDefaultPicture(host: AssistantHost, store: ForkStore, bot: Bo
   try {
     return await giveAssistantDefaultPicture(
       {
-        setAvatarImage: (botId, png) => host.bots.setAvatarImage(botId, png),
+        setAvatarImage: (botId, png, revision, epoch) =>
+          host.bots.setAvatarImage(botId, png, revision, epoch),
         readDefaultPicture: () => host.readDefaultPicture()
       },
       store,
