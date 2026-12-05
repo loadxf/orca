@@ -972,15 +972,14 @@
       "showMore": "Show more"
     },
     "newChat": {
-      "title": "New chat",
-      "withBot": "With a bot",
       "noBots": "No bot is on a connected computer right now.",
       "assistant": "Your assistant",
       "agent": "Agent",
       "botDefault": "What this bot runs on",
-      "orProject": "Or in a project",
-      "newWorkspace": "New workspace…",
-      "newWorkspaceHint": "Pick the computer, project and agent"
+      "newWorkspace": "New workspace",
+      "bot": "Bot",
+      "noBot": "None reachable",
+      "project": "Project"
     }
   },
   "hooks": {
