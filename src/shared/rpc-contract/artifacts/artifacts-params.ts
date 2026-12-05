@@ -19,6 +19,11 @@ export const ListOptions = lazyZodSchema(() =>
   })
 )
 
+// A paired phone only pages through the desktop's own list; it never names the API or a token.
+export const MobileListOptions = lazyZodSchema(() =>
+  z.object({ cursor: z.string().min(1).max(2_048).optional() }).strict()
+)
+
 export const SourceRequest = lazyZodSchema(() =>
   z.object({
     sourceKey: z.string().min(1).max(32_768),

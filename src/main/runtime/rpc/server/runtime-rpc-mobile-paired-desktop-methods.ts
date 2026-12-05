@@ -41,6 +41,8 @@ export const PAIRED_DESKTOP_METHODS = [
   'runtime.clientEvents.unsubscribe',
   'diagnostics.memory',
   'stats.summary',
+  // Artifacts belong to the desktop's Orca Cloud account; the phone lists them, nothing more.
+  'artifacts.mobileList',
   'ui.get',
   'ui.recordFeatureInteraction',
   'ui.set',

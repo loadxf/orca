@@ -2,6 +2,7 @@ import { defineMethod } from '../../core'
 import {
   ArtifactsDeleteParams,
   ListOptions,
+  MobileListOptions,
   SourceRequest,
   WriteRequest
 } from '../../../../../shared/rpc-contract/artifacts/artifacts-params'
@@ -12,6 +13,13 @@ export const ARTIFACT_METHODS = [
     permission: 'workspace',
     params: ListOptions,
     handler: (params, { runtime }) => runtime.listArtifacts(params)
+  }),
+  defineMethod({
+    name: 'artifacts.mobileList',
+    permission: 'workspace',
+    params: MobileListOptions,
+    handler: (params, { runtime }) =>
+      runtime.listArtifacts(params.cursor ? { cursor: params.cursor } : {})
   }),
   defineMethod({
     name: 'artifacts.getPublishedLink',
