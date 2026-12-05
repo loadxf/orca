@@ -86,6 +86,8 @@ export function MobileHomeTabHeader(props: {
   trailing?: ReactNode
   computer?: HomeTabComputer | null
   onBack?: () => void
+  /** A leading button of the page's own, in place of back. */
+  leading?: ReactNode
 }) {
   const t = useMobileTranslation()
   const { tabTitle, computer } = props
@@ -94,13 +96,14 @@ export function MobileHomeTabHeader(props: {
   return (
     <NavBar
       leading={
-        props.onBack ? (
+        props.leading ??
+        (props.onBack ? (
           <NavBarButton
             icon={ChevronLeft}
             accessibilityLabel={t('common.back', 'Back')}
             onPress={props.onBack}
           />
-        ) : undefined
+        ) : undefined)
       }
       title={props.title}
       subtitle={computer ? computer.label : undefined}

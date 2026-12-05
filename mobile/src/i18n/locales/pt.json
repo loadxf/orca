@@ -2552,8 +2552,6 @@
       "prsCreated": "PRs criados"
     },
     "tabs": {
-      "automations": "Automações",
-      "feed": "Atividade",
       "usage": "Uso",
       "agents": "Agentes",
       "bots": "Bots",
@@ -2571,13 +2569,8 @@
       "addAccountsOnComputer": "Adicione contas em Configurações → Contas no desktop.",
       "openComputerAccountsHint": "Abre as contas deste desktop"
     },
-    "activeAgents": {
-      "heading": "Ativos",
-      "seeAll": "Ver todos os agentes"
-    },
     "bots": {
       "noBotsTitle": "Ainda não há bots",
-      "seeAll": "Ver todos os bots",
       "offOneBody": "Para ativá-los, abra o Orca em {{host}} e vá em Configurações › Bots › Ativar bots.",
       "offServerBody": "Para ativá-los, abra o Orca em {{desktop}} e vá em Configurações › Bots › Ativar bots em {{host}}.",
       "offManyTitle": "Os bots estão desativados nos seus computadores",

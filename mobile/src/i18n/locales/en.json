@@ -875,8 +875,6 @@
       "loading": "Loading automations…"
     },
     "tabs": {
-      "automations": "Automations",
-      "feed": "Feed",
       "usage": "Usage",
       "agents": "Agents",
       "bots": "Bots",
@@ -894,13 +892,8 @@
       "addAccountsOnComputer": "Add accounts in Orca on your computer, in Settings → Accounts.",
       "openComputerAccountsHint": "Opens this computer’s accounts"
     },
-    "activeAgents": {
-      "heading": "Active",
-      "seeAll": "See all agents"
-    },
     "bots": {
       "noBotsTitle": "No bots yet",
-      "seeAll": "See all bots",
       "offOneBody": "To turn them on, open Orca on {{host}} and go to Settings › Bots › Enable bots.",
       "offServerBody": "To turn them on, open Orca on {{desktop}} and go to Settings › Bots › Enable bots on {{host}}.",
       "offManyTitle": "Bots are off on your computers",
@@ -927,6 +920,51 @@
     },
     "computers": {
       "pairComputer": "Pair a computer"
+    },
+    "menu": {
+      "allChats": "All chats",
+      "computers": "Computers",
+      "title": "Orca",
+      "searchPlaceholder": "Search bots and chats",
+      "newChat": "New chat",
+      "online": "Online",
+      "offline": "Offline",
+      "onlineOf": "{{online}} of {{total}} online",
+      "needsMe": "Needs me",
+      "allClear": "All clear",
+      "bots": "Bots",
+      "projects": "Projects",
+      "activeCount": "{{count}} active",
+      "scheduled": "Scheduled",
+      "artifacts": "Artifacts",
+      "noMatches": "No bots or chats match “{{query}}”",
+      "clearSearch": "Clear search",
+      "chats": "Chats",
+      "recent": "Recent",
+      "noChats": "No open chats yet.",
+      "viewAll": "View all"
+    },
+    "chats": {
+      "emptyTitle": "No open chats",
+      "emptyBody": "Chats open on your computers show here, the latest first."
+    },
+    "needsMe": {
+      "emptyTitle": "Nothing needs you",
+      "emptyBody": "When a bot asks something or a chat waits on you, it shows here."
+    },
+    "artifacts": {
+      "noComputerTitle": "No computer connected",
+      "noComputerBody": "Artifacts a computer published show here once it connects.",
+      "loading": "Loading artifacts…",
+      "signedOut": "Sign in to Orca on {{host}} to see the artifacts it published.",
+      "updateNeeded": "Update Orca on {{host}} to list its artifacts here.",
+      "failed": "Couldn’t load the artifacts on {{host}}.",
+      "tryAgain": "Try again",
+      "emptyTitle": "No artifacts yet",
+      "emptyBody": "Pages a chat publishes to Orca Cloud from {{host}} show here.",
+      "updatedJustNow": "Updated just now",
+      "updatedAgo": "Updated {{ago}} ago",
+      "showMore": "Show more"
     }
   },
   "hooks": {

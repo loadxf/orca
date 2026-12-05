@@ -1,0 +1,280 @@
+import { ArrowUpRight, FileText } from 'lucide-react-native'
+import { useCallback, useEffect, useState } from 'react'
+import { Animated as ScrollAnimated, Linking, RefreshControl, Text, View } from 'react-native'
+import { ListGroup, ListRow } from '../../../components/list/ListGroup'
+import { MobileStateView } from '../../../components/feedback/MobileStateView'
+import type { HostProfile } from '../../../host-catalog/host-profile'
+import { useHostDisplay } from '../../../host-descriptors/use-host-display'
+import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
+import { useResponsiveLayout } from '../../../layout/responsive-layout'
+import { spacing, type } from '../../../theme/mobile-theme'
+import { themedStyleSheet, useThemedStyles } from '../../../theme/themed-styles'
+import { useMobileColors } from '../../../theme/use-mobile-color-scheme'
+import type { RpcClient } from '../../../transport/rpc/rpc-client-contract'
+import { formatTimeAgo } from '../../../worktree/agent-lineage/agent-row-display'
+import { MobileHomeSectionHeading } from '../../MobileHomeSectionHeading'
+import { MobileHomeTabEmpty } from '../../tabs/MobileHomeTabEmpty'
+import {
+  MobileHomeTabHeader,
+  MobileHomeTabTitle,
+  useMobileHomeTabTitle
+} from '../../tabs/MobileHomeTabHeader'
+import type { MobileHomeData } from '../../use-mobile-home-data'
+import { readMobileArtifacts, type MobileArtifactsPage } from './mobile-artifacts-read'
+
+type HostArtifacts = MobileArtifactsPage | { kind: 'loading' }
+
+/** The artifacts each connected computer published to Orca Cloud; one opens at its share link. */
+export function MobileHomeArtifactsPage(props: {
+  data: MobileHomeData
+  bottomInset: number
+  onBack: () => void
+}) {
+  const t = useMobileTranslation()
+  const colors = useMobileColors()
+  const styles = useThemedStyles(stylesSheet)
+  const { isWideLayout, contentMaxWidth } = useResponsiveLayout()
+  const { connectedHosts, allClients } = props.data
+  const [byHost, setByHost] = useState<Readonly<Record<string, HostArtifacts>>>({})
+  const [refreshing, setRefreshing] = useState(false)
+  const tabTitle = useMobileHomeTabTitle({ refreshable: true })
+  const title = t('home.menu.artifacts', 'Artifacts')
+  const clientOf = useCallback(
+    (hostId: string): RpcClient | null =>
+      allClients.find((entry) => entry.hostId === hostId)?.client ?? null,
+    [allClients]
+  )
+
+  const load = useCallback(
+    async (hostIds: readonly string[]) => {
+      await Promise.all(
+        hostIds.map(async (hostId) => {
+          const client = clientOf(hostId)
+          if (!client) {
+            return
+          }
+          setByHost((current) => ({ ...current, [hostId]: { kind: 'loading' } }))
+          const page = await readMobileArtifacts(client)
+          setByHost((current) => ({ ...current, [hostId]: page }))
+        })
+      )
+    },
+    [clientOf]
+  )
+
+  // Each computer that connects is read once; pull to refresh reads them all again.
+  const unread = connectedHosts
+    .filter((host) => byHost[host.id] === undefined)
+    .map((host) => host.id)
+  const unreadKey = unread.join(',')
+  useEffect(() => {
+    if (unreadKey !== '') {
+      void load(unreadKey.split(','))
+    }
+  }, [load, unreadKey])
+
+  const showMore = async (hostId: string, cursor: string) => {
+    const client = clientOf(hostId)
+    if (!client) {
+      return
+    }
+    const next = await readMobileArtifacts(client, cursor)
+    setByHost((current) => {
+      const held = current[hostId]
+      if (held?.kind !== 'listed' || next.kind !== 'listed') {
+        return current
+      }
+      return {
+        ...current,
+        [hostId]: { ...next, artifacts: [...held.artifacts, ...next.artifacts] }
+      }
+    })
+  }
+
+  const refresh = () => {
+    setRefreshing(true)
+    void load(connectedHosts.map((host) => host.id)).finally(() => setRefreshing(false))
+  }
+
+  return (
+    <>
+      <MobileHomeTabHeader title={title} tabTitle={tabTitle} onBack={props.onBack} />
+      <ScrollAnimated.ScrollView
+        {...tabTitle.scrollProps}
+        contentContainerStyle={[
+          { paddingBottom: props.bottomInset + spacing.xl },
+          isWideLayout && { maxWidth: contentMaxWidth, width: '100%', alignSelf: 'center' }
+        ]}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={refresh}
+            tintColor={colors.textSecondary}
+            colors={[colors.textSecondary]}
+          />
+        }
+      >
+        <MobileHomeTabTitle title={title} tabTitle={tabTitle} />
+        <View style={styles.content}>
+          {connectedHosts.length === 0 ? (
+            <MobileHomeTabEmpty
+              icon={FileText}
+              title={t('home.artifacts.noComputerTitle', 'No computer connected')}
+              message={t(
+                'home.artifacts.noComputerBody',
+                'Artifacts a computer published show here once it connects.'
+              )}
+            />
+          ) : (
+            connectedHosts.map((host, index) => (
+              <HostArtifactsSection
+                key={host.id}
+                host={host}
+                state={byHost[host.id] ?? { kind: 'loading' }}
+                named={connectedHosts.length > 1}
+                first={index === 0}
+                onRetry={() => void load([host.id])}
+                onShowMore={(cursor) => void showMore(host.id, cursor)}
+              />
+            ))
+          )}
+        </View>
+      </ScrollAnimated.ScrollView>
+    </>
+  )
+}
+
+function HostArtifactsSection(props: {
+  host: HostProfile
+  state: HostArtifacts
+  /** More than one computer lists here, so each section names its own. */
+  named: boolean
+  first: boolean
+  onRetry: () => void
+  onShowMore: (cursor: string) => void
+}) {
+  const t = useMobileTranslation()
+  const colors = useMobileColors()
+  const styles = useThemedStyles(stylesSheet)
+  const hostName = useHostDisplay(props.host).title
+  const [now] = useState(Date.now)
+  const { state } = props
+  const heading = props.named ? (
+    <MobileHomeSectionHeading
+      title={hostName}
+      count={state.kind === 'listed' ? state.artifacts.length : undefined}
+      first={props.first}
+    />
+  ) : null
+  if (state.kind === 'loading') {
+    return (
+      <>
+        {heading}
+        <MobileStateView loading title={t('home.artifacts.loading', 'Loading artifacts…')} />
+      </>
+    )
+  }
+  if (state.kind !== 'listed') {
+    const message =
+      state.kind === 'signed-out'
+        ? t(
+            'home.artifacts.signedOut',
+            'Sign in to Orca on {{host}} to see the artifacts it published.',
+            { host: hostName }
+          )
+        : state.kind === 'update-needed'
+          ? t(
+              'home.artifacts.updateNeeded',
+              'Update Orca on {{host}} to list its artifacts here.',
+              {
+                host: hostName
+              }
+            )
+          : state.kind === 'unconfigured'
+            ? state.message
+            : t('home.artifacts.failed', 'Couldn’t load the artifacts on {{host}}.', {
+                host: hostName
+              })
+    return (
+      <>
+        {heading}
+        <Text style={styles.note}>{message}</Text>
+        {state.kind === 'failed' ? (
+          <ListGroup>
+            <ListRow
+              title={t('home.artifacts.tryAgain', 'Try again')}
+              accent
+              onPress={props.onRetry}
+            />
+          </ListGroup>
+        ) : null}
+      </>
+    )
+  }
+  if (state.artifacts.length === 0) {
+    return (
+      <>
+        {heading}
+        <MobileHomeTabEmpty
+          icon={FileText}
+          title={t('home.artifacts.emptyTitle', 'No artifacts yet')}
+          message={t(
+            'home.artifacts.emptyBody',
+            'Pages a chat publishes to Orca Cloud from {{host}} show here.',
+            { host: hostName }
+          )}
+        />
+      </>
+    )
+  }
+  const { nextCursor } = state
+  return (
+    <>
+      {heading}
+      <ListGroup style={props.named ? undefined : styles.firstGroup}>
+        {[
+          ...state.artifacts.map((artifact) => (
+            <ListRow
+              key={artifact.slug}
+              title={artifact.title}
+              emphasis="content"
+              subtitle={
+                artifact.updatedAt <= 0
+                  ? undefined
+                  : now - artifact.updatedAt < 60_000
+                    ? t('home.artifacts.updatedJustNow', 'Updated just now')
+                    : t('home.artifacts.updatedAgo', 'Updated {{ago}} ago', {
+                        ago: formatTimeAgo(artifact.updatedAt, now, t)
+                      })
+              }
+              accessory={<ArrowUpRight size={15} color={colors.textMuted} strokeWidth={2.2} />}
+              accessibilityRole="link"
+              onPress={() => void Linking.openURL(artifact.shareUrl)}
+            />
+          )),
+          ...(nextCursor
+            ? [
+                <ListRow
+                  key="more"
+                  title={t('home.artifacts.showMore', 'Show more')}
+                  accent
+                  onPress={() => props.onShowMore(nextCursor)}
+                />
+              ]
+            : [])
+        ]}
+      </ListGroup>
+    </>
+  )
+}
+
+const stylesSheet = themedStyleSheet((colors) => ({
+  content: { paddingHorizontal: spacing.lg },
+  firstGroup: { marginTop: spacing.sm },
+  note: {
+    ...type.footnote,
+    color: colors.textSecondary,
+    paddingHorizontal: spacing.lg,
+    marginBottom: spacing.sm
+  }
+}))

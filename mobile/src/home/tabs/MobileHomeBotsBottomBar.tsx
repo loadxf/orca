@@ -42,13 +42,15 @@ export function filterHomeBotRows(
   )
 }
 
-/** The Bots tab's bar above the tabs, as the Agents tab's: filter and search. */
+/** The Bots page's bar at the foot, as the Projects page's: filter and search. */
 export function MobileHomeBotsBottomBar(props: {
   query: string
   onQueryChange: (query: string) => void
   filter: HomeBotsFilter
   onFilterChange: (filter: HomeBotsFilter) => void
   onCoveredHeightChange: (height: number) => void
+  /** The home indicator's room under the bar. */
+  bottomInset: number
 }) {
   const t = useMobileTranslation()
   const [showFilters, setShowFilters] = useState(false)
@@ -59,8 +61,7 @@ export function MobileHomeBotsBottomBar(props: {
         value={props.query}
         onChangeText={props.onQueryChange}
         placeholder={t('home.bots.search', 'Search bots')}
-        // The tab bar under it already keeps clear of the home indicator.
-        bottomInset={0}
+        bottomInset={props.bottomInset}
         leading={{
           icon: SlidersHorizontal,
           accessibilityLabel:

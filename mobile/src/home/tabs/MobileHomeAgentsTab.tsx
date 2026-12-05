@@ -4,10 +4,13 @@ import { Animated as ScrollAnimated, RefreshControl, View, type HostInstance } f
 import {
   agentListRowsIn,
   buildAgentList,
-  DEFAULT_AGENT_LIST_VIEW,
   type AgentListSection
 } from '../../agents/agent-list-model'
-import { loadAgentListView, saveAgentListView } from '../../agents/agent-list-preferences'
+import {
+  DEFAULT_PROJECT_LIST_VIEW,
+  loadProjectListView,
+  saveProjectListView
+} from '../../agents/agent-list-preferences'
 import { MobileAgentListRows, type AgentListRowHandlers } from '../../agents/MobileAgentListRows'
 import type { ActionSheetAction } from '../../components/sheets/ActionSheetModal'
 import { MobileStateView } from '../../components/feedback/MobileStateView'
@@ -35,7 +38,7 @@ import {
   useMobileHomeTabTitle
 } from './MobileHomeTabHeader'
 
-/** Every agent on every paired computer, grouped the way the user picked. */
+/** Projects: every agent on every paired computer under the project it runs in, or grouped the way the user picked. */
 export function MobileHomeAgentsTab(props: {
   data: MobileHomeData
   handlers: AgentListRowHandlers
@@ -45,6 +48,9 @@ export function MobileHomeAgentsTab(props: {
   onBarHeightChange: (height: number) => void
   /** Absent while no computer is connected to start one on. */
   onNewWorkspace?: () => void
+  /** The home indicator's room under the bar. */
+  bottomInset: number
+  onBack: () => void
 }) {
   const t = useMobileTranslation()
   const colors = useMobileColors()
@@ -53,9 +59,9 @@ export function MobileHomeAgentsTab(props: {
   const { data } = props
   const hosts = data.sortedHosts
   const stored = useSerializedStoredState(
-    DEFAULT_AGENT_LIST_VIEW,
-    loadAgentListView,
-    saveAgentListView
+    DEFAULT_PROJECT_LIST_VIEW,
+    loadProjectListView,
+    saveProjectListView
   )
   const { refresh } = stored
   useEffect(() => refresh(), [refresh])
@@ -194,7 +200,7 @@ export function MobileHomeAgentsTab(props: {
 
   // Pull to refresh needs the fold settled after the scroll, not snapped.
   const tabTitle = useMobileHomeTabTitle({ refreshable: true })
-  const title = t('home.tabs.agents', 'Agents')
+  const title = t('home.menu.projects', 'Projects')
   const allComputers = t('agents.filterSheet.allComputers', 'All computers')
   const filteredTitle = useHostDisplay(hosts.find((host) => host.id === hostFilter) ?? null).title
   const label = hostFilter === null ? allComputers : filteredTitle
@@ -221,6 +227,7 @@ export function MobileHomeAgentsTab(props: {
       <MobileHomeTabHeader
         title={title}
         tabTitle={tabTitle}
+        onBack={props.onBack}
         computer={shownComputer}
         trailing={
           <NavBarButton
@@ -258,6 +265,7 @@ export function MobileHomeAgentsTab(props: {
           onQueryChange={setQuery}
           onCoveredHeightChange={onBarHeight}
           onNewWorkspace={props.onNewWorkspace}
+          bottomInset={props.bottomInset}
           hosts={hosts}
           view={view}
           onViewChange={setView}

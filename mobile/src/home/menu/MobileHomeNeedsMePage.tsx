@@ -1,0 +1,103 @@
+import { BellDot } from 'lucide-react-native'
+import { useMemo } from 'react'
+import { Animated as ScrollAnimated, View } from 'react-native'
+import { MobileAgentListRows, type AgentListRowHandlers } from '../../agents/MobileAgentListRows'
+import { useMobileTranslation } from '../../i18n/use-mobile-translation'
+import { useResponsiveLayout } from '../../layout/responsive-layout'
+import { spacing } from '../../theme/mobile-theme'
+import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
+import type { HomeBotRow } from '../bots/home-bot-rows'
+import { MobileHomeBotRows } from '../bots/MobileHomeBotRow'
+import { homeListStylesSheet } from '../home-list-styles'
+import { MobileHomeSectionHeading } from '../MobileHomeSectionHeading'
+import { MobileHomeTabEmpty } from '../tabs/MobileHomeTabEmpty'
+import {
+  MobileHomeTabHeader,
+  MobileHomeTabTitle,
+  useMobileHomeTabTitle
+} from '../tabs/MobileHomeTabHeader'
+import type { MobileHomeData } from '../use-mobile-home-data'
+
+/** Everything waiting on the owner: bots with asks, items or requests, then chats outside the bots that wait. */
+export function MobileHomeNeedsMePage(props: {
+  data: MobileHomeData
+  handlers: AgentListRowHandlers
+  bottomInset: number
+  onOpenBot: (row: HomeBotRow) => void
+  onBack: () => void
+}) {
+  const t = useMobileTranslation()
+  const styles = useThemedStyles(stylesSheet)
+  const list = useThemedStyles(homeListStylesSheet)
+  const { isWideLayout, contentMaxWidth } = useResponsiveLayout()
+  const { data } = props
+  const tabTitle = useMobileHomeTabTitle()
+  const title = t('home.menu.needsMe', 'Needs me')
+  const bots = useMemo(() => data.bots.rows.filter((row) => row.needsYou > 0), [data.bots.rows])
+  // A bot's own chats wait under its row.
+  const chats = useMemo(
+    () => data.agentsNeedingYou.filter((row) => row.entry.bot === undefined),
+    [data.agentsNeedingYou]
+  )
+  return (
+    <>
+      <MobileHomeTabHeader title={title} tabTitle={tabTitle} onBack={props.onBack} />
+      <ScrollAnimated.ScrollView
+        {...tabTitle.scrollProps}
+        contentContainerStyle={[
+          { paddingBottom: props.bottomInset + spacing.xl },
+          isWideLayout && { maxWidth: contentMaxWidth, width: '100%', alignSelf: 'center' }
+        ]}
+      >
+        <MobileHomeTabTitle title={title} tabTitle={tabTitle} />
+        <View style={styles.content}>
+          {bots.length === 0 && chats.length === 0 ? (
+            <MobileHomeTabEmpty
+              icon={BellDot}
+              title={t('home.needsMe.emptyTitle', 'Nothing needs you')}
+              message={t(
+                'home.needsMe.emptyBody',
+                'When a bot asks something or a chat waits on you, it shows here.'
+              )}
+            />
+          ) : null}
+          {bots.length > 0 ? (
+            <>
+              <MobileHomeSectionHeading
+                title={t('home.menu.bots', 'Bots')}
+                count={bots.length}
+                first
+              />
+              <View style={list.group}>
+                <MobileHomeBotRows rows={bots} grouped onOpen={props.onOpenBot} />
+              </View>
+            </>
+          ) : null}
+          {chats.length > 0 ? (
+            <>
+              <MobileHomeSectionHeading
+                title={t('home.menu.chats', 'Chats')}
+                count={chats.length}
+                first={bots.length === 0}
+              />
+              <View style={list.group}>
+                <MobileAgentListRows
+                  rows={chats}
+                  footer="workspace"
+                  nameDesktop={data.sortedHosts.length > 1}
+                  hosts={data.sortedHosts}
+                  now={data.agentList.now}
+                  handlers={props.handlers}
+                />
+              </View>
+            </>
+          ) : null}
+        </View>
+      </ScrollAnimated.ScrollView>
+    </>
+  )
+}
+
+const stylesSheet = themedStyleSheet(() => ({
+  content: { paddingHorizontal: spacing.lg }
+}))

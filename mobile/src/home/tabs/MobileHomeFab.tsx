@@ -7,7 +7,7 @@ import { useReduceMotion } from '../../platform/accessibility/use-reduced-motion
 import { radii } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
-import { HOME_EASE_OUT } from './home-tabs'
+import { HOME_EASE_OUT } from '../home-motion'
 
 const SIZE = 56
 

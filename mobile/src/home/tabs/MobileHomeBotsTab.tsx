@@ -43,13 +43,12 @@ import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 export function MobileHomeBotsTab(props: {
   data: MobileHomeData
   bottomInset: number
-  /** The tab is showing; a hidden tab keeps its list but drops its bar. */
-  active: boolean
   /** What the bar and keyboard cover, for Home's toasts. */
   onBarHeightChange: (height: number) => void
   /** Absent when no connected computer takes a new bot. */
   onNewBot?: () => void
   onOpenBot: (row: HomeBotRow) => void
+  onBack: () => void
 }) {
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
@@ -83,7 +82,7 @@ export function MobileHomeBotsTab(props: {
     botsByHost: data.botsByHost,
     clientOf,
     router: data.router,
-    active: props.active
+    active: true
   })
   const newActions: ActionSheetAction[] = [
     ...(props.onNewBot
@@ -114,6 +113,7 @@ export function MobileHomeBotsTab(props: {
     <MobileHomeTabHeader
       title={title}
       tabTitle={tabTitle}
+      onBack={props.onBack}
       trailing={
         newActions.length > 0 ? (
           <NavBarButton
@@ -144,16 +144,12 @@ export function MobileHomeBotsTab(props: {
   const pageTitle = <MobileHomeTabTitle title={title} tabTitle={tabTitle} />
   const notice = useMemo(() => homeBotsNotice(data.bots, t), [data.bots, t])
   const { rows } = data.bots
-  const listedRows = useWhileActive(rows, props.active)
-  const shown = useMemo(
-    () => filterHomeBotRows(listedRows, query, filter),
-    [listedRows, query, filter]
-  )
+  const shown = useMemo(() => filterHomeBotRows(rows, query, filter), [rows, query, filter])
   const computers = useMemo(() => homeBotRowsByComputer(shown), [shown])
   // Grouping follows every listed bot, not the matches, so typing never swaps the rows' wrappers.
-  const grouped = useMemo(() => spansComputers(listedRows), [listedRows])
-  const searchable = props.active && rows.length > 0
-  // Without its bar (no bots, or another tab), the tab covers nothing above the tab bar.
+  const grouped = useMemo(() => spansComputers(rows), [rows])
+  const searchable = rows.length > 0
+  // Without its bar (no bots), the page covers nothing at its foot.
   useEffect(() => {
     if (!searchable) {
       onBarHeight(0)
@@ -275,20 +271,12 @@ export function MobileHomeBotsTab(props: {
           filter={filter}
           onFilterChange={setFilter}
           onCoveredHeightChange={onBarHeight}
+          bottomInset={props.bottomInset}
         />
       ) : null}
       {chrome}
     </>
   )
-}
-
-/** `value` while `active`; hidden, the last shown one, so a hidden tab's search and grouping stay idle. */
-function useWhileActive<T>(value: T, active: boolean): T {
-  const [kept, setKept] = useState(value)
-  if (active && kept !== value) {
-    setKept(value)
-  }
-  return active ? value : kept
 }
 
 type HomeBotsNotice =

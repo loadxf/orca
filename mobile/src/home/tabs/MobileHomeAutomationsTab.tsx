@@ -50,6 +50,7 @@ export function MobileHomeAutomationsTab(props: {
   onOpenAutomations: (hostId: string) => void
   /** Reports the desktop the tab is showing, so the floating + can create on it. */
   onHostChange: (hostId: string | null) => void
+  onBack: () => void
 }) {
   const t = useMobileTranslation()
   const styles = useThemedStyles(stylesSheet)
@@ -60,7 +61,7 @@ export function MobileHomeAutomationsTab(props: {
     onHostChange(hostId)
   }, [hostId, onHostChange])
   const tabTitle = useMobileHomeTabTitle()
-  const title = t('home.tabs.automations', 'Automations')
+  const title = t('home.menu.scheduled', 'Scheduled')
   const hostTitle = useHostDisplay(host).title
   const computerOptions = useMemo(() => hostPickerOptions([...props.hosts]), [props.hosts])
   const { computer, picker } = useHomeTabComputer({
@@ -76,7 +77,12 @@ export function MobileHomeAutomationsTab(props: {
   })
   return (
     <>
-      <MobileHomeTabHeader title={title} tabTitle={tabTitle} computer={host ? computer : null} />
+      <MobileHomeTabHeader
+        title={title}
+        tabTitle={tabTitle}
+        onBack={props.onBack}
+        computer={host ? computer : null}
+      />
       <ScrollAnimated.ScrollView
         {...tabTitle.scrollProps}
         contentContainerStyle={{ paddingBottom: props.bottomInset }}

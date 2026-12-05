@@ -8,7 +8,7 @@ import type { ProviderRateLimits, RateLimitWindow } from '../../accounts/account
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
-import { HOME_EASE_OUT } from './home-tabs'
+import { HOME_EASE_OUT } from '../home-motion'
 import { mobileHomeUsageStylesSheet } from './mobile-home-usage-styles'
 
 export function MobileHomeUsageMeter(props: {

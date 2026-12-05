@@ -3,10 +3,10 @@ import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import {
   AGENT_LIST_GROUP_BY_CHOICES,
-  DEFAULT_AGENT_LIST_VIEW,
   type AgentListGroupBy,
   type AgentListView
 } from '../../agents/agent-list-model'
+import { DEFAULT_PROJECT_LIST_VIEW } from '../../agents/agent-list-preferences'
 import { BottomDrawer } from '../../components/bottom-drawer/BottomDrawer'
 import { ListGroup, ListRow, SectionHeader } from '../../components/list/ListGroup'
 import { BottomSearchBar } from '../../components/nav-bar/BottomSearchBar'
@@ -26,18 +26,19 @@ type FilterProps = {
 /** How many choices differ from the defaults; the filter button shows it. The computer is the title's. */
 function agentsFilterCount(view: AgentListView): number {
   return [
-    view.groupBy !== DEFAULT_AGENT_LIST_VIEW.groupBy,
-    view.unreadOnly !== DEFAULT_AGENT_LIST_VIEW.unreadOnly,
-    view.showWorkers !== DEFAULT_AGENT_LIST_VIEW.showWorkers
+    view.groupBy !== DEFAULT_PROJECT_LIST_VIEW.groupBy,
+    view.unreadOnly !== DEFAULT_PROJECT_LIST_VIEW.unreadOnly,
+    view.showWorkers !== DEFAULT_PROJECT_LIST_VIEW.showWorkers
   ].filter(Boolean).length
 }
 
-/** The Agents tab's bar above the tabs, like the workspace list's: filter, search, and + for new work. */
+/** The Projects page's bar at the foot, like the workspace list's: filter, search, and + for new work. */
 export function MobileHomeAgentsBottomBar({
   query,
   onQueryChange,
   onCoveredHeightChange,
   onNewWorkspace,
+  bottomInset,
   ...filters
 }: FilterProps & {
   query: string
@@ -45,6 +46,8 @@ export function MobileHomeAgentsBottomBar({
   onCoveredHeightChange: (height: number) => void
   /** Absent while no computer is connected to start one on. */
   onNewWorkspace?: () => void
+  /** The home indicator's room under the bar. */
+  bottomInset: number
 }) {
   const t = useMobileTranslation()
   const [showFilters, setShowFilters] = useState(false)
@@ -55,8 +58,7 @@ export function MobileHomeAgentsBottomBar({
         value={query}
         onChangeText={onQueryChange}
         placeholder={t('agents.search.placeholder', 'Search agents')}
-        // The tab bar under it already keeps clear of the home indicator.
-        bottomInset={0}
+        bottomInset={bottomInset}
         leading={{
           icon: SlidersHorizontal,
           accessibilityLabel:
@@ -105,7 +107,7 @@ function AgentsFilterSheet({
           title={t('agents.filterSheet.title', 'Filter')}
           leading={{
             label: t('agents.filterSheet.reset', 'Reset'),
-            onPress: () => onViewChange(DEFAULT_AGENT_LIST_VIEW),
+            onPress: () => onViewChange(DEFAULT_PROJECT_LIST_VIEW),
             disabled: agentsFilterCount(view) === 0
           }}
           trailing={{ label: t('agents.filterSheet.done', 'Done'), onPress: onClose }}

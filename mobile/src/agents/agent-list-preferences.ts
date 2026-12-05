@@ -5,14 +5,21 @@ import {
   type AgentListView
 } from './agent-list-model'
 
-const AGENT_LIST_VIEW_KEY = 'orca:agentListView'
+/** Home's Projects page: every chat under the project it runs in, until the owner groups it another way. */
+export const DEFAULT_PROJECT_LIST_VIEW: AgentListView = {
+  ...DEFAULT_AGENT_LIST_VIEW,
+  groupBy: 'project'
+}
 
-export async function loadAgentListView(): Promise<AgentListView> {
+// Its own key: the Agents tab's saved grouping was a status list, not this page's.
+const PROJECT_LIST_VIEW_KEY = 'orca:projectListView'
+
+export async function loadProjectListView(): Promise<AgentListView> {
   try {
-    const raw = await AsyncStorage.getItem(AGENT_LIST_VIEW_KEY)
+    const raw = await AsyncStorage.getItem(PROJECT_LIST_VIEW_KEY)
     const parsed: unknown = raw ? JSON.parse(raw) : null
     if (!parsed || typeof parsed !== 'object') {
-      return DEFAULT_AGENT_LIST_VIEW
+      return DEFAULT_PROJECT_LIST_VIEW
     }
     const groupBy = 'groupBy' in parsed ? parsed.groupBy : undefined
     const showWorkers = 'showWorkers' in parsed ? parsed.showWorkers : undefined
@@ -20,16 +27,17 @@ export async function loadAgentListView(): Promise<AgentListView> {
     return {
       groupBy:
         AGENT_LIST_GROUP_BY_CHOICES.find((choice) => choice === groupBy) ??
-        DEFAULT_AGENT_LIST_VIEW.groupBy,
+        DEFAULT_PROJECT_LIST_VIEW.groupBy,
       showWorkers:
-        typeof showWorkers === 'boolean' ? showWorkers : DEFAULT_AGENT_LIST_VIEW.showWorkers,
-      unreadOnly: typeof unreadOnly === 'boolean' ? unreadOnly : DEFAULT_AGENT_LIST_VIEW.unreadOnly
+        typeof showWorkers === 'boolean' ? showWorkers : DEFAULT_PROJECT_LIST_VIEW.showWorkers,
+      unreadOnly:
+        typeof unreadOnly === 'boolean' ? unreadOnly : DEFAULT_PROJECT_LIST_VIEW.unreadOnly
     }
   } catch {
-    return DEFAULT_AGENT_LIST_VIEW
+    return DEFAULT_PROJECT_LIST_VIEW
   }
 }
 
-export async function saveAgentListView(view: AgentListView): Promise<void> {
-  await AsyncStorage.setItem(AGENT_LIST_VIEW_KEY, JSON.stringify(view))
+export async function saveProjectListView(view: AgentListView): Promise<void> {
+  await AsyncStorage.setItem(PROJECT_LIST_VIEW_KEY, JSON.stringify(view))
 }
