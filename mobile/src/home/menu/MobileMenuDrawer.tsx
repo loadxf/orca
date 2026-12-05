@@ -1,5 +1,5 @@
-import { useRouter } from 'expo-router'
-import { useCallback, useEffect, useRef } from 'react'
+import { useFocusEffect, useRouter } from 'expo-router'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler'
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
@@ -72,6 +72,15 @@ export function MobileMenuDrawer() {
   const data = useHomeMenuData()
   useKeepHomeReading()
   const shown = useSharedValue(0)
+  // A screen pushed over the drawer (a notification's chat) shows above it: its modal window hides
+  // until the drawer is on top again, so Back and a close never pop that screen instead.
+  const [onTop, setOnTop] = useState(true)
+  useFocusEffect(
+    useCallback(() => {
+      setOnTop(true)
+      return () => setOnTop(false)
+    }, [])
+  )
   // Set once the drawer is leaving, by a close or a pick, so the other can't follow it.
   const leaving = useRef(false)
   const leaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -149,12 +158,13 @@ export function MobileMenuDrawer() {
   }
   return (
     <Modal
-      visible
+      visible={onTop}
       transparent
       animationType="none"
       statusBarTranslucent
       navigationBarTranslucent
-      onRequestClose={close}
+      // Back closes the menu's search first, as it does on Home.
+      onRequestClose={search.searching ? search.close : close}
     >
       <GestureHandlerRootView style={styles.root}>
         <Animated.View style={[sheet.backdrop, scrimStyle]}>
@@ -176,6 +186,8 @@ export function MobileMenuDrawer() {
                 topInset={insets.top}
                 search={search}
                 buttonsInRail={inRail}
+                // Its screen opens under this window, so the drawer leaves it to Home.
+                appMoveBanner={false}
                 panel={panel}
                 onOpenPage={(page) => carryOut({ kind: 'page', page })}
                 onOpenChat={(row) => carryOut({ kind: 'chat', row })}

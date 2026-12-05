@@ -87,7 +87,15 @@ export function useMenuBarButtons(props: MenuBarActions): {
       : null
   const PrimaryIcon: LucideIcon | undefined = primary?.icon
   return {
-    quiet: <MenuRoundButton label={quiet.label} icon={QuietIcon} onPress={quiet.onPress} />,
+    quiet: (
+      <MenuRoundButton
+        label={quiet.label}
+        icon={QuietIcon}
+        onPress={quiet.onPress}
+        // A chat already starting can't be cancelled; it opens once it lands.
+        disabled={choosing?.starting === true}
+      />
+    ),
     primary:
       primary && PrimaryIcon ? (
         <Pressable
@@ -115,7 +123,12 @@ export function useMenuBarButtons(props: MenuBarActions): {
 }
 
 /** The bar's quiet round button: Settings or Cancel there, and the side column's others. */
-export function MenuRoundButton(props: { label: string; icon: LucideIcon; onPress: () => void }) {
+export function MenuRoundButton(props: {
+  label: string
+  icon: LucideIcon
+  onPress: () => void
+  disabled?: boolean
+}) {
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
   const reduceMotion = useReduceMotion()
@@ -124,11 +137,15 @@ export function MenuRoundButton(props: { label: string; icon: LucideIcon; onPres
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={props.label}
+      accessibilityState={{ disabled: props.disabled === true }}
       onPress={props.onPress}
+      disabled={props.disabled}
       hitSlop={4}
       style={({ pressed }) => [
         styles.quiet,
-        pressFeedbackStyle('button', pressed, { fill: colors.translucentFill, reduceMotion })
+        pressFeedbackStyle('button', pressed, { fill: colors.translucentFill, reduceMotion }),
+        // After the press feedback, whose resting opacity would undo the dimming.
+        props.disabled && styles.primaryDisabled
       ]}
     >
       <Icon size={20} color={colors.textPrimary} />

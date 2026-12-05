@@ -65,7 +65,8 @@ export function MobileHomeScreen() {
   const [page, setPage] = useState<HomeMenuPage | null>(null)
   // Side by side on an open foldable or a wide screen, where a page always shows beside the menu.
   const panes = useHomePanes()
-  const shownPage = page ?? (panes ? 'needs-me' : null)
+  // Beside the menu, Needs me shows once Home's lists have loaded, so it never flashes empty first.
+  const shownPage = page ?? (panes && data.homeListsReady ? 'needs-me' : null)
   // A closed iPhone Duo lays bars out down its side status column; open, the menu keeps them.
   const inRail = useHasSideRail() && panes === null
   const search = useHomeMenuSearch()
@@ -120,9 +121,11 @@ export function MobileHomeScreen() {
   )
 
   // Android Back closes New chat's choices, or a page back to the menu, before it leaves the app.
+  // Beside the menu, Needs me is where Home rests, so Back from it leaves the app.
+  const atRest = page === null || (panes !== null && page === 'needs-me')
   useFocusEffect(
     useCallback(() => {
-      if (page === null && !choosing) {
+      if (atRest && !choosing) {
         return undefined
       }
       const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -134,8 +137,11 @@ export function MobileHomeScreen() {
         return true
       })
       return () => subscription.remove()
-    }, [page, choosing, hideNewChat])
+    }, [atRest, choosing, hideNewChat])
   )
+  // Search ends as Home loses focus, so its Back handler never takes another screen's Back.
+  const { close: closeSearch } = search
+  useFocusEffect(useCallback(() => closeSearch, [closeSearch]))
 
   // Stable handlers keep the memoized desktop rows from redrawing on every Home update.
   const { router, setHostCatalog } = data

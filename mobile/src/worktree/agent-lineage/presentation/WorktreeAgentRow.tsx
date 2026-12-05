@@ -87,11 +87,11 @@ function WorktreeAgentRowComponent({
   const canFinish = sessionId !== null && (condition === 'done' || condition === 'resolve')
   // Finalize Chat is on the long-press only: the list's own row menu offers it, or this sheet does.
   const finalize = useFinalizeChatSheet(client)
-  const longPress = onLongPress
-    ? () => onLongPress(childRow ? null : agent.paneKey)
-    : canFinish && sessionId && client && !isReadOnly
+  const offerFinalize =
+    !onLongPress && canFinish && sessionId && client && !isReadOnly
       ? () => finalize.offer({ sessionId, title: label })
       : undefined
+  const longPress = onLongPress ? () => onLongPress(childRow ? null : agent.paneKey) : offerFinalize
 
   const content = (
     <View style={[styles.row, { paddingLeft: depth * AGENT_ROW_INDENT_PER_DEPTH }]}>
@@ -142,6 +142,17 @@ function WorktreeAgentRowComponent({
         onPress(agent.paneKey)
       }}
       onLongPress={longPress}
+      // Its own sheet's Finalize Chat, reachable without a long-press.
+      accessibilityActions={
+        offerFinalize
+          ? [{ name: 'longpress', label: t('fork.finishChat.action', 'Finalize Chat') }]
+          : undefined
+      }
+      onAccessibilityAction={(event) => {
+        if (event.nativeEvent.actionName === 'longpress') {
+          offerFinalize?.()
+        }
+      }}
       delayLongPress={400}
     >
       {content}

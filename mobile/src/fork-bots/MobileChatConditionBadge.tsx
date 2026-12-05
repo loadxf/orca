@@ -1,4 +1,4 @@
-import { Pressable, View } from 'react-native'
+import { Pressable, Text, View } from 'react-native'
 import { CircleAlert, CircleCheck, CircleDashed, TriangleAlert } from 'lucide-react-native'
 import type { ChatConditionStatus } from '../../../src/shared/fork-bots/chat-condition-status'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
@@ -66,17 +66,16 @@ export function MobileChatConditionBadge({
         testID={`chat-condition-${condition}`}
       >
         {icon}
+        {/* A button, not a status: its word says what a tap does (sends the chat a fix request). */}
+        <Text style={[styles.label, { color }]} numberOfLines={1}>
+          {label}
+        </Text>
       </Pressable>
     )
   }
   return (
-    <View
-      style={styles.root}
-      testID={`chat-condition-${condition}`}
-      accessible
-      accessibilityRole="image"
-      accessibilityLabel={label}
-    >
+    // Not an element of its own (an extra stop in every row): its word joins the row's spoken label.
+    <View style={styles.root} testID={`chat-condition-${condition}`} accessibilityLabel={label}>
       {icon}
     </View>
   )
@@ -86,7 +85,13 @@ const stylesSheet = themedStyleSheet(() => ({
   root: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 3,
     flexShrink: 0
+  },
+  label: {
+    fontSize: 12,
+    fontWeight: '500',
+    lineHeight: 16
   },
   pressed: {
     opacity: 0.6

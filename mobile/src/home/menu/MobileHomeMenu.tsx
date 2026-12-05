@@ -44,6 +44,8 @@ export function MobileHomeMenu(props: {
   search: HomeMenuSearch
   /** The header's buttons are in a side status column (a closed iPhone Duo's), so it shows none. */
   buttonsInRail?: boolean
+  /** The retired Android build's move-app banner; off where its screen would open unseen. */
+  appMoveBanner?: boolean
   panel?: HomeMenuPanelButton | null
   /** The page showing beside the menu, marked in its rows; null when pages slide over it. */
   selectedPage?: HomeMenuPage | null
@@ -208,9 +210,11 @@ export function MobileHomeMenu(props: {
           <MobileHomeRecentChats rows={recent} onOpen={props.onOpenChat} />
         ) : (
           <>
-            <View style={styles.notice}>
-              <MobileHomeAppMoveBanner />
-            </View>
+            {props.appMoveBanner === false ? null : (
+              <View style={styles.notice}>
+                <MobileHomeAppMoveBanner />
+              </View>
+            )}
             <MobileHomeMenuRows
               counts={counts}
               selected={props.selectedPage ?? null}

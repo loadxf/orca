@@ -92,7 +92,12 @@ export function useNewChat(data: MobileHomeData) {
     setAgentPick(null)
     setOpen(true)
   }, [bots])
-  const hide = useCallback(() => setOpen(false), [])
+  // Not while its chat is starting: the start would still open it once it lands.
+  const hide = useCallback(() => {
+    if (!startingRef.current) {
+      setOpen(false)
+    }
+  }, [])
   const pickBot = useCallback((row: NewChatBot) => setPickedKey(row.key), [])
   const pickAgent = useCallback(
     (choice: BotAgent) => picked && setAgentPick({ botKey: picked.key, agent: choice }),

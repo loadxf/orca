@@ -3,8 +3,8 @@ import {
   useWorkspaceExecutionHost,
   workspaceRouteParams
 } from '../../../../src/navigation/workspace-execution-host'
-import { useCallback, useEffect, useState } from 'react'
-import { useLocalSearchParams, useRouter } from 'expo-router'
+import { useCallback, useState } from 'react'
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router'
 import { firstParam } from '../../../../src/navigation/route-param-reader'
 import { STANDALONE_SESSION_PARAM } from '../../../../src/navigation/host-stack-navigation'
 import {
@@ -53,17 +53,20 @@ export default withWorkspaceRoute(function MobileSessionScreen() {
   // The menu's way back to this chat, standalone so Back returns to the menu. No tab: the chat opens
   // on the one shown last, not the one it was opened on, which may be gone.
   const [opened] = useState(() => ({ name: firstParam(params.name) }))
-  useEffect(() => {
-    if (hostId && worktreeId) {
-      rememberLastChat({
-        hostId,
-        worktreeId,
-        standalone: true,
-        ...(opened.name ? { name: opened.name } : {}),
-        ...(executionHost && executionHost !== LOCAL_EXECUTION_HOST_ID ? { executionHost } : {})
-      })
-    }
-  }, [hostId, worktreeId, executionHost, opened])
+  // On focus, not mount: Back from a worker's chat to its bot's makes the bot's the last chat again.
+  useFocusEffect(
+    useCallback(() => {
+      if (hostId && worktreeId) {
+        rememberLastChat({
+          hostId,
+          worktreeId,
+          standalone: true,
+          ...(opened.name ? { name: opened.name } : {}),
+          ...(executionHost && executionHost !== LOCAL_EXECUTION_HOST_ID ? { executionHost } : {})
+        })
+      }
+    }, [hostId, worktreeId, executionHost, opened])
+  )
   // Clear only the consumed request; a newer tap must survive.
   const eraseRequest = useCallback(
     (param: BridgeClearableRouteParam, value: string) => {
