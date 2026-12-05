@@ -31,7 +31,11 @@ import {
 import type { HomeAgentEntry, HostWorktreeInfo } from '../../worktree/catalog/home-worktree-info'
 import type { BotWorkspaceLiveCounts } from '../../../../src/shared/bots/bot-sidebar-workspaces'
 import type { ConnectorAccessRequest } from '../../../../src/shared/connector-bot-access-contract'
-import { hostBotWorkerCounts, lazyHostBotLineage } from '../../bots/host-bot-worker-lines'
+import {
+  hostBotWorkerCounts,
+  hostBotWorkerIds,
+  lazyHostBotLineage
+} from '../../bots/host-bot-worker-lines'
 import type { Worktree } from '../../worktree/workspace-list/workspace-list-types'
 import { resolveWorktreeHostId } from '../../worktree/row-presentation/worktree-host-context-labels'
 import type { ChatConditionStatus } from '../../../../src/shared/fork-bots/chat-condition-status'
@@ -118,6 +122,27 @@ export function workersByHome(
   return (homeWorktreeId) => {
     const home = homes.get(homeWorktreeId)
     return home && hostBotWorkerCounts(home, lineageOf())
+  }
+}
+
+/** One paired computer's bots' own workers' worktree ids by home worktree id, read as `workersByHome`. */
+export function workerIdsByHome(
+  info: HostWorktreeInfo | undefined
+): (homeWorktreeId: string) => readonly string[] {
+  const rows = info?.rows ?? []
+  const hostOf = (row: Worktree) => resolveWorktreeHostId(row, NO_REPO_HOSTS)
+  const homes = new Map(
+    rows.flatMap((row) => (hostOf(row) === LOCAL_EXECUTION_HOST_ID ? [[row.worktreeId, row]] : []))
+  )
+  const lineageOf = lazyHostBotLineage(
+    rows,
+    undefined,
+    hostOf,
+    new Map([[LOCAL_EXECUTION_HOST_ID, info?.workspaceLineage ?? {}]])
+  )
+  return (homeWorktreeId) => {
+    const home = homes.get(homeWorktreeId)
+    return home ? hostBotWorkerIds(home, lineageOf()) : []
   }
 }
 

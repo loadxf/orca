@@ -17,6 +17,7 @@ import {
   useMobileHomePageTitle
 } from '../pages/MobileHomePageHeader'
 import type { MobileHomeData } from '../use-mobile-home-data'
+import { needsMeChats } from './needs-me'
 
 /** Everything waiting on the owner: bots with asks, items or requests, then chats outside the bots that wait. */
 export function MobileHomeNeedsMePage(props: {
@@ -34,10 +35,11 @@ export function MobileHomeNeedsMePage(props: {
   const tabTitle = useMobileHomePageTitle()
   const title = t('home.menu.needsMe', 'Needs me')
   const bots = useMemo(() => data.bots.rows.filter((row) => row.needsYou > 0), [data.bots.rows])
-  // A bot's own chats wait under its row.
+  // A bot's own chats and its workers wait under its row.
+  const { agentsNeedingYou, bots: botRows, worktreeInfo } = data
   const chats = useMemo(
-    () => data.agentsNeedingYou.filter((row) => row.entry.bot === undefined),
-    [data.agentsNeedingYou]
+    () => needsMeChats({ agentsNeedingYou, bots: botRows, worktreeInfo }),
+    [agentsNeedingYou, botRows, worktreeInfo]
   )
   return (
     <>

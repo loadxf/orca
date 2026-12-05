@@ -18,6 +18,7 @@ import type { HomeMenuPage } from './MobileHomeMenuPage'
 import { MobileHomeMenuRows, type HomeMenuCounts } from './MobileHomeMenuRows'
 import { MobileHomeMenuSearchResults } from './MobileHomeMenuSearchResults'
 import { MobileHomeRecentChats } from './MobileHomeRecentChats'
+import { needsMeChats } from './needs-me'
 import { recentChatRows } from './recent-chats'
 
 /** The sidebar button in the menu's corner: back to the chat the menu came from. */
@@ -44,18 +45,18 @@ export function MobileHomeMenu(props: {
   const [query, setQuery] = useState('')
   const [refreshing, setRefreshing] = useState(false)
   const recent = useMemo(() => recentChatRows(data.agentList), [data.agentList])
-  const { bots, agentsNeedingYou, activeAgents, sortedHosts, hostStates } = data
+  const { bots, agentsNeedingYou, activeAgents, sortedHosts, hostStates, worktreeInfo } = data
   const counts = useMemo((): HomeMenuCounts => {
-    // A bot's own chats count once, in its row's Needs you.
-    const agentsOutsideBots = agentsNeedingYou.filter((row) => row.entry.bot === undefined).length
+    // A bot's own chats and its workers count once, in its row's Needs you.
+    const chatsOutsideBots = needsMeChats({ agentsNeedingYou, bots, worktreeInfo }).length
     return {
-      needsMe: bots.needsYou + agentsOutsideBots,
+      needsMe: bots.needsYou + chatsOutsideBots,
       bots: bots.rows.length,
       active: activeAgents.length,
       computers: sortedHosts.length,
       online: sortedHosts.filter((host) => hostStates[host.id] === 'connected').length
     }
-  }, [bots, agentsNeedingYou, activeAgents, sortedHosts, hostStates])
+  }, [bots, agentsNeedingYou, activeAgents, sortedHosts, hostStates, worktreeInfo])
   const paired = data.homeListsReady && data.hostCatalog.length > 0
   const closeSearch = () => {
     setSearching(false)
