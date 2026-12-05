@@ -1,6 +1,14 @@
 import { PanelLeft, Search } from 'lucide-react-native'
-import { useMemo, useState } from 'react'
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { useEffect, useMemo, useState } from 'react'
+import {
+  BackHandler,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View
+} from 'react-native'
 import type { AgentListRow } from '../../agents/agent-list-rows'
 import { MobileSearchField } from '../../components/controls/MobileSearchField'
 import { NavBarButton, NavBarButtonOnSheetContext } from '../../components/nav-bar/NavBarButton'
@@ -63,8 +71,23 @@ export function MobileHomeMenu(props: {
     setQuery('')
   }
 
+  // Back closes search before it leaves the menu.
+  useEffect(() => {
+    if (!searching) {
+      return undefined
+    }
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      setSearching(false)
+      setQuery('')
+      return true
+    })
+    return () => subscription.remove()
+  }, [searching])
+  // On a wide screen the header keeps to the list's column.
+  const column = isWideLayout ? [styles.column, { maxWidth: contentMaxWidth }] : null
+
   const header = searching ? (
-    <View style={styles.header}>
+    <View style={[styles.header, column]}>
       <MobileSearchField
         value={query}
         onChangeText={setQuery}
@@ -75,8 +98,7 @@ export function MobileHomeMenu(props: {
       <Pressable
         accessibilityRole="button"
         onPress={closeSearch}
-        hitSlop={8}
-        style={({ pressed }) => pressed && pressedStyle}
+        style={({ pressed }) => [styles.cancelTarget, pressed && pressedStyle]}
       >
         <Text style={styles.cancel}>{t('common.cancel', 'Cancel')}</Text>
       </Pressable>
@@ -84,7 +106,7 @@ export function MobileHomeMenu(props: {
   ) : (
     // The page is grey, so the round buttons take the fill that reads on it.
     <NavBarButtonOnSheetContext value>
-      <View style={styles.header}>
+      <View style={[styles.header, column]}>
         <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>
           {t('home.menu.title', 'Orca')}
         </Text>
@@ -156,7 +178,10 @@ export function MobileHomeMenu(props: {
             onOpenBot={props.onOpenBot}
             onClear={() => setQuery('')}
           />
-        ) : searching ? null : (
+        ) : searching ? (
+          // Until something is typed, every chat to pick from.
+          <MobileHomeRecentChats rows={recent} onOpen={props.onOpenChat} />
+        ) : (
           <>
             <View style={styles.notice}>
               <MobileHomeAppMoveBanner />
@@ -183,13 +208,16 @@ const stylesSheet = themedStyleSheet((colors) => ({
     alignItems: 'center',
     gap: spacing.sm,
     minHeight: 64,
-    paddingHorizontal: spacing.lg,
+    // The rows' own inset, so the title starts where their icons do.
+    paddingHorizontal: spacing.lgx,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.separator
   },
+  column: { width: '100%', alignSelf: 'center' },
   title: { ...type.pageTitle, flex: 1, color: colors.textPrimary },
   searchField: { flex: 1 },
   cancel: { ...type.navAction, color: colors.accentBlue },
+  cancelTarget: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center' },
   content: { paddingTop: spacing.sm, paddingHorizontal: spacing.xs },
   notice: { paddingHorizontal: spacing.md }
 }))

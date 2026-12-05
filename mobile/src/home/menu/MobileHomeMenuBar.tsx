@@ -2,8 +2,9 @@ import { ArrowUp, Settings, SquarePen, X, type LucideIcon } from 'lucide-react-n
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native'
 import { pressFeedbackStyle } from '../../components/controls/press-feedback'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
+import { useResponsiveLayout } from '../../layout/responsive-layout'
 import { useReduceMotion } from '../../platform/accessibility/use-reduced-motion'
-import { radii, spacing } from '../../theme/mobile-theme'
+import { feedback, radii, spacing } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 
@@ -34,6 +35,7 @@ export function MobileHomeMenuBar(props: {
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
   const reduceMotion = useReduceMotion()
+  const { isWideLayout, contentMaxWidth } = useResponsiveLayout()
   const { choosing } = props
   const quiet = choosing
     ? { label: t('common.cancel', 'Cancel'), icon: X, onPress: choosing.onCancel }
@@ -57,7 +59,12 @@ export function MobileHomeMenuBar(props: {
   const PrimaryIcon: LucideIcon | undefined = primary?.icon
   return (
     <View
-      style={[styles.bar, { paddingBottom: Math.max(props.bottomInset, spacing.md) }]}
+      style={[
+        styles.bar,
+        { paddingBottom: Math.max(props.bottomInset, spacing.md) },
+        // On a wide screen the bar keeps to the menu's column, as its header does.
+        isWideLayout && { maxWidth: contentMaxWidth, width: '100%', alignSelf: 'center' }
+      ]}
       onLayout={(event) => props.onHeightChange(event.nativeEvent.layout.height)}
     >
       <Pressable
@@ -127,5 +134,5 @@ const stylesSheet = themedStyleSheet((colors) => ({
     justifyContent: 'center',
     backgroundColor: colors.createActionFill
   },
-  primaryDisabled: { opacity: 0.45 }
+  primaryDisabled: { opacity: feedback.disabledOpacity }
 }))

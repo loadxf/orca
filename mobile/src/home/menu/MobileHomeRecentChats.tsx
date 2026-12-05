@@ -4,8 +4,9 @@ import { mobileBotAvatarSource } from '../../bots/host-bot-row-facts'
 import { MobileBotAvatar } from '../../bots/MobileBotAvatar'
 import { MobileAgentIcon } from '../../components/icons/MobileAgentIcon'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
-import { pressedStyle, radii, spacing, type } from '../../theme/mobile-theme'
+import { pressedStyle, spacing, type } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
+import { menuListStylesSheet } from './menu-list-styles'
 
 export const RECENT_CHATS_SHOWN = 10
 
@@ -13,14 +14,16 @@ export const RECENT_CHATS_SHOWN = 10
 export function MobileHomeRecentChats(props: {
   rows: readonly AgentListRow[]
   onOpen: (row: AgentListRow) => void
-  onViewAll: () => void
+  /** Absent where the list already shows every chat. */
+  onViewAll?: () => void
 }) {
   const t = useMobileTranslation()
+  const list = useThemedStyles(menuListStylesSheet)
   const styles = useThemedStyles(stylesSheet)
-  const shown = props.rows.slice(0, RECENT_CHATS_SHOWN)
+  const shown = props.onViewAll ? props.rows.slice(0, RECENT_CHATS_SHOWN) : props.rows
   return (
     <>
-      <Text style={styles.heading} accessibilityRole="header">
+      <Text style={list.heading} accessibilityRole="header">
         {t('home.menu.recent', 'Recents')}
       </Text>
       {shown.length === 0 ? (
@@ -28,14 +31,16 @@ export function MobileHomeRecentChats(props: {
       ) : (
         <>
           <MobileHomeChatList rows={shown} onOpen={props.onOpen} />
-          <Pressable
-            accessibilityRole="link"
-            onPress={props.onViewAll}
-            hitSlop={{ top: 8, bottom: 8 }}
-            style={({ pressed }) => [styles.viewAll, pressed && pressedStyle]}
-          >
-            <Text style={styles.viewAllText}>{t('home.menu.viewAll', 'View all')}</Text>
-          </Pressable>
+          {props.onViewAll ? (
+            <Pressable
+              accessibilityRole="link"
+              onPress={props.onViewAll}
+              hitSlop={{ top: 8, bottom: 8 }}
+              style={({ pressed }) => [styles.viewAll, pressed && pressedStyle]}
+            >
+              <Text style={styles.viewAllText}>{t('home.menu.viewAll', 'View all')}</Text>
+            </Pressable>
+          ) : null}
         </>
       )}
     </>
@@ -58,65 +63,51 @@ export function MobileHomeChatList(props: {
 
 function ChatRow(props: { row: AgentListRow; onOpen: (row: AgentListRow) => void }) {
   const t = useMobileTranslation()
+  const list = useThemedStyles(menuListStylesSheet)
   const styles = useThemedStyles(stylesSheet)
   const { row } = props
-  const waits = rowNeedsYou(row)
-  const unread = !waits && row.unread === true
-  const state = waits
-    ? t('home.menu.chatNeedsYou', 'needs you')
-    : unread
-      ? t('home.menu.chatUnread', 'unread')
-      : null
+  const waits = !row.offline && rowNeedsYou(row)
+  const unread = !row.offline && !waits && row.unread === true
+  // One whole sentence per state, so each language orders it its own way.
+  const label = row.offline
+    ? t('home.menu.chatOfflineLabel', '{{title}}, offline', { title: row.title })
+    : waits
+      ? t('home.menu.chatNeedsYouLabel', '{{title}}, needs you', { title: row.title })
+      : unread
+        ? t('home.menu.chatUnreadLabel', '{{title}}, unread', { title: row.title })
+        : row.title
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={state ? `${row.title}, ${state}` : row.title}
-      accessibilityState={{ disabled: row.offline }}
+      accessibilityLabel={label}
+      // An offline chat still opens: its screen shows its computer reconnecting.
       onPress={() => props.onOpen(row)}
-      style={({ pressed }) => [
-        styles.row,
-        row.offline && styles.rowOffline,
-        pressed && styles.rowPressed
-      ]}
+      style={({ pressed }) => [list.row, pressed && list.rowPressed]}
     >
-      <View style={styles.mark}>
+      <View style={[list.mark, row.offline && styles.offline]}>
         {row.entry.bot ? (
           <MobileBotAvatar avatar={mobileBotAvatarSource(row.entry.bot)} size={20} />
         ) : (
           <MobileAgentIcon agentId={row.entry.agent.agentType ?? 'blank'} size={18} />
         )}
       </View>
-      <Text style={styles.title} numberOfLines={1}>
+      <Text style={[list.title, row.offline && styles.offline]} numberOfLines={1}>
         {row.title}
       </Text>
-      {waits ? <View style={[styles.dot, styles.dotNeedsYou]} /> : null}
-      {unread ? <View style={[styles.dot, styles.dotUnread]} /> : null}
+      {row.offline ? (
+        <Text style={list.aside}>{t('home.menu.offline', 'Offline')}</Text>
+      ) : waits ? (
+        <View style={[list.dot, styles.dotNeedsYou]} />
+      ) : unread ? (
+        <View style={[list.dot, styles.dotUnread]} />
+      ) : null}
     </Pressable>
   )
 }
 
 const stylesSheet = themedStyleSheet((colors) => ({
-  heading: {
-    ...type.body,
-    color: colors.textMuted,
-    paddingHorizontal: spacing.lg,
-    marginTop: spacing.xl,
-    marginBottom: spacing.xs
-  },
   empty: { ...type.footnote, color: colors.textMuted, paddingHorizontal: spacing.lg },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.lg,
-    minHeight: 48,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radii.control
-  },
-  rowOffline: { opacity: 0.45 },
-  rowPressed: { backgroundColor: colors.translucentFill },
-  mark: { width: 22, alignItems: 'center' },
-  title: { ...type.body, flex: 1, color: colors.textPrimary },
-  dot: { width: 9, height: 9, borderRadius: radii.pill },
+  offline: { opacity: 0.55 },
   dotNeedsYou: { backgroundColor: colors.agentQuestion },
   dotUnread: { backgroundColor: colors.accentBlue },
   viewAll: { alignSelf: 'flex-start', paddingVertical: spacing.md, paddingHorizontal: spacing.lg },

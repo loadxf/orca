@@ -38,9 +38,9 @@ export function MobileHomeMenuRows(props: {
         ? counts.online === 1
           ? t('home.menu.online', 'Online')
           : t('home.menu.offline', 'Offline')
-        : t('home.menu.onlineOf', '{{online}} of {{total}} online', {
+        : t('home.menu.onlineOf_other', '{{online}} of {{count}} online', {
             online: counts.online,
-            total: counts.computers
+            count: counts.computers
           })
   return (
     <View>
@@ -60,9 +60,11 @@ export function MobileHomeMenuRows(props: {
         icon={FolderGit2}
         title={t('home.menu.projects', 'Projects')}
         value={
-          counts.active > 0
-            ? t('home.menu.activeCount', '{{count}} active', { count: counts.active })
-            : undefined
+          counts.active === 0
+            ? undefined
+            : counts.active === 1
+              ? t('home.menu.activeCount_one', '{{count}} active', { count: counts.active })
+              : t('home.menu.activeCount_other', '{{count}} active', { count: counts.active })
         }
         onPress={() => props.onOpen('projects')}
       />
@@ -95,20 +97,33 @@ function MenuRow(props: {
   badge?: number
   onPress: () => void
 }) {
+  const t = useMobileTranslation()
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
   const Icon = props.icon
   const badge = props.badge ?? 0
+  // Whole sentences, so each language orders them its own way.
+  const label =
+    badge > 0
+      ? badge === 1
+        ? t('home.menu.placeWaitingLabel_one', '{{place}}, {{count}} waiting', {
+            place: props.title,
+            count: badge
+          })
+        : t('home.menu.placeWaitingLabel_other', '{{place}}, {{count}} waiting', {
+            place: props.title,
+            count: badge
+          })
+      : props.value
+        ? t('home.menu.placeValueLabel', '{{place}}, {{value}}', {
+            place: props.title,
+            value: props.value
+          })
+        : props.title
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={
-        badge > 0
-          ? `${props.title}, ${badge}`
-          : props.value
-            ? `${props.title}, ${props.value}`
-            : props.title
-      }
+      accessibilityLabel={label}
       onPress={props.onPress}
       style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
     >
@@ -139,7 +154,7 @@ const stylesSheet = themedStyleSheet((colors) => ({
     borderRadius: radii.control
   },
   rowPressed: { backgroundColor: colors.translucentFill },
-  title: { ...type.detailTitle, fontWeight: '400', flex: 1, color: colors.textPrimary },
+  title: { ...type.field, flex: 1, color: colors.textPrimary },
   value: { ...type.rowValue, color: colors.textMuted, flexShrink: 1 },
   badge: {
     minWidth: 22,
