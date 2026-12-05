@@ -126,6 +126,21 @@ export const frozenFirstScrolled = defineFixture({
   }
 })
 
+// An unfolded assistant taller than half the list scrolls away with the rest, so the bots stay reachable.
+export const frozenFirstTooTall = defineFixture({
+  width: 320,
+  render: () => (
+    <Rows count={30} initialHeights={{ 'bot-0': ROW_HEIGHT + 400 }} mountWithList stickyFirst />
+  ),
+  interact: async (frame) => {
+    const list = frame.querySelector<HTMLElement>('[data-bot-sidebar-list]')
+    if (list) {
+      list.scrollTop = 900
+    }
+    await new Promise((resolve) => requestAnimationFrame(resolve))
+  }
+})
+
 // Reopening the sidebar mounts the list and its rows in one commit, all at the estimated height.
 export const mountedWithList = defineFixture({
   width: 320,

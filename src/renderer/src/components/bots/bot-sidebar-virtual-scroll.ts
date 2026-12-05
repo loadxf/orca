@@ -19,3 +19,8 @@ export function seekDistantBotSidebarRow(
       list.clientHeight * 2
   return distant && seek(target.entryKey)
 }
+
+/** How much of the list's top a frozen first entry covers (its scroll padding); 0 with none. */
+export function frozenFirstHeight(list: HTMLElement): number {
+  return Number.parseFloat(list.style.scrollPaddingTop) || 0
+}

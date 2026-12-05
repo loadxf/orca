@@ -31,8 +31,8 @@ import { resolveRowProgramStatus } from '@/lib/program-status/agent-row-presenta
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { classifyAgentDotCondition } from '../../../../../../shared/fork-bots/chat-condition-status'
 import { ChatConditionBadge } from '@/components/fork-bots/ChatConditionBadge'
-import { ChatFinalizeContextMenu } from '@/components/fork-bots/ChatFinalizeContextMenu'
 import { UnreadThreadDot } from '@/components/fork-bots/UnreadThreadDot'
+import { AGENT_ROW_FINALIZE_SESSION_ATTR } from '../../workspace-actions/context-menu/worktree-context-menu-policy'
 import { chatPaneKeySessionId } from '../../../../../../shared/agent-session/view/chat-pane-address'
 
 function getCompactAgentPrimary(
@@ -181,7 +181,6 @@ export const CompactAgentRow = React.memo(function CompactAgentRow({
   const cacheTimer = usePromptCacheCountdownForPane(agent.paneKey, cacheTimerActive)
   const condition = classifyAgentDotCondition(dotState)
   const sessionId = agent.rowSource !== 'subagent' ? chatPaneKeySessionId(agent.paneKey) : null
-  const finishTarget = { kind: 'local' as const }
   const canFinish = sessionId !== null && (condition === 'done' || condition === 'resolve')
 
   const handleActivate = useCallback(
@@ -311,7 +310,7 @@ export const CompactAgentRow = React.memo(function CompactAgentRow({
     </>
   )
 
-  const row = (
+  return (
     <div
       draggable={false}
       className={cn(
@@ -342,16 +341,10 @@ export const CompactAgentRow = React.memo(function CompactAgentRow({
       aria-level={agent.lineage ? agent.lineage.depth + 1 : undefined}
       aria-expanded={hasChildDisclosure ? childAgentsExpanded : undefined}
       title={sendTargetDisabledReason}
+      // The card's right-click menu offers Finalize Chat for this chat, never a click on the row.
+      {...{ [AGENT_ROW_FINALIZE_SESSION_ATTR]: canFinish ? sessionId : undefined }}
     >
       {rowBody}
     </div>
-  )
-  // Finalize Chat is on the row's right-click only, so a stray click on the row never finalizes it.
-  return canFinish && sessionId !== null ? (
-    <ChatFinalizeContextMenu target={finishTarget} sessionId={sessionId}>
-      {row}
-    </ChatFinalizeContextMenu>
-  ) : (
-    row
   )
 })

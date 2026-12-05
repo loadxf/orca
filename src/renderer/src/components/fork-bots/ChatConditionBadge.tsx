@@ -54,7 +54,7 @@ export function ChatConditionBadge({
       <TriangleAlert className={iconClass} aria-hidden="true" />
     )
 
-  const classes = cn('inline-flex shrink-0 items-center leading-none', toneClass, className)
+  const classes = cn('inline-flex shrink-0 items-center gap-1 leading-none', toneClass, className)
   if (onClick) {
     return (
       <button
@@ -69,6 +69,10 @@ export function ChatConditionBadge({
         onClick={onClick}
       >
         {icon}
+        {/* A button, not a status: its word says what a click does (sends the chat a fix request). */}
+        <span className={size === 'sm' ? 'text-xs font-medium' : 'text-2xs font-medium'}>
+          {label}
+        </span>
       </button>
     )
   }

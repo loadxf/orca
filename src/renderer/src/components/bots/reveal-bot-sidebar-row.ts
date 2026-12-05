@@ -1,18 +1,23 @@
 import { useAppStore } from '@/store'
 import { BOTS_GROUP_KEY } from '../../../../shared/sidebar-list/sections/group-keys'
 import { readBotsEnabled } from '@/lib/bot-catalog'
-import { botSidebarVirtualScrollers } from './bot-sidebar-virtual-scroll'
+import { botSidebarVirtualScrollers, frozenFirstHeight } from './bot-sidebar-virtual-scroll'
 
 const READY_DEADLINE_MS = 500
 
 // One owner for "show a Bots row": the sidebar search (focuses the row's name) and Cmd+K (never moves focus).
 
-/** Scrolls only the bot list, never its overflow-hidden ancestors, so the sidebar shell can't shift. */
+/** Scrolls only the bot list, never its overflow-hidden ancestors, so the sidebar shell can't shift.
+ *  A row lands below a frozen first entry, not under it; the frozen entry itself is always shown. */
 function scrollListToRow(list: HTMLElement, row: HTMLElement): void {
+  if (row.closest('[data-bot-sidebar-frozen]')) {
+    return
+  }
   const listBox = list.getBoundingClientRect()
   const rowBox = row.getBoundingClientRect()
-  if (rowBox.top < listBox.top) {
-    list.scrollTop -= listBox.top - rowBox.top
+  const top = listBox.top + frozenFirstHeight(list)
+  if (rowBox.top < top) {
+    list.scrollTop -= top - rowBox.top
   } else if (rowBox.bottom > listBox.bottom) {
     list.scrollTop += rowBox.bottom - listBox.bottom
   }

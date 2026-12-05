@@ -1,4 +1,12 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode
+} from 'react'
 import { observeElementOffset, observeElementRect, type Range } from '@tanstack/react-virtual'
 import { useSidebarRowsVirtualizer } from '@/components/sidebar/worktree-list/viewport/use-virtualizer'
 import { extractPinnedVirtualRange } from '@/lib/list-interaction/pinned-virtual-range'
@@ -6,7 +14,7 @@ import {
   hasLayoutBox,
   measureVirtualRowRetainingHiddenSize
 } from '@/lib/list-interaction/virtualized-hidden-row-measurement'
-import { botSidebarVirtualScrollers } from './bot-sidebar-virtual-scroll'
+import { botSidebarVirtualScrollers, frozenFirstHeight } from './bot-sidebar-virtual-scroll'
 
 const ESTIMATED_ENTRY_HEIGHT = 48
 
@@ -97,8 +105,9 @@ export function BotSidebarVirtualRows<Entry extends { id: string }>({
       if (offset === undefined) {
         return false
       }
-      // The caller reveals the measured row or a nested child after this coarse jump.
-      list.scrollTop = offset
+      // The caller reveals the measured row or a nested child after this coarse jump, which stops
+      // short of a frozen first entry (the list's scroll padding) so the row isn't under it.
+      list.scrollTop = index > 0 ? offset - frozenFirstHeight(list) : offset
       return true
     })
     return () => {
@@ -111,7 +120,18 @@ export function BotSidebarVirtualRows<Entry extends { id: string }>({
   // offset, a stale measure drew the next entry over those lines. In flow, the next entry always
   // starts below it, and a stale measure can only misjudge the spacers.
   const { gaps, tail } = flowSpacers(virtualRows, totalSize)
-  const stickyRef = useStickyScrollPadding(getList, stickyFirst)
+  const frozenFirst = useFrozenFirst()
+  const { measureElement } = virtualizer
+  const frozenRef = frozenFirst.ref
+  const measureFrozen = useCallback(
+    (node: HTMLDivElement | null) => {
+      measureElement(node)
+      frozenRef(node)
+    },
+    [measureElement, frozenRef]
+  )
+  // Not while a bot is dragged: its drop slots are measured from the rows' real places.
+  const frozen = stickyFirst && frozenFirst.fits && draggingId === null
   return (
     <div ref={rowsRef} className="shrink-0">
       {/* flatMap, not map: nested arrays would key rows by window position and remount them on scroll. */}
@@ -122,21 +142,12 @@ export function BotSidebarVirtualRows<Entry extends { id: string }>({
           gap > 0 ? <div key={`gap:${key}`} aria-hidden style={{ height: gap }} /> : null,
           <div
             key={key}
-            ref={
-              stickyFirst && index === 0
-                ? (node) => {
-                    virtualizer.measureElement(node)
-                    stickyRef(node)
-                  }
-                : virtualizer.measureElement
-            }
+            ref={stickyFirst && index === 0 ? measureFrozen : virtualizer.measureElement}
             data-index={index}
-            data-bot-sidebar-frozen={stickyFirst && index === 0 ? '' : undefined}
+            data-bot-sidebar-frozen={frozen && index === 0 ? '' : undefined}
             // In flow with the rows, so it sticks for the whole list; opaque, so rows pass under it.
             className={
-              stickyFirst && index === 0
-                ? 'sticky top-0 z-10 -mx-1 bg-worktree-sidebar px-1'
-                : undefined
+              frozen && index === 0 ? 'sticky top-0 z-10 -mx-1 bg-worktree-sidebar px-1' : undefined
             }
             onFocus={(event) => {
               if (event.currentTarget.contains(event.target)) {
@@ -158,40 +169,40 @@ export function BotSidebarVirtualRows<Entry extends { id: string }>({
   )
 }
 
+// The frozen first entry keeps to this share of the list, so the bots under it stay reachable.
+const FROZEN_MAX_SHARE = 0.5
+
 /**
- * Keeps the list's scroll padding as tall as its frozen first entry, so a row revealed or focused
- * by keyboard scrolls into view below it, not under it.
+ * Whether the first entry fits to stay frozen, and keeps the list's scroll padding as tall as it,
+ * so a row focused or revealed lands below it, not under it. A taller entry (an unfolded bot with
+ * many chats) scrolls with the rest.
  */
-function useStickyScrollPadding(
-  getList: () => HTMLDivElement | null,
-  enabled: boolean
-): (node: HTMLDivElement | null) => void {
-  const observer = useRef<ResizeObserver | null>(null)
-  useLayoutEffect(() => {
-    if (!enabled) {
-      const list = getList()
-      if (list) {
-        list.style.scrollPaddingTop = ''
-      }
+function useFrozenFirst(): { ref: (node: HTMLDivElement | null) => void; fits: boolean } {
+  const [fits, setFits] = useState(true)
+  const release = useRef<(() => void) | null>(null)
+  const ref = useCallback((node: HTMLDivElement | null) => {
+    release.current?.()
+    release.current = null
+    const list = node?.closest<HTMLElement>('[data-bot-sidebar-list]')
+    if (!node || !list) {
+      return
     }
-    return () => observer.current?.disconnect()
-  }, [enabled, getList])
-  return useCallback(
-    (node: HTMLDivElement | null) => {
-      observer.current?.disconnect()
-      observer.current = null
-      const list = getList()
-      if (!node || !list) {
-        return
-      }
-      const resize = new ResizeObserver(() => {
-        list.style.scrollPaddingTop = `${node.offsetHeight}px`
-      })
-      resize.observe(node)
-      observer.current = resize
-    },
-    [getList]
-  )
+    const update = (): void => {
+      const fit = list.clientHeight > 0 && node.offsetHeight <= list.clientHeight * FROZEN_MAX_SHARE
+      setFits(fit)
+      list.style.scrollPaddingTop = fit ? `${node.offsetHeight}px` : ''
+    }
+    const observer = new ResizeObserver(update)
+    observer.observe(node)
+    observer.observe(list)
+    update()
+    release.current = () => {
+      observer.disconnect()
+      list.style.scrollPaddingTop = ''
+    }
+  }, [])
+  useEffect(() => () => release.current?.(), [])
+  return { ref, fits }
 }
 
 /** Before each rendered row, the height of the rows skipped since the previous one; then the rest. */
