@@ -207,7 +207,8 @@ function MobileNativeChatMessageImpl({
   )
   const botRow = mobileNativeChatBotCardRow(message, rowId, fontScale, foldedIntoRequest, styles)
   if (botRow) {
-    return botRow
+    // A turn whose only row is one of these (Finalize's hidden review) still shows its status bar.
+    return withStatus(botRow)
   }
   // A hand-over: its divider, then any goal as the owner's message (the projection gave it those words).
   const tookOver = message.orcaNotice === 'took-over' ? message.tookOver : undefined

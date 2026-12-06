@@ -27,6 +27,7 @@ import {
   type MobileForkChatOpenTarget
 } from '../fork-bots/mobile-fork-chat-actions'
 import { useHostClient } from '../transport/connection/host-client-hooks'
+import { usePrefetchMobileSwitchProviders } from '../fork-bots/mobile-switch-providers'
 
 /**
  * Tap opens the agent's tab and marks it read; long-press offers it, its workspace, its title and
@@ -52,6 +53,10 @@ export function useAgentListRowActions(
     sessionId: string
   } | null>(null)
   const { client: drawerClient } = useHostClient(chatDrawer?.row.hostId ?? target?.hostId)
+  usePrefetchMobileSwitchProviders(
+    drawerClient,
+    target && !target.offline ? chatPaneKeySessionId(target.entry.agent.paneKey) : null
+  )
 
   const open = useCallback(
     (row: AgentListRow, withPane: boolean) =>
@@ -233,6 +238,7 @@ export function useAgentListRowActions(
           kind={chatDrawer.kind}
           client={drawerClient}
           sessionId={chatDrawer.sessionId}
+          current={{ agent: chatDrawer.row.entry.agent.agentType, model: null }}
           onClose={() => setChatDrawer(null)}
           openChat={(next) => openForkChat(chatDrawer.row, next)}
           showToast={showToast}

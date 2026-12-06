@@ -123,11 +123,13 @@ export function isAgentSessionRewindTarget(
   item: Pick<AgentJournalRenderItem, 'itemId' | 'body' | 'turnScope'>,
   turnOpener: (turnItemId: string) => string | undefined
 ): boolean {
-  // An automation's run was Orca's send, not the person's turn to take back; refused for every client.
+  // An automation's run, or Orca's hidden send (a card's answer, Finalize's review), was Orca's,
+  // not the person's turn to take back; refused for every client.
   if (
     item.body.kind !== 'message' ||
     item.body.role !== 'user' ||
-    item.body.origin === 'automation-run'
+    item.body.origin === 'automation-run' ||
+    item.body.origin === 'card-answer'
   ) {
     return false
   }

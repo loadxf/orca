@@ -23,6 +23,7 @@ export function nativeChatRowOffersRewind(
     message.from === undefined &&
     message.asker === undefined &&
     message.automationRun === undefined &&
+    message.orcaNotice !== 'card-answer' &&
     message.blocks.every((block) => block.type !== 'image-ref' || Boolean(block.path))
   )
 }

@@ -10,6 +10,10 @@ export const JOURNAL_ASYNC_QUESTION_ROWS = `root=1 AND message_role='assistant' 
  *  a write or a read. */
 export const JOURNAL_PERSON_PROMPT_ROWS = `prompt=1 AND (CASE WHEN json_valid(payload_json) THEN json_extract(payload_json,'$.body.from') END) IS NULL`
 
+/** Prompts a preview may show: Orca's hidden sends (a card's answer, Finalize's review) are drawn
+ *  nowhere, as latestStructuredAgentSessionPrompt skips them too. */
+export const JOURNAL_SHOWN_PROMPT_ROWS = `prompt=1 AND (CASE WHEN json_valid(payload_json) THEN json_extract(payload_json,'$.body.origin') END) IS NOT 'card-answer'`
+
 /** Added without a user_version change, so an older build still opens the journal and SQLite keeps
  *  them current for its writes too. The first build scans the table once, in the journal worker. */
 export const JOURNAL_ASYNC_QUESTION_INDEXES = `CREATE INDEX IF NOT EXISTS journal_items_async_question

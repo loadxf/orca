@@ -336,6 +336,7 @@ export function MobileNativeChatSessionOptionPickers({
                       : null
                   }
                   onCloseParent={closePicker}
+                  spacedBelow={homeRows.length > 0}
                 />
                 {homeRows.length > 0 ? (
                   <ListGroup>

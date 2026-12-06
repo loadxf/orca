@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { fetchMobileSwitchProviders, type MobileSwitchProvider } from './mobile-switch-providers'
+import { useMobileSwitchProviders } from './mobile-switch-providers'
+import { MobileSegmentedControl } from '../components/controls/MobileSegmentedControl'
 import { ActivityIndicator, Text, View } from 'react-native'
 import { Bot as BotIcon } from 'lucide-react-native'
 import type { Bot } from '../../../src/shared/bot-types'
@@ -7,6 +8,7 @@ import { ListGroup, LIST_LEADING_INSET, SectionHeader } from '../components/list
 import { ListRow } from '../components/list/ListRow'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
+import { spacing } from '../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import {
@@ -94,33 +96,44 @@ export function SwitchProviderBody({
   const t = useMobileTranslation()
   const busyLeading = (busy: boolean): React.ReactNode =>
     busy ? <ActivityIndicator size="small" color={colors.textSecondary} /> : undefined
-  const providers = useHostList<MobileSwitchProvider>(client, sessionId, fetchMobileSwitchProviders)
+  const {
+    providers,
+    loading,
+    error: readError,
+    retry
+  } = useMobileSwitchProviders(client, sessionId)
+  const [picked, setPicked] = useState<string | null>(null)
   const [busyKey, setBusyKey] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  if (providers.loading) {
+  if (loading) {
     return <Loading />
   }
-  const listError = providers.error
-    ? mobileForkActionErrorText(
-        providers.error,
-        t('fork.switchModel.loadFailed', 'Couldn’t read this computer’s providers.'),
-        t
-      )
-    : null
-  if (providers.items.length === 0) {
+  if (!providers || providers.length === 0) {
     return (
       <EmptyListState
         text={
-          listError ??
-          t('fork.continueWithModel.noAgents', 'No agent on this computer can take the chat.')
+          readError
+            ? mobileForkActionErrorText(
+                readError,
+                t('fork.switchModel.loadFailed', 'Couldn’t read this computer’s providers.'),
+                t
+              )
+            : t('fork.continueWithModel.noAgents', 'No agent on this computer can take the chat.')
         }
-        onRetry={providers.retry}
+        onRetry={retry}
       />
     )
   }
 
-  const pick = (provider: MobileSwitchProvider, model: { id: string; label: string } | null) => {
+  // The tab picked here, else the chat's own provider, else the first.
+  const provider =
+    providers.find((entry) => entry.agent === picked) ??
+    providers.find((entry) => entry.agent === current?.agent) ??
+    providers[0]!
+  const currentProvider = current?.agent === provider.agent
+
+  const pick = (model: { id: string; label: string } | null) => {
     const key = `${provider.agent}:${model?.id ?? ''}`
     if (busyKey) {
       return
@@ -153,37 +166,51 @@ export function SwitchProviderBody({
 
   return (
     <View>
+      {providers.length > 1 ? (
+        <MobileSegmentedControl
+          segments={providers.map((entry) => ({ value: entry.agent, label: entry.label }))}
+          selected={provider.agent}
+          onSelect={(agent) => {
+            setPicked(agent)
+            setError(null)
+          }}
+          scrollWhenCrowded
+          onSheet
+          tabs
+          largeTargets
+          testIDPrefix="fork-switch-provider-"
+          style={styles.providerTabs}
+        />
+      ) : (
+        <SectionHeader title={provider.label} first />
+      )}
       {error ? <Text style={styles.error}>{error}</Text> : null}
-      {providers.items.map((provider) => {
-        const currentProvider = current?.agent === provider.agent
-        return (
-          <View key={provider.agent}>
-            <SectionHeader title={provider.label} />
-            <ListGroup>
-              {provider.models.length === 0 ? (
-                <ListRow
-                  title={provider.label}
-                  selected={currentProvider}
-                  busy={busyKey !== null}
-                  leading={busyLeading(busyKey === `${provider.agent}:`)}
-                  onPress={() => pick(provider, null)}
-                />
-              ) : (
-                provider.models.map((model) => (
-                  <ListRow
-                    key={model.id}
-                    title={model.label}
-                    selected={currentProvider && current?.model === model.id}
-                    busy={busyKey !== null}
-                    leading={busyLeading(busyKey === `${provider.agent}:${model.id}`)}
-                    onPress={() => pick(provider, model)}
-                  />
-                ))
-              )}
-            </ListGroup>
-          </View>
-        )
-      })}
+      {provider.models.length === 0 && provider.listing ? (
+        <Loading />
+      ) : (
+        <ListGroup style={providers.length > 1 ? styles.models : undefined}>
+          {provider.models.length === 0 ? (
+            <ListRow
+              title={provider.label}
+              selected={currentProvider}
+              busy={busyKey !== null}
+              leading={busyLeading(busyKey === `${provider.agent}:`)}
+              onPress={() => pick(null)}
+            />
+          ) : (
+            provider.models.map((model) => (
+              <ListRow
+                key={model.id}
+                title={model.label}
+                selected={currentProvider && current?.model === model.id}
+                busy={busyKey !== null}
+                leading={busyLeading(busyKey === `${provider.agent}:${model.id}`)}
+                onPress={() => pick(model)}
+              />
+            ))
+          )}
+        </ListGroup>
+      )}
     </View>
   )
 }
@@ -311,6 +338,8 @@ function Loading(): React.JSX.Element {
 }
 
 const stylesSheet = themedStyleSheet((colors) => ({
+  providerTabs: { marginTop: spacing.sm },
+  models: { marginTop: spacing.md },
   center: {
     paddingVertical: 24,
     alignItems: 'center'

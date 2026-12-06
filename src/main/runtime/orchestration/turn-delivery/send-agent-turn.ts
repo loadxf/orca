@@ -36,8 +36,8 @@ export type StructuredSessionTurn = {
   /** Refuses fresh admission if the conversation's public epoch changed before this write ran. */
   expectedEpoch?: string
   delivery: AgentTurnDelivery
-  /** Host-local admission for an automated send. */
-  beforeRun?: () => void
+  /** Host-local admission for an automated send, under the chat's own write order; throws to refuse. */
+  beforeRun?: () => void | Promise<void>
   /** A pure check asked again inside the admission write, right before it commits; throws to refuse. */
   admitting?: () => void
   /** Called once the host admitted it, queued or sent, before waiting for the agent to take it. */
