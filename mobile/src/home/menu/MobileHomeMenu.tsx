@@ -155,7 +155,7 @@ export function MobileHomeMenu(props: {
     <View
       ref={topChrome.ref}
       onLayout={topChrome.onLayout}
-      style={!band && { paddingTop: props.topInset }}
+      style={(!band || !header) && { paddingTop: props.topInset }}
     >
       {header}
     </View>
