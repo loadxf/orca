@@ -14,7 +14,10 @@ import { workerTaskTitle } from '../../../../orchestration/workers/identity/work
 import { chatAssigneeSessionId } from '../../../../orchestration/workers/lifecycle/chat-assignee'
 import { exposeUtcTimestamp } from '../../../../orchestration/db/utc-timestamp'
 import { structuredWorkerSession } from '../../../../orchestration/terminal-authority/structured-sessions/structured-worker-authority'
-import { structuredWorkerIdentities } from '../../../../orchestration/terminal-authority/structured-sessions/structured-worker-identity'
+import {
+  structuredWorkerIdentities,
+  structuredWorkerIdentityFromRow
+} from '../../../../orchestration/terminal-authority/structured-sessions/structured-worker-identity'
 import type { BatchedDispatchWorkerRows } from '../../../../orchestration/db/dispatch-context/batch-worker-lineage'
 import { sessionWorkerBackgroundWait } from './session-worker-background-wait'
 import { sessionWorkerState } from './session-worker-state'
@@ -57,7 +60,8 @@ export function projectSessionWorker(
   const structured =
     rawHandle && isStructuredWorkerHandle(rawHandle)
       ? (structuredWorkerIdentities.get(rawHandle) ??
-        (resource ? structuredWorkerIdentities.rehydrate(resource) : null))
+        // Read-only: this projection is polled, and a released worker must stay unregistered.
+        (resource ? structuredWorkerIdentityFromRow(resource) : null))
       : null
   const running = structured ? structuredWorkerSession(structured) : null
   const provider = running?.kind === 'here' ? running.record.provider : structured?.agent

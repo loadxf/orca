@@ -22,6 +22,7 @@ import {
 import { isWorkspaceNotificationMuted } from '../../push/notifications/workspace-notification-mute'
 import { withForkAgentSettings } from '../../../fork-bots/fork-agent-settings-wiring'
 import { WorkerAutoReleaseActivity } from '../../orchestration/terminal-authority/release/worker-auto-release-activity'
+import { workerRecordReader } from './runtime-worktree-worker-record'
 
 export abstract class OrcaRuntimeWithGetWorktreePs extends RuntimeChatWorkerEvents {
   protected readonly workerAutoReleaseActivity = new WorkerAutoReleaseActivity(
@@ -121,7 +122,9 @@ export abstract class OrcaRuntimeWithGetWorktreePs extends RuntimeChatWorkerEven
       orchestrationByPaneKey: this.agentOrchestrationProjection.buildByPaneKey(),
       getSummary,
       conversationName: this.orchestrationSenderNames.agentRowNamer(),
-      agentList: this.readAgentListPublication()
+      agentList: this.readAgentListPublication(),
+      // Read-only, and an existing DB only: a listing neither creates one nor registers workers.
+      workerRecords: workerRecordReader(this.getExistingOrchestrationDb())
     })
 
     // Apply per-host pagination so hosts sorting last cannot disappear behind a global cap (#18104).

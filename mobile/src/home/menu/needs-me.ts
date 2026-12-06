@@ -2,6 +2,7 @@ import { LOCAL_EXECUTION_HOST_ID } from '../../../../src/shared/execution-host/e
 import type { AgentListRow } from '../../agents/agent-list-rows'
 import { botHomeWorktreeId } from '../../bots/host-bots-read'
 import { workerIdsByHome } from '../bots/home-bot-row-views'
+import type { HomeBotRow } from '../bots/home-bot-rows'
 import type { MobileHomeData } from '../use-mobile-home-data'
 
 /** Chats that wait on the owner outside every bot: a bot's own chats and its workers' already count
@@ -29,5 +30,29 @@ export function needsMeChats(
   }
   return data.agentsNeedingYou.filter(
     (row) => row.entry.bot === undefined && !workers.get(row.hostId)?.has(row.entry.worktreeId)
+  )
+}
+
+/** The first chat of a bot's that waits on the owner: its own, else a worker's; null when only its
+ *  items or access requests wait, which its panel holds. Same reads as `needsMeChats`. */
+export function botWaitingChat(
+  data: Pick<MobileHomeData, 'agentsNeedingYou' | 'worktreeInfo'>,
+  row: HomeBotRow
+): AgentListRow | null {
+  if (row.kind !== 'bot') {
+    return null
+  }
+  const home = botHomeWorktreeId(row.bot)
+  const own = data.agentsNeedingYou.filter(
+    (chat) => chat.hostId === row.pairedHostId && chat.entry.worktreeId === home
+  )
+  if (own.length > 0 || row.executionHost !== LOCAL_EXECUTION_HOST_ID) {
+    return own[0] ?? null
+  }
+  const workers = new Set(workerIdsByHome(data.worktreeInfo[row.pairedHostId])(home))
+  return (
+    data.agentsNeedingYou.find(
+      (chat) => chat.hostId === row.pairedHostId && workers.has(chat.entry.worktreeId)
+    ) ?? null
   )
 }

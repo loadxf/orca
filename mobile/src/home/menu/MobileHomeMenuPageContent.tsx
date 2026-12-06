@@ -1,6 +1,9 @@
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../src/shared/execution-host/execution-host'
 import type { AgentListRowHandlers } from '../../agents/MobileAgentListRows'
 import type { HostCatalogEntry } from '../../host-catalog/host-profile'
+import { useOpenMobileSession } from '../../session/use-open-mobile-session'
 import type { HomeBotRow } from '../bots/home-bot-rows'
+import type { HomeBotOpen } from '../bots/use-home-bot-open'
 import { MobileHomeProjectsPage } from '../pages/MobileHomeProjectsPage'
 import { MobileHomeScheduledPage } from '../pages/MobileHomeScheduledPage'
 import { MobileHomeBotsPage } from '../pages/MobileHomeBotsPage'
@@ -10,6 +13,7 @@ import { MobileHomeChatsPage } from './MobileHomeChatsPage'
 import { MobileHomeComputersPage } from './MobileHomeComputersPage'
 import type { HomeMenuPage } from './MobileHomeMenuPage'
 import { MobileHomeNeedsMePage } from './MobileHomeNeedsMePage'
+import { botWaitingChat } from './needs-me'
 
 /** The page a menu row opened, wired to Home's data and actions. */
 export function MobileHomeMenuPageContent(props: {
@@ -22,7 +26,7 @@ export function MobileHomeMenuPageContent(props: {
   pageBottom: number
   /** Absent beside the menu, where a page has nothing to go back to. */
   onBack?: () => void
-  onOpenBot: (row: HomeBotRow) => void
+  onOpenBot: (row: HomeBotRow, open?: HomeBotOpen) => void
   onNewBot?: () => void
   onNewWorkspace?: () => void
   onOpenAutomations: (hostId: string) => void
@@ -35,6 +39,7 @@ export function MobileHomeMenuPageContent(props: {
   onOpenTasks: (hostId: string) => void
 }) {
   const { data, onBack } = props
+  const openMobileSession = useOpenMobileSession()
   switch (props.page) {
     case 'needs-me':
       return (
@@ -42,7 +47,26 @@ export function MobileHomeMenuPageContent(props: {
           data={data}
           handlers={props.agentHandlers}
           bottomInset={props.pageBottom}
-          onOpenBot={props.onOpenBot}
+          // A bot here waits on the owner: open the chat that waits, else its Home Chat, where its
+          // Items panel holds the items and access requests; a new chat would hide what waits.
+          onOpenBot={(row) => {
+            const waiting = botWaitingChat(data, row)
+            if (!waiting) {
+              props.onOpenBot(row, 'home')
+            } else if (row.executionHost === LOCAL_EXECUTION_HOST_ID) {
+              props.agentHandlers.onOpen(waiting)
+            } else {
+              // A relayed server's bot: its chat's reads go to that server, not the paired desktop.
+              openMobileSession({
+                hostId: waiting.hostId,
+                worktreeId: waiting.entry.worktreeId,
+                name: waiting.entry.workspaceName,
+                paneKey: waiting.entry.agent.paneKey,
+                standalone: true,
+                executionHost: row.executionHost
+              })
+            }
+          }}
           onBack={onBack}
         />
       )

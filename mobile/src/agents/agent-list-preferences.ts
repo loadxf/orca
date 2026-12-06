@@ -41,3 +41,32 @@ export async function loadProjectListView(): Promise<AgentListView> {
 export async function saveProjectListView(view: AgentListView): Promise<void> {
   await AsyncStorage.setItem(PROJECT_LIST_VIEW_KEY, JSON.stringify(view))
 }
+
+// The Projects page's folded groups, by `projectListGroupKey`; this phone's own, like its grouping.
+const PROJECT_LIST_COLLAPSED_KEY = 'orca:projectListCollapsed'
+// Groups that went away leave their keys; the newest folds are the ones worth keeping.
+const MAX_COLLAPSED_GROUPS = 200
+
+/** A group's fold key: the grouping it was folded under, so a project and a status can't share one. */
+export function projectListGroupKey(groupBy: AgentListView['groupBy'], sectionKey: string): string {
+  return `${groupBy}:${sectionKey}`
+}
+
+export async function loadProjectListCollapsed(): Promise<readonly string[]> {
+  try {
+    const raw = await AsyncStorage.getItem(PROJECT_LIST_COLLAPSED_KEY)
+    const parsed: unknown = raw ? JSON.parse(raw) : null
+    return Array.isArray(parsed)
+      ? parsed.filter((key): key is string => typeof key === 'string')
+      : []
+  } catch {
+    return []
+  }
+}
+
+export async function saveProjectListCollapsed(keys: readonly string[]): Promise<void> {
+  await AsyncStorage.setItem(
+    PROJECT_LIST_COLLAPSED_KEY,
+    JSON.stringify(keys.slice(-MAX_COLLAPSED_GROUPS))
+  )
+}
