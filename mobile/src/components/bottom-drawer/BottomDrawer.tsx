@@ -35,6 +35,8 @@ type Props = {
   interactive?: boolean
   zIndex?: number
   scrollResetKey?: string | null
+  /** A page inside the sheet takes Back to the page under it instead of closing the sheet. */
+  onBack?: () => void
 }
 
 const SHOWN = 'shown'

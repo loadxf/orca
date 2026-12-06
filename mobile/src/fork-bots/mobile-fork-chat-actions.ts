@@ -84,12 +84,15 @@ export async function fetchMobileHostBots(client: RpcClient): Promise<Bot[]> {
   )
 }
 
+/** The agents a chat can move to on this computer: as the desktop's Switch provider, only those it
+ *  can run now, not ones it would install first. An older host that doesn't say keeps them all. */
 export async function fetchMobileAgentChoices(client: RpcClient): Promise<BotAgent[]> {
   const raw = await sendMobileRpc(client, 'bots.agentChoices', undefined, 15_000)
   if (!isRecord(raw) || !Array.isArray(raw.agents)) {
     return []
   }
-  return raw.agents.filter(isBotAgent)
+  const unavailable = isRecord(raw.unavailable) ? raw.unavailable : {}
+  return raw.agents.filter(isBotAgent).filter((agent) => unavailable[agent] === undefined)
 }
 
 /** Some chats may only continue on Claude; the host refuses any other pick for them. Null when the

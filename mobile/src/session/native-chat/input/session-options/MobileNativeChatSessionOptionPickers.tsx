@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { MobileChatSessionActionsSection } from '../../../../fork-bots/MobileChatSessionActionsSheet'
+import {
+  forkChatActionPage,
+  MobileChatSessionActionPage,
+  MobileChatSessionActionsSection,
+  useModelSheetActionPage
+} from '../../../../fork-bots/MobileChatSessionActionsSheet'
 import { AccessibilityInfo, Keyboard, Platform, View } from 'react-native'
 import { Clock } from 'lucide-react-native'
 import { BottomDrawer } from '../../../../components/bottom-drawer/BottomDrawer'
@@ -118,6 +123,8 @@ export function MobileNativeChatSessionOptionPickers({
     ? snapshot.find((descriptor) => descriptor.id === presentation?.page)
     : undefined
   const permissionView = activeDescriptor !== undefined && activeDescriptor === permission
+  // Switch provider and Handoff to bot: pages of this sheet that fill it, never a drawer over it.
+  const actionPage = useModelSheetActionPage(presentation?.page, hasControls)
   // Decided on arriving at a page and kept through the close, so a listing landing mid-visit never swaps the sheet's layout.
   const page = presentation?.page ?? null
   const [searchLayout, setSearchLayout] = useState<{ page: string | null; search: boolean }>({
@@ -180,6 +187,8 @@ export function MobileNativeChatSessionOptionPickers({
   // The model pill names permission only to warn; a reported Full access also says it comes from the settings.
   const modelPermission = permissionDeferred ?? (permissionColor ? permissionReported : undefined)
   const secondary = (model && nativeChatOptionValuesLabel(options, say)) || null
+  const currentModel =
+    model?.kind.type === 'select' ? (model.fallbackModel ?? model.kind.currentValue ?? null) : null
   // The pill shows only the model; its spoken name still carries effort and the permission it warns about.
   const modelValue = [primary, secondary, model && modelPermission].filter(Boolean).join(' ')
 
@@ -247,20 +256,30 @@ export function MobileNativeChatSessionOptionPickers({
         }}
       />
       <BottomDrawer
-        visible={homeView || activeDescriptor !== undefined}
+        visible={homeView || activeDescriptor !== undefined || actionPage.open !== null}
         // Each page opens at its top, not at the last page's scroll.
         scrollResetKey={presentation?.page ?? null}
         // A searchable list holds its own scroll and keeps a fixed height, so the keyboard and filtering never resize it.
-        fillAvailable={searchSheet}
-        contentScrollable={!searchSheet}
+        fillAvailable={searchSheet || actionPage.shown !== null}
+        contentScrollable={!searchSheet && actionPage.shown === null}
         onClose={closePicker}
+        // Back on any page returns to the sheet's first page, as its Back button does.
+        onBack={actionPage.open !== null || activeDescriptor !== undefined ? goHome : undefined}
         onAfterClose={() => {
+          actionPage.release()
           moreModels.reset()
           setSearchLayout({ page: null, search: false })
           onDrawerAfterClose?.()
         }}
       >
-        {homeView || activeDescriptor ? (
+        {actionPage.shown ? (
+          <MobileChatSessionActionPage
+            kind={actionPage.shown}
+            currentModel={currentModel}
+            onBack={goHome}
+            onClose={closePicker}
+          />
+        ) : homeView || activeDescriptor ? (
           <View style={[styles.sheet, searchSheet && styles.sheetFill]}>
             <View style={styles.header}>
               <SheetHeader
@@ -330,12 +349,9 @@ export function MobileNativeChatSessionOptionPickers({
               <>
                 <MobileChatSessionActionsSection
                   isWorking={isWorking}
-                  currentModel={
-                    model?.kind.type === 'select'
-                      ? (model.fallbackModel ?? model.kind.currentValue ?? null)
-                      : null
-                  }
+                  currentModel={currentModel}
                   onCloseParent={closePicker}
+                  onOpenPage={(kind) => onNavigate(forkChatActionPage(kind))}
                   spacedBelow={homeRows.length > 0}
                 />
                 {homeRows.length > 0 ? (

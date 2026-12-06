@@ -22,6 +22,8 @@ export type MobileSegment<Value extends string> = {
   accessibilityLabel?: string
   /** Drawn after the label, e.g. a count with its dot. */
   trailing?: ReactNode
+  /** Drawn instead of the label, which still names the segment to screen readers. */
+  icon?: ReactNode
 }
 
 type Props<Value extends string> = {
@@ -128,7 +130,9 @@ export function MobileSegmentedControl<Value extends string>(props: Props<Value>
           pressed && !active && styles.segmentPressed
         ]}
       >
-        {segment.trailing ? (
+        {segment.icon ? (
+          <View style={!active && styles.iconInactive}>{segment.icon}</View>
+        ) : segment.trailing ? (
           <View style={styles.segmentRow}>
             <Text
               style={[styles.segmentText, active && styles.segmentTextActive]}
@@ -253,5 +257,7 @@ const stylesSheet = themedStyleSheet((colors) => ({
   segmentActiveOnSheet: { backgroundColor: colors.translucentFill },
   segmentText: { ...type.buttonCompact, color: colors.textSecondary },
   segmentTextActive: { color: colors.textPrimary },
+  // Brand-colored marks can't mute their color as a label does, so the unpicked ones fade instead.
+  iconInactive: { opacity: feedback.disabledOpacity },
   segmentPressed: { opacity: feedback.pressedOpacity }
 }))
