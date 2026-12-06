@@ -107,6 +107,7 @@ export function MobileHomeMenu(props: {
       }
     : null
 
+  // With its buttons in the side column the title bar goes, so the list starts at the top.
   const header = searching ? (
     <View style={[styles.header, column, inBand]}>
       <MobileSearchField
@@ -124,21 +125,21 @@ export function MobileHomeMenu(props: {
         <Text style={styles.cancel}>{t('common.cancel', 'Cancel')}</Text>
       </Pressable>
     </View>
-  ) : (
+  ) : props.buttonsInRail ? null : (
     // The page is grey, so the round buttons take the fill that reads on it.
     <NavBarButtonOnSheetContext value>
       <View style={[styles.header, column, inBand]}>
         <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>
           {t('home.menu.title', 'Orca')}
         </Text>
-        {paired && !props.buttonsInRail ? (
+        {paired ? (
           <NavBarButton
             icon={Search}
             accessibilityLabel={t('home.menu.search', 'Search')}
             onPress={openSearch}
           />
         ) : null}
-        {props.panel && !props.buttonsInRail ? (
+        {props.panel ? (
           <NavBarButton
             icon={PanelLeft}
             accessibilityLabel={props.panel.accessibilityLabel}
