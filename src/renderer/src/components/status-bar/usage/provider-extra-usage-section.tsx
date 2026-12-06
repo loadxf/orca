@@ -38,7 +38,10 @@ export function getExtraUsageLabel(
   return t('auto.components.status.bar.tooltip.c03c61f53f', 'Balance')
 }
 
-function renderUncappedBalanceLine(balance: ExtraUsageBalance, t: Translate = translate): string {
+export function renderUncappedBalanceLine(
+  balance: ExtraUsageBalance,
+  t: Translate = translate
+): string {
   if (balance.unit === 'credits') {
     if (balance.unlimited) {
       return t('auto.components.status.bar.tooltip.56c0d70577', 'Unlimited')

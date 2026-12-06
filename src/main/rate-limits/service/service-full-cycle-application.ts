@@ -3,7 +3,11 @@ import { isZcodeUsageCredentialCurrent } from '../providers/zcode/zcode-usage-cr
 import { settleSiblingProviderResult } from './service-sibling-provider-result'
 import { providerDisabledUsageSnapshot } from './disabled-usage-snapshot'
 import { hasKnownProvenanceChange } from './service-result-policy'
-import { resolveMuseCycleState, startMuseUsageFetch } from './service-muse-usage-fetch'
+import {
+  resolveStandaloneCycleState,
+  startStandaloneUsageFetch,
+  type StandaloneUsageProvider
+} from './service-standalone-usage-fetch'
 import type { ProviderRateLimits } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
 
 export abstract class RateLimitServiceFullCycleApplication extends RateLimitServiceFullCyclePreparation {
@@ -11,17 +15,11 @@ export abstract class RateLimitServiceFullCycleApplication extends RateLimitServ
     signal: AbortSignal,
     options?: { force?: boolean }
   ): Promise<void> {
-    const museBeforeFetch = this.state.muse
-    const museEnabled = this.isProviderUsageEnabled('muse')
-    const museProviderSignal = this.providerUsageAbortSignal('muse')
-    const museResultPromise = startMuseUsageFetch({
-      signal: this.providerUsageFetchSignal('muse', signal),
-      enabled: museEnabled,
-      previous: museBeforeFetch,
-      hasDisabledMuseOverride: this.providerUsageGate.hasDisabledMuseOverride(),
-      withFetchingStatus: (prev) => this.withFetchingStatus(prev, 'muse'),
-      onBeforeFetch: (muse) => this.updateState({ ...this.state, muse })
-    })
+    // Fetched beside the sibling batches; each publishes as it lands, only if this cycle completes.
+    const standaloneCycles = [
+      this.startStandaloneUsageCycle('muse', signal),
+      this.startStandaloneUsageCycle('dsh', signal)
+    ]
     const prepared = await this.prepareFetchAllCycle(signal, options)
     if (!prepared) {
       return
@@ -247,22 +245,10 @@ export abstract class RateLimitServiceFullCycleApplication extends RateLimitServ
                 : this.applyStalePolicy(zcode, previousState.zcode)
     })
 
-    // Published separately so slow CLI probes never delay the sibling batch above.
-    const museSettled = await museResultPromise
+    await Promise.all(standaloneCycles.map((publish) => publish()))
     if (signal.aborted) {
       return
     }
-    const muse = resolveMuseCycleState({
-      museEnabledAtStart: museEnabled,
-      museEnabledNow: this.isProviderUsageEnabled('muse'),
-      aborted: museProviderSignal.aborted,
-      settled: museSettled,
-      beforeFetch: museBeforeFetch,
-      current: this.state.muse,
-      hasDisabledMuseOverride: this.providerUsageGate.hasDisabledMuseOverride(),
-      applyStalePolicy: (fresh, prev) => this.applyStalePolicy(fresh, prev),
-      onSettled: (reading) => this.trackActiveFailureStreak('muse', reading)
-    })
     this.lastCodexFullGate =
       !codexDisabled && latestCodexHome.skip
         ? {
@@ -272,6 +258,54 @@ export abstract class RateLimitServiceFullCycleApplication extends RateLimitServ
             reading: codexReading
           }
         : null
-    this.updateState({ ...this.state, muse })
+  }
+
+  private publishStandaloneReading(
+    provider: StandaloneUsageProvider,
+    reading: ProviderRateLimits | null
+  ): void {
+    this.updateState(
+      provider === 'muse' ? { ...this.state, muse: reading } : { ...this.state, dsh: reading }
+    )
+  }
+
+  private startStandaloneUsageCycle(
+    provider: StandaloneUsageProvider,
+    signal: AbortSignal
+  ): () => Promise<void> {
+    const beforeFetch = this.state[provider]
+    const enabledAtStart = this.isProviderUsageEnabled(provider)
+    const providerSignal = this.providerUsageAbortSignal(provider)
+    // Only Muse has a separate usage switch that keeps its last reading while off.
+    const hasDisabledOverride = (): boolean =>
+      provider === 'muse' && this.providerUsageGate.hasDisabledMuseOverride()
+    const fetched = startStandaloneUsageFetch({
+      provider,
+      signal: this.providerUsageFetchSignal(provider, signal),
+      enabled: enabledAtStart,
+      previous: beforeFetch,
+      hasDisabledOverride: hasDisabledOverride(),
+      withFetchingStatus: (prev) => this.withFetchingStatus(prev, provider),
+      onBeforeFetch: (reading) => this.publishStandaloneReading(provider, reading)
+    })
+    return async () => {
+      const settled = await fetched
+      if (signal.aborted) {
+        return
+      }
+      const reading = resolveStandaloneCycleState({
+        provider,
+        enabledAtStart,
+        enabledNow: this.isProviderUsageEnabled(provider),
+        aborted: providerSignal.aborted,
+        settled,
+        beforeFetch,
+        current: this.state[provider],
+        hasDisabledOverride: hasDisabledOverride(),
+        applyStalePolicy: (fresh, prev) => this.applyStalePolicy(fresh, prev),
+        onSettled: (fresh) => this.trackActiveFailureStreak(provider, fresh)
+      })
+      this.publishStandaloneReading(provider, reading)
+    }
   }
 }

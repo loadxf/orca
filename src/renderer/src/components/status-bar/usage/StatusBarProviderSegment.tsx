@@ -16,6 +16,10 @@ import {
 import type { StatusBarUsageMode } from '../../../../../shared/status-bar/status-bar-usage-mode'
 import { formatCurrencyAmount } from '../../../../../shared/agent-usage/display/currency-format'
 import { formatCreditCount } from '../../../../../shared/agent-usage/display/credit-count-format'
+import {
+  getProviderDisplayName,
+  isBalanceOnlyUsage
+} from '../../../../../shared/agent-usage/display/usage-provider-windows'
 import { ProviderIcon } from './provider-usage-panel'
 import { USAGE_WARNING_PERCENT } from './usage-health-tone'
 import { UsageBar } from './usage-meter'
@@ -111,7 +115,9 @@ function WindowLabel({
 
 // Share badge markup and data detection between the roster trigger and provider details.
 export function ProviderLetterBadge({ p }: { p: ProviderRateLimits }): React.JSX.Element {
-  const hasData = Boolean(p.session || p.weekly || p.fableWeekly || p.monthly || p.buckets?.length)
+  const hasData =
+    Boolean(p.session || p.weekly || p.fableWeekly || p.monthly || p.buckets?.length) ||
+    isBalanceOnlyUsage(p)
   return (
     <span className="inline-flex items-center gap-1 text-muted-foreground">
       <span
@@ -151,6 +157,8 @@ function getProviderLetter(provider: ProviderRateLimits['provider']): string {
       return 'Z'
     case 'muse':
       return 'S'
+    case 'dsh':
+      return 'D'
     case 'codex':
       return 'X'
   }
@@ -283,7 +291,11 @@ export function ProviderSegment({
   const compactBar = barMode === 'compact'
 
   // Why static: unfocused windows never poll, so a pending chip's pulse would redraw the compositor indefinitely.
-  if (!p || p.status === 'idle' || (p.status === 'fetching' && !tightest)) {
+  if (
+    !p ||
+    p.status === 'idle' ||
+    (p.status === 'fetching' && !tightest && !isBalanceOnlyUsage(p))
+  ) {
     return (
       <span className="inline-flex items-center gap-1 text-muted-foreground">
         <ProviderIcon provider={provider} size={12} />
@@ -320,7 +332,7 @@ export function ProviderSegment({
   }
 
   // Why text: only a calm CLI wait reaches here, and it is not a problem to flag.
-  if (p.status === 'error' && !tightest) {
+  if (p.status === 'error' && !tightest && !isBalanceOnlyUsage(p)) {
     return (
       <span className="inline-flex items-center gap-1 text-muted-foreground">
         <ProviderIcon provider={provider} size={12} />
@@ -335,7 +347,7 @@ export function ProviderSegment({
     p.status === 'error' &&
     !isUsageStatusNotice(p) &&
     (!calm || calmClock - p.updatedAt > CALM_STALE_USAGE_MAX_AGE_MS)
-  const showBalance = isExtraUsageActive(p)
+  const showBalance = isExtraUsageActive(p) || isBalanceOnlyUsage(p)
   const showGroupedPools =
     mode === 'verbose' && groupedBuckets.length > 0 && groupedBuckets.length === sections.length
   const sectionPoolLabels =
@@ -347,7 +359,14 @@ export function ProviderSegment({
   const compactTitle =
     mode === 'compact' && tightest && !measuring
       ? [formatUsageChipTitle(p, sections[0], display, t), hostLabel].filter(Boolean).join('\n')
-      : undefined
+      : isBalanceOnlyUsage(p) && !measuring
+        ? [
+            `${getProviderDisplayName(p.provider)} · ${formatCompactExtraUsage(p.extraUsage, t)}`,
+            hostLabel
+          ]
+            .filter(Boolean)
+            .join('\n')
+        : undefined
 
   return (
     <span
@@ -390,7 +409,7 @@ export function ProviderSegment({
       )}
       {!template && showBalance && p.extraUsage ? (
         <>
-          <span className="text-muted-foreground">·</span>
+          {sections.length > 0 ? <span className="text-muted-foreground">·</span> : null}
           <span className="tabular-nums">{formatCompactExtraUsage(p.extraUsage, t)}</span>
         </>
       ) : null}

@@ -2,6 +2,7 @@ import type {
   RateLimitWindow,
   ProviderRateLimits
 } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
+import { isBalanceOnlyUsage } from '../../../shared/agent-usage/display/usage-provider-windows'
 import { isSameUsageSlot } from '../../../shared/agent-usage/rate-limits/account-usage-observations'
 import { isCodexUsageSignInRequired } from '../../../shared/agent-accounts/codex/codex-auth-errors'
 import {
@@ -102,7 +103,7 @@ export abstract class RateLimitServiceResultPolicy extends RateLimitServiceFetch
     }
 
     const current = withoutResetWindows(previous, now)
-    if (!hasUsageWindows(current)) {
+    if (!hasUsageWindows(current) && !isBalanceOnlyUsage(current)) {
       return fresh
     }
 

@@ -7,6 +7,7 @@ import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import { ProviderUsageWindows } from './ProviderUsageWindows'
 import { UsageStatusNote } from './usage/UsageStatusNote'
+import { UsageBalanceLine } from './usage/UsageBalanceLine'
 import { getOtherUsageProviders } from './usage/usage-selectors'
 import {
   ManagedDataAccountSection,
@@ -155,6 +156,7 @@ export function ProviderAccountSections({
                 detail={
                   <>
                     <ProviderUsageWindows limits={limits} now={now} />
+                    <UsageBalanceLine limits={limits} />
                     <UsageStatusNote limits={limits} />
                   </>
                 }

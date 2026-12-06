@@ -10,8 +10,10 @@ import type { UsagePercentageDisplay } from '../../../../../shared/agent-usage/d
 import { ProviderIcon } from './provider-usage-panel'
 import {
   getProviderDisplayName,
-  getUsageWindowSections
+  getUsageWindowSections,
+  isBalanceOnlyUsage
 } from '../../../../../shared/agent-usage/display/usage-provider-windows'
+import { renderUncappedBalanceLine } from './provider-extra-usage-section'
 import { createPoolGroupLabelIndex } from '../../../../../shared/agent-usage/display/grouped-usage-pool'
 import { formatPlanLabel } from './usage-roster-formatting'
 import { getUsageRosterRowState, type UsageRosterRowState } from './usage-roster-row-state'
@@ -180,7 +182,10 @@ export function UsageRow({
           <>
             {/* Why wrap: the chip shows only an alert, so this row is where the message is read. */}
             <span className="min-w-0 text-[11px] break-words text-muted-foreground">
-              {state.statusLabel}
+              {/* A prepaid provider (DeepSeek) has no windows; its balance is the row's usage. */}
+              {isBalanceOnlyUsage(p) && p.extraUsage
+                ? renderUncappedBalanceLine(p.extraUsage, t)
+                : state.statusLabel}
             </span>
             {showSignInAction ? (
               <span className="ml-auto shrink-0 rounded-md border border-border bg-secondary px-2.5 py-0.5 text-xs text-foreground">
@@ -329,7 +334,7 @@ export function UsageRosterPanel({
       <div className="border-t border-border/70" />
       {sorted.map((p) => {
         const hasAnyWindow = getUsageWindowSections(p).some((section) => Boolean(section.window))
-        const state = getUsageRosterRowState(p, hasAnyWindow, t)
+        const state = getUsageRosterRowState(p, hasAnyWindow || isBalanceOnlyUsage(p), t)
         const showSignInAction =
           actionsAvailable && state.kind === 'sign-in' && canSignIn(p.provider)
         const rowNode = (

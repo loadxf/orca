@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Animated as ScrollAnimated, Pressable, Text, View } from 'react-native'
 import Animated, { FadeIn } from 'react-native-reanimated'
 import { UsageStatusNote } from '../../accounts/usage/UsageStatusNote'
+import { UsageBalanceLine } from '../../accounts/usage/UsageBalanceLine'
 import { resolveUsageWindowRows } from '../../accounts/usage/usage-window-rows'
 import type { AccountsSnapshot } from '../../accounts/accounts-snapshot'
 import { pressFeedbackStyle } from '../../components/controls/press-feedback'
@@ -338,6 +339,7 @@ function UsageCard(props: {
             reducedMotion={props.reducedMotion}
           />
         ))}
+        <UsageBalanceLine limits={card.limits} />
         {/* As on Accounts: a System default with no reading shows no error, only its hint. */}
         {card.limits?.error && (card.metered || !card.managedProvider) ? (
           <View style={styles.statusNote}>
