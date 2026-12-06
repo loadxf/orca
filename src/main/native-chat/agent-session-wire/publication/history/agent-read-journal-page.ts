@@ -19,6 +19,8 @@ export type AgentReadJournalPage = {
   entries: AgentReadEntry[]
   limited: boolean
   state?: AgentStatusState
+  /** The newest turn as the same snapshot records it. */
+  latestTurn?: AgentSessionLatestTurn | null
 }
 
 /** One bounded root-only history window, from one snapshot. Stop at its latest `/clear`
@@ -49,7 +51,12 @@ export async function readAgentJournalPage(
         item.body.resolution.state === 'pending'
     )
   )
-  return { entries: shown.entries, limited: shown.limited, ...(state ? { state } : {}) }
+  return {
+    entries: shown.entries,
+    limited: shown.limited,
+    ...(state ? { state } : {}),
+    latestTurn: page.latestTurn ?? null
+  }
 }
 
 type ShownEntries = { entries: AgentReadEntry[]; limited: boolean; newest?: AgentJournalRenderItem }

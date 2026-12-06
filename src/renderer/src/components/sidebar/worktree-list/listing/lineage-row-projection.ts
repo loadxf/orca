@@ -20,6 +20,7 @@ import {
   LINEAGE_CHILDREN_INLINE_OFFSET,
   LEGACY_STATUS_LANE_CENTER
 } from '../rows/indentation'
+import { getWorktreeRowSpacing } from '../viewport/virtual-rows'
 
 export type LineageRowFrame = {
   parent: number | null
@@ -66,7 +67,7 @@ export function buildLineageRowProjection(
   // Compact lines (as under a bot) stack flush in normal flow, with no gaps between rows.
   { compactLine = false }: { compactLine?: boolean } = {}
 ) {
-  const rowGap = compactLine ? 0 : 6
+  const spacing = getWorktreeRowSpacing(compactLine, newCardStyle)
   const frames: LineageRowFrame[] = []
   const stack: number[] = []
   const isGrouped = groupBy !== 'none'
@@ -112,8 +113,7 @@ export function buildLineageRowProjection(
           padding +
           LINEAGE_CHILDREN_INLINE_OFFSET
         right = ancestor.right
-        // Why: the parent card already carries pb-1.5 + 1px border below the children toggle; avoid double-counting.
-        before = compactLine ? 0 : parent === index - 1 ? (newCardStyle ? 0 : 6) : 4
+        before = parent === index - 1 ? spacing.firstChild : spacing.sibling
       } else if (row.type === 'folder-workspace') {
         const geometry = getFolderWorkspaceRowGeometry({
           experimentalNewWorktreeCardStyle: newCardStyle,
@@ -142,7 +142,7 @@ export function buildLineageRowProjection(
       right,
       contentIndent,
       before,
-      after: rowGap,
+      after: spacing.after(rows[index + 1]),
       closing: 0,
       guides: null
     })
@@ -160,7 +160,7 @@ export function buildLineageRowProjection(
         frames[frame.end].closing += 7
       }
       const next = frames[index + 1]
-      frame.after = next?.root === frame.root ? 0 : rowGap
+      frame.after = next?.root === frame.root ? 0 : spacing.after(rows[index + 1])
     }
     const guideOffset = statusLane ? NEW_STYLE_GUIDE_OFFSET : LEGACY_GUIDE_OFFSET
     const guideX = (index: number) => frames[index].left - guideOffset

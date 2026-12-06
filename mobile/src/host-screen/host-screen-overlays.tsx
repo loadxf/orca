@@ -34,7 +34,6 @@ import {
   chatPaneKey,
   chatPaneKeySessionId
 } from '../../../src/shared/agent-session/view/chat-pane-address'
-import { classifyAgentDotCondition } from '../../../src/shared/fork-bots/chat-condition-status'
 import { folderWorkspaceKey } from '../../../src/shared/workspace/identity/workspace-scope'
 import {
   MobileForkChatActionPanel,
@@ -47,7 +46,7 @@ import {
 } from '../fork-bots/mobile-fork-chat-actions'
 import { workspaceRowChatSessionId } from '../fork-bots/workspace-row-chat-session'
 import { usePrefetchMobileSwitchProviders } from '../fork-bots/mobile-switch-providers'
-import { agentDotState } from '../worktree/agent-lineage/agent-row-display'
+import { agentRowChatCondition } from '../agents/agent-row-chat-condition'
 import { useOpenMobileSession } from '../session/use-open-mobile-session'
 
 // The sheet's one muted line: the project, then the branch when the name doesn't already say it.
@@ -86,7 +85,13 @@ export function HostScreenOverlays({ controller }: { controller: HostScreenContr
   // Hand off's two choices, swapped into the drawer when both are offered.
   const [handOffChoices, setHandOffChoices] = useState<ActionSheetAction[] | null>(null)
   // The row chat's Switch provider or Handoff to bot page, swapped into the same drawer.
-  const [chatPanel, setChatPanel] = useState<Exclude<ActionDrawerKind, null> | null>(null)
+  // Kept through the drawer's close, so the page neither empties nor shrinks while it slides away.
+  const [chatPanel, setChatPanel] = useState<{
+    kind: Exclude<ActionDrawerKind, null>
+    sessionId: string
+    agent: string | null
+    closing?: true
+  } | null>(null)
   const toast = useTransientToast()
   const now = useNow(30_000, actionTarget !== null)
   const openMobileSession = useOpenMobileSession()
@@ -96,8 +101,22 @@ export function HostScreenOverlays({ controller }: { controller: HostScreenContr
   const chatAgent = chatSessionId
     ? actionTarget?.agents?.find((agent) => chatPaneKeySessionId(agent.paneKey) === chatSessionId)
     : undefined
+  const chatAgentType = chatAgent?.agentType ?? null
   usePrefetchMobileSwitchProviders(client, chatSessionId)
-  const chatCondition = chatAgent ? classifyAgentDotCondition(agentDotState(chatAgent, now)) : null
+  // A close marks the page as leaving; a menu reopened meanwhile, for this row or another, opens on
+  // its first page instead of springing back to it.
+  if (chatPanel && !actionTarget && !chatPanel.closing) {
+    setChatPanel({ ...chatPanel, closing: true })
+  } else if (
+    chatPanel &&
+    actionTarget &&
+    (chatPanel.closing || chatPanel.sessionId !== chatSessionId)
+  ) {
+    setChatPanel(null)
+  }
+  const chatCondition = chatAgent
+    ? agentRowChatCondition(chatAgent, actionTarget?.agents ?? [], now)
+    : null
   const openForkChat = (target: MobileForkChatOpenTarget): void => {
     if (!hostId || !actionTarget) {
       return
@@ -109,9 +128,8 @@ export function HostScreenOverlays({ controller }: { controller: HostScreenContr
           ? actionTarget.worktreeId
           : folderWorkspaceKey(target.folderWorkspaceId),
       paneKey: chatPaneKey(target.sessionId),
-      ...(target.kind === 'chat' && actionTarget.hostId
-        ? { executionHost: actionTarget.hostId }
-        : {})
+      // A handoff's bot chat runs on the same server as the chat it came from.
+      ...(actionTarget.hostId ? { executionHost: actionTarget.hostId } : {})
     })
   }
   const handToBot = useWorkspaceHandToBot({
@@ -122,7 +140,6 @@ export function HostScreenOverlays({ controller }: { controller: HostScreenContr
     setRenameTarget(null)
     setStatusTarget(null)
     setHandOffChoices(null)
-    setChatPanel(null)
     handToBot.reset()
     state.setConfirmDelete(null)
     state.setActionTarget(null)
@@ -146,8 +163,10 @@ export function HostScreenOverlays({ controller }: { controller: HostScreenContr
     chatActions:
       client && chatSessionId
         ? {
-            onSwitchProvider: () => setChatPanel('switch'),
-            onHandoffToBot: () => setChatPanel('handoff'),
+            onSwitchProvider: () =>
+              setChatPanel({ kind: 'switch', sessionId: chatSessionId, agent: chatAgentType }),
+            onHandoffToBot: () =>
+              setChatPanel({ kind: 'handoff', sessionId: chatSessionId, agent: chatAgentType }),
             ...(chatCondition === 'done' || chatCondition === 'resolve'
               ? {
                   onFinish: () => {
@@ -189,7 +208,16 @@ export function HostScreenOverlays({ controller }: { controller: HostScreenContr
         <BottomDrawer
           visible={actionTarget != null}
           dismissible={!handToBot.busy}
+          // The row chat's Switch provider and Handoff to bot pages fill the drawer, as in the chat.
+          fillAvailable={chatPanel !== null}
+          contentScrollable={chatPanel === null}
+          // Back on a chat's page returns to the row's menu, as the page's Back button does.
+          onBack={chatPanel ? () => setChatPanel(null) : undefined}
           {...menuFollowUp.drawerProps}
+          onAfterClose={() => {
+            setChatPanel(null)
+            menuFollowUp.drawerProps.onAfterClose()
+          }}
         >
           {state.confirmDelete ? (
             <WorkspaceDeleteConfirmSheet
@@ -226,12 +254,12 @@ export function HostScreenOverlays({ controller }: { controller: HostScreenContr
               onPick={actions.setWorktreeStatus}
               onClose={closeActionSheet}
             />
-          ) : chatPanel && client && chatSessionId ? (
+          ) : chatPanel && client ? (
             <MobileForkChatActionPanel
-              kind={chatPanel}
+              kind={chatPanel.kind}
               client={client}
-              sessionId={chatSessionId}
-              current={{ agent: chatAgent?.agentType ?? null, model: null }}
+              sessionId={chatPanel.sessionId}
+              current={{ agent: chatPanel.agent, model: null }}
               onBack={() => setChatPanel(null)}
               onClose={closeActionSheet}
               openChat={openForkChat}

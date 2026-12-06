@@ -1,4 +1,5 @@
 import type React from 'react'
+import { longPressAccessibility } from '../components/list/long-press-accessibility'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { ChevronDown, ChevronRight } from 'lucide-react-native'
 import type { BotSearchRange } from '../../../src/shared/bots/bot-sidebar-search'
@@ -106,6 +107,7 @@ export function MobileBotHomeRow({
     paused: bot.paused,
     needsYou,
     agents,
+    workersWorking: down ? 0 : bot.line.workers?.working,
     now
   })
   const unreadChats = down ? 0 : unreadAgentThreadCount(agents)
@@ -300,6 +302,7 @@ export function MobileBotRowView({
       onLongPress={onLongPress}
       delayLongPress={400}
       disabled={disabled}
+      {...longPressAccessibility(onLongPress, t('bots.options.show', 'Options'))}
       accessibilityRole="button"
       accessibilityLabel={[
         title,

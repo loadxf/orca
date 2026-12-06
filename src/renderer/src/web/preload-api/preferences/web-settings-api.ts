@@ -84,6 +84,9 @@ export function createWebSettingsApi(): Pick<Partial<PreloadApi>, 'agentAwake'> 
         delete localUpdates.nativeChatAutoContinueAfterUsageLimit
         if (runtimeEnvironment) {
           delete localUpdates.worktreeVisibilityDefaults
+          // The host owns these; its reply is what this browser keeps.
+          delete localUpdates.nativeChatSuggestNextMessage
+          delete localUpdates.nativeChatSuggestionModel
         }
         const next = mergeSettings(stored, localUpdates, {
           preserveAutoRenameBranchFromWorkUpdate: 'autoRenameBranchFromWork' in sanitizedUpdates

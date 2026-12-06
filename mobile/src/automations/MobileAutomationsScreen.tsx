@@ -12,6 +12,7 @@ import { useHostClient } from '../transport/connection/host-client-hooks'
 import { useHostDisplay } from '../host-descriptors/use-host-display'
 import { useHostProfile } from '../host-catalog/use-host-profile'
 import { useHostProtocolGates } from '../components/host-connection/host-protocol-gates-context'
+import { usePageLeaveGuard } from '../components/nav-bar/page-leave-guards'
 import { NavBar, NavBarTitleButton } from '../components/nav-bar/NavBar'
 import { NavBarButton } from '../components/nav-bar/NavBarButton'
 import { PickerModal, type PickerOption } from '../components/sheets/PickerModal'
@@ -44,6 +45,14 @@ export function MobileAutomationsScreen() {
   const [authority, setAuthority] = useState(firstParam(params.server) || 'paired')
   const [pickingHost, setPickingHost] = useState(false)
   const leaveGuard = useRef<AutomationLeaveGuard | null>(null)
+  // New chat from the side column asks about unsaved edits first; Discard then goes on to New chat.
+  usePageLeaveGuard((proceed) => {
+    if (!leaveGuard.current) {
+      return false
+    }
+    leaveGuard.current(proceed)
+    return true
+  })
   // A discard prompt may follow, so switch once the picker's sheet is gone.
   const hostPicker = useBottomDrawerFollowUp(() => setPickingHost(false))
   const automationServer = useAutomationServer({

@@ -47,14 +47,15 @@ export function WorktreeLineageToggle({
     .join(', ')
 
   return (
-    <div className="@container relative mt-1 flex min-w-0 justify-start">
+    <div className="@container relative flex min-w-0 justify-start">
       <Tooltip>
         <TooltipTrigger asChild>
           <Button
             type="button"
-            variant="outline"
+            variant="ghost-sidebar"
             size="chip"
-            className="relative z-10 h-auto min-h-4 max-w-full"
+            // The ::after pad makes a 24px target without a heavier chip.
+            className="relative z-10 h-auto min-h-4 max-w-full after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']"
             aria-label={ariaLabel}
             aria-describedby={description ? descriptionId : undefined}
             aria-expanded={!collapsed}
@@ -74,7 +75,7 @@ export function WorktreeLineageToggle({
               </span>
               <span className="inline-flex min-w-0 max-w-full items-center gap-0.5">
                 {summary.length > 0 ? (
-                  <span className="inline-flex min-w-0 flex-wrap items-center gap-0.5 border-l border-border pl-1 text-muted-foreground @max-[13rem]:pl-0.5">
+                  <span className="inline-flex min-w-0 flex-wrap items-center gap-0.5 border-l border-worktree-sidebar-divider pl-1 @max-[13rem]:pl-0.5">
                     {summary.map((status) => (
                       <span
                         key={status}

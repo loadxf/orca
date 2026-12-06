@@ -5,6 +5,8 @@ import {
   classifyBotChatCondition,
   classifyWorkerCondition
 } from './chat-condition-status'
+import { agentListStatusWithLiveChildren } from '../agent-status/presentation/agent-list-status'
+import { agentRowsChildWork, mergeChatChildWork, workerDockChildWork } from './chat-child-work'
 
 const BASE_CHAT = {
   live: 'idle' as const,
@@ -50,6 +52,42 @@ describe('chat-condition-status', () => {
     expect(classifyAgentDotCondition('monitoring')).toBe('working')
     expect(classifyAgentDotCondition('done')).toBe('done')
     expect(classifyAgentDotCondition('inactive')).toBeNull()
+  })
+
+  it('keeps a main chat working until every child has finished', () => {
+    const idleMain = {
+      isWorking: false,
+      hasPendingPrompt: false,
+      hasIssue: false,
+      hasActivity: true
+    }
+    const childWork = (rows: ('working' | 'done')[], dock: ('running' | 'idle')[]) =>
+      mergeChatChildWork(agentRowsChildWork(rows), workerDockChildWork(dock))
+    expect(
+      classifyActiveChatCondition({ ...idleMain, childWork: childWork(['done', 'working'], []) })
+    ).toBe('working')
+    expect(
+      classifyActiveChatCondition({ ...idleMain, childWork: childWork(['done'], ['running']) })
+    ).toBe('working')
+    expect(
+      classifyActiveChatCondition({ ...idleMain, childWork: agentRowsChildWork(['permission']) })
+    ).toBe('needs-you')
+    // The host's dock says a worker blocked on its coordinator, never on you; its open approval does.
+    expect(workerDockChildWork(['coordinator'])).toBe('working')
+    expect(
+      classifyActiveChatCondition({
+        ...idleMain,
+        childWork: workerDockChildWork(['coordinator'], true)
+      })
+    ).toBe('needs-you')
+    expect(
+      classifyActiveChatCondition({ ...idleMain, childWork: childWork(['done'], ['idle']) })
+    ).toBe('done')
+    // Workers in other workspaces reach a row only as the desktop list's working: a finished chat
+    // reads working while they run, a failure still shows, and it is done once they stop.
+    expect(agentListStatusWithLiveChildren('done', true)).toBe('working')
+    expect(agentListStatusWithLiveChildren('failed', true)).toBe('failed')
+    expect(agentListStatusWithLiveChildren('done', false)).toBe('done')
   })
 
   it('classifies active chat composer state deterministically', () => {

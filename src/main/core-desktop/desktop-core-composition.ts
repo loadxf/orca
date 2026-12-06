@@ -11,6 +11,7 @@ import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import type { AgentBrowserBridge } from '../browser/agent-browser/agent-browser-bridge'
 import type { BrowserClientPageAutomationRpc } from '../browser/client-pages/execution/browser-client-page-automation-runtime'
 import { RpcDispatcher } from '../runtime/rpc/dispatcher'
+import { browserClientAutomationLazyGroups } from '../browser/client-pages/execution/browser-client-automation-dispatch-groups'
 import {
   DESKTOP_RPC_CALLER,
   LOCAL_CLI_RPC_CALLER
@@ -42,7 +43,6 @@ import {
 import { logStartupMilestone } from '../startup/diagnostics/startup-diagnostics'
 import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../shared/workspace-layout/layout-owner-switch'
 import { repairDuplicatePtyPanesOnStart } from '../runtime/terminal/identity/moved-pane-owner-rekey'
-import { DEFAULT_RPC_DISPATCH_CONFIG } from '../runtime/rpc/methods/eager-rpc-method-registry'
 import { agentHookServer } from '../agent-hooks/server/agent-hook-server'
 import { installHookStatusSessionTabsRepublish } from '../agent-hooks/runtime/hook-status-session-tabs-republish'
 import { installRepoMaintenanceIdleGate } from '../workspaces/catalog/repo-maintenance-idle-gate'
@@ -182,7 +182,12 @@ function startBrowserAutomation(
   void sweepOrphanedAgentBrowserSessionsIfPresent(userDataPath, () =>
     runtime.ensureAgentBrowserBridge()
   )
-  const dispatcher = new RpcDispatcher({ runtime, ...DEFAULT_RPC_DISPATCH_CONFIG })
+  // Only the page-automation commands: a person's calls here run as the window.
+  const dispatcher = new RpcDispatcher({
+    runtime,
+    methods: [],
+    lazyGroups: browserClientAutomationLazyGroups()
+  })
   native.configureBrowserAutomation(async (method, params, agent, signal) => {
     const response = await dispatcher.dispatch(
       { id: randomUUID(), authToken: 'local-browser-client-automation', method, params },

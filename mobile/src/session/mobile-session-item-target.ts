@@ -21,6 +21,8 @@ export type MobileSessionItemLink = {
   access: { requestId: string; reviewed: () => void } | null
   /** The route asks to open its bot's Settings, until `opened`. */
   botSettings: { opened: () => void } | null
+  /** The route asks to open its bot's Items, until `opened`. */
+  botItems: { opened: () => void } | null
 }
 
 export function parseMobileSessionItemTarget(
@@ -69,7 +71,27 @@ export function isMobileSessionBotSettingsTarget(value: string | undefined): boo
   }
 }
 
-/** A request for the bot's panel (an access review or its Settings), safe on any page. */
+// A bot's long-press Items opens its home on the Items tab through the same param.
+const BotItemsTarget = z.object({ botPanel: z.literal('items') })
+
+export function mobileSessionBotItemsTarget(): string {
+  return JSON.stringify({ botPanel: 'items' })
+}
+
+/** Whether a route asks to open its bot's Items. */
+export function isMobileSessionBotItemsTarget(value: string | undefined): boolean {
+  try {
+    return BotItemsTarget.safeParse(JSON.parse(value ?? 'null')).success
+  } catch {
+    return false
+  }
+}
+
+/** A request for the bot's panel (an access review, its Settings or its Items), safe on any page. */
 export function isMobileSessionBotPanelTarget(value: string | undefined): boolean {
-  return parseMobileSessionAccessTarget(value) !== null || isMobileSessionBotSettingsTarget(value)
+  return (
+    parseMobileSessionAccessTarget(value) !== null ||
+    isMobileSessionBotSettingsTarget(value) ||
+    isMobileSessionBotItemsTarget(value)
+  )
 }

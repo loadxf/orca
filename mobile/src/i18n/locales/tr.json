@@ -2639,7 +2639,6 @@
     "hostScreenHeader": {
       "accounts": "Hesaplar",
       "floatingWorkspace": "Yüzen Çalışma Alanı",
-      "hideSidebar": "Kenar çubuğunu gizle",
       "reconnect": "Yeniden bağlan",
       "offlineSince": "{{time}} tarihinden beri çevrimdışı",
       "notConnected": "Bağlı değil",

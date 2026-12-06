@@ -16,12 +16,13 @@ export const LINEAGE_NESTED_ROW_SURFACE_INSET = 0
 export const LINEAGE_CHILDREN_INLINE_OFFSET =
   LINEAGE_IMMEDIATE_PARENT_STEP - FLUSH_CARD_MIN_CONTENT_INSET
 export const LEGACY_STATUS_LANE_CENTER = 8
-// Why: header icon+gap (22) vs. card margin+border+legacy lane+gap (23) minus pullback lands the title on the header label.
-const GROUPED_CARD_TITLE_HEADER_LABEL_OFFSET = 3
 export const PROJECT_GROUP_HEADER_BASE_PADDING = 10
 // Why: shared with project headers so titles don't shift when grouping mode changes.
 export const WORKTREE_SECTION_HEADER_PADDING_LEFT = PROJECT_GROUP_HEADER_BASE_PADDING
 export const PROJECT_GROUP_HEADER_INDENT = 10
+// Why: a workspace is one tree step inside its project, so its status glyph sits where a nested
+// project header's icon would; 3px squares card margin+border+lane+gap minus pullback with the header.
+const GROUPED_CARD_TITLE_HEADER_LABEL_OFFSET = PROJECT_GROUP_HEADER_INDENT + 3
 export const MAX_PROJECT_GROUP_HEADER_DEPTH = 6
 
 function clampDepth(depth: number): number {

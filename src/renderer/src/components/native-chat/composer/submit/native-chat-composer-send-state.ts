@@ -8,6 +8,7 @@ import {
   structuredAgentSessionCommandChangesConversation
 } from '../../../../../../shared/agent-session/view/structured-agent-session-composer'
 import type { Translate } from '../../../../i18n/use-translate'
+import type { NativeChatSuggestedReplyOffer } from '../../../../../../shared/native-chat/input/composer/native-chat-suggested-reply-prefill'
 
 export type NativeChatComposerSendState = {
   /** Why Send is disabled, when the user can do something about it. */
@@ -23,6 +24,8 @@ export type NativeChatComposerSendState = {
   chordSteersHead: boolean
   /** The agent's guess at the next prompt, shown in place of the placeholder of an empty, idle composer. */
   promptSuggestion: string | undefined
+  /** Orca's suggested reply while the composer could take it; the field fills an empty box with it. */
+  suggestedReply: NativeChatSuggestedReplyOffer | undefined
 }
 
 /** What the composer's Send/Stop button offers now, and whether it can be pressed. */
@@ -99,6 +102,15 @@ export function nativeChatComposerSendState(
         ? 'steer'
         : 'queue'
       : undefined
+  // Either kind of suggestion only while an idle composer could take it.
+  const offer =
+    !input.isWorking &&
+    !input.disabled &&
+    transport?.sendOut !== true &&
+    !input.editSession &&
+    input.goalMode !== true
+      ? (transport?.promptSuggestion ?? undefined)
+      : undefined
   return {
     // The host's reason labels Send only while it holds this draft.
     sendBlockedReason:
@@ -115,14 +127,9 @@ export function nativeChatComposerSendState(
       !input.editSession &&
       (alternateSend === 'steer' || !input.isWorking),
     promptSuggestion:
-      input.draft === '' &&
-      input.imageAttachments.length === 0 &&
-      !input.isWorking &&
-      !input.disabled &&
-      transport?.sendOut !== true &&
-      !input.editSession &&
-      input.goalMode !== true
-        ? (transport?.promptSuggestion?.text ?? undefined)
-        : undefined
+      offer && offer.origin !== 'orca' && input.draft === '' && input.imageAttachments.length === 0
+        ? offer.text
+        : undefined,
+    suggestedReply: offer?.origin === 'orca' ? { id: offer.id, text: offer.text } : undefined
   }
 }

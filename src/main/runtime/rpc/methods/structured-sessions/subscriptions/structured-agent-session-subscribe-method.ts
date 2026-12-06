@@ -84,6 +84,7 @@ export const STRUCTURED_AGENT_SESSION_SUBSCRIBE_METHOD = defineStreamingMethod({
       ...(params.cursor ? { cursor: params.cursor } : {}),
       snapshotCatchUp: clientSupportsSnapshotCatchUp(ctx),
       ...(capabilities?.promptSuggestions === 1 ? { showsPromptSuggestions: true } : {}),
+      ...(capabilities?.suggestedReplies === 1 ? { showsSuggestedReplies: true } : {}),
       ...(appends ? { holdsTextBase: appends.holdsBase } : {}),
       ...(viewer
         ? {

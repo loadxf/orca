@@ -32,6 +32,9 @@ import { HostProjectsSectionHeader, HostSectionHeader } from './host-section-hea
 import { PROJECTS_SECTION_GROUP_KEY } from '../../../../src/shared/sidebar-list/sections/group-keys'
 import { useSlowPendingKeys } from './use-slow-pending-keys'
 import { useHostBotNewChat } from './use-host-bot-new-chat'
+import { useHostBotOptions } from './use-host-bot-options'
+import { useHostFoldAll } from './use-host-fold-all'
+import { FoldAllButton } from '../../components/list/FoldAllButton'
 import { FoldRow, useHostListFolds } from './host-list-fold'
 import { useReduceMotion } from '../../platform/accessibility/use-reduced-motion'
 import { useHostMutationDrafts } from '../../query/host-mutation-drafts'
@@ -154,6 +157,7 @@ export function HostWorkspaceList({
   const { setActionTarget } = state
   const { openWorktreeSession, setWorktreeUnread, togglePin } = actions
   const startBotChat = useHostBotNewChat(controller)
+  const { open: openBotOptions, sheet: botOptionsSheet } = useHostBotOptions(controller)
   const canCreate = connState === 'connected' && !isReadOnly
   const { pinnedIds } = state
   // The writes change identity with every catalog read; rows keep one callback so a poll that
@@ -169,6 +173,10 @@ export function HostWorkspaceList({
   const toggleRowPin = useCallback((row: Worktree) => rowWrites.current.togglePin(row), [])
   const statusLive = connState === 'connected'
   const searching = state.search.trim().length > 0
+  const foldAll = useHostFoldAll(controller, searching)
+  // Beside the Projects header under Bots, else on its own line above the first group.
+  const foldAllButton = foldAll ? <FoldAllButton {...foldAll} /> : null
+  const projectsHeaderShown = sections.some((section) => section.projectsHeader)
 
   const renderSectionHeader = useCallback(
     ({ section }: { section: Section }) => {
@@ -181,6 +189,7 @@ export function HostWorkspaceList({
             collapsed={collapsedGroups.has(PROJECTS_SECTION_GROUP_KEY) && !searching}
             pending={pendingCollapseKeys.has(PROJECTS_SECTION_GROUP_KEY)}
             onToggle={() => toggleCollapsed(PROJECTS_SECTION_GROUP_KEY)}
+            action={foldAllButton}
           />
         )
       }
@@ -211,7 +220,8 @@ export function HostWorkspaceList({
       repoLookById,
       toggleCollapsed,
       bots,
-      searching
+      searching,
+      foldAllButton
     ]
   )
 
@@ -253,6 +263,7 @@ export function HostWorkspaceList({
               pairedHostId={hostId ?? null}
               client={controller.client}
               onBotNewChat={startBotChat}
+              onBotOptions={openBotOptions}
               // worktree.set resolves git worktrees only, so a folder workspace offers no swipe.
               {...(swipeable(item, view)
                 ? {
@@ -286,7 +297,8 @@ export function HostWorkspaceList({
       toggleWorktreeLineage,
       offline,
       controller.client,
-      startBotChat
+      startBotChat,
+      openBotOptions
     ]
   )
 
@@ -323,13 +335,14 @@ export function HostWorkspaceList({
     chatsHidden && connState === 'connected' ? (
       <DesktopLinkPairingBanner onRepair={() => router.push('/pair-scan')} />
     ) : null
-  const listHeader = desktopLinkBanner ? (
+  const listHeader = (
     <>
       {pageTitle?.element}
       {desktopLinkBanner}
+      {foldAllButton && hasRows && !projectsHeaderShown ? (
+        <View style={styles.foldAllLine}>{foldAllButton}</View>
+      ) : null}
     </>
-  ) : (
-    pageTitle?.element
   )
 
   return (
@@ -386,6 +399,7 @@ export function HostWorkspaceList({
         />
       )}
       {bots.sheets}
+      {botOptionsSheet}
       <TransientToast message={notice} bottomInset={bottomBarHeight} />
     </>
   )

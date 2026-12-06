@@ -52,7 +52,7 @@ export function useMobileSessionMarkdownActions(scope: MobileSessionMarkdownActi
     markdownSaveInFlightRef,
     showToast,
     readMarkdownTab,
-    dictationLeaveHold: { hold: holdLeaveForDictation, holdsLeave: dictationHoldsLeave }
+    dictationLeaveHold: { hold: holdLeaveForDictation, holdLeavingPage, holdsLeave: holdsDictation }
   } = scope
   const clipboard = useClipboardWriter()
   const executionHost = useWorkspaceExecutionHost()
@@ -151,10 +151,10 @@ export function useMobileSessionMarkdownActions(scope: MobileSessionMarkdownActi
   )
 
   const requestLeave = useCallback(
-    // New chat from the side column passes what to do once the chat's drafts and dictation settle.
-    (target: 'back' | 'computer' | (() => void)) => {
+    // New chat passes what to do once drafts and dictation settle; it leaves the whole page.
+    (target: 'back' | 'computer' | (() => void), leavesPage = false) => {
       leaveTargetRef.current = target
-      if (holdLeaveForDictation()) {
+      if (leavesPage ? holdLeavingPage() : holdLeaveForDictation()) {
         return
       }
       const dirtyDrafts = getDirtyMarkdownDrafts()
@@ -165,7 +165,7 @@ export function useMobileSessionMarkdownActions(scope: MobileSessionMarkdownActi
       Keyboard.dismiss()
       setLeaveDrafts(dirtyDrafts)
     },
-    [getDirtyMarkdownDrafts, holdLeaveForDictation, leaveSession]
+    [getDirtyMarkdownDrafts, holdLeaveForDictation, holdLeavingPage, leaveSession]
   )
   const requestLeaveSession = useCallback(() => requestLeave('back'), [requestLeave])
   // A pick in the drawer can close this chat, so its drafts and dictation are settled first.
@@ -178,14 +178,14 @@ export function useMobileSessionMarkdownActions(scope: MobileSessionMarkdownActi
   // Native always claims Back to avoid root exit; the web shell already pops, so only dirty drafts and dictation need a claim.
   const hasDirtyDraft = getDirtyMarkdownDrafts().length > 0
   useBackClaim(
-    Platform.OS === 'web' && !hasDirtyDraft && !dictationHoldsLeave
+    Platform.OS === 'web' && !hasDirtyDraft && !holdsDictation
       ? null
       : () => {
           requestLeaveSession()
           return true
         }
   )
-  useSessionLeaveGuard(dictationHoldsLeave ? holdLeaveForDictation : null)
+  useSessionLeaveGuard(holdsDictation ? holdLeaveForDictation : null)
 
   const discardMarkdownLocalContent = useCallback(
     (tab: Extract<MobileSessionTab, { type: 'markdown' }>) => {

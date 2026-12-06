@@ -38,5 +38,14 @@ export const FORK_GATED_RPC_METHODS: ReadonlySet<string> = new Set([
   'bots.fork.setProjectMemorySharing',
   'bots.fork.fileChat',
   'bots.fork.approveProjectJoin',
-  'bots.fork.continueWithModel'
+  'bots.fork.continueWithModel',
+  // The assistant's own settings: refused to any agent outright (assistant-own-settings-gate.ts).
+  'bots.fork.assistantSettings',
+  'bots.fork.setAssistantAlwaysAllow',
+  'bots.fork.setAssistantToolFreeAgent',
+  'bots.fork.setAssistantLimits',
+  'bots.fork.setAssistantRoutines',
+  'bots.fork.setAssistantFollowUps',
+  'bots.fork.checkAssistantProvider',
+  'bots.fork.reviewAssistantChatsNow'
 ])

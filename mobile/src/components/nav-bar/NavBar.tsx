@@ -6,6 +6,7 @@ import {
   Text,
   View,
   type StyleProp,
+  type ViewProps,
   type ViewStyle
 } from 'react-native'
 import { ChevronDown } from 'lucide-react-native'
@@ -16,6 +17,7 @@ import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import { useWorkingSweep } from '../motion/use-working-motion'
 import { MiddleCutFileName } from '../text/MiddleCutFileName'
 import { NAV_BAR_BUTTON_SIZE, NavBarButtonOnSheetContext } from './NavBarButton'
+import { NavBarRailHookContext } from './nav-bar-rail-context'
 
 export const NAV_BAR_HEIGHT = 52
 
@@ -43,6 +45,8 @@ type NavBarProps = {
   dividerOpacity?: Animated.AnimatedInterpolation<number>
   /** From useRefreshHint: shown data is refreshing in the background. */
   refreshing?: boolean
+  /** False keeps the buttons in the bar on a closed iPhone Duo, for a bar that hands them to its side column itself. */
+  rail?: boolean
 }
 
 // The one top bar: leading button, a centred compact title, and up to two trailing buttons.
@@ -59,10 +63,22 @@ export function NavBar({
   grouped = false,
   titleOpacity,
   dividerOpacity,
-  refreshing = false
+  refreshing = false,
+  rail = true
 }: NavBarProps) {
   const styles = useThemedStyles(stylesSheet)
   const onSheet = useContext(NavBarButtonOnSheetContext)
+  // On a closed iPhone Duo the buttons go down the side status column, and the bar keeps the title.
+  const useRail = useContext(NavBarRailHookContext)
+  const slots = useRail(leading, trailing, rail)
+  // Drawn in the column, the buttons keep their places here unseen, so a menu drops from their corner.
+  const held: ViewProps = slots.hidden
+    ? {
+        pointerEvents: 'none',
+        accessibilityElementsHidden: true,
+        importantForAccessibility: 'no-hide-descendants'
+      }
+    : {}
   return (
     <NavBarButtonOnSheetContext value={grouped || onSheet}>
       <View
@@ -74,7 +90,9 @@ export function NavBar({
         ]}
       >
         <View style={styles.bar}>
-          <View style={styles.side}>{leading}</View>
+          <View style={[styles.side, slots.hidden && styles.placeHeld]} {...held}>
+            {slots.leading}
+          </View>
           <Animated.View style={[styles.center, titleOpacity && { opacity: titleOpacity }]}>
             {center ?? (
               <>
@@ -108,7 +126,9 @@ export function NavBar({
               </>
             )}
           </Animated.View>
-          <View style={[styles.side, styles.trailing]}>{trailing}</View>
+          <View style={[styles.side, styles.trailing, slots.hidden && styles.placeHeld]} {...held}>
+            {slots.trailing}
+          </View>
         </View>
         {accessory !== undefined && accessory !== null ? (
           <View style={styles.accessory}>{accessory}</View>
@@ -286,6 +306,9 @@ const stylesSheet = themedStyleSheet((colors) => ({
   },
   trailing: {
     justifyContent: 'flex-end'
+  },
+  placeHeld: {
+    opacity: 0
   },
   center: {
     flexShrink: 1,

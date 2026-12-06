@@ -8,14 +8,17 @@ import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { useClipboardWriter } from '../platform/clipboard/clipboard'
 import { useOpenMobileSession } from '../session/use-open-mobile-session'
 import type { HostProfile } from '../host-catalog/host-profile'
-import type { AgentActivityChange, AgentListRow } from './agent-list-rows'
+import {
+  agentListRowCondition,
+  type AgentActivityChange,
+  type AgentListRow
+} from './agent-list-rows'
 import type { AgentListRowHandlers } from './MobileAgentListRows'
 import type { AgentActivityFailure } from './use-agent-activity-writes'
 import {
   chatPaneKey,
   chatPaneKeySessionId
 } from '../../../src/shared/agent-session/view/chat-pane-address'
-import { classifyAgentDotCondition } from '../../../src/shared/fork-bots/chat-condition-status'
 import { folderWorkspaceKey } from '../../../src/shared/workspace/identity/workspace-scope'
 import {
   MobileForkChatActionDrawer,
@@ -27,6 +30,7 @@ import {
   type MobileForkChatOpenTarget
 } from '../fork-bots/mobile-fork-chat-actions'
 import { useHostClient } from '../transport/connection/host-client-hooks'
+import { scopeRpcClientToExecutionHost } from '../worktree/execution-hosts/execution-host-scoped-rpc-client'
 import { usePrefetchMobileSwitchProviders } from '../fork-bots/mobile-switch-providers'
 
 /**
@@ -46,13 +50,22 @@ export function useAgentListRowActions(
   const clipboard = useClipboardWriter()
   const { message, showToast } = useTransientToast()
   const [target, setTarget] = useState<AgentListRow | null>(null)
-  // Switch provider or Handoff to bot for a row's chat, opened once the row's sheet has closed.
+  // Switch provider or Handoff to bot for a row's chat, opened once the row's sheet has closed;
+  // kept, not `open`, while its drawer slides away.
   const [chatDrawer, setChatDrawer] = useState<{
     kind: Exclude<ActionDrawerKind, null>
     row: AgentListRow
     sessionId: string
+    open: boolean
   } | null>(null)
-  const { client: drawerClient } = useHostClient(chatDrawer?.row.hostId ?? target?.hostId)
+  const actionRow = chatDrawer?.row ?? target
+  const { client: pairedClient } = useHostClient(actionRow?.hostId)
+  // A relayed server's chat takes its calls through the paired desktop, routed to that server.
+  const serverHost = actionRow?.entry.executionHost
+  const drawerClient =
+    pairedClient && serverHost
+      ? scopeRpcClientToExecutionHost(pairedClient, serverHost)
+      : pairedClient
   usePrefetchMobileSwitchProviders(
     drawerClient,
     target && !target.offline ? chatPaneKeySessionId(target.entry.agent.paneKey) : null
@@ -66,7 +79,8 @@ export function useAgentListRowActions(
         name: row.entry.workspaceName,
         // Home's lists span desktops, so Back returns to them rather than to this desktop's list.
         standalone: true,
-        ...(withPane ? { paneKey: row.entry.agent.paneKey } : {})
+        ...(withPane ? { paneKey: row.entry.agent.paneKey } : {}),
+        ...(row.entry.executionHost ? { executionHost: row.entry.executionHost } : {})
       }),
     [openMobileSession]
   )
@@ -127,14 +141,16 @@ export function useAgentListRowActions(
       worktreeId:
         next.kind === 'chat' ? row.entry.worktreeId : folderWorkspaceKey(next.folderWorkspaceId),
       paneKey: chatPaneKey(next.sessionId),
-      standalone: true
+      standalone: true,
+      // A handoff's bot chat runs on the same server as the chat it came from.
+      ...(row.entry.executionHost ? { executionHost: row.entry.executionHost } : {})
     })
   const chatActions = (row: AgentListRow): ActionSheetAction[] => {
     const sessionId = chatPaneKeySessionId(row.entry.agent.paneKey)
     if (!sessionId || row.offline) {
       return []
     }
-    const condition = classifyAgentDotCondition(row.dotState)
+    const condition = agentListRowCondition(row)
     const finish = (): void => {
       if (!drawerClient) {
         return
@@ -161,8 +177,8 @@ export function useAgentListRowActions(
     }
     return forkChatMenuActions(
       {
-        onSwitchProvider: () => setChatDrawer({ kind: 'switch', row, sessionId }),
-        onHandoffToBot: () => setChatDrawer({ kind: 'handoff', row, sessionId }),
+        onSwitchProvider: () => setChatDrawer({ kind: 'switch', row, sessionId, open: true }),
+        onHandoffToBot: () => setChatDrawer({ kind: 'handoff', row, sessionId, open: true }),
         ...(condition === 'done' || condition === 'resolve' ? { onFinish: finish } : {})
       },
       t,
@@ -235,11 +251,12 @@ export function useAgentListRowActions(
       />
       {chatDrawer && drawerClient ? (
         <MobileForkChatActionDrawer
-          kind={chatDrawer.kind}
+          kind={chatDrawer.open ? chatDrawer.kind : null}
           client={drawerClient}
           sessionId={chatDrawer.sessionId}
           current={{ agent: chatDrawer.row.entry.agent.agentType, model: null }}
-          onClose={() => setChatDrawer(null)}
+          onClose={() => setChatDrawer((shown) => shown && { ...shown, open: false })}
+          onAfterClose={() => setChatDrawer((shown) => (shown?.open ? shown : null))}
           openChat={(next) => openForkChat(chatDrawer.row, next)}
           showToast={showToast}
         />

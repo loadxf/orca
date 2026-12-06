@@ -37,6 +37,9 @@ export type AgentSessionTurnActivity = { turnId: string; text: string }
 export type AgentSessionPromptSuggestion = {
   id: string
   text: string
+  /** Orca wrote it (the host's Suggest next message), so a composer may fill an empty box with it;
+   *  absent is the agent's own guess, shown only as a hint. */
+  origin?: 'orca'
 }
 
 /** Newest turn across the whole journal, including off-page long-running turns. null means no turn; older hosts omit it and clients derive from loaded rows. */

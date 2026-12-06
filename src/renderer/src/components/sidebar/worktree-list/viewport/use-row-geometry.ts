@@ -3,6 +3,7 @@ import type React from 'react'
 import type { RenderRow } from '../listing/render-row'
 import type { LineageRowProjection } from '../listing/lineage-row-projection'
 import type { WorktreeListVirtualizer } from './use-virtualizer'
+import { WORKTREE_SIDEBAR_ROW_SPACING, WORKTREE_SIDEBAR_SIBLING_SPACING } from './virtual-rows'
 import { getWorktreeHostIdentity } from '../../../../../../shared/worktree/host-qualified-identity'
 import { getWorktreeDragUnitGroups, type WorktreeDragUnitGroup } from '../drag/worktree-drag-units'
 import { getWorktreeDragIndexes } from '../drag/groups'
@@ -168,8 +169,8 @@ export function useWorktreeRowGeometry(args: {
             next && range.next !== undefined
               ? Math.max(0, next.start + projection.frames[range.next].before - bottom)
               : projection.frames[range.first].parent === null
-                ? 6
-                : 4
+                ? WORKTREE_SIDEBAR_ROW_SPACING
+                : WORKTREE_SIDEBAR_SIBLING_SPACING
           return [
             {
               worktreeId: range.identity,

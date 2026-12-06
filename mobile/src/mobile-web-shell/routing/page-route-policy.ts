@@ -1,6 +1,7 @@
 import type { MobileWebBundleManifestRead } from '../../transport/web-bundle/mobile-web-bundle-reply-schemas'
 import { BRIDGE_TERMINAL_KEY_RAIL_GRANT } from '../bridge/native-capabilities/bridge-terminal-key'
 import { BRIDGE_HEADER_RAIL_GRANT } from '../bridge/native-capabilities/bridge-header-rail'
+import { BRIDGE_PAGE_BAR_RAIL_GRANT } from '../bridge/native-capabilities/bridge-page-bar-rail'
 import { BRIDGE_EXTERNAL_NAVIGATION_GRANT } from './cancelled-navigation-target'
 import { BRIDGE_HAPTICS_GRANT } from '../bridge/native-capabilities/bridge-haptics-notify'
 import { BRIDGE_NATIVE_VERB_NAMES } from '../bridge/native-capabilities/bridge-native-verbs'
@@ -22,6 +23,8 @@ export const MOBILE_WEB_SHELL_GRANTS = [
   BRIDGE_TERMINAL_KEY_RAIL_GRANT,
   // The same column for a chat's header buttons, whose presses it forwards to the page.
   BRIDGE_HEADER_RAIL_GRANT,
+  // And for any other page's bar, whose buttons it draws from their description.
+  BRIDGE_PAGE_BAR_RAIL_GRANT,
   // Spread rather than restated: the verb table is keyed on this same tuple, so a verb cannot be
   // advertised without a row and a row cannot exist without being advertised.
   ...BRIDGE_NATIVE_VERB_NAMES

@@ -142,6 +142,14 @@ export function structuredWorkerOwesWork(
   )
 }
 
+/** Orchestration still owns this chat as a worker; one released to the person is a chat again. */
+export function isOwnedStructuredWorkerChat(
+  db: OrchestrationDb | null,
+  record: Pick<AgentSessionConversationView, 'sessionId' | 'location'>
+): boolean {
+  return !!db && ownedWorkerIncarnation(db, record) !== null
+}
+
 /** The first task this worker still owes, which names its chat. */
 export function structuredWorkerOpenTaskTitle(
   db: OrchestrationDb | null,

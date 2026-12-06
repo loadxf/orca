@@ -8,6 +8,7 @@ import { spacing } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import type { HomeBotRow } from '../bots/home-bot-rows'
 import { MobileHomeBotRows } from '../bots/MobileHomeBotRow'
+import { useHomeBotOptions } from '../bots/use-home-bot-options'
 import { homeListStylesSheet } from '../home-list-styles'
 import { MobileHomeSectionHeading } from '../MobileHomeSectionHeading'
 import { MobileHomePageEmpty } from '../pages/MobileHomePageEmpty'
@@ -35,6 +36,8 @@ export function MobileHomeNeedsMePage(props: {
   const { data } = props
   const tabTitle = useMobileHomePageTitle()
   const title = t('home.menu.needsMe', 'Needs me')
+  // The page holds the options, so a bot leaving the list doesn't drop them mid-pick.
+  const options = useHomeBotOptions()
   const bots = useMemo(() => data.bots.rows.filter((row) => row.needsYou > 0), [data.bots.rows])
   // A bot's own chats and its workers wait under its row.
   const { agentsNeedingYou, bots: botRows, worktreeInfo } = data
@@ -72,7 +75,12 @@ export function MobileHomeNeedsMePage(props: {
                 first
               />
               <View style={list.group}>
-                <MobileHomeBotRows rows={bots} grouped onOpen={props.onOpenBot} />
+                <MobileHomeBotRows
+                  rows={bots}
+                  grouped
+                  onOpen={props.onOpenBot}
+                  onOptions={options.open}
+                />
               </View>
             </>
           ) : null}
@@ -97,6 +105,7 @@ export function MobileHomeNeedsMePage(props: {
           ) : null}
         </View>
       </ScrollAnimated.ScrollView>
+      {options.sheet}
     </>
   )
 }

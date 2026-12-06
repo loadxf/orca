@@ -293,6 +293,7 @@ const AgentBranch = React.memo(function AgentBranch({
     childAgentCount: hasChildren ? children.keys.length : undefined,
     childAgentsExpanded: expanded,
     collapsedChildAgentsState: hasChildren && !expanded ? children.signal : undefined,
+    childAgentsState: children.signal,
     onToggleChildAgents:
       hasChildren && !context.targets ? () => context.toggleLineage(paneKey) : undefined,
     isFocusedPane: paneKey === context.focusedPaneKey || (!expanded && focusedDescendant),

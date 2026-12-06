@@ -11,8 +11,14 @@ import type { StructuredSessionOpenSource } from '../../../src/shared/agent-sess
 import { mobileStructuredSessionOpenMessage } from './native-chat/agent-session/mobile-structured-session-open-message'
 import { isStructuredAgentId } from '../../../src/shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle-encoding'
 import type { MobileSessionTab } from './tabs/mobile-session-tabs'
+import { launchedSelection } from './tabs/pending-session-selection'
 import type { useMobileSessionTabSwitching } from './tabs/use-mobile-session-tab-switching'
 import type { MobileSessionKeyboardStateModel } from '../terminal/session/input-controls/use-mobile-session-keyboard-state'
+
+/** `stale`: a reconnect, a new client or the open's own deadline dropped it before it landed, so
+ *  asking again is safe; `superseded`: the phone (or a later open) chose something else, so it must
+ *  not be repeated. */
+export type MobileStructuredSessionOpenOutcome = 'done' | 'stale' | 'superseded'
 
 export function useMobileStructuredSessionOpening(
   scope: Pick<
@@ -41,15 +47,15 @@ export function useMobileStructuredSessionOpening(
   )
   const live = useRef<typeof owner | null>(owner)
   const attempt = useRef(0)
+  // Only new opens count as attempts: a changed owner drops an open as stale, not as a choice.
   useLayoutEffect(() => {
     live.current = owner
     return () => {
       live.current = null
-      attempt.current++
     }
   }, [owner])
   return useCallback(
-    async (source: StructuredSessionOpenSource) => {
+    async (source: StructuredSessionOpenSource): Promise<MobileStructuredSessionOpenOutcome> => {
       const ticket = ++attempt.current
       const sourceId = scope.activeSessionTabIdRef.current
       if (sourceId && scope.sessionTabsRef.current.some((tab) => tab.id === sourceId)) {
@@ -57,13 +63,20 @@ export function useMobileStructuredSessionOpening(
       }
       const selected = scope.selectedSessionTabIdRef.current
       const pending = scope.pendingSelectionRef.current
-      const current = () =>
-        live.current === owner &&
-        ticket === attempt.current &&
-        scope.pendingSelectionRef.current === pending &&
-        scope.selectedSessionTabIdRef.current === selected
+      // A requested pane outlives the host's own tab updates (a new bot chat lands while the desktop
+      // still shows its Home chat, or acks an earlier pick); only a new pick on the phone wins.
+      const requested = source.kind === 'notification'
+      const picked = () => {
+        const now = scope.pendingSelectionRef.current
+        return now !== pending && (!requested || now !== null)
+      }
+      const chosenElsewhere = () =>
+        ticket !== attempt.current ||
+        picked() ||
+        (!requested && scope.selectedSessionTabIdRef.current !== selected)
+      const current = () => live.current === owner && !chosenElsewhere()
       if (!client || connState !== 'connected') {
-        return
+        return 'stale'
       }
       const result = await openMobileStructuredSession({
         client,
@@ -78,8 +91,13 @@ export function useMobileStructuredSessionOpening(
           )
         }
       })
-      if (!current()) {
-        return
+      // A choice on the phone wins over everything, so a retry never undoes it.
+      if (chosenElsewhere()) {
+        return 'superseded'
+      }
+      // The connection, the client or the open's deadline moved under it (its own `superseded`).
+      if (live.current !== owner || result.kind === 'superseded') {
+        return 'stale'
       }
       if (result.kind === 'opened') {
         if (result.target.worktreeId !== worktreeId) {
@@ -95,6 +113,12 @@ export function useMobileStructuredSessionOpening(
             isActive: false
           }
           switchSessionTab(tab, { activate: false })
+          if (!existing) {
+            // Listed a few snapshots later; until then one without it must not drop the pick.
+            scope.pendingSelectionRef.current = launchedSelection(`open:${result.tab.id}`, {
+              sessionId: result.target.sessionId
+            })
+          }
         }
       } else if (result.kind === 'failed' && result.failure.reason === 'workspace-missing') {
         router.replace(hostRouteWithNotice(hostId, 'worktree-missing'))
@@ -114,6 +138,7 @@ export function useMobileStructuredSessionOpening(
           3_000
         )
       }
+      return 'done'
     },
     [
       owner,

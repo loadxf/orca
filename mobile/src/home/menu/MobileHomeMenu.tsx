@@ -51,7 +51,11 @@ export function MobileHomeMenu(props: {
   selectedPage?: HomeMenuPage | null
   onOpenPage: (page: HomeMenuPage) => void
   onOpenChat: (row: AgentListRow) => void
+  /** A Recents row's long press: the chat's options sheet. */
+  onChatOptions?: (row: AgentListRow) => void
   onOpenBot: (row: HomeBotRow) => void
+  /** A bot's long press opens its options; off in the drawer, whose picks are carried out by Home. */
+  botOptions?: boolean
   onPairDesktop: () => void
   onPastePairingCode: (code: string) => void
 }) {
@@ -103,6 +107,7 @@ export function MobileHomeMenu(props: {
       }
     : null
 
+  // With its buttons in the side column the title bar goes, so the list starts at the top.
   const header = searching ? (
     <View style={[styles.header, column, inBand]}>
       <MobileSearchField
@@ -120,21 +125,21 @@ export function MobileHomeMenu(props: {
         <Text style={styles.cancel}>{t('common.cancel', 'Cancel')}</Text>
       </Pressable>
     </View>
-  ) : (
+  ) : props.buttonsInRail ? null : (
     // The page is grey, so the round buttons take the fill that reads on it.
     <NavBarButtonOnSheetContext value>
       <View style={[styles.header, column, inBand]}>
         <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>
           {t('home.menu.title', 'Orca')}
         </Text>
-        {paired && !props.buttonsInRail ? (
+        {paired ? (
           <NavBarButton
             icon={Search}
             accessibilityLabel={t('home.menu.search', 'Search')}
             onPress={openSearch}
           />
         ) : null}
-        {props.panel && !props.buttonsInRail ? (
+        {props.panel ? (
           <NavBarButton
             icon={PanelLeft}
             accessibilityLabel={props.panel.accessibilityLabel}
@@ -150,7 +155,7 @@ export function MobileHomeMenu(props: {
     <View
       ref={topChrome.ref}
       onLayout={topChrome.onLayout}
-      style={!band && { paddingTop: props.topInset }}
+      style={(!band || !header) && { paddingTop: props.topInset }}
     >
       {header}
     </View>
@@ -203,12 +208,18 @@ export function MobileHomeMenu(props: {
             query={query}
             data={data}
             onOpenChat={props.onOpenChat}
+            onChatOptions={props.onChatOptions}
             onOpenBot={props.onOpenBot}
+            botOptions={props.botOptions !== false}
             onClear={() => setQuery('')}
           />
         ) : searching ? (
           // Until something is typed, every chat to pick from.
-          <MobileHomeRecentChats rows={recent} onOpen={props.onOpenChat} />
+          <MobileHomeRecentChats
+            rows={recent}
+            onOpen={props.onOpenChat}
+            onLongPress={props.onChatOptions}
+          />
         ) : (
           <>
             {props.appMoveBanner === false ? null : (
@@ -224,6 +235,7 @@ export function MobileHomeMenu(props: {
             <MobileHomeRecentChats
               rows={recent}
               onOpen={props.onOpenChat}
+              onLongPress={props.onChatOptions}
               onViewAll={() => props.onOpenPage('chats')}
             />
             <View style={styles.notice}>

@@ -191,7 +191,10 @@ export function MobileMenuDrawer() {
                 panel={panel}
                 onOpenPage={(page) => carryOut({ kind: 'page', page })}
                 onOpenChat={(row) => carryOut({ kind: 'chat', row })}
+                // Home shows a chat's options, as it opens a tapped one: no sheet over the drawer's window.
+                onChatOptions={(row) => carryOut({ kind: 'chat-options', row })}
                 onOpenBot={(row) => carryOut({ kind: 'bot', row })}
+                botOptions={false}
                 onPairDesktop={() => router.replace('/pair-scan')}
                 onPastePairingCode={(code) => {
                   handOffPastedPairingCode(code)

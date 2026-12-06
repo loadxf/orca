@@ -6,7 +6,6 @@ import { NavBarButton } from '../../components/nav-bar/NavBarButton'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { PageTitle, useCollapsingTitle } from '../../components/nav-bar/PageTitle'
 import { MobileHomePageComputerLine, type HomePageComputer } from './MobileHomePageComputer'
-import { usePublishedHomePageRail } from '../menu/home-page-rail'
 
 export type MobileHomePageTitleState = ReturnType<typeof useMobileHomePageTitle>
 
@@ -103,13 +102,11 @@ export function MobileHomePageHeader(props: {
         onPress={props.onBack}
       />
     ) : undefined)
-  // On a closed iPhone Duo they go down the side status column, and the bar keeps the title.
-  const inRail = usePublishedHomePageRail(leading, props.trailing)
   return (
     <NavBar
       // Home's pages are grey under white groups, so the bar takes their grey.
       grouped
-      leading={inRail ? undefined : leading}
+      leading={leading}
       title={props.title}
       subtitle={computer ? computer.label : undefined}
       center={
@@ -129,7 +126,7 @@ export function MobileHomePageHeader(props: {
           </View>
         ) : undefined
       }
-      trailing={inRail ? undefined : props.trailing}
+      trailing={props.trailing}
       titleOpacity={tabTitle.collapsing.barTitleOpacity}
       dividerOpacity={tabTitle.collapsing.barDividerOpacity}
     />
@@ -141,10 +138,13 @@ export function MobileHomePageTitle(props: {
   title: string
   tabTitle: MobileHomePageTitleState
   computer?: HomePageComputer | null
+  /** A small control right after the title, e.g. Collapse all. */
+  accessory?: ReactNode
 }) {
   return (
     <PageTitle
       title={props.title}
+      accessory={props.accessory}
       subtitle={
         props.computer ? <MobileHomePageComputerLine computer={props.computer} /> : undefined
       }

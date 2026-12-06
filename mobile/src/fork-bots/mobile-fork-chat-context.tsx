@@ -2,13 +2,22 @@ import { createContext, useContext } from 'react'
 import { Keyboard } from 'react-native'
 import {
   classifyActiveChatCondition,
+  type ChatChildWork,
   type ChatConditionStatus
 } from '../../../src/shared/fork-bots/chat-condition-status'
+import {
+  backgroundTasksChildWork,
+  mergeChatChildWork,
+  workerDockChildWork
+} from '../../../src/shared/fork-bots/chat-child-work'
+import type { WorkerDockEntry } from '../../../src/shared/orchestration/dock/worker-dock'
+import type { MobileStructuredBackgroundTasks } from '../session/native-chat/input/tasks/use-mobile-structured-background-tasks'
 import type { StructuredSessionOpenSource } from '../../../src/shared/agent-session/view/open-structured-agent-session'
 import { chatPaneKey } from '../../../src/shared/agent-session/view/chat-pane-address'
 import { folderWorkspaceKey } from '../../../src/shared/workspace/identity/workspace-scope'
 import { useOpenMobileSession } from '../session/use-open-mobile-session'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
+import type { ConnectionState } from '../transport/connection/connection-state'
 import {
   tryHandleMobileForkChatNlCommand,
   type MobileForkChatOpenTarget
@@ -55,6 +64,9 @@ export function MobileForkChatSessionScope({
     worktreeName?: string | null
     showToast?: (message: string, durationMs?: number) => void
     openNativeSession: (source: StructuredSessionOpenSource) => Promise<unknown>
+    /** The desktop list's word on this chat's workers in any workspace. */
+    activeSessionTab?: { listedWorking?: true; childNeedsYou?: true } | null
+    connState?: ConnectionState
   }
   nativeChatController: {
     nativeChatAgent: string | null
@@ -65,6 +77,9 @@ export function MobileForkChatSessionScope({
     nativeChatUnresolvedFailureRows: ReadonlySet<string>
     nativeChatLatestTurnStopped: boolean
     nativeChatSessionLive: boolean
+    nativeChatBackgroundTasks?: MobileStructuredBackgroundTasks | null
+    nativeChatWorkerDock?: readonly WorkerDockEntry[]
+    nativeChatWorkerApprovals?: { open: readonly unknown[] }
   }
   children: React.ReactNode
 }): React.JSX.Element {
@@ -85,6 +100,12 @@ export function MobileForkChatSessionScope({
       paneKey: chatPaneKey(target.sessionId)
     })
   }
+  // A disconnected tab's marks are what the desktop last said, not what its workers do now.
+  const listed = controller.connState === 'connected' ? controller.activeSessionTab : null
+  const childWork = mergeChatChildWork(
+    mobileChatChildWork(nativeChatController),
+    listed?.childNeedsYou ? 'needs-you' : listed?.listedWorking ? 'working' : null
+  )
   return (
     <MobileForkChatProvider
       value={{
@@ -94,7 +115,8 @@ export function MobileForkChatSessionScope({
         openChat,
         agent: nativeChatController.nativeChatAgent,
         projectName: controller.worktreeRepo ?? controller.worktreeName ?? null,
-        isWorking: nativeChatController.nativeChatTurnActive,
+        // Live workers or subagents keep the chat from being finished.
+        isWorking: nativeChatController.nativeChatTurnActive || childWork !== null,
         condition: classifyActiveChatCondition({
           isWorking: nativeChatController.nativeChatTurnActive,
           hasPendingPrompt:
@@ -105,13 +127,34 @@ export function MobileForkChatSessionScope({
             nativeChatController.nativeChatUnresolvedFailureRows.size > 0 ||
             nativeChatController.nativeChatLatestTurnStopped
           ),
-          hasActivity: nativeChatController.nativeChatSessionLive
+          hasActivity: nativeChatController.nativeChatSessionLive,
+          childWork
         }),
         showToast: controller.showToast
       }}
     >
       {children}
     </MobileForkChatProvider>
+  )
+}
+
+/** The chat's subagents strip and its dispatched workers, as the composer shows them above it. */
+export function mobileChatChildWork(chat: {
+  nativeChatBackgroundTasks?: MobileStructuredBackgroundTasks | null
+  nativeChatWorkerDock?: readonly WorkerDockEntry[]
+  nativeChatWorkerApprovals?: { open: readonly unknown[] }
+}): ChatChildWork {
+  const background = chat.nativeChatBackgroundTasks
+  return mergeChatChildWork(
+    backgroundTasksChildWork(
+      background?.view ?? null,
+      background?.rowContext.transportObservation === 'live'
+    ),
+    // The host's dock never says a worker waits on you; its open approval does.
+    workerDockChildWork(
+      (chat.nativeChatWorkerDock ?? []).map((row) => row.state),
+      (chat.nativeChatWorkerApprovals?.open.length ?? 0) > 0
+    )
   )
 }
 

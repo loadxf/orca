@@ -51,6 +51,8 @@ export function startStructuredAgentSessionLiveRead(args: {
     | AgentSessionTextAppendCapabilities
   /** Whether this reader shows prompt suggestions and the host takes the param; a rejection means no. */
   promptSuggestions?: Promise<boolean> | boolean
+  /** Whether this reader fills its composer with Orca's suggested replies and the host sends them. */
+  suggestedReplies?: Promise<boolean> | boolean
   liveTextViewer?: Parameters<typeof createStructuredAgentSessionSubscribeAsks>[0]['liveTextViewer']
   readCurrentRequests: (
     request: AgentSessionCurrentRequestsRead

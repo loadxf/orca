@@ -2,6 +2,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { AppearanceChatSection } from '../appearance/chat/AppearanceChatSection'
 import { ChatBehaviorSetting } from './ChatBehaviorSetting'
 import { ChatNamingSetting } from './ChatNamingSetting'
+import { ChatSuggestedRepliesSetting } from './ChatSuggestedRepliesSetting'
 import { NativeChatInlineVisualsSetting } from './NativeChatInlineVisualsSetting'
 import { SettingsSection } from '../section-layout/SettingsSection'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
@@ -120,6 +121,11 @@ export function ChatSettingsSection({
             updateSettings={updateSettings}
             hostScope={hostScope}
             forceVisible={showAllBehavior}
+          />
+          <ChatSuggestedRepliesSetting
+            settings={settings}
+            hostScope={hostScope}
+            forceVisible={matchesSettingsSearch(query, [{ title }])}
           />
           {showDesktopOnlySettings ? (
             <ChatNamingSetting

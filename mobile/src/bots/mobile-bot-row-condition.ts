@@ -1,10 +1,8 @@
 import type { BotRowStatus } from '../../../src/shared/bots/bot-row-status'
-import {
-  classifyAgentDotCondition,
-  type ChatConditionStatus
-} from '../../../src/shared/fork-bots/chat-condition-status'
+import type { ChatConditionStatus } from '../../../src/shared/fork-bots/chat-condition-status'
+import { agentRowChatCondition } from '../agents/agent-row-chat-condition'
 import type { RuntimeWorktreeAgentRow } from '../../../src/shared/worktree/catalog/runtime-worktree-contracts'
-import { agentDotState, agentRowTimeAt } from '../worktree/agent-lineage/agent-row-display'
+import { agentRowTimeAt } from '../worktree/agent-lineage/agent-row-display'
 
 /** The state a bot row says on its right: asking or working now, else how its latest chat ended,
  *  else Done. A paused or unread-state-less row (a down host's, a kept copy's) says nothing. */
@@ -15,6 +13,8 @@ export function mobileBotRowCondition(input: {
   needsYou: number
   /** Its home's agent rows: its Home Chat and side chats. */
   agents: readonly RuntimeWorktreeAgentRow[]
+  /** Its workers' workspaces still working, as its computer's Bots list counts them. */
+  workersWorking?: number
   now: number
 }): ChatConditionStatus | null {
   if (input.paused || input.dot === null) {
@@ -23,7 +23,8 @@ export function mobileBotRowCondition(input: {
   if (input.needsYou > 0 || input.dot === 'permission') {
     return 'needs-you'
   }
-  if (input.dot === 'working') {
+  // A bot whose workers still run is working, never done.
+  if (input.dot === 'working' || (input.workersWorking ?? 0) > 0) {
     return 'working'
   }
   let latest: RuntimeWorktreeAgentRow | null = null
@@ -36,10 +37,8 @@ export function mobileBotRowCondition(input: {
   if (!latest) {
     return 'done'
   }
-  // The desktop's verdict wins over the phone's clock, as the Agents list reads it.
-  const state =
-    latest.activity?.listed === true ? latest.activity.status : agentDotState(latest, input.now)
-  return classifyAgentDotCondition(state)
+  // The desktop's verdict wins over the phone's clock, as the Agents list reads it; its workers count.
+  return agentRowChatCondition(latest, input.agents, input.now)
 }
 
 /** How many threads the desktop holds unread among agent rows: a bot home's chats, a workspace's agents. */

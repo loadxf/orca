@@ -1,5 +1,6 @@
 import type { BridgeAppFrame } from '../bridge/page-lifecycle/bridge-app-resumed'
 import type { BridgeHeaderRail } from '../bridge/native-capabilities/bridge-header-rail'
+import type { BridgePageBar } from '../bridge/native-capabilities/bridge-page-bar-rail'
 import type { HostStatusReply } from '../../transport/hosts/host-status-reply-schema'
 import type {
   BridgeTerminalKeyId,
@@ -138,6 +139,8 @@ export type BridgeHostOptions = {
   onHeaderRailClaim?: (header: BridgeHeaderRail | null) => void
   /** The chat settled its leave after a New chat press in the column; the shell starts the chat. */
   onHeaderRailNewChat?: () => void
+  /** Any other page bar's buttons for the side column, or null to release `owner`'s (any, when null). */
+  onPageBarRailClaim?: (owner: string | null, bar: BridgePageBar | null) => void
   /**
    * The page applied a one-shot route param and is asking for it to be erased (ruling 34), naming
    * the value it applied. The holder of that param compares before it clears: a tap that has moved

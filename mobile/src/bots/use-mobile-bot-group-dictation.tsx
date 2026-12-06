@@ -6,6 +6,7 @@ import { useMobileDictationLive } from '../dictation/use-mobile-dictation-live'
 import type { MobileNativeChatMicProps } from '../session/native-chat/composer/dictation/MobileNativeChatComposerMic'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import { useBackClaim } from '../navigation/use-back-claim'
+import { usePageLeaveGuard } from '../components/nav-bar/page-leave-guards'
 import { MobileDictationLiveContext } from '../dictation/mobile-dictation-live-context'
 import { MobileNativeChatDictationPreviewContext } from '../session/native-chat/composer/dictation/mobile-native-chat-dictation-preview-context'
 import { MobileDictationSetupSheet } from '../dictation/setup/MobileDictationSetupSheet'
@@ -80,6 +81,8 @@ export function useMobileBotGroupDictation({
   const { dictation, dictationLeaveHold: leaveHold } = screen
   // Leaving the room's page ends its dictation, so the first Back stops it and inserts what was said.
   useBackClaim(leaveHold.holdsLeave ? leaveHold.hold : null)
+  // New chat from the side column leaves the whole page, so it stops the dictation first; the next press goes.
+  usePageLeaveGuard(leaveHold.holdsLeave ? leaveHold.holdLeavingPage : null)
   const live = useMobileDictationLive(dictation, screen.cancelDictation, hostId)
   // The mic makes this room's draft the target before it starts, as focusing its field does; another
   // room's field may still hold the page's focus.

@@ -4,6 +4,7 @@ import { isTuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent-co
 import type { StructuredAgentSessionRuntimeDeps } from '../installation/structured-agent-session-runtime-contract'
 import type { RuntimeStore } from '../../construction/runtime-store-contract'
 import { nativeChatShowsPromptSuggestions } from '../../../../shared/native-chat/settings/native-chat-appearance-settings'
+import { resolveHostOwnedSetting } from '../../../../shared/settings/host-owned-settings'
 
 /** Per-agent chat gates read from this host's current settings. */
 export function structuredAgentSettingGates(
@@ -19,7 +20,10 @@ export function structuredAgentSettingGates(
     resolveAgentFullAccess: (agent) =>
       isTuiAgent(agent) && preModeChatGetsFullAccess(agent, getSettings(), process.platform),
     piManagedExtensionsEnabled: () => isAgentStatusHooksEnabledForAgent(getSettings(), 'pi'),
-    nativeChatPromptSuggestions: () => nativeChatShowsPromptSuggestions(getSettings()),
+    // With Suggest next message on, Orca's own reply owns the composer: agents' guesses aren't asked for.
+    nativeChatPromptSuggestions: () =>
+      nativeChatShowsPromptSuggestions(getSettings()) &&
+      !resolveHostOwnedSetting(getSettings(), 'nativeChatSuggestNextMessage'),
     // Offered for this computer's chats only: a remote or WSL server runs plain Node, not Electron.
     sharedCodexServers: () =>
       process.versions.electron !== undefined &&

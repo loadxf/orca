@@ -29,7 +29,15 @@ import { getCompactAgentLineOrder } from './worktree-card-compact-agent-line-ord
 import type { ProgramStatusPresentation } from '../../../../../../shared/program-status/presentation'
 import { resolveRowProgramStatus } from '@/lib/program-status/agent-row-presentation'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
-import { classifyAgentDotCondition } from '../../../../../../shared/fork-bots/chat-condition-status'
+import {
+  chatConditionWithChildWork,
+  classifyAgentDotCondition
+} from '../../../../../../shared/fork-bots/chat-condition-status'
+import {
+  agentRowsChildWork,
+  mergeChatChildWork
+} from '../../../../../../shared/fork-bots/chat-child-work'
+import { useAgentPaneChildWork } from '@/components/activity/paired-clients/agent-pane-child-work'
 import { ChatConditionBadge } from '@/components/fork-bots/ChatConditionBadge'
 import { UnreadThreadDot } from '@/components/fork-bots/UnreadThreadDot'
 import { AGENT_ROW_FINALIZE_SESSION_ATTR } from '../../workspace-actions/context-menu/worktree-context-menu-policy'
@@ -114,6 +122,8 @@ type CompactAgentRowProps = {
   childAgentsExpanded?: boolean
   // Shown beside the collapsed count so hidden sub-agent work stays visible.
   collapsedChildAgentsState?: AgentDotState
+  /** Its most urgent live descendant, folded or not: a chat whose agents still run is not done. */
+  childAgentsState?: AgentDotState
   onToggleChildAgents?: () => void
   isFocusedPane?: boolean
   hideIdentityIcon?: boolean
@@ -133,6 +143,7 @@ export const CompactAgentRow = React.memo(function CompactAgentRow({
   childAgentCount,
   childAgentsExpanded = false,
   collapsedChildAgentsState,
+  childAgentsState,
   onToggleChildAgents,
   isFocusedPane = false,
   hideIdentityIcon = false,
@@ -179,8 +190,16 @@ export const CompactAgentRow = React.memo(function CompactAgentRow({
   const model = agent.entry.model?.trim() ?? ''
   const shortTime = getCompactAgentTime(agent, now)
   const cacheTimer = usePromptCacheCountdownForPane(agent.paneKey, cacheTimerActive)
-  const condition = classifyAgentDotCondition(dotState)
   const sessionId = agent.rowSource !== 'subagent' ? chatPaneKeySessionId(agent.paneKey) : null
+  // Its workers in other workspaces too, which this card's lineage never lists.
+  const listedChildWork = useAgentPaneChildWork(sessionId !== null ? agent.paneKey : null)
+  const condition = chatConditionWithChildWork(
+    classifyAgentDotCondition(dotState),
+    mergeChatChildWork(
+      agentRowsChildWork(childAgentsState ? [childAgentsState] : []),
+      listedChildWork
+    )
+  )
   const canFinish = sessionId !== null && (condition === 'done' || condition === 'resolve')
 
   const handleActivate = useCallback(

@@ -252,6 +252,25 @@
       "needsYou": "Needs You",
       "resolveAction": "Resolve: ask the chat to fix it"
     },
+    "getStatus": {
+      "menuItem": "Get status",
+      "prompt": "Status check: what is the current status of this chat and everything it’s running (tasks, workers, subagents)? Summarize progress against the goal, what’s done, what’s in progress, what’s blocked or waiting on me, and the next steps.",
+      "goal": "Goal: {{goal}}",
+      "failed": "Couldn’t send the status check"
+    },
+    "suggestedReplies": {
+      "title": "Suggest next message",
+      "description": "When a chat’s agent finishes, fill the empty message box with the message you’ll likely send next. Nothing is sent until you send it. Each suggestion is one short extra request to the model below.",
+      "searchReply": "suggested reply",
+      "searchAutofill": "autofill",
+      "model": "Suggestion model",
+      "modelDescription": "Only agents that can answer with no tools write suggestions: Claude, Pi, OMP, Jcode and Kimi. Same as the chat uses the chat’s agent when it is one of them, else the first of them installed on this computer.",
+      "modelOf": "Model",
+      "sameAsChat": "Same as the chat",
+      "defaultModel": "Agent’s default",
+      "hint": "Suggested reply. Edit it or send it as it is.",
+      "clear": "Clear"
+    },
     "finishChat": {
       "archived": "Chat finalized and archived",
       "stillOpen": "Still open ({{count}})",

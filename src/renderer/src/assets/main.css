@@ -2428,7 +2428,7 @@ html.native-shell .app-layout {
 [data-worktree-lineage-guides] {
   --worktree-lineage-guide-color: color-mix(
     in srgb,
-    var(--worktree-sidebar-foreground) 22%,
+    var(--worktree-sidebar-foreground) 30%,
     transparent
   );
 }
@@ -2493,9 +2493,9 @@ html.native-shell .app-layout {
   --worktree-lineage-title-center: calc(50% + 1px);
 }
 
-/* Why: title-only cards use py-2 instead of pt-1.25, which drops the title center by 3px. */
+/* Why: title-only cards use py-1 instead of pt-1.25, which lifts the title center by 1px. */
 [data-worktree-lineage-row]:has(> * [data-worktree-card-single-line]) {
-  --worktree-lineage-title-center: 19px;
+  --worktree-lineage-title-center: 15px;
 }
 
 /* Continuous segments must not cast a horizontal shadow at every virtual boundary.

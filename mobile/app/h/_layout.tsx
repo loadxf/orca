@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { View, PanResponder, Platform } from 'react-native'
 import { useGlobalSearchParams, usePathname } from 'expo-router'
 import { themedStyleSheet, useThemedStyles } from '../../src/theme/themed-styles'
@@ -14,7 +14,6 @@ import {
 import { HostProtocolGate } from '../../src/components/host-connection/HostProtocolGate'
 import { HostScreen } from '../../src/host-screen/HostScreen'
 import { HostStack } from '../../src/navigation/host-stack'
-import { HostSidebarRevealContext } from '../../src/layout/host-sidebar-reveal'
 import { HostAreaServingContext } from '../../src/mobile-web-shell/host-gates/host-area-serving'
 import { usePageOwnsHostArea } from '../../src/mobile-web-shell/routing/page-owns-host-area'
 import { isOverlayPageRoute } from '../../src/new-workspace/overlay-page-route'
@@ -41,7 +40,6 @@ export default function HostGroupLayout() {
   const { hostId } = useGlobalSearchParams<{ hostId?: string }>()
   const pathname = usePathname()
   const overlayRoute = isOverlayPageRoute(pathname)
-  const [sidebarOpen, setSidebarOpen] = useState(true)
   // Keep the chosen width and clamp it per window, so a narrow pose (fold, rotation) never shrinks it for good.
   const [chosenSidebarWidth, setSidebarWidth] = useState(HOST_SIDEBAR_DEFAULT_WIDTH)
   const sidebarWidth = clampSidebarToWindow(chosenSidebarWidth, windowWidth)
@@ -65,18 +63,16 @@ export default function HostGroupLayout() {
     }
   }, [])
 
-  const hideSidebar = useCallback(() => setSidebarOpen(false), [])
-  const revealSidebar = useCallback(() => setSidebarOpen(true), [])
   const [hostAreaServing, setHostAreaServing] = useState(false)
   const pageOwnsHostArea = usePageOwnsHostArea()
   // One owner: the page only with its init fact; natively all but a host route its page is serving.
   const sidebarDrawnHere =
     Platform.OS === 'web' ? pageOwnsHostArea : !(pathname === `/h/${hostId}` && hostAreaServing)
   // A workspace's chats bring their own left pane (the workspace's listing), so the computer's list
-  // steps aside for them; its All workspaces row leads back here.
+  // steps aside for them; its All workspaces row leads back here. A bot group has no workspace
+  // listing, so its room keeps the computer's list beside it.
   const workspaceSession = !!hostId && pathname.startsWith(`/h/${hostId}/session/`)
   const showSidebar = isWideLayout && !!hostId && sidebarDrawnHere && !workspaceSession
-  const detailHasContent = !!hostId && pathname !== `/h/${hostId}`
   // Book posture: the sidebar takes the half before the fold and the detail the half after it, so
   // the terminal never runs across the crease.
   const foldSplit = useFoldSplit()
@@ -88,14 +84,6 @@ export default function HostGroupLayout() {
       ? foldSplit.start
       : null
   const foldGap = foldSidebarWidth === null || !foldSplit ? 0 : foldSplit.end - foldSplit.start
-  const canCollapseSidebar = showSidebar && detailHasContent && foldSidebarWidth === null
-
-  // Base host detail is a placeholder; hiding its sidebar would leave nothing useful.
-  useEffect(() => {
-    if (showSidebar && !detailHasContent) {
-      setSidebarOpen(true)
-    }
-  }, [detailHasContent, showSidebar])
 
   // Use an overlaid leaf drag handle: Android ScrollView/FlatList captures touches before a parent PanResponder.
   // Claim start/capture because nothing lies beneath the handle; keep it off the sidebar container.
@@ -127,13 +115,10 @@ export default function HostGroupLayout() {
       {/* One dictation per host document, outliving the session screen that started it. */}
       <MobileDictationHostProvider>
         <View style={[styles.row, overlayRoute && styles.transparent]}>
-          {showSidebar && (sidebarOpen || foldSidebarWidth !== null) ? (
+          {showSidebar ? (
             <View style={[styles.sidebar, { width: foldSidebarWidth ?? sidebarWidth }]}>
-              <HostScreen
-                embedded
-                hostId={hostId}
-                onHideSidebar={canCollapseSidebar ? hideSidebar : undefined}
-              />
+              {/* Its bar opens the app's menu; nothing hides it, as no detail could bring it back. */}
+              <HostScreen embedded hostId={hostId} />
               {/* Edge drag handle captures Android gestures above the list. */}
               {foldSidebarWidth === null ? (
                 <View style={styles.resizeHandle} {...resizer.panHandlers} />
@@ -143,13 +128,7 @@ export default function HostGroupLayout() {
           {foldGap > 0 ? <View style={{ width: foldGap }} /> : null}
           <View style={styles.detail}>
             <HostAreaServingContext.Provider value={setHostAreaServing}>
-              <HostSidebarRevealContext.Provider
-                value={
-                  showSidebar && !sidebarOpen && foldSidebarWidth === null ? revealSidebar : null
-                }
-              >
-                <HostStack animation={showSidebar ? 'none' : 'default'} />
-              </HostSidebarRevealContext.Provider>
+              <HostStack animation={showSidebar ? 'none' : 'default'} />
             </HostAreaServingContext.Provider>
           </View>
         </View>

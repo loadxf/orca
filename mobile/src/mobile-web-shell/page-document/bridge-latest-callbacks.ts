@@ -23,6 +23,7 @@ export function latestBridgeCallbacks(args: { readonly current: MobileWebShellBr
     onTerminalKeyRailClaim: (claimed, inputOwner, toolbar) =>
       args.current.onTerminalKeyRailClaim(claimed, inputOwner, toolbar),
     onHeaderRailClaim: (header) => args.current.onHeaderRailClaim(header),
-    onHeaderRailNewChat: () => args.current.onHeaderRailNewChat()
+    onHeaderRailNewChat: () => args.current.onHeaderRailNewChat(),
+    onPageBarRailClaim: (owner, bar) => args.current.onPageBarRailClaim(owner, bar)
   } satisfies Partial<BridgeHostOptions>
 }

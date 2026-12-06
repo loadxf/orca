@@ -16,6 +16,7 @@ import { MobileNativeChatComposerSuggestions } from './menus/MobileNativeChatCom
 import { MobileNativeChatComposerField } from './field/MobileNativeChatComposerField'
 import { MobileNativeChatComposerModeRow } from './field/MobileNativeChatComposerModeRow'
 import { FORK_RESOLVE_PROMPT } from '../../../../../src/shared/fork-bots/fork-chat-actions'
+import { sendForkChatStatusCheck } from '../../../fork-bots/fork-chat-status-prompt'
 import { MobileNativeChatComposerAttachments } from './attachments/MobileNativeChatComposerAttachments'
 import type { PendingNativeChatFile } from './attachments/mobile-native-chat-file-attachment'
 import { MobileNativeChatComposerAttachButton } from './attachments/MobileNativeChatComposerAttachButton'
@@ -362,6 +363,9 @@ export function MobileNativeChatComposer({
                     fieldRef={fieldRef}
                     goalChip={goal.chip}
                     onResolve={() => void onSend(FORK_RESOLVE_PROMPT)}
+                    onGetStatus={() =>
+                      sendForkChatStatusCheck(onSend, t, structured?.threadGoal?.goal?.objective)
+                    }
                   />
                 )}
               </MobileNativeChatDictationLeading>

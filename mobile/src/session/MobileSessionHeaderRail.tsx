@@ -18,7 +18,7 @@ const noSettings = () => {}
 
 /**
  * A chat's header buttons down a closed iPhone Duo's side status column, as Home's menu lays its
- * bar there: Back and the menu under the clock, ⋯ and the tab count at the foot over New chat.
+ * bar there: the menu, Back and the tab count under the clock, ⋯ at the foot over New chat.
  */
 export function MobileSessionHeaderRail(props: {
   header: BridgeHeaderRail
@@ -49,13 +49,6 @@ export function MobileSessionHeaderRail(props: {
       <MenuRailColumn
         top={
           <>
-            {header.back ? (
-              <NavBarButton
-                accessibilityLabel={t('session.header.backToWorktrees', 'Back to worktrees')}
-                icon={ChevronLeft}
-                onPress={() => onPress('back')}
-              />
-            ) : null}
             {header.menu ? (
               <NavBarButton
                 accessibilityLabel={t('session.header.openMenu', 'Open menu')}
@@ -63,6 +56,22 @@ export function MobileSessionHeaderRail(props: {
                 onPress={() => onPress('menu')}
               />
             ) : null}
+            {header.back ? (
+              <NavBarButton
+                accessibilityLabel={t('session.header.backToWorktrees', 'Back to worktrees')}
+                icon={ChevronLeft}
+                onPress={() => onPress('back')}
+              />
+            ) : null}
+            <TabCountContext.Provider value={header.tabCount}>
+              <NavBarButton
+                icon={TabCountGlyph}
+                active={header.sidebarOpen}
+                accessibilityLabel={sessionTabCountLabel(t, header.tabCount, header.needYou)}
+                badge={{ count: header.needYou, color: colors.agentQuestion }}
+                onPress={() => onPress('tabs')}
+              />
+            </TabCountContext.Provider>
           </>
         }
         bottom={
@@ -73,15 +82,6 @@ export function MobileSessionHeaderRail(props: {
               icon={MoreHorizontal}
               onPress={pressMore}
             />
-            <TabCountContext.Provider value={header.tabCount}>
-              <NavBarButton
-                icon={TabCountGlyph}
-                active={header.sidebarOpen}
-                accessibilityLabel={sessionTabCountLabel(t, header.tabCount, header.needYou)}
-                badge={{ count: header.needYou, color: colors.agentQuestion }}
-                onPress={() => onPress('tabs')}
-              />
-            </TabCountContext.Provider>
             {primary}
           </>
         }
@@ -96,6 +96,6 @@ export function sessionHeaderRailFits(
   header: BridgeHeaderRail,
   newChat: boolean
 ): boolean {
-  const top = Number(header.back) + Number(header.menu)
-  return menuRailFits(height, { top, bottom: 2, newChat })
+  const top = Number(header.back) + Number(header.menu) + 1
+  return menuRailFits(height, { top, bottom: 1, newChat })
 }

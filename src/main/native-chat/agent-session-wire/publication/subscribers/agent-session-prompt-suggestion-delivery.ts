@@ -14,7 +14,8 @@ type PromptSuggestionDeliveryPort = {
   onInterestChanged: (sessionId: string, wanted: boolean) => void
 }
 
-/** Each session's latest suggestion, sent only to subscribers that show suggestions. */
+/** Each session's latest suggestion, sent only to subscribers that show suggestions: the agent's
+ *  own guesses to those that show them, Orca's suggested replies also to those that ask for them. */
 export class AgentSessionPromptSuggestionDelivery {
   private readonly bySession = new Map<string, AgentSessionPromptSuggestion>()
   private readonly wanted = new Set<string>()
@@ -29,6 +30,21 @@ export class AgentSessionPromptSuggestionDelivery {
     rememberLatestPerSession(this.bySession, sessionId, suggestion)
     for (const subscriber of this.port.subscribers(sessionId)) {
       this.send(subscriber, suggestion)
+    }
+  }
+
+  /** A reader asked for Orca's suggested replies, so one would be seen. */
+  wantsSuggestedReplies(sessionId: string): boolean {
+    return this.port
+      .subscribers(sessionId)
+      .some((subscriber) => subscriber.showsSuggestedReplies === true)
+  }
+
+  /** The agent's own guess, or its clear at a turn's open. Orca's suggested reply owns the channel
+   *  while it shows: a late guess never replaces it, and Orca withdraws it itself when a turn opens. */
+  publishAgentGuess(sessionId: string, suggestion: AgentSessionPromptSuggestion | null): void {
+    if (this.bySession.get(sessionId)?.origin !== 'orca') {
+      this.publish(sessionId, suggestion)
     }
   }
 
@@ -55,9 +71,14 @@ export class AgentSessionPromptSuggestionDelivery {
   }
 
   private send(subscriber: Subscriber, suggestion: AgentSessionPromptSuggestion | null): void {
-    if (!subscriber.showsPromptSuggestions) {
+    if (!subscriber.showsPromptSuggestions && !subscriber.showsSuggestedReplies) {
       return
     }
+    // A reader of Orca's replies only hears an agent's guess as a clear of the reply it may hold.
+    const shown =
+      suggestion && (subscriber.showsPromptSuggestions || suggestion.origin === 'orca')
+        ? suggestion
+        : null
     const hostNow = this.port.now()
     this.port.send(subscriber, () => ({
       type: 'batch',
@@ -65,7 +86,7 @@ export class AgentSessionPromptSuggestionDelivery {
       batch: emptyAgentSessionBatch(subscriber.cursor),
       fence: subscriber.fence,
       hostNow,
-      promptSuggestion: suggestion
+      promptSuggestion: shown
     }))
   }
 }

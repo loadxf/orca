@@ -42,7 +42,14 @@ export function useBotRowLine(
   bot: Bot,
   home: FolderWorkspace,
   needsYou?: number
-): { line: BotRowLine | null; limit: BotRowLimit | null; now: number; needsYou: boolean } {
+): {
+  line: BotRowLine | null
+  limit: BotRowLimit | null
+  now: number
+  needsYou: boolean
+  /** Its own rows or its workers are working or waiting. */
+  busy: boolean
+} {
   const t = useTranslate()
   const links = home.externalConversations ?? NO_LINKS
   const chats = useBotOwnChats(bot.paused ? null : bot)
@@ -146,7 +153,7 @@ export function useBotRowLine(
     t
   )
   const limit = botRowLimit(stop, line, busy, bot.chatSessionId, t)
-  return { line, limit, now, needsYou: hasNeedsYou }
+  return { line, limit, now, needsYou: hasNeedsYou, busy }
 }
 
 /** How long ago the line's activity was, shown on the row's first line. */

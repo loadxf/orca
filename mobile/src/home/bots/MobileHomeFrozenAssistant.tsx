@@ -41,6 +41,8 @@ export function MobileHomeFrozenAssistant(props: {
   /** Its card carries on below with the other bots; false when the next rows are another computer's. */
   continued: boolean
   onOpen: (row: HomeBotRow) => void
+  /** A bot's long press: its options. */
+  onOptions?: (row: HomeBotRow) => void
 }) {
   const styles = useThemedStyles(stylesSheet)
   const list = useThemedStyles(homeListStylesSheet)
@@ -50,7 +52,12 @@ export function MobileHomeFrozenAssistant(props: {
         <MobileHomeSectionHeading title={props.heading.title} count={props.heading.count} first />
       ) : null}
       <View style={[list.group, props.continued && styles.cardTop]}>
-        <MobileHomeBotRows rows={[props.row]} grouped onOpen={props.onOpen} />
+        <MobileHomeBotRows
+          rows={[props.row]}
+          grouped
+          onOpen={props.onOpen}
+          onOptions={props.onOptions}
+        />
         {props.continued ? <View style={styles.rule} /> : null}
       </View>
     </View>
@@ -67,6 +74,8 @@ export function MobileHomeBotGroups(props: {
   /** The frozen assistant's computer, or null for a single list; undefined with no frozen row. */
   frozenPlaceKey?: string | null
   onOpen: (row: HomeBotRow) => void
+  /** A bot's long press: its options. */
+  onOptions?: (row: HomeBotRow) => void
 }) {
   const styles = useThemedStyles(stylesSheet)
   const list = useThemedStyles(homeListStylesSheet)
@@ -74,7 +83,12 @@ export function MobileHomeBotGroups(props: {
   if (!props.computers) {
     return props.rows.length > 0 ? (
       <View style={[list.group, frozen ? styles.cardRest : styles.onlyGroup]}>
-        <MobileHomeBotRows rows={props.rows} grouped onOpen={props.onOpen} />
+        <MobileHomeBotRows
+          rows={props.rows}
+          grouped
+          onOpen={props.onOpen}
+          onOptions={props.onOptions}
+        />
       </View>
     ) : null
   }
@@ -90,7 +104,12 @@ export function MobileHomeBotGroups(props: {
           />
         )}
         <View style={[list.group, continues && styles.cardRest]}>
-          <MobileHomeBotRows rows={computer.rows} grouped onOpen={props.onOpen} />
+          <MobileHomeBotRows
+            rows={computer.rows}
+            grouped
+            onOpen={props.onOpen}
+            onOptions={props.onOptions}
+          />
         </View>
       </View>
     )

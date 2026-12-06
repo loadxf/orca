@@ -2775,7 +2775,6 @@
     "hostScreenHeader": {
       "accounts": "Учётные записи",
       "floatingWorkspace": "Плавающее рабочее пространство",
-      "hideSidebar": "Скрыть боковую панель",
       "reconnect": "Подключиться снова",
       "offlineSince": "Последний раз в сети: {{time}}",
       "notConnected": "Нет подключения",

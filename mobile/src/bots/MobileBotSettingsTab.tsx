@@ -1,6 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useHostUpdateToast } from '../host-update-notice/HostUpdateNotice'
-import { fetchMobileAssistantBotId } from '../fork-bots/mobile-fork-chat-actions'
 import {
   BOTS_AVATAR_COLOR_RUNTIME_CAPABILITY,
   BOTS_AVATAR_OUTFIT_RUNTIME_CAPABILITY
@@ -38,6 +37,7 @@ import { useMobileBotConnectorSettings } from './connectors/MobileBotConnectors'
 import { useBotSoulMemorySkills } from './use-bot-soul-memory-skills'
 import { useForkBotAgentSettings } from './fork-settings/use-fork-bot-agent-settings'
 import { useBotMuteNotifications } from './use-bot-mute-notifications'
+import { useMobileAssistantSettings } from './assistant-settings/use-mobile-assistant-settings'
 import { useMobileBotSharingSettings } from './sharing/MobileBotSharing'
 import { useBotSharedFromSettings } from './sharing/MobileBotSharedFrom'
 import { botSaveErrorMessage } from './mobile-bot-sheet-copy'
@@ -88,21 +88,6 @@ export function MobileBotSettingsTab(props: {
   const locked = saving || !props.online
   const offlineBanner = <MobileBotSettingsOffline hostName={props.hostName} client={props.client} />
   const [deleting, setDeleting] = useState(false)
-  const [assistantBotId, setAssistantBotId] = useState<string | null>(null)
-  useEffect(() => {
-    if (!props.client) {
-      return
-    }
-    let active = true
-    void fetchMobileAssistantBotId(props.client).then((id) => {
-      if (active) {
-        setAssistantBotId(id)
-      }
-    })
-    return () => {
-      active = false
-    }
-  }, [props.client])
   const [page, setPage] = useState(typeof props.initialPage === 'string' ? props.initialPage : null)
   const closePage = () => setPage(null)
   useBackClaim(
@@ -196,7 +181,14 @@ export function MobileBotSettingsTab(props: {
   // In the desktop's order within each group: Access is Connectors, Who can ask, Tools, then Skills.
   const sharedFrom = useBotSharedFromSettings(props, { banner: offlineBanner, page, setPage })
   const mute = useBotMuteNotifications(props)
+  const assistant = useMobileAssistantSettings(props, {
+    banner: offlineBanner,
+    locked,
+    page,
+    setPage
+  })
   const features = [
+    assistant,
     sharedFrom,
     schedule,
     connectors,
@@ -376,7 +368,7 @@ export function MobileBotSettingsTab(props: {
         void save({ notifications: { ...bot.notifications, [key]: on } })
       }
       onDelete={() => setDeleting(true)}
-      isAssistant={assistantBotId === bot.id}
+      isAssistant={assistant.isAssistant}
       rows={features.flatMap((feature) => feature.rows)}
       header={
         <>

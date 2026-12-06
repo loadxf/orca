@@ -12,6 +12,7 @@ import type { HomeMenuPage } from './MobileHomeMenuPage'
 export type HomeMenuIntent =
   | { kind: 'page'; page: HomeMenuPage }
   | { kind: 'chat'; row: AgentListRow }
+  | { kind: 'chat-options'; row: AgentListRow }
   | { kind: 'bot'; row: HomeBotRow }
   | { kind: 'new-chat' }
 

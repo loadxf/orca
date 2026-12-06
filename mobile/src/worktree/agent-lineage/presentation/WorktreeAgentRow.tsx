@@ -21,7 +21,16 @@ import { MobileAgentIcon } from '../../../components/icons/MobileAgentIcon'
 import type { AgentChildRowModel } from '../../../../../src/shared/agent-status/presentation/agent-child-row-model'
 import { mobileAgentChildRowText } from '../mobile-agent-child-row-text'
 import { chatPaneKeySessionId } from '../../../../../src/shared/agent-session/view/chat-pane-address'
-import { classifyAgentDotCondition } from '../../../../../src/shared/fork-bots/chat-condition-status'
+import {
+  chatConditionWithChildWork,
+  classifyAgentDotCondition,
+  type ChatChildWork
+} from '../../../../../src/shared/fork-bots/chat-condition-status'
+import {
+  agentListStatusShown,
+  listedChildWork,
+  mergeChatChildWork
+} from '../../../../../src/shared/fork-bots/chat-child-work'
 import { MobileChatConditionBadge } from '../../../fork-bots/MobileChatConditionBadge'
 import { useFinalizeChatSheet } from '../../../fork-bots/use-finalize-chat-sheet'
 import type { RpcClient } from '../../../transport/rpc/rpc-client-contract'
@@ -42,6 +51,8 @@ type Props = {
   trailing?: ReactNode
   /** The computer's client, for Finalize Chat on a done chat's long-press when the list has no menu. */
   client?: RpcClient | null
+  /** What its nested workers and subagents ask of it. */
+  childWork?: ChatChildWork
 }
 
 // Match compact desktop DashboardAgentRow: state→identity→message/prompt→age.
@@ -55,11 +66,18 @@ function WorktreeAgentRowComponent({
   onPress,
   onLongPress,
   trailing,
-  client = null
+  client = null,
+  childWork: nestedChildWork = null
 }: Props) {
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
-  const dotState = childRow?.displayState ?? agentDotState(agent, now)
+  // The desktop's verdict wins, as the Agents list reads it: it counts the chat's workers anywhere.
+  const verdict = childRow ? undefined : listedAgentVerdict(agent)
+  const childWork = mergeChatChildWork(nestedChildWork, listedChildWork(verdict))
+  const dotState = agentListStatusShown(
+    childRow?.displayState ?? verdict?.status ?? agentDotState(agent, now),
+    childWork
+  )
   // Visuals render only in transcript; row keeps surrounding prose and treats visual-only reply as empty.
   const reply = agent.lastAssistantMessage
   const label = agentDisplayLabel(
@@ -81,7 +99,7 @@ function WorktreeAgentRowComponent({
         : formatTimeAgo(timeAt, now, t)
   // Its own read state, as the desktop's Agents list holds it; a subagent has none of its own.
   const unread = !childRow && listedAgentVerdict(agent)?.unread === true
-  const condition = classifyAgentDotCondition(dotState)
+  const condition = chatConditionWithChildWork(classifyAgentDotCondition(dotState), childWork)
   // As the desktop's compact row: Finish only for a chat's own pane, once its turn is over.
   const sessionId = childRow ? null : chatPaneKeySessionId(agent.paneKey)
   const canFinish = sessionId !== null && (condition === 'done' || condition === 'resolve')

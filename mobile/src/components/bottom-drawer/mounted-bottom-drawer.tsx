@@ -58,6 +58,8 @@ export type MountedBottomDrawerProps = {
   scrollResetKey?: string | null
   /** False leaves the screen behind undimmed, for a sheet whose changes show there. */
   dimsBackground?: boolean
+  /** A page inside the sheet takes Back to the page under it instead of closing the sheet. */
+  onBack?: () => void
 }
 
 export function MountedBottomDrawer({
@@ -72,7 +74,8 @@ export function MountedBottomDrawer({
   dismissible = true,
   zIndex = 1000,
   scrollResetKey = null,
-  dimsBackground = true
+  dimsBackground = true,
+  onBack
 }: MountedBottomDrawerProps) {
   const styles = useThemedStyles(bottomDrawerStylesSheet)
   const t = useMobileTranslation()
@@ -192,17 +195,26 @@ export function MountedBottomDrawer({
     Keyboard.dismiss()
     hideDrawer(motion, onClose)
   }, [dismissible, onClose, motion, visible])
+  // Hardware Back: a page's own back when it has one, else the close.
+  const back = useCallback(() => {
+    if (!onBack || !visible || !dismissible) {
+      dismiss()
+      return
+    }
+    Keyboard.dismiss()
+    onBack()
+  }, [dismiss, dismissible, onBack, visible])
 
   // Top interactive sheet claims native/shell Back so Android closes drawer rather than screen; pinned-under sheet never owns key.
   useBackClaim(
     visible && interactive
       ? () => {
-          dismiss()
+          back()
           return true
         }
       : null
   )
-  useBottomDrawerModalHostBackClaim(visible && interactive ? dismiss : null)
+  useBottomDrawerModalHostBackClaim(visible && interactive ? back : null)
 
   const { scrollHandler, scrollGesture, handlePanGesture, contentPanGesture } = useBottomDrawerDrag(
     { ...motion, sheetHeight, screenHeight, scrollOffsetY, onDismiss: onClose, dismissible }
@@ -357,7 +369,7 @@ export function MountedBottomDrawer({
   }
 
   return (
-    <Modal visible transparent animationType="none" statusBarTranslucent onRequestClose={dismiss}>
+    <Modal visible transparent animationType="none" statusBarTranslucent onRequestClose={back}>
       {overlay}
     </Modal>
   )

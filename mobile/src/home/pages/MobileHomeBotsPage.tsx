@@ -7,8 +7,7 @@ import {
   type HostInstance
 } from 'react-native'
 import { MobileBotsListEnd } from '../../bots/MobileBotsSectionHeader'
-import { pairedHostIdOfBotsKey } from '../../bots/host-bots-read'
-import { ListGroup } from '../../components/list/ListGroup'
+import { useHomeBotOptions } from '../bots/use-home-bot-options'
 import { HostUpdateNotice } from '../../host-update-notice/HostUpdateNotice'
 import { MobileNoMatchState } from '../../components/feedback/MobileStateView'
 import { NavBarButton } from '../../components/nav-bar/NavBarButton'
@@ -35,6 +34,7 @@ import {
   MobileHomeBotsBottomBar
 } from './MobileHomeBotsBottomBar'
 import { MobileHomePageEmpty } from './MobileHomePageEmpty'
+import { HomeBotsUpdateRows, homeBotsUpdateTarget } from './MobileHomeBotsUpdateRows'
 import {
   MobileHomePageHeader,
   MobileHomePageTitle,
@@ -61,6 +61,7 @@ export function MobileHomeBotsPage(props: {
   const { data } = props
   const tabTitle = useMobileHomePageTitle()
   const title = t('home.tabs.bots', 'Bots')
+  const options = useHomeBotOptions()
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState(DEFAULT_HOME_BOTS_FILTER)
   const [barHeight, setBarHeight] = useState(0)
@@ -234,6 +235,7 @@ export function MobileHomeBotsPage(props: {
               }
               continued={!grouped || computers[0]?.placeKey === frozenComputer?.placeKey}
               onOpen={props.onOpenBot}
+              onOptions={options.open}
             />
           ) : null}
           <View style={styles.content}>
@@ -255,6 +257,7 @@ export function MobileHomeBotsPage(props: {
                 computers={grouped ? computers : null}
                 frozenPlaceKey={frozen ? (frozenComputer?.placeKey ?? null) : undefined}
                 onOpen={props.onOpenBot}
+                onOptions={options.open}
               />
             ) : null}
             {narrowed ? null : notice.kind === 'waiting' ? (
@@ -294,6 +297,7 @@ export function MobileHomeBotsPage(props: {
         />
       ) : null}
       {chrome}
+      {options.sheet}
     </>
   )
 }
@@ -344,30 +348,6 @@ export function homeBotsNotice(
 function distinct(entries: readonly HomeBotsUnavailable[]): HomeBotsUnavailable[] {
   const seen = new Set<string>()
   return entries.filter((entry) => !seen.has(entry.key) && Boolean(seen.add(entry.key)))
-}
-
-/** The paired computer, with its Update; a server is named and its computer updates it. */
-function homeBotsUpdateTarget(entry: HomeBotsUnavailable) {
-  const hostId = pairedHostIdOfBotsKey(entry.key)
-  return entry.desktopLabel === undefined && hostId
-    ? { hostId, hostName: entry.label }
-    : { serverName: entry.label }
-}
-
-function HomeBotsUpdateRows(props: { entries: readonly HomeBotsUnavailable[] }) {
-  const t = useMobileTranslation()
-  return (
-    <ListGroup>
-      {props.entries.map((entry) => (
-        <HostUpdateNotice
-          key={entry.key}
-          variant="row"
-          feature={t('home.bots.needsNewerOrca', 'Bots need a newer version.')}
-          {...homeBotsUpdateTarget(entry)}
-        />
-      ))}
-    </ListGroup>
-  )
 }
 
 type QuietReason = HomeBotsUnavailable & { reason: 'off' | 'unreachable' }

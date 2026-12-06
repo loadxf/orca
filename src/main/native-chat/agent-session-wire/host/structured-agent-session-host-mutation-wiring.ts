@@ -47,9 +47,12 @@ type Inputs = {
   now: () => number
 }
 
-/** What mutation operations read, plus the host-only status removal the delegates expose. */
+/** What mutation operations read, plus the host-only status removal and suggestion channel the
+ *  delegates expose. */
 type HostMutationContext = StructuredAgentSessionMutationContext &
-  Pick<StructuredAgentSessionClientDelivery, 'removeStatus'>
+  Pick<StructuredAgentSessionClientDelivery, 'removeStatus'> & {
+    suggestions: StructuredAgentSessionClientDelivery['subscribers']['promptSuggestions']
+  }
 
 export function createStructuredAgentSessionHostMutationContext(
   input: Inputs
@@ -66,8 +69,11 @@ export function createStructuredAgentSessionHostMutationContext(
         input.clientDelivery.publishConversationName(sessionId)
       }
     },
-    clearPromptSuggestion: (sessionId) =>
-      input.clientDelivery.subscribers.promptSuggestions.publish(sessionId, null),
+    clearPromptSuggestion: (sessionId) => {
+      input.deps.suggestedReplies?.cancel(sessionId)
+      input.clientDelivery.subscribers.promptSuggestions.publish(sessionId, null)
+    },
+    suggestions: input.clientDelivery.subscribers.promptSuggestions,
     conversation: input.lifetime.conversation,
     readChildWork: input.clientDelivery.readChildWork,
     publishChildWork: (sessionId, evidence) =>
@@ -136,6 +142,8 @@ export function structuredAgentSessionMutationDelegates(
     ) => readStructuredAgentSessionOptions(context(), sessionId, reader),
     settleLateDispatch: (input: Parameters<typeof settleStructuredAgentSessionLateDispatch>[1]) =>
       settleStructuredAgentSessionLateDispatch(context(), input),
-    removeStatus: (sessions: readonly RemovedStatusSession[]) => context().removeStatus(sessions)
+    removeStatus: (sessions: readonly RemovedStatusSession[]) => context().removeStatus(sessions),
+    /** Orca's suggested replies ride the prompt-suggestion channel to the readers that ask. */
+    suggestedReplies: () => context().suggestions
   }
 }

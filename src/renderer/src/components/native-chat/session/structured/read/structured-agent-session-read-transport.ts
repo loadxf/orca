@@ -7,6 +7,7 @@ import {
 import {
   AGENT_SESSION_LIVE_TEXT_VIEWER_RUNTIME_CAPABILITY,
   AGENT_SESSION_PROMPT_SUGGESTIONS_RUNTIME_CAPABILITY,
+  AGENT_SESSION_SUGGESTED_REPLIES_RUNTIME_CAPABILITY,
   AGENT_SESSION_TEXT_APPEND_RUNTIME_CAPABILITY,
   AGENT_SESSION_TOOL_OUTPUT_APPEND_RUNTIME_CAPABILITY
 } from '../../../../../../../shared/agent-session/capabilities/agent-session-runtime-capabilities'
@@ -25,6 +26,7 @@ const LOCAL_TEXT_APPEND: AgentSessionTextAppendCapabilities = { textAppend: 1, t
 function environmentSubscribeAsks(environmentId: string): {
   textAppend: Promise<AgentSessionTextAppendCapabilities | null>
   promptSuggestions: Promise<boolean>
+  suggestedReplies: Promise<boolean>
   liveTextViewer: Promise<boolean>
 } {
   const supported = runtimeEnvironmentSupportsCapabilities(
@@ -33,18 +35,23 @@ function environmentSubscribeAsks(environmentId: string): {
       AGENT_SESSION_TEXT_APPEND_RUNTIME_CAPABILITY,
       AGENT_SESSION_TOOL_OUTPUT_APPEND_RUNTIME_CAPABILITY,
       AGENT_SESSION_PROMPT_SUGGESTIONS_RUNTIME_CAPABILITY,
-      AGENT_SESSION_LIVE_TEXT_VIEWER_RUNTIME_CAPABILITY
+      AGENT_SESSION_LIVE_TEXT_VIEWER_RUNTIME_CAPABILITY,
+      AGENT_SESSION_SUGGESTED_REPLIES_RUNTIME_CAPABILITY
     ],
     undefined,
-    // A host from before live text keeps its cached answer: reopening chats doesn't re-ask it.
-    [AGENT_SESSION_LIVE_TEXT_VIEWER_RUNTIME_CAPABILITY]
-  ).catch(() => [false, false, false, false])
+    // A host from before live text or suggested replies keeps its cached answer: reopening chats doesn't re-ask it.
+    [
+      AGENT_SESSION_LIVE_TEXT_VIEWER_RUNTIME_CAPABILITY,
+      AGENT_SESSION_SUGGESTED_REPLIES_RUNTIME_CAPABILITY
+    ]
+  ).catch(() => [false, false, false, false, false])
   return {
     textAppend: supported.then(([textAppend, toolOutputAppend]) =>
       agentSessionTextAppendRequest({ textAppend, toolOutputAppend })
     ),
     promptSuggestions: supported.then(([, , promptSuggestions]) => promptSuggestions === true),
-    liveTextViewer: supported.then(([, , , liveTextViewer]) => liveTextViewer === true)
+    liveTextViewer: supported.then(([, , , liveTextViewer]) => liveTextViewer === true),
+    suggestedReplies: supported.then(([, , , , replies]) => replies === true)
   }
 }
 
@@ -68,6 +75,8 @@ export function startStructuredAgentSessionReadTransport(
     // renderer, so it is asked without a check and the read still opens in the same turn.
     textAppend: asks ? asks.textAppend : LOCAL_TEXT_APPEND,
     ...(showsPromptSuggestions ? { promptSuggestions: asks?.promptSuggestions ?? true } : {}),
+    // Asked whatever the hint setting says: the host's own switch decides whether any are written.
+    suggestedReplies: asks?.suggestedReplies ?? true,
     coalesce: { visibility: documentViewerVisibility(read.sessionId, () => sendsShownTail) },
     // Only a shown window takes live text; a hidden one gets saves, and the newest text on show.
     liveTextViewer: documentLiveTextViewer(

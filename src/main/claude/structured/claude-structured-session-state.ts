@@ -48,6 +48,8 @@ export type ClaudeAutoUnsettled =
   | { kind: 'model'; model: string | undefined }
   | { kind: 'fast-mode'; fastMode: string | undefined }
 export type ClaudeStructuredSessionAdapterDeps = {
+  /** Whether this host wants Claude's own guesses now; off, a running process pauses them. */
+  promptSuggestions?: () => boolean
   namingInputs?: (record: AgentSessionRecord) => Promise<ClaudeNamingInputs>
   namingRecord?: (sessionId: string) => AgentSessionRecord | null | undefined
   atRestCommands?: ClaudeAtRestCommandCatalog

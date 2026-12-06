@@ -37,6 +37,22 @@ export function agentListStatusNeedsYou(status: AgentListStatus): boolean {
   return status === 'waiting' || status === 'blocked' || status === 'permission'
 }
 
+// A finish, a Stop or an unconfirmed end; a failure or a wait stays shown under live children.
+const FINISHED_STATUSES: ReadonlySet<AgentListStatus> = new Set([
+  'done',
+  'idle',
+  'interrupted',
+  'unconfirmed'
+])
+
+/** A chat whose child agents still run (or wait on the user) is working, not finished. */
+export function agentListStatusWithLiveChildren(
+  status: AgentListStatus,
+  childrenLive: boolean
+): AgentListStatus {
+  return childrenLive && FINISHED_STATUSES.has(status) ? 'working' : status
+}
+
 /** How the desktop Agents list shows one agent pane; unlisted panes are not in the list at all. */
 export type AgentListVerdict =
   /** `unread`: a closed chat's finished turn not yet read, for its chat row. */
@@ -53,6 +69,8 @@ export type AgentListVerdict =
       childOf?: string
       /** A finished worker the list hides while child agents are hidden. */
       foldedChild?: true
+      /** A child agent of this one waits on the user; its own row counts it, so this one shows it only. */
+      childNeedsYou?: true
     }
 
 /** The desktop window's verdicts by pane key, as of `publishedAt`. */

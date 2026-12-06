@@ -1,4 +1,5 @@
 import { buildWorktreeDragPreviewOffsets } from './worktree-drag-preview-offsets'
+import { WORKTREE_SIDEBAR_ROW_SPACING } from '../viewport/virtual-rows'
 import {
   getWorktreeSidebarBoundaryDrop,
   type WorktreeSidebarDragRect
@@ -65,6 +66,9 @@ export function resolveWorktreeSidebarStatusDropCommitTarget(args: {
     : { target: args.currentTarget, preview: args.currentPreview }
 }
 
+// Why: centers the indicator in the gap between two rows.
+const DROP_INDICATOR_INSET = WORKTREE_SIDEBAR_ROW_SPACING / 2
+
 /** Mark the replayed insertion gap, not a displaced card’s old top; only no-op drops need the fallback. */
 function getWorktreeSidebarDropIndicatorY(args: {
   rects: readonly WorktreeSidebarDragRect[]
@@ -73,18 +77,18 @@ function getWorktreeSidebarDropIndicatorY(args: {
   activeRect: WorktreeSidebarDragRect | null
 }): number {
   if (args.placeholderTop !== null) {
-    return Math.max(0, args.placeholderTop - 3)
+    return Math.max(0, args.placeholderTop - DROP_INDICATOR_INSET)
   }
   // For a no-op, leave the indicator on the dragged card’s own top edge.
   if (args.activeRect) {
-    return Math.max(0, args.activeRect.top - 3)
+    return Math.max(0, args.activeRect.top - DROP_INDICATOR_INSET)
   }
   const target = args.rects.find((rect) => rect.groupIndex === args.dropIndex)
   if (target) {
-    return Math.max(0, target.top - 3)
+    return Math.max(0, target.top - DROP_INDICATOR_INSET)
   }
   const last = args.rects.at(-1)
-  return last ? last.bottom + 3 : 0
+  return last ? last.bottom + DROP_INDICATOR_INSET : 0
 }
 
 /** Use closest projected centers so every slot remains reachable beside tall expanded cards. */

@@ -10,7 +10,8 @@ import {
   extractWorktreeVirtualRowIndexes,
   getStickyHeaderIndexes,
   getVirtualRowIndex,
-  WORKTREE_SIDEBAR_VIRTUAL_ROW_GAP
+  WORKTREE_SIDEBAR_VIRTUAL_ROW_GAP,
+  WORKTREE_SIDEBAR_ROW_SPACING
 } from './virtual-rows'
 import { getRenderRowKey } from '../listing/render-row'
 import type { LineageRowProjection } from '../listing/lineage-row-projection'
@@ -123,7 +124,7 @@ export function useWorktreeListVirtualizer(args: {
       }
       // Why: TanStack returns the cached slot size for entry-less measures, so the gap must be added to the DOM box or it compounds on every remeasure.
       const box = entry?.borderBoxSize?.[0]
-      return Math.round(box ? box.blockSize : element.offsetHeight) + 6
+      return Math.round(box ? box.blockSize : element.offsetHeight) + WORKTREE_SIDEBAR_ROW_SPACING
     },
     [firstHeaderIndex, isCurrentVirtualRowElement, renderRows]
   )

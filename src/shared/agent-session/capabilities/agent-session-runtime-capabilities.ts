@@ -150,6 +150,10 @@ export const AGENT_SESSION_TOOL_OUTPUT_APPEND_RUNTIME_CAPABILITY =
 export const AGENT_SESSION_PROMPT_SUGGESTIONS_RUNTIME_CAPABILITY =
   'agent-session.prompt-suggestions.v1' as const
 
+// The host takes `capabilities.suggestedReplies` on subscribe and may send Orca-written suggestions.
+export const AGENT_SESSION_SUGGESTED_REPLIES_RUNTIME_CAPABILITY =
+  'agent-session.suggested-replies.v1' as const
+
 // The host takes `capabilities.liveTextViewer` and `shown` on subscribe, and `agentSession.liveTextShown`;
 // it sends live text only to a viewer that says it is shown. Older hosts' params predate both.
 export const AGENT_SESSION_LIVE_TEXT_VIEWER_RUNTIME_CAPABILITY =
@@ -218,6 +222,7 @@ export const AGENT_SESSION_RUNTIME_CAPABILITIES = /* @__PURE__ */ (() =>
     AGENT_SESSION_TEXT_APPEND_RUNTIME_CAPABILITY,
     AGENT_SESSION_TOOL_OUTPUT_APPEND_RUNTIME_CAPABILITY,
     AGENT_SESSION_PROMPT_SUGGESTIONS_RUNTIME_CAPABILITY,
+    AGENT_SESSION_SUGGESTED_REPLIES_RUNTIME_CAPABILITY,
     AGENT_SESSION_LIVE_TEXT_VIEWER_RUNTIME_CAPABILITY,
     ...AGENT_SESSION_RESUME_RUNTIME_CAPABILITIES
   ] as const)()

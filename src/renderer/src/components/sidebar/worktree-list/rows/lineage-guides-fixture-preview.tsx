@@ -2,7 +2,8 @@ import React from 'react'
 import { useAppStore } from '@/store'
 import { createLineageToggleHandlerCache } from '../../workspace-card/identity/worktree-lineage-toggle-handler-cache'
 import { buildLineageRowProjection } from '../listing/lineage-row-projection'
-import type { WorktreeItemRow } from '../listing/renderable-rows'
+import type { RenderRow } from '../listing/render-row'
+import type { GroupHeaderRow } from '../../../../../../shared/sidebar-list/row-types'
 import { renderWorktreeItemRow, type WorktreeItemRowContext } from './item-row'
 import { LineageGuides } from './lineage-guides'
 
@@ -41,15 +42,20 @@ const rowContext: Omit<WorktreeItemRowContext, 'settings' | 'getLineageToggleHan
 export function LineageGuidesFixturePreview({
   rows,
   newCardStyle,
-  onToggleGroup
+  onToggleGroup,
+  activeWorktreeId = null,
+  renderHeader
 }: {
-  rows: readonly WorktreeItemRow[]
+  rows: readonly RenderRow[]
   newCardStyle: boolean
   onToggleGroup?: (key: string) => void
+  activeWorktreeId?: string | null
+  renderHeader?: (row: GroupHeaderRow, index: number) => React.ReactNode
 }): React.JSX.Element {
   const settings = useAppStore((s) => s.settings)
   const ctx: WorktreeItemRowContext = {
     ...rowContext,
+    activeWorktreeId,
     settings,
     getLineageToggleHandler: onToggleGroup
       ? createLineageToggleHandlerCache(onToggleGroup)
@@ -59,6 +65,12 @@ export function LineageGuidesFixturePreview({
   return (
     <div className="bg-worktree-sidebar py-1.5 text-worktree-sidebar-foreground">
       {rows.map((row, index) => {
+        if (row.type === 'header') {
+          return <React.Fragment key={row.key}>{renderHeader?.(row, index)}</React.Fragment>
+        }
+        if (row.type !== 'item') {
+          return null
+        }
         const frame = projection.frames[index]
         return (
           <div

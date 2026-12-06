@@ -3,6 +3,7 @@ import {
   type BridgeHeaderRail,
   type BridgeHeaderRailPress
 } from '../bridge/native-capabilities/bridge-header-rail'
+import type { BridgePageBar } from '../bridge/native-capabilities/bridge-page-bar-rail'
 import type { HostStatusReply } from '../../transport/hosts/host-status-reply-schema'
 import type {
   BridgeTerminalToolbar,
@@ -131,6 +132,8 @@ export type MobileWebShellBridgeArgs = {
   onHeaderRailClaim: (header: BridgeHeaderRail | null) => void
   /** The chat settled its leave after a New chat press in the column. */
   onHeaderRailNewChat: () => void
+  /** Any other page bar's buttons for the side column, or null to release `owner`'s (any, when null). */
+  onPageBarRailClaim: (owner: string | null, bar: BridgePageBar | null) => void
   /** The page applied a one-shot route param and asks for it to be erased (ruling 34). */
   onRouteParamClear: (param: BridgeClearableRouteParam, value: string) => void
   onRouteRefused: (issue: string) => void

@@ -29,18 +29,34 @@ export function useProjectListCollapsed(groupBy: AgentListView['groupBy'], searc
     (sectionKey: string) => !searching && folded.has(projectListGroupKey(groupBy, sectionKey)),
     [folded, groupBy, searching]
   )
+  const store = useCallback((next: readonly string[]) => {
+    setStored(next)
+    // In order, so the last change is what stays stored.
+    writes.current = writes.current.then(() => saveProjectListCollapsed(next)).catch(() => {})
+  }, [])
   const toggle = useCallback(
     (sectionKey: string) => {
       if (stored === null) {
         return
       }
       const key = projectListGroupKey(groupBy, sectionKey)
-      const next = folded.has(key) ? stored.filter((entry) => entry !== key) : [...stored, key]
-      setStored(next)
-      // In order, so the last toggle is what stays stored.
-      writes.current = writes.current.then(() => saveProjectListCollapsed(next)).catch(() => {})
+      store(folded.has(key) ? stored.filter((entry) => entry !== key) : [...stored, key])
     },
-    [folded, groupBy, stored]
+    [folded, groupBy, stored, store]
   )
-  return { isCollapsed, toggle }
+  /** Folds or opens every listed group at once, kept like a single group's fold. */
+  const setAll = useCallback(
+    (sectionKeys: readonly string[], collapsed: boolean) => {
+      if (stored === null) {
+        return
+      }
+      const keys = new Set(
+        sectionKeys.map((sectionKey) => projectListGroupKey(groupBy, sectionKey))
+      )
+      const rest = stored.filter((entry) => !keys.has(entry))
+      store(collapsed ? [...rest, ...keys] : rest)
+    },
+    [groupBy, stored, store]
+  )
+  return { isCollapsed, toggle, setAll, loaded: stored !== null }
 }

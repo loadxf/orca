@@ -20,7 +20,15 @@ export const BRIDGE_HEADER_RAIL_NEW_CHAT_NOTIFY = 'header-rail-new-chat'
 /** Shell to page, a frame: one press of a header button drawn in the column. */
 export const BRIDGE_HEADER_RAIL_PRESS_FRAME = 'headerRailPress'
 
-export const BRIDGE_HEADER_RAIL_BUTTONS = ['back', 'menu', 'more', 'tabs', 'newChat'] as const
+/** `bar`: a page bar's button (bridge-page-bar-rail), named by the press's `id`. */
+export const BRIDGE_HEADER_RAIL_BUTTONS = [
+  'back',
+  'menu',
+  'more',
+  'tabs',
+  'newChat',
+  'bar'
+] as const
 export type BridgeHeaderRailButton = (typeof BRIDGE_HEADER_RAIL_BUTTONS)[number]
 
 const owner = z.string().min(1).max(64)
@@ -41,6 +49,7 @@ export const BRIDGE_HEADER_RAIL_PRESS_FIELDS = {
   button: z.enum(BRIDGE_HEADER_RAIL_BUTTONS),
   /** The claim the press was drawn from; a header that has since replaced it ignores the press. */
   owner,
+  id: z.string().min(1).max(32).optional(),
   anchor: BridgeHeaderRailAnchorSchema.optional()
 }
 
@@ -78,6 +87,7 @@ export function sameHeaderRail(a: BridgeHeaderRail | null, b: BridgeHeaderRail |
 export type BridgeHeaderRailPress = {
   button: BridgeHeaderRailButton
   owner: string
+  id?: string
   anchor?: BridgeHeaderRailAnchor
 }
 

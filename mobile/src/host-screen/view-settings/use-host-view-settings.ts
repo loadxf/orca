@@ -264,6 +264,12 @@ export function useHostViewSettings(args: {
     },
     [client, applyViewState, persistViewSettings, pendingChanges, refused]
   )
+  /** Every fold at once (Collapse all / Expand all): one write of the whole set, not one per group. */
+  const setCollapsedGroups = useCallback(
+    (update: (current: readonly string[]) => string[]) =>
+      persistViewSettings({ collapsedGroups: update(viewRef.current.collapsedGroups) }),
+    [persistViewSettings]
+  )
   const toggleWorktreeLineage = useCallback(
     ({ row, view }: WorkspaceListItem) =>
       toggleCollapsed(view.lineageGroupKey ?? getMobileWorkspaceLineageGroupKey(row)),
@@ -281,6 +287,7 @@ export function useHostViewSettings(args: {
     handleSortChange,
     syncViewSettingsFromDesktop,
     toggleCollapsed,
+    setCollapsedGroups,
     setFilter,
     toggleRepoFilter,
     toggleWorktreeLineage

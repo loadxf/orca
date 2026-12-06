@@ -27,6 +27,7 @@ import {
 import { zcodePlanSiteOwner, settingsForZcodePlanSiteOwner } from './web-zcode-plan-site'
 import * as cardPreferences from '../workspaces/web-worktree-card-style-sync'
 import { seedBrowserCohortDefaults } from './web-defaults-cohort'
+import * as suggestedReplies from './web-suggested-reply-settings'
 import { SETTINGS_STORAGE_KEY, UI_STORAGE_KEY, readJson, writeJson } from '../web-storage'
 
 export type WebSettingsApi = NonNullable<PreloadApi['settings']>
@@ -181,6 +182,7 @@ export async function getRuntimeBackedStoredSettings(): Promise<GlobalSettings> 
       )
     }
     Object.assign(runtimeSettings, runtimeChatPermissionSetting(result.settings))
+    Object.assign(runtimeSettings, suggestedReplies.readSuggestedReplySettings(result.settings))
     chatSettings.publish(requestedEnvironment, result.settings)
     // Read-only host capability; a host without a sharing service omits it, which must not keep a stale local grant.
     runtimeSettings.artifactSharingEnabled = result.settings.artifactSharingEnabled === true
@@ -239,6 +241,7 @@ export async function syncRuntimeBackedSettings(
       )
     }
     Object.assign(runtimeUpdates, await chatSettings.updates(updates, requestedEnvironment))
+    Object.assign(runtimeUpdates, suggestedReplies.suggestedReplySettingUpdates(updates))
     if (Object.keys(runtimeUpdates).length > 0) {
       try {
         // Host-gated settings are written only to the host whose support was checked.
@@ -272,7 +275,8 @@ export async function syncRuntimeBackedSettings(
       } catch (error) {
         if (
           visibilityDefaults ||
-          typeof runtimeUpdates.nativeChatAutoContinueAfterUsageLimit === 'boolean'
+          typeof runtimeUpdates.nativeChatAutoContinueAfterUsageLimit === 'boolean' ||
+          suggestedReplies.hasSuggestedReplySettingUpdates(runtimeUpdates)
         ) {
           throw error
         }

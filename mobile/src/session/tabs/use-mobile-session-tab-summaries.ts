@@ -5,10 +5,14 @@ import {
   type MobileSessionTabSummary
 } from './mobile-session-tab-rows'
 import type { MobileSessionController } from '../use-mobile-session-controller'
+import type { MobileSessionTab } from './mobile-session-tabs'
 
 /** Every tab as the top bar and the sidebar draw it; the open tab never reads unread. */
 export function useMobileSessionTabSummaries(
-  controller: Pick<MobileSessionController, 'visibleTabs' | 'terminals' | 'activeSessionTabId'>,
+  controller: Pick<
+    MobileSessionController,
+    'visibleTabs' | 'terminals' | 'activeSessionTabId' | 'connState'
+  >,
   /** The route bot's main chat, whose recorded name "Home" reads in the phone's language. */
   homeChatId: string | null,
   /** The caller's one minute clock, so each owner wakes once a minute. */
@@ -16,10 +20,16 @@ export function useMobileSessionTabSummaries(
 ): MobileSessionTabSummary[] {
   const t = useMobileTranslation()
   const { visibleTabs, terminals, activeSessionTabId } = controller
+  const connected = controller.connState === 'connected'
   return useMemo(
     () =>
       visibleTabs.map((tab) => {
-        const built = buildMobileSessionTabSummary(tab, terminals, now, t)
+        const built = buildMobileSessionTabSummary(
+          connected ? tab : withoutListedMarks(tab),
+          terminals,
+          now,
+          t
+        )
         const summary =
           homeChatId !== null &&
           tab.type === 'agent-session' &&
@@ -32,8 +42,17 @@ export function useMobileSessionTabSummaries(
           ? { ...summary, unread: false }
           : summary
       }),
-    [visibleTabs, terminals, now, activeSessionTabId, homeChatId, t]
+    [visibleTabs, terminals, now, activeSessionTabId, homeChatId, t, connected]
   )
+}
+
+/** A disconnected tab's workers' marks are what the desktop last said, not what they do now. */
+function withoutListedMarks(tab: MobileSessionTab): MobileSessionTab {
+  if (!('listedWorking' in tab) && !('childNeedsYou' in tab)) {
+    return tab
+  }
+  const { listedWorking: _listedWorking, childNeedsYou: _childNeedsYou, ...rest } = tab
+  return rest
 }
 
 /**

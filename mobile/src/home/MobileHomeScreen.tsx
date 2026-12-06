@@ -26,7 +26,7 @@ import { publishHomeUsageFacts } from './usage/home-usage-facts'
 import { MobileHomeMenu, menuSearchable } from './menu/MobileHomeMenu'
 import { MobileHomeMenuBar, type MenuBarActions } from './menu/MobileHomeMenuBar'
 import { usePublishedMenuRail } from './menu/MobileHomeMenuRail'
-import { HomePageRailContext } from './menu/home-page-rail'
+import { NavBarRailContext } from '../components/nav-bar/nav-bar-rail-context'
 import { useHomeMenuSearch } from './menu/use-home-menu-search'
 import { MobileHomeMenuPage, type HomeMenuPage } from './menu/MobileHomeMenuPage'
 import { MobileHomeMenuPageContent } from './menu/MobileHomeMenuPageContent'
@@ -34,6 +34,7 @@ import { useHomePanes } from './menu/home-panes'
 import { MobileNewChatPanel } from './new-chat/MobileNewChatPanel'
 import { readLastChat, useLastChat } from './menu/last-chat-store'
 import { publishHomeMenuData, takeHomeMenuIntent } from './menu/home-menu-bridge'
+import { SHEET_DISMISS_MS } from '../components/motion/sheet-motion-values'
 import { useOpenMobileSession } from '../session/use-open-mobile-session'
 import { useNewChat } from './new-chat/use-new-chat'
 import { useHomeHostActions } from './use-home-host-actions'
@@ -263,7 +264,11 @@ export function MobileHomeScreen() {
   // What was picked in the menu drawer over a chat, which brought the app back here to do it.
   const { show: showNewChat } = newChat
   const openChat = agentActions.handlers.onOpen
+  const chatOptions = agentActions.handlers.onLongPress
   const onePane = panes === null
+  const optionsTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  // Leaving Home, or unmounting it, drops a sheet still waiting for the drawer to go.
+  useFocusEffect(useCallback(() => () => clearTimeout(optionsTimer.current), []))
   useFocusEffect(
     useCallback(() => {
       const intent = takeHomeMenuIntent()
@@ -271,6 +276,10 @@ export function MobileHomeScreen() {
         setPage(intent.page)
       } else if (intent?.kind === 'chat') {
         openChat(intent.row)
+      } else if (intent?.kind === 'chat-options') {
+        // The drawer's modal window must be gone before iOS presents the sheet's own.
+        const { row } = intent
+        optionsTimer.current = setTimeout(() => chatOptions(row), SHEET_DISMISS_MS)
       } else if (intent?.kind === 'bot') {
         openBot(intent.row)
       } else if (intent?.kind === 'new-chat') {
@@ -280,7 +289,7 @@ export function MobileHomeScreen() {
         }
         showNewChat()
       }
-    }, [openChat, openBot, showNewChat, onePane])
+    }, [openChat, chatOptions, openBot, showNewChat, onePane])
   )
 
   return (
@@ -313,6 +322,7 @@ export function MobileHomeScreen() {
                   selectedPage={panes ? shownPage : null}
                   onOpenPage={setPage}
                   onOpenChat={agentActions.handlers.onOpen}
+                  onChatOptions={agentActions.handlers.onLongPress}
                   onOpenBot={openBot}
                   onPairDesktop={pairDesktop}
                   onPastePairingCode={pastePairingCode}
@@ -355,7 +365,7 @@ export function MobileHomeScreen() {
                     StyleSheet.absoluteFill
               }
             >
-              <HomePageRailContext value={pageRail}>
+              <NavBarRailContext value={pageRail}>
                 <MobileHomeMenuPage
                   key={shownPage}
                   topInset={insets.top}
@@ -382,7 +392,7 @@ export function MobileHomeScreen() {
                     onOpenTasks={openTasks}
                   />
                 </MobileHomeMenuPage>
-              </HomePageRailContext>
+              </NavBarRailContext>
             </View>
           ) : null}
         </View>

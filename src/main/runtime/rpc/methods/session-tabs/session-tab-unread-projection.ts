@@ -7,39 +7,52 @@ import { sessionTabPaneKey } from '../../../../../shared/remote-runtime/session-
 
 type Verdicts = Readonly<Record<string, AgentListVerdict>> | undefined
 
-function unreadVerdict(
+type ListedVerdict = Extract<AgentListVerdict, { listed: true }>
+
+function listedVerdict(
   verdicts: Verdicts,
   tab: RuntimeMobileSessionTabsResult['tabs'][number]
-): Extract<AgentListVerdict, { listed: true }> | null {
+): ListedVerdict | null {
   const paneKey = verdicts && sessionTabPaneKey(tab)
   const verdict = paneKey ? verdicts[paneKey] : undefined
-  return verdict?.listed === true && verdict.unread ? verdict : null
+  return verdict?.listed === true ? verdict : null
 }
+
+// The list's working counts the agent's workers anywhere, which the tab's own status cannot see.
+const listedWorking = (verdict: ListedVerdict): boolean =>
+  verdict.status === 'working' || verdict.status === 'monitoring'
+
+const marked = (verdict: ListedVerdict | null): verdict is ListedVerdict =>
+  verdict !== null && (verdict.unread || listedWorking(verdict) || verdict.childNeedsYou === true)
 
 function projectSessionTabUnread(
   snapshot: RuntimeMobileSessionTabsResult,
   verdicts: Verdicts
 ): RuntimeMobileSessionTabsResult {
-  if (!verdicts || !snapshot.tabs.some((tab) => unreadVerdict(verdicts, tab) !== null)) {
+  if (!verdicts || !snapshot.tabs.some((tab) => marked(listedVerdict(verdicts, tab)))) {
     return snapshot
   }
   return {
     ...snapshot,
     tabs: snapshot.tabs.map((tab) => {
-      const verdict = unreadVerdict(verdicts, tab)
-      if (!verdict) {
+      const verdict = listedVerdict(verdicts, tab)
+      if (!marked(verdict)) {
         return tab
       }
       return {
         ...tab,
-        unread: true,
-        ...(verdict.sortAt > 0 ? { unreadAt: verdict.sortAt } : {})
+        ...(verdict.unread
+          ? { unread: true as const, ...(verdict.sortAt > 0 ? { unreadAt: verdict.sortAt } : {}) }
+          : {}),
+        ...(listedWorking(verdict) ? { listedWorking: true as const } : {}),
+        ...(verdict.childNeedsYou ? { childNeedsYou: true as const } : {})
       }
     })
   }
 }
 
-/** Phones mark each tab whose agent the desktop Agents list holds unread; with no window's verdicts, none. */
+/** Phones mark each tab whose agent the desktop Agents list holds unread or working; with no
+ *  window's verdicts, none. */
 export function projectSessionTabUnreadForClient(
   runtime: { readAgentListPublication?: () => AgentListPublication | null },
   snapshot: RuntimeMobileSessionTabsResult,
@@ -50,7 +63,7 @@ export function projectSessionTabUnreadForClient(
     : snapshot
 }
 
-/** The tabs a phone's frame marks unread, read straight from the verdicts so an unchanged set costs no projection. */
+/** The tabs a phone's frame marks unread or working, read straight from the verdicts so an unchanged set costs no projection. */
 export function sessionTabUnreadMarks(
   runtime: { readAgentListPublication?: () => AgentListPublication | null },
   snapshot: RuntimeMobileSessionTabsResult,
@@ -63,9 +76,11 @@ export function sessionTabUnreadMarks(
   }
   const marks: string[] = []
   for (const tab of snapshot.tabs) {
-    const verdict = unreadVerdict(verdicts, tab)
-    if (verdict) {
-      marks.push(`${tab.id}:${verdict.sortAt}`)
+    const verdict = listedVerdict(verdicts, tab)
+    if (marked(verdict)) {
+      marks.push(
+        `${tab.id}:${verdict.unread ? verdict.sortAt : ''}:${listedWorking(verdict) ? 'w' : ''}:${verdict.childNeedsYou ? 'n' : ''}`
+      )
     }
   }
   return marks.join('\n')

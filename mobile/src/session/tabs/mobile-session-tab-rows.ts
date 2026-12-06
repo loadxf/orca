@@ -1,6 +1,9 @@
 import { agentListPreview } from '../../agents/agent-list-row-text'
 import { agentStatusGroup } from '../../agents/agent-list-rows'
-import { AGENT_LIST_STATUS_RANK } from '../../../../src/shared/agent-status/presentation/agent-list-status'
+import {
+  AGENT_LIST_STATUS_RANK,
+  agentListStatusWithLiveChildren
+} from '../../../../src/shared/agent-status/presentation/agent-list-status'
 import {
   agentToolDisplayName,
   agentToolPreviewInput
@@ -69,6 +72,14 @@ export function mobileSessionTabDotState(
   tab: MobileSessionTab,
   now: number
 ): AgentDotState | undefined {
+  const own = ownTabDotState(tab, now)
+  // The desktop list's working counts the agent's workers anywhere: a finished chat stays working.
+  return own && 'listedWorking' in tab
+    ? agentListStatusWithLiveChildren(own, tab.listedWorking === true)
+    : own
+}
+
+function ownTabDotState(tab: MobileSessionTab, now: number): AgentDotState | undefined {
   // Why: a status restored across a host restart is unconfirmed, so like desktop it shows no live state.
   if (tab.type === 'terminal' && tab.agentStatus && !tab.agentStatus.restoredUnconfirmed) {
     return agentDotState(tab.agentStatus, now)

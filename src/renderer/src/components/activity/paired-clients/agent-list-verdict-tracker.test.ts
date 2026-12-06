@@ -61,6 +61,14 @@ it('keeps a chat working and not clearable while an agent it started runs', () =
 
   tracker.collect(sources([chat, runningWorker]))
   expect(tracker.snapshot()['chat:leaf']).toMatchObject({ status: 'working', clearable: false })
+  expect(tracker.childWork('chat:leaf')).toBe('working')
+
+  // A worker waiting on you: the chat says so beside its status; the worker's row keeps the count.
+  const waitingWorker = { ...runningWorker, currentAgentState: 'waiting' as const }
+  tracker.markPanes(['worker:leaf'])
+  tracker.collect(sources([chat, waitingWorker]))
+  expect(tracker.snapshot()['chat:leaf']).toMatchObject({ status: 'working', childNeedsYou: true })
+  expect(tracker.childWork('chat:leaf')).toBe('needs-you')
 
   const finishedWorker = thread('worker:leaf', {
     events: [],
@@ -72,4 +80,8 @@ it('keeps a chat working and not clearable while an agent it started runs', () =
   tracker.markPanes(['worker:leaf'])
   tracker.collect(sources([chat, finishedWorker]))
   expect(tracker.snapshot()['chat:leaf']).toMatchObject({ status: 'done', clearable: true })
+  expect(tracker.snapshot()['chat:leaf']).not.toHaveProperty('childNeedsYou')
+  expect(tracker.childWork('chat:leaf')).toBeNull()
+  // The chat's rows wake from its child work moving, not its verdict, which a failure would keep.
+  expect(tracker.movedChildWork().has('chat:leaf')).toBe(true)
 })

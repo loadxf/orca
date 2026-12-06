@@ -2632,7 +2632,6 @@
     "hostScreenHeader": {
       "accounts": "账户",
       "floatingWorkspace": "浮动工作区",
-      "hideSidebar": "隐藏侧边栏",
       "reconnect": "重新连接",
       "offlineSince": "自 {{time}} 起离线",
       "notConnected": "未连接",

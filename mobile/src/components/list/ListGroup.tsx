@@ -72,6 +72,8 @@ type SectionHeaderProps = {
   first?: boolean
   /** Cut a long title in the middle, for a path whose end is the part that differs. */
   clipMiddle?: boolean
+  /** Extra room before the title, e.g. a nested group's indent; inside the toggle, so it taps too. */
+  inset?: number
 }
 
 /** A section's label above a ListGroup: 13 pt in sentence case, lined up with the row text. */
@@ -85,7 +87,8 @@ export function SectionHeader({
   expanded,
   onToggle,
   first = false,
-  clipMiddle = false
+  clipMiddle = false,
+  inset = 0
 }: SectionHeaderProps) {
   const colors = useMobileColors()
   const sectionHeaderStyles = useThemedStyles(sectionHeaderStylesSheet)
@@ -108,9 +111,10 @@ export function SectionHeader({
       )}
     </>
   )
+  const indent = inset > 0 && { paddingLeft: LIST_ROW_PADDING + inset }
   if (onToggle === undefined) {
     return (
-      <View style={[sectionHeaderStyles.header, first && sectionHeaderStyles.first]}>
+      <View style={[sectionHeaderStyles.header, first && sectionHeaderStyles.first, indent]}>
         <View
           style={sectionHeaderStyles.label}
           accessible={accessibilityLabel !== undefined}
@@ -123,8 +127,15 @@ export function SectionHeader({
       </View>
     )
   }
-  // Toggle, action and chevron are siblings so a screen reader reaches the action; each fills the 44 pt band.
+  const chevron = (
+    <DisclosureChevron expanded={expanded === true} collapsedDeg={-90} expandedDeg={0}>
+      <ChevronDown size={15} color={colors.textMuted} strokeWidth={2.2} />
+    </DisclosureChevron>
+  )
   const band = [sectionHeaderStyles.toggleBand, first && sectionHeaderStyles.first]
+  // Without an action the whole header, edge to edge and 44 pt tall, is one button and the chevron only
+  // shows its state. With one, toggle, action and chevron are siblings so a screen reader reaches the
+  // action; the toggle and chevron still reach the header's edges, so only the action's target is not the fold.
   return (
     <View style={[sectionHeaderStyles.header, sectionHeaderStyles.toggleRow]}>
       <Pressable
@@ -135,22 +146,36 @@ export function SectionHeader({
         style={({ pressed }) => [
           sectionHeaderStyles.label,
           ...band,
+          action ? sectionHeaderStyles.toggleStart : sectionHeaderStyles.toggleWhole,
+          indent,
           pressed && sectionHeaderStyles.pressed
         ]}
       >
         {label}
+        {action ? null : chevron}
       </Pressable>
-      {action ? <View style={band}>{action}</View> : null}
-      <Pressable
-        onPress={onToggle}
-        accessible={false}
-        importantForAccessibility="no-hide-descendants"
-        style={({ pressed }) => [...band, pressed && sectionHeaderStyles.pressed]}
-      >
-        <DisclosureChevron expanded={expanded === true} collapsedDeg={-90} expandedDeg={0}>
-          <ChevronDown size={15} color={colors.textMuted} strokeWidth={2.2} />
-        </DisclosureChevron>
-      </Pressable>
+      {action ? (
+        <>
+          {/* Above the chevron's target, so an action pulled toward it (Bots' +) keeps its own taps. */}
+          <View style={[...band, sectionHeaderStyles.actionBand]}>{action}</View>
+          <Pressable
+            onPress={onToggle}
+            // The toggle before it is the one stop for readers and the keyboard; on web this one emits no tab stop.
+            accessible={false}
+            focusable={false}
+            tabIndex={-1}
+            aria-hidden
+            importantForAccessibility="no-hide-descendants"
+            style={({ pressed }) => [
+              ...band,
+              sectionHeaderStyles.toggleEnd,
+              pressed && sectionHeaderStyles.pressed
+            ]}
+          >
+            {chevron}
+          </Pressable>
+        </>
+      ) : null}
     </View>
   )
 }

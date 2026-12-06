@@ -2629,7 +2629,6 @@
     "hostScreenHeader": {
       "accounts": "アカウント",
       "floatingWorkspace": "フローティングワークスペース",
-      "hideSidebar": "サイドバーを非表示",
       "reconnect": "再接続",
       "offlineSince": "{{time}} からオフライン",
       "notConnected": "未接続",

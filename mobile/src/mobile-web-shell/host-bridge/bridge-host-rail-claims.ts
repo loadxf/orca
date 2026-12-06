@@ -23,6 +23,7 @@ export function createBridgeHostRailClaims(options: BridgeHostOptions) {
     drop: () => {
       reportTerminal(false)
       options.onHeaderRailClaim?.(null)
+      options.onPageBarRailClaim?.(null, null)
     },
     holdsTerminalKeys: (inputOwner?: string) => railClaimed && inputOwner === railOwner,
     retained: (): Partial<BridgeSessionBack> =>

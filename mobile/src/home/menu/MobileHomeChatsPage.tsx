@@ -70,7 +70,11 @@ export function MobileHomeChatsPage(props: {
           ) : (
             // The menu's Recents rows, every chat rather than ten.
             <View style={styles.list}>
-              <MobileHomeChatList rows={rows} onOpen={props.handlers.onOpen} />
+              <MobileHomeChatList
+                rows={rows}
+                onOpen={props.handlers.onOpen}
+                onLongPress={props.handlers.onLongPress}
+              />
             </View>
           )}
         </View>

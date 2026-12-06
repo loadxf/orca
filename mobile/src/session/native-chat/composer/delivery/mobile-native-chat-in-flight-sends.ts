@@ -183,6 +183,16 @@ export function readMobileNativeChatInFlightSend(
   return inFlightSends.get(id) ?? null
 }
 
+/** A send of this draft is out and its outcome not known yet. */
+export function hasMobileNativeChatInFlightSend(scope: string): boolean {
+  for (const entry of inFlightSends.values()) {
+    if (entry.scope === scope) {
+      return true
+    }
+  }
+  return false
+}
+
 export function readMobileNativeChatInFlightSendsByScope(): Map<
   string,
   MobileNativeChatInFlightSend[]

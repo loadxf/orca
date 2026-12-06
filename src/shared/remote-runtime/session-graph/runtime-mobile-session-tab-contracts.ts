@@ -34,6 +34,11 @@ export type RuntimeMobileSessionTerminalTab = {
   unread?: true
   /** Turn timestamp the unread mark covers, so a late read ack cannot clear a newer turn. */
   unreadAt?: number
+  /** The desktop Agents list shows this tab's agent working: its own turn, or its workers anywhere,
+   *  which the tab's status cannot see. Phones only; hosts with no verdict omit it. */
+  listedWorking?: true
+  /** One of its agent's workers waits on the user; that worker's own row counts it. Phones only. */
+  childNeedsYou?: true
   /** Event-only lead-turn end time for paired clients; never persisted in AgentStatusEntry. */
   turnCompletedAt?: number
   launchAgent?: TuiAgent
@@ -157,6 +162,11 @@ export type RuntimeMobileSessionAgentTab = {
   unread?: true
   /** Turn timestamp the unread mark covers, so a late read ack cannot clear a newer turn. */
   unreadAt?: number
+  /** The desktop Agents list shows this tab's agent working: its own turn, or its workers anywhere,
+   *  which the tab's status cannot see. Phones only; hosts with no verdict omit it. */
+  listedWorking?: true
+  /** One of its agent's workers waits on the user; that worker's own row counts it. Phones only. */
+  childNeedsYou?: true
   color?: string | null
   isPinned?: boolean
   isActive: boolean

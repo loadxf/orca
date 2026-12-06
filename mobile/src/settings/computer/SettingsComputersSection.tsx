@@ -10,7 +10,15 @@ import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import { SettingsSection } from '../settings-screen-frame'
 
-function ComputerRow({ host, onPress }: { host: HostProfile; onPress: () => void }) {
+function ComputerRow({
+  host,
+  detail,
+  onPress
+}: {
+  host: HostProfile
+  detail?: string
+  onPress: () => void
+}) {
   const colors = useMobileColors()
   const t = useMobileTranslation()
   const display = useHostDisplay(host)
@@ -18,10 +26,10 @@ function ComputerRow({ host, onPress }: { host: HostProfile; onPress: () => void
     <ListRow
       leading={<MachineGlyph kind={display.machineKind} size={18} color={colors.textSecondary} />}
       title={host.name}
-      subtitle={t(
-        'settings.computer.rowDetail',
-        'Bots, MCP servers, accounts, automations and plugins'
-      )}
+      subtitle={
+        detail ??
+        t('settings.computer.rowDetail', 'Bots, MCP servers, accounts, automations and plugins')
+      }
       subtitleLines={1}
       navigates
       onPress={onPress}
@@ -29,7 +37,18 @@ function ComputerRow({ host, onPress }: { host: HostProfile; onPress: () => void
   )
 }
 
-export function SettingsComputersSection({ push }: { push: (route: string) => void }) {
+/** `title`, `detail` and `footer` let another page list the computers for one of their settings. */
+export function SettingsComputersSection({
+  push,
+  title,
+  detail,
+  footer
+}: {
+  push: (route: string) => void
+  title?: string
+  detail?: string
+  footer?: string
+}) {
   const t = useMobileTranslation()
   const [hosts, setHosts] = useState<HostProfile[]>(() => peekHosts() ?? [])
   useEffect(() => {
@@ -40,13 +59,15 @@ export function SettingsComputersSection({ push }: { push: (route: string) => vo
   }
   return (
     <SettingsSection
-      title={t('settings.computer.sectionTitle', 'Computers')}
+      title={title ?? t('settings.computer.sectionTitle', 'Computers')}
+      footer={footer}
       separatorInset={LIST_LEADING_INSET}
     >
       {hosts.map((host) => (
         <ComputerRow
           key={host.id}
           host={host}
+          detail={detail}
           onPress={() => push(`/computer-settings?hostId=${encodeURIComponent(host.id)}`)}
         />
       ))}

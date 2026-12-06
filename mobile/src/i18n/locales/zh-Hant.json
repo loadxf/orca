@@ -2629,7 +2629,6 @@
     "hostScreenHeader": {
       "accounts": "帳戶",
       "floatingWorkspace": "浮動工作區",
-      "hideSidebar": "隱藏側邊欄",
       "reconnect": "重新連線",
       "offlineSince": "自 {{time}} 起離線",
       "notConnected": "未連線",

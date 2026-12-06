@@ -5,6 +5,8 @@
 const DEVICE_STORE_GRANT = 'native.store.rows'
 // Every route lists relayed servers; with this a page hides those the phone pairs with directly.
 const DIRECT_PAIRINGS_GRANT = 'native.pairings.installations'
+// Every route's bar hands its buttons to a closed iPhone Duo's side column; without it (an older shell) they stay in the bar.
+const PAGE_BAR_RAIL_GRANT = 'pageBarRail'
 
 const DECLARED_PAGE_ROUTES = [
   // Home needs navigate/storage for session hops and app pins; shared protocol-wall Update action needs externalLink. Wide ownsHostArea permits sidebar.
@@ -160,5 +162,5 @@ const DECLARED_PAGE_ROUTES = [
 
 export const MOBILE_WEB_PAGE_ROUTES = DECLARED_PAGE_ROUTES.map((route) => ({
   ...route,
-  optionalGrants: [...(route.optionalGrants ?? []), DIRECT_PAIRINGS_GRANT]
+  optionalGrants: [...(route.optionalGrants ?? []), DIRECT_PAIRINGS_GRANT, PAGE_BAR_RAIL_GRANT]
 }))

@@ -19,7 +19,8 @@ import {
 import { preparePaletteQuery } from '../../../../shared/palette-match/palette-query'
 import { useNow } from '@/lib/window-activity/use-now'
 import { useTranslate } from '@/i18n/use-translate'
-import { openBotHomeTab, useBotHomeWorkspaces, useBots, useBotsEnabled } from '@/lib/bot-catalog'
+import { startBotSession, useBotHomeWorkspaces, useBots, useBotsEnabled } from '@/lib/bot-catalog'
+import { startAndOpenBotChat } from './bot-session-open'
 import { readBotWaits, subscribeToBotChanges } from '@/lib/bot-catalog-snapshot'
 import { openBotGroup } from '@/lib/bot-group-catalog'
 import { useBotGroups } from '@/lib/bot-group-list'
@@ -45,7 +46,6 @@ import { BotGroupTabIcon } from './BotGroupTabIcon'
 import { BotRowLineText } from './BotRowActivityLine'
 import { BotPaletteLine, readOfflineHostKey } from './bot-palette-line'
 import {
-  activeTabOf,
   readListedBot,
   readListedGroup,
   requestOpenedChatFocus,
@@ -265,25 +265,20 @@ function botRow(
         <BotPaletteUpNext bot={bot} />
       </>
     ),
+    // A bot opens on a new blank chat, as its sidebar row does, never on its Home Chat.
     onSelect: () => {
       const generation = currentBotPaletteGeneration()
-      openBotHomeTab(bot)
-        .then((opened) => {
-          if (!opened) {
-            toast.error(botErrorMessage(undefined))
-            return
-          }
+      startAndOpenBotChat(
+        bot,
+        () => startBotSession(bot, { agent: bot.agent }),
+        (error) => toast.error(botErrorMessage(error)),
+        (sessionId) => {
           // A palette opened or anything selected since: leave focus and the sidebar to that.
           if (generation !== currentBotPaletteGeneration()) {
             return
           }
-          const tabId = bot.chatSessionId
-            ? structuredAgentSessionTabId(bot.chatSessionId)
-            : activeTabOf(folderWorkspaceKey(home.id))
-          if (!tabId) {
-            return
-          }
-          // Ask for the opened chat's composer outright, so the reveal waits on a focus that is coming.
+          const tabId = structuredAgentSessionTabId(sessionId)
+          // Ask for the new chat's composer outright, so the reveal waits on a focus that is coming.
           requestOpenedChatFocus(tabId)
           revealBotSidebarRowAfterOpen({
             sidebarKey: botSidebarEntryKey(bot),
@@ -291,8 +286,8 @@ function botRow(
             generation,
             destinationTabId: tabId
           })
-        })
-        .catch((error: unknown) => toast.error(botErrorMessage(error)))
+        }
+      )
     }
   }
 }

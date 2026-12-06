@@ -1,5 +1,14 @@
-import { createContext, useContext, type ComponentType, type Ref } from 'react'
 import {
+  createContext,
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentType,
+  type Ref
+} from 'react'
+import {
+  ActivityIndicator,
   Pressable,
   StyleSheet,
   Text,
@@ -11,6 +20,7 @@ import {
 import { feedback, radii, spacing, type } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
+import { NavBarRailCollectorContext, setRailPressAnchor } from './nav-bar-rail-context'
 
 export const NAV_BAR_BUTTON_SIZE = 36
 /** The pad around the circle that makes a 44 pt target; pages ignore hitSlop. Negative margins keep the 36 pt layout. */
@@ -62,10 +72,34 @@ export function NavBarButton({
   const styles = useThemedStyles(stylesSheet)
   const onSheet = useContext(NavBarButtonOnSheetContext)
   const inRail = useContext(NavBarButtonInRailContext)
+  // In a page bar's slot: the shell may draw this button in its side column instead.
+  const collector = useContext(NavBarRailCollectorContext)
+  const [key] = useState(() => Symbol('nav-bar-button'))
+  const target = useRef<HostInstance>(null)
+  useLayoutEffect(() => {
+    collector?.register(key, {
+      icon: Icon,
+      accessibilityLabel,
+      onPress,
+      active,
+      disabled,
+      busy,
+      iconColor,
+      badge,
+      anchorRef: ref,
+      node: () => target.current
+    })
+  })
+  useLayoutEffect(() => (collector ? () => collector.unregister(key) : undefined), [collector, key])
   return (
     <Pressable
+      ref={target}
       style={styles.target}
-      onPress={onPress}
+      onPress={() => {
+        // Pressed in its bar, so its menu drops from here, not from where the column drew it.
+        setRailPressAnchor(ref, null)
+        onPress()
+      }}
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
@@ -94,6 +128,11 @@ export function NavBarButton({
       )}
     </Pressable>
   )
+}
+
+/** An icon that spins while the button's work runs, e.g. a refresh. */
+export function NavBarSpinnerIcon({ color }: IconProps) {
+  return <ActivityIndicator size="small" color={color} />
 }
 
 /** A count on a control's corner, ringed in the surface colour so it reads over the edge; nothing at 0. */

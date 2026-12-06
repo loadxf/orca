@@ -73,14 +73,17 @@ export function BotRow({
   const upNextNew = useBotUpNextUnseen(bot)
   const unreadChats = useBotUnreadChatCount(offline ? null : bot)
   const latestChatCondition = useBotLatestChatCondition(offline ? null : bot)
-  // While the bot works, its working mark at the row's end already says so. A quiet bot with no
-  // chat to read from has nothing running or waiting: it is done.
-  const rowCondition =
-    offline || status === 'working'
-      ? null
-      : status === 'permission'
-        ? 'needs-you'
-        : (latestChatCondition ?? 'done')
+  // Anything waiting on you says so first; while the bot works, its working mark at the row's end
+  // already says so, and its busy workers keep it from reading done. A quiet bot is done.
+  const rowCondition = offline
+    ? null
+    : status === 'permission' || details.needsYou
+      ? 'needs-you'
+      : status === 'working'
+        ? null
+        : details.busy
+          ? 'working'
+          : (latestChatCondition ?? 'done')
   const hostPill = hostLabel ? <BotRowHostIcon label={hostLabel} /> : null
   // The Bots search matches purposes from what each listed row shows; it never reads SOUL.md.
   const purposeKey = botSidebarEntryKey(bot)

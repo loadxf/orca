@@ -108,11 +108,17 @@ export async function openBotChatTab(
 export function startAndOpenBotChat(
   bot: BotHome,
   start: () => Promise<string>,
-  onError: (error: unknown) => void
+  onError: (error: unknown) => void,
+  /** Once the new chat's tab opened, not when the open was abandoned for a newer move. */
+  onOpened?: (sessionId: string) => void
 ): void {
   const intent = clickBotOpen()
   void start()
-    .then((sessionId) => openBotChatTab(bot, sessionId, intent))
+    .then(async (sessionId) => {
+      if (await openBotChatTab(bot, sessionId, intent)) {
+        onOpened?.(sessionId)
+      }
+    })
     .catch(onError)
     .finally(intent.stop)
 }

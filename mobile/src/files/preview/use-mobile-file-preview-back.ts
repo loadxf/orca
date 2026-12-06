@@ -1,5 +1,6 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { useBackClaim } from '../../navigation/use-back-claim'
+import { usePageLeaveGuard } from '../../components/nav-bar/page-leave-guards'
 
 export type MobileFilePreviewBack = {
   confirmingDiscard: boolean
@@ -20,6 +21,8 @@ export function useMobileFilePreviewBack(options: {
   const { hasUnsavedDraft, leave, onDiscard } = options
   const [asking, setAsking] = useState(false)
   const [askedAbout, setAskedAbout] = useState(hasUnsavedDraft)
+  // Set while the prompt answers New chat rather than Back: Discard then goes on to New chat.
+  const leaveTo = useRef<(() => void) | null>(null)
 
   // Clear asking during render when the draft disappears; an effect would flash the old prompt and retaining the flag would reopen it on the next edit.
   if (askedAbout !== hasUnsavedDraft) {
@@ -32,6 +35,7 @@ export function useMobileFilePreviewBack(options: {
   const confirmingDiscard = asking && hasUnsavedDraft
 
   const requestBack = useCallback(() => {
+    leaveTo.current = null
     if (hasUnsavedDraft) {
       setAsking(true)
       return true
@@ -40,15 +44,30 @@ export function useMobileFilePreviewBack(options: {
     return true
   }, [hasUnsavedDraft, leave])
 
-  const stay = useCallback(() => setAsking(false), [])
+  const stay = useCallback(() => {
+    leaveTo.current = null
+    setAsking(false)
+  }, [])
 
   const discard = useCallback(() => {
     setAsking(false)
     onDiscard?.()
-    leave()
+    const next = leaveTo.current ?? leave
+    leaveTo.current = null
+    next()
   }, [leave, onDiscard])
 
   useBackClaim(requestBack)
+  // New chat from the side column asks about an unsaved edit first, as Back does.
+  usePageLeaveGuard(
+    hasUnsavedDraft
+      ? (proceed) => {
+          leaveTo.current = proceed
+          setAsking(true)
+          return true
+        }
+      : null
+  )
 
   return { confirmingDiscard, requestBack, stay, discard }
 }

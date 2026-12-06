@@ -34,7 +34,9 @@ function Chat(_props: { update: number }) {
     target: LOCAL,
     paneKey: 'tab_chat:pane',
     isVisible: true,
+    hostOutage: null,
     controller: {
+      status: 'ready',
       backgroundTasks: RUNNING,
       stopBackgroundTask: async () => null,
       prompts: [],

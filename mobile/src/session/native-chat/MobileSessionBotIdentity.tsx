@@ -14,6 +14,8 @@ import {
 } from './slack-mirror/use-mobile-slack-mirror'
 import { MobileSlackMirrorSheet } from './slack-mirror/MobileSlackMirrorSheet'
 import { MobileForkChatSessionScope } from '../../fork-bots/mobile-fork-chat-context'
+import type { WorkerDockEntry } from '../../../../src/shared/orchestration/dock/worker-dock'
+import type { MobileStructuredBackgroundTasks } from './input/tasks/use-mobile-structured-background-tasks'
 import type { StructuredSessionOpenSource } from '../../../../src/shared/agent-session/view/open-structured-agent-session'
 
 /** Gives the open chat its bot's identity: the route's bot, for the chat sessions it owns. */
@@ -28,7 +30,12 @@ export function MobileSessionBotIdentity({
     worktreeId: string
     openNativeSession: (source: StructuredSessionOpenSource) => Promise<unknown>
     connState: ConnectionState
-    activeSessionTab?: { type: string; sessionId?: string | null } | null
+    activeSessionTab?: {
+      type: string
+      sessionId?: string | null
+      listedWorking?: true
+      childNeedsYou?: true
+    } | null
     worktreeRepo?: string | null
     worktreeName?: string | null
     showToast?: (message: string, durationMs?: number) => void
@@ -41,6 +48,9 @@ export function MobileSessionBotIdentity({
       nativeChatUnresolvedFailureRows: ReadonlySet<string>
       nativeChatLatestTurnStopped: boolean
       nativeChatSessionLive: boolean
+      nativeChatBackgroundTasks?: MobileStructuredBackgroundTasks | null
+      nativeChatWorkerDock?: readonly WorkerDockEntry[]
+      nativeChatWorkerApprovals?: { open: readonly unknown[] }
     }
   }
   children: ReactNode

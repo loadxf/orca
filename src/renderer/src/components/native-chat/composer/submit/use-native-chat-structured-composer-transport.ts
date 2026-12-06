@@ -94,7 +94,8 @@ export function useNativeChatStructuredComposerTransport(args: {
   sendThroughLaunch: (
     text: string,
     requiresSession: boolean,
-    send: () => boolean | 'queued'
+    send: () => boolean | 'queued',
+    options?: { callerKeepsText?: true }
   ) => boolean | 'queued'
   starting: boolean
   transportEnabled: boolean
@@ -174,16 +175,20 @@ export function useNativeChatStructuredComposerTransport(args: {
           onError(nativeChatSessionAttachmentNotReadyNotice(props.agent, true))
           return false
         }
-        return sendThroughLaunch(text, requiresSession, () =>
-          controller.send(
-            text,
-            attachments.map(({ path, connectionId }) => ({
-              path,
-              previewUri: path,
-              ...(connectionId ? { connectionId } : {})
-            })),
-            ...request
-          )
+        return sendThroughLaunch(
+          text,
+          requiresSession,
+          () =>
+            controller.send(
+              text,
+              attachments.map(({ path, connectionId }) => ({
+                path,
+                previewUri: path,
+                ...(connectionId ? { connectionId } : {})
+              })),
+              ...request
+            ),
+          request[0]?.callerKeepsText ? { callerKeepsText: true } : {}
         )
       },
       dispatchCommand: (text: string, onSent?: () => void) =>
@@ -227,7 +232,11 @@ export function useNativeChatStructuredComposerTransport(args: {
       commandsChecking: controller.commandsChecking,
       acceptsImages,
       contextUsage: controller.contextUsage,
-      promptSuggestion: showsPromptSuggestions ? controller.promptSuggestion : null,
+      // Orca's suggested replies follow the host's own switch, not this app's hint setting.
+      promptSuggestion:
+        showsPromptSuggestions || controller.promptSuggestion?.origin === 'orca'
+          ? controller.promptSuggestion
+          : null,
       worktreeId,
       onError,
       onSubmitted,

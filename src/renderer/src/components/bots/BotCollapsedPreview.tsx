@@ -1,10 +1,8 @@
 import { useMemo, useState, useSyncExternalStore } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { toast } from 'sonner'
 import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { HoverCardContent } from '@/components/ui/hover-card'
 import { ActivityThreadHoverCardRoot } from '@/components/activity/thread-preview/activity-thread-hover-card-root'
-import { openBotHomeTab } from '@/lib/bot-catalog'
 import {
   readBotHostState,
   readBotItemsNeedingOwner,
@@ -27,9 +25,9 @@ import { useAppStore } from '@/store'
 import { selectFrontTab } from '@/store/slices/tabs/active-tab-selection'
 import { BotAvatar } from './BotAvatar'
 import { BotHoverDetails, useBotRowDetails } from './BotHoverDetails'
-import { openBotHomePanelFromSidebar } from './BotRow'
+import { openBotFromSidebar, openBotHomePanelFromSidebar } from './BotRow'
+import { startBotRowChat } from '../fork-bots/start-bot-row-chat'
 import { BotRowContextMenuContent } from './BotRowContextMenu'
-import { botErrorMessage } from './bot-presentation'
 import { botSidebarEntryKey } from './bot-sidebar-entry-keys'
 import { BotPreviewEdge, BotPreviewPip } from './bot-preview-indicators'
 import type { BotHomeWorkersEntry } from './use-bot-sidebar-arrangement'
@@ -198,15 +196,13 @@ export function BotCollapsedPreview({
   if (focusedKey !== null && !indexByKey.has(focusedKey)) {
     setFocusedFace(null)
   }
+  // A face opens a new blank chat with its bot, as the expanded row does, never its Home Chat.
   const openChat = (bot: Bot): void => {
     setOpenCardKey(null)
-    void openBotHomeTab(bot)
-      .then((opened) => {
-        if (opened) {
-          onOpenBot()
-        }
-      })
-      .catch((error: unknown) => toast.error(botErrorMessage(error)))
+    // As the row: a disconnected host's bot opens its page but can't start a chat.
+    if (openBotFromSidebar(bot, onOpenBot) && readBotHostState(bot.hostId) !== 'offline') {
+      startBotRowChat(bot)
+    }
   }
   const openHomePanel = (bot: Bot): void => {
     setOpenCardKey(null)

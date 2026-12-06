@@ -9,6 +9,8 @@ export type StructuredAgentSessionSubscribeCapabilities =
   Partial<AgentSessionTextAppendCapabilities> & {
     /** This reader shows prompt suggestions, so the host keeps generating them while it reads. */
     promptSuggestions?: 1
+    /** This reader fills its composer with Orca's suggested replies. */
+    suggestedReplies?: 1
     /** This reader takes live text only while it says it is shown; this is whether it is now. */
     liveTextViewer?: { id: string; shown: boolean; seq: number }
   }
@@ -24,6 +26,7 @@ export function createStructuredAgentSessionSubscribeAsks(asks: {
     | Promise<AgentSessionTextAppendCapabilities | null>
     | AgentSessionTextAppendCapabilities
   promptSuggestions?: Promise<boolean> | boolean
+  suggestedReplies?: Promise<boolean> | boolean
   /** A reader that tells the host when it is shown gets live text only then; without one, saves. */
   liveTextViewer?: StructuredAgentSessionLiveTextViewer
 }) {
@@ -36,12 +39,14 @@ export function createStructuredAgentSessionSubscribeAsks(asks: {
   const settle = (
     textAppend: AgentSessionTextAppendCapabilities | null,
     promptSuggestions: boolean,
+    suggestedReplies: boolean,
     liveTextViewer: boolean
   ): StructuredAgentSessionSubscribeAsk => {
     const opened = viewer.opening(liveTextViewer)
     const capabilities: StructuredAgentSessionSubscribeCapabilities = {
       ...textAppend,
       ...(promptSuggestions ? { promptSuggestions: 1 } : {}),
+      ...(suggestedReplies ? { suggestedReplies: 1 } : {}),
       ...(opened ? { liveTextViewer: { id: viewer.id, ...opened } } : {})
     }
     sent = Object.keys(capabilities).length > 0
@@ -64,20 +69,25 @@ export function createStructuredAgentSessionSubscribeAsks(asks: {
       const textAppend =
         asks.textAppend && !appendsRefused && !paramRefused ? asks.textAppend : null
       const promptSuggestions = !paramRefused && (asks.promptSuggestions ?? false)
+      const suggestedReplies = !paramRefused && (asks.suggestedReplies ?? false)
       const liveTextViewer = !paramRefused && (asks.liveTextViewer?.supported ?? false)
       if (
         !(textAppend instanceof Promise) &&
         typeof promptSuggestions === 'boolean' &&
+        typeof suggestedReplies === 'boolean' &&
         typeof liveTextViewer === 'boolean'
       ) {
-        return settle(textAppend, promptSuggestions, liveTextViewer)
+        return settle(textAppend, promptSuggestions, suggestedReplies, liveTextViewer)
       }
       sent = false
       return Promise.all([
         textAppend instanceof Promise ? textAppend.catch(() => null) : textAppend,
         Promise.resolve(promptSuggestions).catch(() => false),
+        Promise.resolve(suggestedReplies).catch(() => false),
         Promise.resolve(liveTextViewer).catch(() => false)
-      ]).then(([append, suggestions, shows]) => settle(append, suggestions, shows))
+      ]).then(([append, suggestions, replies, shows]) =>
+        settle(append, suggestions, replies, shows)
+      )
     }
   }
 }
