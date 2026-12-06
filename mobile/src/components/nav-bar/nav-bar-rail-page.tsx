@@ -63,10 +63,13 @@ function createCollector() {
     register: (key, props) => {
       const shape = buttonShape(props)
       const previous = entries.get(key)
-      entries.set(key, { group: name, props, shape })
-      if (previous?.shape !== shape || previous.group !== name) {
-        changed()
+      if (previous && previous.shape === shape && previous.group === name) {
+        // Same entry object, so a described bar built before still presses the newest onPress.
+        previous.props = props
+        return
       }
+      entries.set(key, { group: name, props, shape })
+      changed()
     },
     unregister: (key) => {
       if (entries.delete(key)) {
