@@ -1,3 +1,7 @@
+import {
+  normalizeExecutionHostId,
+  type ExecutionHostId
+} from '../../../../src/shared/execution-host/execution-host'
 import type { AgentWorkingMode } from '../../../../src/shared/agent-status/contracts/agent-status-types'
 import type { RuntimeWorktreeAgentRow } from '../../../../src/shared/worktree/catalog/runtime-worktree-contracts'
 import type { WorkspaceLineage } from '../../../../src/shared/worktree/lineage-types'
@@ -19,6 +23,8 @@ export type HomeWorktreeSummary = {
   sidebarStatus?: string
   workingMode?: AgentWorkingMode
   agents?: RuntimeWorktreeAgentRow[]
+  /** The server the workspace runs on when it isn't the paired desktop itself. */
+  hostId?: string | null
 }
 
 /** One agent on a desktop, with the workspace it runs in. */
@@ -30,6 +36,8 @@ export type HomeAgentEntry = Readonly<{
   agent: RuntimeWorktreeAgentRow
   /** Set when the agent is a bot's chat in its home: the row names and pictures the bot. */
   bot?: HomeAgentBot
+  /** The relayed server it runs on; absent on the paired desktop itself. */
+  executionHost?: ExecutionHostId
 }>
 
 export type HomeAgentBot = Readonly<{ id: string; name: string; avatar: string | null }>
@@ -63,13 +71,17 @@ export function homeAgentEntries(
       return []
     }
     const bot = botByHomeId.get(worktree.worktreeId)
+    // Only a relayed server's calls route by host; the desktop runs its SSH workspaces itself.
+    const host = normalizeExecutionHostId(worktree.hostId)
+    const executionHost = host?.startsWith('runtime:') ? host : undefined
     return worktree.agents.map((agent) => ({
       worktreeId: worktree.worktreeId,
       workspaceName: bot?.name || worktree.displayName || worktree.repo,
       repo: worktree.repo,
       branch: worktree.branch,
       agent,
-      ...(bot ? { bot } : {})
+      ...(bot ? { bot } : {}),
+      ...(executionHost ? { executionHost } : {})
     }))
   })
 }

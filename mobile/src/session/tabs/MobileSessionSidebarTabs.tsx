@@ -41,7 +41,15 @@ import {
   sidebarRowStylesSheet
 } from './MobileSessionSidebarRow'
 import type { MobileSessionController } from '../use-mobile-session-controller'
-import { classifyAgentDotCondition } from '../../../../src/shared/fork-bots/chat-condition-status'
+import {
+  chatConditionWithChildWork,
+  classifyAgentDotCondition,
+  type ChatChildWork
+} from '../../../../src/shared/fork-bots/chat-condition-status'
+import {
+  agentListStatusShown,
+  mergeChatChildWork
+} from '../../../../src/shared/fork-bots/chat-child-work'
 import { MobileChatConditionBadge } from '../../fork-bots/MobileChatConditionBadge'
 import { useFinalizeChatSheet } from '../../fork-bots/use-finalize-chat-sheet'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
@@ -62,7 +70,8 @@ export const MobileSessionSidebarTabs = memo(function MobileSessionSidebarTabs({
   onStopTabs,
   onCurrentLayout,
   homeChatId,
-  client = null
+  client = null,
+  activeChildWork = null
 }: {
   activeSessionTabId: MobileSessionController['activeSessionTabId']
   handleCloseSessionTab: MobileSessionController['handleCloseSessionTab']
@@ -78,6 +87,8 @@ export const MobileSessionSidebarTabs = memo(function MobileSessionSidebarTabs({
   homeChatId: string | null
   /** The workspace's computer, for a done chat's Finalize Chat on its long-press. */
   client?: RpcClient | null
+  /** What the open chat's live workers and subagents ask of it. */
+  activeChildWork?: ChatChildWork
 }) {
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
@@ -181,9 +192,16 @@ export const MobileSessionSidebarTabs = memo(function MobileSessionSidebarTabs({
   const closeLabel = (title: string) =>
     t('session.tabsSheet.closeTab', 'Close {{title}}', { title })
 
+  // The open chat's workers and subagents, and any tab's worker the desktop says waits on you.
+  const childWorkOf = (row: MobileSessionTabRow): ChatChildWork =>
+    mergeChatChildWork(
+      row.tab.id === activeSessionTabId ? activeChildWork : null,
+      'childNeedsYou' in row.tab && row.tab.childNeedsYou ? 'needs-you' : null
+    )
   const renderTab = (row: MobileSessionTabRow) => {
-    const condition = classifyAgentDotCondition(row.dotState)
-    // As the lists: Finalize Chat only for a chat whose turn is over.
+    const childWork = childWorkOf(row)
+    const condition = chatConditionWithChildWork(classifyAgentDotCondition(row.dotState), childWork)
+    // As the lists: Finalize Chat only for a chat whose turn and workers are over.
     const finishSessionId =
       row.tab.type === 'agent-session' && (condition === 'done' || condition === 'resolve')
         ? row.tab.sessionId
@@ -215,7 +233,7 @@ export const MobileSessionSidebarTabs = memo(function MobileSessionSidebarTabs({
         onCurrentLayout={onCurrentLayout}
       >
         <SidebarRowMark
-          state={row.dotState}
+          state={row.dotState && agentListStatusShown(row.dotState, childWork)}
           unread={row.unread}
           mark={<MobileSessionTabMark row={row} size={SIDEBAR_MARK_SIZE - 2} />}
         />
@@ -238,7 +256,9 @@ export const MobileSessionSidebarTabs = memo(function MobileSessionSidebarTabs({
   const renderSplit = (entry: Extract<Entry, { kind: 'split' }>) => {
     const { panes } = entry
     const splitTitle = panes.map((pane) => pane.title).join(' · ')
-    const badgeState = entry.dotState !== 'idle' ? entry.dotState : undefined
+    const splitChildWork = mergeChatChildWork(...panes.map(childWorkOf))
+    const shownState = entry.dotState && agentListStatusShown(entry.dotState, splitChildWork)
+    const badgeState = shownState !== 'idle' ? shownState : undefined
     const target =
       panes.find((pane) => pane.tab.id === activeSessionTabId) ??
       panes.find((pane) => pane.tab.isActive) ??
@@ -271,7 +291,12 @@ export const MobileSessionSidebarTabs = memo(function MobileSessionSidebarTabs({
             }
           />
           <SidebarRowText title={splitTitle} unread={entry.unread} />
-          <MobileChatConditionBadge condition={classifyAgentDotCondition(entry.dotState)} />
+          <MobileChatConditionBadge
+            condition={chatConditionWithChildWork(
+              classifyAgentDotCondition(entry.dotState),
+              splitChildWork
+            )}
+          />
         </SidebarRow>
       ),
       ...panes.flatMap((row) =>

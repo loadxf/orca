@@ -151,7 +151,7 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
   // A bot's page whose server is down keeps its last read; the recovery card stands in for the composer.
   const pageBot = useBotForWorkspace(ownerWorktreeId ?? null)
   const botServerDown = pageBot !== null && hostOutage !== null && hostOutage.kind !== 'stopped'
-  const subagents = useStructuredNativeChatSubagents({ ...props, paneKey, controller })
+  const subagents = useStructuredNativeChatSubagents({ ...props, paneKey, controller, hostOutage })
   // A worker's chat is driven by its bot or parent agent, so the person gets no composer there.
   const liveWorker = useAppStore((s) => selectVisibleAgentOrchestration(s)[paneKey] !== undefined)
   // Its host's record too, so a finished or restarted worker still has none.
@@ -354,7 +354,7 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
                   target: props.target,
                   agent: props.agent,
                   worktreeId: ownerWorktreeId ?? undefined,
-                  isWorking: controller.isWorking || hostHeld,
+                  isWorking: controller.isWorking || hostHeld || subagents.childWork !== null,
                   condition: classifyActiveChatCondition({
                     isWorking: controller.isWorking || hostHeld,
                     hasPendingPrompt: prompt !== null,
@@ -364,7 +364,8 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
                       controller.latestTurn?.turn.outcome === 'failure' ||
                       controller.latestTurn?.turn.outcome === 'cancellation'
                     ),
-                    hasActivity: session.messages.length > 0
+                    hasActivity: session.messages.length > 0,
+                    childWork: subagents.childWork
                   }),
                   onResolve: () => {
                     const admission = transport.send(FORK_RESOLVE_PROMPT, [], {

@@ -96,7 +96,35 @@ export function classifyAgentDotCondition(
   }
 }
 
+/** What a main chat's live children (its workers and subagents) ask of it; null when none runs. */
+export type ChatChildWork = 'needs-you' | 'working' | null
+
+/** A main chat reads its live children too: one waiting on the user makes it Needs You, and one
+ *  still working keeps it from reading Done until every child has finished. */
+export function chatConditionWithChildWork(
+  own: ChatConditionStatus | null,
+  childWork: ChatChildWork
+): ChatConditionStatus | null {
+  if (childWork === 'needs-you') {
+    return 'needs-you'
+  }
+  if (childWork === 'working' && (own === 'done' || own === null)) {
+    return 'working'
+  }
+  return own
+}
+
 export function classifyActiveChatCondition(input: {
+  isWorking: boolean
+  hasPendingPrompt: boolean
+  hasIssue: boolean
+  hasActivity: boolean
+  childWork?: ChatChildWork
+}): ChatConditionStatus | null {
+  return chatConditionWithChildWork(activeChatOwnCondition(input), input.childWork ?? null)
+}
+
+function activeChatOwnCondition(input: {
   isWorking: boolean
   hasPendingPrompt: boolean
   hasIssue: boolean

@@ -14,19 +14,23 @@ import {
 } from '../threads/activity-thread-change-feed'
 import type { AgentPaneThread } from '../threads/activity-thread-types'
 import { createAgentListVerdictTracker } from './agent-list-verdict-tracker'
+import { notifyAgentPaneChildWork, setAgentPaneChildWorkReader } from './agent-pane-child-work'
+import type { ChatChildWork } from '../../../../../shared/fork-bots/chat-condition-status'
 
 const PUBLISH_INTERVAL_MS = 250
 
 type Publisher = {
   publishNow: () => AgentListPublication
+  childWork: (paneKey: string) => ChatChildWork
   stop: () => void
 }
 
 // One publisher per window; a paired client's change reads its threads and its next publish.
 let publisher: Publisher | null = null
 
-/** Store writes only mark panes; one timer per interval builds the threads and sends what changed. */
-function startPublisher(): Publisher {
+/** Store writes only mark panes; one timer per interval builds the threads and sends what changed.
+ *  Without `publish` (no paired phone) it only keeps the window's busy and asking parents. */
+function startPublisher(publish: boolean): Publisher {
   const tracker = createAgentListVerdictTracker()
   let statuses: AcceptedAgentStatuses | null = null
   let stopStatuses = (): void => {}
@@ -75,6 +79,10 @@ function startPublisher(): Publisher {
       statuses: state.agentStatusByPaneKey,
       acknowledgedAt: acknowledged
     })
+    notifyAgentPaneChildWork(tracker.movedChildWork())
+    if (!publish) {
+      return null
+    }
     if (!sentReset) {
       sentReset = true
       const publication = { publishedAt: lastSentAt, verdicts: tracker.snapshot() }
@@ -108,6 +116,7 @@ function startPublisher(): Publisher {
   schedule()
   return {
     publishNow: () => flush() ?? { publishedAt: lastSentAt, verdicts: tracker.snapshot() },
+    childWork: tracker.childWork,
     stop: () => {
       stops.forEach((stop) => stop())
       stopStatuses()
@@ -135,24 +144,31 @@ export function publishAgentListNow(): Promise<AgentListPublication> {
   return Promise.resolve(publisher.publishNow())
 }
 
-/** Sends the desktop Agents list's verdicts to main, so worktree.ps shows paired clients the same list. */
-export default function AgentListVerdictPublisher(): null {
+/** Sends the desktop Agents list's verdicts to main, so worktree.ps shows paired clients the same
+ *  list; with `publish` off it only tells this window which chats' workers still run or ask. */
+export default function AgentListVerdictPublisher({ publish }: { publish: boolean }): null {
   const ready = useAppStore((s) => s.persistedUIReady)
   useEffect(() => {
     // Unhydrated read stamps would mark every agent unread.
     if (!ready) {
       return
     }
-    const started = startPublisher()
-    publisher = started
+    const started = startPublisher(publish)
+    if (publish) {
+      publisher = started
+    }
+    setAgentPaneChildWorkReader(started.childWork)
     return () => {
       started.stop()
       if (publisher === started) {
         publisher = null
       }
+      setAgentPaneChildWorkReader(null)
       // Unmounted with no phone paired: stale verdicts would hide new agents from a later pairing.
-      window.api.agentStatus.publishListVerdicts?.(null)
+      if (publish) {
+        window.api.agentStatus.publishListVerdicts?.(null)
+      }
     }
-  }, [ready])
+  }, [ready, publish])
   return null
 }

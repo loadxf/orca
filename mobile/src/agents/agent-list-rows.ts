@@ -1,8 +1,20 @@
 import {
   AGENT_LIST_STATUS_RANK,
   agentListStatusNeedsYou,
+  agentListStatusWithLiveChildren,
   type AgentListVerdict
 } from '../../../src/shared/agent-status/presentation/agent-list-status'
+import {
+  chatConditionWithChildWork,
+  classifyAgentDotCondition,
+  type ChatChildWork,
+  type ChatConditionStatus
+} from '../../../src/shared/fork-bots/chat-condition-status'
+import {
+  agentRowsChildWork,
+  listedChildWork,
+  mergeChatChildWork
+} from '../../../src/shared/fork-bots/chat-child-work'
 import type { RuntimeWorktreeAgentRow } from '../../../src/shared/worktree/catalog/runtime-worktree-contracts'
 import type { ConnectionState } from '../transport/connection/connection-state'
 import {
@@ -61,6 +73,8 @@ export type AgentListRow = Readonly<{
   depth: number
   /** Nested workers in tree order; empty when workers are hidden. */
   workers: readonly AgentListRow[]
+  /** What its live workers ask of it, kept when the row is listed on its own. */
+  childWork?: ChatChildWork
 }>
 
 export type AgentListInput = Readonly<{
@@ -111,13 +125,22 @@ export function hostAgents(input: AgentListInput, hostId: string): HostAgents {
     const liveVerdict = live ? verdict : undefined
     const change = pending(agent.paneKey)
     const title = verdict?.title.trim() || agentListTitle(agent)
+    const workers = node.children.flatMap((child) => descendants(child, depth + 1))
+    const childWork = live
+      ? mergeChatChildWork(
+          agentRowsChildWork(workers.map((worker) => worker.dotState)),
+          listedChildWork(verdict)
+        )
+      : null
+    const ownState = !live ? 'idle' : verdict ? verdict.status : agentDotState(agent, input.now)
     return {
       key: agentListRowKey(hostId, agent.paneKey),
       hostId,
       entry,
       title,
       forked: agent.conversationForked === true && title === agent.conversationName?.trim(),
-      dotState: !live ? 'idle' : verdict ? verdict.status : agentDotState(agent, input.now),
+      // Sorted, grouped and marked as working while its workers run, as desktop's busy rows are.
+      dotState: agentListStatusWithLiveChildren(ownState, childWork !== null),
       timeAt: verdict?.sortAt ?? agentRowTimeAt(agent),
       stale: !live,
       offline: !connected,
@@ -129,7 +152,8 @@ export function hostAgents(input: AgentListInput, hostId: string): HostAgents {
         : undefined,
       clearable: liveVerdict?.clearable === true,
       depth,
-      workers: node.children.flatMap((child) => descendants(child, depth + 1))
+      workers,
+      childWork
     }
   }
   const descendants = (node: AgentRowNode, depth: number): AgentListRow[] => {
@@ -160,6 +184,13 @@ export const newestFirst = (a: AgentListRow, b: AgentListRow): number => b.timeA
 /** Desktop's status order, newest first within a status. */
 export const byStatusThenRecent = (a: AgentListRow, b: AgentListRow): number =>
   AGENT_LIST_STATUS_RANK[a.dotState] - AGENT_LIST_STATUS_RANK[b.dotState] || newestFirst(a, b)
+
+/** The row's chat condition, its live workers included; a stale copy claims none. */
+export function agentListRowCondition(row: AgentListRow): ChatConditionStatus | null {
+  return row.stale
+    ? null
+    : chatConditionWithChildWork(classifyAgentDotCondition(row.dotState), row.childWork ?? null)
+}
 
 export function rowNeedsYou(row: AgentListRow): boolean {
   return !row.stale && agentStatusGroup(row.dotState) === 'needs-you'

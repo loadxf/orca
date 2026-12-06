@@ -1,9 +1,21 @@
 import { Pressable, Text, View } from 'react-native'
 import { CircleAlert, CircleCheck, CircleDashed, TriangleAlert } from 'lucide-react-native'
 import type { ChatConditionStatus } from '../../../src/shared/fork-bots/chat-condition-status'
+import type { Translate } from '../i18n/mobile-i18n'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
+
+/** The status's word, which a row's spoken label carries in place of the badge's icon. */
+export function mobileChatConditionLabel(t: Translate, condition: ChatConditionStatus): string {
+  return condition === 'done'
+    ? t('fork.chatCondition.done', 'Done')
+    : condition === 'resolve'
+      ? t('fork.chatCondition.resolve', 'Resolve')
+      : condition === 'working'
+        ? t('fork.chatCondition.working', 'Working')
+        : t('fork.chatCondition.needsYou', 'Needs You')
+}
 
 export function MobileChatConditionBadge({
   condition,
@@ -32,14 +44,7 @@ export function MobileChatConditionBadge({
           ? colors.chatConditionWorking
           : colors.chatConditionNeedsYou
 
-  const label =
-    condition === 'done'
-      ? t('fork.chatCondition.done', 'Done')
-      : condition === 'resolve'
-        ? t('fork.chatCondition.resolve', 'Resolve')
-        : condition === 'working'
-          ? t('fork.chatCondition.working', 'Working')
-          : t('fork.chatCondition.needsYou', 'Needs You')
+  const label = mobileChatConditionLabel(t, condition)
 
   const icon =
     condition === 'done' ? (

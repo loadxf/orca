@@ -230,7 +230,14 @@ export function botRow(
     age: lineAt === null ? null : formatTimeAgo(lineAt, now, t),
     unread: agents.some((entry) => listedAgentVerdict(entry.agent)?.unread === true),
     unreadChats: unreadAgentThreadCount(rows),
-    condition: mobileBotRowCondition({ dot, paused: bot.paused, needsYou, agents: rows, now }),
+    condition: mobileBotRowCondition({
+      dot,
+      paused: bot.paused,
+      needsYou,
+      agents: rows,
+      workersWorking: asks.workers?.working,
+      now
+    }),
     ...(answer.assistantBotId === bot.id ? { assistant: true as const } : {}),
     needsYou,
     activityAt: Math.max(lineAt ?? 0, ...rows.map(agentRowTimeAt))

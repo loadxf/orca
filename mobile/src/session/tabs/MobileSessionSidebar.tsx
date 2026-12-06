@@ -23,6 +23,7 @@ import type { MobileSessionController } from '../use-mobile-session-controller'
 import type { MobileSessionTabSummary } from './mobile-session-tab-rows'
 import { MobileSessionSidebarPlaces } from './MobileSessionSidebarPlaces'
 import { MobileSessionSidebarTabs } from './MobileSessionSidebarTabs'
+import { mobileChatChildWork } from '../../fork-bots/mobile-fork-chat-context'
 import {
   useTabSummaries,
   type MobileSessionTabSummaryChannel
@@ -205,6 +206,7 @@ export function MobileSessionSidebar({
             onCurrentLayout={revealCurrent}
             homeChatId={controller.routeBot?.bot.chatSessionId ?? null}
             client={controller.client}
+            activeChildWork={mobileChatChildWork(controller.nativeChatController)}
           />
         </View>
       </ScrollView>

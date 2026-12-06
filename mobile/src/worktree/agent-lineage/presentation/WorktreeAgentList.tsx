@@ -23,6 +23,7 @@ import { useSharedNow } from '../../../hooks/use-now'
 import { worktreeAgentChildRows } from '../worktree-agent-child-rows'
 import type { RpcClient } from '../../../transport/rpc/rpc-client-contract'
 import { unreadAgentThreadCount } from '../../../bots/mobile-bot-row-condition'
+import { agentRowsChildWork } from '../../../../../src/shared/fork-bots/chat-child-work'
 
 type Props = {
   agents: RuntimeWorktreeAgentRow[]
@@ -123,6 +124,8 @@ export function WorktreeAgentList({
     const renderChild = (child: ChildItem): ReactNode =>
       child.kind === 'subagent' ? renderSubagent(node, child.childRow) : renderNode(child.node)
     const { activeChildren, idleChildren } = partitionIdleChildren(children)
+    // Its workers and subagents keep the chat working until every one has finished.
+    const childWork = agentRowsChildWork(descendantItemsOf(node).map((item) => item.dotState))
     const idleExpanded = isDisclosureOpen(idleDisclosureKey(parentKey))
     return (
       <Fragment key={parentKey}>
@@ -135,6 +138,7 @@ export function WorktreeAgentList({
           onPress={onAgentPress}
           onLongPress={onAgentLongPress}
           client={client}
+          childWork={childWork}
           trailing={
             children.length > 0 ? (
               <WorktreeAgentChildToggle

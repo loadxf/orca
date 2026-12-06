@@ -311,6 +311,8 @@
     "edit": "Edit",
     "refresh": "Refresh",
     "open": "Open",
+    "collapseAll": "Collapse all",
+    "expandAll": "Expand all",
     "hideDetails": "Hide details",
     "details": "Details",
     "loadError": {
@@ -1093,7 +1095,8 @@
       "connect": "Connect",
       "disconnect": "Disconnect",
       "networkDiagnostics": "Network diagnostics",
-      "editComputer": "Edit computer"
+      "editComputer": "Edit computer",
+      "computerSettings": "Computer settings"
     },
     "hostPendingCreationRow": {
       "creatingWorkspace": "Creating workspace…"
@@ -1103,7 +1106,6 @@
       "offlineSince": "Offline since {{time}}",
       "notConnected": "Not connected",
       "floatingWorkspace": "Floating workspace",
-      "hideSidebar": "Hide sidebar",
       "accounts": "Accounts",
       "tasks": "Tasks",
       "moreActions": "More actions",
@@ -5849,6 +5851,12 @@
     }
   },
   "bots": {
+    "options": {
+      "openHomeChat": "Open Home Chat",
+      "show": "Options",
+      "pause": "Pause bot",
+      "resume": "Resume bot"
+    },
     "forkSettings": {
       "discardTitle": "Discard changes?",
       "discardMessage": "Your edits here will be lost.",
@@ -9224,24 +9232,72 @@
         "title": "Personal assistant",
         "about": "Your permanent personal assistant, set apart from your other bots: it can’t be deleted, it reads every bot’s chats and memory, and it reviews your chats each night to learn.",
         "ownTitle": "Assistant settings",
-        "onComputer": "Change these in the Orca window on your computer.",
-        "alwaysDetail": "What it may do without asking you first.",
-        "checkDetail": "Its provider, and what its chats with no tools run on.",
-        "limitsDetail": "When it stays quiet, how much it says unasked, and its daily caps.",
-        "routinesDetail": "Morning brief, end-of-day summary, inbox triage and meeting prep."
+        "updateHost": "Update Orca on {{host}} to change these from the phone.",
+        "unavailableTitle": "Can’t change these here",
+        "onCount": "{{count}} on",
+        "toolFreeOn": "Chats with no tools on {{agent}}",
+        "limitsLine": "Quiet {{from}}:00–{{until}}:00 · {{messages}} messages a day",
+        "numberRange": "Enter a whole number from {{min}} to {{max}}.",
+        "checkFailed": "The check didn’t finish. Try again.",
+        "toolFreeDetail": "Its outside chats, routines and nightly review run with no tools. Pick another agent for them when its own provider can run a tool without asking.",
+        "providerCheck": "Provider check",
+        "quietDetail": "No banners or pushes it causes in quiet hours.",
+        "capDetail": "It stops for the day once it reaches this.",
+        "reviewDetail": "It reviews your chats each night to learn. This runs it now, within today’s review runs.",
+        "routineHour": "{{routine}} at (hour, 0–23)",
+        "routineHourDetail": "It runs once a day, at or after this hour.",
+        "at": "At"
       },
       "reachNote2": "This is your assistant. It has tools. Messages from other people go to chats of its own that have none, and it asks you before it sends, shares, deletes, spends or changes another bot, unless you switch on Always allow below.",
       "always": {
-        "title": "Always allow"
+        "title": "Always allow",
+        "note": "It does these without asking and lists them under What it did. Never for anything that began with someone else.",
+        "send": "Send email, invites, posts and replies as you",
+        "sendOnlyTitle": "Only to",
+        "sendOnly": "Only to (emails, comma-separated)",
+        "anyone": "Anyone",
+        "shared": "Change shared work (merges, issue states)",
+        "delete": "Delete things",
+        "bots": "Change other bots and give them skills",
+        "botsOnlyTitle": "Only these bots",
+        "botsOnly": "Only these bots (names, comma-separated)",
+        "anyBot": "Any bot",
+        "schedule": "Schedules that run other bots",
+        "onlyDetail": "Separate them with commas. Leave it empty to allow every one."
       },
       "check": {
-        "title": "What powers it"
+        "title": "What powers it",
+        "toolFree": "Its chats with no tools run on",
+        "ownAgent": "Its own agent",
+        "run": "Check",
+        "running": "Checking…",
+        "none": "Not checked yet. Check runs two short chats on its provider."
       },
       "limits": {
-        "title": "Quiet hours and limits"
+        "title": "Quiet hours and limits",
+        "level": "Unasked, it may",
+        "levelMessages": "Message you",
+        "levelSuggestions": "Only suggest, no banners",
+        "levelOff": "Stay quiet",
+        "quietFrom": "Quiet from (hour, 0–23)",
+        "quietUntil": "Quiet until (hour, 0–23)",
+        "messages": "Messages to you a day",
+        "routines": "Routine runs a day",
+        "reviews": "Review runs a day"
       },
       "routines": {
-        "title": "Routines"
+        "title": "Routines",
+        "note": "Orca reads your calendar and mail for these and the assistant writes them with no tools.",
+        "followUps": "Follow-ups, weekdays at 10: it has tools and nudges bots",
+        "brief": "Morning brief",
+        "summary": "End-of-day summary",
+        "triage": "Inbox triage",
+        "prep": "Meeting prep, 15 minutes before"
+      },
+      "review": {
+        "now": "Review chats now",
+        "running": "Reviewing…",
+        "nothing": "Nothing new to review."
       }
     }
   }

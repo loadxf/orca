@@ -59,6 +59,8 @@ export type MobileSessionTab =
           | 'terminalTheme'
           | 'unread'
           | 'unreadAt'
+          | 'listedWorking'
+          | 'childNeedsYou'
           | 'isPinned'
         >
       > & {
@@ -78,6 +80,8 @@ export type MobileSessionTab =
       | 'botHome'
       | 'unread'
       | 'unreadAt'
+      | 'listedWorking'
+      | 'childNeedsYou'
       | 'isPinned'
     > & {
       chatStatus?: RuntimeMobileSessionAgentTabStatus & MirroredEvidenceReceipt

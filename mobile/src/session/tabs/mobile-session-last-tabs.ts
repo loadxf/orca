@@ -13,16 +13,38 @@ const storedTabSchema = z.looseObject({ type: z.string(), id: z.string(), title:
 function withoutAgentState(tab: MobileSessionTab): MobileSessionTab {
   if (
     tab.type === 'terminal' &&
-    (tab.agentStatus !== undefined || tab.unread || tab.unreadAt !== undefined)
+    (tab.agentStatus !== undefined ||
+      tab.unread ||
+      tab.unreadAt !== undefined ||
+      tab.listedWorking ||
+      tab.childNeedsYou)
   ) {
-    const { agentStatus: _agentStatus, unread: _unread, unreadAt: _unreadAt, ...rest } = tab
+    const {
+      agentStatus: _agentStatus,
+      unread: _unread,
+      unreadAt: _unreadAt,
+      listedWorking: _listedWorking,
+      childNeedsYou: _childNeedsYou,
+      ...rest
+    } = tab
     return rest
   }
   if (
     tab.type === 'agent-session' &&
-    (tab.chatStatus !== undefined || tab.unread || tab.unreadAt !== undefined)
+    (tab.chatStatus !== undefined ||
+      tab.unread ||
+      tab.unreadAt !== undefined ||
+      tab.listedWorking ||
+      tab.childNeedsYou)
   ) {
-    const { chatStatus: _chatStatus, unread: _unread, unreadAt: _unreadAt, ...rest } = tab
+    const {
+      chatStatus: _chatStatus,
+      unread: _unread,
+      unreadAt: _unreadAt,
+      listedWorking: _listedWorking,
+      childNeedsYou: _childNeedsYou,
+      ...rest
+    } = tab
     return rest
   }
   return tab

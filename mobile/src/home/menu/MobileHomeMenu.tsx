@@ -51,7 +51,11 @@ export function MobileHomeMenu(props: {
   selectedPage?: HomeMenuPage | null
   onOpenPage: (page: HomeMenuPage) => void
   onOpenChat: (row: AgentListRow) => void
+  /** A Recents row's long press: the chat's options sheet. */
+  onChatOptions?: (row: AgentListRow) => void
   onOpenBot: (row: HomeBotRow) => void
+  /** A bot's long press opens its options; off in the drawer, whose picks are carried out by Home. */
+  botOptions?: boolean
   onPairDesktop: () => void
   onPastePairingCode: (code: string) => void
 }) {
@@ -203,12 +207,18 @@ export function MobileHomeMenu(props: {
             query={query}
             data={data}
             onOpenChat={props.onOpenChat}
+            onChatOptions={props.onChatOptions}
             onOpenBot={props.onOpenBot}
+            botOptions={props.botOptions !== false}
             onClear={() => setQuery('')}
           />
         ) : searching ? (
           // Until something is typed, every chat to pick from.
-          <MobileHomeRecentChats rows={recent} onOpen={props.onOpenChat} />
+          <MobileHomeRecentChats
+            rows={recent}
+            onOpen={props.onOpenChat}
+            onLongPress={props.onChatOptions}
+          />
         ) : (
           <>
             {props.appMoveBanner === false ? null : (
@@ -224,6 +234,7 @@ export function MobileHomeMenu(props: {
             <MobileHomeRecentChats
               rows={recent}
               onOpen={props.onOpenChat}
+              onLongPress={props.onChatOptions}
               onViewAll={() => props.onOpenPage('chats')}
             />
             <View style={styles.notice}>

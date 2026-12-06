@@ -24,9 +24,9 @@ import {
 } from '../worktree/agent-lineage/agent-child-disclosure'
 import { areStructurallyEqual } from '../worktree/catalog/structural-equality'
 import type { AgentListSection } from './agent-list-model'
-import { agentStatusGroup, type AgentListRow } from './agent-list-rows'
+import { agentListRowCondition, agentStatusGroup, type AgentListRow } from './agent-list-rows'
+import { agentListStatusShown } from '../../../src/shared/fork-bots/chat-child-work'
 import { agentListPreview } from './agent-list-row-text'
-import { classifyAgentDotCondition } from '../../../src/shared/fork-bots/chat-condition-status'
 import { MobileChatConditionBadge } from '../fork-bots/MobileChatConditionBadge'
 
 const WORKER_INDENT = 22
@@ -153,17 +153,19 @@ const MobileAgentListRow = memo(function MobileAgentListRow(props: {
   const { agent } = row.entry
   const desktop = useHostDisplay(props.host).title
   const { title } = row
-  const group = row.stale ? null : agentStatusGroup(row.dotState)
+  // A worker waiting on you shows on its coordinator's row too; counts still take the worker alone.
+  const shownState = agentListStatusShown(row.dotState, row.childWork ?? null)
+  const group = row.stale ? null : agentStatusGroup(shownState)
   const preview = agentListPreview(agent, group, title)
   const needsYou = group === 'needs-you'
   // The Agents section's word for a permission prompt, not the workspace rows' "Needs attention".
   const stateWord =
     !needsYou && group !== 'failed'
       ? ''
-      : row.dotState === 'permission'
+      : shownState === 'permission'
         ? t('agents.sections.needsYou', 'Needs you')
-        : agentStateLabel(row.dotState, t)
-  const spokenState = row.dotState === 'monitoring' ? agentStateLabel(row.dotState, t) : stateWord
+        : agentStateLabel(shownState, t)
+  const spokenState = shownState === 'monitoring' ? agentStateLabel(shownState, t) : stateWord
   const place = [
     props.footer === 'agent' ? formatAgentTypeLabel(agent.agentType) : row.entry.workspaceName,
     props.nameDesktop ? desktop : null
@@ -202,7 +204,7 @@ const MobileAgentListRow = memo(function MobileAgentListRow(props: {
   }
   const actionsLabel = t('agents.list.actions', 'Actions for {{title}}', { title })
   const unread = row.unread === true
-  const condition = row.stale ? null : classifyAgentDotCondition(row.dotState)
+  const condition = agentListRowCondition(row)
   return (
     <SwipeRowActions
       leading={
@@ -278,7 +280,7 @@ const MobileAgentListRow = memo(function MobileAgentListRow(props: {
             importantForAccessibility="no-hide-descendants"
           >
             <ThreadLeadingMark
-              state={row.stale && props.staleStateEmpty ? null : row.dotState}
+              state={row.stale && props.staleStateEmpty ? null : shownState}
               unread={unread}
             />
           </View>

@@ -101,7 +101,7 @@ export function ChatSessionActionsMenu({
           <Forward className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
           <span>{t('fork.handoffBot.menuItem', 'Handoff to bot…')}</span>
         </Button>
-        {!isWorking ? (
+        {!isWorking && !chat.isWorking ? (
           <Button
             type="button"
             variant="ghost"
