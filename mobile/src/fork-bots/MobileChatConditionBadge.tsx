@@ -21,7 +21,8 @@ export function MobileChatConditionBadge({
   if (!condition) {
     return null
   }
-  const iconSize = size === 'sm' ? 13 : 11
+  // The icon alone stands for the status; its word is what a screen reader says.
+  const iconSize = size === 'sm' ? 16 : 14
   const color =
     condition === 'done'
       ? colors.chatConditionDone
@@ -51,14 +52,6 @@ export function MobileChatConditionBadge({
       <TriangleAlert size={iconSize} color={color} />
     )
 
-  const content = (
-    <>
-      {icon}
-      <Text style={[styles.label, size === 'sm' && styles.labelSm, { color }]} numberOfLines={1}>
-        {label}
-      </Text>
-    </>
-  )
   if (onPress) {
     return (
       <Pressable
@@ -72,13 +65,18 @@ export function MobileChatConditionBadge({
         )}
         testID={`chat-condition-${condition}`}
       >
-        {content}
+        {icon}
+        {/* A button, not a status: its word says what a tap does (sends the chat a fix request). */}
+        <Text style={[styles.label, { color }]} numberOfLines={1}>
+          {label}
+        </Text>
       </Pressable>
     )
   }
   return (
-    <View style={styles.root} testID={`chat-condition-${condition}`}>
-      {content}
+    // Not an element of its own (an extra stop in every row): its word joins the row's spoken label.
+    <View style={styles.root} testID={`chat-condition-${condition}`} accessibilityLabel={label}>
+      {icon}
     </View>
   )
 }
@@ -91,12 +89,8 @@ const stylesSheet = themedStyleSheet(() => ({
     flexShrink: 0
   },
   label: {
-    fontSize: 11,
-    fontWeight: '500',
-    lineHeight: 14
-  },
-  labelSm: {
     fontSize: 12,
+    fontWeight: '500',
     lineHeight: 16
   },
   pressed: {

@@ -22,8 +22,9 @@ export function botWorkerStateWord(state: BotChatTreeWorker['state'], t: Transla
       return t('worktree.agentRowDisplay.failed', 'Failed')
     case 'done':
       return t('worktree.agentRowDisplay.done', 'Done')
-    case 'unreachable':
     case 'needs-you':
+      return t('bots.chats.needsYou', 'Needs you')
+    case 'unreachable':
     case 'asking-bot':
       return null
   }
@@ -70,16 +71,15 @@ export function MobileBotWorkerRow({
   const counting = worker.state === 'running'
   const now = useNow(1_000, counting)
   const end = counting ? now : worker.settledAt
+  // Needs you shows as its icon, as Done and Working do; the word is only spoken.
   const value =
-    worker.state === 'needs-you'
-      ? t('bots.chats.needsYou', 'Needs you')
-      : worker.state === 'asking-bot'
-        ? t('bots.chats.askingBot', 'Asking {{name}}', { name: bot.name })
-        : worker.state === 'unreachable'
-          ? t('bots.chats.statusUnknown', 'Status unknown')
-          : end === undefined
-            ? undefined
-            : formatNativeChatDuration(Math.max(0, (end - worker.startedAt) / 1000))
+    worker.state === 'asking-bot'
+      ? t('bots.chats.askingBot', 'Asking {{name}}', { name: bot.name })
+      : worker.state === 'unreachable'
+        ? t('bots.chats.statusUnknown', 'Status unknown')
+        : end === undefined
+          ? undefined
+          : formatNativeChatDuration(Math.max(0, (end - worker.startedAt) / 1000))
   const note =
     worker.note === 'handed-over'
       ? t('bots.chats.handedOver', 'Handed over')

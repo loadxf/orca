@@ -88,8 +88,14 @@ function Meta({
       </>
     )
   }
+  // Needs you shows as its icon, as Done and Working do; the word is only for screen readers.
   if (worker.state === 'needs-you') {
-    return <span className="text-agent-question-text">{t('bots.chats.needsYou', 'Needs you')}</span>
+    return (
+      <>
+        <span className="sr-only">{t('bots.chats.needsYou', 'Needs you')}</span>
+        <Elapsed worker={worker} />
+      </>
+    )
   }
   if (worker.waitsOnBackground) {
     return <>{t('bots.activity.waitsOnBackground', 'Waiting on its background task')}</>

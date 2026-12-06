@@ -1,8 +1,9 @@
 // A bot chat row's menu, the same from its ⋯ and a right-click, in the Chats tab and the sidebar:
-// Open, then Delete chat (stopping it when it runs), off with the reason while it can't go. The live
-// Home, where the agent's mail and connectors land, has no Delete.
+// Open, Finalize Chat once its turn is over, then Delete chat (stopping it when it runs), off with the
+// reason while it can't go. The live Home, where the agent's mail and connectors land, has no Delete.
+// Finalize lives here and in the chat's own model menu, never on the row, so a stray click can't.
 import type React from 'react'
-import { ArrowUpRight, Ellipsis, Trash2 } from 'lucide-react'
+import { ArrowUpRight, Check, Ellipsis, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   ContextMenu,
@@ -29,6 +30,8 @@ import type { Bot } from '../../../../shared/bot-types'
 import { botChatOffersDelete, type BotChatTreeChat } from '../../../../shared/bots/bot-chat-tree'
 import { BotChatProjectMenuItems, botChatCanBeFiled } from '../fork-bots/BotChatProjectMenuItems'
 import { botChatDragProps } from '../fork-bots/bot-chat-project-drop'
+import { useFinishChatAction } from '../fork-bots/use-finish-chat-action'
+import { botTarget } from '@/lib/bot-hosts'
 
 type MenuKind = 'dropdown' | 'context'
 
@@ -36,11 +39,13 @@ function BotChatMenuItems({
   bot,
   chat,
   kind,
+  canFinish,
   onOpen
 }: {
   bot: Bot
   chat: BotChatTreeChat
   kind: MenuKind
+  canFinish: boolean
   onOpen: () => void
 }): React.JSX.Element {
   const t = useTranslate()
@@ -55,6 +60,7 @@ function BotChatMenuItems({
         <ArrowUpRight className="size-3.5" />
         {t('bots.chats.open', 'Open')}
       </Item>
+      {canFinish ? <FinalizeItem bot={bot} chat={chat} kind={kind} /> : null}
       <BotChatProjectMenuItems bot={bot} chat={chat} kind={kind} />
       {botChatOffersDelete(chat) ? (
         <>
@@ -68,6 +74,29 @@ function BotChatMenuItems({
         </>
       ) : null}
     </>
+  )
+}
+
+function FinalizeItem({
+  bot,
+  chat,
+  kind
+}: {
+  bot: Bot
+  chat: BotChatTreeChat
+  kind: MenuKind
+}): React.JSX.Element {
+  const t = useTranslate()
+  const { runFinish } = useFinishChatAction({
+    target: botTarget(bot),
+    sessionId: chat.liveSessionId ?? chat.chatId
+  })
+  const Item = kind === 'context' ? ContextMenuItem : DropdownMenuItem
+  return (
+    <Item onSelect={() => void runFinish()}>
+      <Check className="size-3.5 text-chat-condition-done" />
+      {t('fork.finishChat.action', 'Finalize Chat')}
+    </Item>
   )
 }
 
@@ -107,11 +136,14 @@ export function botChatHasMenu(chat: BotChatTreeChat): boolean {
 export function BotChatContextMenu({
   bot,
   chat,
+  canFinish = false,
   onOpen,
   children
 }: {
   bot: Bot
   chat: BotChatTreeChat
+  /** Its turn is over, so the menu offers Finalize Chat. */
+  canFinish?: boolean
   onOpen: () => void
   children: React.ReactElement
 }): React.JSX.Element {
@@ -124,7 +156,13 @@ export function BotChatContextMenu({
         {children}
       </ContextMenuTrigger>
       <ContextMenuContent className="w-44">
-        <BotChatMenuItems bot={bot} chat={chat} kind="context" onOpen={onOpen} />
+        <BotChatMenuItems
+          bot={bot}
+          chat={chat}
+          kind="context"
+          canFinish={canFinish}
+          onOpen={onOpen}
+        />
       </ContextMenuContent>
     </ContextMenu>
   )
@@ -134,11 +172,13 @@ export function BotChatContextMenu({
 export function BotChatMoreButton({
   bot,
   chat,
+  canFinish = false,
   onOpen,
   className
 }: {
   bot: Bot
   chat: BotChatTreeChat
+  canFinish?: boolean
   onOpen: () => void
   className?: string
 }): React.JSX.Element | null {
@@ -177,7 +217,13 @@ export function BotChatMoreButton({
         onClick={(event) => event.stopPropagation()}
         onKeyDown={(event) => event.stopPropagation()}
       >
-        <BotChatMenuItems bot={bot} chat={chat} kind="dropdown" onOpen={onOpen} />
+        <BotChatMenuItems
+          bot={bot}
+          chat={chat}
+          kind="dropdown"
+          canFinish={canFinish}
+          onOpen={onOpen}
+        />
       </DropdownMenuContent>
     </DropdownMenu>
   )

@@ -3,7 +3,7 @@ import type { SessionOptionDescriptor } from '../../../../shared/native-chat/inp
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { useForkChatComposerContext } from './ForkChatComposerContext'
-import { useFinishChatAction } from './ChatFinishPill'
+import { useFinishChatAction } from './use-finish-chat-action'
 import { ForkSwitchModelDialog } from './ForkSwitchModelDialog'
 import { ForkHandoffBotDialog } from './ForkHandoffBotDialog'
 
@@ -123,8 +123,8 @@ export function ChatSessionActionsMenu({
             )}
             <span>
               {finishing
-                ? t('fork.finishChat.finishing', 'Finishing…')
-                : t('fork.finishChat.action', 'Finish')}
+                ? t('fork.finishChat.finishing', 'Finalizing…')
+                : t('fork.finishChat.action', 'Finalize Chat')}
             </span>
           </Button>
         ) : null}

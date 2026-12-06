@@ -29,7 +29,10 @@ export const ORCHESTRATION_WORKER_KEEP_OPEN_METHODS = [
       return {
         autoClose: paneKey
           ? paneAutoCloseState(runtime.getOrchestrationDb(), runtime, paneKey)
-          : null
+          : null,
+        // A chat's own worker record, which outlives its dispatch and a restart: clients hide its
+        // composer by it, as a person can't type into a worker. Only a chat is named this durably.
+        ...(params.sessionId ? { worker: paneKey !== null && paneKey !== undefined } : {})
       }
     }
   }),

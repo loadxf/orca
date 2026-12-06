@@ -93,6 +93,18 @@ export function shouldUseNativeContextMenu(target: EventTarget | null): boolean 
   return closestContextMenuElement(target, `[${WORKTREE_NATIVE_CONTEXT_MENU_ATTR}]`) !== null
 }
 
+/** On a finished chat's agent row: its session, which the card's menu offers to finalize. */
+export const AGENT_ROW_FINALIZE_SESSION_ATTR = 'data-finalize-chat-session'
+
+/** The session a right-click on a finished chat's agent row offers to finalize; null elsewhere. */
+export function agentRowFinalizeSession(target: EventTarget | null): string | null {
+  return (
+    closestContextMenuElement(target, `[${AGENT_ROW_FINALIZE_SESSION_ATTR}]`)?.getAttribute(
+      AGENT_ROW_FINALIZE_SESSION_ATTR
+    ) ?? null
+  )
+}
+
 export function isFromWorkspaceAgentRow(scope: Element, target: EventTarget | null): boolean {
   const row = closestContextMenuElement(target, '[data-workspace-agent-row]')
   return row?.closest(`[${WORKTREE_CONTEXT_MENU_SCOPE_ATTR}]`) === scope

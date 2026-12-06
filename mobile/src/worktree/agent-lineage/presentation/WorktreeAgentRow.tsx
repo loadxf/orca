@@ -23,7 +23,7 @@ import { mobileAgentChildRowText } from '../mobile-agent-child-row-text'
 import { chatPaneKeySessionId } from '../../../../../src/shared/agent-session/view/chat-pane-address'
 import { classifyAgentDotCondition } from '../../../../../src/shared/fork-bots/chat-condition-status'
 import { MobileChatConditionBadge } from '../../../fork-bots/MobileChatConditionBadge'
-import { MobileChatFinishPill } from '../../../fork-bots/MobileChatFinishPill'
+import { useFinalizeChatSheet } from '../../../fork-bots/use-finalize-chat-sheet'
 import type { RpcClient } from '../../../transport/rpc/rpc-client-contract'
 
 export const AGENT_ROW_INDENT_PER_DEPTH = 14
@@ -40,7 +40,7 @@ type Props = {
   /** Gets the pressed chat's pane; a subagent's row has none of its own. */
   onLongPress?: (paneKey: string | null) => void
   trailing?: ReactNode
-  /** The computer's client, for Finish on a chat that is done. */
+  /** The computer's client, for Finalize Chat on a done chat's long-press when the list has no menu. */
   client?: RpcClient | null
 }
 
@@ -85,6 +85,13 @@ function WorktreeAgentRowComponent({
   // As the desktop's compact row: Finish only for a chat's own pane, once its turn is over.
   const sessionId = childRow ? null : chatPaneKeySessionId(agent.paneKey)
   const canFinish = sessionId !== null && (condition === 'done' || condition === 'resolve')
+  // Finalize Chat is on the long-press only: the list's own row menu offers it, or this sheet does.
+  const finalize = useFinalizeChatSheet(client)
+  const offerFinalize =
+    !onLongPress && canFinish && sessionId && client && !isReadOnly
+      ? () => finalize.offer({ sessionId, title: label })
+      : undefined
+  const longPress = onLongPress ? () => onLongPress(childRow ? null : agent.paneKey) : offerFinalize
 
   const content = (
     <View style={[styles.row, { paddingLeft: depth * AGENT_ROW_INDENT_PER_DEPTH }]}>
@@ -121,14 +128,11 @@ function WorktreeAgentRowComponent({
         )}
       </Text>
       {trailing}
-      {canFinish && sessionId && client ? (
-        <MobileChatFinishPill client={client} sessionId={sessionId} disabled={isReadOnly} />
-      ) : null}
       <MobileChatConditionBadge condition={condition} />
       {ts ? <Text style={styles.time}>{ts}</Text> : null}
     </View>
   )
-  return onPress ? (
+  const row = onPress ? (
     <Pressable
       style={({ pressed }) => pressed && pressedStyle}
       disabled={isReadOnly}
@@ -137,13 +141,30 @@ function WorktreeAgentRowComponent({
         event.stopPropagation()
         onPress(agent.paneKey)
       }}
-      onLongPress={onLongPress ? () => onLongPress(childRow ? null : agent.paneKey) : undefined}
+      onLongPress={longPress}
+      // Its own sheet's Finalize Chat, reachable without a long-press.
+      accessibilityActions={
+        offerFinalize
+          ? [{ name: 'longpress', label: t('fork.finishChat.action', 'Finalize Chat') }]
+          : undefined
+      }
+      onAccessibilityAction={(event) => {
+        if (event.nativeEvent.actionName === 'longpress') {
+          offerFinalize?.()
+        }
+      }}
       delayLongPress={400}
     >
       {content}
     </Pressable>
   ) : (
     content
+  )
+  return (
+    <>
+      {row}
+      {finalize.sheet}
+    </>
   )
 }
 

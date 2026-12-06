@@ -2490,8 +2490,6 @@
       "prsCreated": "已建立 PR"
     },
     "tabs": {
-      "automations": "自動化",
-      "feed": "動態",
       "usage": "用量",
       "agents": "代理程式",
       "bots": "機器人",
@@ -2509,13 +2507,8 @@
       "addAccountsOnComputer": "請至桌面版的「設定」→「帳戶」新增帳戶。",
       "openComputerAccountsHint": "開啟這台電腦的帳戶"
     },
-    "activeAgents": {
-      "heading": "進行中",
-      "seeAll": "查看所有代理程式"
-    },
     "bots": {
       "noBotsTitle": "還沒有機器人",
-      "seeAll": "查看所有機器人",
       "offOneBody": "若要啟用，請在 {{host}} 上開啟 Orca，前往「設定 › Bots › 啟用機器人」。",
       "offServerBody": "若要啟用，請在 {{desktop}} 上開啟 Orca，前往「設定 › Bots › 在 {{host}} 上啟用機器人」。",
       "offManyTitle": "你的電腦已關閉機器人功能",
@@ -3510,7 +3503,6 @@
       "requestFailed": "請求失敗：{{method}}"
     },
     "header": {
-      "backToWorktrees": "返回工作樹",
       "moreActions": "更多工作階段操作",
       "reconnectToDesktop": "重新連線至電腦",
       "showSidebar": "顯示側邊欄",
@@ -3520,7 +3512,8 @@
       "itemsNeedYou": "項目，{{count}} 個需要你",
       "quickCommands": "快速命令",
       "items": "項目",
-      "textSize": "文字大小"
+      "textSize": "文字大小",
+      "backToWorktrees": "返回工作樹"
     },
     "headerMoreActionsSheet": {
       "agentHistory": "代理程式歷史紀錄",

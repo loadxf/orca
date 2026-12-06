@@ -19,6 +19,7 @@ import { WorktreeWslHostStartMenuItem } from '../../workspace-card/host/Worktree
 import { WorktreeContextMenuOverlays } from './WorktreeContextMenuOverlays'
 import { WorktreeNotificationMuteMenuItem } from './WorktreeNotificationMuteMenuItem'
 import { ForkShowBesideChatMenuItem } from '@/components/fork-bots/ForkShowBesideChat'
+import { FinalizeChatMenuItem } from '@/components/fork-bots/FinalizeChatMenuItem'
 import { WslMovedWorkspaceUseHereMenuItem } from '@/components/wsl-move/WslMovedUseHereMenuItem'
 import { WslMoveFolderWorkspaceMenuItem } from '@/components/wsl-move/WslMoveProjectMenuItem'
 import { WorktreeContextMenuDeleteItems } from './WorktreeContextMenuDeleteItems'
@@ -35,10 +36,13 @@ import {
 
 export function WorktreeContextMenuPopup({
   model,
-  openedFromAgentRow
+  openedFromAgentRow,
+  finalizeChatSession = null
 }: {
   model: WorktreeContextMenuModel
   openedFromAgentRow: boolean
+  /** Opened from a finished chat's agent row: that chat, offered Finalize Chat first. */
+  finalizeChatSession?: string | null
 }): React.JSX.Element {
   const {
     batchDeleteWorktrees,
@@ -126,6 +130,10 @@ export function WorktreeContextMenuPopup({
           onClickCapture={suppressOpeningPointerEvent}
           onCloseAutoFocus={handleCloseAutoFocus}
         >
+          {finalizeChatSession ? (
+            // As the compact row's Finish pill did, on this computer's own host.
+            <FinalizeChatMenuItem target={{ kind: 'local' }} sessionId={finalizeChatSession} />
+          ) : null}
           {/* Why: the highlighted card already names a single worktree. */}
           {isMultiContext && (
             <DropdownMenuLabel>

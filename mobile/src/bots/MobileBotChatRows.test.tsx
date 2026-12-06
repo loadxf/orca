@@ -70,6 +70,11 @@ vi.mock('lucide-react-native', () => ({
   Zap: 'Zap'
 }))
 
+// Its long-press sheet is a modal this test doesn't open.
+vi.mock('../fork-bots/use-finalize-chat-sheet', () => ({
+  useFinalizeChatSheet: () => ({ offer: () => {}, sheet: null })
+}))
+
 vi.mock('./MobileBotChatLeading', () => ({
   ChatBadgedIcon: () => null,
   useMobileBotChatLabel: (_chat: unknown, title: string) => title

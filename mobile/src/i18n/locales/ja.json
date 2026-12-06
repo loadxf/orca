@@ -2490,8 +2490,6 @@
       "prsCreated": "作成された PR"
     },
     "tabs": {
-      "automations": "自動化",
-      "feed": "フィード",
       "usage": "使用状況",
       "agents": "Agent",
       "bots": "Bots",
@@ -2509,13 +2507,8 @@
       "addAccountsOnComputer": "デスクトップの「設定」→「アカウント」からアカウントを追加してください。",
       "openComputerAccountsHint": "このデスクトップのアカウントを開きます"
     },
-    "activeAgents": {
-      "heading": "アクティブ",
-      "seeAll": "すべての Agent を表示"
-    },
     "bots": {
       "noBotsTitle": "ボットはまだありません",
-      "seeAll": "すべてのボットを表示",
       "offOneBody": "オンにするには、{{host}} で Orca を開き、「設定」›「Bots」›「ボットを有効にする」に進んでください。",
       "offServerBody": "オンにするには、{{desktop}} で Orca を開き、「設定」›「Bots」›「{{host}} でボットを有効にする」に進んでください。",
       "offManyTitle": "コンピュータでボットがオフになっています",
@@ -3510,7 +3503,6 @@
       "requestFailed": "リクエストに失敗しました: {{method}}"
     },
     "header": {
-      "backToWorktrees": "ワークツリー一覧に戻る",
       "moreActions": "セッションのその他の操作",
       "reconnectToDesktop": "デスクトップに再接続",
       "showSidebar": "サイドバーを表示",
@@ -3520,7 +3512,8 @@
       "itemsNeedYou": "アイテム、確認が必要 {{count}} 件",
       "quickCommands": "クイックコマンド",
       "items": "アイテム",
-      "textSize": "テキストサイズ"
+      "textSize": "テキストサイズ",
+      "backToWorktrees": "ワークツリー一覧に戻る"
     },
     "headerMoreActionsSheet": {
       "agentHistory": "Agent の履歴",

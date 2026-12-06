@@ -39,9 +39,7 @@ import { BotChatContextMenu, BotChatMoreButton, botChatHasMenu } from './BotChat
 import { openBotSession } from './bot-session-open'
 import { classifyBotChatCondition } from '../../../../shared/fork-bots/chat-condition-status'
 import { ChatConditionBadge } from '../fork-bots/ChatConditionBadge'
-import { ChatFinishPill } from '../fork-bots/ChatFinishPill'
 import { UnreadThreadDot } from '../fork-bots/UnreadThreadDot'
-import { botTarget } from '@/lib/bot-hosts'
 
 export function openChat(bot: Bot, chat: BotChatTreeChat): void {
   const { run } = chat
@@ -260,7 +258,12 @@ export function BotChatTreeGroup({
   }
   return (
     <div className="flex flex-col">
-      <BotChatContextMenu bot={bot} chat={chat} onOpen={() => openChat(bot, chat)}>
+      <BotChatContextMenu
+        bot={bot}
+        chat={chat}
+        canFinish={canFinish}
+        onOpen={() => openChat(bot, chat)}
+      >
         <div className="group/bot-chat relative flex w-full min-w-0 items-start gap-1 rounded-md py-1.5 pr-2 pl-2 hover:bg-accent">
           <button
             type="button"
@@ -330,13 +333,6 @@ export function BotChatTreeGroup({
                 </span>
               ) : null}
               <span className="flex-1" />
-              {canFinish ? (
-                <ChatFinishPill
-                  target={botTarget(bot)}
-                  sessionId={chat.liveSessionId ?? chat.chatId}
-                  className="relative z-10 group-hover/bot-chat:opacity-90"
-                />
-              ) : null}
               {/* The ⋯ takes the status/time's place on hover, flush to the same edge, so nothing moves. */}
               <span className="group/chat-end relative flex h-5 min-w-6 shrink-0 items-center justify-end">
                 {condition ? (
@@ -357,6 +353,7 @@ export function BotChatTreeGroup({
                 <BotChatMoreButton
                   bot={bot}
                   chat={chat}
+                  canFinish={canFinish}
                   onOpen={() => openChat(bot, chat)}
                   className="absolute top-1/2 right-0 -translate-y-1/2"
                 />

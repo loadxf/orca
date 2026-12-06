@@ -38,6 +38,7 @@ export function createStructuredAgentSessionHostStatusFeed(args: {
     conversationNaming?: StructuredAgentSessionConversationNaming
     quietTurnEnd?: StructuredAgentSessionStatusFeedDeps['quietTurnEnd']
     isBotHome?: StructuredAgentSessionStatusFeedDeps['isBotHome']
+    backgroundRun?: (sessionId: string) => boolean
   }
   onPublished?: StructuredAgentSessionStatusFeedDeps['onPublished']
   onAgentStarted?: (sessionId: string) => void
@@ -79,9 +80,12 @@ export function createStructuredAgentSessionHostStatusFeed(args: {
     quietTurnEnd: (sessionId, outcome, usageLimited) =>
       args.deps().quietTurnEnd?.(sessionId, outcome, usageLimited) === true,
     isBotHome: (workspaceId) => args.deps().isBotHome?.(workspaceId) === true,
-    // A closed chat's agent can still run (a send, a worker); its row shows while it does.
+    // A closed chat's agent can still run (a send, a worker); its row shows while it does. A bot's
+    // background run never gets a row, even while its agent runs: it is marked a run before its chat
+    // is founded, so its first publish already has no row to land in.
     rowRetired: (sessionId) =>
-      !args.sessions.get(sessionId)?.child && args.deps().store.isSessionTabRetired(sessionId),
+      args.deps().backgroundRun?.(sessionId) === true ||
+      (!args.sessions.get(sessionId)?.child && args.deps().store.isSessionTabRetired(sessionId)),
     now: args.now,
     logger: deferredStructuredAgentSessionLogger(() => args.deps().logger),
     onStatusChanged: (summary, options) => args.deps().onSessionStatusChanged?.(summary, options),

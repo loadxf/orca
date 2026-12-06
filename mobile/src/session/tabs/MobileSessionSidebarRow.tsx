@@ -20,6 +20,8 @@ export function SidebarRow({
   pane = false,
   closeLabel,
   onPress,
+  onLongPress,
+  longPressLabel,
   onClose,
   onCurrentLayout,
   children
@@ -30,6 +32,10 @@ export function SidebarRow({
   pane?: boolean
   closeLabel?: string
   onPress: () => void
+  /** A row's own menu, such as a done chat's Finalize Chat. */
+  onLongPress?: () => void
+  /** What a screen reader offers for the long-press. */
+  longPressLabel?: string
   onClose?: () => void
   /** Told where the current row is once it has laid out, so the list can show it. */
   onCurrentLayout?: (row: HostInstance) => void
@@ -46,6 +52,15 @@ export function SidebarRow({
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ selected: current }}
       onPress={onPress}
+      onLongPress={onLongPress}
+      accessibilityActions={
+        onLongPress && longPressLabel ? [{ name: 'longpress', label: longPressLabel }] : undefined
+      }
+      onAccessibilityAction={(event) => {
+        if (event.nativeEvent.actionName === 'longpress') {
+          onLongPress?.()
+        }
+      }}
       onLayout={
         current && onCurrentLayout
           ? () => {

@@ -42,9 +42,11 @@ function botsHost(): AssistantHost & { made: Bot[] } {
         }
         return bot
       },
-      endFirstRun: async () => {}
+      endFirstRun: async () => {},
+      setAvatarImage: async (id) => made.find((entry) => entry.id === id) ?? made[0]
     },
-    newBotAgent: async () => 'codex'
+    newBotAgent: async () => 'codex',
+    readDefaultPicture: async () => new Uint8Array()
   }
 }
 

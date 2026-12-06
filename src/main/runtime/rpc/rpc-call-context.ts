@@ -18,6 +18,8 @@ import { assertAssistantNotCoding } from '../../fork-assistant/assistant-not-cod
 import { assertMayReadAssistant } from '../../fork-assistant/assistant-read-guard'
 import { assertMayTypeIntoAssistantChat } from '../../fork-assistant/assistant-chat-inbox'
 import { assertAssistantActsAsItself } from '../../fork-assistant/assistant-acts-as'
+import { assertNotTypingIntoWorker } from '../orchestration/workers/worker-chat-read-only'
+import { resolveStructuredWorkerIdentityForSession } from '../orchestration/terminal-authority/structured-sessions/structured-worker-authority'
 
 /** A call's context. Handlers see the scope admission checked, which a pinned dispatcher sets for every call. */
 export function rpcCallContext(
@@ -52,5 +54,14 @@ export function guardedRpcCallContext(...args: Parameters<typeof rpcCallContext>
   assertAssistantNotCoding(request, context)
   assertMayReadAssistant(request, context)
   assertMayTypeIntoAssistantChat(request, context)
+  assertNotTypingIntoWorker(
+    request,
+    context,
+    // Only a database already there: a profile that never ran orchestration has no workers, and a
+    // person's send must not create one.
+    (sessionId) =>
+      resolveStructuredWorkerIdentityForSession(sessionId, runtime.getExistingOrchestrationDb()) !==
+      null
+  )
   return context
 }

@@ -2489,8 +2489,6 @@
       "prsCreated": "Oluşturulan PR'lar"
     },
     "tabs": {
-      "automations": "Otomasyonlar",
-      "feed": "Akış",
       "usage": "Kullanım",
       "agents": "Ajanlar",
       "bots": "Botlar",
@@ -2514,13 +2512,8 @@
     "sections": {
       "tasks": "Görevler"
     },
-    "activeAgents": {
-      "heading": "Etkin",
-      "seeAll": "Tüm ajanları gör"
-    },
     "bots": {
       "noBotsTitle": "Henüz bot yok",
-      "seeAll": "Tüm botları gör",
       "offOneBody": "Botları açmak için {{host}} üzerinde Orca’yı açın ve Ayarlar › Botlar › Botları etkinleştir yolunu izleyin.",
       "offServerBody": "{{host}} üzerindeki botları açmak için {{desktop}} üzerinde Orca’yı açın ve Ayarlar › Botlar › Botları etkinleştir yolunu izleyin.",
       "offManyTitle": "Bilgisayarlarınızda botlar kapalı",
@@ -3516,7 +3509,6 @@
       "requestFailed": "İstek tamamlanamadı: {{method}}"
     },
     "header": {
-      "backToWorktrees": "Worktree'lere dön",
       "moreActions": "Diğer oturum işlemleri",
       "reconnectToDesktop": "Masaüstüne yeniden bağlan",
       "showSidebar": "Kenar çubuğunu göster",
@@ -3526,7 +3518,8 @@
       "quickCommands": "Hızlı komutlar",
       "items": "Öğeler",
       "itemsNeedYou": "Öğeler, {{count}} tanesi sizi bekliyor",
-      "textSize": "Metin boyutu"
+      "textSize": "Metin boyutu",
+      "backToWorktrees": "Worktree'lere dön"
     },
     "headerMoreActionsSheet": {
       "agentHistory": "Ajan Geçmişi",

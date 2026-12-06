@@ -35,7 +35,7 @@ const TYPES_INTO_CHAT = new Set([
 
 /** The chats a command names: in its envelope, at the top, or listed (a restart's continue, where
  *  none listed means every chat it can). */
-function namedSessions(params: unknown): unknown[] | 'every' {
+export function namedSessions(params: unknown): unknown[] | 'every' {
   if (typeof params !== 'object' || params === null) {
     return []
   }

@@ -1162,6 +1162,13 @@
         "workers_one": "{{count}} worker",
         "workers_other": "{{count}} workers"
       }
+    },
+    "menu": {
+      "activeCount_one": "{{count}} active",
+      "activeCount_other": "{{count}} active",
+      "onlineOf_other": "{{online}} of {{count}} online",
+      "placeWaitingLabel_one": "{{place}}, {{count}} waiting",
+      "placeWaitingLabel_other": "{{place}}, {{count}} waiting"
     }
   },
   "host": {

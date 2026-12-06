@@ -66,7 +66,8 @@
       "troubleshooting": "Troubleshooting",
       "about": "About",
       "chat": "Chat",
-      "updateAvailable": "Update available"
+      "updateAvailable": "Update available",
+      "usage": "Usage"
     },
     "nativeChatSettingsScreen": {
       "defaultViewFooter": "Switch one session from its long-press menu.",
@@ -874,8 +875,6 @@
       "loading": "Loading automations…"
     },
     "tabs": {
-      "automations": "Automations",
-      "feed": "Feed",
       "usage": "Usage",
       "agents": "Agents",
       "bots": "Bots",
@@ -893,13 +892,8 @@
       "addAccountsOnComputer": "Add accounts in Orca on your computer, in Settings → Accounts.",
       "openComputerAccountsHint": "Opens this computer’s accounts"
     },
-    "activeAgents": {
-      "heading": "Active",
-      "seeAll": "See all agents"
-    },
     "bots": {
       "noBotsTitle": "No bots yet",
-      "seeAll": "See all bots",
       "offOneBody": "To turn them on, open Orca on {{host}} and go to Settings › Bots › Enable bots.",
       "offServerBody": "To turn them on, open Orca on {{desktop}} and go to Settings › Bots › Enable bots on {{host}}.",
       "offManyTitle": "Bots are off on your computers",
@@ -922,10 +916,82 @@
       "filterPausedLabel": "Show paused bots",
       "clearSearchAndFilters": "Clear search and filters",
       "newGroupOn": "New group on",
-      "new": "New bot or group"
+      "new": "New bot or group",
+      "makeOne": "Tap + to make one."
     },
     "computers": {
       "pairComputer": "Pair a computer"
+    },
+    "menu": {
+      "allChats": "All chats",
+      "computers": "Computers",
+      "title": "Orca",
+      "searchPlaceholder": "Search bots and chats",
+      "newChat": "New chat",
+      "online": "Online",
+      "offline": "Offline",
+      "needsMe": "Needs me",
+      "bots": "Bots",
+      "projects": "Projects",
+      "scheduled": "Scheduled",
+      "artifacts": "Artifacts",
+      "noMatches": "No bots or chats match “{{query}}”",
+      "clearSearch": "Clear search",
+      "chats": "Chats",
+      "recent": "Recents",
+      "noChats": "No open chats yet.",
+      "viewAll": "View all",
+      "startChat": "Start chat",
+      "backToNamedChat": "Back to {{chat}}",
+      "backToChat": "Back to the last chat",
+      "search": "Search",
+      "closeMenu": "Close menu",
+      "chatOfflineLabel": "{{title}}, offline",
+      "chatNeedsYouLabel": "{{title}}, needs you",
+      "chatUnreadLabel": "{{title}}, unread",
+      "botOnComputerLabel": "{{bot}} on {{computer}}",
+      "onlineOf_other": "{{online}} of {{count}} online",
+      "activeCount_one": "{{count}} active",
+      "activeCount_other": "{{count}} active",
+      "placeWaitingLabel_one": "{{place}}, {{count}} waiting",
+      "placeWaitingLabel_other": "{{place}}, {{count}} waiting",
+      "placeValueLabel": "{{place}}, {{value}}"
+    },
+    "chats": {
+      "emptyTitle": "No open chats",
+      "emptyBody": "Chats open on your computers show here, the latest first."
+    },
+    "needsMe": {
+      "emptyTitle": "Nothing needs you",
+      "emptyBody": "When a bot asks something or a chat waits on you, it shows here."
+    },
+    "artifacts": {
+      "noComputerTitle": "No computer connected",
+      "noComputerBody": "Artifacts a computer published show here once it connects.",
+      "loading": "Loading artifacts…",
+      "signedOut": "Sign in to Orca on {{host}} to see the artifacts it published.",
+      "updateNeeded": "Update Orca on {{host}} to list its artifacts here.",
+      "failed": "Couldn’t load the artifacts on {{host}}.",
+      "tryAgain": "Try again",
+      "emptyTitle": "No artifacts yet",
+      "emptyBody": "Pages a chat publishes to Orca Cloud from {{host}} show here.",
+      "updatedJustNow": "Updated just now",
+      "updatedAgo": "Updated {{ago}} ago",
+      "showMore": "Show more",
+      "signedOutTitle": "Not signed in to Orca Cloud",
+      "updateNeededTitle": "Update Orca",
+      "unconfiguredTitle": "Artifacts aren’t set up",
+      "failedTitle": "Couldn’t load artifacts",
+      "showMoreFailed": "Couldn’t load more. Try again"
+    },
+    "newChat": {
+      "noBots": "No bot is on a connected computer right now.",
+      "assistant": "Your assistant",
+      "agent": "Agent",
+      "botDefault": "What this bot runs on",
+      "bot": "Bot",
+      "noBot": "None reachable",
+      "inProject": "New workspace in a project"
     }
   },
   "hooks": {
@@ -2647,7 +2713,6 @@
     },
     "header": {
       "showSidebar": "Show sidebar",
-      "backToWorktrees": "Back to worktrees",
       "terminalTitle": "Terminal",
       "reconnectToDesktop": "Reconnect to desktop",
       "moreActions": "More session actions",
@@ -2656,7 +2721,9 @@
       "sourceControl": "Source control",
       "itemsNeedYou": "Items, {{count}} need you",
       "items": "Items",
-      "textSize": "Text size"
+      "textSize": "Text size",
+      "openMenu": "Open menu",
+      "backToWorktrees": "Back to worktrees"
     },
     "headerMoreActionsSheet": {
       "agentHistory": "Agent history",
@@ -8956,11 +9023,11 @@
       "resolveAction": "Resolve: ask the chat to fix it"
     },
     "finishChat": {
-      "finishing": "Finishing…",
-      "action": "Finish",
-      "archived": "Chat finished and archived",
+      "finishing": "Finalizing…",
+      "action": "Finalize Chat",
+      "archived": "Chat finalized and archived",
       "stillOpen": "Still open ({{count}})",
-      "failed": "Finish failed"
+      "failed": "Couldn’t finalize the chat"
     },
     "composer": {
       "projectLabel": "Project: {{name}}",

@@ -60,6 +60,8 @@ type RailStore = ReturnType<typeof createRailStore>
 
 const SideRailStoreContext = createContext<{
   directionPadAvailable: boolean
+  /** The window has a strip, whatever the keyboard covers of it now. */
+  hasStrip: boolean
   store: RailStore
 } | null>(null)
 
@@ -82,9 +84,10 @@ export function SideRailProvider({ children }: { children: ReactNode }) {
   // Keyboard clipping changes what fits now, not this device's shortcut defaults.
   const directionPadAvailable =
     hasFoldDivision === true || hasTerminalDirectionPadSpace(unoccludedStrip)
+  const hasStrip = unoccludedStrip !== null
   const storeValue = useMemo(
-    () => ({ directionPadAvailable, store }),
-    [directionPadAvailable, store]
+    () => ({ directionPadAvailable, hasStrip, store }),
+    [directionPadAvailable, hasStrip, store]
   )
   const strip = useMemo(
     () => (unoccludedStrip ? sideRailStripAboveKeyboard(unoccludedStrip, keyboard) : null),
@@ -144,6 +147,11 @@ function SideRailOutlet() {
 /** The side strip this window has to draw in; null for a window without one. */
 export function useSideRailStrip(): SideRailStrip | null {
   return useContext(SideRailStripContext)
+}
+
+/** Whether this window has a side strip, even while the keyboard covers all of it. */
+export function useHasSideRail(): boolean {
+  return useContext(SideRailStoreContext)?.hasStrip ?? false
 }
 
 export function useSideRailDirectionPadAvailable(): boolean {

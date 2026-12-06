@@ -46,6 +46,7 @@ import {
 import { assertAssistantHomeLaunch } from '../fork-assistant/assistant-home-launch'
 import { assertForkBotChatLaunchFenceable } from '../fork-bots/fork-fenceable-agents'
 import { isAssistantOutsideChat } from '../fork-assistant/assistant-chat-kind'
+import { isReviewRun } from '../fork-assistant/assistant-review-queue'
 import { assistantOutsidePreamble } from '../fork-assistant/assistant-outside-preamble'
 import { watchAssistantOutsideTurns } from '../fork-assistant/assistant-outside-turns'
 
@@ -100,6 +101,7 @@ export function botStructuredSessionWiring(deps: {
     | 'readOnlySession'
     | 'quietTurnEnd'
     | 'isBotHome'
+    | 'backgroundRun'
   >
 > {
   const lookup = createBotLookupIndex(() => deps.store().getBots?.() ?? [])
@@ -317,6 +319,10 @@ export function botStructuredSessionWiring(deps: {
           : null,
     quietTurnEnd: (sessionId, outcome, usageLimited) =>
       deps.lookAround.lookTurnIsQuiet(sessionId, outcome, usageLimited === true),
-    isBotHome: (workspaceId) => lookup.byHome(workspaceId) !== null
+    isBotHome: (workspaceId) => lookup.byHome(workspaceId) !== null,
+    backgroundRun: (sessionId) =>
+      deps.lookAround.botOfLook(sessionId) !== null ||
+      deps.lookAround.botOfTidyUp(sessionId) !== null ||
+      isReviewRun(sessionId)
   }
 }

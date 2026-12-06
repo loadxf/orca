@@ -2552,8 +2552,6 @@
       "prsCreated": "PRs criados"
     },
     "tabs": {
-      "automations": "Automações",
-      "feed": "Atividade",
       "usage": "Uso",
       "agents": "Agentes",
       "bots": "Bots",
@@ -2571,13 +2569,8 @@
       "addAccountsOnComputer": "Adicione contas em Configurações → Contas no desktop.",
       "openComputerAccountsHint": "Abre as contas deste desktop"
     },
-    "activeAgents": {
-      "heading": "Ativos",
-      "seeAll": "Ver todos os agentes"
-    },
     "bots": {
       "noBotsTitle": "Ainda não há bots",
-      "seeAll": "Ver todos os bots",
       "offOneBody": "Para ativá-los, abra o Orca em {{host}} e vá em Configurações › Bots › Ativar bots.",
       "offServerBody": "Para ativá-los, abra o Orca em {{desktop}} e vá em Configurações › Bots › Ativar bots em {{host}}.",
       "offManyTitle": "Os bots estão desativados nos seus computadores",
@@ -3637,7 +3630,6 @@
       "requestFailed": "Falha na solicitação: {{method}}"
     },
     "header": {
-      "backToWorktrees": "Voltar às worktrees",
       "moreActions": "Mais ações da sessão",
       "reconnectToDesktop": "Reconectar ao desktop",
       "showSidebar": "Mostrar barra lateral",
@@ -3647,7 +3639,8 @@
       "itemsNeedYou": "Itens, {{count}} precisam de você",
       "quickCommands": "Comandos rápidos",
       "items": "Itens",
-      "textSize": "Tamanho do texto"
+      "textSize": "Tamanho do texto",
+      "backToWorktrees": "Voltar às worktrees"
     },
     "headerMoreActionsSheet": {
       "agentHistory": "Histórico de Agentes",

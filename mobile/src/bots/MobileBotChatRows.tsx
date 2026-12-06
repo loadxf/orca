@@ -39,7 +39,7 @@ import { MobileBotTextButton } from './MobileBotTextButton'
 import { chatPaneKey } from '../../../src/shared/agent-session/view/chat-pane-address'
 import { classifyBotChatCondition } from '../../../src/shared/fork-bots/chat-condition-status'
 import { MobileChatConditionBadge } from '../fork-bots/MobileChatConditionBadge'
-import { MobileChatFinishPill } from '../fork-bots/MobileChatFinishPill'
+import { useFinalizeChatSheet } from '../fork-bots/use-finalize-chat-sheet'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 
 // The chat's icon sits centred under the bot's 32 pt avatar and its title starts where the bot's
@@ -96,6 +96,13 @@ function ChatRowComponent({
     : t('bots.chats.unfold', 'Unfold {{name}}', { name: title })
   // The phone's chat covers the list, so no row is ever the open one here: tapping the row opens
   // the chat, and tapping the fold control (its running summary and chevron) toggles its workers.
+  // Finalize Chat is on the row's long-press only, so a stray tap never finalizes the chat.
+  const finalize = useFinalizeChatSheet(client, onToast)
+  // A read-only row offers it to no one, a screen reader's actions included.
+  const offerFinalize =
+    canFinish && client && !isReadOnly
+      ? () => finalize.offer({ sessionId: chat.liveSessionId ?? chat.chatId, title })
+      : undefined
   const press = () =>
     pressFoldableRow(
       {
@@ -112,8 +119,19 @@ function ChatRowComponent({
         style={styles.chatPress}
         disabled={isReadOnly}
         onPress={press}
+        onLongPress={offerFinalize}
         accessibilityRole="button"
         accessibilityLabel={[label, summaryInFold ? null : text].filter(Boolean).join(', ')}
+        accessibilityActions={
+          offerFinalize
+            ? [{ name: 'longpress', label: t('fork.finishChat.action', 'Finalize Chat') }]
+            : undefined
+        }
+        onAccessibilityAction={(event) => {
+          if (event.nativeEvent.actionName === 'longpress') {
+            offerFinalize?.()
+          }
+        }}
       >
         {({ pressed }) => (
           <MotionView
@@ -132,14 +150,6 @@ function ChatRowComponent({
             >
               {title}
             </Text>
-            {canFinish && client ? (
-              <MobileChatFinishPill
-                client={client}
-                sessionId={chat.liveSessionId ?? chat.chatId}
-                disabled={isReadOnly}
-                onToast={onToast}
-              />
-            ) : null}
             {condition ? (
               <MobileChatConditionBadge condition={condition} />
             ) : text && !summaryInFold ? (
@@ -181,6 +191,7 @@ function ChatRowComponent({
           )}
         </Pressable>
       ) : null}
+      {finalize.sheet}
     </View>
   )
 }

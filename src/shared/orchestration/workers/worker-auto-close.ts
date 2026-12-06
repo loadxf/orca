@@ -34,6 +34,13 @@ export function readWorkerAutoCloseReply(result: unknown): WorkerAutoCloseState 
   }
 }
 
+/** Whether the host says the chat asked about runs as a worker; older hosts never say. */
+export function readWorkerChatReply(result: unknown): boolean {
+  return (
+    typeof result === 'object' && result !== null && 'worker' in result && result.worker === true
+  )
+}
+
 function readBoundWorker(value: unknown): BoundWorker | null {
   if (typeof value !== 'object' || value === null || !('paneKey' in value)) {
     return null

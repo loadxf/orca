@@ -2,7 +2,7 @@ import { useRef, useSyncExternalStore } from 'react'
 import { StyleSheet, View, type HostInstance } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { GestureDetector } from 'react-native-gesture-handler'
-import { ChevronLeft, MoreHorizontal, PanelLeftOpen } from 'lucide-react-native'
+import { ChevronLeft, MoreHorizontal, PanelLeft, PanelLeftOpen } from 'lucide-react-native'
 import { MobileBotAvatar } from '../bots/MobileBotAvatar'
 import { NavBar, NavBarRefreshLine } from '../components/nav-bar/NavBar'
 import { useRefreshHint } from '../query/refresh-hint'
@@ -27,8 +27,9 @@ import { useHostSidebarReveal } from '../layout/host-sidebar-reveal'
 import type { MobileSessionController } from './use-mobile-session-controller'
 import { useTopChromeSpace } from '../layout/use-top-chrome-space'
 import { useKeyboardPersistingTaps } from '../platform/keyboard/keyboard-persisting-taps'
+import { useMenuDrawerGrant } from './use-menu-drawer-grant'
 
-/** One 52 pt bar: back, the open tab (the workspace under it), ⋯, and the tab count that opens the sidebar. */
+/** One 52 pt bar: the app's menu, the open tab (the workspace under it), ⋯, and the tab count that opens the sidebar. */
 export function MobileSessionHeader({
   controller,
   homeChatId,
@@ -45,12 +46,15 @@ export function MobileSessionHeader({
 }) {
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
+  // An older phone app has no menu drawer, so its chats keep Back.
+  const menuDrawer = useMenuDrawerGrant()
   const {
     hostId,
     forceReconnectHost,
     worktreeName,
     setShowHeaderMoreActions,
     requestLeaveSession,
+    requestOpenMenu,
     showConnectionRetry,
     terminalSummary,
     routeBot,
@@ -96,11 +100,20 @@ export function MobileSessionHeader({
           onPress={revealSidebar}
         />
       ) : null}
-      <NavBarButton
-        accessibilityLabel={t('session.header.backToWorktrees', 'Back to worktrees')}
-        icon={ChevronLeft}
-        onPress={press(requestLeaveSession)}
-      />
+      {menuDrawer ? (
+        <NavBarButton
+          accessibilityLabel={t('session.header.openMenu', 'Open menu')}
+          icon={PanelLeft}
+          // The menu slides over this chat, which stays open under it.
+          onPress={press(requestOpenMenu)}
+        />
+      ) : (
+        <NavBarButton
+          accessibilityLabel={t('session.header.backToWorktrees', 'Back to worktrees')}
+          icon={ChevronLeft}
+          onPress={press(requestLeaveSession)}
+        />
+      )}
     </>
   )
   // The tab is the title; with none open, the workspace is.

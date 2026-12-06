@@ -83,7 +83,7 @@ export function MobileForkChatActions({
       .then((result) => {
         showToast?.(
           result.outcome === 'archived'
-            ? t('fork.finishChat.archived', 'Chat finished and archived')
+            ? t('fork.finishChat.archived', 'Chat finalized and archived')
             : t('fork.finishChat.stillOpen', 'Still open ({{count}})', {
                 count: result.items.length
               })
@@ -91,7 +91,11 @@ export function MobileForkChatActions({
       })
       .catch((error: unknown) => {
         showToast?.(
-          mobileForkActionErrorText(error, t('fork.finishChat.failed', 'Finish failed'), t)
+          mobileForkActionErrorText(
+            error,
+            t('fork.finishChat.failed', 'Couldn’t finalize the chat'),
+            t
+          )
         )
       })
       .finally(() => setFinishing(false))
@@ -121,8 +125,8 @@ export function MobileForkChatActions({
           <ListRow
             title={
               finishing
-                ? t('fork.finishChat.finishing', 'Finishing…')
-                : t('fork.finishChat.action', 'Finish')
+                ? t('fork.finishChat.finishing', 'Finalizing…')
+                : t('fork.finishChat.action', 'Finalize Chat')
             }
             leading={
               finishing ? (

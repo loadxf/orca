@@ -1,4 +1,6 @@
 // Where Orca has its window: make the assistant now if bots are on, and again whenever bots turn on.
+import { readFile } from 'node:fs/promises'
+import assistantPicturePath from '../../../resources/bot-avatars/assistant-orca.png?asset'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import type { Store } from '../persistence/loading-store/store'
 import { getActiveForkStore } from '../fork-store/fork-store'
@@ -12,7 +14,8 @@ import { setOutsideTurnsRuntime } from './assistant-outside-turns'
 export function startAssistant(runtime: OrcaRuntimeService, store: Store): void {
   const host: AssistantHost = {
     bots: runtime.bots,
-    newBotAgent: async () => (await hostBotAgentChoices(runtime)).defaultAgent
+    newBotAgent: async () => (await hostBotAgentChoices(runtime)).defaultAgent,
+    readDefaultPicture: () => readFile(assistantPicturePath)
   }
   // An unreadable fork store fails the assistant, never Orca's start: read it inside the promise.
   const ensure = (): void => {

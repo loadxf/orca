@@ -58,14 +58,12 @@ const END_TEXT = 'min-w-0 truncate text-3xs whitespace-nowrap text-muted-foregro
 export function BotChatRowEnd({
   text,
   condition,
-  finishPill,
   fold,
   menu,
   className
 }: {
   text: string | null
   condition?: ChatConditionStatus | null
-  finishPill?: React.ReactNode
   /** Null for a chat with nothing under it. */
   fold: { open: boolean; name: string; onToggle: () => void } | null
   /** Null for a row with no menu, whose text then stays on hover. */
@@ -80,7 +78,6 @@ export function BotChatRowEnd({
         className
       )}
     >
-      {finishPill}
       {condition ? (
         <ChatConditionBadge condition={condition} className={cn(menu && MENU_TAKES_PLACE)} />
       ) : (

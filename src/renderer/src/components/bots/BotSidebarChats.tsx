@@ -37,9 +37,7 @@ import {
 import { useIsAssistant } from '../fork-assistant/use-is-assistant'
 import { withOngoingChatFirst } from '../fork-assistant/assistant-sidebar-order'
 import { classifyBotChatCondition } from '../../../../shared/fork-bots/chat-condition-status'
-import { ChatFinishPill } from '../fork-bots/ChatFinishPill'
 import { UnreadThreadDot } from '../fork-bots/UnreadThreadDot'
-import { botTarget } from '@/lib/bot-hosts'
 
 /** Not a chat id: chat ids are session ids. */
 const OLDER_TOGGLE_KEY = '\u0000older-toggle'
@@ -338,7 +336,12 @@ function BotSidebarChat({
       onFocus={folded ? () => onOlderFocus(chat.chatId) : undefined}
       onBlur={folded ? () => onOlderFocus(null) : undefined}
     >
-      <BotChatContextMenu bot={bot} chat={chat} onOpen={() => pressRow({ detail: 1 })}>
+      <BotChatContextMenu
+        bot={bot}
+        chat={chat}
+        canFinish={canFinish}
+        onOpen={() => pressRow({ detail: 1 })}
+      >
         {/* Its label names the slot's kind and state; pr-0.5 puts the chevron on the bot chevron's edge. */}
         <div
           role="button"
@@ -375,19 +378,15 @@ function BotSidebarChat({
           <BotChatRowEnd
             text={trailing}
             condition={condition}
-            finishPill={
-              canFinish ? (
-                <ChatFinishPill
-                  target={botTarget(bot)}
-                  sessionId={chat.liveSessionId ?? chat.chatId}
-                  className="group-hover/bot-chat:opacity-90"
-                />
-              ) : null
-            }
             fold={foldable ? { open, name: title, onToggle: () => toggle(open) } : null}
             menu={
               botChatHasMenu(chat) ? (
-                <BotChatMoreButton bot={bot} chat={chat} onOpen={() => pressRow({ detail: 1 })} />
+                <BotChatMoreButton
+                  bot={bot}
+                  chat={chat}
+                  canFinish={canFinish}
+                  onOpen={() => pressRow({ detail: 1 })}
+                />
               ) : null
             }
             className="max-w-[65%]"
