@@ -39,6 +39,9 @@ const buttonVariants = cva(
         ghost: 'hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50',
         // A quiet secondary action under a title, such as a toast's "Show list": muted until hovered.
         'ghost-muted': mutedGhostButtonClasses,
+        // A quiet control on a worktree sidebar card: sidebar-token text and hover tint read on idle, active and tinted cards.
+        'ghost-sidebar':
+          'text-worktree-sidebar-foreground/75 hover:bg-worktree-sidebar-foreground/8 hover:text-worktree-sidebar-foreground',
         // `ghost-muted` for a quiet Remove that turns red only while hovered.
         'ghost-muted-destructive':
           'text-muted-foreground hover:bg-accent hover:text-destructive dark:hover:bg-accent/50',

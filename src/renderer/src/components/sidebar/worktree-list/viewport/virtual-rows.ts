@@ -51,7 +51,7 @@ export function estimateRenderRowSize(
   if (row?.type === 'host-header') {
     return (
       HOST_HEADER_ROW_HEIGHT +
-      6 +
+      WORKTREE_SIDEBAR_ROW_SPACING +
       (shouldUseHeaderTopSpacing({
         rows,
         index,

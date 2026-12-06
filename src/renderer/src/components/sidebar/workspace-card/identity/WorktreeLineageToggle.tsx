@@ -52,10 +52,10 @@ export function WorktreeLineageToggle({
         <TooltipTrigger asChild>
           <Button
             type="button"
-            variant="ghost"
+            variant="ghost-sidebar"
             size="chip"
-            // Sidebar tokens so hover shows on every card surface; the ::after pad makes a 24px target.
-            className="relative z-10 h-auto min-h-4 max-w-full text-worktree-sidebar-foreground/75 after:absolute after:inset-x-0 after:-inset-y-1 after:content-[''] hover:bg-worktree-sidebar-foreground/8 hover:text-worktree-sidebar-foreground dark:hover:bg-worktree-sidebar-foreground/8"
+            // The ::after pad makes a 24px target without a heavier chip.
+            className="relative z-10 h-auto min-h-4 max-w-full after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']"
             aria-label={ariaLabel}
             aria-describedby={description ? descriptionId : undefined}
             aria-expanded={!collapsed}
