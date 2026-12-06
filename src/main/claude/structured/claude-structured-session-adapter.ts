@@ -118,6 +118,9 @@ export class ClaudeStructuredSessionAdapter implements StructuredAgentSessionAda
     })
   }
 
+  // Orca's own suggested replies replace Claude's guesses, so those stop costing requests.
+  private guessesAllowed = (): boolean => this.deps.promptSuggestions?.() !== false
+
   promptSuggestionInterestChanged(sessionId: string, wanted: boolean): void {
     if (wanted) {
       this.suggestionReaders.add(sessionId)
@@ -126,7 +129,7 @@ export class ClaudeStructuredSessionAdapter implements StructuredAgentSessionAda
     }
     const session = this.sessions.get(sessionId)
     if (session) {
-      syncClaudePromptSuggestionPause(session, wanted)
+      syncClaudePromptSuggestionPause(session, wanted && this.guessesAllowed())
     }
   }
 
@@ -236,7 +239,8 @@ export class ClaudeStructuredSessionAdapter implements StructuredAgentSessionAda
       endings: this.endings,
       deps: this.deps,
       emit: (session, event) => this.emit(session, event),
-      promptSuggestionsWanted: (sessionId) => this.suggestionReaders.has(sessionId),
+      promptSuggestionsWanted: (sessionId) =>
+        this.suggestionReaders.has(sessionId) && this.guessesAllowed(),
       publishChildWork: this.publishChildWork.bind(this)
     })
   noteModelPick = (input: { sessionId: string; fence: number }) =>

@@ -92,7 +92,13 @@ export function useMobileStructuredAgentState(args: {
     turnSettled: liveRead && !mobileStructuredAgentSessionWorking(state)
   })
   const { phase: olderPages, load: loadOlderPages, supersede } = useMobileOlderPageLoader()
-  usePublishMobileSuggestedReply(enabled ? sessionId : null, state.promptSuggestion)
+  // A turn running or a card waiting to send makes any suggestion stale, as on the desktop.
+  usePublishMobileSuggestedReply(
+    enabled ? sessionId : null,
+    mobileStructuredAgentSessionWorking(state) || state.queuedMessages?.length
+      ? null
+      : state.promptSuggestion
+  )
   const stateRef = useRef(state)
   useLayoutEffect(() => {
     stateRef.current = state

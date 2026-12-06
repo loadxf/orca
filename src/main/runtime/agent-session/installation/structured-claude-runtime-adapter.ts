@@ -26,6 +26,7 @@ export type StructuredClaudeRuntimeAdapterDeps = {
   resolveWorkspacePath: (workspaceId: string) => Promise<string>
   resolveAccountHome?: ClaudeAtRestCommandsDeps['resolveAccountHome']
   resolveLaunch: ClaudeStructuredSessionAdapterDeps['resolveLaunch']
+  promptSuggestions?: ClaudeStructuredSessionAdapterDeps['promptSuggestions']
   namingInputs?: ClaudeStructuredSessionAdapterDeps['namingInputs']
   /** The binary and env the startup version prewarm asks, as a launch would. */
   resolveClaudeCommand?: ClaudeEnvDeps['resolveCommand']
@@ -101,6 +102,7 @@ export function createStructuredClaudeRuntimeAdapter(
       ...(deps.atRestDiscovery ? { discovery: deps.atRestDiscovery } : {})
     }),
     resolveLaunch: deps.resolveLaunch,
+    ...(deps.promptSuggestions ? { promptSuggestions: deps.promptSuggestions } : {}),
     ...(deps.namingInputs
       ? {
           namingInputs: deps.namingInputs,

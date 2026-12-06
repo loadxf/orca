@@ -290,6 +290,8 @@ export type StructuredAgentSessionHostDeps = {
     hostChanges?: (sessionId: string) => Promise<ReadonlyMap<string, 'removed' | 'changed'>>
   }
   conversationNaming?: StructuredAgentSessionConversationNaming
+  /** Suggest next message: /clear and rewind stop a reply still being written. */
+  suggestedReplies?: { cancel: (sessionId: string) => void }
   /** What rides ahead of a person's words for this host; absent adds nothing. */
   turnContext?: StructuredAgentSessionTurnContext
   /** A turn here that ends this way is no news (a bot's look-around: its owner hears through Up

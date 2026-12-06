@@ -9194,6 +9194,7 @@
       "description": "When a chat’s agent finishes, fill the empty message box with the message you’ll likely send next. Nothing is sent until you send it. Each suggestion is one short extra request to the model below.",
       "sectionTitle": "Chat",
       "model": "Suggestion model",
+      "modelDescription": "Only agents that can answer with no tools write suggestions: Claude, Pi, OMP, Jcode and Kimi. Same as the chat uses the chat’s agent when it is one of them, else the first of them installed on this computer.",
       "modelOf": "Model",
       "sameAsChat": "Same as the chat",
       "defaultModel": "Agent’s default",

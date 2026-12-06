@@ -123,6 +123,7 @@ export function NativeChatComposerField({
     draft,
     inputRef: textareaRef,
     isComposing: imeEnterGesture.isComposing,
+    blocked: imageAttachments.length > 0 || isDictating,
     publish: editorChange
   })
   // An open picker takes Tab first, so the suggestion only shows and accepts while none is.

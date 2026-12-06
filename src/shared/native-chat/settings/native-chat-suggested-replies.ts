@@ -2,6 +2,7 @@ import * as z from 'zod'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 import type { TuiAgent } from '../../agent-launch/catalog/tui-agent'
 import { isTuiAgent } from '../../agent-launch/catalog/tui-agent-config'
+import { isTuiAgentEnabled } from '../../agent-launch/catalog/tui-agent-selection'
 import {
   listCommitMessageAgentCapabilities,
   type CommitMessageAgentCapability
@@ -32,23 +33,41 @@ export const NativeChatSuggestionModelSchema = lazyZodSchema(() =>
     .transform((choice) => (choice.agent === null ? SAME_AS_CHAT_SUGGESTION_MODEL : choice))
 )
 
-/** Agents that can write a suggestion without tools, with the models Orca knows for each. The
- *  operation only filters naming-only agents, so any text action other than chat names fits. */
-export function nativeChatSuggestionAgents(): CommitMessageAgentCapability[] {
-  return listCommitMessageAgentCapabilities('dictationCleanup')
+// Agents whose text runs reach no tools at all: Claude gets an empty tool list for these runs
+// (toolFree), Pi and OMP run with --no-tools, Jcode with the `none` tool profile and Kimi with an
+// agent file that grants no tools. Others keep read tools or a read-only shell, so they never write one.
+export const TOOL_FREE_SUGGESTION_AGENTS: readonly TuiAgent[] = [
+  'claude',
+  'pi',
+  'omp',
+  'jcode',
+  'kimi'
+]
+
+export function isToolFreeSuggestionAgent(agent: unknown): agent is TuiAgent {
+  return TOOL_FREE_SUGGESTION_AGENTS.some((candidate) => candidate === agent)
 }
 
-/** The picked agent's label and model label, for a picker row; null for the chat's own agent. */
-export function nativeChatSuggestionModelLabel(
-  choice: NativeChatSuggestionModel
-): { agent: string; model: string | null } | null {
-  if (choice.agent === null) {
-    return null
-  }
-  const agent = nativeChatSuggestionAgents().find((candidate) => candidate.id === choice.agent)
-  if (!agent) {
-    return { agent: choice.agent, model: choice.model || null }
-  }
-  const model = agent.models.find((candidate) => candidate.id === choice.model)
-  return { agent: agent.label, model: model?.label ?? (choice.model || null) }
+/** The tool-free agents a host can write suggestions with, minus those its Settings disabled. */
+export function nativeChatSuggestionAgents(
+  disabledTuiAgents?: Iterable<unknown> | null
+): CommitMessageAgentCapability[] {
+  return listCommitMessageAgentCapabilities('dictationCleanup').filter(
+    (agent) => isToolFreeSuggestionAgent(agent.id) && isTuiAgentEnabled(agent.id, disabledTuiAgents)
+  )
+}
+
+/** Picker value for "the agent's default", which the saved choice keeps as ''. */
+export const NATIVE_CHAT_SUGGESTION_DEFAULT_MODEL = 'default'
+
+/** One agent's model choices, its default first and never listed twice: several agents already
+ *  name their own default model `default`. */
+export function nativeChatSuggestionModelOptions(
+  agent: Pick<CommitMessageAgentCapability, 'models'>,
+  defaultLabel: string
+): { value: string; label: string }[] {
+  const models = agent.models.map((model) => ({ value: model.id, label: model.label }))
+  return models.some((model) => model.value === NATIVE_CHAT_SUGGESTION_DEFAULT_MODEL)
+    ? models
+    : [{ value: NATIVE_CHAT_SUGGESTION_DEFAULT_MODEL, label: defaultLabel }, ...models]
 }

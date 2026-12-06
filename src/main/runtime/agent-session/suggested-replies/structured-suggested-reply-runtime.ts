@@ -1,34 +1,41 @@
 // Host wiring for Suggest next message: the host's setting and model choice, its chat reads, and
 // one tool-free run of the chosen agent through the shared text-generation path.
 import { randomUUID } from 'node:crypto'
-import { mkdir } from 'node:fs/promises'
+import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
-import { isTuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent-config'
 import { isTuiAgentEnabled } from '../../../../shared/agent-launch/catalog/tui-agent-selection'
 import type { TuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
 import {
   getCommitMessageAgentSpec,
-  getCommitMessageModel,
-  isNamingOnlyTextAgent,
-  isRetiredTextAgent
+  getCommitMessageModel
 } from '../../../../shared/source-control/ai/generation/commit-message-agent-spec'
 import type { ResolvedSourceControlAiGenerationParams } from '../../../../shared/source-control/ai/source-control-ai-operation-resolution'
 import { resolveHostOwnedSetting } from '../../../../shared/settings/host-owned-settings'
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
+import {
+  isToolFreeSuggestionAgent,
+  TOOL_FREE_SUGGESTION_AGENTS
+} from '../../../../shared/native-chat/settings/native-chat-suggested-replies'
+import { AGENT_READ_MAX_LIMIT } from '../../../../shared/agent-conversations/agent-conversation-contracts'
+import { agentChatEntryOf } from '../../../../shared/agent-conversations/agent-chat-entries'
 import { personSendsOf, typedInOrcaByPerson } from '../../../bots/bot-typed-in-orca'
 import { getStructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { StructuredSuggestedRepliesDeps } from '../../../native-chat/suggested-replies/structured-suggested-replies'
-import { SUGGESTED_REPLY_READ_LIMIT } from '../../../native-chat/suggested-replies/suggested-reply-prompt'
 import { runGenerationRequest } from '../../../text-generation/agent-generation-request'
 import { spawnSourceControlAgent } from '../../../text-generation/execution/source-control-agent-launch'
 import { cancelLocalGeneration } from '../../../text-generation/execution/source-control-generation-lanes'
 import type { CommitMessageAgentEnvironmentResolvers } from '../../../text-generation/execution/commit-message-agent-environment'
 import type { CommitMessageGenerationTarget } from '../../../text-generation/source-control-text-generation-types'
 import { resolveGenerationTarget } from '../../../agent-hooks/first-work/first-work-generation-target'
+import {
+  ensureOwnedTempStagingRoot,
+  getOwnedTempStagingRoot
+} from '../../../filesystem/owned-temp-staging-root'
 import { chatNamingAgentTarget } from '../naming/structured-chat-naming-agent-launch'
+import { detectInstalledAgents } from '../../../preflight/installed-agent-detection'
 import { CHAT_AGENTS_THAT_KEEP_TEXT_RUNS } from '../naming/structured-chat-naming-runtime'
 
 type SuggestedReplySettings = Partial<
@@ -46,34 +53,54 @@ export type StructuredSuggestedReplyRuntime = {
   getSettings: () => SuggestedReplySettings
   resolveChatEnvironment: (agent: string) => Promise<Record<string, string>>
   getAgentEnvResolvers: () => CommitMessageAgentEnvironmentResolvers | undefined
+  /** The agents installed on this host, for "Same as the chat" when the chat's own can't run tool-free. */
+  installedAgents: () => Promise<readonly string[]>
   isWorkerChat: StructuredSuggestedRepliesDeps['isWorkerChat']
   isBotBackgroundRun: StructuredSuggestedRepliesDeps['isBotBackgroundRun']
 }
 
-// One empty folder for every run, so the agent reads no project and keeps one history bucket.
-const suggestionFolder = (): string => join(tmpdir(), 'orca-suggested-replies')
+/** Which tool-free agent writes the suggestion: the picked one, else the chat's own when it can,
+ *  else the first tool-free agent installed here. Null when none can. A picked agent that can't
+ *  (disabled, or saved before only tool-free agents could write) reads as Same as the chat, as
+ *  Settings shows it. */
+async function suggestionAgent(
+  record: AgentSessionRecord,
+  settings: SuggestedReplySettings,
+  runtime: StructuredSuggestedReplyRuntime
+): Promise<TuiAgent | null> {
+  const choice = resolveHostOwnedSetting(settings, 'nativeChatSuggestionModel')
+  const usable = (agent: unknown): agent is TuiAgent =>
+    isToolFreeSuggestionAgent(agent) && isTuiAgentEnabled(agent, settings.disabledTuiAgents)
+  if (usable(choice.agent)) {
+    return choice.agent
+  }
+  // An agent that saves every run would keep the suggestion task in the person's own history.
+  if (usable(record.provider) && !CHAT_AGENTS_THAT_KEEP_TEXT_RUNS.has(record.provider)) {
+    return record.provider
+  }
+  const installed = new Set(await runtime.installedAgents())
+  return (
+    TOOL_FREE_SUGGESTION_AGENTS.find(
+      (agent) =>
+        usable(agent) && installed.has(agent) && !CHAT_AGENTS_THAT_KEEP_TEXT_RUNS.has(agent)
+    ) ?? null
+  )
+}
 
-/** Which agent and model write the suggestion, or null when none can without polluting the
- *  person's own history or reaching tools. */
 function suggestionParams(
+  agent: TuiAgent,
   record: AgentSessionRecord,
   settings: SuggestedReplySettings
 ): ResolvedSourceControlAiGenerationParams | null {
   const choice = resolveHostOwnedSetting(settings, 'nativeChatSuggestionModel')
-  const agent: TuiAgent | null =
-    choice.agent ?? (isTuiAgent(record.provider) ? record.provider : null)
-  if (
-    !agent ||
-    (choice.agent === null && CHAT_AGENTS_THAT_KEEP_TEXT_RUNS.has(agent)) ||
-    (choice.agent !== null && !isTuiAgentEnabled(agent, settings.disabledTuiAgents)) ||
-    isNamingOnlyTextAgent(agent) ||
-    isRetiredTextAgent(agent)
-  ) {
-    return null
-  }
   const spec = getCommitMessageAgentSpec(agent)
   // The chat's own model when its agent's CLI knows it, else that agent's default.
-  const wanted = choice.agent === null ? record.options?.model : choice.model
+  const wanted =
+    agent === choice.agent
+      ? choice.model
+      : agent === record.provider
+        ? record.options?.model
+        : undefined
   const model =
     (wanted ? getCommitMessageModel(agent, wanted) : undefined) ??
     (spec ? getCommitMessageModel(agent, spec.defaultModelId) : undefined)
@@ -91,33 +118,44 @@ function suggestionParams(
   }
 }
 
+// Each run gets a private empty folder of its own, so the agent reads no project and no other run.
+async function runFolder(): Promise<string> {
+  const root = getOwnedTempStagingRoot(tmpdir(), 'orca-suggested-replies')
+  if (!(await ensureOwnedTempStagingRoot(root))) {
+    throw new Error('The suggested reply folder is not private')
+  }
+  return mkdtemp(join(root, 'run-'))
+}
+
 async function generateSuggestedReply(
   runtime: StructuredSuggestedReplyRuntime,
   record: AgentSessionRecord,
   prompt: string,
   signal: AbortSignal
 ): Promise<string | null> {
-  const settings = runtime.getSettings()
-  const params = suggestionParams(record, settings)
   // A chat on another computer is suggested for by that computer's own host.
-  if (!params || record.location.executionHostId !== LOCAL_EXECUTION_HOST_ID) {
+  if (record.location.executionHostId !== LOCAL_EXECUTION_HOST_ID) {
     return null
   }
-  const cwd = suggestionFolder()
-  await mkdir(cwd, { recursive: true })
-  const target: CommitMessageGenerationTarget | null =
-    params.agentId === record.provider
-      ? await chatNamingAgentTarget(record, cwd, runtime.resolveChatEnvironment, settings)
-      : await resolveGenerationTarget(cwd, params.agentId, runtime)
-  if (!target || target.kind !== 'local' || signal.aborted) {
+  const settings = runtime.getSettings()
+  const agent = await suggestionAgent(record, settings, runtime)
+  const params = agent ? suggestionParams(agent, record, settings) : null
+  if (!params || signal.aborted) {
     return null
   }
-  // Each run gets its own cancel lane in the shared folder, so a timeout stops only its agent.
+  const cwd = await runFolder()
   const laneId = randomUUID()
-  const stopped = new Promise<null>((resolve) =>
-    signal.addEventListener('abort', () => resolve(null), { once: true })
-  )
   try {
+    const target: CommitMessageGenerationTarget | null =
+      params.agentId === record.provider
+        ? await chatNamingAgentTarget(record, cwd, runtime.resolveChatEnvironment, settings)
+        : await resolveGenerationTarget(cwd, params.agentId, runtime)
+    if (!target || target.kind !== 'local' || signal.aborted) {
+      return null
+    }
+    const stopped = new Promise<null>((resolve) =>
+      signal.addEventListener('abort', () => resolve(null), { once: true })
+    )
     const result = await Promise.race([
       runGenerationRequest({
         params,
@@ -129,14 +167,35 @@ async function generateSuggestedReply(
       }),
       stopped
     ])
-    if (!result || !result.success) {
-      return null
-    }
-    return result.rawOutput
+    return result?.success ? result.rawOutput : null
   } finally {
     if (signal.aborted) {
       cancelLocalGeneration('suggested-reply', cwd, laneId)
     }
+    // A stopped agent may still hold the folder for a moment; the OS temp cleanup takes what stays.
+    void rm(cwd, { recursive: true, force: true, maxRetries: 3 }).catch(() => {})
+  }
+}
+
+const INSTALLED_AGENTS_TTL_MS = 10 * 60_000
+
+/** This host's installed agents, probed at most every few minutes rather than at each turn. */
+export function cachedInstalledAgents(
+  getSettings: () => Pick<SuggestedReplySettings, 'disabledTuiAgents' | 'agentCmdOverrides'>
+): () => Promise<readonly string[]> {
+  let cached: { at: number; agents: Promise<readonly string[]> } | null = null
+  return () => {
+    const now = Date.now()
+    if (!cached || now - cached.at > INSTALLED_AGENTS_TTL_MS) {
+      const { disabledTuiAgents, agentCmdOverrides } = getSettings()
+      cached = {
+        at: now,
+        agents: detectInstalledAgents(undefined, { disabledTuiAgents, agentCmdOverrides }).catch(
+          (): string[] => []
+        )
+      }
+    }
+    return cached.agents
   }
 }
 
@@ -149,28 +208,30 @@ export function structuredSuggestedReplyDeps(
   return {
     enabled: () => resolveHostOwnedSetting(runtime.getSettings(), 'nativeChatSuggestNextMessage'),
     wanted: (sessionId) => suggestions()?.wantsSuggestedReplies(sessionId) === true,
-    hasAgentSuggestion: (sessionId) => suggestions()?.holdsAgentSuggestion(sessionId) === true,
     getRecord: (sessionId) => host()?.deps.store.getRecord(sessionId) ?? null,
     isWorkerChat: runtime.isWorkerChat,
     isBotBackgroundRun: runtime.isBotBackgroundRun,
-    openedByPerson: async (sessionId) => {
+    readEndedTurn: async (sessionId) => {
       const installed = host()
       if (!installed) {
-        return false
+        return null
       }
+      const page = await installed.reads.agentReadPage(sessionId, AGENT_READ_MAX_LIMIT)
+      const turn = page.latestTurn?.turn
+      if (!turn || turn.state !== 'completed') {
+        return null
+      }
+      // The ended turn's own opener, never an earlier prompt or a send steered in later.
       const reads = await installed.journalReads(sessionId)
-      const opener = await reads.promptItem('last')
-      if (!opener) {
-        return false
+      const { opener } = await reads.turnAttribution(turn.turnId, Number.MAX_SAFE_INTEGER)
+      const sent = opener ? await reads.acceptedSendOfRow(opener.itemId) : null
+      if (!opener || !typedInOrcaByPerson(opener, personSendsOf(sent ? [sent] : []))) {
+        return null
       }
-      const sent = await reads.acceptedSendOfRow(opener.itemId)
-      return typedInOrcaByPerson(opener, personSendsOf(sent ? [sent] : []))
-    },
-    readConversation: async (sessionId) => {
-      const installed = host()
-      return installed
-        ? (await installed.reads.agentReadPage(sessionId, SUGGESTED_REPLY_READ_LIMIT)).entries
-        : []
+      const asked = agentChatEntryOf(opener, () => false)
+      // A long turn can push its opener off the page; the prompt still leads with it.
+      const onPage = page.entries.some((entry) => entry.kind === 'message' && entry.role === 'user')
+      return asked && !onPage ? [asked, ...page.entries] : page.entries
     },
     generate: (record, prompt, signal) => generateSuggestedReply(runtime, record, prompt, signal),
     publish: (sessionId, suggestion) => suggestions()?.publish(sessionId, suggestion)

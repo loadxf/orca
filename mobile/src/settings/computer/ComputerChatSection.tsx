@@ -8,7 +8,9 @@ import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import { SettingsEmptyRow, SettingsSection } from '../settings-screen-frame'
 import {
+  NATIVE_CHAT_SUGGESTION_DEFAULT_MODEL,
   nativeChatSuggestionAgents,
+  nativeChatSuggestionModelOptions,
   SAME_AS_CHAT_SUGGESTION_MODEL,
   type NativeChatSuggestionModel
 } from '../../../../src/shared/native-chat/settings/native-chat-suggested-replies'
@@ -19,9 +21,8 @@ import {
   type ComputerChatSuggestions
 } from './computer-chat-settings-operations'
 
-// Picker values can't be '', which the saved choice uses for "the chat's own" and "its default".
+// Picker values can't be '', which the saved choice uses for "the chat's own".
 const CHAT_AGENT = 'chat'
-const DEFAULT_MODEL = 'default'
 
 export function ComputerChatSection(props: {
   client: RpcClient | null
@@ -61,7 +62,7 @@ export function ComputerChatSection(props: {
       </SettingsSection>
     )
   }
-  const write = async (next: { enabled: boolean; model: NativeChatSuggestionModel }) => {
+  const write = async (next: NonNullable<ComputerChatSuggestions>) => {
     if (!client) {
       return
     }
@@ -84,7 +85,8 @@ export function ComputerChatSection(props: {
       )
     }
   }
-  const agents = nativeChatSuggestionAgents()
+  // Only the computer's own tool-free agents it hasn't disabled; another saved pick reads as Same as the chat.
+  const agents = nativeChatSuggestionAgents(read?.disabledAgents)
   const agent = agents.find((candidate) => candidate.id === read?.model.agent)
   const sameAsChat = t('fork.suggestedReplies.sameAsChat', 'Same as the chat')
   const defaultModel = t('fork.suggestedReplies.defaultModel', 'Agent’s default')
@@ -92,13 +94,12 @@ export function ComputerChatSection(props: {
     { value: CHAT_AGENT, label: sameAsChat },
     ...agents.map((candidate) => ({ value: candidate.id, label: candidate.label }))
   ]
-  const modelOptions: PickerOption[] = [
-    { value: DEFAULT_MODEL, label: defaultModel },
-    ...(agent?.models ?? []).map((model) => ({ value: model.id, label: model.label }))
-  ]
+  const modelOptions: PickerOption[] = agent
+    ? nativeChatSuggestionModelOptions(agent, defaultModel)
+    : []
+  const pickedModel = read?.model.model || NATIVE_CHAT_SUGGESTION_DEFAULT_MODEL
   const modelLabel =
-    agent?.models.find((model) => model.id === read?.model.model)?.label ??
-    (read?.model.model || defaultModel)
+    modelOptions.find((option) => option.value === pickedModel)?.label ?? pickedModel
   const disabled = !online || read === undefined
   return (
     <>
@@ -137,19 +138,26 @@ export function ComputerChatSection(props: {
       <PickerModal
         visible={picking !== null}
         title={t('fork.suggestedReplies.model', 'Suggestion model')}
-        options={picking === 'model' ? modelOptions : agentOptions}
-        selected={
-          picking === 'model'
-            ? read?.model.model || DEFAULT_MODEL
-            : (read?.model.agent ?? CHAT_AGENT)
+        subtitle={
+          picking === 'agent'
+            ? t(
+                'fork.suggestedReplies.modelDescription',
+                'Only agents that can answer with no tools write suggestions: Claude, Pi, OMP, Jcode and Kimi. Same as the chat uses the chat’s agent when it is one of them, else the first of them installed on this computer.'
+              )
+            : undefined
         }
+        options={picking === 'model' ? modelOptions : agentOptions}
+        selected={picking === 'model' ? pickedModel : (agent?.id ?? CHAT_AGENT)}
         onSelect={(value) => {
           if (!read) {
             return
           }
           const model: NativeChatSuggestionModel =
-            picking === 'model' && read.model.agent
-              ? { agent: read.model.agent, model: value === DEFAULT_MODEL ? '' : value }
+            picking === 'model' && agent
+              ? {
+                  agent: agent.id,
+                  model: value === NATIVE_CHAT_SUGGESTION_DEFAULT_MODEL ? '' : value
+                }
               : isTuiAgent(value)
                 ? { agent: value, model: '' }
                 : SAME_AS_CHAT_SUGGESTION_MODEL

@@ -4,8 +4,12 @@ export const CONVERSATION_NAME_PROMPT_OPENING = "Name this chat from the user's 
 
 export const DICTATION_CLEANUP_PROMPT_OPENING = 'Clean up text someone dictated by voice.'
 
+export const SUGGESTED_REPLY_PROMPT_OPENING =
+  'Write the next message a person will most likely send their AI agent.'
+
 // Adding an opening needs a new text_task_files_version repair key so runs indexed earlier are reread.
 export const TEXT_TASK_PROMPT_OPENINGS = [
   CONVERSATION_NAME_PROMPT_OPENING,
-  DICTATION_CLEANUP_PROMPT_OPENING
+  DICTATION_CLEANUP_PROMPT_OPENING,
+  SUGGESTED_REPLY_PROMPT_OPENING
 ] as const

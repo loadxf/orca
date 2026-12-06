@@ -27,6 +27,7 @@ import {
   type DraftSubmission,
   type NativeChatDraftPosition
 } from './native-chat-composer-draft-memory'
+import { withoutNativeChatSuggestedReply } from '../../../../../shared/native-chat/input/composer/native-chat-suggested-reply-prefill'
 
 import {
   captureLaunchDraftDestination,
@@ -191,7 +192,17 @@ export function appendToNativeChatComposerDraft(
   position?: (draft: NativeChatComposerDraft) => NativeChatDraftPosition,
   independent = false
 ): boolean {
+  const reference = scopeKey
   scopeKey = currentDraftScope(scopeKey)
+  // An untouched suggested reply gives way, so returned text never merges with Orca's.
+  const shown = records.get(scopeKey)?.text ?? ''
+  if (
+    shown !== '' &&
+    (withoutNativeChatSuggestedReply(reference, shown) === '' ||
+      withoutNativeChatSuggestedReply(scopeKey, shown) === '')
+  ) {
+    updateNativeChatComposerDraft(scopeKey, { text: '', document: undefined }, 'immediate')
+  }
   const before = records.get(scopeKey)
   const current = readNativeChatComposerDraft(scopeKey)
   const placed = placeNativeChatComposerDraftAddition(current, addition)

@@ -9,6 +9,7 @@ import {
   setMobileNativeChatDraftText
 } from '../drafts/mobile-native-chat-draft-store'
 import { useMobileSuggestedReply } from './mobile-suggested-reply-store'
+import { hasMobileNativeChatInFlightSend } from '../delivery/mobile-native-chat-in-flight-sends'
 
 /** Fills the chat's empty draft with Orca's suggested reply and takes it back untouched when a
  *  turn starts. Returns whether the box shows it and how to clear it. */
@@ -31,7 +32,8 @@ export function useMobileSuggestedReplyPrefill(args: {
       draftKey,
       offerId !== undefined && offerText !== undefined ? { id: offerId, text: offerText } : null,
       readMobileNativeChatDraftText(draftKey),
-      canFill
+      // A send still out may come back into this box; it must find it as the person left it.
+      canFill && !hasMobileNativeChatInFlightSend(draftKey)
     )
     if (step.kind !== 'none') {
       setMobileNativeChatDraftText(draftKey, step.kind === 'set' ? step.text : '')

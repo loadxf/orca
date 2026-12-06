@@ -40,10 +40,12 @@ export class AgentSessionPromptSuggestionDelivery {
       .some((subscriber) => subscriber.showsSuggestedReplies === true)
   }
 
-  /** The agent's own guess is the session's current suggestion. */
-  holdsAgentSuggestion(sessionId: string): boolean {
-    const current = this.bySession.get(sessionId)
-    return current !== undefined && current.origin !== 'orca'
+  /** The agent's own guess, or its clear at a turn's open. Orca's suggested reply owns the channel
+   *  while it shows: a late guess never replaces it, and Orca withdraws it itself when a turn opens. */
+  publishAgentGuess(sessionId: string, suggestion: AgentSessionPromptSuggestion | null): void {
+    if (this.bySession.get(sessionId)?.origin !== 'orca') {
+      this.publish(sessionId, suggestion)
+    }
   }
 
   /** Restates the retained value after the opening frames; a resumed reader may hold a stale one. */

@@ -264,7 +264,7 @@
       "searchReply": "suggested reply",
       "searchAutofill": "autofill",
       "model": "Suggestion model",
-      "modelDescription": "Same as the chat uses each chat’s own agent and model. Pick another for a cheaper or faster one.",
+      "modelDescription": "Only agents that can answer with no tools write suggestions: Claude, Pi, OMP, Jcode and Kimi. Same as the chat uses the chat’s agent when it is one of them, else the first of them installed on this computer.",
       "modelOf": "Model",
       "sameAsChat": "Same as the chat",
       "defaultModel": "Agent’s default",

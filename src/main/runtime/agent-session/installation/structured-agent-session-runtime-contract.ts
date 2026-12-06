@@ -111,6 +111,7 @@ export type StructuredAgentSessionRuntimeDeps = StructuredAgentSessionTransportO
   readWorkerDockPresence?: StructuredAgentSessionHostDeps['readWorkerDockPresence']
   sessionMembershipCurrent?: StructuredAgentSessionHostDeps['sessionMembershipCurrent']
   conversationNaming?: StructuredAgentSessionHostDeps['conversationNaming']
+  suggestedReplies?: StructuredAgentSessionHostDeps['suggestedReplies']
   /** See `StructuredAgentSessionHostDeps.turnContext`. */
   turnContext?: StructuredAgentSessionHostDeps['turnContext']
   /** See `StructuredAgentSessionHostDeps.hasOpenDispatch`. */

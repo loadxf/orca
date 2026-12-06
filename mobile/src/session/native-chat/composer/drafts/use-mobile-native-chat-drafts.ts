@@ -9,6 +9,7 @@ import {
 } from 'react'
 import type { NativeChatMessage } from '../../../../../../src/shared/native-chat/native-chat-types'
 import { appendReturnedDraftText } from '../../../../../../src/shared/native-chat/input/drafts/returned-draft-text'
+import { withoutNativeChatSuggestedReply } from '../../../../../../src/shared/native-chat/input/composer/native-chat-suggested-reply-prefill'
 import {
   findLandedImagePreviewEchoes,
   mergeSentImagePreviews,
@@ -194,7 +195,11 @@ export function useMobileNativeChatDrafts(args: {
       options?: { preserveConversationCommands?: boolean }
     ) => {
       setMobileNativeChatDraftText(origin.draftDestination, (current) =>
-        appendReturnedDraftText(current, text, options)
+        appendReturnedDraftText(
+          withoutNativeChatSuggestedReply(origin.draftDestination.scope, current),
+          text,
+          options
+        )
       )
     },
     []

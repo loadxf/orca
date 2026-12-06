@@ -72,3 +72,13 @@ export function dismissNativeChatSuggestedReply(scopeKey: string): void {
     remember(scopeKey, { id: memory.id, inserted: null })
   }
 }
+
+/** The draft a returned or refused send goes back into: an untouched suggestion gives way, so
+ *  the person's own text never merges with it. */
+export function withoutNativeChatSuggestedReply(scopeKey: string, draft: string): string {
+  if (!nativeChatShowsSuggestedReply(scopeKey, draft)) {
+    return draft
+  }
+  dismissNativeChatSuggestedReply(scopeKey)
+  return ''
+}

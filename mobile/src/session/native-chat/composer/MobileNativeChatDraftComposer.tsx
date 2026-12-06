@@ -18,7 +18,16 @@ export function MobileNativeChatDraftComposer({
     sessionId,
     draftKey,
     draft: value,
-    canFill: !props.disabled && !props.offline && !props.editSession && !props.micActive
+    // Never beside staged attachments or while dictation listens, starts or settles.
+    canFill:
+      !props.disabled &&
+      !props.offline &&
+      !props.editSession &&
+      !props.micActive &&
+      !props.micStarting &&
+      !props.micProcessing &&
+      !props.attachments?.length &&
+      !props.structured?.files.length
   })
   return (
     <>

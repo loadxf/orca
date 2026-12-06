@@ -17,7 +17,10 @@ import { firstWorkRenameDeps } from '../../../agent-hooks/first-work/first-work-
 import { createStructuredChatNamingHandler } from '../../../native-chat/structured-chat-naming'
 import { structuredChatNamingDeps } from '../naming/structured-chat-naming-runtime'
 import { createStructuredSuggestedReplies } from '../../../native-chat/suggested-replies/structured-suggested-replies'
-import { structuredSuggestedReplyDeps } from '../suggested-replies/structured-suggested-reply-runtime'
+import {
+  cachedInstalledAgents,
+  structuredSuggestedReplyDeps
+} from '../suggested-replies/structured-suggested-reply-runtime'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import { getProfileUserDataPath } from '../../../orca-profiles/profile-storage-paths'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
@@ -158,6 +161,7 @@ export async function ensureRuntimeStructuredAgentSessionHost(
         resolveChatEnvironment: (agent) =>
           resolveHostStructuredAgentLaunchEnvironment(agent, context.requireStore().getSettings()),
         getAgentEnvResolvers: () => context.getCommitMessageAgentEnvironmentResolvers(),
+        installedAgents: cachedInstalledAgents(() => context.requireStore().getSettings()),
         isWorkerChat: (record) =>
           isOwnedStructuredWorkerChat(context.getOrchestrationDbIfAvailable(), record),
         isBotBackgroundRun: (record) => context.isBotBackgroundRun(record)
@@ -209,6 +213,7 @@ export async function ensureRuntimeStructuredAgentSessionHost(
         getOrchestrationDb: context.getOrchestrationDb
       }),
       conversationNaming: nameChat,
+      suggestedReplies: suggestReplies,
       onSessionTabHidden: (sessionId) => context.onStructuredSessionTabHidden(sessionId),
       queuedAgentMessageOwed: (sessionId, from) => context.structuredChatMailOwed(sessionId, from),
       assertNoTerminalWriter: (record) => context.assertStructuredChatAcquireAdmissible(record),

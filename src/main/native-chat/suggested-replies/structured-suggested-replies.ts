@@ -22,16 +22,14 @@ export type StructuredSuggestedRepliesDeps = {
   enabled: () => boolean
   /** Some reader asked for suggested replies, so one would be seen. */
   wanted: (sessionId: string) => boolean
-  /** The agent's own guess is showing; Orca doesn't spend a request to replace it. */
-  hasAgentSuggestion: (sessionId: string) => boolean
   getRecord: (sessionId: string) => AgentSessionRecord | null
   /** An orchestration worker, which its coordinator answers, not a person. */
   isWorkerChat: (record: AgentSessionRecord) => boolean
   /** A bot's own background run (Look around, Tidy-up, a review), never a chat. */
   isBotBackgroundRun: (record: AgentSessionRecord) => boolean
-  /** The ended turn opened with a message a person typed, not Orca's (Finalize, continue) or an agent's. */
-  openedByPerson: (sessionId: string) => Promise<boolean>
-  readConversation: (sessionId: string) => Promise<readonly AgentReadEntry[]>
+  /** The end of the conversation, the ended turn's opener always in it; null unless a person
+   *  typed that opener in Orca (not Orca's own Finalize or continue, nor an agent's message). */
+  readEndedTurn: (sessionId: string) => Promise<readonly AgentReadEntry[] | null>
   /** The tool-free agent's raw answer; null when it could not run. Abort stops it. */
   generate: (
     record: AgentSessionRecord,
@@ -106,15 +104,10 @@ export function createStructuredSuggestedReplies(deps: StructuredSuggestedReplie
     runs.set(sessionId, run)
     const timer = setTimeout(() => run.abort(), deps.timeoutMs ?? SUGGESTED_REPLY_TIMEOUT_MS)
     const current = (): boolean =>
-      !run.signal.aborted &&
-      statuses.get(sessionId) === 'idle' &&
-      deps.enabled() &&
-      !deps.hasAgentSuggestion(sessionId)
+      !run.signal.aborted && statuses.get(sessionId) === 'idle' && deps.enabled()
     try {
-      if (!(await deps.openedByPerson(sessionId)) || !current()) {
-        return
-      }
-      const prompt = buildSuggestedReplyPrompt(await deps.readConversation(sessionId))
+      const conversation = await deps.readEndedTurn(sessionId)
+      const prompt = conversation ? buildSuggestedReplyPrompt(conversation) : null
       if (!prompt || !current()) {
         return
       }
@@ -134,10 +127,10 @@ export function createStructuredSuggestedReplies(deps: StructuredSuggestedReplie
     }
   }
 
-  return (
+  const observe = (
     summary: AgentSessionStatusSummary,
     options: StructuredAgentSessionStatusObserverOptions
-  ) => {
+  ): void => {
     const { sessionId } = summary
     const previous = statuses.get(sessionId)
     noteStatus(sessionId, summary.status)
@@ -150,4 +143,10 @@ export function createStructuredSuggestedReplies(deps: StructuredSuggestedReplie
       void suggest(sessionId)
     }
   }
+  /** /clear and rewind change what the run read: stop it. Their own clear withdraws a shown one. */
+  const cancel = (sessionId: string): void => {
+    cancelRun(sessionId)
+    published.delete(sessionId)
+  }
+  return Object.assign(observe, { cancel })
 }

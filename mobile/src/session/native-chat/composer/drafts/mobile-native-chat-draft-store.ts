@@ -2,6 +2,10 @@ import { useSyncExternalStore, type SetStateAction } from 'react'
 import type { AgentJournalSkillRef } from '../../../../../../src/shared/agent-session/journal/agent-session-journal-types'
 import { appendReturnedDraftText } from '../../../../../../src/shared/native-chat/input/drafts/returned-draft-text'
 import {
+  nativeChatShowsSuggestedReply,
+  withoutNativeChatSuggestedReply
+} from '../../../../../../src/shared/native-chat/input/composer/native-chat-suggested-reply-prefill'
+import {
   returnMobileNativeChatDraftAttachments,
   closeMobileNativeChatEditInputs,
   mobileNativeChatDraftDestination,
@@ -202,7 +206,9 @@ export function returnMobileNativeChatInFlightSend(id: string): void {
   const destination = mobileNativeChatDraftDestination(entry.scope)
   const { send } = entry
   setMobileNativeChatDraftText(destination, (current) =>
-    appendReturnedDraftText(current, send.text, { preserveConversationCommands: send.command })
+    appendReturnedDraftText(withoutNativeChatSuggestedReply(entry.scope, current), send.text, {
+      preserveConversationCommands: send.command
+    })
   )
   restoreMobileNativeChatPickedSkills(destination, send.skills)
   returnMobileNativeChatDraftAttachments(
@@ -245,7 +251,11 @@ export function pruneMobileNativeChatTabDrafts(
 // Launch-seed text is prefill, not the user's draft, so it is never saved (desktop's unsavedText rule).
 function userText(scope: string): string {
   const text = drafts.get(scope)?.text ?? ''
-  return text === mobileNativeChatLaunchDraftSeeds.get(scope)?.text ? '' : text
+  // An untouched suggestion is Orca's, not the person's: it never outlives the app as a draft.
+  return text === mobileNativeChatLaunchDraftSeeds.get(scope)?.text ||
+    nativeChatShowsSuggestedReply(scope, text)
+    ? ''
+    : text
 }
 
 setMobileNativeChatDraftSource({

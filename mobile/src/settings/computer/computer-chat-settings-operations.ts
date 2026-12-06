@@ -11,7 +11,13 @@ import type { NativeChatSuggestionModel } from '../../../../src/shared/native-ch
 export type ComputerChatSuggestions = {
   enabled: boolean
   model: NativeChatSuggestionModel
+  /** The computer's disabled agents, which can't write its suggestions. */
+  disabledAgents: readonly string[]
 } | null
+
+function disabledAgentsOf(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((agent) => typeof agent === 'string') : []
+}
 
 const suggestionsReader: RpcCompatibleReader<
   unknown,
@@ -26,7 +32,10 @@ const suggestionsReader: RpcCompatibleReader<
   return {
     compatible: true,
     variant: 'chat-suggestions',
-    value: enabled === undefined || model === undefined ? null : { enabled, model },
+    value:
+      enabled === undefined || model === undefined
+        ? null
+        : { enabled, model, disabledAgents: disabledAgentsOf(settings.disabledTuiAgents) },
     salvage: { droppedPaths: [], droppedCount: 0 }
   }
 }

@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import type { NativeChatComposerInput } from './native-chat-composer-input'
+import { writeNativeChatDraftCache } from '../../drafts/native-chat-draft-views'
 import {
   dismissNativeChatSuggestedReply,
   nativeChatShowsSuggestedReply,
@@ -15,10 +16,12 @@ export function useNativeChatSuggestedReply(args: {
   draft: string
   inputRef: React.RefObject<NativeChatComposerInput | null>
   isComposing: () => boolean
+  /** Attachments are staged or dictation is live: the box is the person's, even while empty. */
+  blocked: boolean
   /** Publishes the editor's new value as the draft, as typing does. */
   publish: (input: NativeChatComposerInput) => void
 }): { shown: boolean; clear: () => void } {
-  const { scopeKey, offer, draft, inputRef, isComposing, publish } = args
+  const { scopeKey, offer, draft, inputRef, isComposing, blocked, publish } = args
   const offerId = offer?.id
   const offerText = offer?.text
   useEffect(() => {
@@ -31,17 +34,21 @@ export function useNativeChatSuggestedReply(args: {
       scopeKey,
       offerId !== undefined && offerText !== undefined ? { id: offerId, text: offerText } : null,
       input.value,
-      !isComposing() && !input.disabled
+      !blocked && !isComposing() && !input.disabled
     )
     if (step.kind === 'none') {
       return
+    }
+    if (step.kind === 'set') {
+      // Shown this run but never saved as the person's draft while it is still exactly this text.
+      writeNativeChatDraftCache(scopeKey, step.text, { unsaved: true })
     }
     input.value = step.kind === 'set' ? step.text : ''
     publish(input)
     if (step.kind === 'set') {
       input.select()
     }
-  }, [scopeKey, offerId, offerText, draft, inputRef, isComposing, publish])
+  }, [scopeKey, offerId, offerText, draft, inputRef, isComposing, blocked, publish])
   return {
     shown: nativeChatShowsSuggestedReply(scopeKey, draft),
     clear: () => {

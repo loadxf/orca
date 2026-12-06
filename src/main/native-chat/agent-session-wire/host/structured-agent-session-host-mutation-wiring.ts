@@ -69,8 +69,10 @@ export function createStructuredAgentSessionHostMutationContext(
         input.clientDelivery.publishConversationName(sessionId)
       }
     },
-    clearPromptSuggestion: (sessionId) =>
-      input.clientDelivery.subscribers.promptSuggestions.publish(sessionId, null),
+    clearPromptSuggestion: (sessionId) => {
+      input.deps.suggestedReplies?.cancel(sessionId)
+      input.clientDelivery.subscribers.promptSuggestions.publish(sessionId, null)
+    },
     suggestions: input.clientDelivery.subscribers.promptSuggestions,
     conversation: input.lifetime.conversation,
     readChildWork: input.clientDelivery.readChildWork,

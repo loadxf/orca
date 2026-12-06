@@ -4,6 +4,7 @@ import type { NativeChatSuggestedReplyOffer } from '../../../../../../src/shared
 
 // Each chat's live read publishes Orca's suggested reply here; its composer reads it by session.
 const offers = new Map<string, NativeChatSuggestedReplyOffer>()
+const MAX_OFFERS = 64
 const listeners = new Set<() => void>()
 
 function publish(sessionId: string, suggestion: AgentSessionPromptSuggestion | null): void {
@@ -12,7 +13,14 @@ function publish(sessionId: string, suggestion: AgentSessionPromptSuggestion | n
     if (current?.id === suggestion.id) {
       return
     }
+    offers.delete(sessionId)
     offers.set(sessionId, { id: suggestion.id, text: suggestion.text })
+    for (const oldest of offers.keys()) {
+      if (offers.size <= MAX_OFFERS) {
+        break
+      }
+      offers.delete(oldest)
+    }
   } else if (!offers.delete(sessionId)) {
     return
   }
