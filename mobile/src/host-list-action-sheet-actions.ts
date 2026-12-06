@@ -1,4 +1,4 @@
-import { Activity, Edit3, PowerOff, RefreshCw } from 'lucide-react-native'
+import { Activity, Edit3, PowerOff, RefreshCw, Settings } from 'lucide-react-native'
 import type { ActionSheetAction } from './components/sheets/ActionSheetModal'
 import type { ConnectionState } from './transport/connection/connection-state'
 import type { HostProfile } from './host-catalog/host-profile'
@@ -13,6 +13,7 @@ export function getHostListActionSheetActions(args: {
   onReconnect: (hostId: string) => void
   onDisconnect: (hostId: string) => void
   onDiagnostics: (hostId: string) => void
+  onSettings: (hostId: string) => void
   onEdit: (hostId: string) => void
   onRemove: (host: HostProfile) => void
   t: Translate
@@ -53,6 +54,7 @@ export function getHostListActionSheetActions(args: {
           }
         ]
       : []),
+    hostSettingsAction(() => args.onSettings(host.id), t),
     hostDiagnosticsAction(() => args.onDiagnostics(host.id), t),
     hostEditAction(() => {
       args.onDismiss()
@@ -76,6 +78,17 @@ export function hostDiagnosticsAction(onPress: () => void, t: Translate): Action
     id: 'networkDiagnostics',
     label: t('hostScreen.hostListActionSheetActions.networkDiagnostics', 'Network diagnostics'),
     icon: Activity,
+    closeBeforePress: true,
+    onPress
+  }
+}
+
+/** The computer's own settings (bots, MCP servers, accounts, automations, plugins), as in Settings › Computers. */
+export function hostSettingsAction(onPress: () => void, t: Translate): ActionSheetAction {
+  return {
+    id: 'computerSettings',
+    label: t('hostScreen.hostListActionSheetActions.computerSettings', 'Computer settings'),
+    icon: Settings,
     closeBeforePress: true,
     onPress
   }

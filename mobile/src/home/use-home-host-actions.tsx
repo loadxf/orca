@@ -108,6 +108,8 @@ export function useHomeHostActions(data: MobileHomeData) {
           onDisconnect: disconnectHostClient,
           onDiagnostics: (hostId) =>
             data.router.push({ pathname: '/connection-log', params: { hostId } }),
+          onSettings: (hostId) =>
+            data.router.push({ pathname: '/computer-settings', params: { hostId } }),
           onEdit: openMobileHostEdit,
           onRemove: (host) => setConfirmRemove(host),
           t
