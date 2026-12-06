@@ -50,11 +50,16 @@ export type SettingsRootPage =
   | 'agent-rules'
   | 'linked-skills'
   | 'plugins'
+  | 'assistant-always'
+  | 'assistant-powers'
+  | 'assistant-limits'
+  | 'assistant-routines'
 
 /** A row a feature adds to the list: the group it sits in, in the desktop's order within it. */
 export type SettingsSlotRow = {
   key: string
   group:
+    | 'assistant'
     | 'identity'
     | 'schedule'
     | 'soul-and-memory'
@@ -176,7 +181,7 @@ export function MobileBotSettingsRoot(props: {
       {props.header}
       {/* Offline, as on the desktop: everything dims; rows still open their pages to read. */}
       <View style={!props.online && styles.offline}>
-        {props.isAssistant ? <MobileAssistantSettingsIntro /> : null}
+        {props.isAssistant ? <MobileAssistantSettingsIntro rows={rowsIn('assistant')} /> : null}
         <Section first={!props.isAssistant}>
           <ListRow
             leading={<MobileBotAvatar avatar={props.avatar} size={40} />}
@@ -304,9 +309,9 @@ const stylesSheet = themedStyleSheet(() => ({
   offline: { opacity: 0.6 }
 }))
 
-/** The top of the assistant's settings: what sets it apart from other bots, then its own settings,
- *  which only the Orca window on the computer changes. */
-function MobileAssistantSettingsIntro() {
+/** The top of the assistant's settings, as the desktop's: what sets it apart from other bots, then
+ *  its own settings, each a page that writes on its computer. */
+function MobileAssistantSettingsIntro({ rows }: { rows: ReactNode[] }) {
   const t = useMobileTranslation()
   const colors = useMobileColors()
   return (
@@ -318,6 +323,7 @@ function MobileAssistantSettingsIntro() {
           'This is your assistant. It has tools. Messages from other people go to chats of its own that have none, and it asks you before it sends, shares, deletes, spends or changes another bot, unless you switch on Always allow below.'
         )}
       >
+        {/* Read-only: what it is, not a setting. */}
         <ListRow
           leading={<BotIcon size={20} color={colors.textPrimary} />}
           title={t('fork.assistant.settings.title', 'Personal assistant')}
@@ -327,48 +333,14 @@ function MobileAssistantSettingsIntro() {
             'Your permanent personal assistant, set apart from your other bots: it can’t be deleted, it reads every bot’s chats and memory, and it reviews your chats each night to learn.'
           )}
           subtitleLines={6}
+          accessible
         />
       </Section>
-      <Section
-        title={t('fork.assistant.settings.ownTitle', 'Assistant settings')}
-        footer={t(
-          'fork.assistant.settings.onComputer',
-          'Change these in the Orca window on your computer.'
-        )}
-      >
-        <ListRow
-          title={t('fork.assistant.always.title', 'Always allow')}
-          subtitle={t(
-            'fork.assistant.settings.alwaysDetail',
-            'What it may do without asking you first.'
-          )}
-          subtitleLines={2}
-        />
-        <ListRow
-          title={t('fork.assistant.check.title', 'What powers it')}
-          subtitle={t(
-            'fork.assistant.settings.checkDetail',
-            'Its provider, and what its chats with no tools run on.'
-          )}
-          subtitleLines={2}
-        />
-        <ListRow
-          title={t('fork.assistant.limits.title', 'Quiet hours and limits')}
-          subtitle={t(
-            'fork.assistant.settings.limitsDetail',
-            'When it stays quiet, how much it says unasked, and its daily caps.'
-          )}
-          subtitleLines={2}
-        />
-        <ListRow
-          title={t('fork.assistant.routines.title', 'Routines')}
-          subtitle={t(
-            'fork.assistant.settings.routinesDetail',
-            'Morning brief, end-of-day summary, inbox triage and meeting prep.'
-          )}
-          subtitleLines={2}
-        />
-      </Section>
+      {rows.length > 0 ? (
+        <Section title={t('fork.assistant.settings.ownTitle', 'Assistant settings')}>
+          {rows}
+        </Section>
+      ) : null}
     </>
   )
 }

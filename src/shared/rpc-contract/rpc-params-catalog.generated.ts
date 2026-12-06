@@ -52,6 +52,13 @@ import {
   ForkSearchMemory
 } from '../fork-assistant/assistant-propose-params'
 import {
+  AssistantSetAlwaysAllow,
+  AssistantSetFollowUps,
+  AssistantSetLimits,
+  AssistantSetRoutines,
+  AssistantSetToolFreeAgent
+} from '../fork-assistant/assistant-settings-params'
+import {
   ForkReadBotMemory,
   ForkSetBotAgentRules,
   ForkSetBotClaudePlugin,
@@ -1403,7 +1410,9 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.createOffer': BotCreateOfferRequest,
   'bots.delete': BotDelete,
   'bots.fork.approveProjectJoin': ForkApproveProjectJoin,
+  'bots.fork.assistantSettings': null,
   'bots.fork.chatPanes': BotChatsOwn,
+  'bots.fork.checkAssistantProvider': null,
   'bots.fork.claudePlugins': null,
   'bots.fork.continueWithModel': ForkContinueWithModel,
   'bots.fork.continueWithModelLimit': ForkContinueWithModelLimitParams,
@@ -1412,7 +1421,13 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.fork.handoffChat': ForkHandoffChatParams,
   'bots.fork.proposeSkill': ForkProposeSkill,
   'bots.fork.proposeSoul': ForkProposeSoul,
+  'bots.fork.reviewAssistantChatsNow': null,
   'bots.fork.searchMemory': ForkSearchMemory,
+  'bots.fork.setAssistantAlwaysAllow': AssistantSetAlwaysAllow,
+  'bots.fork.setAssistantFollowUps': AssistantSetFollowUps,
+  'bots.fork.setAssistantLimits': AssistantSetLimits,
+  'bots.fork.setAssistantRoutines': AssistantSetRoutines,
+  'bots.fork.setAssistantToolFreeAgent': AssistantSetToolFreeAgent,
   'bots.fork.setBotAgentRules': ForkSetBotAgentRules,
   'bots.fork.setBotClaudePlugin': ForkSetBotClaudePlugin,
   'bots.fork.setBotCodexPlugins': ForkSetBotCodexPlugins,

@@ -10,6 +10,7 @@ import { assertLookAroundMayCall } from './look-around-rpc-guard'
 import { assertTeamAllowsBrowserRpc } from '../../browser/browser-team-policy'
 import { resolveForkCaller, setForkCaller } from '../../fork-bots/fork-caller'
 import { assertAssistantSettingsCaller } from '../../fork-assistant/assistant-settings-guard'
+import { assertAssistantOwnSettingsCaller } from '../../fork-assistant/assistant-own-settings-gate'
 import {
   assertNotFromOutsideChat,
   outsideChatCandidates
@@ -46,6 +47,8 @@ export function guardedRpcCallContext(...args: Parameters<typeof rpcCallContext>
     context,
     resolveForkCaller(request.method, request.params, context.caller, request.forkCallerToken)
   )
+  // Before the ask-first hold below, so an agent's call is refused, never queued for approval.
+  assertAssistantOwnSettingsCaller(request.method, context)
   assertAssistantActsAsItself(request, context)
   assertAssistantSettingsCaller(request.method, request.params, context)
   assertNotFromOutsideChat(outsideChatCandidates(request, context), (id) =>
