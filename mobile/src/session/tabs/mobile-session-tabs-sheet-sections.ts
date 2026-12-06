@@ -70,3 +70,31 @@ export function finishedMobileSessionTabs<T extends MobileSessionTabSummary>(
       isAgentTab(tab)
   )
 }
+
+// A chat the host marks a worker, or a terminal agent running a Dispatch, is a child of the main one.
+const isMainCandidate = (tab: MobileSessionTabSummary['tab']) =>
+  tab.type === 'agent-session'
+    ? tab.worker !== true
+    : tab.type === 'terminal' &&
+      isMobileTerminalTabRunningAgent(tab) &&
+      tab.agentStatus?.orchestration === undefined
+
+/**
+ * The workspace's main chat, listed on its own above the rest: a bot's Home chat on its page (never a
+ * side chat, so none is promoted while Home is closed), else the first agent that runs as nobody's
+ * worker. Null when there is none.
+ */
+export function mobileSessionMainTabId(
+  rows: readonly MobileSessionTabSummary[],
+  homeChatId: string | null
+): string | null {
+  const home = rows.find(
+    ({ tab }) =>
+      tab.type === 'agent-session' &&
+      (tab.botHome === true || (homeChatId !== null && tab.sessionId === homeChatId))
+  )
+  if (home || homeChatId !== null) {
+    return home?.tab.id ?? null
+  }
+  return rows.find(({ tab }) => isMainCandidate(tab))?.tab.id ?? null
+}

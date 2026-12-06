@@ -4257,8 +4257,7 @@
     "sidebar": {
       "backTo": "Volver a {{title}}",
       "needsYou": "Te necesita",
-      "files": "Archivos",
-      "otherWorkspaces": "Otros espacios de trabajo"
+      "files": "Archivos"
     },
     "textSizeSheet": {
       "chatTitle": "Texto del chat",

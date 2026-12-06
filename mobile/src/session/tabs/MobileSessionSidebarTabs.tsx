@@ -25,6 +25,7 @@ import {
 } from './mobile-session-tab-rows'
 import {
   finishedMobileSessionTabs,
+  mobileSessionMainTabId,
   placeMobileSessionTabEntries
 } from './mobile-session-tabs-sheet-sections'
 import { MobileSessionTabMark } from './MobileSessionTabMark'
@@ -49,7 +50,7 @@ const GROUP_ORDER: readonly MobileSessionTabGroup[] = ['needs-you', 'working', '
 
 type Entry = MobileSessionTabEntry<MobileSessionTabRow>
 
-/** Every tab in the workspace, what needs you first; tap one to go there, × to close it. */
+/** Every tab in the workspace: its main chat, then what needs you; tap one to go there, × to close it. */
 // Memoized: a session update that leaves the tabs alone redraws the sidebar's shell, not every row.
 export const MobileSessionSidebarTabs = memo(function MobileSessionSidebarTabs({
   activeSessionTabId,
@@ -60,6 +61,7 @@ export const MobileSessionSidebarTabs = memo(function MobileSessionSidebarTabs({
   onPick,
   onStopTabs,
   onCurrentLayout,
+  homeChatId,
   client = null
 }: {
   activeSessionTabId: MobileSessionController['activeSessionTabId']
@@ -72,6 +74,8 @@ export const MobileSessionSidebarTabs = memo(function MobileSessionSidebarTabs({
   /** Asks before a close that needs it. */
   onStopTabs: (stop: MobileSessionTabStop) => void
   onCurrentLayout: (row: HostInstance) => void
+  /** A bot's Home chat, which is its page's main chat. */
+  homeChatId: string | null
   /** The workspace's computer, for a done chat's Finalize Chat on its long-press. */
   client?: RpcClient | null
 }) {
@@ -92,17 +96,29 @@ export const MobileSessionSidebarTabs = memo(function MobileSessionSidebarTabs({
   const [leaving, setLeaving] = useState<ReadonlyMap<string, 'folding' | 'gone'>>(new Map())
   const closingKeysRef = useRef(new Set<string>())
   const live = frozen ? null : placeMobileSessionTabEntries(entries, now, activeSessionTabId)
-  const placed = entries.map((entry) => ({
-    entry,
-    ...((live ?? placement).get(entry.key) ??
-      placeMobileSessionTabEntries([entry], now, activeSessionTabId).get(entry.key)!)
-  }))
+  // The main chat has its own section, whatever its state, so it never moves.
+  const mainTabId = mobileSessionMainTabId(tabs, homeChatId)
+  // A main agent in a split brings its split along.
+  const main = entries.find((entry) =>
+    entry.kind === 'tab'
+      ? entry.tab.tab.id === mainTabId
+      : entry.panes.some((pane) => pane.tab.id === mainTabId)
+  )
+  const placed = entries
+    .filter((entry) => entry !== main)
+    .map((entry) => ({
+      entry,
+      ...((live ?? placement).get(entry.key) ??
+        placeMobileSessionTabEntries([entry], now, activeSessionTabId).get(entry.key)!)
+    }))
   const sections = GROUP_ORDER.map((group) => ({
     group,
     entries: placed.filter((item) => item.group === group && !item.older).map((item) => item.entry),
     older: placed.filter((item) => item.group === group && item.older).map((item) => item.entry)
   })).filter((section) => section.entries.length + section.older.length > 0)
-  const finished = finishedMobileSessionTabs(rows, activeSessionTabId)
+  const finished = finishedMobileSessionTabs(rows, activeSessionTabId).filter(
+    (row) => row.tab.id !== mainTabId
+  )
   const sectionTitles: Record<MobileSessionTabGroup, string> = {
     'needs-you': t('session.tabsSheet.needsYou', 'Needs you'),
     working: t('session.tabsSheet.working', 'Working'),
@@ -306,17 +322,23 @@ export const MobileSessionSidebarTabs = memo(function MobileSessionSidebarTabs({
 
   return (
     <>
+      {/* Always there, so the workspace's main chat has one place even before it runs. */}
+      <SidebarLabel title={t('session.tabsSheet.main', 'Main')} />
+      {main ? (
+        renderEntries([main])
+      ) : (
+        <View style={styles.quietRow}>
+          <Text style={styles.quietRowText}>
+            {t('session.tabsSheet.noMain', 'No main chat yet')}
+          </Text>
+        </View>
+      )}
       {sections.map((section) => (
         <Fragment key={section.group}>
-          {/* One group needs no name: its rows sit a section's gap under the places. */}
-          {sections.length > 1 ? (
-            <SidebarLabel
-              title={sectionTitles[section.group]}
-              count={section.entries.length + section.older.length}
-            />
-          ) : (
-            <View style={styles.loneGroup} />
-          )}
+          <SidebarLabel
+            title={sectionTitles[section.group]}
+            count={section.entries.length + section.older.length}
+          />
           {renderEntries(section.entries)}
           {section.older.length > 0 ? olderFold(section.older) : null}
         </Fragment>
@@ -350,7 +372,6 @@ export const MobileSessionSidebarTabs = memo(function MobileSessionSidebarTabs({
 })
 
 const stylesSheet = themedStyleSheet((colors) => ({
-  loneGroup: { height: spacing.lg },
   // Agents list's fold: chevron, then "3 older", lined up with the row text.
   foldRow: {
     flexDirection: 'row',

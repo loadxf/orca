@@ -4145,8 +4145,7 @@
     "sidebar": {
       "backTo": "{{title}} sayfasına dön",
       "needsYou": "Sizi bekliyor",
-      "files": "Dosyalar",
-      "otherWorkspaces": "Diğer çalışma alanları"
+      "files": "Dosyalar"
     },
     "terminalChatContinuation": {
       "busy": "Başka bir sohbet veya terminal açılıyor. Bekleyin, sonra tekrar deneyin.",

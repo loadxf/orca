@@ -5,8 +5,8 @@ import { useFoldSplit } from '../../layout/use-fold-split'
 export type HomePanes = Readonly<{ menuWidth: number; gap: number }>
 
 // The narrowest each pane stays usable at; a fold leaving less on a side lays Home out as one pane.
-const MENU_PANE_MIN_WIDTH = 300
-const PAGE_PANE_MIN_WIDTH = 320
+export const MENU_PANE_MIN_WIDTH = 300
+export const PAGE_PANE_MIN_WIDTH = 320
 // On a wide screen with no fold (iPad, an open Android foldable), the menu's column as a sidebar.
 const MENU_PANE_WIDTH = 360
 

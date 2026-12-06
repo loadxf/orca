@@ -4138,8 +4138,7 @@
     "sidebar": {
       "backTo": "返回 {{title}}",
       "needsYou": "需要你",
-      "files": "文件",
-      "otherWorkspaces": "其他工作区"
+      "files": "文件"
     },
     "terminalChatContinuation": {
       "busy": "另一个聊天或终端正在打开。请稍候再试。",

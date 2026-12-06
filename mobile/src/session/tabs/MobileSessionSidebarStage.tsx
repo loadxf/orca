@@ -4,11 +4,7 @@ import { GestureDetector } from 'react-native-gesture-handler'
 import Animated, { useAnimatedStyle } from 'react-native-reanimated'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
-import {
-  SIDEBAR_DOCKED_WIDTH,
-  SIDEBAR_PEEK,
-  type MobileSessionSidebar
-} from './use-mobile-session-sidebar'
+import { SIDEBAR_PEEK, type MobileSessionSidebar } from './use-mobile-session-sidebar'
 
 // The session's corner in card space: 40 pt on screen at the card's 0.9 scale, near the display's own.
 const CARD_RADIUS = 44
@@ -21,7 +17,7 @@ const REDUCED_SCRIM_OPACITY = 0.3
 
 /**
  * The session as a card over the sidebar: opening slides it left and shrinks it until only its
- * left 80 pt shows; the sidebar lies still beneath. Wide screens dock the sidebar as a column.
+ * left 80 pt shows; the sidebar lies still beneath. Two panes dock the sidebar as the left one.
  */
 export function MobileSessionSidebarStage({
   sidebar,
@@ -37,7 +33,7 @@ export function MobileSessionSidebarStage({
 }) {
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
-  const { progress, width, reducedMotion: reduced, docked, shown, open } = sidebar
+  const { progress, width, reducedMotion: reduced, docked, dock, shown, open } = sidebar
   const moves = !docked && !reduced
   const cardStyle = useAnimatedStyle(() => {
     const p = progress.value
@@ -88,7 +84,7 @@ export function MobileSessionSidebarStage({
     <Animated.View
       key="panel"
       style={[
-        docked ? styles.docked : [styles.panel, reduced && styles.panelOver],
+        dock ? [styles.docked, { width: dock.width }] : [styles.panel, reduced && styles.panelOver],
         !docked && panelStyle
       ]}
       accessibilityViewIsModal={!docked}
@@ -102,8 +98,9 @@ export function MobileSessionSidebarStage({
       style={[styles.stage, docked && styles.stageDocked]}
       onLayout={(event) => sidebar.onStageLayout(event.nativeEvent.layout.width)}
     >
-      {/* Docked, the panel comes first so row-reverse puts it on the right. */}
+      {/* Docked, the panel comes first, so it is the left pane; a fold's gap keeps the chat past it. */}
       {reduced && !docked ? null : panelLayer}
+      {shown && dock && dock.gap > 0 ? <View key="fold" style={{ width: dock.gap }} /> : null}
       {shown && moves ? (
         <Animated.View key="shadow" pointerEvents="none" style={[styles.shadow, shadowStyle]} />
       ) : null}
@@ -152,7 +149,7 @@ const stylesSheet = themedStyleSheet((colors, scheme) => {
   const ground = dark ? colors.bgPanel : colors.bgRaised
   return {
     stage: { flex: 1, backgroundColor: ground, overflow: 'hidden' },
-    stageDocked: { flexDirection: 'row-reverse' },
+    stageDocked: { flexDirection: 'row' },
     card: { flex: 1, backgroundColor: colors.bgBase },
     cardContent: { flex: 1 },
     cover: { position: 'absolute', top: 0, bottom: 0, left: 0, width: SIDEBAR_PEEK },
@@ -160,10 +157,9 @@ const stylesSheet = themedStyleSheet((colors, scheme) => {
     panel: { position: 'absolute', top: 0, right: 0, bottom: 0, left: SIDEBAR_PEEK },
     panelOver: { backgroundColor: ground },
     docked: {
-      width: SIDEBAR_DOCKED_WIDTH,
       backgroundColor: ground,
-      borderLeftWidth: StyleSheet.hairlineWidth,
-      borderLeftColor: colors.borderSubtle
+      borderRightWidth: StyleSheet.hairlineWidth,
+      borderRightColor: colors.borderSubtle
     },
     // A shadow drawn once and faded with the card, never animated itself.
     shadow: {

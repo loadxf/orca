@@ -4248,8 +4248,7 @@
     "sidebar": {
       "backTo": "Retour à {{title}}",
       "needsYou": "A besoin de vous",
-      "files": "Fichiers",
-      "otherWorkspaces": "Autres espaces de travail"
+      "files": "Fichiers"
     },
     "tabBar": {
       "oneTab": "1 onglet",

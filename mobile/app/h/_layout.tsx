@@ -72,7 +72,10 @@ export default function HostGroupLayout() {
   // One owner: the page only with its init fact; natively all but a host route its page is serving.
   const sidebarDrawnHere =
     Platform.OS === 'web' ? pageOwnsHostArea : !(pathname === `/h/${hostId}` && hostAreaServing)
-  const showSidebar = isWideLayout && !!hostId && sidebarDrawnHere
+  // A workspace's chats bring their own left pane (the workspace's listing), so the computer's list
+  // steps aside for them; its All workspaces row leads back here.
+  const workspaceSession = !!hostId && pathname.startsWith(`/h/${hostId}/session/`)
+  const showSidebar = isWideLayout && !!hostId && sidebarDrawnHere && !workspaceSession
   const detailHasContent = !!hostId && pathname !== `/h/${hostId}`
   // Book posture: the sidebar takes the half before the fold and the detail the half after it, so
   // the terminal never runs across the crease.

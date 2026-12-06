@@ -74,6 +74,8 @@ export type MobileSessionTab =
       | 'agent'
       | 'isActive'
       | 'forked'
+      | 'worker'
+      | 'botHome'
       | 'unread'
       | 'unreadAt'
       | 'isPinned'
