@@ -20,7 +20,7 @@ export const ASSISTANT_OWN_SETTINGS_METHODS: ReadonlySet<string> = new Set([
 ])
 
 export const ASSISTANT_OWN_SETTINGS_OWNER_ONLY =
-  'assistant_own_settings_owner_only: only you change the assistant’s own settings, in the Orca window or on a phone marked as yours there; no agent, bot or other computer can.'
+  'assistant_own_settings_owner_only: only you change the assistant\u2019s own settings, in the Orca window or on a phone marked as yours there; no agent, bot or other computer can.'
 
 type GateContext = Pick<RpcContext, 'caller' | 'callerScope'>
 

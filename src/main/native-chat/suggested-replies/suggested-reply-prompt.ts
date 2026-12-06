@@ -18,8 +18,8 @@ function line(entry: Message): string {
     text.length <= MAX_MESSAGE_CHARS
       ? text
       : entry.role === 'assistant'
-        ? `…${text.slice(text.length - MAX_MESSAGE_CHARS)}`
-        : `${text.slice(0, MAX_MESSAGE_CHARS)}…`
+        ? `\u2026${text.slice(text.length - MAX_MESSAGE_CHARS)}`
+        : `${text.slice(0, MAX_MESSAGE_CHARS)}\u2026`
   return `${SPEAKERS[entry.role]}: ${short}`
 }
 
@@ -66,7 +66,7 @@ export function buildSuggestedReplyPrompt(entries: readonly AgentReadEntry[]): s
     '<conversation>',
     ...earlier,
     person,
-    ...(skipped > 0 ? ['Agent: …'] : []),
+    ...(skipped > 0 ? ['Agent: \u2026'] : []),
     ...replies,
     '</conversation>'
   ].join('\n')
@@ -77,7 +77,8 @@ export function readSuggestedReplyText(output: string): string | null {
   const text = output
     .trim()
     .replace(/^(?:person|user|me)\s*:\s*/i, '')
-    .replace(/^"([\s\S]*)"$|^“([\s\S]*)”$/, '$1$2')
+    // Curly quotes as escapes: the server bundle must stay ASCII.
+    .replace(/^"([\s\S]*)"$|^\u201C([\s\S]*)\u201D$/, '$1$2')
     .trim()
   return readPromptSuggestionText(text)
 }
