@@ -27,6 +27,7 @@ import {
 import { railTopOrder } from './nav-bar-rail-order'
 import { leavePageThroughGuards } from './page-leave-guards'
 import { createPageBarRailClaims, type PageBarRailClaims } from './page-bar-rail-claims'
+import { recomputeOn } from '../../hooks/recompute-on'
 
 type Group = 'top' | 'bottom'
 type Entry = { group: Group; props: NavBarRailButtonProps; shape: string }
@@ -176,14 +177,16 @@ export function usePageNavBarRail(
   const [mounted] = useState(() => (nextOwner += 1))
   const owner = `bar-${mounted}`
   const [collector] = useState(createCollector)
-  useSyncExternalStore(collector.subscribe, collector.version)
+  const version = useSyncExternalStore(collector.subscribe, collector.version)
   const claims = client ? claimsOf(client) : null
   const holder = useSyncExternalStore(
     claims?.subscribe ?? noClaims.subscribe,
     claims?.top ?? noClaims.top
   )
   const collecting = enabled && geometry.sideRail && client !== null
-  const described = collecting ? describeBar(collector.entries()) : null
+  const described = collecting
+    ? recomputeOn([version], () => describeBar(collector.entries()))
+    : null
   const claiming = claims !== null && focused && described !== null
   const drawn = geometry.headerRail === true && claiming && holder === owner
   const latest = useRef({ described, drawn })

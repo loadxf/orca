@@ -31,7 +31,7 @@ import {
   X
 } from 'lucide-react-native'
 import type { ComponentProps } from 'react'
-import { NavBarButton, NavBarSpinnerIcon } from '../../components/nav-bar/NavBarButton'
+import { NavBarSpinnerIcon, type NavBarButton } from '../../components/nav-bar/NavBarButton'
 import {
   PAGE_BAR_RAIL_ICON_NAMES,
   type PageBarRailIconName

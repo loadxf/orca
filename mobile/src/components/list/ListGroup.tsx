@@ -111,15 +111,10 @@ export function SectionHeader({
       )}
     </>
   )
+  const indent = inset > 0 && { paddingLeft: LIST_ROW_PADDING + inset }
   if (onToggle === undefined) {
     return (
-      <View
-        style={[
-          sectionHeaderStyles.header,
-          first && sectionHeaderStyles.first,
-          inset > 0 && { paddingLeft: LIST_ROW_PADDING + inset }
-        ]}
-      >
+      <View style={[sectionHeaderStyles.header, first && sectionHeaderStyles.first, indent]}>
         <View
           style={sectionHeaderStyles.label}
           accessible={accessibilityLabel !== undefined}
@@ -138,67 +133,49 @@ export function SectionHeader({
     </DisclosureChevron>
   )
   const band = [sectionHeaderStyles.toggleBand, first && sectionHeaderStyles.first]
-  const toggleLabel = accessibilityLabel ?? title
-  if (!action) {
-    // The whole header, edge to edge and 44 pt tall, is one button; the chevron only shows its state.
-    return (
-      <View style={[sectionHeaderStyles.header, sectionHeaderStyles.toggleRow]}>
-        <Pressable
-          onPress={onToggle}
-          accessibilityRole="button"
-          accessibilityLabel={toggleLabel}
-          accessibilityState={{ expanded: expanded === true }}
-          style={({ pressed }) => [
-            sectionHeaderStyles.label,
-            ...band,
-            sectionHeaderStyles.toggleWhole,
-            inset > 0 && { paddingLeft: LIST_ROW_PADDING + inset },
-            pressed && sectionHeaderStyles.pressed
-          ]}
-        >
-          {label}
-          {chevron}
-        </Pressable>
-      </View>
-    )
-  }
-  // With an action, toggle, action and chevron are siblings so a screen reader reaches the action;
-  // the toggle and chevron still reach the header's edges, so only the action's own target is not the fold.
+  // Without an action the whole header, edge to edge and 44 pt tall, is one button and the chevron only
+  // shows its state. With one, toggle, action and chevron are siblings so a screen reader reaches the
+  // action; the toggle and chevron still reach the header's edges, so only the action's target is not the fold.
   return (
     <View style={[sectionHeaderStyles.header, sectionHeaderStyles.toggleRow]}>
       <Pressable
         onPress={onToggle}
         accessibilityRole="button"
-        accessibilityLabel={toggleLabel}
+        accessibilityLabel={accessibilityLabel ?? title}
         accessibilityState={{ expanded: expanded === true }}
         style={({ pressed }) => [
           sectionHeaderStyles.label,
           ...band,
-          sectionHeaderStyles.toggleStart,
-          inset > 0 && { paddingLeft: LIST_ROW_PADDING + inset },
+          action ? sectionHeaderStyles.toggleStart : sectionHeaderStyles.toggleWhole,
+          indent,
           pressed && sectionHeaderStyles.pressed
         ]}
       >
         {label}
+        {action ? null : chevron}
       </Pressable>
-      {/* Above the chevron's target, so an action pulled toward it (Bots' +) keeps its own taps. */}
-      <View style={[...band, sectionHeaderStyles.actionBand]}>{action}</View>
-      <Pressable
-        onPress={onToggle}
-        // The toggle before it is the one stop for readers and the keyboard; on web this one emits no tab stop.
-        accessible={false}
-        focusable={false}
-        tabIndex={-1}
-        aria-hidden
-        importantForAccessibility="no-hide-descendants"
-        style={({ pressed }) => [
-          ...band,
-          sectionHeaderStyles.toggleEnd,
-          pressed && sectionHeaderStyles.pressed
-        ]}
-      >
-        {chevron}
-      </Pressable>
+      {action ? (
+        <>
+          {/* Above the chevron's target, so an action pulled toward it (Bots' +) keeps its own taps. */}
+          <View style={[...band, sectionHeaderStyles.actionBand]}>{action}</View>
+          <Pressable
+            onPress={onToggle}
+            // The toggle before it is the one stop for readers and the keyboard; on web this one emits no tab stop.
+            accessible={false}
+            focusable={false}
+            tabIndex={-1}
+            aria-hidden
+            importantForAccessibility="no-hide-descendants"
+            style={({ pressed }) => [
+              ...band,
+              sectionHeaderStyles.toggleEnd,
+              pressed && sectionHeaderStyles.pressed
+            ]}
+          >
+            {chevron}
+          </Pressable>
+        </>
+      ) : null}
     </View>
   )
 }
