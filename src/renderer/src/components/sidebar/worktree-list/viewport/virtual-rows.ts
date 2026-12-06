@@ -7,12 +7,28 @@ export const GROUP_HEADER_ROW_HEIGHT = 28
 // Why: HostSectionHeader wraps its h-8 (32px) card in pt-1 (4px), so the row is 36px.
 export const HOST_HEADER_ROW_HEIGHT = 36
 export const WORKTREE_SIDEBAR_VIRTUAL_ROW_GAP = 0
+// Vertical rhythm the row projection, the virtual list and drag geometry share.
+export const WORKTREE_SIDEBAR_ROW_SPACING = 4
+export const WORKTREE_SIDEBAR_SIBLING_SPACING = 2
+// Why: with the header's own top margin, groups sit further apart than their rows do.
+const WORKTREE_SIDEBAR_GROUP_END_SPACING = 8
 const SECONDARY_GROUP_HEADER_TOP_MARGIN = 4
-// Why: a group header sits further from the previous group than that group's rows sit from each other.
-const SECONDARY_SECTION_HEADER_TOP_MARGIN = 8
 const IMPORTED_WORKTREES_LINE_ROW_HEIGHT = 36
 const PENDING_CREATION_ROW_HEIGHT = 56
 const FOLDER_WORKSPACE_ROW_HEIGHT = 64
+
+/** Vertical gaps around a workspace row; compact lines (as under a bot) stack flush. */
+export function getWorktreeRowSpacing(compactLine: boolean, newCardStyle: boolean) {
+  const row = compactLine ? 0 : WORKTREE_SIDEBAR_ROW_SPACING
+  return {
+    // Why: the last row before a group header carries the gap between groups, so a pinned header never jumps.
+    after: (next: RenderRow | undefined): number =>
+      !compactLine && next?.type === 'header' ? WORKTREE_SIDEBAR_GROUP_END_SPACING : row,
+    // Why: the new card's bottom padding already sits below its children toggle.
+    firstChild: compactLine || newCardStyle ? 0 : WORKTREE_SIDEBAR_ROW_SPACING,
+    sibling: compactLine ? 0 : WORKTREE_SIDEBAR_SIBLING_SPACING
+  }
+}
 
 export function shouldUseHeaderTopSpacing(args: {
   rows: readonly RenderRow[]
@@ -48,21 +64,21 @@ export function estimateRenderRowSize(
   if (row?.type === 'header') {
     return (
       GROUP_HEADER_ROW_HEIGHT +
-      6 +
+      WORKTREE_SIDEBAR_ROW_SPACING +
       (shouldUseHeaderTopSpacing({
         rows,
         index,
         firstHeaderIndex
       })
-        ? SECONDARY_SECTION_HEADER_TOP_MARGIN
+        ? SECONDARY_GROUP_HEADER_TOP_MARGIN
         : 0)
     )
   }
   if (row?.type === 'imported-worktrees-card' || row?.type === 'new-external-worktrees-inbox') {
-    return IMPORTED_WORKTREES_LINE_ROW_HEIGHT + 6
+    return IMPORTED_WORKTREES_LINE_ROW_HEIGHT + WORKTREE_SIDEBAR_ROW_SPACING
   }
   if (row?.type === 'pending-creation') {
-    return PENDING_CREATION_ROW_HEIGHT + 6
+    return PENDING_CREATION_ROW_HEIGHT + WORKTREE_SIDEBAR_ROW_SPACING
   }
   if (row?.type === 'fork-project-chats') {
     // One 24 px line for the room and per filed chat; the row measures itself once drawn.

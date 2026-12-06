@@ -52,9 +52,10 @@ export function WorktreeLineageToggle({
         <TooltipTrigger asChild>
           <Button
             type="button"
-            variant="ghost-muted"
+            variant="ghost"
             size="chip"
-            className="relative z-10 h-auto min-h-4 max-w-full"
+            // Sidebar tokens so hover shows on every card surface; the ::after pad makes a 24px target.
+            className="relative z-10 h-auto min-h-4 max-w-full text-worktree-sidebar-foreground/75 after:absolute after:inset-x-0 after:-inset-y-1 after:content-[''] hover:bg-worktree-sidebar-foreground/8 hover:text-worktree-sidebar-foreground dark:hover:bg-worktree-sidebar-foreground/8"
             aria-label={ariaLabel}
             aria-describedby={description ? descriptionId : undefined}
             aria-expanded={!collapsed}
@@ -74,7 +75,7 @@ export function WorktreeLineageToggle({
               </span>
               <span className="inline-flex min-w-0 max-w-full items-center gap-0.5">
                 {summary.length > 0 ? (
-                  <span className="inline-flex min-w-0 flex-wrap items-center gap-0.5 border-l border-border pl-1 text-muted-foreground @max-[13rem]:pl-0.5">
+                  <span className="inline-flex min-w-0 flex-wrap items-center gap-0.5 border-l border-worktree-sidebar-divider pl-1 @max-[13rem]:pl-0.5">
                     {summary.map((status) => (
                       <span
                         key={status}

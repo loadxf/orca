@@ -15,6 +15,7 @@ import {
 } from '../../worktree-card-slot-fixture-seeds'
 import { useWorktreeSidebarHeaderDrag } from '../drag/use-header-drag'
 import type { RenderRow } from '../listing/render-row'
+import { estimateRenderRowSize } from '../viewport/virtual-rows'
 import { LineageGuidesFixturePreview } from './lineage-guides-fixture-preview'
 import { renderWorktreeSectionHeaderRow } from './SectionHeader'
 import type { SectionHeaderRowContext } from './section-header-row-context'
@@ -196,8 +197,8 @@ function ProjectTreePreview(): React.JSX.Element {
     onWorkspaceStatusDrop: noop
   }
   const renderHeader = (row: GroupHeaderRow, index: number): React.ReactNode => (
-    // The virtual list positions rows absolutely; here they stack in flow.
-    <div className="[&>[data-worktree-virtual-row]]:!relative">
+    // As in the virtual list: an absolutely placed header in a slot as tall as the list sizes it.
+    <div className="relative" style={{ height: estimateRenderRowSize(ROWS, index, 0, null) }}>
       {renderWorktreeSectionHeaderRow({
         ctx,
         row,
