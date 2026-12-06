@@ -5,6 +5,7 @@ import { ALargeSmall, Columns2, SquareChevronRight } from 'lucide-react-native'
 import { MobileAgentSessionHistoryIcon } from '../agent-history/MobileAgentSessionHistoryIcon'
 import type { ActionSheetAction } from '../components/sheets/ActionSheetModal'
 import { PullDownMenu } from '../components/nav-bar/PullDownMenu'
+import type { PullDownMenuAnchor } from '../components/nav-bar/pull-down-menu-placement'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import type { MobileSessionController } from './use-mobile-session-controller'
@@ -19,9 +20,11 @@ import { useWorkspaceOnPairedHost } from '../navigation/workspace-execution-host
 type Props = {
   controller: MobileSessionController
   anchorRef: RefObject<HostInstance | null>
+  /** Where ⋯ sits when it is drawn outside the page, in a side status column. */
+  anchorRect?: PullDownMenuAnchor | null
 }
 
-export function MobileSessionHeaderMoreMenu({ controller, anchorRef }: Props) {
+export function MobileSessionHeaderMoreMenu({ controller, anchorRef, anchorRect }: Props) {
   const colors = useMobileColors()
   const t = useMobileTranslation()
   const hostUpdateLine = useHostUpdateToast().message
@@ -128,6 +131,7 @@ export function MobileSessionHeaderMoreMenu({ controller, anchorRef }: Props) {
     <PullDownMenu
       visible={showHeaderMoreActions}
       anchorRef={anchorRef}
+      anchorRect={anchorRect}
       groups={[panels, view, tabs]}
       onClose={() => setShowHeaderMoreActions(false)}
     />

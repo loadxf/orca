@@ -4382,8 +4382,7 @@
     "sidebar": {
       "backTo": "Назад: {{title}}",
       "needsYou": "Ждёт вас",
-      "files": "Файлы",
-      "otherWorkspaces": "Другие рабочие пространства"
+      "files": "Файлы"
     },
     "tabMenu": {
       "closeTab": "Закрыть вкладку"

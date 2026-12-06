@@ -333,7 +333,7 @@ export function MobileNativeChatView({
         {...{ onAnswerInTerminal, notice }}
         collapsedPrompt={collapsed}
       />
-      {workerChat ? <MobileWorkerChatNote /> : null}
+      {workerChat ? <MobileWorkerChatNote sessionId={sessionId} /> : null}
       <View style={promptOwnsInput || workerChat ? styles.hidden : undefined}>
         <MobileNativeChatDraftComposer
           draftScopeKey={composerScopeKey}

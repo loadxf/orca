@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ConnectionState } from '../../transport/connection/connection-state'
+import { isMobileMethodUnavailableError } from '../../transport/rpc/mobile-method-unavailable'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import {
   workspaceNotificationMuteSet,
@@ -23,8 +24,10 @@ export function useWorkspaceNotificationMutes(args: {
   connState: ConnectionState
   /** Read each time a row menu opens, for the label. */
   menuOpen: boolean
+  /** Why a mute the computer refused didn't land; without it the switch just stays as it was. */
+  onError?: (message: string) => void
 }) {
-  const { client, connState, menuOpen } = args
+  const { client, connState, menuOpen, onError } = args
   // Kept with the client it was read from, so another host's map is never shown.
   const [read, setRead] = useState<{ client: RpcClient; mutes: Mutes | null } | null>(null)
   const mutes = read && read.client === client ? read.mutes : null
@@ -67,8 +70,12 @@ export function useWorkspaceNotificationMutes(args: {
             }
             return
           }
+          if (atomicReply.ok) {
+            return
+          }
           // Fall back to read-modify-write only on older hosts without ui.setWorkspaceNotificationMuted.
-          if (atomicReply.ok || atomicReply.error.code !== 'method_not_found') {
+          if (!isMobileMethodUnavailableError(atomicReply.error.code, atomicReply.error.message)) {
+            onError?.(atomicReply.error.message)
             return
           }
           const fresh = await readMutes(client)
@@ -87,11 +94,17 @@ export function useWorkspaceNotificationMutes(args: {
           })
           if (workspaceNotificationMutesWrite.interpret(reply).accepted) {
             setRead({ client, mutes: next })
+          } else if (!reply.ok) {
+            onError?.(reply.error.message)
           }
         })
-        .catch(() => {})
+        .catch((error: unknown) => {
+          if (error instanceof Error && error.message) {
+            onError?.(error.message)
+          }
+        })
     },
-    [client]
+    [client, onError]
   )
 
   return { mutes, setMuted }

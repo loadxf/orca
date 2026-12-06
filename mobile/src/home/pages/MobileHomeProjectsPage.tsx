@@ -6,6 +6,7 @@ import {
   buildAgentList,
   type AgentListSection
 } from '../../agents/agent-list-model'
+import type { AgentListRow } from '../../agents/agent-list-rows'
 import {
   DEFAULT_PROJECT_LIST_VIEW,
   loadProjectListView,
@@ -32,6 +33,7 @@ import type { MobileHomeData } from '../use-mobile-home-data'
 import { MobileHomeProjectsBottomBar } from './MobileHomeProjectsBottomBar'
 import { MobileHomePageEmpty } from './MobileHomePageEmpty'
 import { useHomePageComputer } from './MobileHomePageComputer'
+import { useProjectListCollapsed } from './use-project-list-collapsed'
 import {
   MobileHomePageHeader,
   MobileHomePageTitle,
@@ -89,6 +91,8 @@ export function MobileHomeProjectsPage(props: {
     [data.agentList, view, hostFilter, query]
   )
   const nameDesktops = hosts.length > 1 && hostFilter === null
+  const searching = query.trim().length > 0
+  const folds = useProjectListCollapsed(view.groupBy, searching)
   const listed = useMemo(() => agentListRowsIn(list.sections), [list.sections])
   const unreadRows = listed.filter((row) => row.unread === true)
   const clearableRows = listed.filter((row) => row.clearable)
@@ -176,28 +180,36 @@ export function MobileHomeProjectsPage(props: {
     ? null
     : list.sections.length === 0
       ? emptyState()
-      : list.sections.map((section, index) => (
-          <View key={section.key}>
-            <AgentListSectionHeading
-              section={section}
-              host={hosts.find((host) => host.id === section.hostId) ?? null}
-              nameDesktop={nameDesktops}
-              first={index === 0}
-              now={now}
-              onClear={section.kind === 'done' ? clearSection(section) : undefined}
-            />
-            <MobileAgentListRows
-              rows={section.rows}
-              idleRows={section.idleRows}
-              idleKey={view.groupBy}
-              footer={section.footer}
-              nameDesktop={section.nameDesktop}
-              hosts={hosts}
-              now={now}
-              handlers={props.handlers}
-            />
-          </View>
-        ))
+      : list.sections.map((section, index) => {
+          const collapsed = folds.isCollapsed(section.key)
+          return (
+            <View key={section.key}>
+              <AgentListSectionHeading
+                section={section}
+                host={hosts.find((host) => host.id === section.hostId) ?? null}
+                nameDesktop={nameDesktops}
+                first={index === 0}
+                now={now}
+                onClear={section.kind === 'done' ? clearSection(section) : undefined}
+                expanded={!collapsed}
+                onToggle={searching ? undefined : () => folds.toggle(section.key)}
+              />
+              {/* Status grouping hangs the idle fold on its last section, which folding keeps. */}
+              {collapsed && !section.idleRows?.length ? null : (
+                <MobileAgentListRows
+                  rows={collapsed ? NO_ROWS : section.rows}
+                  idleRows={section.idleRows}
+                  idleKey={view.groupBy}
+                  footer={section.footer}
+                  nameDesktop={section.nameDesktop}
+                  hosts={hosts}
+                  now={now}
+                  handlers={props.handlers}
+                />
+              )}
+            </View>
+          )
+        })
 
   // Pull to refresh needs the fold settled after the scroll, not snapped.
   const tabTitle = useMobileHomePageTitle({ refreshable: true })
@@ -285,6 +297,7 @@ export function MobileHomeProjectsPage(props: {
 
 // The picker's value for every computer at once; host ids are never empty.
 const ALL_COMPUTERS = ''
+const NO_ROWS: readonly AgentListRow[] = []
 
 function AgentListSectionHeading(props: {
   section: AgentListSection
@@ -294,6 +307,9 @@ function AgentListSectionHeading(props: {
   now: number
   /** The Done heading's "Clear": the same as Clear finished. */
   onClear?: () => void
+  /** Folds the group's rows away; absent while searching, which shows every match. */
+  expanded: boolean
+  onToggle?: () => void
 }) {
   const homeListStyles = useThemedStyles(homeListStylesSheet)
   const t = useMobileTranslation()
@@ -337,6 +353,8 @@ function AgentListSectionHeading(props: {
       aside={props.onClear ? t('agents.sections.clear', 'Clear') : aside}
       asideIcon={seen?.offline ? WifiOff : undefined}
       onAsidePress={props.onClear}
+      expanded={props.expanded}
+      onToggle={props.onToggle}
       first={props.first}
     />
   )

@@ -1,6 +1,7 @@
 // Keep shapes aligned with shared types/rate-limit-types without pulling Electron-coupled desktop graph into mobile.
 import { formatResetCountdown } from '../../../../src/shared/agent-usage/rate-limits/rate-limit-reset-format'
 import { hasUsageData } from '../../../../src/shared/agent-usage/display/usage-provider-windows'
+import { readBalanceOnlyUsage } from './usage-balance'
 import { hostSystemDefaultUsageId } from '../../../../src/shared/agent-accounts/host-system-default-usage'
 import {
   getObservedAccountUsage,
@@ -178,7 +179,9 @@ export function getOtherUsageProviders(snapshot: AccountsSnapshot): ProviderRate
     if (
       parsed.success &&
       !seen.has(parsed.data.provider) &&
-      (hasUsageData(parsed.data) || parsed.data.status === 'error')
+      (hasUsageData(parsed.data) ||
+        readBalanceOnlyUsage(parsed.data) !== null ||
+        parsed.data.status === 'error')
     ) {
       seen.add(parsed.data.provider)
       providers.push(parsed.data)

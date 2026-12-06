@@ -16,6 +16,7 @@ import type { Translate } from '@/i18n/use-translate'
 import {
   getProviderDisplayName,
   getUsageWindowSections,
+  isBalanceOnlyUsage,
   type UsageWindowSection
 } from '../../../../../shared/agent-usage/display/usage-provider-windows'
 import { isCodexUsageSignInRequired } from '../../../../../shared/agent-accounts/codex/codex-auth-errors'
@@ -100,6 +101,9 @@ export function ProviderIcon({
   }
   if (provider === 'muse') {
     return <AgentIcon agent="muse" size={size} />
+  }
+  if (provider === 'dsh') {
+    return <AgentIcon agent="dsh" size={size} />
   }
   if (provider === 'cursor') {
     return <AgentIcon agent="cursor" size={size} />
@@ -293,7 +297,12 @@ export function ProviderPanel({
   if (
     p.status === 'error' &&
     (signInRequired ||
-      (!p.session && !p.weekly && !p.fableWeekly && !p.monthly && !p.buckets?.length))
+      (!p.session &&
+        !p.weekly &&
+        !p.fableWeekly &&
+        !p.monthly &&
+        !p.buckets?.length &&
+        !isBalanceOnlyUsage(p)))
   ) {
     return (
       <div className={`text-xs ${className ?? 'w-full'}`}>
@@ -391,7 +400,10 @@ export function ProviderPanel({
       {p.error ? (
         <ErrorMessage
           message={p.error}
-          stale={!!(p.session || p.weekly || p.fableWeekly || p.monthly || p.buckets?.length)}
+          stale={
+            !!(p.session || p.weekly || p.fableWeekly || p.monthly || p.buckets?.length) ||
+            isBalanceOnlyUsage(p)
+          }
           inverted={inverted}
         />
       ) : null}

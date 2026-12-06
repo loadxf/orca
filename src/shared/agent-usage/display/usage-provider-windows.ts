@@ -30,7 +30,8 @@ const PROVIDER_DISPLAY_NAMES: Readonly<Record<string, string>> = {
   antigravity: 'Antigravity',
   zcode: 'ZCode',
   cursor: 'Cursor',
-  muse: 'Muse'
+  muse: 'Muse',
+  dsh: 'DeepSeek'
 } satisfies Record<ProviderRateLimits['provider'], string>
 
 // A provider id from a newer host falls back to the id itself.
@@ -52,6 +53,10 @@ export function hasUsageData(provider: ProviderUsageWindows): boolean {
 
 /** The usage windows a provider shows, in order; session and weekly stay as null placeholders. */
 export function getUsageWindowSections(p: ProviderUsageWindows): UsageWindowSection[] {
+  // DeepSeek is prepaid: its reading is a balance, never a quota window.
+  if (p.provider === 'dsh') {
+    return []
+  }
   if (p.buckets?.length) {
     // Drop the rollup only when it repeats a listed weekly pool.
     const { weekly } = p
@@ -92,4 +97,16 @@ export function getUsageWindowSections(p: ProviderUsageWindows): UsageWindowSect
     sections.push({ kind: p.provider === 'zcode' ? 'mcp' : 'monthly', window: p.monthly })
   }
   return sections
+}
+
+/** A prepaid provider's reading (DeepSeek): a balance and no windows at all, so the balance is its
+ *  usage. Providers with windows (Claude, OpenCode Go) keep their balance as extra usage only. */
+export function isBalanceOnlyUsage(
+  provider: ProviderUsageWindows & Pick<ProviderRateLimits, 'extraUsage'>
+): boolean {
+  return (
+    provider.extraUsage?.unit === 'currency' &&
+    provider.extraUsage.balance !== null &&
+    getUsageWindowSections(provider).length === 0
+  )
 }

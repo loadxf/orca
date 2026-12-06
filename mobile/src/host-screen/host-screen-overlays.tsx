@@ -46,6 +46,7 @@ import {
   type MobileForkChatOpenTarget
 } from '../fork-bots/mobile-fork-chat-actions'
 import { workspaceRowChatSessionId } from '../fork-bots/workspace-row-chat-session'
+import { usePrefetchMobileSwitchProviders } from '../fork-bots/mobile-switch-providers'
 import { agentDotState } from '../worktree/agent-lineage/agent-row-display'
 import { useOpenMobileSession } from '../session/use-open-mobile-session'
 
@@ -95,6 +96,7 @@ export function HostScreenOverlays({ controller }: { controller: HostScreenContr
   const chatAgent = chatSessionId
     ? actionTarget?.agents?.find((agent) => chatPaneKeySessionId(agent.paneKey) === chatSessionId)
     : undefined
+  usePrefetchMobileSwitchProviders(client, chatSessionId)
   const chatCondition = chatAgent ? classifyAgentDotCondition(agentDotState(chatAgent, now)) : null
   const openForkChat = (target: MobileForkChatOpenTarget): void => {
     if (!hostId || !actionTarget) {
@@ -229,6 +231,7 @@ export function HostScreenOverlays({ controller }: { controller: HostScreenContr
               kind={chatPanel}
               client={client}
               sessionId={chatSessionId}
+              current={{ agent: chatAgent?.agentType ?? null, model: null }}
               onBack={() => setChatPanel(null)}
               onClose={closeActionSheet}
               openChat={openForkChat}

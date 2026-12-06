@@ -67,6 +67,7 @@ export type StatusBarItem =
   | 'cursor'
   | 'zcode'
   | 'muse'
+  | 'dsh'
   | 'ssh'
   | 'resource-usage'
   | 'ports'

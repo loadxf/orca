@@ -96,6 +96,7 @@ export function MobileHomeMenu(props: {
   const inBand = band
     ? {
         minHeight: band.minHeight,
+        paddingTop: band.top,
         paddingLeft: Math.max(spacing.lgx, band.left),
         // Clear of the clock by the gap its own items keep.
         paddingRight: band.right > spacing.lgx ? band.right + spacing.sm : spacing.lgx

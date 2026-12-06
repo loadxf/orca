@@ -8,6 +8,7 @@ import type { SheetBot } from './bot-sheet-operations'
 import type { SettingsFeature, SettingsRootPage } from './MobileBotSettingsRoot'
 import { MobileBotToolsPage, MobileBotToolsRow } from './tools/MobileBotToolsPage'
 import { botSkillSourceCount, MobileBotSkillsPage, useBotSkillScan } from './skills/MobileBotSkills'
+import type { PhoneSkillScan } from './skills/bot-skills-operations'
 import { MobileBotMemoryPage, MobileBotSoulPage } from './soul-memory/MobileBotSoulAndMemory'
 import { botMemoryTopicCount, useBotMemoryTopicNames } from './soul-memory/use-bot-home-files'
 
@@ -25,7 +26,7 @@ export function useBotSoulMemorySkills(
   page: SettingsRootPage | null,
   setPage: (page: SettingsRootPage | null) => void,
   save: (updates: { skillProjects: string[] }) => Promise<boolean>
-): SettingsFeature {
+): SettingsFeature & { scan: PhoneSkillScan | null } {
   const t = useMobileTranslation()
   const { client, routeBot } = settings
   const { bot, reads } = routeBot
@@ -44,6 +45,7 @@ export function useBotSoulMemorySkills(
   const skills = botSkillSourceCount(scan)
   const memoryTopics = topicNames ? botMemoryTopicCount(topicNames) : null
   return {
+    scan,
     rows: [
       {
         key: 'soul',

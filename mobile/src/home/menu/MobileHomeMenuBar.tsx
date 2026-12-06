@@ -2,6 +2,7 @@ import { ArrowUp, Settings, SquarePen, X, type LucideIcon } from 'lucide-react-n
 import type { ReactElement } from 'react'
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native'
 import { pressFeedbackStyle } from '../../components/controls/press-feedback'
+import { NAV_BAR_RAIL_BUTTON_SIZE } from '../../components/nav-bar/NavBarButton'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { useResponsiveLayout } from '../../layout/responsive-layout'
 import { useReduceMotion } from '../../platform/accessibility/use-reduced-motion'
@@ -9,8 +10,8 @@ import { feedback, radii, spacing } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 
-const QUIET_SIZE = 48
-const PRIMARY_SIZE = 56
+export const MENU_QUIET_BUTTON_SIZE = NAV_BAR_RAIL_BUTTON_SIZE
+export const MENU_PRIMARY_BUTTON_SIZE = 56
 
 /** While New chat's choices are open, the bar's buttons cancel or start that chat. */
 export type MenuBarChoosing = Readonly<{
@@ -165,8 +166,8 @@ const stylesSheet = themedStyleSheet((colors) => ({
     backgroundColor: colors.groupedPage
   },
   quiet: {
-    width: QUIET_SIZE,
-    height: QUIET_SIZE,
+    width: MENU_QUIET_BUTTON_SIZE,
+    height: MENU_QUIET_BUTTON_SIZE,
     borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
@@ -175,8 +176,8 @@ const stylesSheet = themedStyleSheet((colors) => ({
     backgroundColor: colors.sheetGroup
   },
   primary: {
-    width: PRIMARY_SIZE,
-    height: PRIMARY_SIZE,
+    width: MENU_PRIMARY_BUTTON_SIZE,
+    height: MENU_PRIMARY_BUTTON_SIZE,
     borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center',

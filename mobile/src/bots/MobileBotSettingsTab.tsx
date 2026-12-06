@@ -36,6 +36,8 @@ import { MobileBotWhoCanAskPage } from './MobileBotWhoCanAskPage'
 import { ensureBotHomeChat } from './host-bots-read'
 import { useMobileBotConnectorSettings } from './connectors/MobileBotConnectors'
 import { useBotSoulMemorySkills } from './use-bot-soul-memory-skills'
+import { useForkBotAgentSettings } from './fork-settings/use-fork-bot-agent-settings'
+import { useBotMuteNotifications } from './use-bot-mute-notifications'
 import { useMobileBotSharingSettings } from './sharing/MobileBotSharing'
 import { useBotSharedFromSettings } from './sharing/MobileBotSharedFrom'
 import { botSaveErrorMessage } from './mobile-bot-sheet-copy'
@@ -44,7 +46,14 @@ import { whoCanAskLine } from './bot-settings-lines'
 import { DrillRow } from '../host-screen/workspace-options/workspace-option-rows'
 
 /** Pages that claim Back themselves, for the pages they open. */
-const OWN_BACK: readonly SettingsRootPage[] = ['tools', 'look-around', 'tidy-up', 'original']
+const OWN_BACK: readonly SettingsRootPage[] = [
+  'tools',
+  'look-around',
+  'tidy-up',
+  'original',
+  'soul',
+  'agent-rules'
+]
 
 /** The bot's Settings, as the desktop's: one list, and a page for each row that has more. */
 export function MobileBotSettingsTab(props: {
@@ -141,6 +150,13 @@ export function MobileBotSettingsTab(props: {
     initialPage: typeof props.initialPage === 'object' ? props.initialPage : undefined
   })
   const knows = useBotSoulMemorySkills(props, offlineBanner, page, setPage, save)
+  const ownerSettings = useForkBotAgentSettings(props, {
+    banner: offlineBanner,
+    locked,
+    page,
+    setPage,
+    scan: knows.scan
+  })
   const schedule = useBotScheduleSettings(props, {
     banner: offlineBanner,
     locked,
@@ -179,7 +195,17 @@ export function MobileBotSettingsTab(props: {
   }
   // In the desktop's order within each group: Access is Connectors, Who can ask, Tools, then Skills.
   const sharedFrom = useBotSharedFromSettings(props, { banner: offlineBanner, page, setPage })
-  const features = [sharedFrom, schedule, connectors, whoCanAsk, knows, sharing]
+  const mute = useBotMuteNotifications(props)
+  const features = [
+    sharedFrom,
+    schedule,
+    connectors,
+    whoCanAsk,
+    knows,
+    ownerSettings,
+    sharing,
+    mute
+  ]
 
   const upload = async (png: string): Promise<boolean> => {
     if (!props.client) {

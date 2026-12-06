@@ -22,13 +22,8 @@ import { playPageHaptic } from './native-capabilities/page-haptics'
 import { useMobileWebShellBridge } from './page-document/use-mobile-web-shell-bridge'
 import type { MobileWebShellRuntime } from './session/mobile-web-shell-runtime'
 import { useKeyboardOcclusion } from '../platform/keyboard/keyboard-occlusion'
-import { useNativeDeviceVerbs } from '../platform/use-native-device-verbs'
-import { useNativeHostFileVerbs } from '../platform/host-file-handoff/use-native-host-file-verbs'
-import { useNativeImageActions } from '../platform/image-actions/native-image-actions'
-import { processDeviceStore } from '../device-store/device-store'
-import { serveDeviceStoreVerb } from './native-capabilities/device-store-verb-server'
+import { useShellNativeVerbs } from './native-capabilities/use-shell-native-verbs'
 import { keepPairConfirmServerName } from '../pairing/pair-confirm-server-name'
-import { BRIDGE_STORE_VERB } from './bridge/native-capabilities/bridge-store-verb'
 import { useShellPageBack } from './routing/use-shell-page-back'
 import { useShellStackPop } from './routing/use-shell-stack-pop'
 import { usePageLocationOnFold } from './page-geometry/page-location-on-fold'
@@ -41,10 +36,6 @@ import { isHostRouteOf } from './routing/page-route-policy'
 import { isStandaloneSessionHref } from '../navigation/host-stack-navigation'
 import { nativeSessionReturn, nativeStackReturn } from './routing/native-stack-return'
 import { useResponsiveLayout } from '../layout/responsive-layout'
-import {
-  storageReadParamsSchema,
-  type BridgeNativeVerb
-} from './bridge/native-capabilities/bridge-native-verbs'
 import { ShellPageCover } from './presentation/ShellWaitingFrame'
 import { ShellStateScreen } from './presentation/ShellStateScreen'
 import {
@@ -57,6 +48,10 @@ import {
 } from './page-geometry/page-safe-area-insets'
 import { usePageFoldDivision, usePublishedFoldDivision } from './page-geometry/page-fold-division'
 import { usePublishedShellKeyRail, useShellKeyRail } from './terminal-controls/use-shell-key-rail'
+import {
+  usePublishedShellHeaderRail,
+  useShellHeaderRail
+} from './header-rail/use-shell-header-rail'
 import {
   hostProfileUnreadableLine,
   pageFaultLine,
@@ -158,6 +153,12 @@ export function MobileWebShellScreen({
   })
   const readySessionId = state.kind === 'ready' ? state.sessionId : null
   const keyRail = useShellKeyRail({ sessionId: readySessionId, overlay, routeGrants })
+  const headerRail = useShellHeaderRail({
+    sessionId: readySessionId,
+    overlay,
+    keyRailShown: keyRail.keys.length > 0,
+    pageFold
+  })
   const {
     snapshot,
     unreadable,
@@ -167,21 +168,7 @@ export function MobileWebShellScreen({
     writeStorage,
     readWorkspaceKey
   } = usePageHostSnapshot(hostId, route.pathname, ownsHostArea)
-  // Create the media registry before the bridge; staged files belong to this page session.
-  const serveDeviceVerb = useNativeDeviceVerbs(readySessionId, hostId)
-  const serveHostFile = useNativeHostFileVerbs(hostId, readySessionId)
-  const serveImageAction = useNativeImageActions(readySessionId)
-  // Read the shell's storage for this host.
-  const serveNativeVerb = (verb: BridgeNativeVerb, params: unknown): Promise<unknown> =>
-    verb === 'native.storage.read'
-      ? readWorkspaceKey(storageReadParamsSchema.parse(params).key).then((value) => ({ value }))
-      : verb === 'native.pdf.view' || verb === 'native.file.share'
-        ? serveHostFile(verb, params)
-        : verb === 'native.image.act'
-          ? serveImageAction(params)
-          : verb === BRIDGE_STORE_VERB
-            ? serveDeviceStoreVerb(processDeviceStore(), hostId, params)
-            : serveDeviceVerb(verb, params)
+  const serveNativeVerb = useShellNativeVerbs(readySessionId, hostId, readWorkspaceKey)
   // Both externalLink and cancelled navigation use this filtered opener. Report device-handler failure without throwing from a native frame callback; neither path has a reply.
   const openUrlForPage = (url: string) => {
     void Linking.openURL(url).catch((error: unknown) => {
@@ -255,7 +242,7 @@ export function MobileWebShellScreen({
     route: pageRoute,
     safeAreaInsets: pageInsets,
     keyboardInset,
-    pageGeometry: pageFold.geometry,
+    pageGeometry: headerRail.geometry,
     foldDivision: pageFold.division,
     terminalKeyRail: keyRail.keys,
     colorScheme,
@@ -294,6 +281,8 @@ export function MobileWebShellScreen({
     // A newer build swaps in only on a resume where the page has nothing to lose (no draft, upload or open sheet).
     onPageSwapSafe: reportSwapSafe,
     onTerminalKeyRailClaim: keyRail.reportClaim,
+    onHeaderRailClaim: headerRail.reportClaim,
+    onHeaderRailNewChat: headerRail.startNewChat,
     onRouteParamClear: openTarget.onRouteParamClear,
     onRouteRefused: (issue) => {
       console.warn('[web-shell] refused to open this screen', issue)
@@ -332,6 +321,7 @@ export function MobileWebShellScreen({
   }, [publishKeyboardInset, keyboardInset])
   usePublishedFoldDivision(bridge.publishFoldDivision, pageFold.division)
   usePublishedShellKeyRail(keyRail.keys, bridge, keyRail.inputOwner, keyRail.toolbar)
+  usePublishedShellHeaderRail(headerRail, bridge.sendHeaderRailPress)
 
   // Use navigation screen options to disable this stack entry’s gesture; the router has no such option.
   useShellPageBack({

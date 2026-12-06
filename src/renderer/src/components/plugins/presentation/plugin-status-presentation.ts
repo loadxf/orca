@@ -1,6 +1,7 @@
 import type { PluginHostListEntry } from '../../../../../shared/plugins/plugin-list-entry'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
+import { isPluginEnabled } from '../../../../../shared/plugins/plugin-enabled-status'
 
 /** What an installed plugin's state means to the user; one word each, never colour alone. */
 export type PluginStatusKind =
@@ -20,16 +21,6 @@ type PluginStatusFields = Pick<
 
 export function pluginNeedsReview(plugin: Pick<PluginHostListEntry, 'status' | 'needsReconsent'>) {
   return plugin.needsReconsent || plugin.status === 'pending'
-}
-
-/** The user has it switched on; a crashed plugin still counts, so the switch can turn it off. */
-export function isPluginEnabled(plugin: Pick<PluginHostListEntry, 'status'>): boolean {
-  return (
-    plugin.status === 'running' ||
-    plugin.status === 'restarting' ||
-    plugin.status === 'idle' ||
-    plugin.status === 'errored'
-  )
 }
 
 export function pluginStatusKind(plugin: PluginStatusFields): PluginStatusKind {

@@ -2,6 +2,7 @@ import type {
   ForeignSqliteReaderRequest,
   ForeignSqliteReaderResponse
 } from './foreign-sqlite-reader-protocol'
+import { readChatPublishedArtifacts } from './readers/chat-published-artifacts'
 import { readCursorProfile } from './readers/cursor-profile'
 import { readOpenCodeBinderSessions } from './readers/opencode-binder-sessions'
 import { readOpenCodePromptFailure } from './readers/opencode-prompt-failure'
@@ -15,6 +16,8 @@ export function handleForeignSqliteReaderRequest(
   const { id, kind } = request
   try {
     switch (kind) {
+      case 'chatPublishedArtifacts':
+        return { id, ok: true, value: readChatPublishedArtifacts(request.dbPath, request.state) }
       case 'cursorProfile':
         return { id, ok: true, value: readCursorProfile(request.dbPath) }
       case 'openCodeBinderSessions':

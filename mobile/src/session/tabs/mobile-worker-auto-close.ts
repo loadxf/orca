@@ -14,9 +14,11 @@ import {
   publishWorkerAutoClose,
   readPublishedWorkerAutoClose,
   readWorkerAutoCloseReply,
+  readWorkerChatParent,
   readWorkerChatReply,
   subscribeWorkerAutoClose,
-  type WorkerAutoCloseState
+  type WorkerAutoCloseState,
+  type WorkerChatParent
 } from '../../../../src/shared/orchestration/workers/worker-auto-close'
 import type { MobileSessionTab } from './mobile-session-tabs'
 
@@ -59,7 +61,13 @@ const workerChatRead = bindDeferredRpcOperation(
     method: 'orchestration.workerAutoClose',
     acceptance: 'object-result-or-null',
     barrier: 'after-caller-barrier',
-    read: rpcResultVariant('worker-chat', z.unknown().transform(readWorkerChatReply))
+    read: rpcResultVariant(
+      'worker-chat',
+      z.unknown().transform((result) => ({
+        worker: readWorkerChatReply(result),
+        parent: readWorkerChatParent(result)
+      }))
+    )
   })
 )
 
@@ -68,12 +76,51 @@ const REQUEST_OPTIONS = { timeoutMs: 5_000, budgetSpansConnect: true }
 // Chats their hosts say run as workers, by the host's own record, which a finished dispatch or a
 // restart keeps. A worker stays one, so only a yes is kept; a chat not yet recorded is asked again.
 const workerChatIds = new Set<string>()
+// Who started each, as last said: a chat reused for a follow-up can have a new one.
+const workerChatParents = new Map<string, WorkerChatParent>()
 const workerChatListeners = new Set<() => void>()
+// A worker still being set up has no Dispatch, so no parent yet: asked again a few times.
+const PARENT_RETRY_MS = 15_000
+const PARENT_ASKS = 8
 
-function markWorkerChat(sessionId: string): void {
-  if (!workerChatIds.has(sessionId)) {
-    workerChatIds.add(sessionId)
-    workerChatListeners.forEach((listener) => listener())
+function recordWorkerChat(sessionId: string, parent: WorkerChatParent | null): void {
+  const known = workerChatParents.get(sessionId)
+  const newParent = parent !== null && JSON.stringify(parent) !== JSON.stringify(known)
+  if (workerChatIds.has(sessionId) && !newParent) {
+    return
+  }
+  workerChatIds.add(sessionId)
+  if (parent) {
+    workerChatParents.set(sessionId, parent)
+  }
+  workerChatListeners.forEach((listener) => listener())
+}
+
+/** Asks whether the chat is a worker and who started it, again while it has no parent; returns stop. */
+function askWorkerChat(client: RpcClient, sessionId: string): () => void {
+  let stopped = false
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let asks = 0
+  const ask = (): void => {
+    asks += 1
+    void workerChatRead
+      .request(client, { sessionId }, REQUEST_OPTIONS)
+      .then((reply) => workerChatRead.interpret(reply) ?? null)
+      .catch(() => null)
+      .then((answer) => {
+        if (answer?.worker !== true) {
+          return
+        }
+        recordWorkerChat(sessionId, answer.parent)
+        if (!stopped && answer.parent === null && asks < PARENT_ASKS) {
+          timer = setTimeout(ask, PARENT_RETRY_MS)
+        }
+      })
+  }
+  ask()
+  return () => {
+    stopped = true
+    clearTimeout(timer)
   }
 }
 
@@ -136,21 +183,16 @@ export function useMobileWorkerAutoClose(
     if (!key || !client || connState !== 'connected' || !subject || !supported) {
       return
     }
-    if ('sessionId' in subject && !workerChatIds.has(subject.sessionId)) {
-      const { sessionId } = subject
-      void workerChatRead
-        .request(client, subject, REQUEST_OPTIONS)
-        .then((reply) => {
-          if (workerChatRead.interpret(reply) === true) {
-            markWorkerChat(sessionId)
-          }
-        })
-        .catch(() => undefined)
-    }
-    return pollWorkerAutoClose(
+    // Asked on each open, so a worker reused under another parent links to the new one.
+    const stopAsking = 'sessionId' in subject ? askWorkerChat(client, subject.sessionId) : null
+    const stopPolling = pollWorkerAutoClose(
       () => readMobileWorkerAutoClose(client, subject),
       (next) => publishWorkerAutoClose(key, next)
     )
+    return () => {
+      stopAsking?.()
+      stopPolling()
+    }
   }, [client, connState, key, supported])
 
   const ticking = state !== null && !state.kept && state.closesAt !== null
@@ -188,6 +230,14 @@ export function useMobileWorkerChat(sessionId: string | null | undefined): boole
   const readRecord = () => (sessionId ? workerChatIds.has(sessionId) : false)
   const recorded = useSyncExternalStore(subscribeWorkerChats, readRecord, readRecord)
   return counting || recorded
+}
+
+/** The chat or agent that started this worker chat, once its host has said; null otherwise. */
+export function useMobileWorkerChatParent(
+  sessionId: string | null | undefined
+): WorkerChatParent | null {
+  const read = () => (sessionId ? (workerChatParents.get(sessionId) ?? null) : null)
+  return useSyncExternalStore(subscribeWorkerChats, read, read)
 }
 
 /** For a long-pressed worker tab the user kept open: the sheet's Allow Auto-Close, else nothing. */

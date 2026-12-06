@@ -19,13 +19,14 @@ import { handOffPastedPairingCode } from '../pairing/pasted-pairing-code'
 import { useMobileHomeData } from './use-mobile-home-data'
 import { useHomeSparePage } from './use-home-spare-page'
 import { HomeNewBotSheet } from './bots/HomeNewBotSheet'
-import { homeNewBotComputers, type HomeBotRow } from './bots/home-bot-rows'
-import { useOpenBotHome } from '../bots/use-open-bot-home'
+import { homeNewBotComputers } from './bots/home-bot-rows'
+import { useHomeBotOpen } from './bots/use-home-bot-open'
 import { MobileHomeFab } from './pages/MobileHomeFab'
 import { publishHomeUsageFacts } from './usage/home-usage-facts'
 import { MobileHomeMenu, menuSearchable } from './menu/MobileHomeMenu'
 import { MobileHomeMenuBar, type MenuBarActions } from './menu/MobileHomeMenuBar'
 import { usePublishedMenuRail } from './menu/MobileHomeMenuRail'
+import { HomePageRailContext } from './menu/home-page-rail'
 import { useHomeMenuSearch } from './menu/use-home-menu-search'
 import { MobileHomeMenuPage, type HomeMenuPage } from './menu/MobileHomeMenuPage'
 import { MobileHomeMenuPageContent } from './menu/MobileHomeMenuPageContent'
@@ -72,7 +73,6 @@ export function MobileHomeScreen() {
   const search = useHomeMenuSearch()
   const [automationsHostId, setAutomationsHostId] = useState<string | null>(null)
   const [newBotOpen, setNewBotOpen] = useState(false)
-  const openBotHome = useOpenBotHome({ standalone: true })
   const [menuBarHeight, setMenuBarHeight] = useState(0)
   const [agentsBarHeight, setAgentsBarHeight] = useState(0)
   const [botsBarHeight, setBotsBarHeight] = useState(0)
@@ -195,21 +195,7 @@ export function MobileHomeScreen() {
         : null,
     [lastChat, lastChatPaired, openMobileSession, t]
   )
-  const openBot = useCallback(
-    (row: HomeBotRow) =>
-      row.offline
-        ? Alert.alert(
-            t('bots.list.cantReach', 'Can’t reach {{host}}. Its bots show when it’s back.', {
-              host: row.hostLabel
-            })
-          )
-        : row.kind === 'bot'
-          ? openBotHome(row, row.bot)
-          : router.push(
-              `/h/${encodeURIComponent(row.pairedHostId)}/group/${encodeURIComponent(row.group.id)}`
-            ),
-    [openBotHome, router, t]
-  )
+  const openBot = useHomeBotOpen(data, page)
   const { bots, allClients } = data
   // + shows only when a connected computer takes a new bot; the Bots page's lines say why not.
   const canCreateBot = useMemo(
@@ -252,6 +238,22 @@ export function MobileHomeScreen() {
     }),
     [openSettings, canChat, showChoices, choosing, canStart, starting, startChat, hideNewChat]
   )
+  // A page over the menu lays its own bar down the column, ending in New chat, which opens the menu's.
+  const pageInRail = focused && inRail && page !== null
+  const pageRail = useMemo(
+    () =>
+      pageInRail
+        ? {
+            onNewChat: canChat
+              ? () => {
+                  setPage(null)
+                  showChoices()
+                }
+              : undefined
+          }
+        : null,
+    [pageInRail, canChat, showChoices]
+  )
   usePublishedMenuRail(focused && inRail && page === null, {
     ...barActions,
     panel: backToChat,
@@ -261,6 +263,7 @@ export function MobileHomeScreen() {
   // What was picked in the menu drawer over a chat, which brought the app back here to do it.
   const { show: showNewChat } = newChat
   const openChat = agentActions.handlers.onOpen
+  const onePane = panes === null
   useFocusEffect(
     useCallback(() => {
       const intent = takeHomeMenuIntent()
@@ -271,9 +274,13 @@ export function MobileHomeScreen() {
       } else if (intent?.kind === 'bot') {
         openBot(intent.row)
       } else if (intent?.kind === 'new-chat') {
+        // One pane shows the choices only over the menu, so a page left open under the chat closes.
+        if (onePane) {
+          setPage(null)
+        }
         showNewChat()
       }
-    }, [openChat, openBot, showNewChat])
+    }, [openChat, openBot, showNewChat, onePane])
   )
 
   return (
@@ -348,32 +355,34 @@ export function MobileHomeScreen() {
                     StyleSheet.absoluteFill
               }
             >
-              <MobileHomeMenuPage
-                key={shownPage}
-                topInset={insets.top}
-                onBack={panes ? undefined : backToMenu}
-              >
-                <MobileHomeMenuPageContent
-                  page={shownPage}
-                  data={data}
-                  agentHandlers={agentActions.handlers}
-                  bottomInset={insets.bottom}
-                  pageBottom={pageBottom}
-                  // Beside the menu a page has nothing to go back to.
+              <HomePageRailContext value={pageRail}>
+                <MobileHomeMenuPage
+                  key={shownPage}
+                  topInset={insets.top}
                   onBack={panes ? undefined : backToMenu}
-                  onOpenBot={openBot}
-                  onNewBot={canCreateBot ? openNewBot : undefined}
-                  onNewWorkspace={data.connectedHosts.length > 0 ? newWorkspace : undefined}
-                  onOpenAutomations={openMobileAutomations}
-                  onAutomationsHostChange={setAutomationsHostId}
-                  onBotsBarHeightChange={setBotsBarHeight}
-                  onProjectsBarHeightChange={setAgentsBarHeight}
-                  onOpenHost={openHost}
-                  onOpenHostActions={openHostActions}
-                  onPairDesktop={pairDesktop}
-                  onOpenTasks={openTasks}
-                />
-              </MobileHomeMenuPage>
+                >
+                  <MobileHomeMenuPageContent
+                    page={shownPage}
+                    data={data}
+                    agentHandlers={agentActions.handlers}
+                    bottomInset={insets.bottom}
+                    pageBottom={pageBottom}
+                    // Beside the menu a page has nothing to go back to.
+                    onBack={panes ? undefined : backToMenu}
+                    onOpenBot={openBot}
+                    onNewBot={canCreateBot ? openNewBot : undefined}
+                    onNewWorkspace={data.connectedHosts.length > 0 ? newWorkspace : undefined}
+                    onOpenAutomations={openMobileAutomations}
+                    onAutomationsHostChange={setAutomationsHostId}
+                    onBotsBarHeightChange={setBotsBarHeight}
+                    onProjectsBarHeightChange={setAgentsBarHeight}
+                    onOpenHost={openHost}
+                    onOpenHostActions={openHostActions}
+                    onPairDesktop={pairDesktop}
+                    onOpenTasks={openTasks}
+                  />
+                </MobileHomeMenuPage>
+              </HomePageRailContext>
             </View>
           ) : null}
         </View>

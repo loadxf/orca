@@ -106,7 +106,7 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
     return null
   }
 
-  const { claude, codex, opencodeGo, kimi, antigravity, minimax, grok, cursor, zcode, muse } =
+  const { claude, codex, opencodeGo, kimi, antigravity, minimax, grok, cursor, zcode, muse, dsh } =
     rateLimits
   // Use owner-specific durable setup flags; viewer credentials cannot establish remote configuration.
   const usageSettings = {
@@ -127,6 +127,7 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
   const visibleCursor = getVisibleUsageProvider('cursor', cursor, usageSettings)
   const visibleZcode = getVisibleUsageProvider('zcode', zcode, usageSettings)
   const visibleMuse = getVisibleUsageProvider('muse', muse, usageSettings)
+  const visibleDsh = getVisibleUsageProvider('dsh', dsh, usageSettings)
   const showCliProvider = (
     id: 'claude' | 'codex' | 'antigravity' | 'kimi' | 'grok' | 'muse',
     visible: ProviderRateLimits | null
@@ -149,6 +150,8 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
     statusBarItems.includes('zcode') &&
     (rateLimits.zcodePlanApiKeyConfigured || isStatusBarItemAvailable('zcode', detectedAgentIds))
   const showMuse = showCliProvider('muse', visibleMuse)
+  // A DeepSeek API key reads the balance without the dsh CLI, as on the phone.
+  const showDsh = visibleDsh !== null && statusBarItems.includes('dsh')
   // OpenCode Go usage can use web credentials independently of CLI detection.
   const visibleOpencodeGo = getVisibleUsageProvider('opencode-go', opencodeGo, usageSettings)
   const showOpencodeGo = visibleOpencodeGo !== null && statusBarItems.includes('opencode-go')
@@ -169,7 +172,8 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
     showGrok ? visibleGrok : null,
     showCursor ? visibleCursor : null,
     showZcode ? visibleZcode : null,
-    showMuse ? visibleMuse : null
+    showMuse ? visibleMuse : null,
+    showDsh ? visibleDsh : null
   ]
     .filter((p): p is ProviderRateLimits => p !== null)
     // Why: the usage row clips from the end, so placeholders give way first.

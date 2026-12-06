@@ -23,6 +23,7 @@ import {
 } from './runtime-worktree-summary-paths'
 import type { RuntimeTerminalTitleEvidence } from './runtime-worktree-ps-activity'
 import type { RuntimeWorktreeAgentSource } from './runtime-worktree-agent-source'
+import type { WorkerRecords } from './runtime-worktree-worker-record'
 import { structuredAgentSessionIdFromTabId } from '../../../../shared/agent-session/view/structured-agent-session-tab-id'
 import {
   formatOrcaSessionAddress,
@@ -58,6 +59,22 @@ function agentListVerdict(
   )
 }
 
+/** A worker by its durable record: a chat by its session's, a terminal by the resource Orca minted for it. */
+function isRecordedWorker(
+  source: RuntimeWorktreeAgentSource,
+  records: WorkerRecords | undefined
+): boolean {
+  if (!records) {
+    return false
+  }
+  if (!source.structuredHost) {
+    return records.terminal(source)
+  }
+  const sessionId =
+    (source.tabId && structuredAgentSessionIdFromTabId(source.tabId)) || source.orcaSessionId
+  return sessionId !== undefined && records.chat(sessionId)
+}
+
 /** A row's names as `worktree.ps` lists them. `parent`: the listed pane its orchestration names
  *  as parent, if any. */
 export function runtimeWorktreeAgentRowNames<T extends Pick<RuntimeWorktreeAgentSource, 'tabId'>>(
@@ -89,6 +106,8 @@ export function attachRuntimeWorktreeAgentRows(args: {
   conversationName?: (source: RuntimeWorktreeAgentSource) => string | null
   /** The desktop window's Agents-list verdicts; null when no window has published them. */
   agentList?: AgentListPublication | null
+  /** What the orchestration DB records as workers, past their Dispatch's presentation window. */
+  workerRecords?: WorkerRecords
 }): void {
   const { rowSources } = args
   const now = Date.now()
@@ -112,11 +131,13 @@ export function attachRuntimeWorktreeAgentRows(args: {
       args.conversationName
     )
     const address = agentAddress(source)
+    const worker = orchestration !== undefined || isRecordedWorker(source, args.workerRecords)
     const row: RuntimeWorktreeAgentRow = {
       paneKey: source.paneKey,
       ...(address ? { address } : {}),
       ...(source.orcaSessionId ? { orcaSessionId: source.orcaSessionId } : {}),
       parentPaneKey,
+      ...(worker ? { worker: true as const } : {}),
       state: source.state,
       ...(source.workingMode ? { workingMode: source.workingMode } : {}),
       agentType: source.agentType,

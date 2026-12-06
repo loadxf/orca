@@ -1,4 +1,10 @@
 import type { WorkerThreadFactory } from '../worker-threads/worker-thread-transport'
+import {
+  chatArtifactIndexReadFailure,
+  parseChatArtifactIndexRead,
+  type ChatArtifactIndexRead,
+  type ChatArtifactIndexState
+} from './chat-published-artifacts-result'
 import { WorkerThreadRequestQueue } from '../worker-threads/worker-thread-request-queue'
 import {
   cursorProfileReadFailure,
@@ -31,6 +37,8 @@ import {
 // Foreign SQLite opens can block on WAL rebuilds; isolate each reader so slow databases cannot stall main or peers.
 
 const READ_TIMEOUT_MS: Record<ForeignSqliteReaderKind, number> = {
+  // The first read after start scans the whole agent-session journal.
+  chatPublishedArtifacts: 60_000,
   // Allow margin beyond observed 4–6s WAL-index rebuilds.
   cursorProfile: 10_000,
   openCodeBinderSessions: 60_000,
@@ -40,6 +48,7 @@ const READ_TIMEOUT_MS: Record<ForeignSqliteReaderKind, number> = {
 }
 // Keep workers alive across nearby reads without pinning an idle isolate permanently.
 const DEFAULT_IDLE_TEARDOWN_MS: Record<ForeignSqliteReaderKind, number> = {
+  chatPublishedArtifacts: 30_000,
   cursorProfile: 30_000,
   // Unchanged binder polls skip the worker via file stats, so 30s covers active bursts.
   openCodeBinderSessions: 30_000,
@@ -145,6 +154,7 @@ export class ForeignSqliteReaderLane<T> {
 }
 
 export class ForeignSqliteReaderClient {
+  private readonly chatPublishedArtifacts: ForeignSqliteReaderLane<ChatArtifactIndexRead | null>
   private readonly cursorProfile: ForeignSqliteReaderLane<CursorDesktopProfileReadResult>
   private readonly openCodeBinderSessions: ForeignSqliteReaderLane<BinderSessionRow[]>
   private readonly openCodePromptFailure: ForeignSqliteReaderLane<OpenCodePromptFailureResult>
@@ -162,6 +172,12 @@ export class ForeignSqliteReaderClient {
       timeoutMs: options.timeoutMs ?? READ_TIMEOUT_MS[kind],
       idleTeardownMs: options.idleTeardownMs?.[kind] ?? DEFAULT_IDLE_TEARDOWN_MS[kind]
     })
+    this.chatPublishedArtifacts = new ForeignSqliteReaderLane(
+      'chatPublishedArtifacts',
+      parseChatArtifactIndexRead,
+      chatArtifactIndexReadFailure,
+      settings('chatPublishedArtifacts')
+    )
     this.cursorProfile = new ForeignSqliteReaderLane(
       'cursorProfile',
       parseCursorProfileReadResult,
@@ -187,6 +203,19 @@ export class ForeignSqliteReaderClient {
       openCodeGoStoredCredentialUnreadable,
       settings('openCodeGoCredential')
     )
+  }
+
+  /** Null when the worker cannot answer; the caller keeps its index state. */
+  readChatPublishedArtifacts(
+    dbPath: string,
+    state: ChatArtifactIndexState | null
+  ): Promise<ChatArtifactIndexRead | null> {
+    return this.chatPublishedArtifacts.read(dbPath, (id) => ({
+      id,
+      kind: 'chatPublishedArtifacts',
+      dbPath,
+      state
+    }))
   }
 
   readCursorProfile(dbPath: string): Promise<CursorDesktopProfileReadResult> {
@@ -216,6 +245,7 @@ export class ForeignSqliteReaderClient {
   }
 
   dispose(): void {
+    this.chatPublishedArtifacts.dispose()
     this.cursorProfile.dispose()
     this.openCodeBinderSessions.dispose()
     this.openCodePromptFailure.dispose()

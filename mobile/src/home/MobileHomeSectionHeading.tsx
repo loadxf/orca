@@ -17,6 +17,9 @@ export function MobileHomeSectionHeading(props: {
   asideIcon?: LucideIcon
   /** Turns the aside into a link. */
   onAsidePress?: () => void
+  /** Makes the heading a button that folds its section; `expanded` turns its chevron. */
+  expanded?: boolean
+  onToggle?: () => void
 }) {
   const styles = useThemedStyles(stylesSheet)
   const colors = useMobileColors()
@@ -50,6 +53,8 @@ export function MobileHomeSectionHeading(props: {
         .join(', ')}
       trailing={note}
       action={link}
+      expanded={props.expanded}
+      onToggle={props.onToggle}
       first={props.first}
     />
   )

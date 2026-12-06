@@ -20,6 +20,7 @@ import { parseExecutionHostId } from '../../../../shared/execution-host/executio
 import { WorktreeRemove } from '../../../../shared/rpc-contract/workspaces/worktree-params'
 import { createPairingDirectEndpointsReader } from './pairing/network/pairing-direct-endpoints'
 import { socketPairingRpcContext } from './runtime-rpc-socket-pairing-context'
+import { phoneRelayOwnerRefusal } from '../../../fork-pairing/phone-owner-gate'
 
 export class RuntimeRpcWebSocketDispatch extends RuntimeRpcMobileDevices {
   private readonly stagedReplies = new RuntimeRpcStagedReplies(() => this.runtime.getRuntimeId())
@@ -99,6 +100,12 @@ export class RuntimeRpcWebSocketDispatch extends RuntimeRpcMobileDevices {
         )
       )
     } else {
+      // A windowless server takes a relayed command as the owner's, so the owner check happens here.
+      const ownerRefusal = phoneRelayOwnerRefusal(request.method, socket.device.deviceId)
+      if (ownerRefusal) {
+        reply(JSON.stringify(this.buildError(request.id, 'runtime_error', ownerRefusal)))
+        return null
+      }
       this.mobileDesktopRelay.forward(
         {
           connectionId: socket.connectionId,

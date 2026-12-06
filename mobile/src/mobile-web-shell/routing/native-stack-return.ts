@@ -1,6 +1,6 @@
 import { stringifyRouteHref } from '../../navigation/route-href'
 import {
-  parseMobileSessionAccessTarget,
+  isMobileSessionBotPanelTarget,
   parseMobileSessionItemTarget
 } from '../../session/mobile-session-item-target'
 import { nextPaneIntent, SESSION_PANE_INTENT_PARAM } from '../../session/session-pane-intent'
@@ -187,7 +187,7 @@ export function nativeSessionReturn(
     params: {
       paneKey,
       botItem:
-        parseMobileSessionItemTarget(botItem) || parseMobileSessionAccessTarget(botItem)
+        parseMobileSessionItemTarget(botItem) || isMobileSessionBotPanelTarget(botItem)
           ? botItem
           : undefined,
       paneIntent

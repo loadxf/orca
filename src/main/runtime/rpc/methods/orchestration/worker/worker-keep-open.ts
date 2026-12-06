@@ -9,7 +9,8 @@ import {
   paneAutoCloseState
 } from '../../../../orchestration/db/worker-terminal/worker-bound-terminals'
 import { callFederatedWorkerShow } from './observation/worker-observation'
-import { resolveStructuredWorkerIdentityForSession } from '../../../../orchestration/terminal-authority/structured-sessions/structured-worker-authority'
+import { workerChatParent } from './worker-chat-parent'
+import { readStructuredWorkerIdentityForSession } from '../../../../orchestration/terminal-authority/structured-sessions/structured-worker-identity-read'
 import {
   OrchestrationWorkerKeepOpenParams,
   OrchestrationWorkerSubjectParams
@@ -26,13 +27,23 @@ export const ORCHESTRATION_WORKER_KEEP_OPEN_METHODS = [
     params: OrchestrationWorkerSubjectParams,
     handler: (params, { runtime }) => {
       const paneKey = resolveWorkerPaneKey(runtime, params)
+      // Only a chat is named this durably; its worker record outlives its dispatch and a restart.
+      const identity = params.sessionId
+        ? readStructuredWorkerIdentityForSession(params.sessionId, runtime.getOrchestrationDb())
+        : null
+      const parent = identity
+        ? workerChatParent(runtime.getOrchestrationDb(), identity, (pane) =>
+            runtime.getTerminalHandleForPaneKey(pane)
+          )
+        : null
       return {
         autoClose: paneKey
           ? paneAutoCloseState(runtime.getOrchestrationDb(), runtime, paneKey)
           : null,
-        // A chat's own worker record, which outlives its dispatch and a restart: clients hide its
-        // composer by it, as a person can't type into a worker. Only a chat is named this durably.
-        ...(params.sessionId ? { worker: paneKey !== null && paneKey !== undefined } : {})
+        // Clients hide a worker chat's composer by it, as a person can't type into a worker, and
+        // link to its parent's chat, where the person directs it.
+        ...(params.sessionId ? { worker: paneKey !== null && paneKey !== undefined } : {}),
+        ...(parent ? { parent } : {})
       }
     }
   }),
@@ -90,8 +101,9 @@ function resolveWorkerPaneKey(
   params: { paneKey?: string; sessionId?: string; terminal?: string }
 ): string | null | undefined {
   if (params.sessionId) {
-    // Durable identity, not live authority: a closing chat's tab must still be keepable.
-    return resolveStructuredWorkerIdentityForSession(params.sessionId, runtime.getOrchestrationDb())
+    // Durable identity, not live authority: a closing chat's tab must still be keepable. Read-only,
+    // as clients poll it: a released worker must stay unregistered.
+    return readStructuredWorkerIdentityForSession(params.sessionId, runtime.getOrchestrationDb())
       ?.paneKey
   }
   return params.paneKey ?? (params.terminal ? runtime.getTerminalPaneKey(params.terminal) : null)

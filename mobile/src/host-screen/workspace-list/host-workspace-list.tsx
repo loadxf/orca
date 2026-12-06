@@ -31,6 +31,7 @@ import { useRepoLookById } from '../catalog/host-repo-looks'
 import { HostProjectsSectionHeader, HostSectionHeader } from './host-section-header'
 import { PROJECTS_SECTION_GROUP_KEY } from '../../../../src/shared/sidebar-list/sections/group-keys'
 import { useSlowPendingKeys } from './use-slow-pending-keys'
+import { useHostBotNewChat } from './use-host-bot-new-chat'
 import { FoldRow, useHostListFolds } from './host-list-fold'
 import { useReduceMotion } from '../../platform/accessibility/use-reduced-motion'
 import { useHostMutationDrafts } from '../../query/host-mutation-drafts'
@@ -152,6 +153,7 @@ export function HostWorkspaceList({
   const toggleCollapsed = folds.toggle
   const { setActionTarget } = state
   const { openWorktreeSession, setWorktreeUnread, togglePin } = actions
+  const startBotChat = useHostBotNewChat(controller)
   const canCreate = connState === 'connected' && !isReadOnly
   const { pinnedIds } = state
   // The writes change identity with every catalog read; rows keep one callback so a poll that
@@ -250,6 +252,7 @@ export function HostWorkspaceList({
               unsavedName={unsavedRename(renameDrafts, hostId, item)}
               pairedHostId={hostId ?? null}
               client={controller.client}
+              onBotNewChat={startBotChat}
               // worktree.set resolves git worktrees only, so a folder workspace offers no swipe.
               {...(swipeable(item, view)
                 ? {
@@ -282,7 +285,8 @@ export function HostWorkspaceList({
       setActionTarget,
       toggleWorktreeLineage,
       offline,
-      controller.client
+      controller.client,
+      startBotChat
     ]
   )
 

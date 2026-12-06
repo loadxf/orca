@@ -4,6 +4,8 @@ import type {
 } from './client-state/bridge-rpc-client-contract'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import { emitPageAppInactive } from './page-lifecycle/bridge-app-inactive'
+import { emitPageHeaderRailPress } from './native-capabilities/bridge-header-rail'
+import { createBridgeClientHeaderRail } from './client-state/bridge-client-header-rail'
 import { createPageSwapSafety } from './page-lifecycle/page-swap-safety'
 import type { SendRequestOptions } from '../../transport/rpc/unvalidated-rpc-request-port'
 import type { ConnectionState } from '../../transport/connection/connection-state'
@@ -149,6 +151,7 @@ export function createBridgeRpcClient(options: BridgeRpcClientOptions): BridgeRp
       shellSession.accept(message)
       back.reassert()
       terminalKeys.reassert()
+      headerRail.reassert()
     },
     acceptState: (connection) => acceptState(cache.apply(connection)),
     acceptConnectionPath: (connection) => acceptState(cache.applyPath(connection)),
@@ -172,7 +175,8 @@ export function createBridgeRpcClient(options: BridgeRpcClientOptions): BridgeRp
         )
       notifications.notifySwapSafe(safe, round)
     },
-    acceptTerminalKey: (key, inputOwner) => terminalKeys.accept(key, inputOwner)
+    acceptTerminalKey: (key, inputOwner) => terminalKeys.accept(key, inputOwner),
+    acceptHeaderRailPress: emitPageHeaderRailPress
   })
 
   function receive(json: string): void {
@@ -280,6 +284,7 @@ export function createBridgeRpcClient(options: BridgeRpcClientOptions): BridgeRp
     hasGrant
   })
   const terminalKeys = createBridgeClientTerminalKeys(notifications.notifyTerminalKeyRailClaim)
+  const headerRail = createBridgeClientHeaderRail(notifications.notifyHeaderRail)
 
   const unsubscribeFromMessages = options.onMessage(receive)
   handshake.start()
@@ -329,6 +334,8 @@ export function createBridgeRpcClient(options: BridgeRpcClientOptions): BridgeRp
     close,
     ...shellSessionListeners(shellSession),
     claimTerminalKeyRail: terminalKeys.claim,
+    notifyHeaderRail: headerRail.publish,
+    notifyHeaderRailNewChat: notifications.notifyHeaderRailNewChat,
     getShellSession: shellSession.current,
     nativeRequestRoom: () => bridgePendingRequestCap(true) - requests.size,
     clearRouteParam: (param, value) => posted(routeParamClearFrame(param, value))

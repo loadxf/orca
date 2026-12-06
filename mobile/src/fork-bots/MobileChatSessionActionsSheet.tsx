@@ -8,9 +8,11 @@ import { ListRow } from '../components/list/ListRow'
 import { SheetHeader } from '../components/nav-bar/SheetHeader'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
+import { spacing } from '../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import { useMobileForkChatContext } from './mobile-fork-chat-context'
+import { usePrefetchMobileSwitchProviders } from './mobile-switch-providers'
 import {
   mobileForkActionErrorText,
   runMobileFinishChat,
@@ -27,6 +29,8 @@ export type MobileForkChatActionsProps = {
   current?: { agent: string | null; model: string | null }
   /** Closes the sheet these rows sit in. */
   onCloseParent: () => void
+  /** A group with no header of its own follows, so this one keeps the gap between groups. */
+  spacedBelow?: boolean
   openChat?: (target: MobileForkChatOpenTarget) => void
   showToast?: (message: string, durationMs?: number) => void
 }
@@ -35,11 +39,13 @@ export type MobileForkChatActionsProps = {
 export function MobileChatSessionActionsSection({
   isWorking,
   currentModel,
-  onCloseParent
+  onCloseParent,
+  spacedBelow
 }: {
   isWorking: boolean
   currentModel: string | null
   onCloseParent: () => void
+  spacedBelow?: boolean
 }): React.JSX.Element | null {
   const chat = useMobileForkChatContext()
   if (!chat?.client || !chat.sessionId) {
@@ -52,6 +58,7 @@ export function MobileChatSessionActionsSection({
       isWorking={isWorking}
       current={{ agent: chat.agent, model: currentModel }}
       onCloseParent={onCloseParent}
+      spacedBelow={spacedBelow}
       openChat={chat.openChat}
       showToast={chat.showToast}
     />
@@ -65,13 +72,16 @@ export function MobileForkChatActions({
   isWorking,
   current,
   onCloseParent,
+  spacedBelow = false,
   openChat,
   showToast
 }: MobileForkChatActionsProps): React.JSX.Element {
   const colors = useMobileColors()
+  const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
   const [finishing, setFinishing] = useState(false)
   const [drawer, setDrawer] = useState<ActionDrawerKind>(null)
+  usePrefetchMobileSwitchProviders(client, sessionId)
 
   const handleFinish = (): void => {
     if (finishing) {
@@ -108,7 +118,7 @@ export function MobileForkChatActions({
 
   return (
     <>
-      <ListGroup separatorInset={LIST_LEADING_INSET}>
+      <ListGroup separatorInset={LIST_LEADING_INSET} style={spacedBelow ? styles.group : undefined}>
         <ListRow
           title={t('fork.switchModel.menuItem', 'Switch provider…')}
           leading={<ArrowLeftRight size={17} color={colors.textSecondary} />}
@@ -230,6 +240,8 @@ export function MobileForkChatActionPanel({
 }
 
 const stylesSheet = themedStyleSheet(() => ({
+  // Settings' gap between groups: the model and effort rows follow with no header of their own.
+  group: { marginBottom: spacing.lg },
   sheet: {
     paddingBottom: 16
   }

@@ -2,7 +2,10 @@ import { AlertTriangle } from 'lucide-react'
 import React from 'react'
 import type { Translate } from '@/i18n/use-translate'
 import type { ProviderRateLimits } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
-import { getProviderDisplayName } from '../../../../../shared/agent-usage/display/usage-provider-windows'
+import {
+  getProviderDisplayName,
+  isBalanceOnlyUsage
+} from '../../../../../shared/agent-usage/display/usage-provider-windows'
 import {
   getProviderUsageStatusLabel,
   isUsageWaitingForCli
@@ -14,7 +17,10 @@ import { getUsageRosterRowState } from './usage-roster-row-state'
 export function getUsageChipDescription(p: ProviderRateLimits, t: Translate): string | null {
   const describe =
     p.status === 'unavailable' ||
-    (p.status === 'error' && !isUsageWaitingForCli(p) && !getTightestUsageSection(p, t, 'all'))
+    (p.status === 'error' &&
+      !isUsageWaitingForCli(p) &&
+      !getTightestUsageSection(p, t, 'all') &&
+      !isBalanceOnlyUsage(p))
   if (!describe) {
     return null
   }

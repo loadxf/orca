@@ -157,6 +157,16 @@ export function StatusBarVisibilityMenu({
           </DropdownMenuCheckboxItem>
         )}
         <DropdownMenuCheckboxItem
+          checked={statusBarItems.includes('dsh')}
+          onCheckedChange={() => {
+            recordFeatureInteraction('usage-tracking')
+            toggleStatusBarItem('dsh')
+          }}
+        >
+          <AgentIcon agent="dsh" size={14} />
+          {t('fork.usage.dsh.menuItem', 'DeepSeek Usage')}
+        </DropdownMenuCheckboxItem>
+        <DropdownMenuCheckboxItem
           checked={statusBarItems.includes('cursor')}
           onCheckedChange={() => {
             recordFeatureInteraction('usage-tracking')

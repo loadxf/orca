@@ -80,7 +80,8 @@ export abstract class RateLimitServicePolling extends RateLimitServiceFetchQueue
       antigravity: this.state.antigravity,
       cursor: this.state.cursor,
       zcode: this.state.zcode,
-      muse: this.state.muse
+      muse: this.state.muse,
+      dsh: this.state.dsh
     }
     // Disabled or hidden providers keep settled snapshots and must not force full refresh cycles.
     return Object.entries(byProvider)

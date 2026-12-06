@@ -57,6 +57,8 @@ export function resolveProviderUsagePolicy(
       return isTuiAgentEnabled('cursor', disabled) || usageSurfaceShown ? 'enabled' : 'disabled'
     case 'muse':
       return isTuiAgentEnabled('muse', disabled) && usageSurfaceShown ? 'enabled' : 'disabled'
+    case 'dsh':
+      return isTuiAgentEnabled('dsh', disabled) && usageSurfaceShown ? 'enabled' : 'disabled'
     case 'minimax':
       return usageSurfaceShown ? 'enabled' : 'disabled'
     case 'zcode':

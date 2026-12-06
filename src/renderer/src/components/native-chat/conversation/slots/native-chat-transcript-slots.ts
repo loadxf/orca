@@ -47,7 +47,8 @@ import {
 } from '../../messages/actions/native-chat-side-chat-fork-point'
 import { markNativeChatResponseActionsHang } from './native-chat-response-actions-hang'
 import { markNativeChatBarsOverCompaction } from './native-chat-bar-over-compaction'
-import { nativeChatBotIntroTurn, nativeChatShownRows } from './native-chat-quiet-turn-rows'
+import { nativeChatShownRows } from './native-chat-quiet-turn-rows'
+import { nativeChatBotIntroTurn } from '../../../../../../shared/native-chat/transcript/turns/native-chat-bot-intro-turn'
 import { nativeChatUndrawnAnswerSlots } from './native-chat-undrawn-quiet-answers'
 import type { Translate } from '../../../../i18n/use-translate'
 

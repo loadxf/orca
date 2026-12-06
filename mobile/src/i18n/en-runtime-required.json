@@ -409,6 +409,10 @@
       "toolValueMissing": "Enter a value for each row, or remove the row.",
       "toolValuesUnmoved": "A tool still holds its saved values. Reopen the bot’s tools to move them."
     },
+    "forkSettings": {
+      "assigned_one": "{{count}} assigned",
+      "assigned_other": "{{count}} assigned"
+    },
     "groups": {
       "items": {
         "needsYouCount_one": "{{count}} needs you",

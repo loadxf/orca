@@ -46,6 +46,8 @@ export const PAIRED_DESKTOP_METHODS = [
   'ui.get',
   'ui.recordFeatureInteraction',
   'ui.set',
+  // The desktop's per-workspace notification mute, one key at a time; it changes nothing else.
+  'ui.setWorkspaceNotificationMuted',
   // The desktop's accounts pane and project pickers target its active runtime, not a workspace's host.
   'accounts.consumeCodexResetCredit',
   // Adds or re-authenticates a Claude/Codex account on the Mac whose accounts.list the phone shows.
@@ -87,6 +89,11 @@ export const PAIRED_DESKTOP_METHODS = [
   'settings.updateTerminalQuickCommands',
   'terminal.getAutoRestoreFit',
   'terminal.setAutoRestoreFit',
+  // Orca plugins run in the Mac's app; enabling one still needs the approval fingerprint shown to the phone.
+  'plugins.getSystemEnabled',
+  'plugins.list',
+  'plugins.setEnabled',
+  'plugins.setSystemEnabled',
   // The desktop's own repo icons, as small data URLs.
   'sidebarInputs.repoIcons',
   ...MOBILE_MANAGED_SERVER_RPC_METHODS,

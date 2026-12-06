@@ -27,9 +27,11 @@ import {
   publishWorkerAutoClose,
   readPublishedWorkerAutoClose,
   readWorkerAutoCloseReply,
+  readWorkerChatParent,
   readWorkerChatReply,
   subscribeWorkerAutoClose,
-  type WorkerAutoCloseState
+  type WorkerAutoCloseState,
+  type WorkerChatParent
 } from '../../../../shared/orchestration/workers/worker-auto-close'
 
 /** A terminal pane, or a chat named by session: its owning host resolves the pane credential. */
@@ -83,7 +85,42 @@ export function readWorkerAutoClose(
 }
 
 // Only a yes is kept: a chat asked about before its worker record lands is asked again next time.
-const workerChats = new Map<string, true>()
+const workerChats = new Set<string>()
+// Who started each, as last said: a chat reused for a follow-up can have a new one.
+const workerChatParents = new Map<string, WorkerChatParent>()
+const workerChatListeners = new Set<() => void>()
+// A worker still being set up has no Dispatch, so no parent yet: asked again a few times.
+const PARENT_RETRY_MS = 15_000
+const PARENT_ASKS = 8
+
+function subscribeWorkerChats(listener: () => void): () => void {
+  workerChatListeners.add(listener)
+  return () => {
+    workerChatListeners.delete(listener)
+  }
+}
+
+function runLater(run: () => void, ms: number): () => void {
+  const timer = setTimeout(run, ms)
+  return () => clearTimeout(timer)
+}
+
+function recordWorkerChatParent(key: string, parent: WorkerChatParent | null): void {
+  if (parent && JSON.stringify(parent) !== JSON.stringify(workerChatParents.get(key))) {
+    workerChatParents.set(key, parent)
+    workerChatListeners.forEach((listener) => listener())
+  }
+}
+
+/** The chat or agent that started a worker chat, once its host has said; null otherwise. */
+export function useHostWorkerChatParent(
+  target: RuntimeClientTarget | undefined,
+  sessionId: string | undefined
+): WorkerChatParent | null {
+  const key = target && sessionId ? workerAutoCloseKey(target, { sessionId }) : null
+  const read = () => (key ? (workerChatParents.get(key) ?? null) : null)
+  return useSyncExternalStore(subscribeWorkerChats, read, read)
+}
 
 /** Whether a chat runs as a worker by its host's durable record, which a finished dispatch or a
  *  restart keeps; the person then reads the chat but has no composer. */
@@ -97,35 +134,47 @@ export function useHostWorkerChat(target: RuntimeClientTarget, sessionId: string
   })
   useEffect(() => {
     const { target, sessionId } = latest.current
-    if (workerChats.has(key)) {
-      setWorker(true)
-      return
-    }
-    setWorker(false)
+    // A known worker is asked again for its parent only, which a follow-up can change.
+    setWorker(workerChats.has(key))
     let live = true
-    void hostKeepsWorkersOpen(target)
-      .then((supported) =>
-        supported
-          ? callRuntimeRpc<unknown>(
-              target,
-              'orchestration.workerAutoClose',
-              { sessionId },
-              RPC_OPTIONS
-            )
-          : null
-      )
-      .then(readWorkerChatReply)
-      .catch(() => false)
-      .then((isWorker) => {
-        if (isWorker) {
-          workerChats.set(key, true)
-        }
-        if (live) {
-          setWorker(isWorker)
-        }
-      })
+    let cancelRetry = (): void => {}
+    let asks = 0
+    const ask = (): void => {
+      asks += 1
+      void hostKeepsWorkersOpen(target)
+        .then((supported) =>
+          supported
+            ? callRuntimeRpc<unknown>(
+                target,
+                'orchestration.workerAutoClose',
+                { sessionId },
+                RPC_OPTIONS
+              )
+            : null
+        )
+        .then((reply) => ({
+          worker: readWorkerChatReply(reply),
+          parent: readWorkerChatParent(reply)
+        }))
+        .catch(() => ({ worker: false, parent: null }))
+        .then(({ worker: isWorker, parent }) => {
+          if (isWorker) {
+            workerChats.add(key)
+            recordWorkerChatParent(key, parent)
+          }
+          if (!live) {
+            return
+          }
+          if (isWorker && parent === null && asks < PARENT_ASKS) {
+            cancelRetry = runLater(ask, PARENT_RETRY_MS)
+          }
+          setWorker(isWorker || workerChats.has(key))
+        })
+    }
+    ask()
     return () => {
       live = false
+      cancelRetry()
     }
   }, [key])
   return worker

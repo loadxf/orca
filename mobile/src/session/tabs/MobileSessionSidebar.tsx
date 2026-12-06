@@ -9,7 +9,7 @@ import {
 } from 'react-native'
 import { MotionView } from '../../components/motion/css-transition'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { Plus } from 'lucide-react-native'
+import { ChevronLeft, PanelLeft, Plus } from 'lucide-react-native'
 import { pressFeedbackStyle } from '../../components/controls/press-feedback'
 import { StatusDot } from '../../components/feedback/StatusDot'
 import { useNow } from '../../hooks/use-now'
@@ -21,7 +21,6 @@ import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import type { MobileSessionController } from '../use-mobile-session-controller'
 import type { MobileSessionTabSummary } from './mobile-session-tab-rows'
-import { MobileSessionOtherWorkspaces } from './MobileSessionOtherWorkspaces'
 import { MobileSessionSidebarPlaces } from './MobileSessionSidebarPlaces'
 import { MobileSessionSidebarTabs } from './MobileSessionSidebarTabs'
 import {
@@ -34,10 +33,15 @@ import {
   type MobileSessionTabStop
 } from './MobileSessionTabStopConfirm'
 import type { MobileSessionSidebar as SidebarState } from './use-mobile-session-sidebar'
+import { NavBarButton } from '../../components/nav-bar/NavBarButton'
+import { useHostProfile } from '../../host-catalog/use-host-profile'
+import { useHostDisplay } from '../../host-descriptors/use-host-display'
+import { useMenuDrawerGrant } from '../use-menu-drawer-grant'
 
 const PILL_HEIGHT = 48
 
-/** The sidebar's contents: the workspace, its places, its tabs (what needs you first), other workspaces. */
+/** The sidebar's contents: the way up to the computer, the workspace, its places, and its tabs (its
+ *  main chat, then what needs you). Docked beside the chat it also holds the app menu's button. */
 export function MobileSessionSidebar({
   controller,
   sidebar,
@@ -58,11 +62,11 @@ export function MobileSessionSidebar({
   const t = useMobileTranslation()
   const insets = useSafeAreaInsets()
   const tabs = useTabSummaries(summaries)
-  // The sidebar's one clock: the Older fold and the other workspaces' times read it.
+  // The sidebar's one clock: the Older fold reads it.
   const now = useNow(60_000)
+  const menuDrawer = useMenuDrawerGrant()
   const {
     hostId,
-    worktreeId,
     worktreeName,
     activeSessionTabId,
     switchSessionTab,
@@ -70,8 +74,11 @@ export function MobileSessionSidebar({
     handleOpenNewTab,
     createTabBusy,
     connState,
-    statusDot
+    statusDot,
+    requestOpenMenu,
+    requestOpenComputer
   } = controller
+  const computer = useHostDisplay(useHostProfile(hostId)).title
   const stopConfirm = useMobileSessionTabStopConfirm(
     handleCloseSessionTab,
     tabs,
@@ -146,6 +153,33 @@ export function MobileSessionSidebar({
         showsVerticalScrollIndicator={false}
       >
         <View ref={contentRef}>
+          <View style={styles.topRow}>
+            {/* Beside the chat the app menu opens from here, as the Claude app's sidebar does. */}
+            {sidebar.docked && menuDrawer ? (
+              <NavBarButton
+                accessibilityLabel={t('session.header.openMenu', 'Open menu')}
+                icon={PanelLeft}
+                onPress={requestOpenMenu}
+              />
+            ) : null}
+            <Pressable
+              style={styles.upRow}
+              accessibilityRole="button"
+              onPress={requestOpenComputer}
+              hitSlop={spacing.xs}
+            >
+              {({ pressed }) => (
+                <View style={[styles.upRowInner, pressed && styles.upRowPressed]}>
+                  <ChevronLeft size={16} color={colors.textSecondary} strokeWidth={2.2} />
+                  <Text style={styles.upText} numberOfLines={1}>
+                    {t('session.sidebar.allWorkspaces', 'All workspaces on {{computer}}', {
+                      computer
+                    })}
+                  </Text>
+                </View>
+              )}
+            </Pressable>
+          </View>
           <View style={styles.title}>
             <Text style={styles.titleText} numberOfLines={2} accessibilityRole="header">
               {worktreeName || t('session.header.terminalTitle', 'Terminal')}
@@ -169,9 +203,9 @@ export function MobileSessionSidebar({
             onPick={onPick}
             onStopTabs={onStopTabs}
             onCurrentLayout={revealCurrent}
+            homeChatId={controller.routeBot?.bot.chatSessionId ?? null}
             client={controller.client}
           />
-          <MobileSessionOtherWorkspaces hostId={hostId} worktreeId={worktreeId} now={now} />
         </View>
       </ScrollView>
       <SidebarFade height={pillBottom + PILL_HEIGHT + spacing.xl} />
@@ -216,6 +250,25 @@ const stylesSheet = themedStyleSheet((colors, scheme) => ({
   },
   // Row fills run 8 pt in from the panel's left and 4 from its right, so marks sit 20 pt in.
   content: { paddingLeft: spacing.sm, paddingRight: spacing.xs },
+  topRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    minHeight: 44,
+    marginBottom: spacing.xs
+  },
+  upRow: { flexShrink: 1, minWidth: 0 },
+  upRowInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xxs,
+    minHeight: 44,
+    paddingLeft: spacing.sm,
+    paddingRight: spacing.sm,
+    borderRadius: radii.control
+  },
+  upRowPressed: { opacity: feedback.pressedOpacity },
+  upText: { ...type.rowSubtitle, flexShrink: 1, color: colors.textSecondary },
   // A drawer's title, not a page's: 18 pt, with the repository under it.
   title: { paddingLeft: spacing.md, paddingRight: spacing.sm, gap: spacing.xxs },
   titleText: { ...type.detailTitle, color: colors.textPrimary },

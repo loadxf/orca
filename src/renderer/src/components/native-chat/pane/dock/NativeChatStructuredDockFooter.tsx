@@ -50,7 +50,14 @@ export function NativeChatStructuredDockFooter({
   return (
     <>
       <NativeChatDockStandaloneJoinedCardSlot />
-      {workerChat ? <WorkerChatNote /> : null}
+      {workerChat ? (
+        <WorkerChatNote
+          tabId={pane.tabId}
+          target={pane.target}
+          sessionId={pane.sessionId}
+          paneKey={paneKey}
+        />
+      ) : null}
       {botServerDown && hostOutage ? (
         <BotServerOutageCard key={hostOutage.environmentId} outage={hostOutage} />
       ) : null}

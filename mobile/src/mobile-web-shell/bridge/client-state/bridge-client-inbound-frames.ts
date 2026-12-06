@@ -13,6 +13,10 @@ import type { BridgeConnectionSnapshot } from '../protocol/bridge-connection-sna
 import { reconstructBridgeError } from '../protocol/bridge-error-capture'
 import { BRIDGE_APP_INACTIVE_FRAME } from '../page-lifecycle/bridge-app-inactive'
 import { BRIDGE_APP_RESUMED_FRAME } from '../page-lifecycle/bridge-app-resumed'
+import {
+  BRIDGE_HEADER_RAIL_PRESS_FRAME,
+  type BridgeHeaderRailPress
+} from '../native-capabilities/bridge-header-rail'
 
 export type BridgeInboundFramePort = {
   requests: BridgeClientRequests
@@ -26,6 +30,7 @@ export type BridgeInboundFramePort = {
   acceptAppInactive: () => void
   acceptAppResumed: (round: number, reloading: boolean) => void
   acceptTerminalKey: (key: BridgeTerminalKeyId, inputOwner?: string) => void
+  acceptHeaderRailPress: (press: BridgeHeaderRailPress) => void
 }
 
 function describeStreamFailure(error: unknown): string {
@@ -82,6 +87,13 @@ export function createBridgeInboundFrameReader(
         return
       case 'terminalKey':
         port.acceptTerminalKey(message.key, message.inputOwner)
+        return
+      case BRIDGE_HEADER_RAIL_PRESS_FRAME:
+        port.acceptHeaderRailPress({
+          button: message.button,
+          owner: message.owner,
+          ...(message.anchor ? { anchor: message.anchor } : {})
+        })
         return
       case 'reply':
         if (!requests.has(message.id)) {

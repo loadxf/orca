@@ -3,6 +3,7 @@ import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { useSessionRouteRequest } from './use-session-route-request'
 import { SESSION_PANE_INTENT_PARAM } from './session-pane-intent'
 import {
+  isMobileSessionBotSettingsTarget,
   parseMobileSessionAccessTarget,
   parseMobileSessionItemTarget,
   type MobileSessionItemLink,
@@ -21,6 +22,9 @@ export function useMobileSessionItemLink(
     return { pending: target, selection: target }
   })
   const [access, setAccess] = useState(() => parseMobileSessionAccessTarget(arrival?.value))
+  const [botSettings, setBotSettings] = useState(() =>
+    isMobileSessionBotSettingsTarget(arrival?.value)
+  )
   const current = useRef(request.pending)
   const seen = useRef(arrival)
   useEffect(() => {
@@ -32,6 +36,7 @@ export function useMobileSessionItemLink(
     current.current = target
     setRequest({ pending: target, selection: target })
     setAccess(parseMobileSessionAccessTarget(arrival?.value))
+    setBotSettings(isMobileSessionBotSettingsTarget(arrival?.value))
   }, [arrival])
   const complete = useCallback(
     (target: MobileSessionItemTarget, outcome: MobileSessionItemOutcome) => {
@@ -66,7 +71,8 @@ export function useMobileSessionItemLink(
             requestId: access,
             reviewed: () => setAccess((current) => (current === access ? null : current))
           }
-        : null
+        : null,
+      botSettings: botSettings ? { opened: () => setBotSettings(false) } : null
     }
-  }, [access, complete, request])
+  }, [access, botSettings, complete, request])
 }

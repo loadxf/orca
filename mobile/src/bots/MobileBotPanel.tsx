@@ -52,8 +52,8 @@ export type BotPanelOpen =
   | { tab: 'items' }
   | { item: string }
   | { access: string }
-  /** Settings, on one of its pages. */
-  | { settings: BotSettingsTarget }
+  /** Settings, on one of its pages, or on its list. */
+  | { settings: BotSettingsTarget | undefined }
   | { automation: string }
 
 export function MobileBotPanel(props: {

@@ -193,7 +193,7 @@ function messageProse(blocks: readonly NativeChatBlock[]): string {
 export function latestStructuredAgentSessionPrompt(
   items: readonly AgentJournalRenderItem[]
 ): string {
-  const body = latestStructuredAgentSessionUserItem(items)?.body
+  const body = latestStructuredAgentSessionUserItem(items, true)?.body
   if (body?.kind !== 'message') {
     return ''
   }
@@ -203,8 +203,11 @@ export function latestStructuredAgentSessionPrompt(
     : (tookOverPrompt(body) ?? messageProse(connectorMessageShownBlocks(body)))
 }
 
+/** `asked`: skips Orca's hidden sends (a card's answer, Finalize's review), which the chat never
+ *  draws, so no preview shows them; journal-sql-status-items keeps the same rule in SQL. */
 export function latestStructuredAgentSessionUserItem(
-  items: readonly AgentJournalRenderItem[]
+  items: readonly AgentJournalRenderItem[],
+  asked = false
 ): AgentJournalRenderItem | null {
   for (let index = items.length - 1; index >= 0; index -= 1) {
     const item = items[index]
@@ -212,7 +215,8 @@ export function latestStructuredAgentSessionUserItem(
       item?.body.kind === 'message' &&
       item.body.role === 'user' &&
       isRootAgentJournalItem(item) &&
-      !isStructuredAgentSessionCommandEntry(item.body)
+      !isStructuredAgentSessionCommandEntry(item.body) &&
+      !(asked && item.body.origin === 'card-answer')
     ) {
       return item
     }

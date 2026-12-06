@@ -7,7 +7,9 @@ export const BridgePageGeometrySchema = z.object({
     .array(z.object({ x: coordinate, y: coordinate, width: coordinate, height: coordinate }))
     .max(16),
   sideRail: z.boolean(),
-  directionPadAvailable: z.boolean().optional()
+  directionPadAvailable: z.boolean().optional(),
+  /** The shell draws the chat header's buttons in the side column, so the page's header leaves them out. */
+  headerRail: z.boolean().optional()
 })
 export type BridgePageGeometry = z.infer<typeof BridgePageGeometrySchema>
 export const EMPTY_PAGE_GEOMETRY: BridgePageGeometry = { occlusions: [], sideRail: false }
@@ -15,6 +17,7 @@ export function samePageGeometry(a: BridgePageGeometry, b: BridgePageGeometry): 
   return (
     a.sideRail === b.sideRail &&
     a.directionPadAvailable === b.directionPadAvailable &&
+    a.headerRail === b.headerRail &&
     a.occlusions.length === b.occlusions.length &&
     a.occlusions.every((rect, i) => {
       const other = b.occlusions[i]

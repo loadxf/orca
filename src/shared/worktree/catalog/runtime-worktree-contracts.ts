@@ -42,6 +42,8 @@ export type RuntimeWorktreeAgentRow = {
   /** The host's Orca id for this agent's conversation (a chat's /clear root); old hosts omit it. */
   orcaSessionId?: string
   parentPaneKey: string | null
+  /** A chat the orchestration record keeps as a worker, after `parentPaneKey`'s dispatch has aged out. Old hosts omit it. */
+  worker?: true
   state: AgentStatusState
   workingMode?: AgentWorkingMode
   agentType: AgentType | null

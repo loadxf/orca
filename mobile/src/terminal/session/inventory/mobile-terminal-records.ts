@@ -1,4 +1,5 @@
 import type {
+  RuntimeMobileSessionAgentTab,
   RuntimeMobileSessionTerminalTab,
   RuntimeMobileTerminalTheme
 } from '../../../../../src/shared/remote-runtime/session-graph/runtime-mobile-session-tab-contracts'
@@ -68,17 +69,16 @@ type MobileSessionTabLike =
       isActive?: boolean
     }
   | (Partial<MobileBrowserTab> & { type: 'browser'; id: string })
-  | {
+  | (Partial<Pick<RuntimeMobileSessionAgentTab, 'forked' | 'worker' | 'botHome'>> & {
       type: 'agent-session'
       id: string
       title?: string
       sessionId?: string
       agent?: string
-      forked?: true
       chatStatus?: unknown
       unread?: true
       isActive?: boolean
-    }
+    })
 
 export function mobileTerminalThemesEqual(
   left: RuntimeMobileTerminalTheme | null | undefined,
@@ -203,6 +203,8 @@ function mobileSessionTabEqual(
         a.sessionId === b.sessionId &&
         a.agent === b.agent &&
         a.forked === b.forked &&
+        a.worker === b.worker &&
+        a.botHome === b.botHome &&
         a.unread === b.unread &&
         JSON.stringify(a.chatStatus ?? null) === JSON.stringify(b.chatStatus ?? null)
       )

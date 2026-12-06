@@ -26,7 +26,12 @@ import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import type { ActionSheetAction } from '../sheets/ActionSheetModal'
 import { useWindowSafeAreaInsets } from '../../layout/side-safe-area'
-import { placePullDownMenu, type PullDownMenuPlacement } from './pull-down-menu-placement'
+import {
+  placePullDownMenu,
+  type PullDownMenuAnchor,
+  type PullDownMenuPlacement
+} from './pull-down-menu-placement'
+import { currentSoftKeyboardHeight } from '../../platform/keyboard/keyboard-occlusion'
 import { useMotionState } from '../motion/page-motion'
 import { MotionView } from '../motion/css-transition'
 import { EASE_OUT } from '../motion/sheet-motion-values'
@@ -39,13 +44,21 @@ type PullDownMenuProps = {
   visible: boolean
   /** The button the menu drops from. */
   anchorRef: RefObject<HostInstance | null>
+  /** Where the button is when it is drawn outside this window's views (a side status column); wins over `anchorRef`. */
+  anchorRect?: PullDownMenuAnchor | null
   /** Groups are separated by a thicker divider, like an iOS menu's sections. */
   groups: readonly (readonly ActionSheetAction[])[]
   onClose: () => void
 }
 
 // The iOS pull-down: a small menu dropping from the button that opened it, instead of a sheet from the bottom.
-export function PullDownMenu({ visible, anchorRef, groups, onClose }: PullDownMenuProps) {
+export function PullDownMenu({
+  visible,
+  anchorRef,
+  anchorRect,
+  groups,
+  onClose
+}: PullDownMenuProps) {
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
@@ -64,10 +77,17 @@ export function PullDownMenu({ visible, anchorRef, groups, onClose }: PullDownMe
     if (!visible) {
       return
     }
-    anchorRef.current?.measureInWindow((x, y, width, height) => {
-      setPlacement(placePullDownMenu({ anchor: { x, y, width, height }, window, insets }))
-    })
-  }, [anchorRef, visible, window.width, window.height, insets])
+    const place = (anchor: PullDownMenuAnchor) =>
+      setPlacement(
+        // Read as the menu opens, so closed menus never redraw on the keyboard.
+        placePullDownMenu({ anchor, window, insets, keyboardHeight: currentSoftKeyboardHeight() })
+      )
+    if (anchorRect) {
+      place(anchorRect)
+      return
+    }
+    anchorRef.current?.measureInWindow((x, y, width, height) => place({ x, y, width, height }))
+  }, [anchorRef, anchorRect, visible, window.width, window.height, insets])
 
   // The modal goes once the close has played; reopening mid-close keeps it and grows back from there.
   useEffect(() => {

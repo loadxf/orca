@@ -100,6 +100,33 @@ export const FINISH_REVIEW_PROMPT = [
   `2) If NOTHING from this chat is still open, reply ONLY with the single token: ${FINISH_COMPLETE_SENTINEL}`
 ].join('\n')
 
+/** How the review's own turn ended, as Orca watched it: its outcome and words, or why it has none. */
+export type FinishReviewTurnEnd =
+  | 'timed_out'
+  | { unavailable: string }
+  | { outcome: string; message: string }
+
+/** Only the review turn's own clean, non-empty answer counts; anything else must archive nothing. */
+export function finishReviewReplyOf(ended: FinishReviewTurnEnd): string {
+  if (ended === 'timed_out') {
+    throw new Error('finish_timeout: the chat took too long to complete its Finalize review.')
+  }
+  if ('unavailable' in ended) {
+    throw new Error('finish_review_failed: Orca couldn’t read the Finalize review’s answer.')
+  }
+  if (ended.outcome === 'cancellation' || ended.outcome === 'superseded') {
+    throw new Error('finish_stopped: the Finalize review was stopped before it answered.')
+  }
+  if (ended.outcome !== 'success') {
+    throw new Error('finish_review_failed: the Finalize review did not complete cleanly.')
+  }
+  const reply = ended.message.trim()
+  if (!reply) {
+    throw new Error('finish_review_failed: the chat gave no answer to the Finalize review.')
+  }
+  return reply
+}
+
 export type FinishReviewVerdict =
   | { outcome: 'still-open'; items: string[] }
   | { outcome: 'complete' }

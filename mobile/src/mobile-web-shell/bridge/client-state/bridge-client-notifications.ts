@@ -1,4 +1,10 @@
 import type { BridgeTerminalToolbar } from '../native-capabilities/bridge-terminal-key'
+import {
+  BRIDGE_HEADER_RAIL_CLAIM_NOTIFY,
+  BRIDGE_HEADER_RAIL_GRANT,
+  BRIDGE_HEADER_RAIL_NEW_CHAT_NOTIFY,
+  type BridgeHeaderRail
+} from '../native-capabilities/bridge-header-rail'
 import type { ForegroundNudgeReason } from '../../../transport/connection/connection-state'
 import {
   BRIDGE_EXTERNAL_LINK_GRANT,
@@ -56,6 +62,9 @@ export type BridgeClientNotifications = {
     inputOwner?: string,
     toolbar?: BridgeTerminalToolbar
   ) => void
+  /** False for a shell without the column to draw them in. */
+  notifyHeaderRail: (header: BridgeHeaderRail | null) => boolean
+  notifyHeaderRailNewChat: () => boolean
 }
 
 export function createBridgeClientNotifications(
@@ -168,6 +177,17 @@ export function createBridgeClientNotifications(
           claimed
         })
       }
-    }
+    },
+    notifyHeaderRail: (header) =>
+      deps.hasGrant(BRIDGE_HEADER_RAIL_GRANT) &&
+      post({
+        v: BRIDGE_PROTOCOL_VERSION,
+        type: 'notify',
+        name: BRIDGE_HEADER_RAIL_CLAIM_NOTIFY,
+        header
+      }),
+    notifyHeaderRailNewChat: () =>
+      deps.hasGrant(BRIDGE_HEADER_RAIL_GRANT) &&
+      post({ v: BRIDGE_PROTOCOL_VERSION, type: 'notify', name: BRIDGE_HEADER_RAIL_NEW_CHAT_NOTIFY })
   }
 }

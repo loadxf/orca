@@ -1,3 +1,4 @@
+import { nativeChatBotIntroTurn } from '../../../../../../src/shared/native-chat/transcript/turns/native-chat-bot-intro-turn'
 import type { NativeChatMessage } from '../../../../../../src/shared/native-chat/native-chat-types'
 import type { NativeChatTurnStatus } from '../../../../../../src/shared/native-chat/transcript/turns/native-chat-turn-status'
 import { nativeChatQuietTurns } from '../../../../../../src/shared/native-chat/transcript/turns/native-chat-quiet-turns'
@@ -16,6 +17,8 @@ export function mobileNativeChatQuietTurns(
   ids: ReadonlySet<string>
   turns: ReadonlySet<string>
   shown: readonly NativeChatMessage[]
+  /** As desktop: a new bot's greeting-only first turn draws no bar under its intro. */
+  introTurn: string | undefined
 } {
   const changed = new Set(
     rows.flatMap((row, index) => (turnDiffs.get(row.id) !== undefined ? [turnKeys[index]] : []))
@@ -33,5 +36,6 @@ export function mobileNativeChatQuietTurns(
       ids.add(row.id)
     }
   }
-  return { ids, turns: quiet.turns, shown }
+  const introTurn = nativeChatBotIntroTurn({ turnKeys, turnStatuses: { completedByTurn } }, rows)
+  return { ids, turns: quiet.turns, shown, introTurn }
 }

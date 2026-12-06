@@ -5,6 +5,10 @@
  * and never answer, so the shell never reloads them.
  */
 import type { BRIDGE_APP_INACTIVE_FRAME } from './bridge-app-inactive'
+import type {
+  BRIDGE_HEADER_RAIL_PRESS_FRAME,
+  BridgeHeaderRailPress
+} from '../native-capabilities/bridge-header-rail'
 
 export const BRIDGE_APP_RESUMED_FRAME = 'appResumed'
 
@@ -15,5 +19,6 @@ export type BridgeAppFrame =
       readonly round: number
       readonly reloading?: true
     }
+  | ({ readonly type: typeof BRIDGE_HEADER_RAIL_PRESS_FRAME } & Readonly<BridgeHeaderRailPress>)
 
 export const BRIDGE_SWAP_SAFE_NOTIFY = 'swapSafe'

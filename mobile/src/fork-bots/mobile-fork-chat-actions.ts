@@ -92,18 +92,19 @@ export async function fetchMobileAgentChoices(client: RpcClient): Promise<BotAge
   return raw.agents.filter(isBotAgent)
 }
 
-/** Some chats may only continue on Claude; the host refuses any other pick for them. */
+/** Some chats may only continue on Claude; the host refuses any other pick for them. Null when the
+ *  computer couldn't be asked. */
 export async function fetchMobileContinueOnlyClaude(
   client: RpcClient,
   sessionId: string
-): Promise<boolean> {
+): Promise<boolean | null> {
   const limit = await sendMobileRpc(
     client,
     'bots.fork.continueWithModelLimit',
     { sessionId },
     10_000
   ).catch(() => null)
-  return isRecord(limit) && limit.onlyClaude === true
+  return isRecord(limit) ? limit.onlyClaude === true : null
 }
 
 /** A host refusal as the person can act on it; a phone not marked as the owner's says how to mark it. */

@@ -1,5 +1,6 @@
 // Keep this Electron-free so both worker and main-process clients can import it.
 
+import type { ChatArtifactIndexState } from './chat-published-artifacts-result'
 import type { OpenCodeSessionCursor } from './opencode-binder-sessions-result'
 import type { OpenCodePromptFailureQuery } from './opencode-prompt-failure-result'
 
@@ -27,7 +28,15 @@ type OpenCodeGoCredentialRequest = {
   dbPath: string
 }
 
+type ChatPublishedArtifactsRequest = {
+  id: number
+  kind: 'chatPublishedArtifacts'
+  dbPath: string
+  state: ChatArtifactIndexState | null
+}
+
 export type ForeignSqliteReaderRequest =
+  | ChatPublishedArtifactsRequest
   | CursorProfileRequest
   | OpenCodeBinderSessionsRequest
   | OpenCodePromptFailureRequest

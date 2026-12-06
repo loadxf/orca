@@ -4248,8 +4248,7 @@
     "sidebar": {
       "backTo": "Voltar para {{title}}",
       "needsYou": "Precisa de você",
-      "files": "Arquivos",
-      "otherWorkspaces": "Outros espaços de trabalho"
+      "files": "Arquivos"
     },
     "tabBar": {
       "oneTab": "1 aba",

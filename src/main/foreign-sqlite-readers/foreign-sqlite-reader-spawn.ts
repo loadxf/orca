@@ -1,11 +1,20 @@
-import { existsSync } from 'node:fs'
-import { stat } from 'node:fs/promises'
+import { access, stat } from 'node:fs/promises'
 import type { Worker } from 'node:worker_threads'
 import { spawnWorkerThread } from '../worker-threads/worker-thread-spawn'
-import { currentWorkerEntryLayout } from '../worker-threads/worker-thread-entry-path'
+import {
+  currentWorkerEntryLayout,
+  resolveWorkerThreadEntryPath
+} from '../worker-threads/worker-thread-entry-path'
 import type { CursorDesktopProfileReadResult } from './cursor-profile-result'
+import type {
+  ChatArtifactIndexRead,
+  ChatArtifactIndexState
+} from './chat-published-artifacts-result'
 import { ForeignSqliteReaderClient } from './foreign-sqlite-reader-client'
-import { resolveForeignSqliteReaderEntryPath } from './foreign-sqlite-reader-entry-path'
+import {
+  FOREIGN_SQLITE_READER_ENTRY_FILENAME,
+  locateForeignSqliteReaderEntry
+} from './foreign-sqlite-reader-entry-path'
 import type { BinderSessionRow, OpenCodeSessionCursor } from './opencode-binder-sessions-result'
 import type { OpenCodeGoStoredCredentialRead } from './opencode-go-credential-result'
 import type {
@@ -13,18 +22,36 @@ import type {
   OpenCodePromptFailureResult
 } from './opencode-prompt-failure-result'
 
-function defaultWorkerFactory(): Worker {
-  const workerPath = resolveForeignSqliteReaderEntryPath(currentWorkerEntryLayout(__dirname))
-  if (!existsSync(workerPath)) {
-    throw new Error(`Foreign SQLite reader entry not found: ${workerPath}`)
+// Found once, off the main thread: a per-spawn existence check would block every caller's first read.
+async function locateWorkerEntry(): Promise<string | null> {
+  const layout = currentWorkerEntryLayout(__dirname)
+  if (!layout.isPackaged || !layout.resourcesPath) {
+    return locateForeignSqliteReaderEntry(layout.moduleDir)
   }
-  return spawnWorkerThread(workerPath, { name: 'orca-foreign-sqlite-reader' })
+  const packaged = resolveWorkerThreadEntryPath(layout, FOREIGN_SQLITE_READER_ENTRY_FILENAME)
+  return access(packaged).then(
+    () => packaged,
+    () => null
+  )
 }
 
-let sharedClient: ForeignSqliteReaderClient | null = null
+let sharedClient: Promise<ForeignSqliteReaderClient> | null = null
 
-function getSharedClient(): ForeignSqliteReaderClient {
-  sharedClient ??= new ForeignSqliteReaderClient({ workerFactory: defaultWorkerFactory })
+function getSharedClient(): Promise<ForeignSqliteReaderClient> {
+  sharedClient ??= locateWorkerEntry().then((workerPath) => {
+    if (!workerPath) {
+      // Not cached, so a later call finds the entry once a rebuild restores it.
+      sharedClient = null
+    }
+    return new ForeignSqliteReaderClient({
+      workerFactory: (): Worker => {
+        if (!workerPath) {
+          throw new Error('Foreign SQLite reader entry not found.')
+        }
+        return spawnWorkerThread(workerPath, { name: 'orca-foreign-sqlite-reader' })
+      }
+    })
+  })
   return sharedClient
 }
 
@@ -103,7 +130,7 @@ export async function readCursorDesktopProfile(
       return cached.result
     }
   }
-  const result = await getSharedClient().readCursorProfile(dbPath)
+  const result = await (await getSharedClient()).readCursorProfile(dbPath)
   if (result.status === 'ok' && triplet.token !== null && triplet.settled) {
     lastCursorProfileByPath.set(dbPath, { stamp: triplet.token, result })
   } else {
@@ -112,15 +139,25 @@ export async function readCursorDesktopProfile(
   return result
 }
 
-/** OpenCode writes this database during every session, so a stat stamp would rarely skip the worker. */
-export function readOpenCodeGoCredential(dbPath: string): Promise<OpenCodeGoStoredCredentialRead> {
-  return getSharedClient().readOpenCodeGoCredential(dbPath)
+/** One agent-session journal read in the reader worker; null when the worker cannot answer. */
+export async function readChatPublishedArtifactsInWorker(
+  dbPath: string,
+  state: ChatArtifactIndexState | null
+): Promise<ChatArtifactIndexRead | null> {
+  return (await getSharedClient()).readChatPublishedArtifacts(dbPath, state)
 }
 
-export function readOpenCodePromptFailure(
+/** OpenCode writes this database during every session, so a stat stamp would rarely skip the worker. */
+export async function readOpenCodeGoCredential(
+  dbPath: string
+): Promise<OpenCodeGoStoredCredentialRead> {
+  return (await getSharedClient()).readOpenCodeGoCredential(dbPath)
+}
+
+export async function readOpenCodePromptFailure(
   query: OpenCodePromptFailureQuery
 ): Promise<OpenCodePromptFailureResult> {
-  return getSharedClient().readOpenCodePromptFailure(query)
+  return (await getSharedClient()).readOpenCodePromptFailure(query)
 }
 
 /** Return oldest-first rows after cursor; unreadable or unavailable readers answer []. */
@@ -138,7 +175,9 @@ export async function readOpenCodeBinderSessions(
   if (stamp !== null && lastEmptyOpenCodeBinderStampByPath.get(dbPath) === stamp) {
     return []
   }
-  const result = await getSharedClient().readOpenCodeBinderSessionsWithStatus(dbPath, cursor)
+  const result = await (
+    await getSharedClient()
+  ).readOpenCodeBinderSessionsWithStatus(dbPath, cursor)
   if (result.ok && result.value.length === 0 && stamp !== null && triplet.settled) {
     lastEmptyOpenCodeBinderStampByPath.set(dbPath, stamp)
   } else {

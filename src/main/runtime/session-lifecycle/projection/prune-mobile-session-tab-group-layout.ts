@@ -13,7 +13,7 @@ import type {
 } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import { mergeMobileSessionTabGroups } from './mobile-session-tab-merge'
 import { buildHeadlessMobileSessionTabGroups } from '../../terminal/surface/mobile-session-layout-projection'
-import { projectTabsWithBotHomePins } from './bot-home-pinned-projection'
+import { projectTabsWithChatRoles } from './mobile-session-chat-roles'
 import { inlineRuntimeBrowserTabFavicons } from './browser-tab-favicon-data-urls'
 import type { RuntimeMobileSessionProjectionHost } from './runtime-mobile-session-projection-contract'
 import type { RuntimePtyWorktreeRecord } from '../../terminal/records/runtime-terminal-state-records'
@@ -91,7 +91,13 @@ export abstract class OrcaRuntimeWithPruneMobileSessionTabGroupLayout extends Or
       structuredConversationTabNamer(snapshot.worktree, this.savedWorkspaceTabs(snapshot.worktree)),
       structuredConversationForked
     )
-    return projectTabsWithBotHomePins(this.store, snapshot, this.getMobileSessionProjectionHost())
+    return projectTabsWithChatRoles(
+      this.store,
+      snapshot,
+      this.getMobileSessionProjectionHost(),
+      () => this.getExistingOrchestrationDb(),
+      this.lookAround
+    )
   }
 
   refreshStructuredConversationTabTitle(workspaceId: string, sessionId: string): void {

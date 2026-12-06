@@ -284,7 +284,17 @@
       "usageLabel": "{{provider}} usage {{summary}}"
     },
     "workerChat": {
-      "note": "This is a worker chat. To change its work, message the bot or the agent that started it."
+      "note": "This is a worker chat. To change its work, message the bot or the agent that started it.",
+      "openParent": "Open the chat that started it"
+    },
+    "usage": {
+      "dsh": {
+        "menuItem": "DeepSeek Usage",
+        "toggleTitle": "DeepSeek usage",
+        "toggleSearchDescription": "Show the DeepSeek account balance in the status bar.",
+        "toggleDescription": "Show the balance of the DeepSeek account DeepSeek Harness signs in with.",
+        "keyword": "deepseek"
+      }
     }
   }
 }

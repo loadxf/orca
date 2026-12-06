@@ -1,6 +1,7 @@
 import type Database from '../../sqlite/sync-database'
 import type { AgentJournalCursor } from '../../../shared/agent-session/journal/agent-session-journal-identity'
 import type { AgentJournalRenderItem } from '../../../shared/agent-session/journal/agent-session-journal-types'
+import { JOURNAL_SHOWN_PROMPT_ROWS } from './database/journal-async-question-index'
 import { latestStructuredAgentSessionPrompt } from '../../../shared/agent-session/requests/structured-agent-session-latest-request'
 import { readAgentJournalTurn } from '../../../shared/agent-session/lifecycle/records/agent-session-turn-record'
 import { agentJournalSubmissionKey } from '../../../shared/agent-session/journal/agent-session-journal-item-key'
@@ -33,7 +34,7 @@ export function readJournalDomainLifecycle(
   if (operation.kind === 'latest-prompt') {
     const row = db
       .prepare(`SELECT payload_json FROM journal_items
-      WHERE session_id=? AND epoch=? AND hidden=0 AND prompt=1
+      WHERE session_id=? AND epoch=? AND hidden=0 AND ${JOURNAL_SHOWN_PROMPT_ROWS}
       ORDER BY sequence DESC,ordinal DESC LIMIT 1`)
       .get(...prefix)
     return {

@@ -31,6 +31,7 @@ import { ThreadLeadingMark } from '../../agents/presentation/ThreadLeadingMark'
 import { MobileUnreadCountBubble } from '../../fork-bots/MobileUnreadCountBubble'
 import { unreadAgentThreadCount } from '../../bots/mobile-bot-row-condition'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
+import type { MobileBotRowFacts } from '../../bots/host-bot-row-facts'
 import { HostContextPill } from './HostContextPill'
 import { HostKindIcon } from '../../components/icons/HostKindIcon'
 import { MobileRepoIcon } from '../../components/icons/MobileRepoIcon'
@@ -74,6 +75,8 @@ type Props = {
   onTogglePin?: (item: Worktree) => void
   /** The computer's client, for an agent row's Finish. */
   client?: RpcClient | null
+  /** A bot's row: starts a new chat with the bot. */
+  onBotNewChat?: (item: Worktree, facts: MobileBotRowFacts) => void
 }
 
 function WorktreeListRowComponent({
@@ -96,7 +99,8 @@ function WorktreeListRowComponent({
   onToggleRead,
   pinned = false,
   onTogglePin,
-  client = null
+  client = null,
+  onBotNewChat
 }: Props) {
   const colors = useMobileColors()
   const styles = useThemedStyles(worktreeListRowStylesSheet)
@@ -176,10 +180,12 @@ function WorktreeListRowComponent({
         view={view}
         isReadOnly={isReadOnly}
         pairedHostId={pairedHostId}
-        // The bot opens on its Home Chat, which no row under it lists.
+        // A bot's row starts a new chat with it; without a starter, it opens on its Home Chat.
         onPress={() => {
           const chat = view.botFacts?.line.chatSessionId
-          if (chat && onAgentPress) {
+          if (onBotNewChat && view.botFacts) {
+            onBotNewChat(item, view.botFacts)
+          } else if (chat && onAgentPress) {
             onAgentPress(item, chatPaneKey(chat))
           } else {
             onPress(item)

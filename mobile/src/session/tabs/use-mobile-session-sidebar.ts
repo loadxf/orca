@@ -13,13 +13,15 @@ import { useReduceMotion } from '../../platform/accessibility/use-reduced-motion
 import { REDUCED_MOTION_FADE_MS, SETTLE_SPRING } from '../../components/motion/sheet-motion-values'
 import { useBackClaim } from '../../navigation/use-back-claim'
 import { SESSION_DOCK_MIN_MAIN_WIDTH } from '../session-panel-host'
-import { HOST_DOCK_MIN_WIDTH } from '../../storage/preferences'
 import { triggerEdgeBump } from '../../platform/haptics/haptics'
+import { useFoldSplit } from '../../layout/use-fold-split'
+import type { FoldSplit } from '../../layout/fold-division'
+import { MENU_PANE_MIN_WIDTH, PAGE_PANE_MIN_WIDTH } from '../../home/menu/home-panes'
 
 /** How much of the session stays on screen, as a card at the left edge, while the sidebar is open. */
 export const SIDEBAR_PEEK = 80
 /** The docked column's width on wide screens. */
-export const SIDEBAR_DOCKED_WIDTH = 320
+const SIDEBAR_DOCKED_WIDTH = 320
 const DRAG_SLOP = 10
 const FLICK_VELOCITY = 500
 // A release lands where the card would be this long after, at the finger's speed.
@@ -34,6 +36,25 @@ function banded(progress: number): number {
   return progress <= 0 ? 0 : progress <= 1 ? progress : 2 - 1 / ((progress - 1) * RUBBER_BAND + 1)
 }
 
+/** Where the sidebar docks as the left pane beside the session: before the fold on an open book-posture
+ *  foldable, else a column on a wide screen with room for the session; null slides it over instead. */
+export function sessionSidebarDock(
+  wideLayout: boolean,
+  stageWidth: number,
+  fold: FoldSplit | null
+): { width: number; gap: number } | null {
+  // Two panes exactly where Home has two; a fold too far over for that slides it over rather than
+  // docking a column across the crease.
+  if (fold?.axis === 'vertical') {
+    return fold.start >= MENU_PANE_MIN_WIDTH && fold.size - fold.end >= PAGE_PANE_MIN_WIDTH
+      ? { width: fold.start, gap: fold.end - fold.start }
+      : null
+  }
+  return wideLayout && stageWidth >= SIDEBAR_DOCKED_WIDTH + SESSION_DOCK_MIN_MAIN_WIDTH
+    ? { width: SIDEBAR_DOCKED_WIDTH, gap: 0 }
+    : null
+}
+
 /**
  * The tabs sidebar's state: one progress value (0 closed, 1 open) that the card, the panel and
  * their shadow all read, so a reversed drag can never leave them out of step. Docked, it's a
@@ -41,11 +62,10 @@ function banded(progress: number): number {
  */
 export function useMobileSessionSidebar(wideLayout: boolean) {
   const [stageWidth, setStageWidth] = useState(0)
-  // Docks only where the session keeps a usable width beside it (the host list may share the row),
-  // and a source control or files panel still docks beside the session as before.
-  const docked =
-    wideLayout &&
-    stageWidth >= SIDEBAR_DOCKED_WIDTH + HOST_DOCK_MIN_WIDTH + SESSION_DOCK_MIN_MAIN_WIDTH
+  const fold = useFoldSplit()
+  // Measured first, so a session never docks from a guess at its width.
+  const dock = stageWidth > 0 ? sessionSidebarDock(wideLayout, stageWidth, fold) : null
+  const docked = dock !== null
   const [open, setOpen] = useState(false)
   // Drawn from its first frame until it has closed, so a closed sidebar builds no rows.
   const [shown, setShown] = useState(false)
@@ -97,6 +117,14 @@ export function useMobileSessionSidebar(wideLayout: boolean) {
   }
   const close = () => settle(0)
   const toggle = () => settle(openRef.current ? 0 : 1)
+
+  // Two panes show the workspace beside its chat from the start; hiding it is the header's choice.
+  // Leaving two panes puts it away, so a rotation never leaves it over the session.
+  useEffect(() => {
+    progress.value = docked ? 1 : 0
+    setOpen(docked)
+    setShown(docked)
+  }, [docked])
 
   // While open, Back (Android Back, the iOS edge swipe) closes the sidebar before leaving the workspace.
   useBackClaim(
@@ -153,6 +181,8 @@ export function useMobileSessionSidebar(wideLayout: boolean) {
 
   return {
     docked,
+    /** The docked column's width and the fold's gap after it; null while it slides over. */
+    dock,
     onStageLayout: (stage: number) => {
       width.value = stage
       setStageWidth(stage)

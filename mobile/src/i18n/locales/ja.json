@@ -4115,8 +4115,7 @@
     "sidebar": {
       "backTo": "{{title}} に戻る",
       "needsYou": "確認が必要",
-      "files": "ファイル",
-      "otherWorkspaces": "他のワークスペース"
+      "files": "ファイル"
     },
     "tabBar": {
       "oneTab": "1 個のタブ",
