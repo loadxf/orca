@@ -10,8 +10,7 @@ import {
   type ReactNode
 } from 'react'
 import { useRouter } from 'expo-router'
-// The context itself, not useIsFocused: a bar drawn outside a screen (a test, a root portal) has none and must not throw.
-import { IsFocusedContext } from 'expo-router/build/react-navigation/core/useIsFocused'
+import { useScreenFocused } from '../../navigation/use-screen-focused'
 import { useSideRailContent, useSideRailStrip } from '../../layout/side-rail'
 import { useMenuBarButtons } from '../../home/menu/MobileHomeMenuBar'
 import { MenuRailColumn, menuRailFits } from '../../home/menu/MobileHomeMenuRail'
@@ -92,7 +91,7 @@ export function useNavBarRail(
   enabled: boolean
 ): NavBarSlots {
   const screen = useContext(NavBarRailContext)
-  const focused = useContext(IsFocusedContext) === true
+  const focused = useScreenFocused()
   const strip = useSideRailStrip()
   const panes = useHomePanes()
   const router = useRouter()

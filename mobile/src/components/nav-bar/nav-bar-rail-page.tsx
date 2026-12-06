@@ -1,5 +1,4 @@
 import {
-  useContext,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -7,8 +6,7 @@ import {
   useSyncExternalStore,
   type ReactNode
 } from 'react'
-// The context itself, not useIsFocused: a bar drawn outside a screen has none and must not throw.
-import { IsFocusedContext } from 'expo-router/build/react-navigation/core/useIsFocused'
+import { useScreenFocused } from '../../navigation/use-screen-focused'
 import { usePageBridgeClientIfPresent } from '../../transport/connection/client-context.web'
 import { usePageGeometry } from '../../layout/reserved-regions.web'
 import { onPageHeaderRailPress } from '../../mobile-web-shell/bridge/native-capabilities/bridge-header-rail'
@@ -175,7 +173,7 @@ export function usePageNavBarRail(
   enabled: boolean
 ): NavBarSlots {
   const client = usePageBridgeClientIfPresent()
-  const focused = useContext(IsFocusedContext) === true
+  const focused = useScreenFocused()
   const geometry = usePageGeometry()
   const [mounted] = useState(() => (nextOwner += 1))
   const owner = `bar-${mounted}`

@@ -1,6 +1,5 @@
-import { useContext, useEffect, useLayoutEffect, useState } from 'react'
-// The context itself, not useIsFocused: a guard outside a screen has none and must not throw.
-import { IsFocusedContext } from 'expo-router/build/react-navigation/core/useIsFocused'
+import { useEffect, useLayoutEffect, useState } from 'react'
+import { useScreenFocused } from '../../navigation/use-screen-focused'
 
 /**
  * Settles a leave before New chat takes the page away. True when it took the leave over: it calls
@@ -14,7 +13,7 @@ const letGo: PageLeaveGuard = () => false
 
 /** While its screen is focused and `guard` is set, New chat from a side column asks it first. */
 export function usePageLeaveGuard(guard: PageLeaveGuard | null): void {
-  const focused = useContext(IsFocusedContext) === true
+  const focused = useScreenFocused()
   const [slot] = useState(() => ({ current: guard ?? letGo }))
   useLayoutEffect(() => {
     slot.current = guard ?? letGo
