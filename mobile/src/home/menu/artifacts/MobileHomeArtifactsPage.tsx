@@ -1,7 +1,7 @@
 import { ArrowUpRight, CloudOff, FileText, RefreshCw, type LucideIcon } from 'lucide-react-native'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Animated as ScrollAnimated, Linking, RefreshControl, View } from 'react-native'
-import { ListGroup, ListRow } from '../../../components/list/ListGroup'
+import { ListGroup, ListRow, SectionHeader } from '../../../components/list/ListGroup'
 import { MobileStateView } from '../../../components/feedback/MobileStateView'
 import type { HostProfile } from '../../../host-catalog/host-profile'
 import { useHostDisplay } from '../../../host-descriptors/use-host-display'
@@ -20,6 +20,7 @@ import {
   useMobileHomePageTitle
 } from '../../pages/MobileHomePageHeader'
 import type { MobileHomeData } from '../../use-mobile-home-data'
+import { MobileHomeChatArtifactsGroup } from './MobileHomeChatArtifactsGroup'
 import { readMobileArtifacts, type MobileArtifactsPage } from './mobile-artifacts-read'
 
 type HostArtifacts =
@@ -111,6 +112,7 @@ export function MobileHomeArtifactsPage(props: {
         ...current,
         [hostId]: {
           kind: 'listed',
+          chatArtifacts: now.chatArtifacts,
           artifacts: [...now.artifacts, ...next.artifacts.filter((a) => !seen.has(a.slug))],
           ...(next.nextCursor ? { nextCursor: next.nextCursor } : {})
         }
@@ -189,7 +191,11 @@ function HostArtifactsSection(props: {
   const heading = props.named ? (
     <MobileHomeSectionHeading
       title={hostName}
-      count={state.kind === 'listed' ? state.artifacts.length : undefined}
+      count={
+        state.kind === 'loading'
+          ? undefined
+          : (state.kind === 'listed' ? state.artifacts.length : 0) + state.chatArtifacts.length
+      }
       first={props.first}
     />
   ) : null
@@ -201,6 +207,10 @@ function HostArtifactsSection(props: {
       </>
     )
   }
+  const chatGroup =
+    state.chatArtifacts.length > 0 ? (
+      <MobileHomeChatArtifactsGroup hostId={props.host.id} artifacts={state.chatArtifacts} />
+    ) : null
   if (state.kind !== 'listed') {
     const unavailable: { icon: LucideIcon; title: string; message: string } =
       state.kind === 'signed-out'
@@ -249,6 +259,15 @@ function HostArtifactsSection(props: {
               : null
           }
         />
+        {chatGroup}
+      </>
+    )
+  }
+  if (state.artifacts.length === 0 && chatGroup) {
+    return (
+      <>
+        {heading}
+        {chatGroup}
       </>
     )
   }
@@ -261,7 +280,7 @@ function HostArtifactsSection(props: {
           title={t('home.artifacts.emptyTitle', 'No artifacts yet')}
           message={t(
             'home.artifacts.emptyBody',
-            'Pages a chat publishes to Orca Cloud from {{host}} show here.',
+            'Pages the chats on {{host}} publish to claude.ai, and pages {{host}} shares to Orca Cloud, show here.',
             { host: hostName }
           )}
         />
@@ -272,7 +291,10 @@ function HostArtifactsSection(props: {
   return (
     <>
       {heading}
-      <ListGroup style={props.named ? undefined : styles.firstGroup}>
+      {chatGroup ? (
+        <SectionHeader title={t('home.artifacts.fromOrcaCloud', 'Shared to Orca Cloud')} />
+      ) : null}
+      <ListGroup style={props.named || chatGroup ? undefined : styles.firstGroup}>
         {[
           ...state.artifacts.map((artifact) => (
             <ListRow
@@ -310,6 +332,7 @@ function HostArtifactsSection(props: {
             : [])
         ]}
       </ListGroup>
+      {chatGroup}
     </>
   )
 }

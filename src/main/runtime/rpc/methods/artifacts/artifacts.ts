@@ -6,6 +6,18 @@ import {
   SourceRequest,
   WriteRequest
 } from '../../../../../shared/rpc-contract/artifacts/artifacts-params'
+import type { ChatArtifactListing } from '../../../../artifacts/chat-artifacts/chat-published-artifact-index'
+
+async function readChatArtifactsForPhone(): Promise<ChatArtifactListing[]> {
+  try {
+    const { listChatPublishedArtifacts } =
+      await import('../../../../artifacts/chat-artifacts/chat-published-artifact-index')
+    return await listChatPublishedArtifacts()
+  } catch (error) {
+    console.warn('[artifacts] Could not read chat-published artifacts:', error)
+    return []
+  }
+}
 
 export const ARTIFACT_METHODS = [
   defineMethod({
@@ -19,12 +31,27 @@ export const ARTIFACT_METHODS = [
     permission: 'workspace',
     params: MobileListOptions,
     handler: async (params, { runtime }) => {
-      const page = await runtime.listArtifacts(params.cursor ? { cursor: params.cursor } : {})
+      // Chat-published pages ride on the first page only, and a cloud failure must not hide them.
+      const [cloud, chat] = await Promise.allSettled([
+        runtime.listArtifacts(params.cursor ? { cursor: params.cursor } : {}),
+        params.cursor ? Promise.resolve([]) : readChatArtifactsForPhone()
+      ])
+      const chatArtifacts = chat.status === 'fulfilled' ? chat.value : []
+      if (cloud.status === 'rejected') {
+        console.warn('[artifacts] Could not list Orca Cloud artifacts for a phone:', cloud.reason)
+        return {
+          status: 'failed',
+          message: 'Orca Cloud artifacts could not be listed.',
+          chatArtifacts
+        }
+      }
+      const page = cloud.value
       if (page.status !== 'ok') {
-        return page
+        return { ...page, chatArtifacts }
       }
       // Only what the phone lists leaves this computer, whatever else the cloud's reply carries.
       return {
+        chatArtifacts,
         status: page.status,
         value: {
           artifacts: page.value.artifacts.map(({ artifact, shareUrl }) => ({
