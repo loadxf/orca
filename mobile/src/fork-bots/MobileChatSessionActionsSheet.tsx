@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { HandoffBody } from './MobileForkChatActionBodies'
 import { SwitchProviderBody } from './MobileSwitchProviderBody'
 import { ActivityIndicator, Keyboard, View } from 'react-native'
-import { ArrowLeftRight, Check, Forward } from 'lucide-react-native'
+import { Activity, ArrowLeftRight, Check, Forward } from 'lucide-react-native'
 import { BottomDrawer } from '../components/bottom-drawer/BottomDrawer'
 import { ListGroup, LIST_LEADING_INSET } from '../components/list/ListGroup'
 import { ListRow } from '../components/list/ListRow'
@@ -59,6 +59,8 @@ export type MobileForkChatActionsProps = {
   onCloseParent: () => void
   /** Shows a page in the sheet these rows sit in; absent, the page opens in a drawer of its own. */
   onOpenPage?: (kind: Exclude<ActionDrawerKind, null>) => void
+  /** Sends the status check as the person's message; only where a composer could send it. */
+  onGetStatus?: () => void
   /** A group with no header of its own follows, so this one keeps the gap between groups. */
   spacedBelow?: boolean
   openChat?: (target: MobileForkChatOpenTarget) => void
@@ -71,11 +73,13 @@ export function MobileChatSessionActionsSection({
   currentModel,
   onCloseParent,
   onOpenPage,
+  onGetStatus,
   spacedBelow
 }: {
   isWorking: boolean
   currentModel: string | null
   onCloseParent: () => void
+  onGetStatus?: () => void
   /** Opens Switch provider or Handoff to bot as a page of the sheet these rows sit in. */
   onOpenPage: (kind: Exclude<ActionDrawerKind, null>) => void
   spacedBelow?: boolean
@@ -92,6 +96,7 @@ export function MobileChatSessionActionsSection({
       current={{ agent: chat.agent, model: currentModel }}
       onCloseParent={onCloseParent}
       onOpenPage={onOpenPage}
+      onGetStatus={onGetStatus}
       spacedBelow={spacedBelow}
       openChat={chat.openChat}
       showToast={chat.showToast}
@@ -107,6 +112,7 @@ export function MobileForkChatActions({
   current,
   onCloseParent,
   onOpenPage,
+  onGetStatus,
   spacedBelow = false,
   openChat,
   showToast
@@ -155,6 +161,16 @@ export function MobileForkChatActions({
   return (
     <>
       <ListGroup separatorInset={LIST_LEADING_INSET} style={spacedBelow ? styles.group : undefined}>
+        {onGetStatus ? (
+          <ListRow
+            title={t('fork.getStatus.menuItem', 'Get status')}
+            leading={<Activity size={17} color={colors.textSecondary} />}
+            onPress={() => {
+              onCloseParent()
+              onGetStatus()
+            }}
+          />
+        ) : null}
         <ListRow
           title={t('fork.switchModel.menuItem', 'Switch provider…')}
           leading={<ArrowLeftRight size={17} color={colors.textSecondary} />}

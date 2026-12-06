@@ -1,4 +1,5 @@
-import { ArrowLeftRight, Check, Forward, Loader2 } from 'lucide-react'
+import { Activity, ArrowLeftRight, Check, Forward, Loader2 } from 'lucide-react'
+import { toast } from 'sonner'
 import type { SessionOptionDescriptor } from '../../../../shared/native-chat/input/native-chat-session-options'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
@@ -6,6 +7,7 @@ import { useForkChatComposerContext } from './ForkChatComposerContext'
 import { useFinishChatAction } from './use-finish-chat-action'
 import { ForkSwitchModelDialog } from './ForkSwitchModelDialog'
 import { ForkHandoffBotDialog } from './ForkHandoffBotDialog'
+import { forkChatStatusPrompt } from './fork-chat-status-prompt'
 
 export type ForkChatActionDialogKind = 'switch' | 'handoff' | null
 
@@ -71,10 +73,37 @@ export function ChatSessionActionsMenu({
   if (!chat) {
     return null
   }
+  const { sendText } = chat
+  const getStatus = (): void => {
+    onClosePopover()
+    const failed = (): void => {
+      toast.error(t('fork.getStatus.failed', 'Couldn’t send the status check'))
+    }
+    // As a typed message: queued behind a running turn when the composer would queue it.
+    void Promise.resolve()
+      .then(() => sendText?.(forkChatStatusPrompt(t, chat.goal)))
+      .then((sent) => {
+        if (sent === false) {
+          failed()
+        }
+      }, failed)
+  }
 
   return (
     <div className="border-b border-border p-1">
       <div className="flex flex-col gap-0.5">
+        {sendText ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            className="w-full justify-start"
+            onClick={getStatus}
+          >
+            <Activity className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <span>{t('fork.getStatus.menuItem', 'Get status')}</span>
+          </Button>
+        ) : null}
         <Button
           type="button"
           variant="ghost"

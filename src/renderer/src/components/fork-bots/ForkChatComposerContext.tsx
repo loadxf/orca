@@ -12,6 +12,10 @@ export type ForkChatComposerContextValue = {
   onArchived?: () => void
   /** Asks the chat to fix what stopped or failed its last run. */
   onResolve?: () => void
+  /** Sends `text` as the person's message, as the composer would; false or a throw when refused. */
+  sendText?: (text: string) => boolean | Promise<boolean>
+  /** The chat's goal, which Get status names. */
+  goal?: string
 }
 
 const ForkChatComposerContext = createContext<ForkChatComposerContextValue | null>(null)

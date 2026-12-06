@@ -49,7 +49,7 @@ import { useAppStore } from '@/store'
 import { selectVisibleAgentOrchestration } from '@/runtime/agent-orchestration/visible-agent-orchestration'
 import { useHostWorkerChat } from '@/runtime/agent-orchestration/worker-auto-close'
 import { FORK_RESOLVE_PROMPT } from '../../../../shared/fork-bots/fork-chat-actions'
-import { completeNativeChatStructuredUserAction } from './composer/submit/native-chat-structured-user-action'
+import { sendNativeChatStructuredUserText } from './composer/submit/native-chat-structured-user-action'
 import { NativeChatDockTranscript } from './pane/dock/NativeChatDock'
 import { structuredAgentLabel } from '@/lib/agent-session/launch/structured-agent-session-launch-label'
 import { useNativeChatStructuredComposerTransport } from '@/components/native-chat/composer/submit/use-native-chat-structured-composer-transport'
@@ -367,18 +367,15 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
                     hasActivity: session.messages.length > 0,
                     childWork: subagents.childWork
                   }),
-                  onResolve: () => {
-                    const admission = transport.send(FORK_RESOLVE_PROMPT, [], {
-                      callerKeepsText: true
-                    })
-                    if (admission !== false) {
-                      completeNativeChatStructuredUserAction(
-                        props.agent,
-                        transport,
-                        admission === true ? transport.onSubmitted : undefined
-                      )
-                    }
-                  }
+                  onResolve: () =>
+                    void sendNativeChatStructuredUserText(
+                      props.agent,
+                      transport,
+                      FORK_RESOLVE_PROMPT
+                    ),
+                  sendText: (text) =>
+                    sendNativeChatStructuredUserText(props.agent, transport, text),
+                  goal: controller.threadGoal?.goal?.objective
                 }}
               >
                 <NativeChatStructuredDockFooter

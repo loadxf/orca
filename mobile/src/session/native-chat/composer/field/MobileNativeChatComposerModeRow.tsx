@@ -26,7 +26,8 @@ export function MobileNativeChatComposerModeRow({
   focused,
   fieldRef,
   goalChip,
-  onResolve
+  onResolve,
+  onGetStatus
 }: {
   fade: object | null
   roomReplies: ReactNode
@@ -40,6 +41,8 @@ export function MobileNativeChatComposerModeRow({
   goalChip: ReactNode
   /** Asks the chat to fix what stopped or failed its last run. */
   onResolve: () => void
+  /** Asks the chat for its status, from the model sheet. */
+  onGetStatus: () => void
 }): React.JSX.Element {
   const styles = useThemedStyles(stylesSheet)
   const forkChat = useMobileForkChatContext()
@@ -72,6 +75,7 @@ export function MobileNativeChatComposerModeRow({
               )
             }
             onDrawerOpen={(page) => setPicker({ page, refocus: focused })}
+            onGetStatus={onGetStatus}
             onDrawerAfterClose={() => {
               if (picker?.refocus) {
                 fieldRef.current?.focus()

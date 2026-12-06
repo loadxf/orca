@@ -79,6 +79,8 @@ type PresentationProps = {
   onNavigate: (page: string | null) => void
   onDrawerOpen: (page: string) => void
   onDrawerAfterClose?: () => void
+  /** Sends the status check from the sheet's chat actions. */
+  onGetStatus?: () => void
 }
 
 export function MobileNativeChatSessionOptionPickers({
@@ -90,7 +92,8 @@ export function MobileNativeChatSessionOptionPickers({
   presentation,
   onNavigate,
   onDrawerOpen,
-  onDrawerAfterClose
+  onDrawerAfterClose,
+  onGetStatus
 }: MobileNativeChatSessionOptionPickersProps & PresentationProps): React.JSX.Element | null {
   const styles = useThemedStyles(stylesSheet)
   const colors = useMobileColors()
@@ -352,6 +355,7 @@ export function MobileNativeChatSessionOptionPickers({
                   currentModel={currentModel}
                   onCloseParent={closePicker}
                   onOpenPage={(kind) => onNavigate(forkChatActionPage(kind))}
+                  onGetStatus={onGetStatus}
                   spacedBelow={homeRows.length > 0}
                 />
                 {homeRows.length > 0 ? (
