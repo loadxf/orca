@@ -2639,7 +2639,6 @@
     "hostScreenHeader": {
       "accounts": "Konten",
       "floatingWorkspace": "Schwebender Arbeitsbereich",
-      "hideSidebar": "Seitenleiste ausblenden",
       "reconnect": "Erneut verbinden",
       "offlineSince": "Offline seit {{time}}",
       "notConnected": "Nicht verbunden",

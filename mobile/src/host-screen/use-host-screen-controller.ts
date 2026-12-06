@@ -41,13 +41,11 @@ export type HostScreenProps = {
   embedded?: boolean
   // Layout-mounted sidebars lack route params; receive them explicitly.
   hostId?: string
-  onHideSidebar?: () => void
 }
 
 export function useHostScreenController({
   embedded = false,
-  hostId: hostIdProp,
-  onHideSidebar
+  hostId: hostIdProp
 }: HostScreenProps = {}) {
   const t = useMobileTranslation()
   const params = useLocalSearchParams<{ hostId: string; notice?: string }>()
@@ -225,7 +223,6 @@ export function useHostScreenController({
     isWideLayout,
     lastConnectedAt,
     noticeParam,
-    onHideSidebar,
     reconnect,
     reconnectAttempts,
     relayRecovery,

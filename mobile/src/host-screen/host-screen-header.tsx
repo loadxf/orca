@@ -6,13 +6,17 @@ import {
   Link,
   List,
   MoreHorizontal,
-  PanelLeftClose,
+  PanelLeft,
   Server,
   SquareTerminal,
   UserCircle
 } from 'lucide-react-native'
 import type { ActionSheetAction } from '../components/sheets/ActionSheetModal'
-import { hostDiagnosticsAction, hostEditAction } from '../host-list-action-sheet-actions'
+import {
+  hostDiagnosticsAction,
+  hostEditAction,
+  hostSettingsAction
+} from '../host-list-action-sheet-actions'
 import { NavBar, NavBarSubtitleText } from '../components/nav-bar/NavBar'
 import type { CollapsingTitle } from '../components/nav-bar/PageTitle'
 import { NavBarButton } from '../components/nav-bar/NavBarButton'
@@ -36,6 +40,8 @@ import { HostSharedLinksSheet } from './host-shared-links-sheet'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../src/shared/execution-host/execution-host'
 import { MCP_SERVERS_RUNTIME_CAPABILITY } from '../../../src/shared/mcp-servers/mcp-servers'
 import { useRouteCapability } from '../worktree/execution-hosts/use-route-capability'
+import { useMenuDrawerGrant } from '../session/use-menu-drawer-grant'
+import { useComputerSettingsGrant } from './use-computer-settings-grant'
 
 function isErrorVerdict(v: ConnectionVerdict): boolean {
   return isConnectionOutage(v) || v.kind === 'auth-failed'
@@ -135,16 +141,8 @@ export function HostScreenHeader({
   collapsingTitle?: CollapsingTitle
 }) {
   const t = useMobileTranslation()
-  const {
-    actions,
-    connState,
-    embedded,
-    floatingWorkspaceEnabled,
-    hostId,
-    hostDisplay,
-    onHideSidebar,
-    router
-  } = controller
+  const { actions, connState, embedded, floatingWorkspaceEnabled, hostId, hostDisplay, router } =
+    controller
   const moreRef = useRef<HostInstance>(null)
   const [menuOpen, setMenuOpen] = useState(false)
   const [sharedLinksOpen, setSharedLinksOpen] = useState(false)
@@ -157,6 +155,10 @@ export function HostScreenHeader({
   // Only on a host that serves MCP servers; a host that hasn't answered yet lists nothing.
   const mcpServers = useRouteCapability(MCP_SERVERS_RUNTIME_CAPABILITY)
   const hostPath = `/h/${encodeURIComponent(hostId)}`
+  // Beside a detail the listing's bar opens the app's menu, as the Claude app's sidebar does.
+  const menuDrawer = useMenuDrawerGrant()
+  // An older phone app has no /computer-settings screen to hand off to.
+  const computerSettings = useComputerSettingsGrant()
 
   const navigationGroup: ActionSheetAction[] = [
     {
@@ -222,6 +224,15 @@ export function HostScreenHeader({
   ]
   // Unlike the screens above, these work on the saved host, so they stay offered while disconnected.
   const hostGroup: ActionSheetAction[] = [
+    // A native screen: in the page this hands off to the app, which opens it over the computer.
+    ...(computerSettings
+      ? [
+          hostSettingsAction(
+            () => router.push({ pathname: '/computer-settings', params: { hostId } }),
+            t
+          )
+        ]
+      : []),
     hostEditAction(() => actions.navigateFromHostList(`${hostPath}/edit`), t),
     hostDiagnosticsAction(() => router.push({ pathname: '/connection-log', params: { hostId } }), t)
   ]
@@ -235,11 +246,11 @@ export function HostScreenHeader({
               accessibilityLabel={t('common.back', 'Back')}
               onPress={actions.leaveHost}
             />
-            {embedded && onHideSidebar ? (
+            {embedded && menuDrawer ? (
               <NavBarButton
-                icon={PanelLeftClose}
-                accessibilityLabel={t('hostScreen.hostScreenHeader.hideSidebar', 'Hide sidebar')}
-                onPress={onHideSidebar}
+                icon={PanelLeft}
+                accessibilityLabel={t('session.header.openMenu', 'Open menu')}
+                onPress={() => router.push('/menu')}
               />
             ) : null}
           </>

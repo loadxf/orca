@@ -2649,7 +2649,6 @@
       "sharedLinks": "공유 링크",
       "accounts": "계정",
       "floatingWorkspace": "플로팅 워크스페이스",
-      "hideSidebar": "사이드바 숨기기",
       "reconnect": "다시 연결",
       "offlineSince": "{{time}}부터 오프라인",
       "notConnected": "연결되지 않음",

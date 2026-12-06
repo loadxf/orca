@@ -2707,7 +2707,6 @@
     "hostScreenHeader": {
       "accounts": "Comptes",
       "floatingWorkspace": "Espace de travail flottant",
-      "hideSidebar": "Masquer la barre latérale",
       "reconnect": "Reconnecter",
       "offlineSince": "Hors ligne depuis {{time}}",
       "notConnected": "Non connecté",
