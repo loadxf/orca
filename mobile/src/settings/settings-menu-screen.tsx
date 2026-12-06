@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { useRouter } from 'expo-router'
 import { MobileSettingsSection } from './mobile-settings-menu'
+import { SettingsComputersSection } from './computer/SettingsComputersSection'
 import { mobileSettingsMenuGroups } from './mobile-settings-menu-items'
 import { SettingsScreen } from './settings-screen-frame'
 import { appearanceOptions } from './appearance-settings-screen'
@@ -39,6 +40,7 @@ export default function SettingsMenuScreen({
     >
       <MobileSettingsSection first items={looks} />
       <MobileSettingsSection items={surfaces} />
+      <SettingsComputersSection push={push} />
       {children}
       <MobileSettingsSection items={help} />
     </SettingsScreen>

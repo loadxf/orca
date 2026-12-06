@@ -1,4 +1,5 @@
 import { defineMethod, type RpcContext } from '../../core'
+import { assertPhoneIsOwner } from '../../../../fork-pairing/phone-owner-gate'
 import type { PluginFrameEntry } from '../../../../../shared/plugins/frames/plugin-frame-bridge'
 import { listPluginsForClients } from '../../../../plugins/discovery/plugin-client-list'
 import type { PluginHostListEntry } from '../../../../../shared/plugins/plugin-list-entry'
@@ -131,6 +132,7 @@ export const PLUGIN_METHODS = [
     permission: 'host-admin',
     params: PluginSetEnabledParams,
     handler: async (params, context) => {
+      assertPhoneIsOwner(context, 'plugins.setEnabled')
       const service = requirePluginService()
       await service.whenReady()
       const applyEnablement = getPluginServiceWritesForRpc()?.applyEnablement
@@ -192,11 +194,19 @@ export const PLUGIN_METHODS = [
     }
   }),
   defineMethod({
+    // The master switch Settings → Plugins shows, so a phone can say why no plugin turns on.
+    name: 'plugins.getSystemEnabled',
+    permission: 'workspace',
+    params: null,
+    handler: () => ({ enabled: requirePluginService().options.isPluginSystemEnabled() })
+  }),
+  defineMethod({
     // Settings → Plugins' switch for windowless hosts; it approves nothing, so only approved plugins run.
     name: 'plugins.setSystemEnabled',
     permission: 'host-admin',
     params: PluginSetSystemEnabledParams,
-    handler: async (params) => {
+    handler: async (params, context) => {
+      assertPhoneIsOwner(context, 'plugins.setSystemEnabled')
       const service = requirePluginService()
       await service.whenReady()
       const setSystemEnabled = getPluginServiceWritesForRpc()?.setPluginSystemEnabled

@@ -37,7 +37,8 @@ import { useSessionRouteRequest } from './use-session-route-request'
  *  request its push asked to review, opens in the bot's panel. */
 export function useMobileSessionBot(
   scope: MobileSessionPanelRouteActionsModel,
-  access: MobileSessionItemLink['access'] = null
+  access: MobileSessionItemLink['access'] = null,
+  botSettings: MobileSessionItemLink['botSettings'] = null
 ) {
   const {
     hostId,
@@ -79,6 +80,10 @@ export function useMobileSessionBot(
   if (access && itemsOnPhone) {
     access.reviewed()
     setBotPanel({ access: access.requestId })
+  }
+  if (botSettings && itemsOnPhone) {
+    botSettings.opened()
+    setBotPanel({ settings: undefined })
   }
   // An item question's push opens its page once the bot is read.
   const paneRequest = useSessionRouteRequest('paneKey')

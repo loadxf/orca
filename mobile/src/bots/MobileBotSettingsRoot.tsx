@@ -44,11 +44,26 @@ export type SettingsRootPage =
   | 'tools'
   | 'skills'
   | 'original'
+  | 'reports-to'
+  | 'projects'
+  | 'memory-sharing'
+  | 'agent-rules'
+  | 'linked-skills'
+  | 'plugins'
 
 /** A row a feature adds to the list: the group it sits in, in the desktop's order within it. */
 export type SettingsSlotRow = {
   key: string
-  group: 'identity' | 'schedule' | 'soul-and-memory' | 'access' | 'sharing'
+  group:
+    | 'identity'
+    | 'schedule'
+    | 'soul-and-memory'
+    | 'access'
+    | 'projects'
+    | 'memory-sharing'
+    | 'agents'
+    | 'sharing'
+    | 'notifications'
   node: ReactNode
 }
 
@@ -144,6 +159,9 @@ export function MobileBotSettingsRoot(props: {
       .map((row) => <Fragment key={row.key}>{row.node}</Fragment>)
   const schedule = rowsIn('schedule')
   const sharing = rowsIn('sharing')
+  const projects = rowsIn('projects')
+  const memorySharing = rowsIn('memory-sharing')
+  const agents = rowsIn('agents')
   const notification = (key: keyof BotNotifications, label: string, detail: string) => (
     <SwitchRow
       label={label}
@@ -226,9 +244,30 @@ export function MobileBotSettingsRoot(props: {
           {rowsIn('soul-and-memory')}
         </Section>
         <Section title={t('bots.settings.access', 'Access')}>{rowsIn('access')}</Section>
+        {/* The owner's own settings after Access, as on the desktop; a bot cannot change them. */}
+        {projects.length > 0 ? (
+          <Section title={t('bots.forkSettings.projects', 'Projects')}>{projects}</Section>
+        ) : null}
+        {memorySharing.length > 0 ? (
+          <Section title={t('bots.forkSettings.memorySharing', 'Memory sharing')}>
+            {memorySharing}
+          </Section>
+        ) : null}
+        {agents.length > 0 ? (
+          <Section
+            title={t('bots.forkSettings.agentsTitle', 'Agents it starts')}
+            footer={t(
+              'bots.forkSettings.agentsFoot',
+              'Only you can change these; a bot cannot. Agents in a terminal get the rules once, when they start.'
+            )}
+          >
+            {agents}
+          </Section>
+        ) : null}
         {/* Its own group after Access, as on the desktop. */}
         {sharing.length > 0 ? <Section>{sharing}</Section> : null}
         <Section title={t('bots.settings.notifications', 'Notifications')}>
+          {rowsIn('notifications')}
           {notification(
             'needsPermission',
             t('bots.settings.needsPermission', 'Needs permission'),

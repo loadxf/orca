@@ -17,6 +17,7 @@ import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import { MobileBotMemoryBody, MobileBotMemoryEditPage, type MemoryActions } from './MobileBotMemory'
+import { MobileBotSoulEditPage } from './MobileBotSoulEditPage'
 import { useBotHomeFile, useBotMemoryTopics, type BotHomeFileRead } from './use-bot-home-files'
 
 // File names, never translated.
@@ -78,7 +79,7 @@ function HomeFileBody(props: {
   )
 }
 
-/** SOUL.md as the desktop's Read view shows it; phones can't write files, so Change in chat asks the bot. */
+/** SOUL.md as the desktop's Read view shows it, with Edit as its Edit view; Change in chat asks the bot. */
 export function MobileBotSoulPage(
   props: SoulAndMemoryPageProps & { onAskInChat: ((draft: string) => void) | null }
 ) {
@@ -87,11 +88,40 @@ export function MobileBotSoulPage(
   const t = useMobileTranslation()
   const soul = useBotHomeFile(props.client, props.bot.folderWorkspaceId, SOUL_FILE, props.reads)
   const onAskInChat = props.onAskInChat
+  const [editing, setEditing] = useState(false)
+  // Settings leaves Soul's Back to it: the edit page claims its own, asking before a draft is dropped.
+  useBackClaim(
+    editing
+      ? null
+      : () => {
+          props.onBack()
+          return true
+        }
+  )
+  if (editing && soul.read.status === 'ready') {
+    return (
+      <MobileBotSoulEditPage
+        client={props.client}
+        bot={props.bot}
+        text={soul.read.text}
+        online={props.online}
+        banner={props.banner}
+        showToast={props.showToast}
+        refresh={soul.refresh}
+        onClose={() => setEditing(false)}
+      />
+    )
+  }
   return (
     <>
       <SheetHeader
         title={t('bots.soul.title', 'Soul')}
         onBack={{ label: t('bots.lookAround.back', 'Back to Settings'), onPress: props.onBack }}
+        trailing={{
+          label: t('bots.soul.edit', 'Edit'),
+          onPress: () => setEditing(true),
+          disabled: !props.online || soul.read.status !== 'ready'
+        }}
       />
       {props.banner}
       <HomeFileBody

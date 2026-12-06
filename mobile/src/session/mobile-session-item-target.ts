@@ -19,6 +19,8 @@ export type MobileSessionItemLink = {
   navigation: MobileSessionItemNavigation | null
   /** An access request the route asks to review, until `reviewed`. */
   access: { requestId: string; reviewed: () => void } | null
+  /** The route asks to open its bot's Settings, until `opened`. */
+  botSettings: { opened: () => void } | null
 }
 
 export function parseMobileSessionItemTarget(
@@ -49,4 +51,25 @@ export function parseMobileSessionAccessTarget(value: string | undefined): strin
   } catch {
     return null
   }
+}
+
+// Settings › Computers opens a bot's home on its Settings through the same one-shot param.
+const BotSettingsTarget = z.object({ botSettings: z.literal(true) })
+
+export function mobileSessionBotSettingsTarget(): string {
+  return JSON.stringify({ botSettings: true })
+}
+
+/** Whether a route asks to open its bot's Settings. */
+export function isMobileSessionBotSettingsTarget(value: string | undefined): boolean {
+  try {
+    return BotSettingsTarget.safeParse(JSON.parse(value ?? 'null')).success
+  } catch {
+    return false
+  }
+}
+
+/** A request for the bot's panel (an access review or its Settings), safe on any page. */
+export function isMobileSessionBotPanelTarget(value: string | undefined): boolean {
+  return parseMobileSessionAccessTarget(value) !== null || isMobileSessionBotSettingsTarget(value)
 }

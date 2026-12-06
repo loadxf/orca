@@ -22,7 +22,7 @@ import { usePluginMarketplaceLifecycle } from '../state/use-plugin-marketplace-l
 import { usePluginPageNavigation } from '../state/use-plugin-page-navigation'
 import { usePluginReviewQueue } from '../state/use-plugin-review-queue'
 import { usePluginSettingsWrites } from '../state/use-plugin-settings-writes'
-import { isPluginEnabled } from '../presentation/plugin-status-presentation'
+import { isPluginEnabled } from '../../../../../shared/plugins/plugin-enabled-status'
 import { applyPluginThemesNow } from '../state/plugin-theme-apply'
 import { PluginsSectionFrame } from './PluginsSectionFrame'
 import { openShortcutsSettingsFromPlugins } from '../../settings/navigation/open-plugins-settings'
