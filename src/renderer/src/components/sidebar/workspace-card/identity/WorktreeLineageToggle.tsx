@@ -47,12 +47,12 @@ export function WorktreeLineageToggle({
     .join(', ')
 
   return (
-    <div className="@container relative mt-1 flex min-w-0 justify-start">
+    <div className="@container relative flex min-w-0 justify-start">
       <Tooltip>
         <TooltipTrigger asChild>
           <Button
             type="button"
-            variant="outline"
+            variant="ghost-muted"
             size="chip"
             className="relative z-10 h-auto min-h-4 max-w-full"
             aria-label={ariaLabel}

@@ -15,7 +15,7 @@
     "metaRow": "!vars.compact && vars.detailsRow",
     "detachedInMeta": "vars.metaRow && !vars.newStyle && !vars.folder && ws.detachedHead",
     "branch": "!vars.folder && len(ws.branch) > 0 && !vars.newStyle && (!vars.compact || ws.branch != ws.name)",
-    "identityInMeta": "vars.newStyle && vars.metaRow && options.show.branch && ws.identity != null",
+    "identityInMeta": "vars.newStyle && vars.metaRow && options.show.branch && ws.identity != null && ws.identity != trim(ws.title)",
     "folderInMeta": "vars.newStyle ? vars.metaRow && options.show.branch && vars.folder && ws.identity != null : vars.folder",
     "conflict": "git.conflictOperation == 'cherry-pick'",
     "hasComment": "len(trim(ws.comment)) > 0",
@@ -42,7 +42,7 @@
   "defs": {
     "IdentityBlock": {
       "el": "Stack",
-      "props": { "fill": true, "gap": "md", "hoverGroup": true, "marker": "hover-trigger" },
+      "props": { "fill": true, "gap": "xs", "hoverGroup": true, "marker": "hover-trigger" },
       "children": [
         {
           "el": "Row",

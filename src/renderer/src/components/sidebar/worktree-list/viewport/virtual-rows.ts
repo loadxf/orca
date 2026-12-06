@@ -8,6 +8,8 @@ export const GROUP_HEADER_ROW_HEIGHT = 28
 export const HOST_HEADER_ROW_HEIGHT = 36
 export const WORKTREE_SIDEBAR_VIRTUAL_ROW_GAP = 0
 const SECONDARY_GROUP_HEADER_TOP_MARGIN = 4
+// Why: a group header sits further from the previous group than that group's rows sit from each other.
+const SECONDARY_SECTION_HEADER_TOP_MARGIN = 8
 const IMPORTED_WORKTREES_LINE_ROW_HEIGHT = 36
 const PENDING_CREATION_ROW_HEIGHT = 56
 const FOLDER_WORKSPACE_ROW_HEIGHT = 64
@@ -52,7 +54,7 @@ export function estimateRenderRowSize(
         index,
         firstHeaderIndex
       })
-        ? SECONDARY_GROUP_HEADER_TOP_MARGIN
+        ? SECONDARY_SECTION_HEADER_TOP_MARGIN
         : 0)
     )
   }

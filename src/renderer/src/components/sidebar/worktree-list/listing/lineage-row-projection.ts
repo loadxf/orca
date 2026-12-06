@@ -66,7 +66,7 @@ export function buildLineageRowProjection(
   // Compact lines (as under a bot) stack flush in normal flow, with no gaps between rows.
   { compactLine = false }: { compactLine?: boolean } = {}
 ) {
-  const rowGap = compactLine ? 0 : 6
+  const rowGap = compactLine ? 0 : 4
   const frames: LineageRowFrame[] = []
   const stack: number[] = []
   const isGrouped = groupBy !== 'none'
@@ -112,8 +112,8 @@ export function buildLineageRowProjection(
           padding +
           LINEAGE_CHILDREN_INLINE_OFFSET
         right = ancestor.right
-        // Why: the parent card already carries pb-1.5 + 1px border below the children toggle; avoid double-counting.
-        before = compactLine ? 0 : parent === index - 1 ? (newCardStyle ? 0 : 6) : 4
+        // Why: the parent card already carries pb-1.25 + 1px border below the children toggle; avoid double-counting.
+        before = compactLine ? 0 : parent === index - 1 ? (newCardStyle ? 0 : 6) : 2
       } else if (row.type === 'folder-workspace') {
         const geometry = getFolderWorkspaceRowGeometry({
           experimentalNewWorktreeCardStyle: newCardStyle,
