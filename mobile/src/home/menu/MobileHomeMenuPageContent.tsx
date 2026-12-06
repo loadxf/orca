@@ -3,7 +3,6 @@ import type { AgentListRowHandlers } from '../../agents/MobileAgentListRows'
 import type { HostCatalogEntry } from '../../host-catalog/host-profile'
 import { useOpenMobileSession } from '../../session/use-open-mobile-session'
 import type { HomeBotRow } from '../bots/home-bot-rows'
-import type { HomeBotOpen } from '../bots/use-home-bot-open'
 import { MobileHomeProjectsPage } from '../pages/MobileHomeProjectsPage'
 import { MobileHomeScheduledPage } from '../pages/MobileHomeScheduledPage'
 import { MobileHomeBotsPage } from '../pages/MobileHomeBotsPage'
@@ -26,7 +25,7 @@ export function MobileHomeMenuPageContent(props: {
   pageBottom: number
   /** Absent beside the menu, where a page has nothing to go back to. */
   onBack?: () => void
-  onOpenBot: (row: HomeBotRow, open?: HomeBotOpen) => void
+  onOpenBot: (row: HomeBotRow) => void
   onNewBot?: () => void
   onNewWorkspace?: () => void
   onOpenAutomations: (hostId: string) => void
@@ -47,12 +46,12 @@ export function MobileHomeMenuPageContent(props: {
           data={data}
           handlers={props.agentHandlers}
           bottomInset={props.pageBottom}
-          // A bot here waits on the owner: open the chat that waits, else its Home Chat, where its
-          // Items panel holds the items and access requests; a new chat would hide what waits.
+          // A bot here waits on the owner: open the chat that waits, else a new chat, never its Home
+          // Chat; items and access requests wait in the Items panel every chat with it has.
           onOpenBot={(row) => {
             const waiting = botWaitingChat(data, row)
             if (!waiting) {
-              props.onOpenBot(row, 'home')
+              props.onOpenBot(row)
             } else if (row.executionHost === LOCAL_EXECUTION_HOST_ID) {
               props.agentHandlers.onOpen(waiting)
             } else {

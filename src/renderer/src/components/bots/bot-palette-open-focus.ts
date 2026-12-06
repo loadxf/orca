@@ -8,11 +8,6 @@ import { folderWorkspaceKey } from '../../../../shared/workspace/identity/worksp
 
 // Cmd+K asks the opened destination's composer for focus outright; the sidebar reveal waits on that focus.
 
-/** The workspace's active tab: a home without its own chat yet shows whatever it last had open. */
-export function activeTabOf(workspaceId: string): string | null {
-  return useAppStore.getState().activeTabIdByWorktree[workspaceId] ?? null
-}
-
 /** The group's room tab, as its open just showed or added it. */
 export function roomTabOf(group: Pick<BotGroup, 'id' | 'folderWorkspaceId'>): string | null {
   const tabs =

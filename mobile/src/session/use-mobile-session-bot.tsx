@@ -38,7 +38,8 @@ import { useSessionRouteRequest } from './use-session-route-request'
 export function useMobileSessionBot(
   scope: MobileSessionPanelRouteActionsModel,
   access: MobileSessionItemLink['access'] = null,
-  botSettings: MobileSessionItemLink['botSettings'] = null
+  botSettings: MobileSessionItemLink['botSettings'] = null,
+  botItems: MobileSessionItemLink['botItems'] = null
 ) {
   const {
     hostId,
@@ -84,6 +85,10 @@ export function useMobileSessionBot(
   if (botSettings && itemsOnPhone) {
     botSettings.opened()
     setBotPanel({ settings: undefined })
+  }
+  if (botItems && itemsOnPhone) {
+    botItems.opened()
+    setBotPanel({ tab: 'items' })
   }
   // An item question's push opens its page once the bot is read.
   const paneRequest = useSessionRouteRequest('paneKey')

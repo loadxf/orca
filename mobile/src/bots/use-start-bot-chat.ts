@@ -21,6 +21,10 @@ export type BotChatStart = {
   open: (sessionId: string) => void
   /** Called just before `open`. */
   onStarted?: () => void
+  /** What asks the host for the chat; a new chat by default. Its refusal is said as a start's is. */
+  ask?: (client: RpcClient) => Promise<string>
+  /** Says why it failed where an alert can't show (the web shell); an alert by default. */
+  reportError?: (message: string) => void
 }
 
 // A disconnect fails the start at once; a host that never answers frees the bot after this.
@@ -57,13 +61,14 @@ export function useStartBotChat(
     }, [])
   )
   return useCallback(
-    async ({ key, client, hostLabel, botId, agent, open, onStarted }) => {
+    async ({ key, client, hostLabel, botId, agent, open, onStarted, ask, reportError }) => {
       if (starting.current.has(key)) {
         return false
       }
+      const say = reportError ?? ((message: string) => Alert.alert(message))
       if (!client) {
         triggerError()
-        Alert.alert(
+        say(
           t('bots.list.cantReach', 'Can’t reach {{host}}. Its bots show when it’s back.', {
             host: hostLabel
           })
@@ -77,13 +82,15 @@ export function useStartBotChat(
         attempt !== latest.current || !present.current.mounted || !present.current.focused
       starting.current.add(key)
       try {
-        const { sessionId } = botSessionStart.interpret(
-          await botSessionStart.request(
-            client,
-            { botId, ...(agent ? { agent } : {}) },
-            START_OPTIONS
-          )
-        )
+        const sessionId = ask
+          ? await ask(client)
+          : botSessionStart.interpret(
+              await botSessionStart.request(
+                client,
+                { botId, ...(agent ? { agent } : {}) },
+                START_OPTIONS
+              )
+            ).sessionId
         if (superseded()) {
           return false
         }
@@ -94,10 +101,13 @@ export function useStartBotChat(
         if (!superseded()) {
           triggerError()
           const refusal = readAgentSessionErrorRefusal(error)
-          Alert.alert(
-            t('bots.chatStartFailed', 'Couldn’t start the chat'),
-            refusal ? mobileAgentSessionRefusalText(refusal, t) : undefined
-          )
+          const title = t('bots.chatStartFailed', 'Couldn’t start the chat')
+          const reason = refusal ? mobileAgentSessionRefusalText(refusal, t) : undefined
+          if (reportError) {
+            reportError(reason ?? title)
+          } else {
+            Alert.alert(title, reason)
+          }
         }
         return false
       } finally {

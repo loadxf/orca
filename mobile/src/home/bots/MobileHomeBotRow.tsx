@@ -33,6 +33,8 @@ export const MobileHomeBotRow = memo(function MobileHomeBotRow(props: {
   /** Another row in its list has the same name on another computer, so its line names its own. */
   nameComputer?: boolean
   onOpen: (row: HomeBotRow) => void
+  /** Its long-press options; a room has none here. */
+  onOptions?: (row: HomeBotRow) => void
 }) {
   const colors = useMobileColors()
   const t = useMobileTranslation()
@@ -89,6 +91,7 @@ export const MobileHomeBotRow = memo(function MobileHomeBotRow(props: {
       divider={props.divider}
       fullDivider={props.fullDivider}
       onPress={() => props.onOpen(row)}
+      onLongPress={props.onOptions && row.kind === 'bot' ? () => props.onOptions?.(row) : undefined}
       titleTrailing={
         <>
           <MobileUnreadCountBubble count={row.unreadChats ?? 0} />
@@ -107,6 +110,8 @@ export const MobileHomeBotRows = memo(function MobileHomeBotRows(props: {
   /** Keys of the rows whose line names their computer. */
   nameComputer?: ReadonlySet<string>
   onOpen: (row: HomeBotRow) => void
+  /** A bot's long press: its options, from the sheet its page holds. */
+  onOptions?: (row: HomeBotRow) => void
 }) {
   return props.rows.map((row, index) => (
     <MobileHomeBotRow
@@ -117,6 +122,7 @@ export const MobileHomeBotRows = memo(function MobileHomeBotRows(props: {
       grouped={props.grouped}
       nameComputer={props.nameComputer?.has(row.key)}
       onOpen={props.onOpen}
+      onOptions={props.onOptions}
     />
   ))
 })

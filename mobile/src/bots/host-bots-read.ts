@@ -154,6 +154,16 @@ const botHomeChatOpen = bindDeferredRpcOperation(
   })
 )
 
+/** The bot's Home Chat, started by the host when it has none; throws the host's refusal. */
+export async function requestBotHomeChat(
+  client: RpcClient,
+  botId: string,
+  options?: SendRequestOptions
+): Promise<string> {
+  return botHomeChatOpen.interpret(await botHomeChatOpen.request(client, { botId }, options))
+    .sessionId
+}
+
 // The desktop's open: a bot that never ran has no Home Chat until the host starts one. Bots switched off refuse; the workspace still opens.
 /** Resolves with the Home Chat's session once it opened, else why the host refused to start it
  *  (null when it failed otherwise). */
@@ -165,10 +175,7 @@ export async function ensureBotHomeChat(
   hostUpdate?: string
 ): Promise<{ sessionId: string | null; refusal: string | null }> {
   try {
-    const { sessionId } = botHomeChatOpen.interpret(
-      await botHomeChatOpen.request(client, { botId }, options)
-    )
-    return { sessionId, refusal: null }
+    return { sessionId: await requestBotHomeChat(client, botId, options), refusal: null }
   } catch (error) {
     // Opening the workspace without the chat beats not opening it.
     const refusal = readAgentSessionErrorRefusal(error)

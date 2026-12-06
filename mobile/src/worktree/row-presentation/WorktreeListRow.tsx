@@ -77,6 +77,8 @@ type Props = {
   client?: RpcClient | null
   /** A bot's row: starts a new chat with the bot. */
   onBotNewChat?: (item: Worktree, facts: MobileBotRowFacts) => void
+  /** A bot's row: its long-press options. */
+  onBotOptions?: (item: Worktree, facts: MobileBotRowFacts) => void
 }
 
 function WorktreeListRowComponent({
@@ -100,7 +102,8 @@ function WorktreeListRowComponent({
   pinned = false,
   onTogglePin,
   client = null,
-  onBotNewChat
+  onBotNewChat,
+  onBotOptions
 }: Props) {
   const colors = useMobileColors()
   const styles = useThemedStyles(worktreeListRowStylesSheet)
@@ -191,7 +194,11 @@ function WorktreeListRowComponent({
             onPress(item)
           }
         }}
-        onLongPress={openActions}
+        onLongPress={
+          onBotOptions && view.botFacts
+            ? () => view.botFacts && onBotOptions(item, view.botFacts)
+            : openActions
+        }
         onToggle={onToggleLineage ? () => onToggleLineage({ row: item, view }) : undefined}
       />
     )
