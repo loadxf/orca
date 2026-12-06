@@ -12,7 +12,18 @@ export const sectionHeaderStylesSheet = themedStyleSheet((colors) => ({
     paddingTop: spacing.lg,
     paddingBottom: spacing.xsm
   },
-  toggleRow: { alignItems: 'stretch', paddingTop: 0, paddingBottom: 0 },
+  // A folding header's buttons carry the side padding themselves, so their targets reach both edges.
+  toggleRow: {
+    alignItems: 'stretch',
+    paddingTop: 0,
+    paddingBottom: 0,
+    paddingHorizontal: 0,
+    gap: 0
+  },
+  toggleWhole: { paddingHorizontal: spacing.lg },
+  toggleStart: { paddingLeft: spacing.lg, paddingRight: spacing.xsm },
+  toggleEnd: { paddingLeft: spacing.xsm, paddingRight: spacing.lg },
+  actionBand: { zIndex: 1 },
   // The label's spacer takes the free width, so centring only moves the chevron and action, vertically.
   toggleBand: {
     minHeight: 44,

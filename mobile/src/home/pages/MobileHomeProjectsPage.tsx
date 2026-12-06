@@ -15,6 +15,7 @@ import {
 import { MobileAgentListRows, type AgentListRowHandlers } from '../../agents/MobileAgentListRows'
 import type { ActionSheetAction } from '../../components/sheets/ActionSheetModal'
 import { MobileStateView } from '../../components/feedback/MobileStateView'
+import { FoldAllButton } from '../../components/list/FoldAllButton'
 import { NavBarButton } from '../../components/nav-bar/NavBarButton'
 import { hostPickerOptions } from '../../host-catalog/selection/use-connected-host-picker'
 import { PullDownMenu } from '../../components/nav-bar/PullDownMenu'
@@ -93,6 +94,19 @@ export function MobileHomeProjectsPage(props: {
   const nameDesktops = hosts.length > 1 && hostFilter === null
   const searching = query.trim().length > 0
   const folds = useProjectListCollapsed(view.groupBy, searching)
+  // The idle fold has no heading of its own, so only headed groups fold all at once.
+  const headedKeys = list.sections
+    .filter((section) => section.kind !== 'idle')
+    .map((section) => section.key)
+  const allCollapsed = headedKeys.length > 0 && headedKeys.every(folds.isCollapsed)
+  const foldAll =
+    searching || headedKeys.length === 0 ? null : (
+      <FoldAllButton
+        allCollapsed={allCollapsed}
+        onPress={() => folds.setAll(headedKeys, !allCollapsed)}
+        disabled={!folds.loaded}
+      />
+    )
   const listed = useMemo(() => agentListRowsIn(list.sections), [list.sections])
   const unreadRows = listed.filter((row) => row.unread === true)
   const clearableRows = listed.filter((row) => row.clearable)
@@ -269,7 +283,12 @@ export function MobileHomeProjectsPage(props: {
           />
         }
       >
-        <MobileHomePageTitle title={title} tabTitle={tabTitle} computer={shownComputer} />
+        <MobileHomePageTitle
+          title={title}
+          tabTitle={tabTitle}
+          computer={shownComputer}
+          accessory={foldAll}
+        />
         <View style={styles.content}>{body}</View>
       </ScrollAnimated.ScrollView>
       {props.active ? (

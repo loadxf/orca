@@ -12,6 +12,13 @@ export const hostScreenSecondaryStylesSheet = themedStyleSheet((colors) => ({
     backgroundColor: colors.borderSubtle,
     marginLeft: WORKTREE_ROW_LAYOUT.textInset
   },
+  // Collapse all above the first project group, at the headers' end, where their chevrons sit.
+  foldAllLine: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.xs
+  },
   optionSectionGap: {
     height: spacing.xs
   },

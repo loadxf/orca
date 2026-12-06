@@ -1,4 +1,4 @@
-import { memo } from 'react'
+import { memo, type ReactNode } from 'react'
 import { ActivityIndicator, View } from 'react-native'
 import { spacing } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
@@ -49,19 +49,18 @@ export const HostSectionHeader = memo(function HostSectionHeader(props: {
   const indent = projectGroupHeaderIndent(props.projectGroupDepth)
   return (
     <>
-      <View style={indent > 0 ? { paddingLeft: indent } : undefined}>
-        <SectionHeader
-          title={props.title}
-          count={props.count}
-          accessibilityLabel={`${props.title}, ${props.count}`}
-          icon={icon}
-          trailing={
-            props.pending ? <ActivityIndicator size="small" color={colors.textMuted} /> : undefined
-          }
-          expanded={!props.collapsed}
-          onToggle={() => props.onToggle(props.collapseKey)}
-        />
-      </View>
+      <SectionHeader
+        title={props.title}
+        count={props.count}
+        accessibilityLabel={`${props.title}, ${props.count}`}
+        icon={icon}
+        trailing={
+          props.pending ? <ActivityIndicator size="small" color={colors.textMuted} /> : undefined
+        }
+        inset={indent}
+        expanded={!props.collapsed}
+        onToggle={() => props.onToggle(props.collapseKey)}
+      />
       {pendingCreations}
     </>
   )
@@ -74,6 +73,8 @@ export const HostProjectsSectionHeader = memo(function HostProjectsSectionHeader
   collapsed: boolean
   pending: boolean
   onToggle: () => void
+  /** Collapse all / Expand all over its projects, at the header's end. */
+  action?: ReactNode
 }) {
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
@@ -94,6 +95,7 @@ export const HostProjectsSectionHeader = memo(function HostProjectsSectionHeader
         trailing={
           props.pending ? <ActivityIndicator size="small" color={colors.textMuted} /> : undefined
         }
+        action={props.action ?? undefined}
         expanded={!props.collapsed}
         onToggle={props.onToggle}
       />

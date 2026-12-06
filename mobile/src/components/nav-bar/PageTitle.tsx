@@ -21,17 +21,33 @@ type PageTitleProps = {
   title: string
   /** One line under the title, e.g. a status dot and "Connected". */
   subtitle?: ReactNode
+  /** A small control right after the title, on its line. */
+  accessory?: ReactNode
   onLayout?: (event: LayoutChangeEvent) => void
 }
 
 // A list's title at the top of its content; it scrolls away and the bar's own title fades in.
-export function PageTitle({ title, subtitle, onLayout }: PageTitleProps) {
+export function PageTitle({ title, subtitle, accessory, onLayout }: PageTitleProps) {
   const styles = useThemedStyles(stylesSheet)
+  const heading = (
+    <Text
+      style={[styles.title, accessory ? styles.titleBeside : null]}
+      numberOfLines={1}
+      accessibilityRole="header"
+    >
+      {title}
+    </Text>
+  )
   return (
     <View style={styles.block} onLayout={onLayout}>
-      <Text style={styles.title} numberOfLines={1} accessibilityRole="header">
-        {title}
-      </Text>
+      {accessory ? (
+        <View style={styles.titleRow}>
+          {heading}
+          {accessory}
+        </View>
+      ) : (
+        heading
+      )}
       {subtitle !== undefined ? <View style={styles.subtitleRow}>{subtitle}</View> : null}
     </View>
   )
@@ -172,6 +188,8 @@ const stylesSheet = themedStyleSheet((colors) => ({
     ...type.pageTitle,
     color: colors.textPrimary
   },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minWidth: 0 },
+  titleBeside: { flexShrink: 1 },
   subtitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
