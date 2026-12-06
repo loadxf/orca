@@ -15,6 +15,7 @@ import type { NativeChatFollowUpBehavior } from '../../../../shared/native-chat/
 import type { NativeChatSteerChordPreview } from '../../../../shared/native-chat/input/composer/use-native-chat-steer-chord-preview'
 import type { NativeChatComposerImageAttachment } from './attachments/chips/native-chat-image-attachment'
 import type { NativeChatOptionPickerRequest } from './session/options/controls/native-chat-option-picker-request'
+import type { NativeChatSuggestedReplyOffer } from '../../../../shared/native-chat/input/composer/native-chat-suggested-reply-prefill'
 
 export type NativeChatComposerFieldProps = {
   dock?: React.ReactNode
@@ -33,6 +34,8 @@ export type NativeChatComposerFieldProps = {
   idleHint?: string | undefined
   /** The agent's suggested next prompt, shown in the placeholder's place; Tab takes it. */
   promptSuggestion?: string | undefined
+  /** Orca's suggested reply, which fills the box while it is empty; never sent by itself. */
+  suggestedReply?: NativeChatSuggestedReplyOffer | undefined
   autocomplete: ComposerAutocomplete
   mentionFiles: NativeChatMentionFiles
   activeSuggestion: number

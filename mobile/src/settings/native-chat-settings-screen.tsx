@@ -24,6 +24,7 @@ import {
 } from './native-chat-text-controls'
 import { NativeChatTextPreview } from './native-chat-text-preview'
 import { SettingsScreen, SettingsSection, settingsScreenStylesSheet } from './settings-screen-frame'
+import { SettingsComputersSection } from './computer/SettingsComputersSection'
 import { useThemedStyles } from '../theme/themed-styles'
 
 const IOS = Platform.OS === 'ios'
@@ -145,6 +146,17 @@ export default function NativeChatSettingsScreen({ onBack }: { onBack?: () => vo
             }
           />
         </SettingsSection>
+
+        {/* Each computer writes the suggestions for its own chats, so the switch lives on it. */}
+        <SettingsComputersSection
+          push={(route) => router.push(route)}
+          title={t('fork.suggestedReplies.title', 'Suggest next message')}
+          detail={t('fork.suggestedReplies.computerRow', 'Suggest next message and its model')}
+          footer={t(
+            'fork.suggestedReplies.computersFooter',
+            'Fills an empty message box with the message you’ll likely send next. Set it on each computer.'
+          )}
+        />
 
         {stored ? (
           <SettingsSection>

@@ -21,6 +21,24 @@ import { LOCAL_COMMIT_MESSAGE_HOST_KEY } from '../../../../shared/source-control
 import type { resolveCommitMessageSettings as resolveTextGenerationParams } from '../../../text-generation/commit-message-text-generation'
 import { resolveGenerationTarget } from '../../../agent-hooks/first-work/first-work-generation-target'
 
+// These save every CLI run, so a run on the chat's own agent would sit in the user's own history.
+export const CHAT_AGENTS_THAT_KEEP_TEXT_RUNS: ReadonlySet<string> = new Set([
+  'copilot',
+  'kimi',
+  'cursor',
+  'hermes',
+  'kiro',
+  'goose',
+  'aug',
+  'kilo',
+  'mimo-code',
+  'droid',
+  'qwen-code',
+  'cline',
+  'devin',
+  'codebuddy'
+])
+
 type StructuredChatNamingRuntime = {
   resolveWorkspace: (
     workspaceId: string
@@ -73,26 +91,7 @@ export function structuredChatNamingDeps(
       })
       const useChatAgent = !recipe.agentId && !recipe.agentArgs?.trim()
       const log = { scope: 'conversation-name', sessionId: record.sessionId }
-      // These save every CLI run, so a naming run would sit in the user's own history.
-      if (
-        useChatAgent &&
-        [
-          'copilot',
-          'kimi',
-          'cursor',
-          'hermes',
-          'kiro',
-          'goose',
-          'aug',
-          'kilo',
-          'mimo-code',
-          'droid',
-          'qwen-code',
-          'cline',
-          'devin',
-          'codebuddy'
-        ].includes(record.provider)
-      ) {
+      if (useChatAgent && CHAT_AGENTS_THAT_KEEP_TEXT_RUNS.has(record.provider)) {
         return null
       }
       // agy names a chat by sending Orca's prompt on the chat's sign-in, so only once opted in.

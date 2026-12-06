@@ -18,6 +18,8 @@ import type { NativeChatComposerFieldProps } from '../../native-chat-composer-fi
 import { imeComposedSegment } from '@/lib/text-input/ime/ime-composed-segment'
 import { acceptNativeChatPromptSuggestion } from './native-chat-prompt-suggestion-accept'
 import { useNativeChatDockJoinedCard } from '../../pane/dock/native-chat-dock-joined-card'
+import { useNativeChatSuggestedReply } from './use-native-chat-suggested-reply'
+import { NativeChatSuggestedReplyHint } from './NativeChatSuggestedReplyHint'
 
 function noop(): void {}
 
@@ -35,6 +37,7 @@ export function NativeChatComposerField({
   placeholderHint,
   idleHint,
   promptSuggestion,
+  suggestedReply,
   autocomplete,
   mentionFiles,
   activeSuggestion,
@@ -114,6 +117,14 @@ export function NativeChatComposerField({
     onDraftChange(value, input)
   })
   const editorSelect = useLatestHandler(onTextareaSelect)
+  const suggested = useNativeChatSuggestedReply({
+    scopeKey: draftScopeKey,
+    offer: suggestedReply,
+    draft,
+    inputRef: textareaRef,
+    isComposing: imeEnterGesture.isComposing,
+    publish: editorChange
+  })
   // An open picker takes Tab first, so the suggestion only shows and accepts while none is.
   const suggestion = autocomplete.mode === 'none' ? promptSuggestion : undefined
   const editorKeyDownCapture = useLatestHandler((event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -227,6 +238,7 @@ export function NativeChatComposerField({
             )}
             className="mb-1.5"
           />
+          {suggested.shown ? <NativeChatSuggestedReplyHint onClear={suggested.clear} /> : null}
           {joinedCard}
           <div
             ref={card}

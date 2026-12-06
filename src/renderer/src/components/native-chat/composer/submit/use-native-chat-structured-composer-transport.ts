@@ -232,7 +232,11 @@ export function useNativeChatStructuredComposerTransport(args: {
       commandsChecking: controller.commandsChecking,
       acceptsImages,
       contextUsage: controller.contextUsage,
-      promptSuggestion: showsPromptSuggestions ? controller.promptSuggestion : null,
+      // Orca's suggested replies follow the host's own switch, not this app's hint setting.
+      promptSuggestion:
+        showsPromptSuggestions || controller.promptSuggestion?.origin === 'orca'
+          ? controller.promptSuggestion
+          : null,
       worktreeId,
       onError,
       onSubmitted,

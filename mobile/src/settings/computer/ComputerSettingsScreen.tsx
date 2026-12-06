@@ -13,6 +13,7 @@ import { useOpenHostStackRoute } from '../../navigation/use-open-host-stack-rout
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import { SettingsNote, SettingsScreen, SettingsSection } from '../settings-screen-frame'
 import { ComputerBotsSection } from './ComputerBotsSection'
+import { ComputerChatSection } from './ComputerChatSection'
 import { ComputerNotFound } from './ComputerNotFound'
 import { useComputerSettings } from './use-computer-settings'
 
@@ -56,6 +57,12 @@ export function ComputerSettingsScreen({ hostId }: { hostId: string }) {
         online={computer.online}
         bots={computer.bots}
         refresh={computer.refresh}
+        showToast={showToast}
+      />
+      <ComputerChatSection
+        client={computer.client}
+        online={computer.online}
+        reads={computer.reads}
         showToast={showToast}
       />
       <SettingsSection

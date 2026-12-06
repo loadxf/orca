@@ -33,6 +33,8 @@ export type AgentSessionSubscribeInput = {
   snapshotCatchUp?: boolean
   /** The reader shows prompt suggestions on screen; only these receive them or keep them generated. */
   showsPromptSuggestions?: boolean
+  /** The reader fills its composer with Orca's suggested replies; it gets only those. */
+  showsSuggestedReplies?: boolean
   /** Whether this stream's append transport holds a row's text; live rows go only where it does.
    *  Null once the row's turn ended and its base was let go of. */
   holdsTextBase?: (itemId: string) => boolean | null
@@ -61,6 +63,7 @@ export type Subscriber = {
   /** The fence of a snapshot whose capture was abandoned; the next delivery sends it, not a batch. */
   owedSnapshotFence?: number
   showsPromptSuggestions?: boolean
+  showsSuggestedReplies?: boolean
   /** The current-work view the last frame's fields were read under
    *  (`StructuredAgentSessionCurrentWork.viewKey`); a change with no row still owes a frame. */
   workView?: string

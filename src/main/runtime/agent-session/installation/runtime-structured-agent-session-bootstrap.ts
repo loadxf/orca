@@ -16,10 +16,14 @@ import { maybeAutoRenameWorkspaceOnFirstStructuredTurn } from '../../../agent-ho
 import { firstWorkRenameDeps } from '../../../agent-hooks/first-work/first-work-rename-runtime'
 import { createStructuredChatNamingHandler } from '../../../native-chat/structured-chat-naming'
 import { structuredChatNamingDeps } from '../naming/structured-chat-naming-runtime'
+import { createStructuredSuggestedReplies } from '../../../native-chat/suggested-replies/structured-suggested-replies'
+import { structuredSuggestedReplyDeps } from '../suggested-replies/structured-suggested-reply-runtime'
+import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import { getProfileUserDataPath } from '../../../orca-profiles/profile-storage-paths'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
 import { chatWorkerTurnStopReporter } from '../../orchestration/workers/turn-stops/chat-worker-turn-stops'
 import {
+  isOwnedStructuredWorkerChat,
   structuredWorkerOpenTaskTitle,
   structuredWorkerOwesWork
 } from '../../orchestration/terminal-authority/structured-sessions/structured-worker-custody'
@@ -116,6 +120,7 @@ export type RuntimeStructuredAgentSessionHostBootstrapContext = {
   reconcileStructuredPromptAttention: StructuredAttentionDeps['reconcile']
   workerTurnStopReportDeps: Omit<TurnStopReporterDeps, 'openExistingDb'>
   backfillBotBackgroundChats: () => Promise<void>
+  isBotBackgroundRun: (record: AgentSessionRecord) => boolean
 }
 
 export async function ensureRuntimeStructuredAgentSessionHost(
@@ -147,6 +152,18 @@ export async function ensureRuntimeStructuredAgentSessionHost(
         logger
       )
     )
+    const suggestReplies = createStructuredSuggestedReplies({
+      ...structuredSuggestedReplyDeps({
+        getSettings: () => context.requireStore().getSettings(),
+        resolveChatEnvironment: (agent) =>
+          resolveHostStructuredAgentLaunchEnvironment(agent, context.requireStore().getSettings()),
+        getAgentEnvResolvers: () => context.getCommitMessageAgentEnvironmentResolvers(),
+        isWorkerChat: (record) =>
+          isOwnedStructuredWorkerChat(context.getOrchestrationDbIfAvailable(), record),
+        isBotBackgroundRun: (record) => context.isBotBackgroundRun(record)
+      }),
+      logger
+    })
     return {
       legacySessionTabIds: context.legacySessionTabIds,
       hostId: LOCAL_EXECUTION_HOST_ID,
@@ -181,6 +198,7 @@ export async function ensureRuntimeStructuredAgentSessionHost(
         context.onStructuredSessionStatusForMail(summary)
         context.observeWorkerAutoReleaseChat(summary)
         nameChat(summary, options)
+        suggestReplies(summary, options)
         void maybeAutoRenameWorkspaceOnFirstStructuredTurn(
           summary,
           options,

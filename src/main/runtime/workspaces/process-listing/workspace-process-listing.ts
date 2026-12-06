@@ -23,6 +23,7 @@ import { isWorkspaceNotificationMuted } from '../../push/notifications/workspace
 import { withForkAgentSettings } from '../../../fork-bots/fork-agent-settings-wiring'
 import { WorkerAutoReleaseActivity } from '../../orchestration/terminal-authority/release/worker-auto-release-activity'
 import { workerRecordReader } from './runtime-worktree-worker-record'
+import { isBotBackgroundRun } from '../../../bots/bot-background-run-records'
 
 export abstract class OrcaRuntimeWithGetWorktreePs extends RuntimeChatWorkerEvents {
   protected readonly workerAutoReleaseActivity = new WorkerAutoReleaseActivity(
@@ -273,7 +274,8 @@ export abstract class OrcaRuntimeWithGetWorktreePs extends RuntimeChatWorkerEven
         reconcileStructuredPromptAttention: (state) =>
           this.mobileNotifications.reconcileStructuredPromptAttention(state),
         workerTurnStopReportDeps: this.workerTurnStopReportDeps,
-        backfillBotBackgroundChats: () => this.backfillBotBackgroundChats()
+        backfillBotBackgroundChats: () => this.backfillBotBackgroundChats(),
+        isBotBackgroundRun: (record) => isBotBackgroundRun(this.lookAround, record)
       },
       request
     )

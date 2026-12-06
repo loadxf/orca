@@ -9189,6 +9189,20 @@
       "goal": "Goal: {{goal}}",
       "failed": "Couldn’t send the status check"
     },
+    "suggestedReplies": {
+      "title": "Suggest next message",
+      "description": "When a chat’s agent finishes, fill the empty message box with the message you’ll likely send next. Nothing is sent until you send it. Each suggestion is one short extra request to the model below.",
+      "sectionTitle": "Chat",
+      "model": "Suggestion model",
+      "modelOf": "Model",
+      "sameAsChat": "Same as the chat",
+      "defaultModel": "Agent’s default",
+      "updateComputer": "Update Orca on this computer to suggest replies in its chats.",
+      "computerRow": "Suggest next message and its model",
+      "computersFooter": "Fills an empty message box with the message you’ll likely send next. Set it on each computer.",
+      "hint": "Suggested reply. Edit it or send it as it is.",
+      "clear": "Clear"
+    },
     "finishChat": {
       "finishing": "Finalizing…",
       "action": "Finalize Chat",

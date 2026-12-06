@@ -6,6 +6,10 @@ import {
   DEFAULT_TERMINAL_THEME_LIGHT,
   TERMINAL_THEME_NAME_MAX_LENGTH
 } from '../terminal-themes/terminal-theme-defaults'
+import {
+  NativeChatSuggestionModelSchema,
+  SAME_AS_CHAT_SUGGESTION_MODEL
+} from '../native-chat/settings/native-chat-suggested-replies'
 
 /** Settings a host reads for its own work, so Settings edits them on the host its picker names. */
 const HostOwnedSettingsSchema = z.object({
@@ -23,6 +27,9 @@ const HostOwnedSettingsSchema = z.object({
   nativeChatInheritShellEnvironment: z.boolean(),
   // Names are filtered when a chat starts (normalizeNativeChatShellEnvironmentVariables).
   nativeChatShellEnvironmentVariables: z.array(z.string()),
+  // The host writes suggested replies for the chats it runs, with its own agents.
+  nativeChatSuggestNextMessage: z.boolean(),
+  nativeChatSuggestionModel: NativeChatSuggestionModelSchema,
   // Launches the host starts itself (CLI, orchestration workers); desktop launches send their own.
   agentDefaultSurface: z.enum(['chat', 'terminal']),
   // Unbounded catalog check omitted so custom/plugin and newer-host theme IDs survive mixed versions.
@@ -52,6 +59,8 @@ const HOST_OWNED_SETTING_FALLBACKS: HostOwnedSettings = {
   nativeChatIdleStopMinutes: DEFAULT_NATIVE_CHAT_IDLE_STOP_MINUTES,
   nativeChatInheritShellEnvironment: true,
   nativeChatShellEnvironmentVariables: [],
+  nativeChatSuggestNextMessage: false,
+  nativeChatSuggestionModel: SAME_AS_CHAT_SUGGESTION_MODEL,
   agentDefaultSurface: 'terminal',
   terminalThemeDark: DEFAULT_TERMINAL_THEME_DARK,
   terminalThemeLight: DEFAULT_TERMINAL_THEME_LIGHT,
