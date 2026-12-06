@@ -1,3 +1,8 @@
+import {
+  BRIDGE_HEADER_RAIL_PRESS_FRAME,
+  type BridgeHeaderRail,
+  type BridgeHeaderRailPress
+} from '../bridge/native-capabilities/bridge-header-rail'
 import type { HostStatusReply } from '../../transport/hosts/host-status-reply-schema'
 import type {
   BridgeTerminalToolbar,
@@ -68,6 +73,8 @@ export type MobileWebShellBridgeView = {
   readonly publishTerminalKeyRail: (keys: BridgeTerminalKeyRail) => void
   /** Hands the page one rail press. False with no host, or a page not granted the rail. */
   readonly sendTerminalKey: (key: BridgeTerminalKeyId, inputOwner?: string) => boolean
+  /** Hands the page one press on its header rail; dropped with no host. */
+  readonly sendHeaderRailPress: (press: BridgeHeaderRailPress) => void
   /**
    * Hands the mounted host one Back press. False when there is no host, or when the document it
    * serves never said it takes one — the caller then leaves the key to the navigator.
@@ -120,6 +127,10 @@ export type MobileWebShellBridgeArgs = {
     inputOwner?: string,
     toolbar?: BridgeTerminalToolbar
   ) => void
+  /** The chat header's buttons the page asks to have drawn in the side column, or null for none. */
+  onHeaderRailClaim: (header: BridgeHeaderRail | null) => void
+  /** The chat settled its leave after a New chat press in the column. */
+  onHeaderRailNewChat: () => void
   /** The page applied a one-shot route param and asks for it to be erased (ruling 34). */
   onRouteParamClear: (param: BridgeClearableRouteParam, value: string) => void
   onRouteRefused: (issue: string) => void
@@ -286,6 +297,12 @@ export function useMobileWebShellBridge(args: MobileWebShellBridgeArgs): MobileW
             mounted.sessionId === sessionId &&
             mounted.host.sendTerminalKey(key, inputOwner)
           )
+        },
+        sendHeaderRailPress: (press: BridgeHeaderRailPress) => {
+          const mounted = hostRef.current
+          if (mounted !== null && mounted.sessionId === sessionId) {
+            mounted.host.sendAppFrame({ type: BRIDGE_HEADER_RAIL_PRESS_FRAME, ...press })
+          }
         }
       })),
     [buildId, client, sessionId, snapshot]

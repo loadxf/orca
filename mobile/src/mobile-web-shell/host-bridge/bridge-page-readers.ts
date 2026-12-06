@@ -1,9 +1,10 @@
 import type { BridgeSessionBack } from './bridge-host-back'
-import { parseMobileSessionAccessTarget } from '../../session/mobile-session-item-target'
+import { isMobileSessionBotPanelTarget } from '../../session/mobile-session-item-target'
 import type { BridgeClientMessage } from '../bridge/protocol/bridge-envelope'
 import type { BridgeInitRoute } from '../bridge/protocol/bridge-init-route'
 import { BRIDGE_APP_INACTIVE_FRAME } from '../bridge/page-lifecycle/bridge-app-inactive'
 import type { BridgeAppFrame } from '../bridge/page-lifecycle/bridge-app-resumed'
+import { BRIDGE_HEADER_RAIL_PRESS_FRAME } from '../bridge/native-capabilities/bridge-header-rail'
 
 /** Document capabilities survive connection rebuilds, but never a different document's ready. */
 export class BridgePageReaders {
@@ -34,12 +35,16 @@ export class BridgePageReaders {
   }
 
   reads(frame: BridgeAppFrame['type']): boolean {
+    // Only a page that claimed the header rail is sent its presses, and every such page reads them.
+    if (frame === BRIDGE_HEADER_RAIL_PRESS_FRAME) {
+      return true
+    }
     return frame === BRIDGE_APP_INACTIVE_FRAME ? this.appInactiveFrames : this.appResumedFrames
   }
 
   accepts(route: BridgeInitRoute): boolean {
-    // An access request's review is safe on any page: one that can't open it lands on the chat.
-    if (!route.params?.botItem || parseMobileSessionAccessTarget(route.params.botItem)) {
+    // An access review or the bot's Settings is safe on any page: one that can't open it lands on the chat.
+    if (!route.params?.botItem || isMobileSessionBotPanelTarget(route.params.botItem)) {
       return true
     }
     if (this.itemLinks === undefined) {

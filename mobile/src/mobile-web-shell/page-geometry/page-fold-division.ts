@@ -23,6 +23,8 @@ export function usePageFoldDivision(): {
   division: BridgeFoldDivision | null
   geometry: BridgePageGeometry
   safeAreaInsets: BridgeSafeAreaInsets
+  /** The WebView in window points; null until measured. */
+  frame: WindowFrame | null
   rootRef: RefObject<HostInstance | null>
   onRootLayout: () => void
   onShellLayout: (event: LayoutChangeEvent) => void
@@ -95,7 +97,15 @@ export function usePageFoldDivision(): {
     () => measuredPageSafeAreaInsets(windowSafeArea, frame, insets),
     [windowSafeArea, frame, insets]
   )
-  return { division, geometry, safeAreaInsets, rootRef, onRootLayout: measure, onShellLayout }
+  return {
+    division,
+    geometry,
+    safeAreaInsets,
+    frame,
+    rootRef,
+    onRootLayout: measure,
+    onShellLayout
+  }
 }
 
 /** Hands a moved fold to the page over the re-sent `init`, as the insets are. */

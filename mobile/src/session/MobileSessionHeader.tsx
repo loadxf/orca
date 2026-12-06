@@ -1,12 +1,18 @@
-import { useRef, useSyncExternalStore } from 'react'
+import { useRef, useState, useSyncExternalStore } from 'react'
 import { StyleSheet, View, type HostInstance } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { GestureDetector } from 'react-native-gesture-handler'
-import { ChevronLeft, MoreHorizontal, PanelLeft, PanelLeftOpen } from 'lucide-react-native'
+import {
+  ChevronLeft,
+  MoreHorizontal,
+  PanelLeft,
+  PanelLeftClose,
+  PanelLeftOpen
+} from 'lucide-react-native'
 import { MobileBotAvatar } from '../bots/MobileBotAvatar'
 import { NavBar, NavBarRefreshLine } from '../components/nav-bar/NavBar'
 import { useRefreshHint } from '../query/refresh-hint'
-import { NavBarButton } from '../components/nav-bar/NavBarButton'
+import { NAV_BAR_BUTTON_SIZE, NavBarButton } from '../components/nav-bar/NavBarButton'
 import { MobileSessionHeaderMoreMenu } from './MobileSessionHeaderMoreMenu'
 import { MobileSessionTitleBlock } from './MobileSessionTitleBlock'
 import { MobileSessionTabMark } from './tabs/MobileSessionTabMark'
@@ -28,8 +34,14 @@ import type { MobileSessionController } from './use-mobile-session-controller'
 import { useTopChromeSpace } from '../layout/use-top-chrome-space'
 import { useKeyboardPersistingTaps } from '../platform/keyboard/keyboard-persisting-taps'
 import { useMenuDrawerGrant } from './use-menu-drawer-grant'
+import { useSessionHeaderRail } from './use-session-header-rail'
+import { sessionTabCount } from './session-tab-count'
+import type {
+  BridgeHeaderRailAnchor,
+  BridgeHeaderRailButton
+} from '../mobile-web-shell/bridge/native-capabilities/bridge-header-rail'
 
-/** One 52 pt bar: the app's menu, the open tab (the workspace under it), ⋯, and the tab count that opens the sidebar. */
+/** One 52 pt bar: Back or the app's menu, the open tab (the workspace under it), ⋯, and the tab count that opens the sidebar. */
 export function MobileSessionHeader({
   controller,
   homeChatId,
@@ -55,6 +67,7 @@ export function MobileSessionHeader({
     setShowHeaderMoreActions,
     requestLeaveSession,
     requestOpenMenu,
+    requestLeave,
     showConnectionRetry,
     terminalSummary,
     routeBot,
@@ -64,8 +77,12 @@ export function MobileSessionHeader({
     connState,
     statusDot,
     activeSessionTabId,
-    openSessionTabActionSheetAfterKeyboardDismiss
+    openSessionTabActionSheetAfterKeyboardDismiss,
+    standalone
   } = controller
+  // Opened from a computer's page, which a phone stacks under the chat: Back returns to it, and the
+  // menu stays beside it. Home's chats stand alone; a docked workspace pane leads back instead.
+  const showBack = !menuDrawer || (!standalone && !sidebar.docked)
   // A switched-back terminal shows its last screen at once; only a slow catch-up shows the refresh line.
   const catchingUp = useSyncExternalStore(terminalResume.subscribe, terminalResume.anyCatchingUp)
   // While offline the header already says so; a resume queued for the reconnect isn't a refresh.
@@ -80,6 +97,37 @@ export function MobileSessionHeader({
   const tabs = useMobileSessionTabSummaries(controller, homeChatId, now)
   usePublishTabSummaries(summaries, tabs)
   const active = tabs.find((row) => row.tab.id === activeSessionTabId)
+  // A bot's Items live in the sidebar; what needs you there rings on the tab count too.
+  const alsoNeedYou = itemsOnPhone && routeBot ? routeBot.needsYou : 0
+  const tabCount = sessionTabCount(tabs, activeSessionTabId, alsoNeedYou)
+  // Where ⋯ sits in the side column, for its menu to drop from there.
+  const [railAnchor, setRailAnchor] = useState<BridgeHeaderRailAnchor | null>(null)
+  const railPress = (button: BridgeHeaderRailButton, anchor?: BridgeHeaderRailAnchor) => {
+    if (button === 'back') {
+      requestLeaveSession()
+    } else if (button === 'menu') {
+      requestOpenMenu()
+    } else if (button === 'more') {
+      setRailAnchor(anchor ?? null)
+      setShowHeaderMoreActions(true)
+    } else if (button === 'newChat') {
+      requestLeave(rail.startNewChat)
+    } else {
+      sidebar.toggle()
+    }
+  }
+  // On a closed iPhone Duo the shell draws the buttons down the side status column; the bar keeps the title.
+  const rail = useSessionHeaderRail(
+    {
+      back: showBack,
+      menu: menuDrawer,
+      tabCount: tabCount.count,
+      needYou: tabCount.needYou,
+      sidebarOpen: sidebar.open
+    },
+    railPress
+  )
+  const inRail = rail.drawn
   // On the web a drag's release also clicks the bar control it ended over; that click is the drag's.
   const press = (action: () => void) => () => {
     if (!sidebar.tapIsDragEnd()) {
@@ -100,20 +148,33 @@ export function MobileSessionHeader({
           onPress={revealSidebar}
         />
       ) : null}
-      {menuDrawer ? (
+      {showBack ? (
+        <NavBarButton
+          accessibilityLabel={t('session.header.backToWorktrees', 'Back to worktrees')}
+          icon={ChevronLeft}
+          onPress={press(requestLeaveSession)}
+        />
+      ) : null}
+      {sidebar.docked ? (
+        // Two panes: this shows or hides the workspace pane, which holds the menu while it shows.
+        <NavBarButton
+          accessibilityLabel={
+            sidebar.open
+              ? t('session.header.hideSidebar', 'Hide sidebar')
+              : t('session.header.showSidebar', 'Show sidebar')
+          }
+          icon={sidebar.open ? PanelLeftClose : PanelLeftOpen}
+          onPress={press(sidebar.toggle)}
+        />
+      ) : null}
+      {menuDrawer && !(sidebar.docked && sidebar.open) ? (
         <NavBarButton
           accessibilityLabel={t('session.header.openMenu', 'Open menu')}
           icon={PanelLeft}
           // The menu slides over this chat, which stays open under it.
           onPress={press(requestOpenMenu)}
         />
-      ) : (
-        <NavBarButton
-          accessibilityLabel={t('session.header.backToWorktrees', 'Back to worktrees')}
-          icon={ChevronLeft}
-          onPress={press(requestLeaveSession)}
-        />
-      )}
+      ) : null}
     </>
   )
   // The tab is the title; with none open, the workspace is.
@@ -147,7 +208,10 @@ export function MobileSessionHeader({
       void forceReconnectHost(hostId)
     }
   }
-  const trailing = (
+  const trailing = inRail ? (
+    // ⋯'s menu drops from the bar's corner beside the column, where its button is.
+    <View ref={moreRef} style={barStyles.moreAnchor} />
+  ) : (
     <>
       <NavBarButton
         ref={moreRef}
@@ -155,14 +219,16 @@ export function MobileSessionHeader({
         icon={MoreHorizontal}
         onPress={press(() => setShowHeaderMoreActions(true))}
       />
-      <MobileSessionTabsButton
-        tabs={tabs}
-        activeTabId={activeSessionTabId}
-        // A bot's Items live in the sidebar; what needs you there rings here too.
-        alsoNeedYou={itemsOnPhone && routeBot ? routeBot.needsYou : 0}
-        active={sidebar.docked && sidebar.open}
-        onPress={press(sidebar.toggle)}
-      />
+      {/* The docked pane lists the tabs itself; the leading toggle brings it back. */}
+      {sidebar.docked && sidebar.open ? null : (
+        <MobileSessionTabsButton
+          tabs={tabs}
+          activeTabId={activeSessionTabId}
+          alsoNeedYou={alsoNeedYou}
+          active={false}
+          onPress={press(sidebar.toggle)}
+        />
+      )}
     </>
   )
   return (
@@ -177,13 +243,14 @@ export function MobileSessionHeader({
               topChrome.space && {
                 paddingLeft: topChrome.space.left,
                 paddingRight: topChrome.space.right,
+                paddingTop: topChrome.space.top,
                 minHeight: topChrome.space.minHeight
               }
             ]}
             edges={topChrome.space ? [] : ['top']}
           >
             <NavBar
-              leading={leading}
+              leading={inRail ? undefined : leading}
               center={title}
               trailing={trailing}
               style={barStyles.inChrome}
@@ -192,7 +259,11 @@ export function MobileSessionHeader({
           </SafeAreaView>
         </View>
       </GestureDetector>
-      <MobileSessionHeaderMoreMenu controller={controller} anchorRef={moreRef} />
+      <MobileSessionHeaderMoreMenu
+        controller={controller}
+        anchorRef={moreRef}
+        anchorRect={inRail ? railAnchor : null}
+      />
     </View>
   )
 }
@@ -202,5 +273,6 @@ const barStyles = StyleSheet.create({
   inChrome: {
     backgroundColor: 'transparent',
     borderBottomWidth: 0
-  }
+  },
+  moreAnchor: { width: 1, height: NAV_BAR_BUTTON_SIZE, marginLeft: 'auto' }
 })

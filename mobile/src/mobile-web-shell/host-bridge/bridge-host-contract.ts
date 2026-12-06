@@ -1,4 +1,5 @@
 import type { BridgeAppFrame } from '../bridge/page-lifecycle/bridge-app-resumed'
+import type { BridgeHeaderRail } from '../bridge/native-capabilities/bridge-header-rail'
 import type { HostStatusReply } from '../../transport/hosts/host-status-reply-schema'
 import type {
   BridgeTerminalKeyId,
@@ -133,6 +134,10 @@ export type BridgeHostOptions = {
     inputOwner?: string,
     toolbar?: BridgeTerminalToolbar
   ) => void
+  /** The chat header's buttons the page asks the shell to draw in its side column, or null for none. */
+  onHeaderRailClaim?: (header: BridgeHeaderRail | null) => void
+  /** The chat settled its leave after a New chat press in the column; the shell starts the chat. */
+  onHeaderRailNewChat?: () => void
   /**
    * The page applied a one-shot route param and is asking for it to be erased (ruling 34), naming
    * the value it applied. The holder of that param compares before it clears: a tap that has moved
@@ -175,7 +180,8 @@ export type BridgeHost = {
    */
   sendBack: () => boolean
   /** Tells a page that reads it that the app is leaving the foreground, or is back from the
-   *  background (it answers through onPageSwapSafe); nothing for older pages. */
+   *  background (it answers through onPageSwapSafe), or of a press on its header rail; nothing
+   *  for older pages. */
   sendAppFrame: (frame: BridgeAppFrame) => void
   // Transfer the session’s Back state on client-driven host rebuild; the mounted page never reclaims it. Ending sessions simply discard it.
   readSessionBack: () => BridgeSessionBack

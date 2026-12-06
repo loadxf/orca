@@ -1,6 +1,7 @@
 import { createContext, useContext, type ComponentType, type Ref } from 'react'
 import {
   Pressable,
+  StyleSheet,
   Text,
   View,
   type HostInstance,
@@ -17,6 +18,12 @@ const TARGET_PAD = spacing.xs
 
 /** Set by a bar on light grey (a sheet's header, a grouped page): bgRaised is that grey, so its buttons take a fill that reads on it. */
 export const NavBarButtonOnSheetContext = createContext(false)
+
+/** A side status column's round button, as Home's menu draws its own there. */
+export const NAV_BAR_RAIL_BUTTON_SIZE = 48
+
+/** Set where a bar's buttons are drawn down a side status column (a closed iPhone Duo's) instead. */
+export const NavBarButtonInRailContext = createContext(false)
 
 type IconProps = { size?: number; color?: string; strokeWidth?: number }
 
@@ -54,6 +61,7 @@ export function NavBarButton({
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
   const onSheet = useContext(NavBarButtonOnSheetContext)
+  const inRail = useContext(NavBarButtonInRailContext)
   return (
     <Pressable
       style={styles.target}
@@ -70,13 +78,14 @@ export function NavBarButton({
             styles.button,
             size !== NAV_BAR_BUTTON_SIZE && { width: size, height: size },
             onSheet && styles.onSheet,
+            inRail && styles.inRail,
             active && styles.active,
             pressed && styles.pressed,
             disabled && styles.disabled
           ]}
         >
           <Icon
-            size={18}
+            size={inRail ? 20 : 18}
             color={active ? colors.bgBase : (iconColor ?? colors.textPrimary)}
             strokeWidth={2.1}
           />
@@ -135,6 +144,13 @@ const stylesSheet = themedStyleSheet((colors) => ({
     backgroundColor: colors.bgRaised
   },
   onSheet: { backgroundColor: colors.cardPillFill },
+  inRail: {
+    width: NAV_BAR_RAIL_BUTTON_SIZE,
+    height: NAV_BAR_RAIL_BUTTON_SIZE,
+    backgroundColor: colors.sheetGroup,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.floatingCardBorder
+  },
   active: {
     backgroundColor: colors.surfaceBright
   },

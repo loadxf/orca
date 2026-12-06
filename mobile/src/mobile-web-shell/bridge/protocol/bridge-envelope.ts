@@ -22,6 +22,7 @@ import {
   BridgeTerminalKeyIdSchema,
   BridgeTerminalKeyRailSchema
 } from '../native-capabilities/bridge-terminal-key'
+import { BRIDGE_HEADER_RAIL_PRESS_FIELDS } from '../native-capabilities/bridge-header-rail'
 import { BRIDGE_ID_PATTERN, idSchema, methodSchema, versionSchema } from './bridge-frame-fields'
 import { tryReadBinaryEventMessage } from './bridge-binary-event-reader'
 
@@ -247,6 +248,8 @@ const BridgeHostMessageSchema = z.union([
     key: BridgeTerminalKeyIdSchema,
     inputOwner: z.string().min(1).max(128).optional()
   }),
+  // Sent only while the page claims the header rail, which a page that knows this frame does.
+  z.object({ v: versionSchema, ...BRIDGE_HEADER_RAIL_PRESS_FIELDS }),
   z.object({
     v: versionSchema,
     type: z.literal('end'),

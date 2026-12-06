@@ -264,6 +264,10 @@
     {
       "file": "src/session/use-menu-drawer-grant.web.ts",
       "reason": "The chat page opens the native menu drawer only when its shell advertises the menuDrawer grant; an older phone app has no /menu route, so the page keeps its Back button there. The native file always answers yes, since the app that compiles it has the drawer."
+    },
+    {
+      "file": "src/session/use-session-header-rail.web.ts",
+      "reason": "On a closed iPhone Duo the shell draws the chat header's buttons in its side status column, which the WebView cannot reach. The page claims them over the bridge, takes their presses back, and leaves them out of its own header while the shell says it draws them. The native file draws nothing, since the native app never renders the chat header itself."
     }
   ]
 }

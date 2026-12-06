@@ -11,6 +11,11 @@ import {
   BridgeTerminalToolbarSchema
 } from '../native-capabilities/bridge-terminal-key'
 import {
+  BRIDGE_HEADER_RAIL_CLAIM_NOTIFY,
+  BRIDGE_HEADER_RAIL_NEW_CHAT_NOTIFY,
+  BridgeHeaderRailSchema
+} from '../native-capabilities/bridge-header-rail'
+import {
   BRIDGE_CLEARABLE_ROUTE_PARAMS,
   BRIDGE_ROUTE_PARAM_CLEAR
 } from '../page-lifecycle/bridge-route-update'
@@ -134,6 +139,18 @@ export const BridgeNotifySchema = z.discriminatedUnion('name', [
     claimed: z.boolean(),
     inputOwner: z.string().min(1).max(128).optional(),
     toolbar: BridgeTerminalToolbarSchema.optional()
+  }),
+  // Behind the `headerRail` grant; whole state, with no header while the page claims none.
+  z.object({
+    v: versionSchema,
+    type: z.literal('notify'),
+    name: z.literal(BRIDGE_HEADER_RAIL_CLAIM_NOTIFY),
+    header: BridgeHeaderRailSchema.nullable()
+  }),
+  z.object({
+    v: versionSchema,
+    type: z.literal('notify'),
+    name: z.literal(BRIDGE_HEADER_RAIL_NEW_CHAT_NOTIFY)
   })
 ])
 

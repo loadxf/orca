@@ -116,13 +116,18 @@ export function useMobileSessionMarkdownActions(scope: MobileSessionMarkdownActi
     return drafts
   }, [markdownDocs, sessionTabs, t])
 
-  // What a settled leave does: go back, or open the menu drawer over this chat, which stays.
-  const leaveTargetRef = useRef<'back' | 'menu'>('back')
+  // What a settled leave does: go back, open the menu drawer over this chat (which stays), or go up
+  // to the computer's workspaces; or what a caller asked to do once the chat has settled.
+  const leaveTargetRef = useRef<'back' | 'computer' | (() => void)>('back')
   const leaveSession = useCallback(() => {
-    if (leaveTargetRef.current === 'menu') {
-      leaveTargetRef.current = 'back'
-      // A pick in the drawer can close this chat, so its drafts and dictation are settled first.
-      router.push('/menu')
+    const target = leaveTargetRef.current
+    leaveTargetRef.current = 'back'
+    if (typeof target === 'function') {
+      return target()
+    }
+    if (target === 'computer') {
+      // Pops to the computer's page when it lies beneath, else takes this chat's place.
+      router.dismissTo(`/h/${encodeURIComponent(hostId)}`)
       return
     }
     // A standalone session has no list beneath; the page's Back hands the exit to the shell.
@@ -131,7 +136,7 @@ export function useMobileSessionMarkdownActions(scope: MobileSessionMarkdownActi
       return
     }
     // Why: Android back can fire at the root route; replace avoids React Navigation's dev-only GO_BACK warning.
-    router.replace(`/h/${hostId}`)
+    router.replace(`/h/${encodeURIComponent(hostId)}`)
   }, [hostId, router, standalone])
 
   // The sheet's Copy and Discard both settle the phone's drafts, so none is offered back next time.
@@ -146,7 +151,8 @@ export function useMobileSessionMarkdownActions(scope: MobileSessionMarkdownActi
   )
 
   const requestLeave = useCallback(
-    (target: 'back' | 'menu') => {
+    // New chat from the side column passes what to do once the chat's drafts and dictation settle.
+    (target: 'back' | 'computer' | (() => void)) => {
       leaveTargetRef.current = target
       if (holdLeaveForDictation()) {
         return
@@ -162,7 +168,12 @@ export function useMobileSessionMarkdownActions(scope: MobileSessionMarkdownActi
     [getDirtyMarkdownDrafts, holdLeaveForDictation, leaveSession]
   )
   const requestLeaveSession = useCallback(() => requestLeave('back'), [requestLeave])
-  const requestOpenMenu = useCallback(() => requestLeave('menu'), [requestLeave])
+  // A pick in the drawer can close this chat, so its drafts and dictation are settled first.
+  const requestOpenMenu = useCallback(
+    () => requestLeave(() => router.push('/menu')),
+    [requestLeave, router]
+  )
+  const requestOpenComputer = useCallback(() => requestLeave('computer'), [requestLeave])
 
   // Native always claims Back to avoid root exit; the web shell already pops, so only dirty drafts and dictation need a claim.
   const hasDirtyDraft = getDirtyMarkdownDrafts().length > 0
@@ -305,6 +316,8 @@ export function useMobileSessionMarkdownActions(scope: MobileSessionMarkdownActi
     leaveSessionDroppingDrafts,
     requestLeaveSession,
     requestOpenMenu,
+    requestOpenComputer,
+    requestLeave,
     discardMarkdownLocalContent,
     confirmDiscardMarkdown,
     saveMarkdownTab

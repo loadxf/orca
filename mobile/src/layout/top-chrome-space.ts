@@ -1,13 +1,19 @@
 import type { ReservedRect } from '../../modules/orca-reserved-regions/src'
+import { spacing } from '../theme/mobile-theme'
 
 const STRIP_CORNER_CLEARANCE = 20
+// A bar sharing the strip sits this far below the screen's top edge, where a thumb can reach it.
+const STRIP_TOP_CLEARANCE = spacing.sm
+
+/** Where a header sharing the top strip keeps clear of: its sides, and the screen's top edge. */
+export type TopChromeSpace = { left: number; right: number; top: number; minHeight: number }
 
 /** A header can share a top strip only when the system reports its full edge obstruction. */
 export function topChromeSpace(
   frame: ReservedRect | null,
   topInset: number,
   occlusions: readonly ReservedRect[]
-): { left: number; right: number; minHeight: number } | null {
+): TopChromeSpace | null {
   if (!frame || topInset <= 0 || frame.width <= 0) {
     return null
   }
@@ -56,7 +62,9 @@ export function topChromeSpace(
   return {
     left: left === 0 ? STRIP_CORNER_CLEARANCE : left,
     right: right === 0 ? STRIP_CORNER_CLEARANCE : right,
-    minHeight: topInset
+    top: STRIP_TOP_CLEARANCE,
+    // The clearance is the bar's top padding, which a minimum height includes.
+    minHeight: topInset + STRIP_TOP_CLEARANCE
   }
 }
 
@@ -70,7 +78,7 @@ export function topChromeSpaceAcross(
   area: { x: number; width: number },
   topInset: number,
   occlusions: readonly ReservedRect[]
-): { left: number; right: number; minHeight: number } | null {
+): TopChromeSpace | null {
   if (!frame) {
     return null
   }
@@ -85,6 +93,7 @@ export function topChromeSpaceAcross(
   return {
     left: Math.max(0, area.x + whole.left - frame.x),
     right: Math.max(0, frame.x + frame.width - (area.x + area.width - whole.right)),
+    top: whole.top,
     minHeight: whole.minHeight
   }
 }

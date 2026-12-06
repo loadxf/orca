@@ -19,6 +19,7 @@ import { createBridgeInitFrame } from '../bridge/protocol/bridge-init-frame'
 import { createBridgeHostReplySender } from './bridge-host-reply-sender'
 import { createBridgeHostFrames } from './bridge-host-frames'
 import { createBridgeHostBack } from './bridge-host-back'
+import { createBridgeHostRailClaims } from './bridge-host-rail-claims'
 import { createBridgeNotifyForwarder } from '../host-streams/bridge-host-notify'
 import { createBridgeHostRoute } from './bridge-host-route'
 import { pageStorageForReader } from '../page-storage/page-storage-keys'
@@ -181,21 +182,14 @@ export function createBridgeHost(options: BridgeHostOptions): BridgeHost {
     ...(options.sessionBack === undefined ? {} : { established: options.sessionBack })
   })
 
-  let railOwner = options.sessionBack?.terminalKeyRailClaim?.inputOwner
-  let railClaimed = options.sessionBack?.terminalKeyRailClaim !== undefined
-  type RailClaim = NonNullable<BridgeHostOptions['onTerminalKeyRailClaim']>
-  const reportRailClaim: RailClaim = (claimed, inputOwner, toolbar) => {
-    railClaimed = claimed
-    railOwner = claimed ? inputOwner : undefined
-    options.onTerminalKeyRailClaim?.(claimed, inputOwner, toolbar)
-  }
+  const railClaims = createBridgeHostRailClaims(options)
   const forwardNotify = createBridgeNotifyForwarder({
     options,
     granted,
     initSent: () => initSent,
     route: () => routes.current(),
     onBackClaim: back.readClaim,
-    onTerminalKeyRailClaim: reportRailClaim
+    onTerminalKeyRailClaim: railClaims.reportTerminal
   })
 
   function settleAll(notify: boolean): void {
@@ -220,8 +214,8 @@ export function createBridgeHost(options: BridgeHostOptions): BridgeHost {
       serving = true
       pageReaders.ready(message)
       back.readReady()
-      // Dropped like the Back claim: a page still showing a terminal claims again on this `init`.
-      reportRailClaim(false)
+      // Dropped like the Back claim: a page still showing a terminal or its header claims again on this `init`.
+      railClaims.drop()
       // Every time it is asked, not once: the page re-asks on a backoff, and each ask is answered
       // with the route the shell holds now. That is the whole repair path for a frame that never
       // arrived (ruling 34) — nothing here waits on one, and nothing retries one.
@@ -268,7 +262,7 @@ export function createBridgeHost(options: BridgeHostOptions): BridgeHost {
         settleAll(false)
         serving = false
         back.drop()
-        reportRailClaim(false)
+        railClaims.drop()
         return
     }
   }
@@ -317,7 +311,7 @@ export function createBridgeHost(options: BridgeHostOptions): BridgeHost {
     publishFoldDivision: (next) => routes.publishFoldDivision(next, deliverable()),
     publishTerminalKeyRail: (next) => routes.publishTerminalKeyRail(next, deliverable()),
     sendTerminalKey: (key, inputOwner) => {
-      if (!railClaimed || inputOwner !== railOwner || !deliverable()) {
+      if (!railClaims.holdsTerminalKeys(inputOwner) || !deliverable()) {
         return false
       }
       send({
@@ -343,7 +337,7 @@ export function createBridgeHost(options: BridgeHostOptions): BridgeHost {
     readSessionBack: () => ({
       ...back.read(),
       ...pageReaders.retained(),
-      ...(railClaimed ? { terminalKeyRailClaim: { inputOwner: railOwner } } : {})
+      ...railClaims.retained()
     }),
     dispose
   }
