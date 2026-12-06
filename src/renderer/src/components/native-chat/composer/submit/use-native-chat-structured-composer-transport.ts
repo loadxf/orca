@@ -94,7 +94,8 @@ export function useNativeChatStructuredComposerTransport(args: {
   sendThroughLaunch: (
     text: string,
     requiresSession: boolean,
-    send: () => boolean | 'queued'
+    send: () => boolean | 'queued',
+    options?: { callerKeepsText?: true }
   ) => boolean | 'queued'
   starting: boolean
   transportEnabled: boolean
@@ -174,16 +175,20 @@ export function useNativeChatStructuredComposerTransport(args: {
           onError(nativeChatSessionAttachmentNotReadyNotice(props.agent, true))
           return false
         }
-        return sendThroughLaunch(text, requiresSession, () =>
-          controller.send(
-            text,
-            attachments.map(({ path, connectionId }) => ({
-              path,
-              previewUri: path,
-              ...(connectionId ? { connectionId } : {})
-            })),
-            ...request
-          )
+        return sendThroughLaunch(
+          text,
+          requiresSession,
+          () =>
+            controller.send(
+              text,
+              attachments.map(({ path, connectionId }) => ({
+                path,
+                previewUri: path,
+                ...(connectionId ? { connectionId } : {})
+              })),
+              ...request
+            ),
+          request[0]?.callerKeepsText ? { callerKeepsText: true } : {}
         )
       },
       dispatchCommand: (text: string, onSent?: () => void) =>

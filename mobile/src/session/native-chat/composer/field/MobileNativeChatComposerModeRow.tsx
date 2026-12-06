@@ -13,6 +13,8 @@ import { mobileNativeChatComposerStylesSheet as stylesSheet } from './mobile-nat
 import { useThemedStyles } from '../../../../theme/themed-styles'
 import { useMobileForkChatContext } from '../../../../fork-bots/mobile-fork-chat-context'
 import { MobileChatConditionBadge } from '../../../../fork-bots/MobileChatConditionBadge'
+import { useMobileTranslation } from '../../../../i18n/use-mobile-translation'
+import { useMobileWorkerChat } from '../../../tabs/mobile-worker-auto-close'
 
 /** The full composer's model pill and mode chips after +, which the idle pill leaves out. */
 export function MobileNativeChatComposerModeRow({
@@ -41,11 +43,23 @@ export function MobileNativeChatComposerModeRow({
   goalChip: ReactNode
   /** Asks the chat to fix what stopped or failed its last run. */
   onResolve: () => void
-  /** Asks the chat for its status, from the model sheet. */
-  onGetStatus: () => void
+  /** Asks the chat for its status, from the model sheet; false when it wasn't sent. */
+  onGetStatus: () => Promise<boolean>
 }): React.JSX.Element {
   const styles = useThemedStyles(stylesSheet)
+  const t = useMobileTranslation()
   const forkChat = useMobileForkChatContext()
+  // A chat that turns out to be a worker's while the sheet is open loses its composer, so this too.
+  const workerChat = useMobileWorkerChat(forkChat?.sessionId)
+  const getStatus = (): void => {
+    // The sheet closes onto the chat, not the keyboard: nothing was typed.
+    setPicker((current) => current && { ...current, refocus: false })
+    void onGetStatus().then((sent) => {
+      if (!sent) {
+        forkChat?.showToast?.(t('fork.getStatus.failed', 'Couldn’t send the status check'))
+      }
+    })
+  }
   // A tap on the model pill or a chip keeps the field focused, so the box never folds under the finger.
   const keepsFocus = useKeyboardPersistingTaps('handled')
   // A request the sheet can't show (nothing it lists is settable) never opens it, so nothing would clear it.
@@ -75,7 +89,7 @@ export function MobileNativeChatComposerModeRow({
               )
             }
             onDrawerOpen={(page) => setPicker({ page, refocus: focused })}
-            onGetStatus={onGetStatus}
+            {...(workerChat ? {} : { onGetStatus: getStatus })}
             onDrawerAfterClose={() => {
               if (picker?.refocus) {
                 fieldRef.current?.focus()

@@ -9186,7 +9186,8 @@
     "getStatus": {
       "menuItem": "Get status",
       "prompt": "Status check: what is the current status of this chat and everything it’s running (tasks, workers, subagents)? Summarize progress against the goal, what’s done, what’s in progress, what’s blocked or waiting on me, and the next steps.",
-      "goal": "Goal: {{goal}}"
+      "goal": "Goal: {{goal}}",
+      "failed": "Couldn’t send the status check"
     },
     "finishChat": {
       "finishing": "Finalizing…",

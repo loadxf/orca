@@ -368,13 +368,9 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
                     childWork: subagents.childWork
                   }),
                   onResolve: () =>
-                    void sendNativeChatStructuredUserText(
-                      props.agent,
-                      transport,
-                      FORK_RESOLVE_PROMPT
-                    ),
-                  sendText: (text) =>
-                    sendNativeChatStructuredUserText(props.agent, transport, text),
+                    sendNativeChatStructuredUserText(props.agent, transport, FORK_RESOLVE_PROMPT),
+                  sendText: (text, onFailed) =>
+                    sendNativeChatStructuredUserText(props.agent, transport, text, onFailed),
                   goal: controller.threadGoal?.goal?.objective
                 }}
               >

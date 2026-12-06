@@ -76,17 +76,10 @@ export function ChatSessionActionsMenu({
   const { sendText } = chat
   const getStatus = (): void => {
     onClosePopover()
-    const failed = (): void => {
-      toast.error(t('fork.getStatus.failed', 'Couldn’t send the status check'))
-    }
     // As a typed message: queued behind a running turn when the composer would queue it.
-    void Promise.resolve()
-      .then(() => sendText?.(forkChatStatusPrompt(t, chat.goal)))
-      .then((sent) => {
-        if (sent === false) {
-          failed()
-        }
-      }, failed)
+    sendText?.(forkChatStatusPrompt(t, chat.goal), () => {
+      toast.error(t('fork.getStatus.failed', 'Couldn’t send the status check'))
+    })
   }
 
   return (

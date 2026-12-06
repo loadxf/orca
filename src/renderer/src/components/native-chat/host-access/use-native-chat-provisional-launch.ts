@@ -117,21 +117,26 @@ export function useNativeChatProvisionalLaunch(
     (
       text: string,
       requiresSession: boolean,
-      send: () => boolean | 'queued'
+      send: () => boolean | 'queued',
+      // A sender that keeps its own text (Resolve, Get status): a failed start never drafts it.
+      options: { callerKeepsText?: true } = {}
     ): boolean | 'queued' => {
       if (starting) {
         // Attachments and skills are prepared against the live chat, so only plain text waits for it.
         return (
           !requiresSession &&
           !!worktreeId &&
-          sendMessageToStartingStructuredAgentSession(worktreeId, sessionId, text) !== null
+          sendMessageToStartingStructuredAgentSession(worktreeId, sessionId, text, options) !== null
         )
       }
       if (lifecycle !== 'failed' || !worktreeId) {
         return send()
       }
       if (!requiresSession && text.trim()) {
-        return relaunchFailedStructuredAgentSessionWithMessage(worktreeId, sessionId, text) !== null
+        return (
+          relaunchFailedStructuredAgentSessionWithMessage(worktreeId, sessionId, text, options) !==
+          null
+        )
       }
       relaunchFailedStructuredAgentSessionForMessage(worktreeId, sessionId)
       return false
