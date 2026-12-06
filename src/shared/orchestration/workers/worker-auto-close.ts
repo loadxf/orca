@@ -1,3 +1,6 @@
+import type { AgentMessageSender } from '../../agent-session/journal/agent-session-message-source'
+import { isOrcaSessionId } from '../../agent-session/identity/orca-session-address'
+
 /** Kept open, or temporary with the host's deadline (null while it runs or works again); the host
  *  answers null when nothing closes it. Hosts without orchestration.worker-keep-open.v1 lack the method. */
 export type WorkerAutoCloseState =
@@ -39,6 +42,32 @@ export function readWorkerChatReply(result: unknown): boolean {
   return (
     typeof result === 'object' && result !== null && 'worker' in result && result.worker === true
   )
+}
+
+/** Who started a worker chat (its coordinator's or bot's chat, or a terminal agent), addressed as
+ *  mail names a sender so clients open it the same way; null when the host can't say. */
+export type WorkerChatParent = AgentMessageSender['party']
+
+export function readWorkerChatParent(result: unknown): WorkerChatParent | null {
+  if (typeof result !== 'object' || result === null || !('parent' in result)) {
+    return null
+  }
+  const parent = result.parent
+  if (typeof parent !== 'object' || parent === null || !('address' in parent)) {
+    return null
+  }
+  const { address } = parent
+  const terminalHandle = 'terminalHandle' in parent ? parent.terminalHandle : null
+  const orcaSessionId = 'orcaSessionId' in parent ? parent.orcaSessionId : null
+  if (typeof address !== 'string' || address.length === 0) {
+    return null
+  }
+  return {
+    address,
+    terminalHandle: typeof terminalHandle === 'string' ? terminalHandle : null,
+    orcaSessionId:
+      typeof orcaSessionId === 'string' && isOrcaSessionId(orcaSessionId) ? orcaSessionId : null
+  }
 }
 
 function readBoundWorker(value: unknown): BoundWorker | null {

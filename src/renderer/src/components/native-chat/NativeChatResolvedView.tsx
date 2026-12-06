@@ -334,7 +334,7 @@ export function NativeChatResolvedView({
           <NativeChatPromptStrip card={collapsedCard} onExpand={promptCardPresentation.expand} />
         ) : null}
         {/* Honor mobile PTY ownership; retain the hidden composer’s state but detach its ref from typing, paste and focus routes. */}
-        {workerChat ? <WorkerChatNote /> : null}
+        {workerChat ? <WorkerChatNote tabId={terminalTabId} paneKey={paneKey} /> : null}
         <div hidden={shownPromptCard !== null || workerChat} className="contents">
           <NativeChatComposer
             ref={shownPromptCard || workerChat ? undefined : composerRef}
