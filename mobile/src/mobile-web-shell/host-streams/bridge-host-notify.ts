@@ -23,6 +23,10 @@ import {
   BRIDGE_HEADER_RAIL_CLAIM_NOTIFY,
   BRIDGE_HEADER_RAIL_NEW_CHAT_NOTIFY
 } from '../bridge/native-capabilities/bridge-header-rail'
+import {
+  BRIDGE_PAGE_BAR_RAIL_CLAIM_NOTIFY,
+  BRIDGE_PAGE_BAR_RAIL_NEW_CHAT_NOTIFY
+} from '../bridge/native-capabilities/bridge-page-bar-rail'
 import type { BridgeHostOptions } from '../host-bridge/bridge-host-contract'
 import { pageMayWriteStorageKey } from '../page-storage/page-storage-keys'
 
@@ -75,8 +79,15 @@ export function createBridgeNotifyForwarder(args: {
       options.onHeaderRailClaim?.(message.header)
       return
     }
-    if (message.name === BRIDGE_HEADER_RAIL_NEW_CHAT_NOTIFY) {
+    if (
+      message.name === BRIDGE_HEADER_RAIL_NEW_CHAT_NOTIFY ||
+      message.name === BRIDGE_PAGE_BAR_RAIL_NEW_CHAT_NOTIFY
+    ) {
       options.onHeaderRailNewChat?.()
+      return
+    }
+    if (message.name === BRIDGE_PAGE_BAR_RAIL_CLAIM_NOTIFY) {
+      options.onPageBarRailClaim?.(message.owner, message.bar)
       return
     }
     if (message.name === 'foreground') {

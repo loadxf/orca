@@ -5,6 +5,12 @@ import {
   BRIDGE_HEADER_RAIL_NEW_CHAT_NOTIFY,
   type BridgeHeaderRail
 } from '../native-capabilities/bridge-header-rail'
+import {
+  BRIDGE_PAGE_BAR_RAIL_CLAIM_NOTIFY,
+  BRIDGE_PAGE_BAR_RAIL_GRANT,
+  BRIDGE_PAGE_BAR_RAIL_NEW_CHAT_NOTIFY,
+  type BridgePageBar
+} from '../native-capabilities/bridge-page-bar-rail'
 import type { ForegroundNudgeReason } from '../../../transport/connection/connection-state'
 import {
   BRIDGE_EXTERNAL_LINK_GRANT,
@@ -65,6 +71,9 @@ export type BridgeClientNotifications = {
   /** False for a shell without the column to draw them in. */
   notifyHeaderRail: (header: BridgeHeaderRail | null) => boolean
   notifyHeaderRailNewChat: () => boolean
+  /** False for a shell without the column, which never draws a page bar's buttons. */
+  notifyPageBarRail: (owner: string, bar: BridgePageBar | null) => boolean
+  notifyPageBarRailNewChat: () => boolean
 }
 
 export function createBridgeClientNotifications(
@@ -188,6 +197,26 @@ export function createBridgeClientNotifications(
       }),
     notifyHeaderRailNewChat: () =>
       deps.hasGrant(BRIDGE_HEADER_RAIL_GRANT) &&
-      post({ v: BRIDGE_PROTOCOL_VERSION, type: 'notify', name: BRIDGE_HEADER_RAIL_NEW_CHAT_NOTIFY })
+      post({
+        v: BRIDGE_PROTOCOL_VERSION,
+        type: 'notify',
+        name: BRIDGE_HEADER_RAIL_NEW_CHAT_NOTIFY
+      }),
+    notifyPageBarRail: (owner, bar) =>
+      deps.hasGrant(BRIDGE_PAGE_BAR_RAIL_GRANT) &&
+      post({
+        v: BRIDGE_PROTOCOL_VERSION,
+        type: 'notify',
+        name: BRIDGE_PAGE_BAR_RAIL_CLAIM_NOTIFY,
+        owner,
+        bar
+      }),
+    notifyPageBarRailNewChat: () =>
+      deps.hasGrant(BRIDGE_PAGE_BAR_RAIL_GRANT) &&
+      post({
+        v: BRIDGE_PROTOCOL_VERSION,
+        type: 'notify',
+        name: BRIDGE_PAGE_BAR_RAIL_NEW_CHAT_NOTIFY
+      })
   }
 }

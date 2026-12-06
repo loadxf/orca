@@ -10,6 +10,7 @@ import type { PageBackConsumer } from '../page-lifecycle/page-back-consumers'
 import type { BridgeClearableRouteParam } from '../page-lifecycle/bridge-route-update'
 import type { createBridgeClientTerminalKeys } from './bridge-client-terminal-keys'
 import type { BridgeHeaderRail } from '../native-capabilities/bridge-header-rail'
+import type { BridgePageBar } from '../native-capabilities/bridge-page-bar-rail'
 
 export type BridgeRpcClientOptions = {
   send: (json: string) => void
@@ -31,6 +32,11 @@ export type BridgeRpcClient = RpcClient &
     notifyHeaderRail: (header: BridgeHeaderRail | null) => boolean
     /** Once a New chat press has settled the chat's leave: the shell starts the new chat. */
     notifyHeaderRailNewChat: () => boolean
+    /** Any other page bar's buttons for the column, or null to release `owner`'s; presses come back
+     *  as `bar` presses through onPageHeaderRailPress. False without the route's grant. */
+    notifyPageBarRail: (owner: string, bar: BridgePageBar | null) => boolean
+    /** Once a page bar's New chat press has passed the page's leave guards: the shell starts it. */
+    notifyPageBarRailNewChat: () => boolean
     getShellSession: () => BridgeShellSession | null
     // False without navigate lets tap handlers fall back safely instead of throwing into uncaught UI callbacks.
     notifyNavigate: (href: string, replace?: boolean) => boolean

@@ -56,7 +56,11 @@ export function sessionNotesMountAdapters(
               effect('read-markdown-tab', {})
               return Promise.resolve()
             },
-            dictationLeaveHold: { holdsLeave: false, hold: () => false }
+            dictationLeaveHold: {
+              holdsLeave: false,
+              hold: () => false,
+              holdLeavingPage: () => false
+            }
           })
         )
       })

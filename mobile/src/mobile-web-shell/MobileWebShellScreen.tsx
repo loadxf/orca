@@ -283,6 +283,7 @@ export function MobileWebShellScreen({
     onTerminalKeyRailClaim: keyRail.reportClaim,
     onHeaderRailClaim: headerRail.reportClaim,
     onHeaderRailNewChat: headerRail.startNewChat,
+    onPageBarRailClaim: headerRail.reportBarClaim,
     onRouteParamClear: openTarget.onRouteParamClear,
     onRouteRefused: (issue) => {
       console.warn('[web-shell] refused to open this screen', issue)

@@ -7,6 +7,13 @@ import {
   MobileSessionHeaderRail,
   sessionHeaderRailFits
 } from '../../session/MobileSessionHeaderRail'
+import { menuRailFits } from '../../home/menu/MobileHomeMenuRail'
+import {
+  samePageBar,
+  type BridgePageBar,
+  type BridgePageBarRail
+} from '../bridge/native-capabilities/bridge-page-bar-rail'
+import { MobilePageBarRail } from './MobilePageBarRail'
 import {
   sameHeaderRail,
   type BridgeHeaderRail,
@@ -16,7 +23,10 @@ import {
 } from '../bridge/native-capabilities/bridge-header-rail'
 import type { BridgePageGeometry } from '../bridge/page-geometry/bridge-page-geometry'
 
-type HeaderClaim = { sessionId: string | null; header: BridgeHeaderRail }
+// The chat header's claim or any other page bar's; the newer replaces the older, whichever kind.
+type HeaderClaim =
+  | { sessionId: string | null; header: BridgeHeaderRail; bar?: never }
+  | { sessionId: string | null; bar: BridgePageBarRail; header?: never }
 type WindowFrame = { x: number; y: number; width: number; height: number }
 
 const MENU_PATHNAME = '/menu'
@@ -53,25 +63,55 @@ export function useShellHeaderRail(args: {
   )
   // Kept while the drawer opens and closes over this chat, so its buttons never pop into the bar.
   const underDrawer = usePathname() === MENU_PATHNAME && focusedLast === owner
-  const header = claim?.sessionId === sessionId ? claim.header : null
+  const held = claim?.sessionId === sessionId ? claim : null
   const shown =
-    header !== null &&
+    held !== null &&
     strip !== null &&
     (focused || underDrawer) &&
     !args.overlay &&
     !args.keyRailShown &&
     panes === null
   // New chat goes first when the keyboard leaves the column short; the bar takes them all back after.
-  const withNewChat = shown && sessionHeaderRailFits(strip.height, header, true)
-  const drawn = withNewChat || (shown && sessionHeaderRailFits(strip.height, header, false))
+  const fits = (newChat: boolean) =>
+    strip === null
+      ? false
+      : held?.header
+        ? sessionHeaderRailFits(strip.height, held.header, newChat)
+        : held?.bar
+          ? menuRailFits(strip.height, {
+              top: held.bar.bar.top.length,
+              bottom: held.bar.bar.bottom.length,
+              newChat
+            })
+          : false
+  const withNewChat = shown && fits(true)
+  const drawn = withNewChat || (shown && fits(false))
   const reportClaim = useCallback(
     (next: BridgeHeaderRail | null) =>
       setClaim((previous) =>
         next === null
-          ? null
-          : previous?.sessionId === sessionId && sameHeaderRail(previous.header, next)
+          ? previous?.header
+            ? null
+            : previous
+          : previous?.sessionId === sessionId && sameHeaderRail(previous.header ?? null, next)
             ? previous
             : { sessionId, header: next }
+      ),
+    [sessionId]
+  )
+  // A release names its owner, so a page bar leaving never drops the one that replaced it.
+  const reportBarClaim = useCallback(
+    (owner: string | null, next: BridgePageBar | null) =>
+      setClaim((previous) =>
+        next === null || owner === null
+          ? previous?.bar && (owner === null || previous.bar.owner === owner)
+            ? null
+            : previous
+          : previous?.sessionId === sessionId &&
+              previous.bar?.owner === owner &&
+              samePageBar(previous.bar.bar, next)
+            ? previous
+            : { sessionId, bar: { owner, bar: next } }
       ),
     [sessionId]
   )
@@ -95,10 +135,11 @@ export function useShellHeaderRail(args: {
     [drawn, geometry]
   )
   return {
-    header: drawn ? header : null,
+    claim: drawn ? held : null,
     withNewChat,
     frame,
     reportClaim,
+    reportBarClaim,
     startNewChat,
     geometry: pageGeometry
   }
@@ -114,24 +155,48 @@ export function usePublishedShellHeaderRail(
   useLayoutEffect(() => {
     latest.current = { sendPress, frame: rail.frame }
   }, [sendPress, rail.frame])
-  const { header, withNewChat } = rail
-  const node = useMemo(
-    () =>
-      header ? (
+  const { claim, withNewChat } = rail
+  const node = useMemo(() => {
+    const press = (
+      owner: string,
+      button: BridgeHeaderRailButton,
+      inWindow?: BridgeHeaderRailAnchor,
+      id?: string
+    ) => {
+      const { frame } = latest.current
+      const anchor =
+        inWindow && frame
+          ? { ...inWindow, x: inWindow.x - frame.x, y: inWindow.y - frame.y }
+          : undefined
+      latest.current.sendPress({
+        button,
+        owner,
+        ...(id === undefined ? {} : { id }),
+        ...(anchor ? { anchor } : {})
+      })
+    }
+    if (claim?.header) {
+      const { owner } = claim.header
+      return (
         <MobileSessionHeaderRail
-          header={header}
+          header={claim.header}
           withNewChat={withNewChat}
-          onPress={(button: BridgeHeaderRailButton, inWindow?: BridgeHeaderRailAnchor) => {
-            const { frame } = latest.current
-            const anchor =
-              inWindow && frame
-                ? { ...inWindow, x: inWindow.x - frame.x, y: inWindow.y - frame.y }
-                : undefined
-            latest.current.sendPress({ button, owner: header.owner, ...(anchor ? { anchor } : {}) })
-          }}
+          onPress={(button, anchor) => press(owner, button, anchor)}
         />
-      ) : null,
-    [header, withNewChat]
-  )
+      )
+    }
+    if (claim?.bar) {
+      const { owner } = claim.bar
+      return (
+        <MobilePageBarRail
+          bar={claim.bar.bar}
+          onPress={(id, anchor) => press(owner, 'bar', anchor, id)}
+          // Through the page, whose leave guards (an unsaved edit, a dictation) settle it first.
+          onNewChat={withNewChat ? () => press(owner, 'newChat') : undefined}
+        />
+      )
+    }
+    return null
+  }, [claim, withNewChat])
   useSideRailContent(node)
 }

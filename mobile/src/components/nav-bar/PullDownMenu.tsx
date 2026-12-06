@@ -1,3 +1,4 @@
+import { railPressAnchor } from './nav-bar-rail-context'
 import {
   useCallback,
   useEffect,
@@ -82,8 +83,10 @@ export function PullDownMenu({
         // Read as the menu opens, so closed menus never redraw on the keyboard.
         placePullDownMenu({ anchor, window, insets, keyboardHeight: currentSoftKeyboardHeight() })
       )
-    if (anchorRect) {
-      place(anchorRect)
+    // Drawn in a side column, the button that opened it was there, not in its bar.
+    const drawnAt = anchorRect ?? railPressAnchor(anchorRef)
+    if (drawnAt) {
+      place(drawnAt)
       return
     }
     anchorRef.current?.measureInWindow((x, y, width, height) => place({ x, y, width, height }))

@@ -5,6 +5,8 @@ export type MobileDictationLeaveHold = {
   holdsLeave: boolean
   // True when this leave must wait: it stops a recording so its text is inserted, and the next leave goes.
   hold: () => boolean
+  // The same for a leave that takes the whole page with it, such as New chat, whatever lies beneath.
+  holdLeavingPage: () => boolean
 }
 
 // The dictation outlives its screen inside the page, but leaving the page's document ends it; that leave stops and inserts first.
@@ -21,16 +23,21 @@ export function useMobileDictationLeaveHold(
     setHeld(false)
   }
   const holdsLeave = active && !held
-  const hold = useCallback(() => {
-    if (!holdsLeave || leaveKeepsPage()) {
-      return false
-    }
-    setHeld(true)
-    if (isStarting || isRecording) {
-      void stop()
-    }
-    return true
-  }, [holdsLeave, isStarting, isRecording, leaveKeepsPage, stop])
+  const holdFor = useCallback(
+    (keepsPage: boolean) => {
+      if (!holdsLeave || keepsPage) {
+        return false
+      }
+      setHeld(true)
+      if (isStarting || isRecording) {
+        void stop()
+      }
+      return true
+    },
+    [holdsLeave, isStarting, isRecording, stop]
+  )
+  const hold = useCallback(() => holdFor(leaveKeepsPage()), [holdFor, leaveKeepsPage])
+  const holdLeavingPage = useCallback(() => holdFor(false), [holdFor])
 
-  return { holdsLeave, hold }
+  return { holdsLeave, hold, holdLeavingPage }
 }

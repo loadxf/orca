@@ -2,8 +2,8 @@ import type { ReservedRect } from '../../modules/orca-reserved-regions/src'
 import { spacing } from '../theme/mobile-theme'
 
 const STRIP_CORNER_CLEARANCE = 20
-// A bar sharing the strip sits this far below the screen's top edge, where a thumb can reach it.
-const STRIP_TOP_CLEARANCE = spacing.sm
+// A bar sharing the strip sits this far below the screen's top edge, clear of its curve, where a thumb reaches it.
+const STRIP_TOP_CLEARANCE = spacing.lg
 
 /** Where a header sharing the top strip keeps clear of: its sides, and the screen's top edge. */
 export type TopChromeSpace = { left: number; right: number; top: number; minHeight: number }

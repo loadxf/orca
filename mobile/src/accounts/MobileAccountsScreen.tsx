@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from 'react'
-import { ScrollView, ActivityIndicator } from 'react-native'
+import { ScrollView } from 'react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useFocusEffect, useLocalSearchParams } from 'expo-router'
 import { ChevronLeft, RefreshCw } from 'lucide-react-native'
@@ -22,7 +22,11 @@ import { useCodexResetCreditAction } from './usage/use-codex-reset-credit-action
 import { ConfirmModal } from '../components/sheets/ConfirmModal'
 import { TransientToast, useTransientToast } from '../components/feedback/TransientToast'
 import { NavBar } from '../components/nav-bar/NavBar'
-import { NavBarButton, NavBarButtonOnSheetContext } from '../components/nav-bar/NavBarButton'
+import {
+  NavBarButton,
+  NavBarButtonOnSheetContext,
+  NavBarSpinnerIcon
+} from '../components/nav-bar/NavBarButton'
 import { useRouteHandoff } from '../navigation/route-handoff'
 import { useMobileAccountsSnapshot } from './use-mobile-accounts-snapshot'
 import { ProviderAccountSections } from './provider-account-sections'
@@ -204,7 +208,7 @@ export function MobileAccountsScreen() {
           refreshing={showRefreshLine}
           trailing={
             <NavBarButton
-              icon={refreshing ? RefreshingIcon : RefreshCw}
+              icon={refreshing ? NavBarSpinnerIcon : RefreshCw}
               onPress={() => void refresh()}
               disabled={!client || refreshing || connState !== 'connected'}
               accessibilityLabel={t('accounts.screen.refreshAccounts', 'Refresh accounts')}
@@ -298,8 +302,4 @@ export function MobileAccountsScreen() {
       />
     </SafeAreaView>
   )
-}
-
-function RefreshingIcon({ color }: { color?: string }) {
-  return <ActivityIndicator size="small" color={color} />
 }

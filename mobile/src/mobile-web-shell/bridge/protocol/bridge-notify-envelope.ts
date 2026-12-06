@@ -16,6 +16,11 @@ import {
   BridgeHeaderRailSchema
 } from '../native-capabilities/bridge-header-rail'
 import {
+  BRIDGE_PAGE_BAR_RAIL_CLAIM_FIELDS,
+  BRIDGE_PAGE_BAR_RAIL_CLAIM_NOTIFY,
+  BRIDGE_PAGE_BAR_RAIL_NEW_CHAT_NOTIFY
+} from '../native-capabilities/bridge-page-bar-rail'
+import {
   BRIDGE_CLEARABLE_ROUTE_PARAMS,
   BRIDGE_ROUTE_PARAM_CLEAR
 } from '../page-lifecycle/bridge-route-update'
@@ -151,6 +156,18 @@ export const BridgeNotifySchema = z.discriminatedUnion('name', [
     v: versionSchema,
     type: z.literal('notify'),
     name: z.literal(BRIDGE_HEADER_RAIL_NEW_CHAT_NOTIFY)
+  }),
+  // Behind the `pageBarRail` grant; any other page's bar, or its owner's release.
+  z.object({
+    v: versionSchema,
+    type: z.literal('notify'),
+    name: z.literal(BRIDGE_PAGE_BAR_RAIL_CLAIM_NOTIFY),
+    ...BRIDGE_PAGE_BAR_RAIL_CLAIM_FIELDS
+  }),
+  z.object({
+    v: versionSchema,
+    type: z.literal('notify'),
+    name: z.literal(BRIDGE_PAGE_BAR_RAIL_NEW_CHAT_NOTIFY)
   })
 ])
 

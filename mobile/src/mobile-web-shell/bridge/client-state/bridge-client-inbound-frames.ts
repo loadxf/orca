@@ -92,6 +92,7 @@ export function createBridgeInboundFrameReader(
         port.acceptHeaderRailPress({
           button: message.button,
           owner: message.owner,
+          ...(message.id ? { id: message.id } : {}),
           ...(message.anchor ? { anchor: message.anchor } : {})
         })
         return

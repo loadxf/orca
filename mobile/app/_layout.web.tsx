@@ -5,6 +5,8 @@ import { SafeAreaFrameContext, SafeAreaInsetsContext } from 'react-native-safe-a
 import { ZERO_SAFE_AREA_INSETS } from '../src/mobile-web-shell/bridge/page-geometry/bridge-safe-area-insets'
 import { DetailCardHostProvider } from '../src/components/detail-cards/detail-card-host'
 import { SideSafeArea } from '../src/layout/side-safe-area'
+import { NavBarRailHookContext } from '../src/components/nav-bar/nav-bar-rail-context'
+import { usePageNavBarRail } from '../src/components/nav-bar/nav-bar-rail-page'
 import { usePageBridgeClient } from '../src/transport/connection/client-context.web'
 import { themedStyleSheet, useThemedStyles } from '../src/theme/themed-styles'
 import { isOverlayPageRoute } from '../src/new-workspace/overlay-page-route'
@@ -26,7 +28,10 @@ export default function PageRootLayout() {
         <View style={[styles.root, transparent && styles.transparent]}>
           <DetailCardHostProvider>
             <SideSafeArea>
-              <Slot />
+              {/* The shell draws a closed iPhone Duo's side column, so bars hand it their buttons. */}
+              <NavBarRailHookContext value={usePageNavBarRail}>
+                <Slot />
+              </NavBarRailHookContext>
             </SideSafeArea>
           </DetailCardHostProvider>
         </View>

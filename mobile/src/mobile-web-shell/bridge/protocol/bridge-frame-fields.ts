@@ -52,6 +52,9 @@ export const BRIDGE_CHAT_VISUAL_FRAME_GRANT = 'chatVisualFrame'
 // This shell has the menu drawer at /menu, so a chat's top-left button can open it; older shells keep Back.
 export const BRIDGE_MENU_DRAWER_GRANT = 'menuDrawer'
 
+// This shell has the native /computer-settings screen, so a page may hand off to it; older shells don't.
+export const BRIDGE_COMPUTER_SETTINGS_GRANT = 'computerSettings'
+
 // Granted to every page this shell opens, whatever its route declares.
 export const BRIDGE_SHELL_GRANTS: readonly string[] = [
   BRIDGE_FAULT_GRANT,
@@ -60,5 +63,6 @@ export const BRIDGE_SHELL_GRANTS: readonly string[] = [
   BRIDGE_SESSION_PANE_RETURN_GRANT,
   BRIDGE_CHAT_VISUAL_FRAME_GRANT,
   BRIDGE_LONG_EXTERNAL_LINK_GRANT,
-  BRIDGE_MENU_DRAWER_GRANT
+  BRIDGE_MENU_DRAWER_GRANT,
+  BRIDGE_COMPUTER_SETTINGS_GRANT
 ]

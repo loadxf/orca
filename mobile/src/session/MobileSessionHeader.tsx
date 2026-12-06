@@ -29,7 +29,6 @@ import { mobileForkAccessibleName } from './fork/mobile-fork-marked-name'
 import { stylesSheet } from './mobile-session-styles'
 import { useThemedStyles } from '../theme/themed-styles'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
-import { useHostSidebarReveal } from '../layout/host-sidebar-reveal'
 import type { MobileSessionController } from './use-mobile-session-controller'
 import { useTopChromeSpace } from '../layout/use-top-chrome-space'
 import { useKeyboardPersistingTaps } from '../platform/keyboard/keyboard-persisting-taps'
@@ -88,7 +87,6 @@ export function MobileSessionHeader({
   // While offline the header already says so; a resume queued for the reconnect isn't a refresh.
   const showRefreshLine = useRefreshHint(catchingUp && connState === 'connected')
   const moreRef = useRef<HostInstance>(null)
-  const revealSidebar = useHostSidebarReveal()
   const topChrome = useTopChromeSpace()
   // Why: the first tap must reach the bar with the keyboard open instead of only dismissing it (#5106).
   const keepsKeyboard = useKeyboardPersistingTaps('handled')
@@ -111,7 +109,7 @@ export function MobileSessionHeader({
       setRailAnchor(anchor ?? null)
       setShowHeaderMoreActions(true)
     } else if (button === 'newChat') {
-      requestLeave(rail.startNewChat)
+      requestLeave(rail.startNewChat, true)
     } else {
       sidebar.toggle()
     }
@@ -141,13 +139,6 @@ export function MobileSessionHeader({
   const place = routeBot && botStatus ? `${routeBot.bot.name} · ${botStatus.line}` : workspace
   const leading = (
     <>
-      {revealSidebar ? (
-        <NavBarButton
-          accessibilityLabel={t('session.header.showSidebar', 'Show sidebar')}
-          icon={PanelLeftOpen}
-          onPress={revealSidebar}
-        />
-      ) : null}
       {showBack ? (
         <NavBarButton
           accessibilityLabel={t('session.header.backToWorktrees', 'Back to worktrees')}
@@ -250,6 +241,8 @@ export function MobileSessionHeader({
             edges={topChrome.space ? [] : ['top']}
           >
             <NavBar
+              // The chat hands its buttons to the side column itself, with its tab count.
+              rail={false}
               leading={inRail ? undefined : leading}
               center={title}
               trailing={trailing}

@@ -284,7 +284,7 @@ export function createBridgeRpcClient(options: BridgeRpcClientOptions): BridgeRp
     hasGrant
   })
   const terminalKeys = createBridgeClientTerminalKeys(notifications.notifyTerminalKeyRailClaim)
-  const headerRail = createBridgeClientHeaderRail(notifications.notifyHeaderRail)
+  const headerRail = createBridgeClientHeaderRail(notifications)
 
   const unsubscribeFromMessages = options.onMessage(receive)
   handshake.start()
@@ -336,6 +336,8 @@ export function createBridgeRpcClient(options: BridgeRpcClientOptions): BridgeRp
     claimTerminalKeyRail: terminalKeys.claim,
     notifyHeaderRail: headerRail.publish,
     notifyHeaderRailNewChat: notifications.notifyHeaderRailNewChat,
+    notifyPageBarRail: headerRail.publishBar,
+    notifyPageBarRailNewChat: notifications.notifyPageBarRailNewChat,
     getShellSession: shellSession.current,
     nativeRequestRoom: () => bridgePendingRequestCap(true) - requests.size,
     clearRouteParam: (param, value) => posted(routeParamClearFrame(param, value))

@@ -7,6 +7,7 @@ import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import { NAV_BAR_BUTTON_SIZE, NavBarButton, NavBarButtonOnSheetContext } from './NavBarButton'
 import { useSheetPageTop } from './sheet-page-scroll'
+import { NavBarRailCollectorContext } from './nav-bar-rail-context'
 
 type SheetTextAction = { label: string; onPress: () => void; disabled?: boolean; busy?: boolean }
 
@@ -66,69 +67,20 @@ export function SheetHeader({
     (trailingButtons === undefined || oneButton(trailingButtons))
   const side = [styles.side, narrow && styles.sideNarrow]
   return (
-    <NavBarButtonOnSheetContext value={true}>
-      <View>
-        {titleAboveActions ? (
-          <View style={styles.heading}>
-            <Text
-              style={styles.title}
-              numberOfLines={1}
-              accessibilityRole="header"
-              accessibilityLabel={titleAccessibilityLabel}
-            >
-              {title}
-            </Text>
-            {subtitle !== undefined ? (
+    // A sheet opened from a bar's button keeps its own buttons, out of that bar's side column.
+    <NavBarRailCollectorContext value={null}>
+      <NavBarButtonOnSheetContext value={true}>
+        <View>
+          {titleAboveActions ? (
+            <View style={styles.heading}>
               <Text
-                style={styles.subtitle}
+                style={styles.title}
                 numberOfLines={1}
-                accessibilityLabel={subtitleAccessibilityLabel}
+                accessibilityRole="header"
+                accessibilityLabel={titleAccessibilityLabel}
               >
-                {subtitle}
+                {title}
               </Text>
-            ) : null}
-          </View>
-        ) : null}
-        <View style={styles.header}>
-          <View style={side}>
-            {leading ? (
-              <TextAction action={leading} emphasis={false} />
-            ) : onBack ? (
-              <NavBarButton
-                icon={ChevronLeft}
-                accessibilityLabel={onBack.label}
-                onPress={onBack.onPress}
-                size={onBack.size}
-                disabled={onBack.disabled}
-              />
-            ) : (
-              (leadingButton ?? null)
-            )}
-          </View>
-          {!titleAboveActions ? (
-            <View style={styles.center}>
-              {title && titleLeading ? (
-                <View style={styles.titleRow}>
-                  {titleLeading}
-                  <Text
-                    style={[styles.title, styles.titleShrink]}
-                    numberOfLines={1}
-                    accessibilityRole="header"
-                    accessibilityLabel={titleAccessibilityLabel}
-                  >
-                    {title}
-                  </Text>
-                </View>
-              ) : title ? (
-                <Text
-                  style={styles.title}
-                  numberOfLines={1}
-                  accessibilityRole="header"
-                  accessibilityLabel={titleAccessibilityLabel}
-                >
-                  {title}
-                </Text>
-              ) : null}
               {subtitle !== undefined ? (
                 <Text
                   style={styles.subtitle}
@@ -139,22 +91,74 @@ export function SheetHeader({
                 </Text>
               ) : null}
             </View>
-          ) : (
-            <View style={styles.center} />
-          )}
-          <View style={[...side, styles.trailing]}>
-            {trailing ? <TextAction action={trailing} emphasis /> : (trailingButtons ?? null)}
-            {onClose && !trailing && !trailingButtons ? (
-              <NavBarButton
-                icon={X}
-                accessibilityLabel={t('components.sheetHeader.close', 'Close')}
-                onPress={onClose}
-              />
-            ) : null}
+          ) : null}
+          <View style={styles.header}>
+            <View style={side}>
+              {leading ? (
+                <TextAction action={leading} emphasis={false} />
+              ) : onBack ? (
+                <NavBarButton
+                  icon={ChevronLeft}
+                  accessibilityLabel={onBack.label}
+                  onPress={onBack.onPress}
+                  size={onBack.size}
+                  disabled={onBack.disabled}
+                />
+              ) : (
+                (leadingButton ?? null)
+              )}
+            </View>
+            {!titleAboveActions ? (
+              <View style={styles.center}>
+                {title && titleLeading ? (
+                  <View style={styles.titleRow}>
+                    {titleLeading}
+                    <Text
+                      style={[styles.title, styles.titleShrink]}
+                      numberOfLines={1}
+                      accessibilityRole="header"
+                      accessibilityLabel={titleAccessibilityLabel}
+                    >
+                      {title}
+                    </Text>
+                  </View>
+                ) : title ? (
+                  <Text
+                    style={styles.title}
+                    numberOfLines={1}
+                    accessibilityRole="header"
+                    accessibilityLabel={titleAccessibilityLabel}
+                  >
+                    {title}
+                  </Text>
+                ) : null}
+                {subtitle !== undefined ? (
+                  <Text
+                    style={styles.subtitle}
+                    numberOfLines={1}
+                    accessibilityLabel={subtitleAccessibilityLabel}
+                  >
+                    {subtitle}
+                  </Text>
+                ) : null}
+              </View>
+            ) : (
+              <View style={styles.center} />
+            )}
+            <View style={[...side, styles.trailing]}>
+              {trailing ? <TextAction action={trailing} emphasis /> : (trailingButtons ?? null)}
+              {onClose && !trailing && !trailingButtons ? (
+                <NavBarButton
+                  icon={X}
+                  accessibilityLabel={t('components.sheetHeader.close', 'Close')}
+                  onPress={onClose}
+                />
+              ) : null}
+            </View>
           </View>
         </View>
-      </View>
-    </NavBarButtonOnSheetContext>
+      </NavBarButtonOnSheetContext>
+    </NavBarRailCollectorContext>
   )
 }
 
