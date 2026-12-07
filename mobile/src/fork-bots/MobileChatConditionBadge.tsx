@@ -2,6 +2,7 @@ import { Pressable, Text, View } from 'react-native'
 import { CircleAlert, CircleCheck, CircleDashed, TriangleAlert } from 'lucide-react-native'
 import type { ChatConditionStatus } from '../../../src/shared/fork-bots/chat-condition-status'
 import type { Translate } from '../i18n/mobile-i18n'
+import { SpinnerFrame } from '../components/feedback/LoadingSpinner'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
@@ -52,7 +53,9 @@ export function MobileChatConditionBadge({
     ) : condition === 'resolve' ? (
       <CircleAlert size={iconSize} color={color} />
     ) : condition === 'working' ? (
-      <CircleDashed size={iconSize} color={color} />
+      <SpinnerFrame>
+        <CircleDashed size={iconSize} color={color} />
+      </SpinnerFrame>
     ) : (
       <TriangleAlert size={iconSize} color={color} />
     )

@@ -35,7 +35,7 @@ function readResultObject(value: unknown): Record<string, unknown> {
   return value
 }
 
-async function sendMobileRpc(
+export async function sendMobileRpc(
   client: RpcClient,
   method: string,
   params: unknown,

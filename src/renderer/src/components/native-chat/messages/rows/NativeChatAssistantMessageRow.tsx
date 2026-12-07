@@ -18,6 +18,8 @@ import {
 import { NativeChatAgentControls } from '../actions/NativeChatAgentControls'
 import { NativeChatImageAttachments } from '../../media/images/NativeChatImageAttachments'
 import { NativeChatForkAction } from '../actions/NativeChatForkAction'
+import { NativeChatRetryAction } from '../actions/NativeChatRetryAction'
+import { isEarlierChatRow } from '../../../../../../shared/fork-bots/fork-chat-earlier'
 import type { useNativeChatWorkRun } from '../../tools/runs/use-native-chat-work-run'
 import { useTranslate } from '@/i18n/use-translate'
 import { NativeChatGalleryMessageContext } from '../../media/images/gallery/native-chat-image-gallery-context'
@@ -132,7 +134,14 @@ export function NativeChatAssistantMessageRow({
           markdown={words}
           timestamp={message.timestamp}
           onScrollToTop={scrollToTop}
-          action={fork ? <NativeChatForkAction itemId={message.id} fork={fork} /> : null}
+          action={
+            <>
+              {latestResponse && !isEarlierChatRow(message) ? (
+                <NativeChatRetryAction replyId={message.id} />
+              ) : null}
+              {fork ? <NativeChatForkAction itemId={message.id} fork={fork} /> : null}
+            </>
+          }
           className={cn(
             'w-fit select-none',
             !latestResponse &&

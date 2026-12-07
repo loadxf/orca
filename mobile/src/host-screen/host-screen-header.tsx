@@ -4,7 +4,6 @@ import {
   CalendarClock,
   ChevronLeft,
   Link,
-  List,
   MoreHorizontal,
   PanelLeft,
   Server,
@@ -162,14 +161,6 @@ export function HostScreenHeader({
 
   const navigationGroup: ActionSheetAction[] = [
     {
-      id: 'tasks',
-      label: t('hostScreen.hostScreenHeader.tasks', 'Tasks'),
-      icon: List,
-      disabled: disconnected,
-      closeBeforePress: true,
-      onPress: () => actions.navigateFromHostList(`${hostPath}/tasks`)
-    },
-    {
       id: 'automations',
       label: t('hostScreen.hostScreenHeader.automations', 'Automations'),
       icon: CalendarClock,
@@ -240,12 +231,8 @@ export function HostScreenHeader({
     <>
       <NavBar
         leading={
+          // The main menu first, as on every screen, then Back.
           <>
-            <NavBarButton
-              icon={ChevronLeft}
-              accessibilityLabel={t('common.back', 'Back')}
-              onPress={actions.leaveHost}
-            />
             {embedded && menuDrawer ? (
               <NavBarButton
                 icon={PanelLeft}
@@ -253,6 +240,11 @@ export function HostScreenHeader({
                 onPress={() => router.push('/menu')}
               />
             ) : null}
+            <NavBarButton
+              icon={ChevronLeft}
+              accessibilityLabel={t('common.back', 'Back')}
+              onPress={actions.leaveHost}
+            />
           </>
         }
         title={hostDisplay.title}

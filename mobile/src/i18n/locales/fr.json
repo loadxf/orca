@@ -2710,7 +2710,6 @@
       "reconnect": "Reconnecter",
       "offlineSince": "Hors ligne depuis {{time}}",
       "notConnected": "Non connecté",
-      "tasks": "Tâches",
       "moreActions": "Plus d'actions",
       "automations": "Automatisations",
       "sharedLinks": "Liens partagés",

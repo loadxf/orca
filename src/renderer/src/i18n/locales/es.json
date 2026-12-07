@@ -21788,11 +21788,7 @@
         "refused": "Orca no pudo volver a este mensaje. Revisa la conversación antes de continuar.",
         "unavailable": "Espera a que el chat termine de conectarse.",
         "pending": "Espera a que la conversación vuelva al mensaje anterior.",
-        "title": "¿Rebobinar hasta aquí?",
-        "confirm": "Rebobinar",
-        "cancel": "Cancelar",
-        "action": "Rebobinar hasta aquí",
-        "confirmation": "¿Descartar este mensaje y todo lo que viene después? El mensaje vuelve al compositor para que puedas editarlo y reenviarlo. Los cambios de archivos en disco se conservan."
+        "cancel": "Cancelar"
       },
       "visualUnavailable": "Visualización no disponible",
       "visualLoading": "Cargando visualización",

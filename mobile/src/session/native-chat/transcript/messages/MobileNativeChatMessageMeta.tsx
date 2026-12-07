@@ -6,8 +6,10 @@ import { MobileNativeChatRewindButton } from '../message-actions/MobileNativeCha
 import { MobileNativeChatResponseActions } from '../message-actions/MobileNativeChatResponseActions'
 import { stylesSheet } from './mobile-native-chat-message-styles'
 import { useThemedStyles } from '../../../../theme/themed-styles'
+import { useMobileTranslation } from '../../../../i18n/use-mobile-translation'
+import { MobileSourceCopyButton } from '../../../../components/code-presentation/MobileSourceCopyButton'
 
-/** A reply's copy and ⋯ (its time, fork and the rest); your own message shows only Rewind, while the chat can. */
+/** A reply's Copy, Retry and ⋯ (its time, fork and the rest); your own message shows Copy and Edit. */
 export function MobileNativeChatMessageMeta({
   message,
   rewindable
@@ -16,11 +18,21 @@ export function MobileNativeChatMessageMeta({
   rewindable?: true
 }): React.JSX.Element | null {
   const styles = useThemedStyles(stylesSheet)
+  const t = useMobileTranslation()
   if (message.role === 'user') {
-    return rewindable ? (
+    const words = nativeChatMessageCopyText(message)
+    return rewindable || words ? (
       <View style={styles.meta}>
         <View style={styles.metaActions}>
-          <MobileNativeChatRewindButton itemId={message.id} />
+          {words ? (
+            <MobileSourceCopyButton
+              key={message.id}
+              text={words}
+              padded
+              accessibilityLabel={t('chat.message.copyMessage', 'Copy message')}
+            />
+          ) : null}
+          {rewindable ? <MobileNativeChatRewindButton itemId={message.id} /> : null}
         </View>
       </View>
     ) : null

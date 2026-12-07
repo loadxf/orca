@@ -2635,7 +2635,6 @@
       "reconnect": "重新连接",
       "offlineSince": "自 {{time}} 起离线",
       "notConnected": "未连接",
-      "tasks": "任务",
       "moreActions": "更多操作",
       "automations": "自动化",
       "sharedLinks": "分享链接",

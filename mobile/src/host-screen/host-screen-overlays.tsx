@@ -48,6 +48,10 @@ import { workspaceRowChatSessionId } from '../fork-bots/workspace-row-chat-sessi
 import { usePrefetchMobileSwitchProviders } from '../fork-bots/mobile-switch-providers'
 import { agentRowChatCondition } from '../agents/agent-row-chat-condition'
 import { useOpenMobileSession } from '../session/use-open-mobile-session'
+import { chatPanelActions } from '../fork-bots/fork-chat-menu-actions'
+import { isWorkerAgent } from '../agents/agent-list-rows'
+import { rpcClientForExecutionHost } from '../worktree/execution-hosts/execution-host-scoped-rpc-client'
+import { mobileSessionChatPanelTarget } from '../session/mobile-session-item-target'
 
 // The sheet's one muted line: the project, then the branch when the name doesn't already say it.
 function workspaceSubjectLine(row: Worktree): string {
@@ -102,7 +106,12 @@ export function HostScreenOverlays({ controller }: { controller: HostScreenContr
     ? actionTarget?.agents?.find((agent) => chatPaneKeySessionId(agent.paneKey) === chatSessionId)
     : undefined
   const chatAgentType = chatAgent?.agentType ?? null
-  usePrefetchMobileSwitchProviders(client, chatSessionId)
+  // A server workspace's chat takes its calls through the desktop, routed to that server.
+  const chatClient =
+    client && actionTarget
+      ? rpcClientForExecutionHost(client, hostCapabilities, actionTarget.hostId)
+      : null
+  usePrefetchMobileSwitchProviders(chatClient, chatSessionId)
   // A close marks the page as leaving; a menu reopened meanwhile, for this row or another, opens on
   // its first page instead of springing back to it.
   if (chatPanel && !actionTarget && !chatPanel.closing) {
@@ -161,8 +170,17 @@ export function HostScreenOverlays({ controller }: { controller: HostScreenContr
     onHandToBot: handToBot.open,
     onChooseHandOff: setHandOffChoices,
     chatActions:
-      client && chatSessionId
+      chatClient && chatSessionId && actionTarget
         ? {
+            ...chatPanelActions(
+              chatSessionId,
+              chatAgent !== undefined && isWorkerAgent(chatAgent),
+              (ask) => {
+                closeActionSheet()
+                const pane = chatPaneKey(chatSessionId)
+                actions.openWorktreeSession(actionTarget, pane, mobileSessionChatPanelTarget(ask))
+              }
+            ),
             onSwitchProvider: () =>
               setChatPanel({ kind: 'switch', sessionId: chatSessionId, agent: chatAgentType }),
             onHandoffToBot: () =>
@@ -170,7 +188,7 @@ export function HostScreenOverlays({ controller }: { controller: HostScreenContr
             ...(chatCondition === 'done' || chatCondition === 'resolve'
               ? {
                   onFinish: () => {
-                    void runMobileFinishChat(client, chatSessionId)
+                    void runMobileFinishChat(chatClient, chatSessionId)
                       .then((result) =>
                         toast.showToast(
                           result.outcome === 'archived'
@@ -254,10 +272,10 @@ export function HostScreenOverlays({ controller }: { controller: HostScreenContr
               onPick={actions.setWorktreeStatus}
               onClose={closeActionSheet}
             />
-          ) : chatPanel && client ? (
+          ) : chatPanel && chatClient ? (
             <MobileForkChatActionPanel
               kind={chatPanel.kind}
-              client={client}
+              client={chatClient}
               sessionId={chatPanel.sessionId}
               current={{ agent: chatPanel.agent, model: null }}
               onBack={() => setChatPanel(null)}

@@ -16,7 +16,6 @@ import { MobileNativeChatComposerSuggestions } from './menus/MobileNativeChatCom
 import { MobileNativeChatComposerField } from './field/MobileNativeChatComposerField'
 import { MobileNativeChatComposerModeRow } from './field/MobileNativeChatComposerModeRow'
 import { FORK_RESOLVE_PROMPT } from '../../../../../src/shared/fork-bots/fork-chat-actions'
-import { sendForkChatStatusCheck } from '../../../fork-bots/fork-chat-status-prompt'
 import { MobileNativeChatComposerAttachments } from './attachments/MobileNativeChatComposerAttachments'
 import type { PendingNativeChatFile } from './attachments/mobile-native-chat-file-attachment'
 import { MobileNativeChatComposerAttachButton } from './attachments/MobileNativeChatComposerAttachButton'
@@ -113,9 +112,11 @@ export function MobileNativeChatComposer({
   // This composer's ✕, which its own held mic may be released over.
   const cancelRef = useRef<HostInstance>(null)
   const { focused, fieldFocusProps } = useMobileComposerFocus(draftScopeKey)
-  const pickerState = useMobileNativeChatPickerPresentation(
-    sessionOptions?.controller.optionPickerRequest
-  )
+  const pickerState = useMobileNativeChatPickerPresentation(sessionOptions?.controller, {
+    send: onSend,
+    goal: structured?.threadGoal?.goal?.objective,
+    ready: editSession ? null : !disabled && !offline && !sendDisabled
+  })
   const picker = pickerState[0]
   const files = structured?.files ?? NO_FILES
   const onWebPaste = mobileNativeChatComposerPasteHandler({
@@ -188,6 +189,9 @@ export function MobileNativeChatComposer({
     getComposerEditGeneration
   })
   const sending = delivery.sending
+  // Resolve sends as the composer does, so it waits as the composer's own send does.
+  const blocked = sending || isAttaching || disabled || offline
+  const resolve = blocked ? undefined : () => void onSend(FORK_RESOLVE_PROMPT)
   const sessionOptionDispatching = sessionOptions?.controller.pendingId != null
   const filesUploading = files.some((file) => file.path === null)
   const attachmentCount = attachments.length + files.length
@@ -362,10 +366,7 @@ export function MobileNativeChatComposer({
                     focused={focused}
                     fieldRef={fieldRef}
                     goalChip={goal.chip}
-                    onResolve={() => void onSend(FORK_RESOLVE_PROMPT)}
-                    onGetStatus={() =>
-                      sendForkChatStatusCheck(onSend, t, structured?.threadGoal?.goal?.objective)
-                    }
+                    onGetStatus={pickerState[2]}
                   />
                 )}
               </MobileNativeChatDictationLeading>
@@ -405,7 +406,7 @@ export function MobileNativeChatComposer({
             </View>
           </View>
         </Animated.View>
-        {editSession ? null : <MobileSlackMirrorItem />}
+        {editSession ? null : <MobileSlackMirrorItem onResolve={resolve} />}
       </View>
     </View>
   )

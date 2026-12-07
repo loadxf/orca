@@ -4,6 +4,7 @@ import { releaseHomeNames } from '../../../bots/bot-home-chat-name'
 import { retryBotKickoff } from '../../../bots/bot-kickoff-retry'
 import { requireStructuredHost, runtimeBotChats } from '../../../bots/bot-chat-session'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
+import { showBotChatToCaller } from '../../../bots/bot-chat-caller-tab'
 
 /** A kickoff retry reads each send's fingerprint first, and the chat from its start only once that
  *  shows Orca's kickoff (and, on Try again, the owner's sends to check none reached the agent).
@@ -30,7 +31,8 @@ export const BOT_KICKOFF_METHODS = [
     name: 'bots.chat.open',
     permission: 'workspace',
     params: BotChat,
-    handler: async (params, { runtime }) => {
+    handler: async (params, context) => {
+      const { runtime } = context
       runtime.bots.assertEnabled()
       const chats = runtimeBotChats(runtime)
       const current = () => runtime.bots.list().find((entry) => entry.id === params.botId)
@@ -50,7 +52,7 @@ export const BOT_KICKOFF_METHODS = [
           send: (botId) => chats.sendToChat(botId, botFirstKickoff(bot), 'bot-created')
         }).catch((error: unknown) => console.warn('[bots] first-run kickoff retry failed:', error))
       }
-      return { sessionId }
+      return bot ? showBotChatToCaller(context, bot, sessionId) : { sessionId }
     }
   }),
   defineMethod({

@@ -53,6 +53,21 @@ export function listedAgentVerdict(agent: RuntimeWorktreeAgentRow): ListedAgentV
   return agent.activity?.listed === true ? agent.activity : undefined
 }
 
+/**
+ * A worker or child agent: the host's worker record says so, or (for hosts without it, and terminal
+ * workers) it nests under a coordinator, even one no longer listed, or is named from its dispatch
+ * (only a dispatched worker has a task title or display name).
+ */
+export function isWorkerAgent(agent: RuntimeWorktreeAgentRow): boolean {
+  return (
+    agent.worker === true ||
+    Boolean(agent.parentPaneKey) ||
+    Boolean(listedAgentVerdict(agent)?.childOf) ||
+    Boolean(agent.taskTitle) ||
+    Boolean(agent.displayName)
+  )
+}
+
 export type AgentListRow = Readonly<{
   key: string
   hostId: string

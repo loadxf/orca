@@ -137,6 +137,7 @@ export const ASK_FIRST_COMMANDS: Readonly<Record<string, AskFirstCommand>> = {
   'bots.fork.setBotReportsTo': bot,
   'bots.fork.continueWithModel': { kind: 'change-bot', when: ANOTHER_BOT },
   'bots.fork.switchChatModel': { kind: 'change-bot', when: ANOTHER_BOT },
+  'bots.fork.rewindChat': { kind: 'change-bot', when: ANOTHER_BOT },
   'bots.fork.handoffChat': { kind: 'change-bot', when: ANOTHER_BOT },
   'bots.fork.finishChat': { kind: 'change-bot', when: ANOTHER_BOT },
   'bots.fork.unarchiveChat': { kind: 'change-bot', when: ANOTHER_BOT },

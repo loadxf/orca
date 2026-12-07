@@ -1,7 +1,7 @@
 import type { RefObject } from 'react'
 import { useHostUpdateToast } from '../host-update-notice/HostUpdateNotice'
 import type { HostInstance } from 'react-native'
-import { ALargeSmall, Columns2, SquareChevronRight } from 'lucide-react-native'
+import { ALargeSmall, Bot, ChevronLeft, Columns2, SquareChevronRight } from 'lucide-react-native'
 import { MobileAgentSessionHistoryIcon } from '../agent-history/MobileAgentSessionHistoryIcon'
 import type { ActionSheetAction } from '../components/sheets/ActionSheetModal'
 import { PullDownMenu } from '../components/nav-bar/PullDownMenu'
@@ -22,9 +22,19 @@ type Props = {
   anchorRef: RefObject<HostInstance | null>
   /** Where ⋯ sits when it is drawn outside the page, in a side status column. */
   anchorRect?: PullDownMenuAnchor | null
+  /** Slides the bots out over the chat; absent where the shell has no menu drawer. */
+  onOpenBots?: () => void
+  /** Back to the computer's page, when the bar has no room for it (beside a docked pane). */
+  onBack?: () => void
 }
 
-export function MobileSessionHeaderMoreMenu({ controller, anchorRef, anchorRect }: Props) {
+export function MobileSessionHeaderMoreMenu({
+  controller,
+  anchorRef,
+  anchorRect,
+  onOpenBots,
+  onBack
+}: Props) {
   const colors = useMobileColors()
   const t = useMobileTranslation()
   const hostUpdateLine = useHostUpdateToast().message
@@ -49,6 +59,28 @@ export function MobileSessionHeaderMoreMenu({ controller, anchorRef, anchorRect 
   const tabActionsDisabled = createTabBusy || connState !== 'connected'
   // Files, Source control and Checks live in the tabs sidebar.
   const panels: ActionSheetAction[] = [
+    ...(onBack
+      ? [
+          {
+            id: 'back',
+            label: t('session.header.backToWorktrees', 'Back to worktrees'),
+            icon: ChevronLeft,
+            closeBeforePress: true,
+            onPress: onBack
+          }
+        ]
+      : []),
+    ...(onOpenBots
+      ? [
+          {
+            id: 'bots',
+            label: t('home.tabs.bots', 'Bots'),
+            icon: Bot,
+            closeBeforePress: true,
+            onPress: onOpenBots
+          }
+        ]
+      : []),
     ...(showAgentSessionHistoryAction
       ? [
           {

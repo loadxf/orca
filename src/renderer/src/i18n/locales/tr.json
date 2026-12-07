@@ -22148,11 +22148,7 @@
         "refused": "Orca bu mesaja dönemedi. Devam etmeden önce sohbeti kontrol edin.",
         "unavailable": "Sohbet bağlantısının tamamlanmasını bekleyin.",
         "pending": "Sohbetin önceki mesaja dönmesini bekleyin.",
-        "title": "Buraya geri dönülsün mü?",
-        "confirm": "Geri dön",
-        "cancel": "İptal",
-        "action": "Buraya geri dön",
-        "confirmation": "Bu mesaj ve sonrasındaki her şey silinsin mi? Mesaj, düzenleyip yeniden gönderebilmeniz için yazma kutusuna geri getirilir. Diskteki dosya değişiklikleri korunur."
+        "cancel": "İptal"
       },
       "drop": {
         "messageTitle": "Bu mesaja eklemek için bırakın",

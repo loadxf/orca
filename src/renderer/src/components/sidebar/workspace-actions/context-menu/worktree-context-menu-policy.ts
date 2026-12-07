@@ -105,6 +105,20 @@ export function agentRowFinalizeSession(target: EventTarget | null): string | nu
   )
 }
 
+/** On a chat's agent row: its session and agent, whose own actions the card's menu offers. */
+export const AGENT_ROW_CHAT_SESSION_ATTR = 'data-agent-row-chat'
+export const AGENT_ROW_CHAT_AGENT_ATTR = 'data-agent-row-chat-agent'
+
+export type AgentRowChat = { sessionId: string; agent: string }
+
+/** The chat a right-click on its agent row names; null off a chat's row. */
+export function agentRowChat(target: EventTarget | null): AgentRowChat | null {
+  const row = closestContextMenuElement(target, `[${AGENT_ROW_CHAT_SESSION_ATTR}]`)
+  const sessionId = row?.getAttribute(AGENT_ROW_CHAT_SESSION_ATTR)
+  const agent = row?.getAttribute(AGENT_ROW_CHAT_AGENT_ATTR)
+  return sessionId && agent ? { sessionId, agent } : null
+}
+
 export function isFromWorkspaceAgentRow(scope: Element, target: EventTarget | null): boolean {
   const row = closestContextMenuElement(target, '[data-workspace-agent-row]')
   return row?.closest(`[${WORKTREE_CONTEXT_MENU_SCOPE_ATTR}]`) === scope

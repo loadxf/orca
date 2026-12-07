@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useContext,
   useMemo,
   useRef,
   useState,
@@ -54,6 +55,7 @@ import type { Translate } from '../../i18n/mobile-i18n'
 import { recomputeOn } from '../../hooks/recompute-on'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { useThemedStyles } from '../../theme/themed-styles'
+import { DockCloseAsBackContext } from '../../session/dock-close-as-back'
 
 const ROOT = { relativePath: '' }
 // The most the host's search returns, best first.
@@ -155,6 +157,7 @@ export function MobileFileExplorerPanel(props: {
   const styles = useThemedStyles(fileExplorerStylesSheet)
   const t = useMobileTranslation()
   const { hostId, worktreeId, name, embedded, headerless, onRequestClose } = props
+  const closeAsBack = useContext(DockCloseAsBackContext)
   const router = useWorkspaceRouteHandoff()
   const executionHost = useWorkspaceExecutionHost()
   const { client, state: connState } = useWorkspaceClient(hostId)
@@ -288,10 +291,11 @@ export function MobileFileExplorerPanel(props: {
           worktreeName: name,
           ...(at ? { line: String(at.line), column: String(at.column) } : {})
         },
-        { embedded, onRequestClose }
+        // The chat's sidebar keeps Files open under the preview, so Back returns to it.
+        { embedded: embedded && !closeAsBack, onRequestClose }
       )
     },
-    [embedded, hostId, name, onRequestClose, router, worktreeId]
+    [embedded, closeAsBack, hostId, name, onRequestClose, router, worktreeId]
   )
   const { openRowActions, rootMenuButton, newEntry, overlays } = useMobileFileExplorerActions({
     hostId,
@@ -321,7 +325,7 @@ export function MobileFileExplorerPanel(props: {
       leading={
         embedded ? (
           <NavBarButton
-            icon={X}
+            icon={closeAsBack ? ChevronLeft : X}
             onPress={() => onRequestClose?.()}
             accessibilityLabel={t('files.fileExplorerPanel.closeFiles', 'Close files')}
           />

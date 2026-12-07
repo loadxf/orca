@@ -2632,7 +2632,6 @@
       "reconnect": "重新連線",
       "offlineSince": "自 {{time}} 起離線",
       "notConnected": "未連線",
-      "tasks": "任務",
       "moreActions": "更多操作",
       "automations": "自動化",
       "mcpServers": "MCP 伺服器",

@@ -61,7 +61,8 @@ export const MOBILE_WEB_APP_HOST_CATALOG_MAX_BYTES = 1024 * 1024
 // +240 KiB of room at 12,700,609 while the compiler's memo-cache cost is trimmed (2026-11-28).
 // +19 KiB for the fork's web-reachable phone features (assistant settings, Switch provider, bot options, page-bar rail), to 12,978,518 (2026-12-06).
 // +6 KiB for Get status and suggested replies in the chat composer, to 12,984,751; owner-approved (2026-12-06).
-export const MOBILE_WEB_APP_BUNDLE_MAX_EAGER_BYTES = 12 * 1024 * 1024 + 393 * 1024
+// +15 KiB for round 3 phone features (density, chat continuity, long-press options everywhere, main-menu button), to 13,000,284; owner-approved (2026-12-06).
+export const MOBILE_WEB_APP_BUNDLE_MAX_EAGER_BYTES = 12 * 1024 * 1024 + 408 * 1024
 export const MOBILE_WEB_APP_BUNDLE_MAX_ON_DEMAND_BYTES = 1024 * 1024
 export const MOBILE_WEB_APP_BUNDLE_MAX_ON_DEMAND_FILE_BYTES = 128 * 1024
 

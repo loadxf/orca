@@ -3201,6 +3201,30 @@ html.native-shell .app-layout {
   margin-bottom: var(--radius-xl);
 }
 
+/* Density (Settings > Appearance): use-ui-density sets the scale; it multiplies Tailwind's --spacing in the
+   lists people scan, so row padding, gaps and heights move together while text keeps --text-*. The chat
+   root applies it to its own spacing. */
+:root {
+  --density-scale: 1;
+}
+
+:root[data-density]
+  :is(
+    [data-sidebar-content-shell],
+    .settings-view-shell,
+    [data-task-page],
+    [data-right-sidebar-panel]:not([data-plugin-panel-surface])
+  ) {
+  --spacing: calc(0.25rem * var(--density-scale));
+}
+
+/* Rows placed by fixed px keep the normal spacing: the workspace list's pinned project and host headers
+   (virtual-rows.ts) and file search's unmeasured result rows. Measured rows around them follow the density. */
+:root[data-density] [data-sidebar-content-shell] [data-worktree-sticky-header],
+:root[data-density] [data-density-fixed] {
+  --spacing: 0.25rem;
+}
+
 /* Shared row primitives also render outside Settings; their density stays local to this page. */
 .settings-view-shell > :not(aside) [data-slot='label'],
 .settings-view-shell > :not(aside) [data-source-title] {
@@ -3226,8 +3250,8 @@ html.native-shell .app-layout {
 }
 
 .settings-view-shell > :not(aside) [data-settings-row]:not(:has([data-settings-row])) {
-  padding-block: 9px;
-  min-height: 44px;
+  padding-block: calc(9px * var(--density-scale));
+  min-height: calc(44px * var(--density-scale));
 }
 
 .settings-view-shell > :not(aside) [data-settings-group-heading] {

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ComponentType } from 'react'
-import { Keyboard, Pressable, StyleSheet, Text, View } from 'react-native'
+import { Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
 import { X } from 'lucide-react-native'
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
@@ -59,6 +59,14 @@ type BottomSearchBarProps = {
   grouped?: boolean
 }
 
+// Whether a text field now has focus; the bar's own has just blurred, so it is another one.
+function anotherInputFocused(): boolean {
+  const state = TextInput.State
+  return (
+    (Platform.OS === 'web' ? state.currentlyFocusedField() : state.currentlyFocusedInput()) != null
+  )
+}
+
 // Search lives under the thumb on every list screen: a wide field, with a filter button and the primary action beside it.
 export function BottomSearchBar({
   value,
@@ -86,14 +94,23 @@ export function BottomSearchBar({
   const fadeId = inSheet ? `${FADE_ID}-sheet` : grouped ? `${FADE_ID}-grouped` : FADE_ID
   const fadeColor = inSheet ? colors.sheetSurface : grouped ? colors.groupedPage : colors.bgBase
   const [focused, setFocused] = useState(false)
+  // Its own field raised the keyboard, which stays its until the keyboard is down again.
+  const [ownsKeyboard, setOwnsKeyboard] = useState(false)
+  if (ownsKeyboard && !focused && !keyboardUp) {
+    setOwnsKeyboard(false)
+  }
+  // Only its own keyboard moves the bar or turns it to search; another field's (a chat composer
+  // beside it) leaves it as it is.
+  const ownKeyboard = keyboardUp && (focused || ownsKeyboard)
   const [barHeight, setBarHeight] = useState(0)
-  const coveredHeight = barHeight + (inSheet ? 0 : keyboardHeight)
+  const lift = ownKeyboard ? keyboardHeight : 0
+  const coveredHeight = barHeight + (inSheet ? 0 : lift)
   useEffect(() => {
     onCoveredHeightChange?.(coveredHeight)
   }, [coveredHeight, onCoveredHeightChange])
   useMobileDictationClearance(coveredHeight)
   // Close stays until the keyboard is down: iOS's late click at the tapped spot would otherwise hit the primary action that replaced it.
-  const searching = focused || keyboardUp || (hasSearch ?? value.trim() !== '')
+  const searching = focused || ownKeyboard || (hasSearch ?? value.trim() !== '')
 
   const closeSearch = () => {
     if (onClear) {
@@ -111,8 +128,8 @@ export function BottomSearchBar({
         styles.bar,
         inSheet
           ? styles.barInSheet
-          : keyboardUp
-            ? { bottom: keyboardHeight, paddingBottom: spacing.sm }
+          : lift > 0
+            ? { bottom: lift, paddingBottom: spacing.sm }
             : { paddingBottom: Math.max(bottomInset, spacing.lg) }
       ]}
       onLayout={(event) => setBarHeight(event.nativeEvent.layout.height)}
@@ -132,7 +149,7 @@ export function BottomSearchBar({
         {leading ? (
           <LeadingSlot
             button={leading}
-            hidden={leadingWithSearch ? focused || keyboardUp : searching}
+            hidden={leadingWithSearch ? focused || ownKeyboard : searching}
           />
         ) : null}
         <View style={styles.search}>
@@ -140,9 +157,18 @@ export function BottomSearchBar({
             value={value}
             onChangeText={onChangeText}
             placeholder={placeholder}
-            onFocus={() => setFocused(true)}
+            onFocus={() => {
+              setFocused(true)
+              setOwnsKeyboard(true)
+            }}
             onBlur={() => {
               setFocused(false)
+              // Focus that moved to another field (a composer beside it) takes the keyboard with it.
+              requestAnimationFrame(() => {
+                if (anotherInputFocused()) {
+                  setOwnsKeyboard(false)
+                }
+              })
               onBlur?.()
             }}
             onSubmitEditing={onSubmitEditing}

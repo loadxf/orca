@@ -11,14 +11,16 @@ import { useHomeBotOptions } from '../bots/use-home-bot-options'
 import { HostUpdateNotice } from '../../host-update-notice/HostUpdateNotice'
 import { MobileNoMatchState } from '../../components/feedback/MobileStateView'
 import { NavBarButton } from '../../components/nav-bar/NavBarButton'
+import { SectionIconButton } from '../../components/list/SectionIconButton'
+import { useHomePanes } from '../menu/home-panes'
 import { PullDownMenu } from '../../components/nav-bar/PullDownMenu'
 import type { ActionSheetAction } from '../../components/sheets/ActionSheetModal'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { useResponsiveLayout } from '../../layout/responsive-layout'
 import { layout, spacing } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
-import type { HomeBotRow, HomeBots, HomeBotsUnavailable } from '../bots/home-bot-rows'
-import type { Translate } from '../../i18n/mobile-i18n'
+import type { HomeBotRow } from '../bots/home-bot-rows'
+import { homeBotsNotice } from './home-bots-notice'
 import { spansComputers } from '../bots/MobileHomeBotRow'
 import {
   MobileHomeBotGroups,
@@ -112,6 +114,13 @@ export function MobileHomeBotsPage(props: {
         ]
       : [])
   ]
+  const newLabel =
+    newActions.length === 1 ? newActions[0].label : t('home.bots.new', 'New bot or group')
+  // With one choice, + opens it straight away instead of a one-row menu.
+  const onNew = newActions.length === 1 ? newActions[0].onPress : () => setMenuOpen(true)
+  // Beside the menu (two panes) + joins the title row, as Projects' ⋯ does, so the bar never grows
+  // when + turns up once a computer connects; one pane keeps it in the bar (a closed Duo's column).
+  const plusInTitle = useHomePanes() !== null && newActions.length > 0
   // Home has no manual order, so Reorder… stays on the computer's page.
   const header = (
     <MobileHomePageHeader
@@ -119,16 +128,13 @@ export function MobileHomeBotsPage(props: {
       tabTitle={tabTitle}
       onBack={props.onBack}
       trailing={
-        newActions.length > 0 ? (
+        newActions.length > 0 && !plusInTitle ? (
           <NavBarButton
             ref={newRef}
             icon={Plus}
-            accessibilityLabel={
-              newActions.length === 1 ? newActions[0].label : t('home.bots.new', 'New bot or group')
-            }
+            accessibilityLabel={newLabel}
             active={menuOpen}
-            // With one choice, + opens it straight away instead of a one-row menu.
-            onPress={newActions.length === 1 ? newActions[0].onPress : () => setMenuOpen(true)}
+            onPress={onNew}
           />
         ) : undefined
       }
@@ -145,7 +151,25 @@ export function MobileHomeBotsPage(props: {
       {newGroup.sheets}
     </>
   )
-  const pageTitle = <MobileHomePageTitle title={title} tabTitle={tabTitle} />
+  const pageTitle = (
+    <MobileHomePageTitle
+      title={title}
+      tabTitle={tabTitle}
+      accessory={
+        plusInTitle ? (
+          <>
+            <View style={styles.fill} />
+            <SectionIconButton
+              ref={newRef}
+              icon={Plus}
+              accessibilityLabel={newLabel}
+              onPress={onNew}
+            />
+          </>
+        ) : undefined
+      }
+    />
+  )
   const notice = useMemo(() => homeBotsNotice(data.bots, t), [data.bots, t])
   const { rows } = data.bots
   const shown = useMemo(() => filterHomeBotRows(rows, query, filter), [rows, query, filter])
@@ -302,108 +326,9 @@ export function MobileHomeBotsPage(props: {
   )
 }
 
-type HomeBotsNotice =
-  | { kind: 'waiting' }
-  | { kind: 'empty'; title: string; message: string }
-  /** Every computer is too old to list bots: the update notice for each. */
-  | { kind: 'update'; entries: readonly HomeBotsUnavailable[] }
-  | {
-      kind: 'lines'
-      lines: { key: string; text: string }[]
-      /** Computers too old to list bots, each shown as the update notice under the rows. */
-      updates: readonly HomeBotsUnavailable[]
-    }
-
-/** What the page says beside its rows: a wait for a first answer, one empty state when every computer
- *  is too old or switched off, else a quiet line per computer it can't list. */
-export function homeBotsNotice(
-  bots: Pick<HomeBots, 'rows' | 'unavailable' | 'listable' | 'awaiting'>,
-  t: Translate
-): HomeBotsNotice {
-  if (bots.rows.length === 0 && bots.awaiting) {
-    return { kind: 'waiting' }
-  }
-  const reasons = bots.unavailable
-  const only = reasons[0]?.reason
-  if (
-    bots.rows.length === 0 &&
-    !bots.listable &&
-    (only === 'update' || only === 'off') &&
-    reasons.every((entry) => entry.reason === only)
-  ) {
-    return emptyNotice(only, reasons, t)
-  }
-  // No bot anywhere is the page's own empty state, drawn above these lines.
-  const lines = reasons
-    .filter((entry): entry is QuietReason => entry.reason !== 'update')
-    .map((entry) => ({ key: `${entry.reason}:${entry.key}`, text: endLine(entry, t) }))
-  return {
-    kind: 'lines',
-    lines,
-    updates: distinct(reasons.filter((entry) => entry.reason === 'update'))
-  }
-}
-
-// Two computers that share a name are still two; one computer listed twice is one.
-function distinct(entries: readonly HomeBotsUnavailable[]): HomeBotsUnavailable[] {
-  const seen = new Set<string>()
-  return entries.filter((entry) => !seen.has(entry.key) && Boolean(seen.add(entry.key)))
-}
-
-type QuietReason = HomeBotsUnavailable & { reason: 'off' | 'unreachable' }
-
-function endLine(entry: QuietReason, t: Translate): string {
-  const host = entry.label
-  switch (entry.reason) {
-    case 'off':
-      return t('bots.list.offEnd', 'Bots are off on {{host}}.', { host })
-    case 'unreachable':
-      return t('bots.list.cantReach', 'Can’t reach {{host}}. Its bots show when it’s back.', {
-        host
-      })
-  }
-}
-
-function emptyNotice(
-  reason: 'update' | 'off',
-  entries: readonly HomeBotsUnavailable[],
-  t: Translate
-): HomeBotsNotice {
-  // Two computers that share a name are still two.
-  const one = new Set(entries.map((entry) => entry.key)).size === 1 ? entries[0] : undefined
-  if (reason === 'update') {
-    return { kind: 'update', entries: distinct(entries) }
-  }
-  if (!one) {
-    return {
-      kind: 'empty',
-      title: t('home.bots.offManyTitle', 'Bots are off on your computers'),
-      message: t(
-        'home.bots.offManyBody',
-        'To turn them on, open Orca on each computer and go to Settings › Bots › Enable bots.'
-      )
-    }
-  }
-  return {
-    kind: 'empty',
-    title: t('bots.new.botsOffOn', 'Bots are off on {{host}}', { host: one.label }),
-    // A server's switch is in its paired computer's Settings › Bots.
-    message: one.desktopLabel
-      ? t(
-          'home.bots.offServerBody',
-          'To turn them on, open Orca on {{desktop}} and go to Settings › Bots › Enable bots on {{host}}.',
-          { desktop: one.desktopLabel, host: one.label }
-        )
-      : t(
-          'home.bots.offOneBody',
-          'To turn them on, open Orca on {{host}} and go to Settings › Bots › Enable bots.',
-          { host: one.label }
-        )
-  }
-}
-
 const stylesSheet = themedStyleSheet(() => ({
   // Grouped like the Feed's Bots section: inset groups on the grey page.
   content: { paddingHorizontal: layout.screenInset },
-  connecting: { alignItems: 'center', paddingVertical: spacing.xl, marginTop: 32 }
+  connecting: { alignItems: 'center', paddingVertical: spacing.xl, marginTop: 32 },
+  fill: { flex: 1 }
 }))

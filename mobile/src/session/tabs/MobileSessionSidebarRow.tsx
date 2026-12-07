@@ -9,6 +9,7 @@ import { isLiveThreadState, ThreadUnreadDot } from '../../agents/presentation/Th
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { useReduceMotion } from '../../platform/accessibility/use-reduced-motion'
 import { radii, spacing, type } from '../../theme/mobile-theme'
+import { dense, denseRow } from '../../theme/mobile-density-scale'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import { isPathTitle, type MobileSessionTabRow } from './mobile-session-tab-rows'
@@ -203,26 +204,26 @@ export const sidebarRowStylesSheet = themedStyleSheet((colors, scheme) => {
   const ground = scheme === 'dark' ? colors.bgPanel : colors.bgRaised
   return {
     row: {
-      minHeight: 44,
+      minHeight: denseRow(44),
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.md,
       paddingLeft: spacing.md,
       // 44 pt for one line, 58 with an ask under it, as the mock's rows.
-      paddingVertical: 10,
+      paddingVertical: dense(10),
       borderRadius: ROW_RADIUS
     },
     // Indented under its tab's mark, so the corner arrow points into the split.
     paneRow: {
-      minHeight: 40,
-      paddingVertical: spacing.xs,
+      minHeight: denseRow(40),
+      paddingVertical: dense(spacing.xs),
       paddingLeft: spacing.md + SIDEBAR_MARK_SIZE + spacing.md
     },
     // 44 tall; its glyph sits 22 pt from the panel's edge, as the mock's does.
     close: {
       width: 44,
       height: 44,
-      marginVertical: -10,
+      marginVertical: -dense(10),
       marginRight: -spacing.xs,
       borderRadius: radii.pill,
       alignItems: 'center',

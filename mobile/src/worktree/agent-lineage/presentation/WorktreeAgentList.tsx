@@ -30,7 +30,7 @@ type Props = {
   unvisited: boolean
   statusLive?: boolean
   isReadOnly?: boolean
-  onAgentPress?: (paneKey: string) => void
+  onAgentPress?: (paneKey: string, botItem?: string) => void
   onAgentLongPress?: (paneKey: string | null) => void
   /** The desktop's "Full list" agent activity layout: every row, no summary. */
   fullList?: boolean

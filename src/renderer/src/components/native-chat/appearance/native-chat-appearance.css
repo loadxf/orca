@@ -11,8 +11,8 @@
   --text-3xs: max(9px, calc(var(--chat-ui-size) * 10 / 14));
   --text-chat-code: var(--chat-code-font-size, 0.75rem);
   --ring: var(--chat-focus-ring);
-  /* Icons, gaps and row heights follow the UI size: 4px at the 13px default (UI size 14px). */
-  --spacing: calc(var(--chat-ui-size) / 3.5);
+  /* Icons, gaps and row heights follow the UI size and density: 4px at the 13px default (UI size 14px). */
+  --spacing: calc(var(--chat-ui-size) / 3.5 * var(--density-scale, 1));
   font-family: var(--chat-font-family, var(--font-sans));
   letter-spacing: 0;
 }

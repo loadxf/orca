@@ -14,6 +14,7 @@ import {
 import { setHostBotsShownAll } from './host-bots-shown-all-store'
 import { MobileBotGroupRow } from './MobileBotHomeRow'
 import { MobileBotChatPaging, MobileBotChatRow } from './MobileBotChatRows'
+import { rpcClientForExecutionHost } from '../worktree/execution-hosts/execution-host-scoped-rpc-client'
 import { useMobileBotGroupEditor } from './use-mobile-bot-group-editor'
 
 /** A row of the Bots list, which draws its own dividers: above each bot or group after the first,
@@ -85,7 +86,10 @@ export function useMobileBotsListParts(controller: HostScreenController) {
           facts={view.botChat}
           dimmed={view.dimmed === true}
           isReadOnly={isReadOnly}
-          client={controller.client}
+          client={
+            controller.client &&
+            rpcClientForExecutionHost(controller.client, controller.hostCapabilities, item.hostId)
+          }
           onOpen={controller.actions.openWorktreeSession}
         />
       )

@@ -5,6 +5,7 @@ import {
   LIST_ROW_PADDING
 } from '../components/list/ListGroup'
 import { radii, spacing, type } from '../theme/mobile-theme'
+import { dense, denseRow } from '../theme/mobile-density-scale'
 import { themedStyleSheet } from '../theme/themed-styles'
 
 /** Where a row's text starts, as in a ListRow with a leading slot: separators and nested rows line up with it. */
@@ -17,7 +18,7 @@ const TWO_LINE_ROW_HEIGHT = 60
 /** Home's grouped lists, on ListRow's values: a status column, a title and a wrapping detail line. */
 export const homeListStylesSheet = themedStyleSheet((colors) => ({
   // Settings' gap between groups, for a group that has no header.
-  headinglessGroup: { marginTop: spacing.lg },
+  headinglessGroup: { marginTop: dense(spacing.lg) },
   group: { backgroundColor: colors.sheetGroup, borderRadius: radii.surface, overflow: 'hidden' },
   row: {
     flexDirection: 'row',
@@ -38,7 +39,7 @@ export const homeListStylesSheet = themedStyleSheet((colors) => ({
   status: {
     width: LIST_LEADING_SLOT,
     height: type.rowTitle.lineHeight,
-    marginTop: ROW_TEXT_TOP,
+    marginTop: dense(ROW_TEXT_TOP),
     alignItems: 'center',
     justifyContent: 'center'
   },
@@ -48,10 +49,10 @@ export const homeListStylesSheet = themedStyleSheet((colors) => ({
   text: {
     flex: 1,
     minWidth: 0,
-    paddingTop: ROW_TEXT_TOP,
+    paddingTop: dense(ROW_TEXT_TOP),
     paddingBottom:
-      TWO_LINE_ROW_HEIGHT -
-      ROW_TEXT_TOP -
+      denseRow(TWO_LINE_ROW_HEIGHT) -
+      dense(ROW_TEXT_TOP) -
       type.rowTitle.lineHeight -
       spacing.xxs -
       type.rowSubtitle.lineHeight,

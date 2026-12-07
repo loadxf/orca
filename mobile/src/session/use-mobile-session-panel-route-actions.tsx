@@ -1,19 +1,11 @@
-import { useCallback } from 'react'
-import type { LayoutChangeEvent } from 'react-native'
 import { Bot } from 'lucide-react-native'
-import {
-  type ActivePanel,
-  resolvePanelAction,
-  shouldShowSessionHeaderChecksAction,
-  panelRouteDescriptor
-} from './session-panel-host'
+import { shouldShowSessionHeaderChecksAction } from './session-panel-host'
 import type { ActionSheetAction } from '../components/sheets/ActionSheetModal'
 import { mobileAgentLoadStatusRow } from './agent-launch/mobile-agent-load-status-row'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import {
   useWorkspaceExecutionHost,
-  workspaceRouteHref,
-  workspaceRouteParams
+  workspaceRouteHref
 } from '../navigation/workspace-execution-host'
 import type { MobileSessionPresentationModel } from './use-mobile-session-presentation'
 import { useHostUpdateToast } from '../host-update-notice/HostUpdateNotice'
@@ -29,10 +21,6 @@ export function useMobileSessionPanelRouteActions(scope: MobileSessionPresentati
     isFloatingWorkspaceRoute,
     router,
     worktreeName,
-    activePanel,
-    setActivePanel,
-    setSessionContentRowWidth,
-    canDockPanel,
     prRepoContextLoaded,
     prIsGithubRepo,
     pendingDiffNotesDelivery,
@@ -90,30 +78,6 @@ export function useMobileSessionPanelRouteActions(scope: MobileSessionPresentati
             }
           }))
 
-  const handleSessionContentRowLayout = useCallback((event: LayoutChangeEvent) => {
-    const width = Math.round(event.nativeEvent.layout.width)
-    setSessionContentRowWidth((prev) => (prev === width ? prev : width))
-  }, [])
-
-  const handlePanelTap = (tapped: Exclude<ActivePanel, null>) => {
-    const action = resolvePanelAction({ canDock: canDockPanel, tapped, current: activePanel })
-    if (action.kind === 'dock') {
-      setActivePanel(action.next)
-      return
-    }
-    const descriptor = panelRouteDescriptor(action.panel)
-    router.push({
-      pathname: descriptor.pathname,
-      params: {
-        hostId,
-        worktreeId,
-        name: worktreeName || '',
-        ...descriptor.params,
-        ...workspaceRouteParams(executionHost)
-      }
-    })
-  }
-
   const openAgentSessionHistory = () => {
     const params = new URLSearchParams({ name: worktreeName || '', origin: 'session' })
     router.push(
@@ -153,8 +117,6 @@ export function useMobileSessionPanelRouteActions(scope: MobileSessionPresentati
   return {
     createTabAgentStatusRow,
     sendDiffNotesAgentActions,
-    handleSessionContentRowLayout,
-    handlePanelTap,
     openAgentSessionHistory,
     showAgentSessionHistoryAction,
     showChecksAction,

@@ -11,6 +11,11 @@ import {
   getMobilePalette,
   subscribeMobileColorScheme
 } from '../src/theme/mobile-theme'
+import {
+  applyMobileDensity,
+  MOBILE_DENSITY_KEY,
+  parseMobileDensity
+} from '../src/theme/mobile-density-scale'
 import type { BridgeRpcClient } from '../src/mobile-web-shell/bridge/client-state/bridge-rpc-client-contract'
 import {
   bootstrapShellPage,
@@ -175,6 +180,11 @@ bootstrapShellPage({
     // Apply before the first render so no component paints the default dark palette first.
     applyMobileColorScheme(session.colorScheme)
     client.onColorSchemeUpdate(applyMobileColorScheme)
+    // The phone's density, before the first render and on every republish, which follows Settings.
+    const followDensity = () =>
+      applyMobileDensity(parseMobileDensity(client.getShellSession()?.storage[MOBILE_DENSITY_KEY]))
+    followDensity()
+    client.onStorageUpdate(followDensity)
     const deviceStore = createPageDeviceStore(client)
     publishPageDeviceStore(deviceStore)
     // A shell that skipped the catalog chunks has the page read its catalog from the desktop; before the first load.

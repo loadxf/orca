@@ -79,6 +79,8 @@ const workerChatIds = new Set<string>()
 // Who started each, as last said: a chat reused for a follow-up can have a new one.
 const workerChatParents = new Map<string, WorkerChatParent>()
 const workerChatListeners = new Set<() => void>()
+// Chats whose host has answered whether they are workers, either way.
+const answeredChatIds = new Set<string>()
 // A worker still being set up has no Dispatch, so no parent yet: asked again a few times.
 const PARENT_RETRY_MS = 15_000
 const PARENT_ASKS = 8
@@ -108,6 +110,10 @@ function askWorkerChat(client: RpcClient, sessionId: string): () => void {
       .then((reply) => workerChatRead.interpret(reply) ?? null)
       .catch(() => null)
       .then((answer) => {
+        if (!answeredChatIds.has(sessionId)) {
+          answeredChatIds.add(sessionId)
+          workerChatListeners.forEach((listener) => listener())
+        }
         if (answer?.worker !== true) {
           return
         }
@@ -219,6 +225,21 @@ export function useMobileWorkerAutoClose(
 
 /** Whether this chat is an orchestration worker (a bot's or another agent's), from the reads the
  *  open tab's auto-close strip already makes: its countdown, or its host's worker record. */
+/** Whether the chat's worker answer is in, or none will come (a host too old to say). */
+export function useMobileWorkerChatKnown(sessionId: string | null | undefined): boolean {
+  const supported = useHostKeepsWorkersOpen()
+  const read = () => (sessionId ? answeredChatIds.has(sessionId) : false)
+  return useSyncExternalStore(subscribeWorkerChats, read, read) || !supported
+}
+
+/** Whether this phone has heard the chat is a worker's, read once (a list's long-press). */
+export function isMobileWorkerChat(sessionId: string): boolean {
+  return (
+    readPublishedWorkerAutoClose(JSON.stringify({ sessionId })) !== null ||
+    workerChatIds.has(sessionId)
+  )
+}
+
 export function useMobileWorkerChat(sessionId: string | null | undefined): boolean {
   const key = sessionId ? JSON.stringify({ sessionId }) : null
   const subscribe = useCallback(

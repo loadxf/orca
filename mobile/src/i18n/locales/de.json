@@ -2642,7 +2642,6 @@
       "reconnect": "Erneut verbinden",
       "offlineSince": "Offline seit {{time}}",
       "notConnected": "Nicht verbunden",
-      "tasks": "Aufgaben",
       "moreActions": "Weitere Aktionen",
       "automations": "Automatisierungen",
       "sharedLinks": "Geteilte Links",

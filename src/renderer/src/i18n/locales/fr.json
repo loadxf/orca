@@ -22156,11 +22156,7 @@
         "refused": "Orca n'a pas pu revenir à ce message. Vérifiez la conversation avant de continuer.",
         "unavailable": "Attendez que le chat finisse de se connecter.",
         "pending": "Attendez que la conversation revienne au message antérieur.",
-        "title": "Revenir ici ?",
-        "confirm": "Revenir",
-        "cancel": "Annuler",
-        "action": "Revenir ici",
-        "confirmation": "Abandonner ce message et tout ce qui suit ? Le message revient dans le composer pour que vous puissiez le modifier et le renvoyer. Les modifications de fichiers sur le disque sont conservées."
+        "cancel": "Annuler"
       },
       "visualUnavailable": "Visualisation indisponible",
       "visualLoading": "Chargement de la visualisation",

@@ -23,6 +23,10 @@ export type MobileSessionItemLink = {
   botSettings: { opened: () => void } | null
   /** The route asks to open its bot's Items, until `opened`. */
   botItems: { opened: () => void } | null
+  /** A list's long-press asks a chat for its options sheet or its status, until `opened`. */
+  chatPanel: (MobileSessionChatPanelTarget & { opened: () => void }) | null
+  /** The same ask from this page's own tab list, which needs no route. */
+  requestChatPanel: (target: MobileSessionChatPanelTarget) => void
 }
 
 export function parseMobileSessionItemTarget(
@@ -87,11 +91,37 @@ export function isMobileSessionBotItemsTarget(value: string | undefined): boolea
   }
 }
 
-/** A request for the bot's panel (an access review, its Settings or its Items), safe on any page. */
+// A chat row's long-press opens the chat on its options sheet, or sends its Get status, the same way.
+const ChatPanelTarget = z.object({
+  chatPanel: z.enum(['options', 'status']),
+  sessionId: z.string().min(1).max(CONNECTOR_PROMPT_LIMITS.maxOpaqueIdLength)
+})
+
+export type MobileSessionChatPanelTarget = z.output<typeof ChatPanelTarget>
+
+export function mobileSessionChatPanelTarget(target: MobileSessionChatPanelTarget): string {
+  return JSON.stringify(target)
+}
+
+/** The chat panel a route asks for; null for anything else. */
+export function parseMobileSessionChatPanelTarget(
+  value: string | undefined
+): MobileSessionChatPanelTarget | null {
+  try {
+    const parsed = ChatPanelTarget.safeParse(JSON.parse(value ?? 'null'))
+    return parsed.success ? parsed.data : null
+  } catch {
+    return null
+  }
+}
+
+/** A request for the bot's panel (an access review, its Settings or its Items) or a chat's options,
+ *  safe on any page. */
 export function isMobileSessionBotPanelTarget(value: string | undefined): boolean {
   return (
     parseMobileSessionAccessTarget(value) !== null ||
     isMobileSessionBotSettingsTarget(value) ||
-    isMobileSessionBotItemsTarget(value)
+    isMobileSessionBotItemsTarget(value) ||
+    parseMobileSessionChatPanelTarget(value) !== null
   )
 }

@@ -5,6 +5,7 @@ import { KeyedBottomDrawer } from '../components/bottom-drawer/keyed-bottom-draw
 import { ListGroup, ListRow } from '../components/list/ListGroup'
 import { SheetHeader } from '../components/nav-bar/SheetHeader'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
+import { MobileDensityRow } from '../settings/mobile-density-control'
 import {
   nativeChatLineSpacingSegments,
   NativeChatTextSizeSlider,
@@ -100,6 +101,7 @@ function ChatTextSheet({ onDone, onMore }: { onDone: () => void; onMore: () => v
             fill
           />
         </View>
+        <MobileDensityRow key="density" />
         <ListRow
           key="more"
           title={t('session.textSizeSheet.moreChat', 'More text settings')}
@@ -184,6 +186,7 @@ function TerminalTextSheet({
           picker
           onPress={() => setFontPickerOpen(true)}
         />
+        <MobileDensityRow key="density" />
         <ListRow
           key="more"
           title={t('session.textSizeSheet.moreTerminal', 'More terminal settings')}

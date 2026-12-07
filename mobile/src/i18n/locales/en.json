@@ -136,6 +136,13 @@
       "updateAvailable": "Update available",
       "usage": "Usage"
     },
+    "density": {
+      "title": "Density",
+      "compact": "Compact",
+      "normal": "Normal",
+      "comfortable": "Comfortable",
+      "footer": "How much room rows, lists and sheets take across the app. Text size stays as set."
+    },
     "nativeChatSettingsScreen": {
       "defaultViewFooter": "Switch one session from its long-press menu.",
       "openInChat": "Open agent sessions in chat"
@@ -1000,7 +1007,6 @@
     "menu": {
       "allChats": "All chats",
       "computers": "Computers",
-      "title": "Orca",
       "searchPlaceholder": "Search bots and chats",
       "newChat": "New chat",
       "online": "Online",
@@ -1107,7 +1113,6 @@
       "notConnected": "Not connected",
       "floatingWorkspace": "Floating workspace",
       "accounts": "Accounts",
-      "tasks": "Tasks",
       "moreActions": "More actions",
       "automations": "Automations",
       "sharedLinks": "Shared links",
@@ -3652,8 +3657,7 @@
     "sidebar": {
       "backTo": "Back to {{title}}",
       "needsYou": "Needs you",
-      "files": "Files",
-      "allWorkspaces": "All workspaces on {{computer}}"
+      "files": "Files"
     },
     "terminalChatContinuation": {
       "busy": "Another chat or terminal is opening. Wait, then try again.",
@@ -8948,7 +8952,8 @@
       "copyFailed": "Couldn’t copy the title",
       "markRead": "Mark as read",
       "markUnread": "Mark as unread",
-      "clear": "Clear from list"
+      "clear": "Clear from list",
+      "botOptions": "Bot options"
     },
     "groupBy": {
       "status": "Status",
@@ -9183,6 +9188,9 @@
       "needsYou": "Needs You",
       "resolveAction": "Resolve: ask the chat to fix it"
     },
+    "chatOptions": {
+      "none": "This chat has no options to change here."
+    },
     "getStatus": {
       "menuItem": "Get status",
       "prompt": "Status check: what is the current status of this chat and everything it’s running (tasks, workers, subagents)? Summarize progress against the goal, what’s done, what’s in progress, what’s blocked or waiting on me, and the next steps.",
@@ -9214,6 +9222,12 @@
     "composer": {
       "projectLabel": "Project: {{name}}",
       "usageLabel": "{{provider}} usage {{summary}}"
+    },
+    "messageActions": {
+      "edit": "Edit message",
+      "retry": "Retry response",
+      "failed": "Couldn’t go back to that message.",
+      "notResent": "Your message wasn’t sent again. It’s in the message box of the new chat."
     },
     "chatActions": {
       "failed": "Action failed",

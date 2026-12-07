@@ -4,12 +4,14 @@ import {
   CalendarClock,
   FileText,
   FolderGit2,
+  ListTodo,
   Monitor,
   type LucideIcon
 } from 'lucide-react-native'
 import { Pressable, Text, View } from 'react-native'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { radii, spacing, type } from '../../theme/mobile-theme'
+import { denseRow } from '../../theme/mobile-density-scale'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import type { HomeMenuPage } from './MobileHomeMenuPage'
@@ -30,6 +32,8 @@ export function MobileHomeMenuRows(props: {
   /** The page showing beside the menu. */
   selected: HomeMenuPage | null
   onOpen: (page: HomeMenuPage) => void
+  /** A computer's Tasks screen; absent until a computer is connected. */
+  onOpenTasks?: () => void
 }) {
   const t = useMobileTranslation()
   const { counts } = props
@@ -73,6 +77,14 @@ export function MobileHomeMenuRows(props: {
         selected={props.selected === 'projects'}
         onPress={() => props.onOpen('projects')}
       />
+      {props.onOpenTasks ? (
+        <MenuRow
+          icon={ListTodo}
+          title={t('home.sections.tasks', 'Tasks')}
+          selected={false}
+          onPress={props.onOpenTasks}
+        />
+      ) : null}
       <MenuRow
         icon={CalendarClock}
         title={t('home.menu.scheduled', 'Scheduled')}
@@ -160,7 +172,7 @@ const stylesSheet = themedStyleSheet((colors) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.lg,
-    minHeight: 52,
+    minHeight: denseRow(52),
     paddingHorizontal: spacing.lg,
     borderRadius: radii.control
   },

@@ -27,6 +27,9 @@ vi.mock('@react-native-async-storage/async-storage', () => ({
   default: { getItem: async () => null, setItem: async () => {}, removeItem: async () => {} }
 }))
 vi.mock('../../notifications/push-registration', () => ({ attachPushRegistration: () => () => {} }))
+vi.mock('../../notifications/mobile-notifications', () => ({
+  subscribeToDesktopNotifications: () => () => {}
+}))
 vi.mock('./runtime-status-probe', () => ({ startRuntimeStatusProbe: () => () => {} }))
 vi.mock('../../host-catalog/host-store', () => ({ loadHosts: async () => [host] }))
 vi.mock('../../diagnostics/connection/connection-revival-triggers', () => ({

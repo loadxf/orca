@@ -12,6 +12,7 @@ import { StatusBar } from 'expo-status-bar'
 import * as SplashScreen from 'expo-splash-screen'
 import * as Notifications from 'expo-notifications'
 import { startMobileAppearance } from '../src/theme/mobile-appearance'
+import { startMobileDensity } from '../src/theme/mobile-density'
 import { themedStyleSheet, useThemedStyles } from '../src/theme/themed-styles'
 import { useMobileColorScheme, useMobileColors } from '../src/theme/use-mobile-color-scheme'
 import { OrcaLogo } from '../src/components/icons/OrcaLogo'
@@ -51,6 +52,7 @@ SplashScreen.preventAutoHideAsync()
 const appearanceReady = startMobileAppearance()
 // Likewise the UI language: the saved choice and its catalog load under the splash.
 const languageReady = startMobileUiLanguage()
+const densityReady = startMobileDensity()
 
 // Create orca-desktop channel at boot: background FCM can arrive before socket subscription, and Android drops unknown-channel pushes.
 void ensureDesktopNotificationChannel().catch(() => {})
@@ -198,7 +200,7 @@ export default function RootLayout() {
       return
     }
     splashHiddenRef.current = true
-    await Promise.all([appearanceReady, languageReady])
+    await Promise.all([appearanceReady, languageReady, densityReady])
     // Let the language switch commit before revealing the first frame.
     await new Promise((resolve) => requestAnimationFrame(resolve))
     // The device store starts once the splash is gone, whether or not hiding it succeeded.

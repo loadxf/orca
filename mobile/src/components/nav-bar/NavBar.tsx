@@ -1,6 +1,7 @@
-import { useContext, type ReactNode } from 'react'
+import { createContext, useContext, type ReactNode } from 'react'
 import {
   Animated,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -20,6 +21,13 @@ import { NAV_BAR_BUTTON_SIZE, NavBarButtonOnSheetContext } from './NavBarButton'
 import { NavBarRailHookContext } from './nav-bar-rail-context'
 
 export const NAV_BAR_HEIGHT = 52
+
+// Not in ViewProps' types; react-native-web forwards both to the DOM.
+const HELD_ON_WEB = { inert: true, 'aria-hidden': true }
+
+/** Set around bars in a narrow pane (the chat's sidebar): the sides hug their buttons, so the title
+ *  takes the rest instead of what two buttons' floor on each side leaves it. */
+export const NavBarCompactContext = createContext(false)
 
 type NavBarProps = {
   /** Usually the back button; a side-panel or close button where a screen has no back. */
@@ -68,6 +76,7 @@ export function NavBar({
 }: NavBarProps) {
   const styles = useThemedStyles(stylesSheet)
   const onSheet = useContext(NavBarButtonOnSheetContext)
+  const compact = useContext(NavBarCompactContext)
   // On a closed iPhone Duo the buttons go down the side status column, and the bar keeps the title.
   const useRail = useContext(NavBarRailHookContext)
   const slots = useRail(leading, trailing, rail)
@@ -76,69 +85,107 @@ export function NavBar({
     ? {
         pointerEvents: 'none',
         accessibilityElementsHidden: true,
-        importantForAccessibility: 'no-hide-descendants'
+        importantForAccessibility: 'no-hide-descendants',
+        // react-native-web drops the two above; inert takes the unseen buttons out of Tab order too.
+        ...(Platform.OS === 'web' && HELD_ON_WEB)
       }
     : {}
-  return (
-    <NavBarButtonOnSheetContext value={grouped || onSheet}>
+  // No button shows in it and its title is the list's (or it has none): only a gap stays, so rows start higher.
+  const bare =
+    (titleOpacity !== undefined ||
+      (title === undefined && subtitle === undefined && center === undefined)) &&
+    (accessory === undefined || accessory === null) &&
+    (slots.hidden || (slots.leading == null && slots.trailing == null))
+  const bar = (
+    <View style={styles.bar}>
       <View
+        style={[styles.side, compact && styles.sideHug, slots.hidden && styles.placeHeld]}
+        {...held}
+      >
+        {slots.leading}
+      </View>
+      <Animated.View
         style={[
-          styles.chrome,
-          grouped && styles.chromeGrouped,
-          dividerOpacity && styles.chromeWithoutDivider,
-          style
+          styles.center,
+          compact && styles.centerFill,
+          titleOpacity && { opacity: titleOpacity }
         ]}
       >
-        <View style={styles.bar}>
-          <View style={[styles.side, slots.hidden && styles.placeHeld]} {...held}>
+        {center ?? (
+          <>
+            {title !== undefined && titleLeading ? (
+              <View style={styles.titleRow}>
+                {titleLeading}
+                <Text
+                  style={[styles.title, styles.titleButtonText]}
+                  numberOfLines={1}
+                  accessibilityRole="header"
+                >
+                  {title}
+                </Text>
+              </View>
+            ) : title !== undefined && fileTitle ? (
+              <NavBarFileTitle title={title} />
+            ) : title !== undefined ? (
+              <Text style={styles.title} numberOfLines={1} accessibilityRole="header">
+                {title}
+              </Text>
+            ) : null}
+            {subtitle !== undefined ? (
+              typeof subtitle === 'string' ? (
+                <Text style={styles.subtitle} numberOfLines={1}>
+                  {subtitle}
+                </Text>
+              ) : (
+                <View style={styles.subtitleRow}>{subtitle}</View>
+              )
+            ) : null}
+          </>
+        )}
+      </Animated.View>
+      <View
+        style={[
+          styles.side,
+          styles.trailing,
+          compact && styles.sideHug,
+          slots.hidden && styles.placeHeld
+        ]}
+        {...held}
+      >
+        {slots.trailing}
+      </View>
+    </View>
+  )
+  const divider = dividerOpacity ? (
+    <Animated.View pointerEvents="none" style={[styles.divider, { opacity: dividerOpacity }]} />
+  ) : null
+  const chrome = [
+    styles.chrome,
+    grouped && styles.chromeGrouped,
+    dividerOpacity && styles.chromeWithoutDivider
+  ]
+  if (bare) {
+    return (
+      <NavBarButtonOnSheetContext value={grouped || onSheet}>
+        <View style={[styles.bareGap, grouped && styles.chromeGrouped, style]}>
+          {/* Buttons a side column draws stay mounted, unseen, so the column keeps them; no title. */}
+          <View style={styles.bareHeld} {...held}>
             {slots.leading}
-          </View>
-          <Animated.View style={[styles.center, titleOpacity && { opacity: titleOpacity }]}>
-            {center ?? (
-              <>
-                {title !== undefined && titleLeading ? (
-                  <View style={styles.titleRow}>
-                    {titleLeading}
-                    <Text
-                      style={[styles.title, styles.titleButtonText]}
-                      numberOfLines={1}
-                      accessibilityRole="header"
-                    >
-                      {title}
-                    </Text>
-                  </View>
-                ) : title !== undefined && fileTitle ? (
-                  <NavBarFileTitle title={title} />
-                ) : title !== undefined ? (
-                  <Text style={styles.title} numberOfLines={1} accessibilityRole="header">
-                    {title}
-                  </Text>
-                ) : null}
-                {subtitle !== undefined ? (
-                  typeof subtitle === 'string' ? (
-                    <Text style={styles.subtitle} numberOfLines={1}>
-                      {subtitle}
-                    </Text>
-                  ) : (
-                    <View style={styles.subtitleRow}>{subtitle}</View>
-                  )
-                ) : null}
-              </>
-            )}
-          </Animated.View>
-          <View style={[styles.side, styles.trailing, slots.hidden && styles.placeHeld]} {...held}>
             {slots.trailing}
           </View>
+          {refreshing ? <NavBarRefreshLine /> : null}
         </View>
+      </NavBarButtonOnSheetContext>
+    )
+  }
+  return (
+    <NavBarButtonOnSheetContext value={grouped || onSheet}>
+      <View style={[...chrome, style]}>
+        {bar}
         {accessory !== undefined && accessory !== null ? (
           <View style={styles.accessory}>{accessory}</View>
         ) : null}
-        {dividerOpacity ? (
-          <Animated.View
-            pointerEvents="none"
-            style={[styles.divider, { opacity: dividerOpacity }]}
-          />
-        ) : null}
+        {divider}
         {refreshing ? <NavBarRefreshLine /> : null}
       </View>
     </NavBarButtonOnSheetContext>
@@ -268,6 +315,8 @@ const stylesSheet = themedStyleSheet((colors) => ({
   chromeWithoutDivider: {
     borderBottomColor: 'transparent'
   },
+  bareGap: { height: spacing.sm, backgroundColor: colors.bgBase },
+  bareHeld: { height: 0, overflow: 'hidden', flexDirection: 'row' },
   divider: {
     position: 'absolute',
     left: 0,
@@ -307,6 +356,8 @@ const stylesSheet = themedStyleSheet((colors) => ({
   trailing: {
     justifyContent: 'flex-end'
   },
+  sideHug: { flex: 0, flexBasis: 'auto', minWidth: 0 },
+  centerFill: { flex: 1, maxWidth: '100%' },
   placeHeld: {
     opacity: 0
   },

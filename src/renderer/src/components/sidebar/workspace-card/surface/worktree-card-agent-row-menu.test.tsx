@@ -88,7 +88,9 @@ it.each(['compact', 'full'] as const)(
     expect(
       rowMenu.queryByRole('menuitem', { name: /^(Delet|Remove (Workspace|Project))/ })
     ).toBeNull()
-    const rowSeparators = rowMenu.getAllByRole('separator').length
+    // A chat's row leads with that chat's own actions, a group the header's menu does not have.
+    const chatGroups = rowMenu.queryByRole('menuitem', { name: /^Switch provider/ }) ? 1 : 0
+    const rowSeparators = rowMenu.getAllByRole('separator').length - chatGroups
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
 
     const title = container.querySelector('[data-worktree-title-inline-rename]')

@@ -17,8 +17,8 @@ import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { activateAiVaultStructuredSession } from '@/lib/agent-session/open/activate-ai-vault-structured-session'
 import { BotAgentLaunchPicker, type BotAgentSetup } from '@/components/bots/BotAgentLaunchPicker'
 import { useBotAgentMenu } from '@/components/bots/use-bot-agent-choices'
+import { botHostIdOfTarget } from '@/lib/bot-hosts'
 import { botErrorMessage } from '@/components/bots/bot-presentation'
-import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { ForkContinueWithModelLimit } from '../../../../shared/fork-bots/fork-continue-with-model'
 import type { ForkSwitchChatModelResult } from '../../../../shared/fork-bots/fork-chat-actions'
@@ -43,7 +43,7 @@ export function ForkSwitchModelDialog({
   onOpenChange: (open: boolean) => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const menu = useBotAgentMenu(LOCAL_EXECUTION_HOST_ID, true, undefined, true)
+  const menu = useBotAgentMenu(botHostIdOfTarget(target), true, undefined, true)
   const [picked, setPicked] = useState<BotAgentSetup | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)

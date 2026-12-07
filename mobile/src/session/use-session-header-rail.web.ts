@@ -32,14 +32,16 @@ export function useSessionHeaderRail(
     }, [])
   )
   const [claimed, setClaimed] = useState(false)
-  const { back, menu, tabCount, needYou, sidebarOpen } = header
+  const { back, menu, tabCount, needYou, sidebarOpen, bots } = header
   // Whole state on every change, as the key rail's claim is, so a dropped frame cannot stick.
   useEffect(() => {
     if (client && focused) {
       holder = owner
-      setClaimed(client.notifyHeaderRail({ owner, back, menu, tabCount, needYou, sidebarOpen }))
+      setClaimed(
+        client.notifyHeaderRail({ owner, back, menu, tabCount, needYou, sidebarOpen, bots })
+      )
     }
-  }, [client, focused, owner, back, menu, tabCount, needYou, sidebarOpen])
+  }, [client, focused, owner, back, menu, tabCount, needYou, sidebarOpen, bots])
   useEffect(() => {
     if (!client || !focused) {
       return undefined

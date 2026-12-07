@@ -1,4 +1,12 @@
-import { ArrowUp, Settings, SquarePen, X, type LucideIcon } from 'lucide-react-native'
+import {
+  ArrowUp,
+  PanelLeft,
+  Search,
+  Settings,
+  SquarePen,
+  X,
+  type LucideIcon
+} from 'lucide-react-native'
 import type { ReactElement } from 'react'
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native'
 import { pressFeedbackStyle } from '../../components/controls/press-feedback'
@@ -21,16 +29,23 @@ export type MenuBarChoosing = Readonly<{
   onCancel: () => void
 }>
 
+/** The sidebar button: back to the chat the menu came from. */
+export type HomeMenuPanelButton = Readonly<{ accessibilityLabel: string; onPress: () => void }>
+
 export type MenuBarActions = Readonly<{
   onOpenSettings: () => void
   /** Absent until something can start a chat. */
   onNewChat?: () => void
   choosing?: MenuBarChoosing | null
+  panel?: HomeMenuPanelButton | null
+  /** Absent until there is something to search. */
+  onSearch?: () => void
 }>
 
 /**
- * The menu's foot, as in the Claude app: a round Settings button at the left and the dark New chat
- * button at the right. While choosing, they become Cancel and Start chat in the same places.
+ * The menu's foot, as in the Claude app: the sidebar button, Settings and Search at the left and the
+ * dark New chat button at the right, so the menu needs no title bar. While choosing, Settings and
+ * New chat become Cancel and Start chat in the same places.
  */
 export function MobileHomeMenuBar(
   props: MenuBarActions & {
@@ -40,7 +55,7 @@ export function MobileHomeMenuBar(
 ) {
   const styles = useThemedStyles(stylesSheet)
   const { isWideLayout, contentMaxWidth } = useResponsiveLayout()
-  const { quiet, primary } = useMenuBarButtons(props)
+  const { panel, quiet, search, primary } = useMenuBarButtons(props)
   return (
     <View
       style={[
@@ -51,15 +66,21 @@ export function MobileHomeMenuBar(
       ]}
       onLayout={(event) => props.onHeightChange(event.nativeEvent.layout.height)}
     >
-      {quiet}
+      <View style={styles.lead}>
+        {panel}
+        {quiet}
+        {search}
+      </View>
       {primary}
     </View>
   )
 }
 
-/** The bar's Settings (or Cancel) and New chat (or Start chat) buttons, for a bar or a side column. */
+/** The bar's sidebar, Settings (or Cancel), Search and New chat (or Start chat) buttons, for a bar or a side column. */
 export function useMenuBarButtons(props: MenuBarActions): {
+  panel: ReactElement | null
   quiet: ReactElement
+  search: ReactElement | null
   primary: ReactElement | null
 } {
   const t = useMobileTranslation()
@@ -88,6 +109,23 @@ export function useMenuBarButtons(props: MenuBarActions): {
       : null
   const PrimaryIcon: LucideIcon | undefined = primary?.icon
   return {
+    // While New chat's choices show, the bar only cancels or starts.
+    panel:
+      props.panel && !choosing ? (
+        <MenuRoundButton
+          label={props.panel.accessibilityLabel}
+          icon={PanelLeft}
+          onPress={props.panel.onPress}
+        />
+      ) : null,
+    search:
+      props.onSearch && !choosing ? (
+        <MenuRoundButton
+          label={t('home.menu.search', 'Search')}
+          icon={Search}
+          onPress={props.onSearch}
+        />
+      ) : null,
     quiet: (
       <MenuRoundButton
         label={quiet.label}
@@ -165,6 +203,7 @@ const stylesSheet = themedStyleSheet((colors) => ({
     borderTopColor: colors.separator,
     backgroundColor: colors.groupedPage
   },
+  lead: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   quiet: {
     width: MENU_QUIET_BUTTON_SIZE,
     height: MENU_QUIET_BUTTON_SIZE,

@@ -57,7 +57,9 @@ export function resolveAgentSessionContinuationTranscriptPath(
 
 export function buildAgentSessionContinuationPrompt(
   source: AgentSessionContinuationSource,
-  mode: AgentSessionContinuationContextMode
+  mode: AgentSessionContinuationContextMode,
+  /** Replaces the closing ask to say where the previous session stopped. */
+  closing?: string
 ): string | null {
   const transcriptPath = resolveAgentSessionContinuationTranscriptPath(source)
   const capturedTranscript =
@@ -108,7 +110,8 @@ export function buildAgentSessionContinuationPrompt(
     '',
     'Inspect the current repository state, including git status and the relevant files. Treat workspace files as authoritative if they differ from the transcript.',
     '',
-    'Briefly state where the previous session stopped. If work remains, continue it. If the prior task appears complete, say so and wait for my next instruction. Ask me only if the session context and workspace do not provide enough information to proceed.'
+    closing ??
+      'Briefly state where the previous session stopped. If work remains, continue it. If the prior task appears complete, say so and wait for my next instruction. Ask me only if the session context and workspace do not provide enough information to proceed.'
   ].join('\n')
 }
 

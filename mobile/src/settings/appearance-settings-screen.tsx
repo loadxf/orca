@@ -14,6 +14,7 @@ import type { Translate } from '../i18n/mobile-i18n'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { SettingsScreen, SettingsSection } from './settings-screen-frame'
 import { UiLanguageSettingsSection } from './ui-language-settings-section'
+import { MobileDensityRow } from './mobile-density-control'
 
 export function appearanceOptions(
   t: Translate
@@ -62,6 +63,15 @@ export default function AppearanceSettingsScreen() {
             }}
           />
         ))}
+      </SettingsSection>
+
+      <SettingsSection
+        footer={t(
+          'settings.density.footer',
+          'How much room rows, lists and sheets take across the app. Text size stays as set.'
+        )}
+      >
+        <MobileDensityRow key="density" />
       </SettingsSection>
 
       <SettingsSection

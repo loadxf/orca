@@ -24,6 +24,7 @@ import { normalizeOpenInApplications } from '../../../shared/editor/launch/open-
 import { normalizeTerminalShortcutPolicy } from '../../../shared/keybindings/effective'
 import { normalizeSourceControlGroupOrder } from '../../../shared/source-control/listing/source-control-group-order'
 import { normalizeAppIconId } from '../../../shared/app-lifecycle/identity/app-icon'
+import { normalizeUiDensity } from '../../../shared/app-lifecycle/appearance/ui-density'
 import { normalizeUiLanguage } from '../../../shared/i18n/ui-language'
 import { normalizeWorktreeVisibilityDefaults } from '../../../shared/worktree/visibility/external-worktree-visibility'
 import { normalizePRBotAuthorOverrides } from '../../../shared/source-control/review-comments/pr-bot-author-overrides'
@@ -82,6 +83,9 @@ export function updateSettings(
   }
   if ('linuxTilingWindowMode' in updates) {
     sanitizedUpdates.linuxTilingWindowMode = updates.linuxTilingWindowMode === true
+  }
+  if ('uiDensity' in updates) {
+    sanitizedUpdates.uiDensity = normalizeUiDensity(updates.uiDensity)
   }
   if ('artifactSharingEnabled' in updates) {
     sanitizedUpdates.artifactSharingEnabled = updates.artifactSharingEnabled === true

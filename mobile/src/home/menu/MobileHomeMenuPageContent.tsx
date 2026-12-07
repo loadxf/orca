@@ -35,7 +35,6 @@ export function MobileHomeMenuPageContent(props: {
   onOpenHost: (host: HostCatalogEntry) => void
   onOpenHostActions: (host: HostCatalogEntry) => void
   onPairDesktop: () => void
-  onOpenTasks: (hostId: string) => void
 }) {
   const { data, onBack } = props
   const openMobileSession = useOpenMobileSession()
@@ -115,7 +114,6 @@ export function MobileHomeMenuPageContent(props: {
           onOpenHost={props.onOpenHost}
           onOpenHostActions={props.onOpenHostActions}
           onPairDesktop={props.onPairDesktop}
-          onOpenTasks={props.onOpenTasks}
           onBack={onBack}
         />
       )

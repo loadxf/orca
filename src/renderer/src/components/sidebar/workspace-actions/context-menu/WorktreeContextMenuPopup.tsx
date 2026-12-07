@@ -20,6 +20,7 @@ import { WorktreeContextMenuOverlays } from './WorktreeContextMenuOverlays'
 import { WorktreeNotificationMuteMenuItem } from './WorktreeNotificationMuteMenuItem'
 import { ForkShowBesideChatMenuItem } from '@/components/fork-bots/ForkShowBesideChat'
 import { FinalizeChatMenuItem } from '@/components/fork-bots/FinalizeChatMenuItem'
+import { useWorktreeAgentRowChatMenu } from './WorktreeAgentRowChatMenu'
 import { WslMovedWorkspaceUseHereMenuItem } from '@/components/wsl-move/WslMovedUseHereMenuItem'
 import { WslMoveFolderWorkspaceMenuItem } from '@/components/wsl-move/WslMoveProjectMenuItem'
 import { WorktreeContextMenuDeleteItems } from './WorktreeContextMenuDeleteItems'
@@ -28,7 +29,10 @@ import {
   WorktreeLineageSubMenu,
   WorktreeProjectGroupSubMenu
 } from './WorktreeContextMenuSubMenus'
-import { shouldRevealWorktreeDeveloperMenu } from './worktree-context-menu-policy'
+import {
+  shouldRevealWorktreeDeveloperMenu,
+  type AgentRowChat
+} from './worktree-context-menu-policy'
 import {
   shouldShowWorktreeContextMenuDeleteShortcut,
   useWorktreeContextMenuDeleteShortcut
@@ -37,12 +41,15 @@ import {
 export function WorktreeContextMenuPopup({
   model,
   openedFromAgentRow,
-  finalizeChatSession = null
+  finalizeChatSession = null,
+  rowChat = null
 }: {
   model: WorktreeContextMenuModel
   openedFromAgentRow: boolean
   /** Opened from a finished chat's agent row: that chat, offered Finalize Chat first. */
   finalizeChatSession?: string | null
+  /** Opened from a chat's agent row: its own actions lead the menu. */
+  rowChat?: AgentRowChat | null
 }): React.JSX.Element {
   const {
     batchDeleteWorktrees,
@@ -81,6 +88,7 @@ export function WorktreeContextMenuPopup({
     workspaceStatuses
   } = model
   const t = useTranslate()
+  const chatMenu = useWorktreeAgentRowChatMenu(model.worktree.id, rowChat)
   useWorktreeContextMenuDeleteShortcut({
     enabled:
       menuOpen &&
@@ -130,10 +138,12 @@ export function WorktreeContextMenuPopup({
           onClickCapture={suppressOpeningPointerEvent}
           onCloseAutoFocus={handleCloseAutoFocus}
         >
+          {chatMenu.items}
           {finalizeChatSession ? (
             // As the compact row's Finish pill did, on this computer's own host.
             <FinalizeChatMenuItem target={{ kind: 'local' }} sessionId={finalizeChatSession} />
           ) : null}
+          {chatMenu.items ? <DropdownMenuSeparator /> : null}
           {/* Why: the highlighted card already names a single worktree. */}
           {isMultiContext && (
             <DropdownMenuLabel>
@@ -235,6 +245,7 @@ export function WorktreeContextMenuPopup({
         </DropdownMenuContent>
       </DropdownMenu>
       <WorktreeContextMenuOverlays model={model} />
+      {chatMenu.dialog}
     </>
   )
 }

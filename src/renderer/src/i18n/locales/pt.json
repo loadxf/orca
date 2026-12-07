@@ -23260,11 +23260,7 @@
         "refused": "O Orca não conseguiu voltar a esta mensagem. Confira a conversa antes de continuar.",
         "unavailable": "Aguarde o término da conexão do chat.",
         "pending": "Aguarde a conversa voltar à mensagem anterior.",
-        "title": "Voltar até aqui?",
-        "confirm": "Voltar",
-        "cancel": "Cancelar",
-        "action": "Voltar até aqui",
-        "confirmation": "Descartar esta mensagem e tudo depois dela? A mensagem volta ao campo de texto para você editar e enviar novamente. As alterações nos arquivos em disco são mantidas."
+        "cancel": "Cancelar"
       },
       "wrapLines": "Quebrar linhas",
       "disableLineWrap": "Desativar quebra de linha",

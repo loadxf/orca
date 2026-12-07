@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useContext, type ReactNode } from 'react'
 import { View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { ChevronLeft } from 'lucide-react-native'
@@ -8,6 +8,7 @@ import { NavBar } from '../../../components/nav-bar/NavBar'
 import { NavBarButton } from '../../../components/nav-bar/NavBarButton'
 import { MobileLoadErrorState, MobileStateView } from '../../../components/feedback/MobileStateView'
 import type { MobilePrTab } from './use-mobile-pr-tab'
+import { DockCloseAsBackContext } from '../../../session/dock-close-as-back'
 
 export type ScreenProps = {
   tab: MobilePrTab
@@ -36,9 +37,11 @@ export function ScreenFrame({
 }) {
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
+  // In the chat's sidebar, which already keeps the top inset.
+  const inSidebar = useContext(DockCloseAsBackContext)
   return (
     <View style={styles.screen}>
-      <SafeAreaView edges={['top']}>
+      <SafeAreaView edges={inSidebar ? [] : ['top']}>
         <NavBar
           leading={
             <NavBarButton

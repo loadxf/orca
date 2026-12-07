@@ -7,7 +7,6 @@ import { spacing } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import { MobileHomeHostList } from '../MobileHomeHostList'
-import { MobileHomeTasksSection } from '../MobileHomeTasksSection'
 import {
   MobileHomePageHeader,
   MobileHomePageTitle,
@@ -15,14 +14,13 @@ import {
 } from '../pages/MobileHomePageHeader'
 import type { MobileHomeData } from '../use-mobile-home-data'
 
-/** The paired computers, each opening its projects and workspaces, then Pair and each computer's Tasks. */
+/** The paired computers, each opening its projects and workspaces, then Pair; Tasks is in the menu. */
 export function MobileHomeComputersPage(props: {
   data: MobileHomeData
   bottomInset: number
   onOpenHost: (host: HostCatalogEntry) => void
   onOpenHostActions: (host: HostCatalogEntry) => void
   onPairDesktop: () => void
-  onOpenTasks: (hostId: string) => void
   /** Absent beside the menu, where a page has nothing to go back to. */
   onBack?: () => void
 }) {
@@ -73,7 +71,6 @@ export function MobileHomeComputersPage(props: {
             onOpenActions={props.onOpenHostActions}
             onPairDesktop={props.onPairDesktop}
           />
-          <MobileHomeTasksSection connectedHosts={data.connectedHosts} onOpen={props.onOpenTasks} />
         </View>
       </ScrollAnimated.ScrollView>
     </>

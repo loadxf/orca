@@ -17,6 +17,7 @@ import { filterNativeChatRailItems, nativeChatRailRowDisplay } from './native-ch
 import { nativeChatRailItemLabel } from './native-chat-rail-item-label'
 import type { NativeChatRailListMode } from './use-native-chat-rail-list-open'
 
+// Rows draw at this px (h-[28px]), not in chat spacing, so text size and density keep the list in step.
 const ROW_PX = 28
 const LIST_PAD_TOP_PX = 8
 const LIST_PAD_BOTTOM_PX = 8
@@ -312,7 +313,7 @@ export function NativeChatRailMessagePanel({
                 }}
                 onClick={() => onPick(item.id)}
                 className={cn(
-                  'jump-palette-item absolute top-0 left-0 flex h-7 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-xs text-muted-foreground hover:bg-accent hover:text-accent-foreground',
+                  'jump-palette-item absolute top-0 left-0 flex h-[28px] w-full cursor-pointer items-center gap-2 rounded-md px-2 text-xs text-muted-foreground hover:bg-accent hover:text-accent-foreground',
                   // The reader's place: an accent bar and bold title, kept apart from the hover and keyboard fill.
                   'data-current:text-foreground data-current:before:absolute data-current:before:top-1/2 data-current:before:left-0.5 data-current:before:h-3.5 data-current:before:w-[3px] data-current:before:-translate-y-1/2 data-current:before:rounded-full data-current:before:bg-theme-accent'
                 )}

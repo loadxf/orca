@@ -65,6 +65,8 @@ type SectionHeaderProps = {
   trailing?: ReactNode
   /** A control at the header's end, e.g. a + button: its own screen-reader stop, outside the toggle. */
   action?: ReactNode
+  /** A control right after the title (e.g. Collapse all), outside the toggle like `action`. */
+  titleAccessory?: ReactNode
   /** Makes the header a disclosure button whose chevron turns with the state. */
   expanded?: boolean
   onToggle?: () => void
@@ -84,6 +86,7 @@ export function SectionHeader({
   icon,
   trailing,
   action,
+  titleAccessory,
   expanded,
   onToggle,
   first = false,
@@ -133,6 +136,7 @@ export function SectionHeader({
     </DisclosureChevron>
   )
   const band = [sectionHeaderStyles.toggleBand, first && sectionHeaderStyles.first]
+  const split = Boolean(action || titleAccessory)
   // Without an action the whole header, edge to edge and 44 pt tall, is one button and the chevron only
   // shows its state. With one, toggle, action and chevron are siblings so a screen reader reaches the
   // action; the toggle and chevron still reach the header's edges, so only the action's target is not the fold.
@@ -146,18 +150,30 @@ export function SectionHeader({
         style={({ pressed }) => [
           sectionHeaderStyles.label,
           ...band,
-          action ? sectionHeaderStyles.toggleStart : sectionHeaderStyles.toggleWhole,
+          split ? sectionHeaderStyles.toggleStart : sectionHeaderStyles.toggleWhole,
+          titleAccessory ? sectionHeaderStyles.hug : null,
           indent,
           pressed && sectionHeaderStyles.pressed
         ]}
       >
         {label}
-        {action ? null : chevron}
+        {split ? null : chevron}
       </Pressable>
-      {action ? (
+      {split ? (
         <>
+          {titleAccessory ? (
+            <View style={[...band, sectionHeaderStyles.actionBand]}>{titleAccessory}</View>
+          ) : null}
           {/* Above the chevron's target, so an action pulled toward it (Bots' +) keeps its own taps. */}
-          <View style={[...band, sectionHeaderStyles.actionBand]}>{action}</View>
+          <View
+            style={[
+              ...band,
+              sectionHeaderStyles.actionBand,
+              titleAccessory ? sectionHeaderStyles.actionFill : null
+            ]}
+          >
+            {action}
+          </View>
           <Pressable
             onPress={onToggle}
             // The toggle before it is the one stop for readers and the keyboard; on web this one emits no tab stop.

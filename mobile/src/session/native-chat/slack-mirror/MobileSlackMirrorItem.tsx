@@ -10,18 +10,22 @@ import { useMobileSlackMirrorContext } from './use-mobile-slack-mirror'
 import { useMobileSlackMirrorCopy } from './mobile-slack-mirror-copy'
 import { MobileChatProjectFooter } from '../../../fork-bots/MobileChatProjectFooter'
 
-export function MobileSlackMirrorItem(): React.JSX.Element | null {
+export function MobileSlackMirrorItem({
+  onResolve
+}: {
+  onResolve?: () => void
+}): React.JSX.Element | null {
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
   const mirror = useMobileSlackMirrorContext()
   const say = useMobileSlackMirrorCopy()
   if (!mirror) {
-    return <MobileChatProjectFooter />
+    return <MobileChatProjectFooter onResolve={onResolve} />
   }
   const view = slackMirrorView(mirror.link, mirror.botName)
   return (
     <>
-      <MobileChatProjectFooter />
+      <MobileChatProjectFooter onResolve={onResolve} />
       <Pressable
         onPress={mirror.openSheet}
         accessibilityRole="button"

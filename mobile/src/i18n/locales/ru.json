@@ -2778,7 +2778,6 @@
       "reconnect": "Подключиться снова",
       "offlineSince": "Последний раз в сети: {{time}}",
       "notConnected": "Нет подключения",
-      "tasks": "Задачи",
       "automations": "Автоматизации",
       "moreActions": "Дополнительные действия",
       "sharedLinks": "Общие ссылки",

@@ -152,7 +152,12 @@ export function useMobileSessionController() {
   )
   // The one owner of opening an existing chat, so a fork's source link follows its selection rules.
   const terminalHostSettings = useTerminalHostSettings(bot.client, bot.connState)
-  return Object.assign(bot, preferences, { openNativeSession, terminalHostSettings })
+  return Object.assign(bot, preferences, {
+    openNativeSession,
+    terminalHostSettings,
+    chatPanel: itemLink.chatPanel,
+    requestChatPanel: itemLink.requestChatPanel
+  })
 }
 
 export type MobileSessionController = ReturnType<typeof useMobileSessionController>

@@ -214,6 +214,6 @@ export function estimateNativeChatRowHeight(
     height += STATUS_ROW_PX * scale
     partCount += 1
   }
-  height += Math.max(0, partCount - 1) * NATIVE_CHAT_ROW_GAP_PX
+  height += Math.max(0, partCount - 1) * NATIVE_CHAT_ROW_GAP_PX * scale
   return Math.min(ROW_MAX_PX, Math.max(ROW_MIN_PX, height))
 }

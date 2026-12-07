@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import type { AgentListRow } from '../../agents/agent-list-rows'
 import type { HomeBotRow } from '../bots/home-bot-rows'
+import type { MobileSessionRouteParams } from '../../session/mobile-session-route'
 import type { MobileHomeData } from '../use-mobile-home-data'
 import type { HomeMenuPage } from './MobileHomeMenuPage'
 
@@ -12,9 +13,11 @@ import type { HomeMenuPage } from './MobileHomeMenuPage'
 export type HomeMenuIntent =
   | { kind: 'page'; page: HomeMenuPage }
   | { kind: 'chat'; row: AgentListRow }
-  | { kind: 'chat-options'; row: AgentListRow }
   | { kind: 'bot'; row: HomeBotRow }
+  /** A chat a sheet in the drawer opened: Home opens it, as the drawer leaves. */
+  | { kind: 'session'; params: MobileSessionRouteParams }
   | { kind: 'new-chat' }
+  | { kind: 'tasks' }
 
 let data: MobileHomeData | null = null
 // Screens showing Home's data now: the drawer, Settings › Usage.

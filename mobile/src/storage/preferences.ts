@@ -165,37 +165,6 @@ export async function saveHostSidebarWidth(width: number): Promise<void> {
   await persistMirrored(SIDEBAR_WIDTH_KEY, value)
 }
 
-const DOCK_WIDTH_KEY = 'orca:hostDockWidth'
-
-// Match left sidebar bounds; caller caps the dock against window width to preserve terminal space.
-export const HOST_DOCK_MIN_WIDTH = 280
-export const HOST_DOCK_MAX_WIDTH = 560
-export const HOST_DOCK_DEFAULT_WIDTH = 340
-
-export function clampHostDockWidth(width: number): number {
-  if (!Number.isFinite(width)) {
-    return HOST_DOCK_DEFAULT_WIDTH
-  }
-  return Math.min(HOST_DOCK_MAX_WIDTH, Math.max(HOST_DOCK_MIN_WIDTH, Math.round(width)))
-}
-
-export async function loadHostDockWidth(): Promise<number> {
-  try {
-    const raw = await AsyncStorage.getItem(DOCK_WIDTH_KEY)
-    if (raw === null) {
-      return HOST_DOCK_DEFAULT_WIDTH
-    }
-    return clampHostDockWidth(Number(raw))
-  } catch {
-    return HOST_DOCK_DEFAULT_WIDTH
-  }
-}
-
-export async function saveHostDockWidth(width: number): Promise<void> {
-  const value = String(clampHostDockWidth(width))
-  await persistMirrored(DOCK_WIDTH_KEY, value)
-}
-
 /** Where a web link tapped in terminal output or chat opens; 'ask' shows the link sheet each time. */
 export type MobileLinkOpenMode = 'ask' | 'orca-browser' | 'phone-browser'
 

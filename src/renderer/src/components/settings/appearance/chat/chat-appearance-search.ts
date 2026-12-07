@@ -1,4 +1,5 @@
 import { translate } from '@/i18n/i18n'
+import { getUiDensityEntries } from '../appearance-ui-density-search'
 import type { Translate } from '@/i18n/use-translate'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 import { translateSearchKeyword } from '../../search/settings-search-keywords'
@@ -125,6 +126,7 @@ export function getChatAppearanceSearchEntries(t: Translate = translate): Settin
   return [
     { title: t('auto.components.settings.Settings.2b4474780a', 'Appearance') },
     ...Object.values(getChatAppearanceEntriesByKey(undefined, t)),
+    ...getUiDensityEntries(),
     ...getChatContrastSearchEntries()
   ]
 }

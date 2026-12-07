@@ -61,10 +61,17 @@ export type AgentSessionRewindInput = {
   notify: { error: (text: string) => void; message: (text: string) => void }
 }
 
+/** Retry's rewind: the message stays out of the composer, and `onDone` hears that the host went back,
+ *  so the message can be sent again once the chat shows it. */
+export type AgentSessionRewindOptions = { keepMessage?: boolean; onDone?: () => void }
+
+type Confirm = () => Promise<boolean>
+type Keep = AgentSessionRewindOptions
+
 export type AgentSessionRewindSurface = {
   disabledReason: string | null
   eligibleItemIds: ReadonlySet<string>
-  request: (itemId: string, confirm: () => Promise<boolean>) => Promise<void>
+  request: (itemId: string, confirm: Confirm, options?: Keep) => Promise<void>
 }
 
 /** Which rewind check refused; `outcome-unknown` whenever nothing proves the rewind did not run. */
@@ -200,7 +207,7 @@ export function createAgentSessionRewindHook(
       blockedRef.current = pending
     }, [pending])
 
-    const request = useCallback(async (itemId: string, confirm: () => Promise<boolean>) => {
+    const request = useCallback(async (itemId: string, confirm: Confirm, options?: Keep) => {
       const captured = latest.current
       if (
         inFlight.current === captured.sessionId ||
@@ -247,12 +254,14 @@ export function createAgentSessionRewindHook(
           outcome.kind === 'not-done' ? rewindFailureReason(outcome.failure) : undefined
         // Captured content belongs to the conversation even after its view closes.
         const returned =
+          options?.keepMessage !== true &&
           (outcome.kind === 'done' || reason === 'outcome-unknown') &&
           returnTargetToComposer(captured, itemId)
         const reset = latest.current.state.epoch !== expectedEpoch
         // Awaiting the reset is the conversation's, set even if this view was released meanwhile, so its successor
         // still refuses sends into the conversation being replaced.
         if (outcome.kind === 'done' && latest.current.sessionId === captured.sessionId) {
+          options?.onDone?.()
           const caughtUp =
             reset ||
             (outcome.value.sequence !== undefined &&
@@ -277,13 +286,7 @@ export function createAgentSessionRewindHook(
         if (returned) {
           latest.current.onMessageReturned?.()
         }
-        if (outcome.kind === 'done') {
-          return
-        }
-        if (outcome.kind === 'dropped') {
-          return
-        }
-        if (reset) {
+        if (outcome.kind === 'done' || outcome.kind === 'dropped' || reset) {
           return
         }
         latest.current.notify.error(

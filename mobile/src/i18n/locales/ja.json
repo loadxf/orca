@@ -2632,7 +2632,6 @@
       "reconnect": "再接続",
       "offlineSince": "{{time}} からオフライン",
       "notConnected": "未接続",
-      "tasks": "タスク",
       "moreActions": "その他の操作",
       "automations": "自動化",
       "sharedLinks": "共有リンク",

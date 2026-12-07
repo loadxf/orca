@@ -11,6 +11,7 @@ import type { useStructuredAgentSession } from '../../session/structured/use-str
 import type { StructuredAgentSessionQueuedMessagesController } from '../../queue/use-structured-agent-session-queued-messages'
 import type { NativeChatWaitingAgentMail } from '../../queue/NativeChatWaitingAgentMailActions'
 import type { NativeChatRewindSurface } from '../../messages/actions/use-native-chat-rewind-host'
+import type { NativeChatMessageRedo } from '../../messages/actions/use-native-chat-message-redo'
 
 type StructuredController = ReturnType<typeof useStructuredAgentSession>
 type RowRewind = { surface: NativeChatRewindSurface | undefined }
@@ -18,6 +19,7 @@ type RowRewind = { surface: NativeChatRewindSurface | undefined }
 export function useStructuredNativeChatSubmitReveal(
   controller: Pick<StructuredController, 'respond' | 'queuedMessages' | 'capturePresentation'> & {
     rewind: RowRewind
+    redo?: NativeChatMessageRedo
   },
   retryLaunch: () => void,
   /** The host may take no turn: no card is sent now or resumed, and no failed start retried. */
@@ -34,12 +36,13 @@ export function useStructuredNativeChatSubmitReveal(
   /** What transcript rows act through: rewind, and other agents' waiting mail with its actions. */
   rows: {
     rewind: RowRewind
+    redo?: NativeChatMessageRedo
     waitingAgentMail: NativeChatWaitingAgentMail
     waitingAgentRows: readonly NativeChatMessage[]
   }
 } {
   const { messageListRef, revealLatest, captureRevealLatest } = useNativeChatRevealLatest()
-  const { respond, queuedMessages, capturePresentation, rewind } = controller
+  const { respond, queuedMessages, capturePresentation, rewind, redo } = controller
   const revealingRetryLaunch = useCallback(() => {
     if (startsHeld) {
       return
@@ -137,8 +140,8 @@ export function useStructuredNativeChatSubmitReveal(
     ]
   )
   const rows = useMemo(
-    () => ({ rewind, waitingAgentMail, waitingAgentRows: agentMail }),
-    [rewind, waitingAgentMail, agentMail]
+    () => ({ rewind, redo, waitingAgentMail, waitingAgentRows: agentMail }),
+    [rewind, redo, waitingAgentMail, agentMail]
   )
   return {
     messageListRef,

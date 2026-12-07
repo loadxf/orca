@@ -16,6 +16,7 @@ import type { OrchestrationDb } from '../runtime/orchestration/db/orchestration-
 import { botAgentRulesNote, readBotAgentRules } from './fork-bot-agent-rules'
 import { withTurnNote, type ForkBriefingStore } from './fork-project-turn-context'
 import { installForkFenceHost } from './fork-memory-fence'
+import { withChatSeed } from './fork-chat-seed-turn'
 import { readBotMemoryAgentsOn } from './fork-memory-sharing'
 import {
   forkBotOfSession,
@@ -122,7 +123,7 @@ export function withForkAgentSettings<W extends ForkWiring>(
   installForkSessionBots(deps)
   return {
     ...wiring,
-    turnContext: withAgentRules(wiring.turnContext),
+    turnContext: withChatSeed(withAgentRules(wiring.turnContext)),
     // A bot's preamble carries its MEMORY.md, and its turns its memory's changes: an agent kept out
     // of that memory, run in the bot's home, gets neither, as an agent run elsewhere does.
     resolveSessionInstructions: async (record, ...rest) =>

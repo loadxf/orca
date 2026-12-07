@@ -116,19 +116,14 @@ export function useMobileSessionMarkdownActions(scope: MobileSessionMarkdownActi
     return drafts
   }, [markdownDocs, sessionTabs, t])
 
-  // What a settled leave does: go back, open the menu drawer over this chat (which stays), or go up
-  // to the computer's workspaces; or what a caller asked to do once the chat has settled.
-  const leaveTargetRef = useRef<'back' | 'computer' | (() => void)>('back')
+  // What a settled leave does: go back, or what a caller asked to do once the chat has settled
+  // (open the menu drawer over this chat, which stays).
+  const leaveTargetRef = useRef<'back' | (() => void)>('back')
   const leaveSession = useCallback(() => {
     const target = leaveTargetRef.current
     leaveTargetRef.current = 'back'
     if (typeof target === 'function') {
       return target()
-    }
-    if (target === 'computer') {
-      // Pops to the computer's page when it lies beneath, else takes this chat's place.
-      router.dismissTo(`/h/${encodeURIComponent(hostId)}`)
-      return
     }
     // A standalone session has no list beneath; the page's Back hands the exit to the shell.
     if (router.canGoBack() || standalone) {
@@ -152,7 +147,7 @@ export function useMobileSessionMarkdownActions(scope: MobileSessionMarkdownActi
 
   const requestLeave = useCallback(
     // New chat passes what to do once drafts and dictation settle; it leaves the whole page.
-    (target: 'back' | 'computer' | (() => void), leavesPage = false) => {
+    (target: 'back' | (() => void), leavesPage = false) => {
       leaveTargetRef.current = target
       if (leavesPage ? holdLeavingPage() : holdLeaveForDictation()) {
         return
@@ -173,7 +168,6 @@ export function useMobileSessionMarkdownActions(scope: MobileSessionMarkdownActi
     () => requestLeave(() => router.push('/menu')),
     [requestLeave, router]
   )
-  const requestOpenComputer = useCallback(() => requestLeave('computer'), [requestLeave])
 
   // Native always claims Back to avoid root exit; the web shell already pops, so only dirty drafts and dictation need a claim.
   const hasDirtyDraft = getDirtyMarkdownDrafts().length > 0
@@ -316,7 +310,6 @@ export function useMobileSessionMarkdownActions(scope: MobileSessionMarkdownActi
     leaveSessionDroppingDrafts,
     requestLeaveSession,
     requestOpenMenu,
-    requestOpenComputer,
     requestLeave,
     discardMarkdownLocalContent,
     confirmDiscardMarkdown,

@@ -1,9 +1,7 @@
-import { useState } from 'react'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useLocalSearchParams } from 'expo-router'
 import { useRouteHandoff } from '../navigation/route-handoff'
 import { STANDALONE_SESSION_PARAM } from '../navigation/host-stack-navigation'
-import { HOST_DOCK_MIN_WIDTH } from '../storage/preferences'
 import { useForceReconnect } from '../transport/connection/host-client-hooks'
 import { useWorkspaceClient } from '../worktree/execution-hosts/use-workspace-client'
 import {
@@ -11,7 +9,6 @@ import {
   useReconnectAttempt
 } from '../transport/connection/client-context-connection-metrics'
 import { useResponsiveLayout } from '../layout/responsive-layout'
-import { type ActivePanel, canDockSessionPanel } from './session-panel-host'
 import { useMobilePrBranchContext } from '../source-control/review/pull-request/use-mobile-pr-branch-context'
 import { isFloatingWorkspaceWorktreeId } from './floating-workspace'
 import { useLiveWorktreeName } from '../worktree/row-presentation/use-live-worktree-name'
@@ -87,19 +84,6 @@ export function useMobileSessionFoundation() {
     bounce: (id) => router.replace(hostRouteWithNotice(id, 'worktree-missing'))
   })
   const { isWideLayout } = useResponsiveLayout()
-  const [activePanel, setActivePanel] = useState<ActivePanel>(null)
-  const [sessionContentRowWidth, setSessionContentRowWidth] = useState(0)
-  const canDockPanel =
-    !isFloatingWorkspaceRoute &&
-    canDockSessionPanel({
-      isWideLayout,
-      availableWidth: sessionContentRowWidth,
-      dockWidth: HOST_DOCK_MIN_WIDTH
-    })
-  // Clear dock selection when rotation makes it too narrow so it cannot survive into push/overlay layout.
-  if (!canDockPanel && activePanel !== null) {
-    setActivePanel(null)
-  }
   // Gate hosted reviews on repo provider without paying for unused branch identity reads.
   const { isGithubRepo: prIsGithubRepo, repoLoaded: prRepoContextLoaded } =
     useMobilePrBranchContext({
@@ -109,9 +93,6 @@ export function useMobileSessionFoundation() {
       worktreeId,
       includeBranchIdentity: false
     })
-  if (prRepoContextLoaded && !prIsGithubRepo && activePanel === 'pr') {
-    setActivePanel(null)
-  }
   const initialCreateWarning = readCreatedWorkspaceWarning({
     warning: typeof createdWarning === 'string' ? createdWarning : undefined,
     setup: typeof setupParam === 'string' ? setupParam : undefined,
@@ -145,11 +126,6 @@ export function useMobileSessionFoundation() {
     worktreeRepo,
     worktreeResolution,
     isWideLayout,
-    activePanel,
-    setActivePanel,
-    sessionContentRowWidth,
-    setSessionContentRowWidth,
-    canDockPanel,
     prIsGithubRepo,
     prRepoContextLoaded,
     initialCreateWarning

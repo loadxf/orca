@@ -1,4 +1,4 @@
-import { Copy, ExternalLink, FileText, Globe, Quote, Search, Trash2, Undo2 } from 'lucide-react'
+import { Copy, ExternalLink, FileText, Globe, Pencil, Quote, Search, Trash2 } from 'lucide-react'
 import {
   useNativeChatRewindConfirm,
   useNativeChatSlackMirrorContext
@@ -108,9 +108,9 @@ function NativeChatRewindMenuItem({
       disabled={Boolean(rewind.disabledReason)}
       onSelect={() => void rewind.request(itemId, confirm)}
     >
-      <Undo2 />
+      <Pencil />
       <span className="grid min-w-0 flex-1">
-        {t('components.native-chat.rewind.action', 'Rewind to here')}
+        {t('fork.messageActions.edit', 'Edit message')}
         {/* A disabled row cannot show the button's tooltip, so its reason sits under the label,
             wrapping to the other rows' width (contain-inline-size) instead of widening the menu. */}
         {rewind.disabledReason ? (

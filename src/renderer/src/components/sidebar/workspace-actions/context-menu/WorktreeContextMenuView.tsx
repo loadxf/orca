@@ -6,7 +6,9 @@ import type { WorktreeContextMenuModel } from './use-worktree-context-menu-model
 import {
   WORKTREE_CONTEXT_MENU_SCOPE_ATTR,
   WorktreeContextMenuPortalScope,
+  agentRowChat,
   agentRowFinalizeSession,
+  type AgentRowChat,
   isFromWorkspaceAgentRow,
   isOwnedWorktreeContextMenuPortal,
   shouldIgnoreNestedWorktreeContextMenuScope,
@@ -40,6 +42,7 @@ export default function WorktreeContextMenuView({ model }: { model: WorktreeCont
   const portalScope = useId()
   const [openedFromAgentRow, setOpenedFromAgentRow] = useState(false)
   const [finalizeSession, setFinalizeSession] = useState<string | null>(null)
+  const [rowChat, setRowChat] = useState<AgentRowChat | null>(null)
   const hasOpenedPopup = useLatchedOpen(
     menuOpen || model.createGroupDialogOpen || Boolean(model.parentPicker)
   )
@@ -52,6 +55,7 @@ export default function WorktreeContextMenuView({ model }: { model: WorktreeCont
     const fromAgentRow = fromPortal || isFromWorkspaceAgentRow(event.currentTarget, event.target)
     setOpenedFromAgentRow(fromAgentRow)
     setFinalizeSession(fromAgentRow ? agentRowFinalizeSession(event.target) : null)
+    setRowChat(fromAgentRow ? agentRowChat(event.target) : null)
     setContextWorktrees(
       fromPortal ? [worktree] : (onContextMenuSelect?.(event) ?? effectiveSelectedWorktrees)
     )
@@ -98,6 +102,7 @@ export default function WorktreeContextMenuView({ model }: { model: WorktreeCont
             model={model}
             openedFromAgentRow={openedFromAgentRow}
             finalizeChatSession={finalizeSession}
+            rowChat={rowChat}
           />
         </React.Suspense>
       ) : null}

@@ -22150,11 +22150,7 @@
         "refused": "Orca konnte nicht zu dieser Nachricht zurückkehren. Das Gespräch vor dem Fortfahren prüfen.",
         "unavailable": "Warten, bis die Verbindung zum Chat hergestellt ist.",
         "pending": "Warten, bis das Gespräch zur früheren Nachricht zurückgesetzt wurde.",
-        "title": "Bis hierher zurücksetzen?",
-        "confirm": "Zurücksetzen",
-        "cancel": "Abbrechen",
-        "action": "Bis hierher zurücksetzen",
-        "confirmation": "Diese Nachricht und alle folgenden verwerfen? Die Nachricht steht danach wieder im Eingabefeld und kann bearbeitet und erneut gesendet werden. Dateiänderungen auf dem Datenträger bleiben erhalten."
+        "cancel": "Abbrechen"
       },
       "drop": {
         "messageTitle": "Ablegen, um Dateien an diese Nachricht anzuhängen",

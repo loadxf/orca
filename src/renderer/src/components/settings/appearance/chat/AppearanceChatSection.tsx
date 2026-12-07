@@ -10,6 +10,7 @@ import { formatPrimaryShortcutLabel } from '@/lib/keyboard/useShortcutLabel'
 import { useTranslate } from '@/i18n/use-translate'
 import { AppearanceChatContrastControls } from './AppearanceChatContrastControls'
 import { ChatFontFamilySetting } from './ChatFontFamilySetting'
+import { UiDensitySetting } from '../UiDensitySetting'
 import { Button } from '../../../ui/button'
 import { SearchableSetting } from '../../section-layout/SearchableSetting'
 import {
@@ -87,6 +88,11 @@ export function AppearanceChatSection({
           onChange={(fontSize) => update({ fontSize })}
         />
       </SearchableSetting>
+      <UiDensitySetting
+        density={settings.uiDensity}
+        updateSettings={updateSettings}
+        forceVisible={forceVisiblePrimary}
+      />
       <SearchableSetting
         id={entries.codeTextSize.targetSectionId}
         {...entries.codeTextSize}

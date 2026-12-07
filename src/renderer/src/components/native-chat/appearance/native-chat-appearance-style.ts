@@ -7,6 +7,10 @@ import {
   resolveNativeChatAppearanceSettings
 } from '../../../../../shared/native-chat/settings/native-chat-appearance-settings'
 import { DEFAULT_APP_FONT_FAMILY } from '../../../../../shared/app-lifecycle/appearance/app-font-family'
+import {
+  normalizeUiDensity,
+  UI_DENSITY_SCALE
+} from '../../../../../shared/app-lifecycle/appearance/ui-density'
 import { resolveConfiguredTerminalColors } from '../../../../../shared/terminal-themes/terminal-theme-selection'
 import { MATCH_TERMINAL_APP_THEME } from '../../../../../shared/plugins/appearance/plugin-theme-settings'
 import { buildFontFamily } from '../../../../../shared/styles/monospace-font-family'
@@ -96,7 +100,8 @@ export function selectNativeChatAppearanceSettings(
     terminalFontSize: settings?.nativeChatAppearance?.matchTerminalInterface
       ? settings.terminalFontSize
       : undefined,
-    nativeChatAppearance: settings?.nativeChatAppearance
+    nativeChatAppearance: settings?.nativeChatAppearance,
+    uiDensity: settings?.uiDensity
   }
 }
 
@@ -217,7 +222,8 @@ export function nativeChatAppearanceStyle(
       1,
       Math.floor((((96 * columnWidthPx) / 736) * 14) / fontSize)
     ),
-    '--chat-estimated-spacing-scale': uiFontSize / 14,
+    '--chat-estimated-spacing-scale':
+      (uiFontSize / 14) * UI_DENSITY_SCALE[normalizeUiDensity(settings?.uiDensity)],
     '--chat-code-font-family': codeFont,
     ...(appearance.fontFamily
       ? { '--chat-font-family': buildAppFontFamily(appearance.fontFamily) }

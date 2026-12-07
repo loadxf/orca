@@ -22,6 +22,7 @@ import { pressFeedbackStyle } from '../components/controls/press-feedback'
 import { useReduceMotion } from '../platform/accessibility/use-reduced-motion'
 import { triggerMediumImpact } from '../platform/haptics/haptics'
 import { spacing, type } from '../theme/mobile-theme'
+import { denseRow } from '../theme/mobile-density-scale'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
 import { agentDotState, formatTimeAgo } from '../worktree/agent-lineage/agent-row-display'
@@ -37,9 +38,11 @@ import type {
 import { ChatBadgedIcon, useMobileBotChatLabel } from './MobileBotChatLeading'
 import { MobileBotTextButton } from './MobileBotTextButton'
 import { chatPaneKey } from '../../../src/shared/agent-session/view/chat-pane-address'
+import { folderWorkspaceKey } from '../../../src/shared/workspace/identity/workspace-scope'
 import { classifyBotChatCondition } from '../../../src/shared/fork-bots/chat-condition-status'
 import { MobileChatConditionBadge } from '../fork-bots/MobileChatConditionBadge'
-import { useFinalizeChatSheet } from '../fork-bots/use-finalize-chat-sheet'
+import { asChatOptionsTarget, useChatOptionsSheet } from '../fork-bots/use-chat-options-sheet'
+import { mobileSessionChatPanelTarget } from '../session/mobile-session-item-target'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 
 // The chat's icon sits centred under the bot's 32 pt avatar and its title starts where the bot's
@@ -61,10 +64,11 @@ function ChatRowComponent({
   facts: MobileBotChatRowFacts
   dimmed: boolean
   isReadOnly: boolean
+  /** Scoped to the computer or server the bot runs on. */
   client?: RpcClient | null
   onToast?: (message: string, durationMs?: number) => void
-  /** Opens the bot's home with this chat's tab in front. */
-  onOpen: (home: Worktree, paneKey: string) => void
+  /** Opens the bot's home with this chat's tab in front, and a one-shot request for it. */
+  onOpen: (home: Worktree, paneKey: string, botItem?: string) => void
 }) {
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
@@ -96,12 +100,39 @@ function ChatRowComponent({
     : t('bots.chats.unfold', 'Unfold {{name}}', { name: title })
   // The phone's chat covers the list, so no row is ever the open one here: tapping the row opens
   // the chat, and tapping the fold control (its running summary and chevron) toggles its workers.
-  // Finalize Chat is on the row's long-press only, so a stray tap never finalizes the chat.
-  const finalize = useFinalizeChatSheet(client, onToast)
-  // A read-only row offers it to no one, a screen reader's actions included.
-  const offerFinalize =
-    canFinish && client && !isReadOnly
-      ? () => finalize.offer({ sessionId: chat.liveSessionId ?? chat.chatId, title })
+  // The chat's options are on the row's long-press only, so a stray tap never finalizes the chat.
+  const options = useChatOptionsSheet(asChatOptionsTarget, onToast)
+  const sessionId = chat.liveSessionId ?? chat.chatId
+  // A read-only row offers them to no one, a screen reader's actions included.
+  const offerOptions =
+    client && !isReadOnly && !chat.closed
+      ? () =>
+          options.offer({
+            title,
+            chat: {
+              client,
+              sessionId,
+              agent: null,
+              working: !canFinish,
+              worker: false,
+              open: (ask) =>
+                onOpen(home, chatPaneKey(chat.chatId), mobileSessionChatPanelTarget(ask)),
+              // A switch continues in this home; a handoff lands in the receiving bot's home.
+              openChat: (next) =>
+                onOpen(
+                  next.kind === 'chat'
+                    ? home
+                    : {
+                        ...home,
+                        worktreeId: folderWorkspaceKey(next.folderWorkspaceId),
+                        // Its route names it from the bot's home, not this one's.
+                        displayName: '',
+                        repo: ''
+                      },
+                  chatPaneKey(next.sessionId)
+                )
+            }
+          })
       : undefined
   const press = () =>
     pressFoldableRow(
@@ -119,17 +150,17 @@ function ChatRowComponent({
         style={styles.chatPress}
         disabled={isReadOnly}
         onPress={press}
-        onLongPress={offerFinalize}
+        onLongPress={offerOptions}
         accessibilityRole="button"
         accessibilityLabel={[label, summaryInFold ? null : text].filter(Boolean).join(', ')}
         accessibilityActions={
-          offerFinalize
-            ? [{ name: 'longpress', label: t('fork.finishChat.action', 'Finalize Chat') }]
+          offerOptions
+            ? [{ name: 'longpress', label: t('bots.options.show', 'Options') }]
             : undefined
         }
         onAccessibilityAction={(event) => {
           if (event.nativeEvent.actionName === 'longpress') {
-            offerFinalize?.()
+            offerOptions?.()
           }
         }}
       >
@@ -191,7 +222,7 @@ function ChatRowComponent({
           )}
         </Pressable>
       ) : null}
-      {finalize.sheet}
+      {options.sheet}
     </View>
   )
 }
@@ -338,14 +369,14 @@ const stylesSheet = themedStyleSheet((colors) => ({
   chatRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 44
+    minHeight: denseRow(44)
   },
   chatPress: { flex: 1, minWidth: 0 },
   chatMain: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    minHeight: 44,
+    minHeight: denseRow(44),
     paddingLeft: spacing.lg
   },
   chatMainFull: { paddingRight: spacing.lg },
@@ -354,7 +385,7 @@ const stylesSheet = themedStyleSheet((colors) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    minHeight: 44,
+    minHeight: denseRow(44),
     paddingRight: spacing.lg
   },
   slot: { width: 16, height: 16, alignItems: 'center', justifyContent: 'center' },
@@ -386,7 +417,7 @@ const stylesSheet = themedStyleSheet((colors) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
-    minHeight: 44,
+    minHeight: denseRow(44),
     paddingLeft: LINE_INDENT + DEPTH_STEP,
     paddingRight: spacing.lg
   },

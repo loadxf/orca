@@ -5,6 +5,7 @@ import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { Pin } from 'lucide-react-native'
 import { SectionHeader } from '../../components/list/ListGroup'
+import { SectionIconButton } from '../../components/list/SectionIconButton'
 import { MobileRepoIcon } from '../../components/icons/MobileRepoIcon'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import type { Section } from '../../worktree/workspace-list/workspace-list-types'
@@ -67,14 +68,16 @@ export const HostSectionHeader = memo(function HostSectionHeader(props: {
 })
 
 /** Projects under the Bots list: a line across the list sets the two apart, and the header folds
- *  every project at once, as the desktop's does. */
+ *  every project at once, as the desktop's does: Collapse all beside its title, "+" at its end. */
 export const HostProjectsSectionHeader = memo(function HostProjectsSectionHeader(props: {
   groupByRepo: boolean
   collapsed: boolean
   pending: boolean
   onToggle: () => void
-  /** Collapse all / Expand all over its projects, at the header's end. */
-  action?: ReactNode
+  /** Collapse all / Expand all over its projects, right after the title. */
+  foldAll?: ReactNode
+  /** New workspace (where a new project is added too); absent while it can't start one. */
+  onNew?: () => void
 }) {
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
@@ -95,7 +98,15 @@ export const HostProjectsSectionHeader = memo(function HostProjectsSectionHeader
         trailing={
           props.pending ? <ActivityIndicator size="small" color={colors.textMuted} /> : undefined
         }
-        action={props.action ?? undefined}
+        titleAccessory={props.foldAll ?? undefined}
+        action={
+          props.onNew ? (
+            <SectionIconButton
+              accessibilityLabel={t('hostScreen.hostBottomBar.newWorkspace', 'New workspace')}
+              onPress={props.onNew}
+            />
+          ) : undefined
+        }
         expanded={!props.collapsed}
         onToggle={props.onToggle}
       />

@@ -1,7 +1,6 @@
 import { useContext, useState } from 'react'
 import { View, Text, Pressable } from 'react-native'
 import { AlertTriangle, X } from 'lucide-react-native'
-import { SessionDockColumn } from './SessionDockColumn'
 import { SidebarPageDragContext } from './tabs/sidebar-page-drag'
 import { useSidebarContentSwipe } from './tabs/use-sidebar-content-swipe'
 import { dismissMobileSessionCreateWarningState } from './tabs/mobile-session-create-warning-state'
@@ -22,20 +21,7 @@ export function MobileSessionContentRow({ controller }: { controller: MobileSess
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
-  const {
-    hostId,
-    worktreeId,
-    worktreeName,
-    activePanel,
-    setActivePanel,
-    sessionContentRowWidth,
-    canDockPanel,
-    setCreateWarningState,
-    createWarning,
-    dictation,
-    cancelDictation,
-    handleSessionContentRowLayout
-  } = controller
+  const { hostId, setCreateWarningState, createWarning, dictation, cancelDictation } = controller
   const dictationLive = useMobileDictationLive(dictation, cancelDictation, hostId)
   // The phone dock's open keys cover the terminal's bottom; its output lifts by that much.
   const [dockOverlap, setDockOverlap] = useState(0)
@@ -49,7 +35,7 @@ export function MobileSessionContentRow({ controller }: { controller: MobileSess
       controller.activeSessionTab?.type === 'terminal'
   )
   return (
-    <View style={styles.sessionContentRow} onLayout={handleSessionContentRowLayout}>
+    <View style={styles.sessionContentRow}>
       <View ref={swipeOpensSidebar} style={styles.sessionContentMain}>
         {createWarning.setupUpdate ? (
           <View style={styles.createWarningNotice}>
@@ -104,16 +90,6 @@ export function MobileSessionContentRow({ controller }: { controller: MobileSess
           />
         </MobileDictationLiveContext.Provider>
       </View>
-      {canDockPanel && activePanel !== null && (
-        <SessionDockColumn
-          activePanel={activePanel}
-          hostId={hostId}
-          worktreeId={worktreeId}
-          name={worktreeName || ''}
-          availableWidth={sessionContentRowWidth}
-          onRequestClose={() => setActivePanel(null)}
-        />
-      )}
     </View>
   )
 }

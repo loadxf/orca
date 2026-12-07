@@ -1,12 +1,12 @@
 // "Continue with another model" (plan 5.7, decision 21). Orca pins a chat record to its provider (its
 // provider handles, account home and tab all name one agent), so the switch cannot rewrite the record
 // in place. The chat goes on in a new record that takes the old one's place: its name, project filing,
-// whom it acts for, the bot's Chat pointer, the Runs it coordinates and its queued messages move over,
-// its first turn is drawn as a divider and gives the new agent the saved chat, as hand-off does, and
-// the old chat closes with its history kept. A chat still working on a task it was given is not
-// switched: that task is bound to its record. The new record exists before the old chat stops, and a
-// refused first turn puts everything back, so a switch that fails leaves the old chat in place
-// (stopped, as a closed chat is).
+// whom it acts for, the bot's Chat pointer, the Runs it coordinates and its queued messages move over.
+// The new record runs no turn of its own: the saved chat rides the owner's next message as context,
+// and the chat view shows the old record's messages above a divider. The old chat closes with its
+// history kept. A chat still working on a task it was given is not switched: that task is bound to its
+// record. The new record exists before the old chat stops, and a failed step puts everything back, so
+// a switch that fails leaves the old chat in place (stopped, as a closed chat is).
 import { randomUUID } from 'node:crypto'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import type { Bot } from '../../shared/bot-types'
@@ -19,21 +19,13 @@ import {
   newChatPermissionMode
 } from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/agent-session-record'
-import type { ForkModelSwitch } from '../../shared/fork-bots/fork-model-switch'
 import type {
   ForkContinueWithModelLimit,
   ForkContinueWithModelResult
 } from '../../shared/fork-bots/fork-continue-with-model'
-import {
-  requireStructuredHost,
-  startBotSession,
-  closeBotSession,
-  type BotChatHost
-} from '../bots/bot-chat-session'
+import { requireStructuredHost, startBotSession, closeBotSession } from '../bots/bot-chat-session'
 import { underBotChatLock } from '../bots/bot-chat-lock'
-import { botMessageBody } from '../bots/bot-run-message-body'
 import { carryQueuedMessages } from '../bots/bot-chat-queued-carry'
-import { sendAgentTurn } from '../runtime/orchestration/turn-delivery/send-agent-turn'
 import { mintAgentSessionOperationId } from '../runtime/orchestration/mailbox/structured-pointer/structured-pointer-operation-id'
 import { createStructuredAgentSessionForWorktree } from '../runtime/rpc/methods/structured-sessions/creation/structured-agent-session-create'
 import { supportedStructuredSeedOptions } from '../runtime/agent-session/installation/structured-agent-runtime-metadata'
@@ -41,7 +33,15 @@ import { agentSessionRecordShownName } from '../runtime/agent-session/records/ag
 import { readBotChatProject, setBotChatProject, type ProjectCatalog } from './bot-chat-projects'
 import { forkBotOfSession } from './fork-session-bot'
 import { getActiveForkStore } from '../fork-store/fork-store'
-import { dropChatContinuation, recordChatContinuation } from './fork-chat-continuation'
+import {
+  dropChatContinuation,
+  MAX_CHAT_RECORDS,
+  readChatChain,
+  recordChatContinuation,
+  recordChatSeed
+} from './fork-chat-continuation'
+import { chatContextPrompt, chatTranscriptPath } from './fork-chat-earlier'
+import { CHAT_SEED_CLOSING } from '../../shared/fork-bots/fork-chat-seed'
 import { carrySessionGrant, forkSessionGrantAtLaunch, retireChatGrant } from './fork-session-grants'
 import { deleteOrcaChat } from '../native-chat/chat-deletion/orca-chat-delete'
 import { handOverCoordinatorChatRuns } from '../runtime/orchestration/db/runs/run-coordinator-handover'
@@ -59,8 +59,12 @@ export type ForkContinueRequest = {
   sessionId: string
   agent: Bot['agent']
   launch?: BotLaunch
-  /** The continuation turn: the saved chat's context, built as hand-off builds it. */
-  prompt: string
+  /** The chat so far, riding the new record's first turn; built from every record when absent. */
+  prompt?: string
+  /** The message the chat goes back to: the new record continues from just before it. */
+  cut?: string
+  /** Whether the old chat's queued messages follow it; true unless named. */
+  carryQueued?: boolean
 }
 
 type Deps = { runtime: OrcaRuntimeService; catalog: ProjectCatalog }
@@ -141,37 +145,6 @@ async function startContinuation(
   }
 }
 
-/** The continuation turn, drawn as the divider; its words are the new agent's context only. */
-async function sendContinuation(
-  host: BotChatHost,
-  sessionId: string,
-  prompt: string,
-  continued: ForkModelSwitch
-): Promise<void> {
-  const outcome = await sendAgentTurn({
-    kind: 'structured-session',
-    host,
-    sessionId,
-    callerKey: CALLER_KEY,
-    turn: {
-      body: {
-        ...botMessageBody(prompt),
-        origin: 'took-over',
-        tookOver: { workspace: '', continued }
-      },
-      operationId: mintAgentSessionOperationId(Date.now()),
-      expectedRuntimeFence: host.deps.store.requireWritableRecord(sessionId).lease.runtimeFence,
-      delivery: 'queue'
-    }
-  })
-  if (outcome.kind === 'refused') {
-    refuse(outcome.refusal.message ?? 'the new agent refused the chat so far.')
-  }
-  if (outcome.kind === 'sent' && outcome.submission?.dispatchState === 'rejected') {
-    refuse(outcome.submission.reason ?? 'the new agent did not take the chat so far.')
-  }
-}
-
 /** A continuation record that never took the chat's place goes, with everything noted for it. */
 async function discardContinuation(runtime: OrcaRuntimeService, sessionId: string): Promise<void> {
   retireChatGrant(sessionId)
@@ -227,6 +200,17 @@ export async function continueChatWithModel(
   const filing = readBotChatProject(catalog, record.sessionId)
   const grant = forkSessionGrantAtLaunch(store, record.sessionId, createChatOrcaSessionIdResolver())
   const ownBot = owner && !owner.agent ? owner.bot : null
+  const chain = readChatChain(store, record.sessionId)
+  if (!chain.whole || chain.links.length >= MAX_CHAT_RECORDS - 1) {
+    refuse('this chat has changed models too many times. Start a new chat.')
+  }
+  const seed =
+    request.prompt ??
+    (await chatContextPrompt(host, record, {
+      title: name ?? null,
+      closing: CHAT_SEED_CLOSING,
+      transcriptPath: await chatTranscriptPath(host, record)
+    }))
   const sessionId = randomUUID()
   // Made at rest while the old chat still runs: an agent that cannot take a chat changes nothing.
   await startContinuation(runtime, record, ownBot, request, sessionId).catch(async (error) => {
@@ -246,7 +230,22 @@ export async function continueChatWithModel(
       runtime.bots.list().find((bot) => bot.id === ownBot.id)?.chatSessionId === record.sessionId
     try {
       // Before its first turn launches it, so an agent's chat starts as its bot's agent.
-      recordChatContinuation(store, sessionId, record.sessionId)
+      recordChatContinuation(
+        store,
+        sessionId,
+        record.sessionId,
+        request.cut
+          ? { cut: request.cut }
+          : {
+              switched: {
+                fromAgent: record.provider,
+                agent: request.agent,
+                ...(request.launch?.model ? { model: request.launch.model } : {})
+              }
+            }
+      )
+      // No turn of its own: the agent gets the chat so far with the owner's next message.
+      recordChatSeed(store, sessionId, seed)
       if (!ownBot) {
         carrySessionGrant(store, grant, sessionId)
       }
@@ -259,11 +258,6 @@ export async function continueChatWithModel(
       if (name) {
         await host.setUserConversationName(sessionId, name, 'rename')
       }
-      await sendContinuation(host, sessionId, request.prompt, {
-        fromAgent: record.provider,
-        agent: request.agent,
-        ...(request.launch?.model ? { model: request.launch.model } : {})
-      })
     } catch (error) {
       // The old chat keeps its Runs, grant, filing and the bot's Chat pointer; it reopens on its next
       // message. Every step is tried, so one that fails neither skips the rest nor hides `error`.
@@ -284,9 +278,11 @@ export async function continueChatWithModel(
   // A bot's chat switches under the lock its Chat changes take, so a message can't make another.
   await (ownBot ? underBotChatLock(ownBot.id, switchChat) : switchChat())
   // The switch is done and the new chat is live: queued messages that don't follow are no failure.
-  await carryQueuedMessages(host, record.sessionId, sessionId).catch((error: unknown) =>
-    console.warn('[fork-bots] queued messages could not follow a switched chat', error)
-  )
+  if (request.carryQueued !== false) {
+    await carryQueuedMessages(host, record.sessionId, sessionId).catch((error: unknown) =>
+      console.warn('[fork-bots] queued messages could not follow a switched chat', error)
+    )
+  }
   return { sessionId, workspaceId: record.location.workspaceId }
 }
 

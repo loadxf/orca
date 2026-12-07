@@ -1,4 +1,5 @@
 import { attachPushRegistration } from '../../notifications/push-registration'
+import { subscribeToDesktopNotifications } from '../../notifications/mobile-notifications'
 import { recordHostDescriptorFromStatus } from '../../host-descriptors/host-descriptor-recorder'
 import { startRuntimeStatusProbe } from './runtime-status-probe'
 import {
@@ -118,10 +119,15 @@ export async function openHostClientEntry(
       return state.store.get(hostId) ?? null
     }
     let detachPushRegistration: (() => void) | null = null
+    // Per connection, not per screen, so live alerts arrive on every route.
+    let stopNotificationStream: (() => void) | null = null
     const syncPushRegistration = (next: ConnectionState): void => {
       if (next === 'connected') {
         detachPushRegistration ??= attachPushRegistration(hostId, client)
+        stopNotificationStream ??= subscribeToDesktopNotifications(client, hostId)
       } else {
+        stopNotificationStream?.()
+        stopNotificationStream = null
         detachPushRegistration?.()
         detachPushRegistration = null
       }
@@ -165,6 +171,8 @@ export async function openHostClientEntry(
       refCount: state.pendingAcquisitions.get(hostId) ?? 0,
       unsubState: () => {
         unsubscribeState()
+        stopNotificationStream?.()
+        stopNotificationStream = null
         detachPushRegistration?.()
         detachPushRegistration = null
         stopDescriptorProbe?.()

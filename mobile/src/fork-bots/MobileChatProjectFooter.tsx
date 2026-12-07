@@ -5,16 +5,24 @@ import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import { useMobileForkChatContext } from './mobile-fork-chat-context'
+import { MobileChatConditionBadge, mobileChatConditionLabel } from './MobileChatConditionBadge'
 import { useMobileChatUsageSummary } from './use-mobile-chat-usage-summary'
 
-export function MobileChatProjectFooter(): React.JSX.Element | null {
+/** `onResolve` makes a Resolve state the button that asks the chat to fix its last run. */
+export function MobileChatProjectFooter({
+  onResolve
+}: {
+  onResolve?: () => void
+}): React.JSX.Element | null {
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
   const chat = useMobileForkChatContext()
   const usage = useMobileChatUsageSummary(chat?.hostId, chat?.agent)
   const projectName = chat?.projectName?.trim()
-  if (!projectName && !usage) {
+  const condition = chat?.condition
+  const press = condition === 'resolve' ? onResolve : undefined
+  if (!projectName && !usage && !condition) {
     return null
   }
   return (
@@ -36,6 +44,16 @@ export function MobileChatProjectFooter(): React.JSX.Element | null {
           })}
         </Text>
       ) : null}
+      {/* Outside the composer, so the chat's state shows while the box is folded. */}
+      {condition ? (
+        <View
+          accessible={!press}
+          accessibilityLabel={press ? undefined : mobileChatConditionLabel(t, condition)}
+          style={styles.status}
+        >
+          <MobileChatConditionBadge condition={condition} onPress={press} />
+        </View>
+      ) : null}
     </View>
   )
 }
@@ -56,7 +74,12 @@ const stylesSheet = themedStyleSheet((colors) => ({
   usage: {
     fontSize: 11,
     color: colors.textMuted,
-    flexShrink: 0,
+    flexShrink: 1,
     fontVariant: ['tabular-nums']
+  },
+  // The words truncate first, so the state never leaves a narrow screen.
+  status: {
+    marginLeft: 'auto',
+    flexShrink: 0
   }
 }))

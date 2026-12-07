@@ -13,3 +13,14 @@ export const MOBILE_WEB_APP_NATIVE_PARITY_STYLE =
   ':where(body){-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}' +
   ':where(input,textarea,[contenteditable]){-webkit-user-select:text;user-select:text;' +
   '-webkit-touch-callout:default}</style>'
+
+// use-working-motion.web.ts names one of these on an element; desktop's spinner and animate-pulse
+// timings. CSS rather than Web Animations: WebKit resumes these after the WebView is hidden.
+export const MOBILE_WEB_APP_WORKING_MOTION_STYLE =
+  '<style id="orca-working-motion">@keyframes orca-spin{to{transform:rotate(360deg)}}' +
+  '@keyframes orca-pulse{50%{opacity:.5}}' +
+  '@keyframes orca-sweep{from{transform:translateX(-100%)}to{transform:translateX(360%)}}' +
+  '[data-orca-loop=spin]{animation:orca-spin 1s linear infinite}' +
+  '[data-orca-loop=pulse]{animation:orca-pulse 2s cubic-bezier(.4,0,.6,1) infinite}' +
+  '[data-orca-loop=sweep]{animation:orca-sweep 1.4s cubic-bezier(.45,0,.55,1) infinite}' +
+  '@media (prefers-reduced-motion:reduce){[data-orca-loop]{animation:none}}</style>'

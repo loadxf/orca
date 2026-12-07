@@ -1,13 +1,14 @@
 import { useRef, type RefObject } from 'react'
 import { ActivityIndicator, Pressable, Text, View, type HostInstance } from 'react-native'
-import { Bot as BotIcon, Plus } from 'lucide-react-native'
+import { Bot as BotIcon } from 'lucide-react-native'
 import { summarizeBotPreview } from '../../../src/shared/bots/bot-collapsed-preview'
 import type { BotsListEndLine, Section } from '../worktree/workspace-list/workspace-list-types'
-import { pressedStyle, spacing, type } from '../theme/mobile-theme'
+import { spacing, type } from '../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { SectionHeader } from '../components/list/ListGroup'
+import { SectionIconButton } from '../components/list/SectionIconButton'
 import { AgentSpinner } from '../agents/presentation/AgentSpinner'
 import { useSharedNow } from '../hooks/use-now'
 import { MobileBotNeedsYouCount } from './MobileBotRowBadges'
@@ -29,7 +30,6 @@ export function MobileBotsSectionHeader({
   onNew: ((anchor: RefObject<HostInstance | null>) => void) | null
 }) {
   const colors = useMobileColors()
-  const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
   const now = useSharedNow(30_000)
   const addRef = useRef<HostInstance | null>(null)
@@ -57,15 +57,11 @@ export function MobileBotsSectionHeader({
     ) : undefined
   // Outside the header's toggle, so VoiceOver reaches it as its own button.
   const action = onNew ? (
-    <Pressable
+    <SectionIconButton
       ref={addRef}
       onPress={() => onNew(addRef)}
-      accessibilityRole="button"
       accessibilityLabel={t('bots.new.title', 'New bot')}
-      style={({ pressed }) => [styles.add, pressed && pressedStyle]}
-    >
-      <Plus size={16} color={colors.textSecondary} />
-    </Pressable>
+    />
   ) : undefined
   return (
     <SectionHeader
@@ -137,20 +133,8 @@ export function MobileBotsShowMore({ hidden, onPress }: { hidden: number; onPres
 
 // Where a bot row's name starts: its padding, the 32 pt picture and its gap.
 const BOT_ROW_TEXT_INSET = spacing.lg + 32 + spacing.md
-// A 44 pt target around the 18 pt header line that leaves the header's height alone.
-const ADD_TARGET = 44
-const ADD_OVERHANG = -(ADD_TARGET - type.sectionHeader.lineHeight) / 2
 
 const stylesSheet = themedStyleSheet((colors) => ({
-  // Pulled in at the sides, so the drawn "+" sits 12 pt from the chevron.
-  add: {
-    width: ADD_TARGET,
-    height: ADD_TARGET,
-    marginVertical: ADD_OVERHANG,
-    marginHorizontal: -spacing.sm,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
   end: {
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,

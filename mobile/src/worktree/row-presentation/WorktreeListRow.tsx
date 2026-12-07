@@ -31,6 +31,8 @@ import { ThreadLeadingMark } from '../../agents/presentation/ThreadLeadingMark'
 import { MobileUnreadCountBubble } from '../../fork-bots/MobileUnreadCountBubble'
 import { unreadAgentThreadCount } from '../../bots/mobile-bot-row-condition'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
+import { rpcClientForExecutionHost } from '../execution-hosts/execution-host-scoped-rpc-client'
+import { useOptionalHostProtocolGates } from '../../components/host-connection/host-protocol-gates-context'
 import type { MobileBotRowFacts } from '../../bots/host-bot-row-facts'
 import { HostContextPill } from './HostContextPill'
 import { HostKindIcon } from '../../components/icons/HostKindIcon'
@@ -43,6 +45,8 @@ import { MobileChatConditionBadge } from '../../fork-bots/MobileChatConditionBad
 import { PrStateIcon } from '../../source-control/review/status/PrStateIcon'
 import { WorktreeUnsavedName } from './WorktreeUnsavedName'
 import { SwipeRowActions } from '../../components/list/SwipeRowActions'
+
+const NO_CAPABILITIES: readonly string[] = []
 
 type Props = {
   item: Worktree
@@ -58,7 +62,8 @@ type Props = {
   /** Null until a live read says (rows from the phone's store carry no agent state). */
   status: WorktreeStatus | null
   onPress: (item: Worktree) => void
-  onAgentPress?: (item: Worktree, paneKey: string) => void
+  /** `botItem` is a one-shot ask for the opened chat (its Get status or Chat options). */
+  onAgentPress?: (item: Worktree, paneKey: string, botItem?: string) => void
   statusLive?: boolean
   /** With the agent row pressed inside it, whose chat the menu's chat actions act on. */
   onLongPress?: (item: Worktree, agentPaneKey?: string | null) => void
@@ -108,6 +113,7 @@ function WorktreeListRowComponent({
   const colors = useMobileColors()
   const styles = useThemedStyles(worktreeListRowStylesSheet)
   const t = useMobileTranslation()
+  const capabilities = useOptionalHostProtocolGates()?.hostCapabilities ?? NO_CAPABILITIES
   // Only a bot's worker line reads the clock here; other rows leave ticking to their agent list.
   const now = useNow(30_000, Boolean(view.botWorkspace))
   // A bot worker line shows its own agents' state.
@@ -373,12 +379,13 @@ function WorktreeListRowComponent({
                 isReadOnly={isReadOnly}
                 onAgentPress={
                   onAgentPress
-                    ? (paneKey) => guardPress(() => onAgentPress(item, paneKey))()
+                    ? (paneKey, botItem) => guardPress(() => onAgentPress(item, paneKey, botItem))()
                     : undefined
                 }
                 onAgentLongPress={openAgentActions}
                 fullList={agentActivityDisplayMode === 'full'}
-                client={client}
+                // A server row's chat actions go through the desktop to that server.
+                client={client && rpcClientForExecutionHost(client, capabilities, item.hostId)}
               />
             ) : null}
             {count > 0 && onToggleLineage ? (

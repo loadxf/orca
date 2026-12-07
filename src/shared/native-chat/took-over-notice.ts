@@ -3,6 +3,8 @@
 import type { AgentJournalItemBody } from '../agent-session/journal/agent-session-journal-types'
 import type { NativeChatBlock } from './native-chat-types'
 import { readForkModelSwitch, type ForkModelSwitch } from '../fork-bots/fork-model-switch'
+import { tuiAgentDisplayName } from '../agent-launch/catalog/tui-agent-display-names'
+import { getAgentSessionOptionLaunchCatalog } from '../agent-session/options/agent-session-option-catalog'
 
 /** What the divider and the goal show. `home` marks the agent's first chat; the renderer no longer reads
  *  it, but hosts still write it for older peers. Host-written beside the `took-over` origin. */
@@ -49,8 +51,14 @@ export function tookOverNoticeLabel(notice: TookOverNotice): string {
   if (!continued) {
     return tookOverLabel(notice.workspace)
   }
-  const onto = [continued.agent, continued.model].filter(Boolean).join(' · ')
-  return `Continued on ${onto}, from ${continued.fromAgent}`
+  // Named as the desktop's divider names them: the agent's and its model's shown names.
+  const agentName = (agent: string) => tuiAgentDisplayName(agent) ?? agent
+  const model =
+    getAgentSessionOptionLaunchCatalog(continued.agent)?.models.find(
+      (entry) => entry.id === continued.model
+    )?.label ?? continued.model
+  const onto = [agentName(continued.agent), model].filter(Boolean).join(' \u00b7 ')
+  return `Changed to ${onto}, from ${agentName(continued.fromAgent)}`
 }
 
 type MessageBody = Extract<AgentJournalItemBody, { kind: 'message' }>

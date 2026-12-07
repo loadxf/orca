@@ -3,6 +3,7 @@ import { useMemo } from 'react'
 import {
   LOCAL_EXECUTION_HOST_ID,
   parseRoutableExecutionHostId,
+  toRuntimeExecutionHostId,
   type ExecutionHostId
 } from '../../../shared/execution-host/execution-host'
 import type { RuntimeClientTarget } from '../../../shared/remote-runtime/host-catalog/runtime-client-target'
@@ -49,6 +50,13 @@ function targetFor(hostId: ExecutionHostId): RuntimeClientTarget {
   }
   // This app serves no SSH route, so an SSH-hosted bot has no host to call yet.
   throw new Error(`No bot host at ${hostId}`)
+}
+
+/** The host a runtime target reaches, so a chat's dialogs list that computer's agents. */
+export function botHostIdOfTarget(target: RuntimeClientTarget): ExecutionHostId {
+  return target.kind === 'environment'
+    ? toRuntimeExecutionHostId(target.environmentId)
+    : LOCAL_EXECUTION_HOST_ID
 }
 
 /** The transport to a host that runs bots: this app's own runtime, or a paired server's. */

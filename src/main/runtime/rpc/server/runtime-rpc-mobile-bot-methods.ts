@@ -64,6 +64,8 @@ export const MOBILE_BOT_RPC_METHODS = [
   'bots.fork.setAssistantToolFreeAgent',
   'bots.fork.continueWithModel',
   'bots.fork.continueWithModelLimit',
+  'bots.fork.readChatEarlier',
+  'bots.fork.rewindChat',
   'bots.fork.finishChat',
   'bots.fork.handoffChat',
   // The owner's per-bot settings, as the desktop's bot settings change them; a bot's caller is refused.
