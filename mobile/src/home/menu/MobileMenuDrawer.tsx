@@ -1,4 +1,4 @@
-import { useFocusEffect, useRouter } from 'expo-router'
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler'
@@ -8,6 +8,7 @@ import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { useHasSideRail, useSideRailStrip } from '../../layout/side-rail'
 import { useWindowSafeAreaInsets } from '../../layout/side-safe-area'
 import { useFoldSplit } from '../../layout/use-fold-split'
+import { firstParam } from '../../navigation/route-param-reader'
 import { handOffPastedPairingCode } from '../../pairing/pasted-pairing-code'
 import { useReduceMotion } from '../../platform/accessibility/use-reduced-motion'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
@@ -22,7 +23,10 @@ import {
 import { MobileHomeMenu, menuSearchable } from './MobileHomeMenu'
 import { MobileHomeMenuBar } from './MobileHomeMenuBar'
 import { MobileHomeMenuRail } from './MobileHomeMenuRail'
+import { MobileMenuBotsPanel } from './MobileMenuBotsPanel'
+import { MENU_BOTS_PANEL } from './menu-drawer-panel'
 import { useHomeMenuSearch } from './use-home-menu-search'
+import { useMenuDrawerOptionSheets } from './use-menu-drawer-option-sheets'
 
 const OPEN_MS = 280
 const CLOSE_MS = 220
@@ -36,9 +40,10 @@ const SWIPE_CLOSE_SHARE = 0.3
 const SWIPE_CLOSE_VELOCITY = 600
 
 /**
- * The menu slid over a chat: the same menu Home shows, with Home's data. Its sidebar button, a swipe
- * left, a tap on the dimmed chat, or Back closes it onto the chat, still open beneath. Anything picked
- * in it is Home's to carry out, so the drawer hands the pick to Home and takes the app back there.
+ * The menu slid over a chat: the same menu Home shows, with Home's data, or only its bots (a chat's
+ * Bots button). Its sidebar button, a swipe left, a tap on the dimmed chat, or Back closes it onto
+ * the chat, still open beneath. Anything picked in it is Home's to carry out, so the drawer hands
+ * the pick to Home and takes the app back there.
  * It draws in a modal window, so a screen reader stays in it and the dimming covers the status bar.
  */
 export function MobileMenuDrawer() {
@@ -60,6 +65,8 @@ export function MobileMenuDrawer() {
   // The strip goes while the keyboard covers it; the column it was in stays.
   const railSide = strip?.side ?? (insets.right >= insets.left ? 'right' : 'left')
   const search = useHomeMenuSearch()
+  const botsPanel =
+    firstParam(useLocalSearchParams<{ panel?: string | string[] }>().panel) === MENU_BOTS_PANEL
   const usableWidth = width - insets.left - insets.right
   // On a partly folded book-posture foldable the drawer ends at the fold, never running across it.
   const drawerWidth =
@@ -123,6 +130,9 @@ export function MobileMenuDrawer() {
     router.dismissTo('/')
   }
 
+  // Long-press options show over the chat; only a chat they open leaves it.
+  const options = useMenuDrawerOptionSheets(data, (params) => carryOut({ kind: 'session', params }))
+
   const swipe = Gesture.Pan()
     .runOnJS(true)
     // Sideways only, so the menu's list still scrolls.
@@ -150,7 +160,12 @@ export function MobileMenuDrawer() {
   const barActions = {
     // Settings opens over the chat in the drawer's place, so Back returns to the chat.
     onOpenSettings: () => router.replace('/settings'),
-    onNewChat: () => carryOut({ kind: 'new-chat' })
+    onNewChat: () => carryOut({ kind: 'new-chat' }),
+    panel,
+    onSearch:
+      !botsPanel && data !== null && menuSearchable(data) && !search.searching
+        ? search.open
+        : undefined
   }
 
   if (!data) {
@@ -163,8 +178,17 @@ export function MobileMenuDrawer() {
       animationType="none"
       statusBarTranslucent
       navigationBarTranslucent
-      // Back closes the menu's search first, as it does on Home.
-      onRequestClose={search.searching ? search.close : close}
+      // Back closes an open sheet, then the menu's search, as it does on Home, then the menu.
+      onRequestClose={() => {
+        if (options.back()) {
+          return
+        }
+        if (search.searching) {
+          search.close()
+        } else {
+          close()
+        }
+      }}
     >
       <GestureHandlerRootView style={styles.root}>
         <Animated.View style={[sheet.backdrop, scrimStyle]}>
@@ -180,27 +204,37 @@ export function MobileMenuDrawer() {
             style={[styles.drawer, { width: drawerWidth, paddingLeft: insets.left }, drawerStyle]}
           >
             <View style={styles.fill}>
-              <MobileHomeMenu
-                data={data}
-                bottomInset={inRail ? insets.bottom : 0}
-                topInset={insets.top}
-                search={search}
-                buttonsInRail={inRail}
-                // Its screen opens under this window, so the drawer leaves it to Home.
-                appMoveBanner={false}
-                panel={panel}
-                onOpenPage={(page) => carryOut({ kind: 'page', page })}
-                onOpenChat={(row) => carryOut({ kind: 'chat', row })}
-                // Home shows a chat's options, as it opens a tapped one: no sheet over the drawer's window.
-                onChatOptions={(row) => carryOut({ kind: 'chat-options', row })}
-                onOpenBot={(row) => carryOut({ kind: 'bot', row })}
-                botOptions={false}
-                onPairDesktop={() => router.replace('/pair-scan')}
-                onPastePairingCode={(code) => {
-                  handOffPastedPairingCode(code)
-                  router.replace('/pair-scan')
-                }}
-              />
+              {botsPanel ? (
+                <MobileMenuBotsPanel
+                  data={data}
+                  topInset={insets.top}
+                  bottomInset={inRail ? insets.bottom : 0}
+                  onOpenBot={(row) => carryOut({ kind: 'bot', row })}
+                  onBotOptions={options.onBotOptions}
+                />
+              ) : (
+                <MobileHomeMenu
+                  data={data}
+                  bottomInset={inRail ? insets.bottom : 0}
+                  topInset={insets.top}
+                  search={search}
+                  // Its screen opens under this window, so the drawer leaves it to Home.
+                  appMoveBanner={false}
+                  onOpenPage={(page) => carryOut({ kind: 'page', page })}
+                  onOpenTasks={
+                    data.connectedHosts.length > 0 ? () => carryOut({ kind: 'tasks' }) : undefined
+                  }
+                  onOpenChat={(row) => carryOut({ kind: 'chat', row })}
+                  onChatOptions={options.onChatOptions}
+                  onOpenBot={(row) => carryOut({ kind: 'bot', row })}
+                  onBotOptions={options.onBotOptions}
+                  onPairDesktop={() => router.replace('/pair-scan')}
+                  onPastePairingCode={(code) => {
+                    handOffPastedPairingCode(code)
+                    router.replace('/pair-scan')
+                  }}
+                />
+              )}
             </View>
             {inRail ? null : (
               <MobileHomeMenuBar
@@ -224,15 +258,13 @@ export function MobileMenuDrawer() {
           >
             {strip ? (
               <View style={{ marginTop: strip.top, height: strip.height }}>
-                <MobileHomeMenuRail
-                  {...barActions}
-                  panel={panel}
-                  onSearch={menuSearchable(data) && !search.searching ? search.open : undefined}
-                />
+                <MobileHomeMenuRail {...barActions} />
               </View>
             ) : null}
           </Animated.View>
         ) : null}
+        {/* Inside the drawer's window, so iOS presents them over it rather than beside it. */}
+        {options.sheets}
       </GestureHandlerRootView>
     </Modal>
   )

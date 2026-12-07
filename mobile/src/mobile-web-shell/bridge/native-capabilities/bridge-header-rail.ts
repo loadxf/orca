@@ -27,7 +27,8 @@ export const BRIDGE_HEADER_RAIL_BUTTONS = [
   'more',
   'tabs',
   'newChat',
-  'bar'
+  'bar',
+  'bots'
 ] as const
 export type BridgeHeaderRailButton = (typeof BRIDGE_HEADER_RAIL_BUTTONS)[number]
 
@@ -66,7 +67,9 @@ export const BridgeHeaderRailSchema = z.object({
   /** Other tabs that need you, on the tab count's corner. */
   needYou: count,
   /** The tabs sidebar is showing. */
-  sidebarOpen: z.boolean()
+  sidebarOpen: z.boolean(),
+  /** The page opens the bots panel on a `bots` press; an older page sends none, so the shell shows no button. */
+  bots: z.boolean().optional()
 })
 export type BridgeHeaderRail = z.infer<typeof BridgeHeaderRailSchema>
 
@@ -80,7 +83,8 @@ export function sameHeaderRail(a: BridgeHeaderRail | null, b: BridgeHeaderRail |
     a.menu === b.menu &&
     a.tabCount === b.tabCount &&
     a.needYou === b.needYou &&
-    a.sidebarOpen === b.sidebarOpen
+    a.sidebarOpen === b.sidebarOpen &&
+    a.bots === b.bots
   )
 }
 
