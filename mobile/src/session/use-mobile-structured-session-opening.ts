@@ -17,8 +17,8 @@ import type { MobileSessionKeyboardStateModel } from '../terminal/session/input-
 
 /** `stale`: a reconnect, a new client or the open's own deadline dropped it before it landed, so
  *  asking again is safe; `superseded`: the phone (or a later open) chose something else, so it must
- *  not be repeated. */
-export type MobileStructuredSessionOpenOutcome = 'done' | 'stale' | 'superseded'
+ *  not be repeated; `unreachable`: not there yet, unsaid because the caller asks again. */
+export type MobileStructuredSessionOpenOutcome = 'done' | 'stale' | 'superseded' | 'unreachable'
 
 export function useMobileStructuredSessionOpening(
   scope: Pick<
@@ -55,7 +55,10 @@ export function useMobileStructuredSessionOpening(
     }
   }, [owner])
   return useCallback(
-    async (source: StructuredSessionOpenSource): Promise<MobileStructuredSessionOpenOutcome> => {
+    async (
+      source: StructuredSessionOpenSource,
+      { retriesUnreachable = false }: { retriesUnreachable?: boolean } = {}
+    ): Promise<MobileStructuredSessionOpenOutcome> => {
       const ticket = ++attempt.current
       const sourceId = scope.activeSessionTabIdRef.current
       if (sourceId && scope.sessionTabsRef.current.some((tab) => tab.id === sourceId)) {
@@ -120,6 +123,12 @@ export function useMobileStructuredSessionOpening(
             })
           }
         }
+      } else if (
+        result.kind === 'failed' &&
+        result.failure.reason === 'unreachable' &&
+        retriesUnreachable
+      ) {
+        return 'unreachable'
       } else if (result.kind === 'failed' && result.failure.reason === 'workspace-missing') {
         router.replace(hostRouteWithNotice(hostId, 'worktree-missing'))
       } else if (result.kind === 'failed') {

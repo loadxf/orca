@@ -231,8 +231,8 @@ export abstract class OrcaRuntimeWithScheduleMobileSessionTabsChanged extends Or
     clientNavigationId: string,
     follow = false,
     deliver = this.createMobileSessionTabsDelivery()
-  ): void {
-    deliver(
+  ): Promise<void> {
+    return deliver(
       follow ? { ...projected, navigationIntent: 'follow' } : projected,
       ++this.mobileSessionTabsChangeSequence,
       clientNavigationId

@@ -22,6 +22,8 @@ import {
   cloneTerminalLayoutSnapshot
 } from '../../terminal/surface/mobile-session-layout-projection'
 
+const CREATED_TAB_DELIVERY_BUDGET_MS = 2_000
+
 export abstract class OrcaRuntimeWithApplyMobileSessionTabNavigation extends OrcaRuntimeWithPerformMobileSessionPtyRecordsRefresh {
   protected abstract createMobileSessionTabsDelivery(): ReturnType<
     MobileSessionPublication['createMobileSessionTabsDelivery']
@@ -138,7 +140,20 @@ export abstract class OrcaRuntimeWithApplyMobileSessionTabNavigation extends Orc
     if (!tab) {
       return false
     }
-    this.applyMobileSessionTabNavigation(snapshot, tab.id, 'caller', clientNavigationId)
+    // As caller navigation applies it, but awaited (bounded): the caller's open lists get the tab
+    // before its reply, which it may follow by opening the tab.
+    const selected = this.clientSessionTabSelections.activate(
+      this.withSessionTabsHolds(snapshot, clientNavigationId),
+      clientNavigationId,
+      tab.id
+    )
+    let budget: ReturnType<typeof setTimeout> | undefined
+    await Promise.race([
+      this.emitMobileSessionTabsSnapshotToClient(selected, clientNavigationId),
+      new Promise<void>((resolve) => {
+        budget = setTimeout(resolve, CREATED_TAB_DELIVERY_BUDGET_MS)
+      })
+    ]).finally(() => clearTimeout(budget))
     return true
   }
 

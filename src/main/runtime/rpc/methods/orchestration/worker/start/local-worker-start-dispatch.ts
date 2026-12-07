@@ -14,6 +14,12 @@ import { prepareRetainedWorkerChat } from '../follow-up/worker-follow-up-placeme
 import { assertWorkerFollowUpUnclaimed } from '../../../../../orchestration/db/dispatch-context/worker-follow-up-lineage'
 import type { WorkerEffect } from './placement/worker-placement-topology'
 import { forkCallerTokens } from '../../../../../../fork-bots/fork-caller-tokens'
+import { startedForBot } from './worker-keep-open-default'
+import {
+  assertAssistantWorkerPlacement,
+  assistantStarting,
+  followsUpOwnWorkerChat
+} from '../../../../../../fork-assistant/assistant-worker-fence'
 
 export type { ForkCaller } from '../../../../../../fork-bots/fork-caller'
 
@@ -52,6 +58,19 @@ export function createLocalWorkerStartDispatch(
     launchReceipt: OrchestrationWorkerLaunchReceipt
   }
 ) {
+  // Fork: before any effect, the assistant's worker is a chat in its own home.
+  assertAssistantWorkerPlacement(
+    assistantStarting(forkCaller, callerSession, () => runtime.bots.list()),
+    {
+      terminal: params.terminal,
+      createsWorktree,
+      workspaceId: resolvedWorktreeId,
+      mode: mode.mode,
+      ownWorkerChat: followsUpOwnWorkerChat(followUp?.of, params.terminal, (id, isChat) =>
+        startedForBot(db, id, isChat)
+      )
+    }
+  )
   const retainedRun = followUp?.retainedChat ? bindRun() : undefined
   if (retainedRun && followUp) {
     qualifyLiveWorkerFollowUp(

@@ -51,6 +51,7 @@ import { orcaSignInServer } from '../../../bots/orca-sign-in-server'
 import { refuseUnsavedFolderDrafts } from '../../repositories/folder-workspace-deletion'
 import { isOwnerRpcCaller } from '../../../fork-pairing/owner-caller'
 import { isAssistantOutsideChat } from '../../../fork-assistant/assistant-chat-kind'
+import { showBotChatToCaller } from '../../../bots/bot-chat-caller-tab'
 
 async function updateBot(params: BotUpdateParams, context: RpcContext) {
   if (params.updates.slackMirror !== undefined) {
@@ -105,8 +106,7 @@ async function newHomeChat(params: BotChatResetParams, context: RpcContext) {
     throw new InvalidArgumentError('Only the bot’s own Home Chat can start a new Home Chat.')
   }
   // Its old Chat's queued messages move over; bot requests it never read are dropped.
-  const sessionId = await runtimeBotChats(runtime).reset(bot.id)
-  return { sessionId }
+  return showBotChatToCaller(context, bot, await runtimeBotChats(runtime).reset(bot.id))
 }
 
 // Off, nothing creates a bot or opens its Chat; listing, editing and deleting stay.
@@ -302,7 +302,8 @@ export const BOT_METHODS = [
     name: 'bots.session.start',
     permission: 'workspace',
     params: BotSessionStart,
-    handler: async (params, { runtime, caller }) => {
+    handler: async (params, context) => {
+      const { runtime, caller } = context
       runtime.bots.assertEnabled()
       const bot = runtime.bots.list().find((entry) => entry.id === params.botId)
       if (!bot) {
@@ -324,7 +325,8 @@ export const BOT_METHODS = [
       // Nor does the owner get an empty outside chat back as a new one.
       const reuse = empty && !(yours && isAssistantOutsideChat(empty)) ? empty : null
       const kind = yours ? { yours: true as const } : {}
-      return { sessionId: reuse ?? (await startBotSession(runtime, onAgent, { actsFor, ...kind })) }
+      const sessionId = reuse ?? (await startBotSession(runtime, onAgent, { actsFor, ...kind }))
+      return showBotChatToCaller(context, onAgent, sessionId)
     }
   })
 ]

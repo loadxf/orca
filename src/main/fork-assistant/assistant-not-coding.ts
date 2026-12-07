@@ -1,14 +1,16 @@
-// Plan 3.4: the assistant is not a coding agent. Orca refuses it workspaces, workers and agents in a
-// project, typing into another agent's terminal or chat, and schedules that start a coding agent.
-// Its shell is not covered: this holds for Orca's commands, so it is a role, not a wall.
+// Plan 3.4: the assistant is not a coding agent. Orca refuses it workspaces, agents and workers outside
+// its home, typing into another agent's terminal or chat, and schedules that start a coding agent. Its
+// worker chats in its home are fenced in assistant-worker-fence.ts. Its shell is not covered: a role, not a wall.
 import { forkCallerOf } from '../fork-bots/fork-caller'
 import { forkBotOfSession } from '../fork-bots/fork-session-bot'
 import { isOwnerRpcCaller } from '../fork-pairing/owner-caller'
 import type { RpcContext } from '../runtime/rpc/core'
 import { assistantBotId } from './assistant-mark'
+import { ASSISTANT_WORKER_HOME_ONLY, startsWorkerElsewhere } from './assistant-worker-fence'
+import { namedSessions, TYPES_INTO_CHAT } from './assistant-chat-inbox'
 
 export const ASSISTANT_NOT_CODING =
-  'assistant_not_coding: the assistant doesn’t make workspaces, start agents or workers in a project, or type into other agents. Hand code work to the bot that works on the project: orca orchestration send --to bot:<name> --type handoff.'
+  'assistant_not_coding: the assistant doesn\u2019t make workspaces or projects, launch agents, dispatch tasks or type into other agents. Start a worker chat in its home with orca orchestration worker-start --keep-open, or hand code work to the bot that works on the project: orca orchestration send --to bot:<name> --type handoff.'
 
 const REFUSED: ReadonlySet<string> = new Set([
   'worktree.create',
@@ -20,11 +22,19 @@ const REFUSED: ReadonlySet<string> = new Set([
   'projectHostSetup.clone',
   'projectHostSetup.setupExistingFolder',
   'agent.launch',
+  'agent.launchReplay',
   'agentSession.create',
-  'orchestration.workerStart',
+  'terminal.createAgentSession',
+  'terminal.ensureAgentSession',
+  'orchestration.federationAttachStart',
+  // The host Coordinator and task dispatch drive any writable terminal or chat, not workers it started.
   'orchestration.dispatch',
   'orchestration.run',
   'terminal.create',
+  'terminal.split',
+  // Claude agent teams split and type into a pane named by its key, whoever's it is.
+  'agentTeams.prepareLaunch',
+  'agentTeams.tmuxCompat',
   'terminal.send',
   'orchestration.workerTerminalUserInput'
 ])
@@ -94,9 +104,17 @@ export function assertAssistantNotCoding(
   if (!fromAssistant(request, context, assistantId)) {
     return
   }
+  // Every command that types into a chat or steers it: the assistant's own chats only.
+  const named = TYPES_INTO_CHAT.has(method) ? namedSessions(params) : []
   const typesIntoAnother =
-    method === 'agent.send' && !isAssistantSession(field(params, 'id'), assistantId)
+    (method === 'agent.send' && !isAssistantSession(field(params, 'id'), assistantId)) ||
+    named === 'every' ||
+    named.some((sessionId) => !isAssistantSession(sessionId, assistantId))
   if (REFUSED.has(method) || typesIntoAnother || startsCodingAgent(method, params)) {
     throw new Error(ASSISTANT_NOT_CODING)
+  }
+  // Before routing, since --on sends the start to a paired server.
+  if (method === 'orchestration.workerStart' && startsWorkerElsewhere(params)) {
+    throw new Error(ASSISTANT_WORKER_HOME_ONLY)
   }
 }

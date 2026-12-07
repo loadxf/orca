@@ -8,7 +8,7 @@ import { assistantBotId } from './assistant-mark'
 
 /** The commands that put a person's words or decisions into a chat, or change what it does next:
  *  what it is sent, what waits in its queue, whether its turn goes on, and the chat itself. */
-const TYPES_INTO_CHAT = new Set([
+export const TYPES_INTO_CHAT: ReadonlySet<string> = new Set([
   'agentSession.send',
   'agentSession.queuedMessageUpdate',
   'agentSession.queuedMessageSend',
