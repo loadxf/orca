@@ -12,6 +12,7 @@ import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { agentStateLabel } from '../../worktree/agent-lineage/agent-row-display'
 import { useReduceMotion } from '../../platform/accessibility/use-reduced-motion'
 import { radii, spacing, type } from '../../theme/mobile-theme'
+import { denseRow } from '../../theme/mobile-density-scale'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import {
@@ -51,7 +52,10 @@ import {
   mergeChatChildWork
 } from '../../../../src/shared/fork-bots/chat-child-work'
 import { MobileChatConditionBadge } from '../../fork-bots/MobileChatConditionBadge'
-import { useFinalizeChatSheet } from '../../fork-bots/use-finalize-chat-sheet'
+import { asChatOptionsTarget, useChatOptionsSheet } from '../../fork-bots/use-chat-options-sheet'
+import type { MobileSessionChatPanelTarget } from '../mobile-session-item-target'
+import { isMobileWorkerChat } from './mobile-worker-auto-close'
+import type { MobileForkChatOpenTarget } from '../../fork-bots/mobile-fork-chat-actions'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 
 const GROUP_ORDER: readonly MobileSessionTabGroup[] = ['needs-you', 'working', 'other']
@@ -71,6 +75,8 @@ export const MobileSessionSidebarTabs = memo(function MobileSessionSidebarTabs({
   onCurrentLayout,
   homeChatId,
   client = null,
+  onChatPanel,
+  openChat,
   activeChildWork = null
 }: {
   activeSessionTabId: MobileSessionController['activeSessionTabId']
@@ -85,8 +91,12 @@ export const MobileSessionSidebarTabs = memo(function MobileSessionSidebarTabs({
   onCurrentLayout: (row: HostInstance) => void
   /** A bot's Home chat, which is its page's main chat. */
   homeChatId: string | null
-  /** The workspace's computer, for a done chat's Finalize Chat on its long-press. */
+  /** The workspace's computer, for a chat's options on its long-press. */
   client?: RpcClient | null
+  /** Brings the tab to the front and asks its chat for Get status or its options sheet. */
+  onChatPanel?: (tab: MobileSessionTabSummary['tab'], target: MobileSessionChatPanelTarget) => void
+  /** Where a tab's Switch provider or Handoff left its conversation. */
+  openChat?: (target: MobileForkChatOpenTarget) => void
   /** What the open chat's live workers and subagents ask of it. */
   activeChildWork?: ChatChildWork
 }) {
@@ -187,8 +197,8 @@ export const MobileSessionSidebarTabs = memo(function MobileSessionSidebarTabs({
     }
     return [<Presence key={key}>{state === 'folding' ? null : row}</Presence>]
   }
-  // Finalize Chat is on a done chat's long-press only, so a stray tap never finalizes it.
-  const finalize = useFinalizeChatSheet(client)
+  // A chat's options are on its long-press only, so a stray tap never finalizes it.
+  const options = useChatOptionsSheet(asChatOptionsTarget)
   const closeLabel = (title: string) =>
     t('session.tabsSheet.closeTab', 'Close {{title}}', { title })
 
@@ -201,11 +211,25 @@ export const MobileSessionSidebarTabs = memo(function MobileSessionSidebarTabs({
   const renderTab = (row: MobileSessionTabRow) => {
     const childWork = childWorkOf(row)
     const condition = chatConditionWithChildWork(classifyAgentDotCondition(row.dotState), childWork)
-    // As the lists: Finalize Chat only for a chat whose turn and workers are over.
-    const finishSessionId =
-      row.tab.type === 'agent-session' && (condition === 'done' || condition === 'resolve')
-        ? row.tab.sessionId
-        : null
+    const { tab } = row
+    const sessionId = tab.type === 'agent-session' ? tab.sessionId : null
+    const offerOptions =
+      sessionId && client
+        ? () =>
+            options.offer({
+              title: row.title,
+              chat: {
+                client,
+                sessionId,
+                agent: tab.type === 'agent-session' ? (tab.agent ?? null) : null,
+                // As the lists: Finalize Chat only for a chat whose turn and workers are over.
+                working: condition !== 'done' && condition !== 'resolve',
+                worker: isMobileWorkerChat(sessionId),
+                openChat,
+                ...(onChatPanel ? { open: (ask) => onChatPanel(tab, ask) } : {})
+              }
+            })
+        : undefined
     return present(
       row.tab.id,
       row.tab.id,
@@ -221,14 +245,8 @@ export const MobileSessionSidebarTabs = memo(function MobileSessionSidebarTabs({
         current={row.tab.id === activeSessionTabId}
         closeLabel={closeLabel(row.title)}
         onPress={() => onPick(row.tab)}
-        onLongPress={
-          finishSessionId && client
-            ? () => finalize.offer({ sessionId: finishSessionId, title: row.title })
-            : undefined
-        }
-        longPressLabel={
-          finishSessionId && client ? t('fork.finishChat.action', 'Finalize Chat') : undefined
-        }
+        onLongPress={offerOptions}
+        longPressLabel={offerOptions ? t('bots.options.show', 'Options') : undefined}
         onClose={() => closeRows(row.tab.id, [row])}
         onCurrentLayout={onCurrentLayout}
       >
@@ -391,7 +409,7 @@ export const MobileSessionSidebarTabs = memo(function MobileSessionSidebarTabs({
           )}
         </Pressable>
       ) : null}
-      {finalize.sheet}
+      {options.sheet}
     </>
   )
 })
@@ -402,13 +420,13 @@ const stylesSheet = themedStyleSheet((colors) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    minHeight: 44,
+    minHeight: denseRow(44),
     paddingLeft: spacing.md,
     borderRadius: radii.control
   },
   quiet: { ...type.rowTitle, color: colors.textSecondary },
   quietRow: {
-    minHeight: 44,
+    minHeight: denseRow(44),
     justifyContent: 'center',
     paddingLeft: spacing.md,
     marginTop: spacing.xs,

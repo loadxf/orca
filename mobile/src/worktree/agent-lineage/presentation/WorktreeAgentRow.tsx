@@ -2,12 +2,14 @@ import { agentNoUpdateLabel } from '../../../../../src/shared/agent-status/prese
 import { MobileForkMarkedName } from '../../../session/fork/MobileForkMarkedName'
 import { mobileForkAccessibleName } from '../../../session/fork/mobile-fork-marked-name'
 import { memo, type ReactNode } from 'react'
-import { listedAgentVerdict } from '../../../agents/agent-list-rows'
+import { isWorkerAgent, listedAgentVerdict } from '../../../agents/agent-list-rows'
+import { mobileSessionChatPanelTarget } from '../../../session/mobile-session-item-target'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
 import { Pressable, Text, View } from 'react-native'
 import type { RuntimeWorktreeAgentRow } from '../../../../../src/shared/worktree/catalog/runtime-worktree-contracts'
 import { withoutNativeChatVisualDirectiveLines } from '../../../../../src/shared/native-chat/visuals/native-chat-visual-directive'
 import { spacing, pressedStyle, type } from '../../../theme/mobile-theme'
+import { denseRow } from '../../../theme/mobile-density-scale'
 import { themedStyleSheet, useThemedStyles } from '../../../theme/themed-styles'
 import {
   agentDisplayForkedLead,
@@ -20,7 +22,10 @@ import { ThreadLeadingMark } from '../../../agents/presentation/ThreadLeadingMar
 import { MobileAgentIcon } from '../../../components/icons/MobileAgentIcon'
 import type { AgentChildRowModel } from '../../../../../src/shared/agent-status/presentation/agent-child-row-model'
 import { mobileAgentChildRowText } from '../mobile-agent-child-row-text'
-import { chatPaneKeySessionId } from '../../../../../src/shared/agent-session/view/chat-pane-address'
+import {
+  chatPaneKey,
+  chatPaneKeySessionId
+} from '../../../../../src/shared/agent-session/view/chat-pane-address'
 import {
   chatConditionWithChildWork,
   classifyAgentDotCondition,
@@ -32,7 +37,7 @@ import {
   mergeChatChildWork
 } from '../../../../../src/shared/fork-bots/chat-child-work'
 import { MobileChatConditionBadge } from '../../../fork-bots/MobileChatConditionBadge'
-import { useFinalizeChatSheet } from '../../../fork-bots/use-finalize-chat-sheet'
+import { asChatOptionsTarget, useChatOptionsSheet } from '../../../fork-bots/use-chat-options-sheet'
 import type { RpcClient } from '../../../transport/rpc/rpc-client-contract'
 
 export const AGENT_ROW_INDENT_PER_DEPTH = 14
@@ -45,7 +50,8 @@ type Props = {
   unvisited: boolean
   childRow?: AgentChildRowModel
   isReadOnly?: boolean
-  onPress?: (paneKey: string) => void
+  /** `botItem` is a one-shot ask for the opened chat (its Get status or Chat options). */
+  onPress?: (paneKey: string, botItem?: string) => void
   /** Gets the pressed chat's pane; a subagent's row has none of its own. */
   onLongPress?: (paneKey: string | null) => void
   trailing?: ReactNode
@@ -103,11 +109,32 @@ function WorktreeAgentRowComponent({
   // As the desktop's compact row: Finish only for a chat's own pane, once its turn is over.
   const sessionId = childRow ? null : chatPaneKeySessionId(agent.paneKey)
   const canFinish = sessionId !== null && (condition === 'done' || condition === 'resolve')
-  // Finalize Chat is on the long-press only: the list's own row menu offers it, or this sheet does.
-  const finalize = useFinalizeChatSheet(client)
+  // The chat's options are on the long-press only: the list's own row menu offers them, or this sheet does.
+  const options = useChatOptionsSheet(asChatOptionsTarget)
   const offerFinalize =
-    !onLongPress && canFinish && sessionId && client && !isReadOnly
-      ? () => finalize.offer({ sessionId, title: label })
+    !onLongPress && sessionId && client && !isReadOnly
+      ? () =>
+          options.offer({
+            title: label,
+            chat: {
+              client,
+              sessionId,
+              agent: agent.agentType ?? null,
+              working: !canFinish,
+              worker: isWorkerAgent(agent),
+              ...(onPress
+                ? {
+                    open: (ask) => onPress(agent.paneKey, mobileSessionChatPanelTarget(ask)),
+                    // A switch continues in this workspace; a handoff's toast says where it went.
+                    openChat: (next) => {
+                      if (next.kind === 'chat') {
+                        onPress(chatPaneKey(next.sessionId))
+                      }
+                    }
+                  }
+                : {})
+            }
+          })
       : undefined
   const longPress = onLongPress ? () => onLongPress(childRow ? null : agent.paneKey) : offerFinalize
 
@@ -163,7 +190,7 @@ function WorktreeAgentRowComponent({
       // Its own sheet's Finalize Chat, reachable without a long-press.
       accessibilityActions={
         offerFinalize
-          ? [{ name: 'longpress', label: t('fork.finishChat.action', 'Finalize Chat') }]
+          ? [{ name: 'longpress', label: t('bots.options.show', 'Options') }]
           : undefined
       }
       onAccessibilityAction={(event) => {
@@ -181,7 +208,7 @@ function WorktreeAgentRowComponent({
   return (
     <>
       {row}
-      {finalize.sheet}
+      {options.sheet}
     </>
   )
 }
@@ -191,7 +218,7 @@ export const WorktreeAgentRow = memo(WorktreeAgentRowComponent)
 const stylesSheet = themedStyleSheet((colors) => ({
   // A thread row as tall as any other list row, so it is as easy to hit.
   row: {
-    minHeight: 44,
+    minHeight: denseRow(44),
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm

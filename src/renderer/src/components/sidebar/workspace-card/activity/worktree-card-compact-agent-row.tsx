@@ -40,7 +40,11 @@ import {
 import { useAgentPaneChildWork } from '@/components/activity/paired-clients/agent-pane-child-work'
 import { ChatConditionBadge } from '@/components/fork-bots/ChatConditionBadge'
 import { UnreadThreadDot } from '@/components/fork-bots/UnreadThreadDot'
-import { AGENT_ROW_FINALIZE_SESSION_ATTR } from '../../workspace-actions/context-menu/worktree-context-menu-policy'
+import {
+  AGENT_ROW_CHAT_AGENT_ATTR,
+  AGENT_ROW_CHAT_SESSION_ATTR,
+  AGENT_ROW_FINALIZE_SESSION_ATTR
+} from '../../workspace-actions/context-menu/worktree-context-menu-policy'
 import { chatPaneKeySessionId } from '../../../../../../shared/agent-session/view/chat-pane-address'
 
 function getCompactAgentPrimary(
@@ -361,7 +365,12 @@ export const CompactAgentRow = React.memo(function CompactAgentRow({
       aria-expanded={hasChildDisclosure ? childAgentsExpanded : undefined}
       title={sendTargetDisabledReason}
       // The card's right-click menu offers Finalize Chat for this chat, never a click on the row.
-      {...{ [AGENT_ROW_FINALIZE_SESSION_ATTR]: canFinish ? sessionId : undefined }}
+      // It also offers the chat's own actions (Get status, Switch provider…), as a bot chat's row does.
+      {...{
+        [AGENT_ROW_FINALIZE_SESSION_ATTR]: canFinish ? sessionId : undefined,
+        [AGENT_ROW_CHAT_SESSION_ATTR]: sessionId ?? undefined,
+        [AGENT_ROW_CHAT_AGENT_ATTR]: sessionId ? agent.agentType : undefined
+      }}
     >
       {rowBody}
     </div>

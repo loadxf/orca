@@ -1,8 +1,20 @@
-import { ArrowLeftRight, Check, Forward } from 'lucide-react-native'
+import {
+  Activity,
+  ArrowLeftRight,
+  Check,
+  Forward,
+  SlidersHorizontal,
+  type LucideIcon
+} from 'lucide-react-native'
 import type { ActionSheetAction } from '../components/sheets/ActionSheetModal'
 import type { Translate } from '../i18n/mobile-i18n'
+import type { MobileSessionChatPanelTarget } from '../session/mobile-session-item-target'
 
 export type ForkChatMenuHandlers = {
+  /** Opens the chat and sends its status check there; absent on a worker's chat, as in the chat. */
+  onGetStatus?: () => void
+  /** Opens the chat on its options sheet (model, effort, permissions). */
+  onChatOptions?: () => void
   onSwitchProvider: () => void
   onHandoffToBot: () => void
   /** Absent while the chat is working. */
@@ -17,7 +29,22 @@ export function forkChatMenuActions(
   opens: 'in-sheet' | 'after-close'
 ): ActionSheetAction[] {
   const page = opens === 'in-sheet' ? { skipAutoClose: true } : { closeBeforePress: true }
+  // Both leave the list for the chat, so the sheet goes first.
+  const inChat = (id: string, label: string, icon: LucideIcon, onPress?: () => void) =>
+    onPress ? [{ id, group: 'chat', label, icon, closeBeforePress: true, onPress }] : []
   return [
+    ...inChat(
+      'forkGetStatus',
+      t('fork.getStatus.menuItem', 'Get status'),
+      Activity,
+      handlers.onGetStatus
+    ),
+    ...inChat(
+      'forkChatOptions',
+      t('chat.sessionOptionPickers.title', 'Chat options'),
+      SlidersHorizontal,
+      handlers.onChatOptions
+    ),
     {
       id: 'forkSwitchProvider',
       group: 'chat',
@@ -48,4 +75,17 @@ export function forkChatMenuActions(
         ]
       : [])
   ]
+}
+
+/** A list's Get status and Chat options for one chat: each opens the chat with its ask, which the
+ *  chat runs there. A worker's chat has no Get status, as its own composer has none. */
+export function chatPanelActions(
+  sessionId: string,
+  worker: boolean,
+  open: (ask: MobileSessionChatPanelTarget) => void
+): Pick<ForkChatMenuHandlers, 'onGetStatus' | 'onChatOptions'> {
+  return {
+    ...(worker ? {} : { onGetStatus: () => open({ chatPanel: 'status', sessionId }) }),
+    onChatOptions: () => open({ chatPanel: 'options', sessionId })
+  }
 }

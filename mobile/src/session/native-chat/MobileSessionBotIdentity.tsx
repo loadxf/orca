@@ -17,6 +17,7 @@ import { MobileForkChatSessionScope } from '../../fork-bots/mobile-fork-chat-con
 import type { WorkerDockEntry } from '../../../../src/shared/orchestration/dock/worker-dock'
 import type { MobileStructuredBackgroundTasks } from './input/tasks/use-mobile-structured-background-tasks'
 import type { StructuredSessionOpenSource } from '../../../../src/shared/agent-session/view/open-structured-agent-session'
+import type { MobileSessionItemLink } from '../mobile-session-item-target'
 
 /** Gives the open chat its bot's identity: the route's bot, for the chat sessions it owns. */
 export function MobileSessionBotIdentity({
@@ -39,6 +40,7 @@ export function MobileSessionBotIdentity({
     worktreeRepo?: string | null
     worktreeName?: string | null
     showToast?: (message: string, durationMs?: number) => void
+    chatPanel?: MobileSessionItemLink['chatPanel']
     nativeChatController?: {
       nativeChatAgent: string | null
       nativeChatTurnActive: boolean

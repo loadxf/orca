@@ -10,8 +10,9 @@ type Props = {
   children: ReactNode
 }
 
-// Host swapping/stacked drawers in one native Modal ordered by zIndex: iOS cannot reliably dismiss/present in same beat or present over sibling modal.
-export function BottomDrawerModalHost({ visible, onRequestClose, children }: Props) {
+/** A host's drawers' scope, and Back for the newest drawer that claimed it (false when none has):
+ *  for a window that hosts drawers itself, such as the menu drawer's. */
+export function useBottomDrawerModalHostScope(visible: boolean | undefined) {
   const [holds, setHolds] = useState(0)
   const backClaims = useRef<(() => void)[]>([])
   const hold = useCallback(() => {
@@ -31,12 +32,25 @@ export function BottomDrawerModalHost({ visible, onRequestClose, children }: Pro
       backClaims.current = backClaims.current.filter((entry) => entry !== claim)
     }
   }, [])
+  const back = useCallback((): boolean => {
+    const claim = backClaims.current.at(-1)
+    claim?.()
+    return claim !== undefined
+  }, [])
   const selfShowing = visible === undefined
   const shown = selfShowing ? holds > 0 : visible
   const scope = useMemo(
     () => ({ shown, hold: selfShowing ? hold : null, claimBack }),
     [shown, selfShowing, hold, claimBack]
   )
+  return { scope, back }
+}
+
+// Host swapping/stacked drawers in one native Modal ordered by zIndex: iOS cannot reliably dismiss/present in same beat or present over sibling modal.
+export function BottomDrawerModalHost({ visible, onRequestClose, children }: Props) {
+  const { scope, back } = useBottomDrawerModalHostScope(visible)
+  const selfShowing = visible === undefined
+  const { shown } = scope
   const content = (
     <BottomDrawerModalHostContext.Provider value={scope}>
       {children}
@@ -53,7 +67,7 @@ export function BottomDrawerModalHost({ visible, onRequestClose, children }: Pro
       transparent
       animationType="none"
       statusBarTranslucent
-      onRequestClose={onRequestClose ?? (() => backClaims.current.at(-1)?.())}
+      onRequestClose={onRequestClose ?? back}
     >
       {content}
     </Modal>

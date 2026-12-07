@@ -9,7 +9,6 @@ import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import type { HomeBotRow } from '../bots/home-bot-rows'
-import { useHomeBotOptions } from '../bots/use-home-bot-options'
 import { longPressAccessibility } from '../../components/list/long-press-accessibility'
 import { DEFAULT_HOME_BOTS_FILTER, filterHomeBotRows } from '../pages/MobileHomeBotsBottomBar'
 import type { MobileHomeData } from '../use-mobile-home-data'
@@ -24,24 +23,20 @@ export function MobileHomeMenuSearchResults(props: {
   onOpenChat: (row: AgentListRow) => void
   onChatOptions?: (row: AgentListRow) => void
   onOpenBot: (row: HomeBotRow) => void
-  /** A bot's long press opens its options. */
-  botOptions: boolean
+  /** A bot's long press: its options. */
+  onBotOptions?: (row: HomeBotRow) => void
   onClear: () => void
 }) {
   const t = useMobileTranslation()
   const list = useThemedStyles(menuListStylesSheet)
-  // Above the lists, so the sheet stays while a search's matches change under it.
-  const options = useHomeBotOptions()
   const { query, data } = props
   const bots = useMemo(
     () => filterHomeBotRows(data.bots.rows, query, DEFAULT_HOME_BOTS_FILTER),
     [data.bots.rows, query]
   )
   const chats = useMemo(() => recentChatRows(data.agentList, query), [data.agentList, query])
-  // One return, the sheet first, so it stays mounted while the matches change under it.
   return (
     <>
-      {options.sheet}
       {bots.length === 0 && chats.length === 0 ? (
         <MobileNoMatchState
           message={t('home.menu.noMatches', 'No bots or chats match “{{query}}”', {
@@ -61,7 +56,7 @@ export function MobileHomeMenuSearchResults(props: {
               key={row.key}
               row={row}
               onOpen={props.onOpenBot}
-              onOptions={props.botOptions && row.kind === 'bot' ? options.open : undefined}
+              onOptions={row.kind === 'bot' ? props.onBotOptions : undefined}
             />
           ))}
         </>

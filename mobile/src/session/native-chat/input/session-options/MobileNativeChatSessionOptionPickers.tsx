@@ -61,7 +61,7 @@ import { useThemedStyles } from '../../../../theme/themed-styles'
 export type MobileNativeChatPickerPresentation = { page: string | null; refocus: boolean }
 
 /** The sheet's first page: every option at a glance. Other pages are a descriptor's id. */
-const SESSION_OPTIONS_HOME = '\u0000options'
+export const SESSION_OPTIONS_HOME = '\u0000options'
 
 export type MobileNativeChatSessionOptionPickersProps = {
   controller: MobileNativeChatSessionOptionsController

@@ -1,15 +1,16 @@
-import { ArrowUpRight, Copy, Eye, EyeOff, Folder, X } from 'lucide-react-native'
-import { forkChatMenuActions } from '../fork-bots/fork-chat-menu-actions'
-import { useCallback, useMemo, useState } from 'react'
+import { ArrowUpRight, Bot, Copy, Eye, EyeOff, Folder, X } from 'lucide-react-native'
+import { useCallback, useMemo } from 'react'
 import { Alert } from 'react-native'
-import { ActionSheetModal, type ActionSheetAction } from '../components/sheets/ActionSheetModal'
+import type { ActionSheetAction } from '../components/sheets/ActionSheetModal'
 import { TransientToast, useTransientToast } from '../components/feedback/TransientToast'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { useClipboardWriter } from '../platform/clipboard/clipboard'
 import { useOpenMobileSession } from '../session/use-open-mobile-session'
+import type { MobileSessionRouteParams } from '../session/mobile-session-route'
 import type { HostProfile } from '../host-catalog/host-profile'
 import {
   agentListRowCondition,
+  isWorkerAgent,
   type AgentActivityChange,
   type AgentListRow
 } from './agent-list-rows'
@@ -20,22 +21,14 @@ import {
   chatPaneKeySessionId
 } from '../../../src/shared/agent-session/view/chat-pane-address'
 import { folderWorkspaceKey } from '../../../src/shared/workspace/identity/workspace-scope'
-import {
-  MobileForkChatActionDrawer,
-  type ActionDrawerKind
-} from '../fork-bots/MobileChatSessionActionsSheet'
-import {
-  mobileForkActionErrorText,
-  runMobileFinishChat,
-  type MobileForkChatOpenTarget
-} from '../fork-bots/mobile-fork-chat-actions'
-import { useHostClient } from '../transport/connection/host-client-hooks'
+import { useChatOptionsSheet, type ChatOptionsChat } from '../fork-bots/use-chat-options-sheet'
+import { useRpcClientContext } from '../transport/connection/client-context'
 import { scopeRpcClientToExecutionHost } from '../worktree/execution-hosts/execution-host-scoped-rpc-client'
-import { usePrefetchMobileSwitchProviders } from '../fork-bots/mobile-switch-providers'
+import { mobileSessionChatPanelTarget } from '../session/mobile-session-item-target'
 
 /**
- * Tap opens the agent's tab and marks it read; long-press offers it, its workspace, its title and
- * the desktop's read and clear. Shared by Feed and Agents.
+ * Tap opens the agent's tab and marks it read; long-press offers its chat's own options, then it,
+ * its workspace, its title and the desktop's read and clear. Shared by Home's lists and its drawer.
  */
 export function useAgentListRowActions(
   toastBottomInset: number,
@@ -43,46 +36,43 @@ export function useAgentListRowActions(
   applyActivity: (
     rows: readonly AgentListRow[],
     change: AgentActivityChange
-  ) => Promise<AgentActivityFailure[]>
+  ) => Promise<AgentActivityFailure[]>,
+  extras: {
+    /** A bot's chat's own bot options, opened once the chat's sheet has closed; null when unlisted. */
+    botOptionsOf?: (row: AgentListRow) => (() => void) | null
+    /** Where a picked chat opens; the menu drawer hands it to Home. */
+    openSession?: (params: MobileSessionRouteParams) => void
+  } = {}
 ) {
   const t = useMobileTranslation()
   const openMobileSession = useOpenMobileSession()
+  const openSession = extras.openSession ?? openMobileSession
+  const { getAllClients } = useRpcClientContext()
   const clipboard = useClipboardWriter()
   const { message, showToast } = useTransientToast()
-  const [target, setTarget] = useState<AgentListRow | null>(null)
-  // Switch provider or Handoff to bot for a row's chat, opened once the row's sheet has closed;
-  // kept, not `open`, while its drawer slides away.
-  const [chatDrawer, setChatDrawer] = useState<{
-    kind: Exclude<ActionDrawerKind, null>
-    row: AgentListRow
-    sessionId: string
-    open: boolean
-  } | null>(null)
-  const actionRow = chatDrawer?.row ?? target
-  const { client: pairedClient } = useHostClient(actionRow?.hostId)
-  // A relayed server's chat takes its calls through the paired desktop, routed to that server.
-  const serverHost = actionRow?.entry.executionHost
-  const drawerClient =
-    pairedClient && serverHost
-      ? scopeRpcClientToExecutionHost(pairedClient, serverHost)
-      : pairedClient
-  usePrefetchMobileSwitchProviders(
-    drawerClient,
-    target && !target.offline ? chatPaneKeySessionId(target.entry.agent.paneKey) : null
+  const options = useChatOptionsSheet(
+    (row: AgentListRow) => ({
+      title: row.title,
+      message: row.entry.workspaceName,
+      chat: chatOf(row),
+      more: listActions(row)
+    }),
+    showToast
   )
 
   const open = useCallback(
-    (row: AgentListRow, withPane: boolean) =>
-      openMobileSession({
+    (row: AgentListRow, withPane: boolean, botItem?: string) =>
+      openSession({
         hostId: row.hostId,
         worktreeId: row.entry.worktreeId,
         name: row.entry.workspaceName,
         // Home's lists span desktops, so Back returns to them rather than to this desktop's list.
         standalone: true,
         ...(withPane ? { paneKey: row.entry.agent.paneKey } : {}),
+        ...(botItem ? { botItem } : {}),
         ...(row.entry.executionHost ? { executionHost: row.entry.executionHost } : {})
       }),
-    [openMobileSession]
+    [openSession]
   )
   const change = useCallback(
     (rows: readonly AgentListRow[], next: AgentActivityChange) => {
@@ -115,7 +105,7 @@ export function useAgentListRowActions(
         }
         open(row, true)
       },
-      onLongPress: setTarget,
+      onLongPress: options.offer,
       // Only rows the desktop gave a verdict for; the phone never invents read state.
       onSetRead: (rows, read) =>
         change(
@@ -128,139 +118,114 @@ export function useAgentListRowActions(
           { cleared: true }
         )
     }),
-    [applyActivity, change, open]
+    [applyActivity, change, open, options.offer]
   )
 
-  const title = target?.title
-  const offlineHint = target?.offline
-    ? t('agents.actions.offlineHint', 'Its desktop is offline.')
-    : undefined
-  const openForkChat = (row: AgentListRow, next: MobileForkChatOpenTarget): void =>
-    openMobileSession({
-      hostId: row.hostId,
-      worktreeId:
-        next.kind === 'chat' ? row.entry.worktreeId : folderWorkspaceKey(next.folderWorkspaceId),
-      paneKey: chatPaneKey(next.sessionId),
-      standalone: true,
-      // A handoff's bot chat runs on the same server as the chat it came from.
-      ...(row.entry.executionHost ? { executionHost: row.entry.executionHost } : {})
-    })
-  const chatActions = (row: AgentListRow): ActionSheetAction[] => {
+  // A relayed server's chat takes its calls through the paired desktop, routed to that server.
+  const chatOf = (row: AgentListRow): ChatOptionsChat | null => {
     const sessionId = chatPaneKeySessionId(row.entry.agent.paneKey)
-    if (!sessionId || row.offline) {
-      return []
+    const paired = getAllClients().find((entry) => entry.hostId === row.hostId)?.client
+    const server = row.entry.executionHost
+    if (!sessionId || row.offline || !paired) {
+      return null
     }
-    const condition = agentListRowCondition(row)
-    const finish = (): void => {
-      if (!drawerClient) {
-        return
-      }
-      void runMobileFinishChat(drawerClient, sessionId)
-        .then((result) =>
-          showToast(
-            result.outcome === 'archived'
-              ? t('fork.finishChat.archived', 'Chat finalized and archived')
-              : t('fork.finishChat.stillOpen', 'Still open ({{count}})', {
-                  count: result.items.length
-                })
-          )
-        )
-        .catch((error: unknown) =>
-          showToast(
-            mobileForkActionErrorText(
-              error,
-              t('fork.finishChat.failed', 'Couldn’t finalize the chat'),
-              t
-            )
-          )
-        )
+    return {
+      client: server ? scopeRpcClientToExecutionHost(paired, server) : paired,
+      sessionId,
+      agent: row.entry.agent.agentType ?? null,
+      // As the chat's own sheet offers Finalize: whenever the chat isn't working.
+      working: agentListRowCondition(row) === 'working',
+      worker: isWorkerAgent(row.entry.agent),
+      open: (ask) => open(row, true, mobileSessionChatPanelTarget(ask)),
+      openChat: (next) =>
+        openSession({
+          hostId: row.hostId,
+          worktreeId:
+            next.kind === 'chat'
+              ? row.entry.worktreeId
+              : folderWorkspaceKey(next.folderWorkspaceId),
+          paneKey: chatPaneKey(next.sessionId),
+          standalone: true,
+          // A handoff's bot chat runs on the same server as the chat it came from.
+          ...(server ? { executionHost: server } : {})
+        })
     }
-    return forkChatMenuActions(
-      {
-        onSwitchProvider: () => setChatDrawer({ kind: 'switch', row, sessionId, open: true }),
-        onHandoffToBot: () => setChatDrawer({ kind: 'handoff', row, sessionId, open: true }),
-        ...(condition === 'done' || condition === 'resolve' ? { onFinish: finish } : {})
-      },
-      t,
-      'after-close'
-    )
   }
-  const actions = (row: AgentListRow): ActionSheetAction[] => [
-    ...chatActions(row),
-    {
-      id: 'open',
-      label: t('agents.actions.open', 'Open'),
-      icon: ArrowUpRight,
-      disabled: row.offline,
-      hint: offlineHint,
-      closeBeforePress: true,
-      onPress: () => handlers.onOpen(row)
-    },
-    {
-      id: 'workspace',
-      label: t('agents.actions.goToWorkspace', 'Go to workspace'),
-      icon: Folder,
-      disabled: row.offline,
-      hint: offlineHint,
-      closeBeforePress: true,
-      onPress: () => open(row, false)
-    },
-    ...(row.unread === undefined
-      ? []
-      : [
-          {
-            id: 'read',
-            label: row.unread
-              ? t('agents.actions.markRead', 'Mark as read')
-              : t('agents.actions.markUnread', 'Mark as unread'),
-            icon: row.unread ? Eye : EyeOff,
-            onPress: () => handlers.onSetRead([row], row.unread === true)
-          }
-        ]),
-    {
-      id: 'copy-title',
-      label: t('agents.actions.copyTitle', 'Copy title'),
-      icon: Copy,
-      closeBeforePress: true,
-      onPress: () => {
-        void clipboard.writeText(title ?? '').then(
-          () => showToast(t('agents.actions.copied', 'Copied')),
-          () => Alert.alert(t('agents.actions.copyFailed', 'Couldn’t copy the title'))
-        )
-      }
-    },
-    ...(row.clearable
-      ? [
-          {
-            id: 'clear',
-            label: t('agents.actions.clear', 'Clear from list'),
-            icon: X,
-            onPress: () => handlers.onClear([row])
-          }
-        ]
-      : [])
-  ]
+  const listActions = (row: AgentListRow): ActionSheetAction[] => {
+    const offlineHint = row.offline
+      ? t('agents.actions.offlineHint', 'Its desktop is offline.')
+      : undefined
+    const openBotOptions = extras.botOptionsOf?.(row)
+    return [
+      ...(openBotOptions
+        ? [
+            {
+              id: 'bot-options',
+              label: t('agents.actions.botOptions', 'Bot options'),
+              icon: Bot,
+              navigates: true,
+              closeBeforePress: true,
+              onPress: openBotOptions
+            }
+          ]
+        : []),
+      {
+        id: 'open',
+        label: t('agents.actions.open', 'Open'),
+        icon: ArrowUpRight,
+        disabled: row.offline,
+        hint: offlineHint,
+        closeBeforePress: true,
+        onPress: () => handlers.onOpen(row)
+      },
+      {
+        id: 'workspace',
+        label: t('agents.actions.goToWorkspace', 'Go to workspace'),
+        icon: Folder,
+        disabled: row.offline,
+        hint: offlineHint,
+        closeBeforePress: true,
+        onPress: () => open(row, false)
+      },
+      ...(row.unread === undefined
+        ? []
+        : [
+            {
+              id: 'read',
+              label: row.unread
+                ? t('agents.actions.markRead', 'Mark as read')
+                : t('agents.actions.markUnread', 'Mark as unread'),
+              icon: row.unread ? Eye : EyeOff,
+              onPress: () => handlers.onSetRead([row], row.unread === true)
+            }
+          ]),
+      {
+        id: 'copy-title',
+        label: t('agents.actions.copyTitle', 'Copy title'),
+        icon: Copy,
+        closeBeforePress: true,
+        onPress: () => {
+          void clipboard.writeText(row.title).then(
+            () => showToast(t('agents.actions.copied', 'Copied')),
+            () => Alert.alert(t('agents.actions.copyFailed', 'Couldn’t copy the title'))
+          )
+        }
+      },
+      ...(row.clearable
+        ? [
+            {
+              id: 'clear',
+              label: t('agents.actions.clear', 'Clear from list'),
+              icon: X,
+              onPress: () => handlers.onClear([row])
+            }
+          ]
+        : [])
+    ]
+  }
   const sheet = (
     <>
-      <ActionSheetModal
-        visible={target !== null}
-        title={title}
-        message={target?.entry.workspaceName}
-        actions={target ? actions(target) : []}
-        onClose={() => setTarget(null)}
-      />
-      {chatDrawer && drawerClient ? (
-        <MobileForkChatActionDrawer
-          kind={chatDrawer.open ? chatDrawer.kind : null}
-          client={drawerClient}
-          sessionId={chatDrawer.sessionId}
-          current={{ agent: chatDrawer.row.entry.agent.agentType, model: null }}
-          onClose={() => setChatDrawer((shown) => shown && { ...shown, open: false })}
-          onAfterClose={() => setChatDrawer((shown) => (shown?.open ? shown : null))}
-          openChat={(next) => openForkChat(chatDrawer.row, next)}
-          showToast={showToast}
-        />
-      ) : null}
+      {options.sheet}
       <TransientToast message={message} bottomInset={toastBottomInset} />
     </>
   )

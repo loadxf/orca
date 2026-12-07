@@ -6,11 +6,14 @@ import {
   isMobileSessionBotItemsTarget,
   isMobileSessionBotSettingsTarget,
   parseMobileSessionAccessTarget,
+  parseMobileSessionChatPanelTarget,
   parseMobileSessionItemTarget,
   type MobileSessionItemLink,
   type MobileSessionItemOutcome,
   type MobileSessionItemTarget
 } from './mobile-session-item-target'
+
+const CHAT_PANEL_WAIT_MS = 20_000
 
 export function useMobileSessionItemLink(
   showToast: (message: string) => void
@@ -27,6 +30,9 @@ export function useMobileSessionItemLink(
     isMobileSessionBotSettingsTarget(arrival?.value)
   )
   const [botItems, setBotItems] = useState(() => isMobileSessionBotItemsTarget(arrival?.value))
+  const [chatPanel, setChatPanel] = useState(() =>
+    parseMobileSessionChatPanelTarget(arrival?.value)
+  )
   const current = useRef(request.pending)
   const seen = useRef(arrival)
   useEffect(() => {
@@ -40,7 +46,28 @@ export function useMobileSessionItemLink(
     setAccess(parseMobileSessionAccessTarget(arrival?.value))
     setBotSettings(isMobileSessionBotSettingsTarget(arrival?.value))
     setBotItems(isMobileSessionBotItemsTarget(arrival?.value))
+    setChatPanel(parseMobileSessionChatPanelTarget(arrival?.value))
   }, [arrival])
+  // An ask its chat never takes (gone, or never ready) ends, saying so, rather than firing much later.
+  useEffect(() => {
+    if (!chatPanel) {
+      return undefined
+    }
+    const timer = setTimeout(() => {
+      setChatPanel(null)
+      showToast(
+        chatPanel.chatPanel === 'options'
+          ? t('fork.chatOptions.none', 'This chat has no options to change here.')
+          : t('fork.getStatus.failed', 'Couldn’t send the status check')
+      )
+    }, CHAT_PANEL_WAIT_MS)
+    return () => clearTimeout(timer)
+  }, [chatPanel, showToast, t])
+  // One object per ask, so the chat that takes it can tell a new ask from a redraw.
+  const chatPanelAsk = useMemo(
+    () => (chatPanel ? { ...chatPanel, opened: () => setChatPanel(null) } : null),
+    [chatPanel]
+  )
   const complete = useCallback(
     (target: MobileSessionItemTarget, outcome: MobileSessionItemOutcome) => {
       if (current.current !== target) {
@@ -76,7 +103,9 @@ export function useMobileSessionItemLink(
           }
         : null,
       botSettings: botSettings ? { opened: () => setBotSettings(false) } : null,
-      botItems: botItems ? { opened: () => setBotItems(false) } : null
+      botItems: botItems ? { opened: () => setBotItems(false) } : null,
+      chatPanel: chatPanelAsk,
+      requestChatPanel: setChatPanel
     }
-  }, [access, botSettings, botItems, complete, request])
+  }, [access, botSettings, botItems, chatPanelAsk, complete, request])
 }

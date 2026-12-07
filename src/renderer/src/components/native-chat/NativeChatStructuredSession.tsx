@@ -45,6 +45,7 @@ import { useNativeChatBotHome } from './NativeChatBotHomeScope'
 import { useNativeChatPaneFork } from '@/components/native-chat/messages/actions/use-native-chat-fork'
 import { classifyActiveChatCondition } from '../../../../shared/fork-bots/chat-condition-status'
 import { ForkChatComposerProvider } from '../fork-bots/ForkChatComposerContext'
+import { useStructuredChatOpenAsk } from './pane/actions/use-structured-chat-open-ask'
 import { useAppStore } from '@/store'
 import { selectVisibleAgentOrchestration } from '@/runtime/agent-orchestration/visible-agent-orchestration'
 import { useHostWorkerChat } from '@/runtime/agent-orchestration/worker-auto-close'
@@ -204,6 +205,12 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
     transport
   })
 
+  // A chat row's Get status or Chat options, once this chat opened from it is ready in front.
+  useStructuredChatOpenAsk(props, controller, transport, setOptionPickerRequest, {
+    ready: props.isVisible && composerShown && !hostHeld && install.slot.kind !== 'install',
+    viewKind: viewState.kind,
+    goal: controller.threadGoal?.goal?.objective
+  })
   const bot = useNativeChatBotHome(session, controller, transport, ownerWorktreeId, hostExecution)
 
   const { setup, notices } = useNativeChatStructuredPaneNotices({
