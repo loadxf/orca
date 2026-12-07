@@ -230,7 +230,7 @@ export function MobileSourceControlPanel({
     shared: nextStep
   })
 
-  // Embedded close dismisses the dock; route Back pops. The dock column owns safe-area chrome.
+  // Embedded close returns to the chat's sidebar list; route Back pops. The sidebar owns safe-area chrome.
   const onBack = () => router.back()
   const onClose = onRequestClose ?? (() => router.back())
   const prWebUrl =

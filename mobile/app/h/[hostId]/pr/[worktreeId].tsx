@@ -1,7 +1,7 @@
 import { Redirect, useLocalSearchParams } from 'expo-router'
 import { firstParam } from '../../../../src/navigation/route-param-reader'
 
-// Redirect legacy deep links to Source Control’s PR tab; wide SessionDockColumn opens that hub directly with initialTab="pr".
+// Redirect legacy deep links to Source Control’s PR tab; the chat's sidebar opens that hub directly with initialTab="pr".
 export default function PrRedirect() {
   const params = useLocalSearchParams<{
     hostId?: string | string[]

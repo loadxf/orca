@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import {
   Pressable,
   ScrollView,
@@ -20,10 +20,14 @@ import { feedback, radii, spacing, type } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import type { MobileSessionController } from '../use-mobile-session-controller'
+import type { MobileSessionChatPanelTarget } from '../mobile-session-item-target'
+import {
+  mobileChatChildWork,
+  useMobileForkChatOpener
+} from '../../fork-bots/mobile-fork-chat-context'
 import type { MobileSessionTabSummary } from './mobile-session-tab-rows'
 import { MobileSessionSidebarPlaces } from './MobileSessionSidebarPlaces'
 import { MobileSessionSidebarTabs } from './MobileSessionSidebarTabs'
-import { mobileChatChildWork } from '../../fork-bots/mobile-fork-chat-context'
 import {
   useTabSummaries,
   type MobileSessionTabSummaryChannel
@@ -35,14 +39,22 @@ import {
 } from './MobileSessionTabStopConfirm'
 import type { MobileSessionSidebar as SidebarState } from './use-mobile-session-sidebar'
 import { NavBarButton } from '../../components/nav-bar/NavBarButton'
-import { useHostProfile } from '../../host-catalog/use-host-profile'
-import { useHostDisplay } from '../../host-descriptors/use-host-display'
 import { useMenuDrawerGrant } from '../use-menu-drawer-grant'
+import { useBackClaim } from '../../navigation/use-back-claim'
+import { LazySessionPanelContent } from '../lazy-session-panel-content'
+import { DockCloseAsBackContext } from '../dock-close-as-back'
+import { NavBar, NavBarCompactContext } from '../../components/nav-bar/NavBar'
+import {
+  NavBarRailHookContext,
+  useBarOwnButtons
+} from '../../components/nav-bar/nav-bar-rail-context'
+import type { ActivePanel } from '../session-panel-host'
 
 const PILL_HEIGHT = 48
 
-/** The sidebar's contents: the way up to the computer, the workspace, its places, and its tabs (its
- *  main chat, then what needs you). Docked beside the chat it also holds the app menu's button. */
+/** The sidebar's contents: the workspace, its places, and its tabs (its main chat, then what needs
+ *  you). Docked beside the chat it also holds the app menu's button. A place (Source control, Files,
+ *  Checks) opens here in place of the list, and its Back returns to the list; the chat stays open. */
 export function MobileSessionSidebar({
   controller,
   sidebar,
@@ -77,9 +89,18 @@ export function MobileSessionSidebar({
     connState,
     statusDot,
     requestOpenMenu,
-    requestOpenComputer
+    worktreeId
   } = controller
-  const computer = useHostDisplay(useHostProfile(hostId)).title
+  const [openPanel, setOpenPanel] = useState<Exclude<ActivePanel, null> | null>(null)
+  // Back (Android Back, the iOS edge swipe) returns from a place to the list before anything else.
+  useBackClaim(
+    openPanel
+      ? () => {
+          setOpenPanel(null)
+          return true
+        }
+      : null
+  )
   const stopConfirm = useMobileSessionTabStopConfirm(
     handleCloseSessionTab,
     tabs,
@@ -101,6 +122,16 @@ export function MobileSessionSidebar({
     latest.current = { pick, ask: stopConfirm.ask, close: handleCloseSessionTab }
   })
   const onPick = useCallback((tab: MobileSessionTabSummary['tab']) => latest.current.pick(tab), [])
+  // A tab's long-press Get status or Chat options: its chat runs it once it is in front.
+  const { requestChatPanel } = controller
+  const openForkChat = useMobileForkChatOpener(controller)
+  const onChatPanel = useCallback(
+    (tab: MobileSessionTabSummary['tab'], target: MobileSessionChatPanelTarget) => {
+      latest.current.pick(tab)
+      requestChatPanel(target)
+    },
+    [requestChatPanel]
+  )
   const closeTab = useCallback<typeof handleCloseSessionTab>(
     (tab, closingTogether) => latest.current.close(tab, closingTogether),
     []
@@ -137,6 +168,42 @@ export function MobileSessionSidebar({
       })
     })
   }, [])
+  if (openPanel) {
+    return (
+      <View style={[styles.placePanel, { paddingTop: insets.top }]}>
+        {/* The chat keeps the side column and the menu; the panel's bar keeps its own buttons. */}
+        <NavBarRailHookContext value={useBarOwnButtons}>
+          <NavBarCompactContext value>
+            <DockCloseAsBackContext value>
+              {/* While its code loads, Back already leads to the list. A failed load is the page's
+                  fault boundary's, which has the shell reload it. */}
+              <Suspense
+                fallback={
+                  <NavBar
+                    leading={
+                      <NavBarButton
+                        icon={ChevronLeft}
+                        accessibilityLabel={t('common.back', 'Back')}
+                        onPress={() => setOpenPanel(null)}
+                      />
+                    }
+                  />
+                }
+              >
+                <LazySessionPanelContent
+                  activePanel={openPanel}
+                  hostId={hostId}
+                  worktreeId={worktreeId}
+                  name={worktreeName || ''}
+                  onRequestClose={() => setOpenPanel(null)}
+                />
+              </Suspense>
+            </DockCloseAsBackContext>
+          </NavBarCompactContext>
+        </NavBarRailHookContext>
+      </View>
+    )
+  }
   return (
     <View style={styles.panel}>
       <ScrollView
@@ -154,33 +221,16 @@ export function MobileSessionSidebar({
         showsVerticalScrollIndicator={false}
       >
         <View ref={contentRef}>
-          <View style={styles.topRow}>
-            {/* Beside the chat the app menu opens from here, as the Claude app's sidebar does. */}
-            {sidebar.docked && menuDrawer ? (
+          {/* Beside the chat the app menu opens from here, as the Claude app's sidebar does. */}
+          {sidebar.docked && menuDrawer ? (
+            <View style={styles.topRow}>
               <NavBarButton
                 accessibilityLabel={t('session.header.openMenu', 'Open menu')}
                 icon={PanelLeft}
                 onPress={requestOpenMenu}
               />
-            ) : null}
-            <Pressable
-              style={styles.upRow}
-              accessibilityRole="button"
-              onPress={requestOpenComputer}
-              hitSlop={spacing.xs}
-            >
-              {({ pressed }) => (
-                <View style={[styles.upRowInner, pressed && styles.upRowPressed]}>
-                  <ChevronLeft size={16} color={colors.textSecondary} strokeWidth={2.2} />
-                  <Text style={styles.upText} numberOfLines={1}>
-                    {t('session.sidebar.allWorkspaces', 'All workspaces on {{computer}}', {
-                      computer
-                    })}
-                  </Text>
-                </View>
-              )}
-            </Pressable>
-          </View>
+            </View>
+          ) : null}
           <View style={styles.title}>
             <Text style={styles.titleText} numberOfLines={2} accessibilityRole="header">
               {worktreeName || t('session.header.terminalTitle', 'Terminal')}
@@ -194,7 +244,11 @@ export function MobileSessionSidebar({
               </Text>
             </View>
           </View>
-          <MobileSessionSidebarPlaces controller={controller} sidebar={sidebar} />
+          <MobileSessionSidebarPlaces
+            controller={controller}
+            sidebar={sidebar}
+            onOpenPanel={setOpenPanel}
+          />
           <MobileSessionSidebarTabs
             activeSessionTabId={activeSessionTabId}
             handleCloseSessionTab={closeTab}
@@ -206,6 +260,8 @@ export function MobileSessionSidebar({
             onCurrentLayout={revealCurrent}
             homeChatId={controller.routeBot?.bot.chatSessionId ?? null}
             client={controller.client}
+            onChatPanel={onChatPanel}
+            openChat={openForkChat}
             activeChildWork={mobileChatChildWork(controller.nativeChatController)}
           />
         </View>
@@ -246,6 +302,8 @@ export function MobileSessionSidebar({
 }
 
 const stylesSheet = themedStyleSheet((colors, scheme) => ({
+  // The panels' own ground, so the band over their bar matches it.
+  placePanel: { flex: 1, backgroundColor: colors.bgBase },
   panel: {
     flex: 1,
     backgroundColor: scheme === 'dark' ? colors.bgPanel : colors.bgRaised
@@ -259,18 +317,6 @@ const stylesSheet = themedStyleSheet((colors, scheme) => ({
     minHeight: 44,
     marginBottom: spacing.xs
   },
-  upRow: { flexShrink: 1, minWidth: 0 },
-  upRowInner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xxs,
-    minHeight: 44,
-    paddingLeft: spacing.sm,
-    paddingRight: spacing.sm,
-    borderRadius: radii.control
-  },
-  upRowPressed: { opacity: feedback.pressedOpacity },
-  upText: { ...type.rowSubtitle, flexShrink: 1, color: colors.textSecondary },
   // A drawer's title, not a page's: 18 pt, with the repository under it.
   title: { paddingLeft: spacing.md, paddingRight: spacing.sm, gap: spacing.xxs },
   titleText: { ...type.detailTitle, color: colors.textPrimary },

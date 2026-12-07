@@ -26,13 +26,16 @@ type Place = {
   onPress: () => void
 }
 
-/** The workspace's places: a bot's Items, else Source control; then Files and Checks. */
+/** The workspace's places: a bot's Items, else Source control; then Files and Checks, which open
+ *  in the sidebar in place of its list (`onOpenPanel`), beside the chat. */
 export function MobileSessionSidebarPlaces({
   controller,
-  sidebar
+  sidebar,
+  onOpenPanel
 }: {
   controller: MobileSessionController
   sidebar: MobileSessionSidebar
+  onOpenPanel: (panel: Exclude<ActivePanel, null>) => void
 }) {
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
@@ -45,9 +48,7 @@ export function MobileSessionSidebarPlaces({
     routeBot,
     botPanel,
     openBotPanel,
-    showChecksAction,
-    activePanel,
-    handlePanelTap
+    showChecksAction
   } = controller
   // The PR state from the host list's cached catalog, as the bar's source control button showed it.
   const worktrees = useCachedHostWorktrees(hostId)
@@ -56,7 +57,7 @@ export function MobileSessionSidebarPlaces({
     [worktrees, worktreeId]
   )
   const prState = pr && pr.state !== UNCACHED_LINKED_PR_STATE ? pr.state : null
-  // Docked, the place opens beside the column; otherwise the session comes back first.
+  // Items open over the session, so a drawer closes first.
   const go = (open: () => void) => () => {
     if (!sidebar.docked) {
       sidebar.close()
@@ -67,8 +68,8 @@ export function MobileSessionSidebarPlaces({
     key,
     label,
     icon,
-    current: sidebar.docked && activePanel === key,
-    onPress: go(() => handlePanelTap(key))
+    current: false,
+    onPress: () => onOpenPanel(key)
   })
   const places: Place[] = [
     // A bot's home isn't a repository: its Items take Source control's place.

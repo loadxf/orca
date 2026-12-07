@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useContext, useRef, useState, type ReactNode } from 'react'
 import type { HostInstance } from 'react-native'
 import { ChevronLeft, ExternalLink, MoreHorizontal, RefreshCw, X } from 'lucide-react-native'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
@@ -7,6 +7,7 @@ import { NavBar } from '../../components/nav-bar/NavBar'
 import { NavBarButton } from '../../components/nav-bar/NavBarButton'
 import { PullDownMenu } from '../../components/nav-bar/PullDownMenu'
 import { useRefreshHint } from '../../query/refresh-hint'
+import { DockCloseAsBackContext } from '../../session/dock-close-as-back'
 
 type Props = {
   embedded: boolean
@@ -49,6 +50,7 @@ export function MobileSourceControlHeader({
   const t = useMobileTranslation()
   // Here, not in the panel, so the hint's timers re-render only the bar.
   const showRefreshLine = useRefreshHint(refreshing)
+  const closeAsBack = useContext(DockCloseAsBackContext)
   const moreRef = useRef<HostInstance>(null)
   const [menuOpen, setMenuOpen] = useState(false)
   const actions: ActionSheetAction[] = [
@@ -80,7 +82,8 @@ export function MobileSourceControlHeader({
   ]
   const closeButton = (
     <NavBarButton
-      icon={X}
+      // Beside a Back of its own (a folder's), the close stays an X.
+      icon={closeAsBack && !backInPlace ? ChevronLeft : X}
       onPress={onClose}
       accessibilityLabel={t('sourceControl.header.close', 'Close source control')}
     />
