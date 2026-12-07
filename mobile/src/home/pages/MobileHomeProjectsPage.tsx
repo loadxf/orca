@@ -16,6 +16,7 @@ import { MobileAgentListRows, type AgentListRowHandlers } from '../../agents/Mob
 import type { ActionSheetAction } from '../../components/sheets/ActionSheetModal'
 import { MobileStateView } from '../../components/feedback/MobileStateView'
 import { FoldAllButton } from '../../components/list/FoldAllButton'
+import { SectionIconButton } from '../../components/list/SectionIconButton'
 import { NavBarButton } from '../../components/nav-bar/NavBarButton'
 import { hostPickerOptions } from '../../host-catalog/selection/use-connected-host-picker'
 import { PullDownMenu } from '../../components/nav-bar/PullDownMenu'
@@ -31,10 +32,12 @@ import { formatTimeAgo } from '../../worktree/agent-lineage/agent-row-display'
 import { homeListStylesSheet } from '../home-list-styles'
 import { MobileHomeSectionHeading } from '../MobileHomeSectionHeading'
 import type { MobileHomeData } from '../use-mobile-home-data'
+import { botChatWorkspaces, isBotChatRow } from '../bots/bot-chat-workspaces'
 import { MobileHomeProjectsBottomBar } from './MobileHomeProjectsBottomBar'
 import { MobileHomePageEmpty } from './MobileHomePageEmpty'
 import { useHomePageComputer } from './MobileHomePageComputer'
 import { useProjectListCollapsed } from './use-project-list-collapsed'
+import { useHomePanes } from '../menu/home-panes'
 import {
   MobileHomePageHeader,
   MobileHomePageTitle,
@@ -76,6 +79,9 @@ export function MobileHomeProjectsPage(props: {
   const [barHeight, setBarHeight] = useState(0)
   const [refreshing, setRefreshing] = useState(false)
   const moreRef = useRef<HostInstance>(null)
+  // Beside the menu (two panes) ⋯ joins the title row, so an empty bar folds away; one pane keeps
+  // it in the bar, which a closed iPhone Duo lays down its side column.
+  const moreInTitle = useHomePanes() !== null
   const { onBarHeightChange } = props
   const onBarHeight = useCallback(
     (height: number) => {
@@ -87,9 +93,18 @@ export function MobileHomeProjectsPage(props: {
   // An unpaired computer's filter falls back to every computer.
   const hostFilter = hosts.some((host) => host.id === pickedHost) ? pickedHost : null
   const { now } = data.agentList
+  // Bots aren't projects: their chats and workers are on the Bots page and in Recents.
+  const { bots, worktreeInfo } = data
+  const botWorkers = useMemo(() => botChatWorkspaces({ bots, worktreeInfo }), [bots, worktreeInfo])
   const list = useMemo(
-    () => buildAgentList(data.agentList, { view, hostFilter, query }),
-    [data.agentList, view, hostFilter, query]
+    () =>
+      buildAgentList(data.agentList, {
+        view,
+        hostFilter,
+        query,
+        hidden: (row) => isBotChatRow(row, botWorkers)
+      }),
+    [data.agentList, view, hostFilter, query, botWorkers]
   )
   const nameDesktops = hosts.length > 1 && hostFilter === null
   const searching = query.trim().length > 0
@@ -257,13 +272,15 @@ export function MobileHomeProjectsPage(props: {
         onBack={props.onBack}
         computer={shownComputer}
         trailing={
-          <NavBarButton
-            ref={moreRef}
-            icon={Ellipsis}
-            accessibilityLabel={t('agents.options.more', 'More')}
-            active={menuOpen}
-            onPress={() => setMenuOpen(true)}
-          />
+          moreInTitle ? undefined : (
+            <NavBarButton
+              ref={moreRef}
+              icon={Ellipsis}
+              accessibilityLabel={t('agents.options.more', 'More')}
+              active={menuOpen}
+              onPress={() => setMenuOpen(true)}
+            />
+          )
         }
       />
       <ScrollAnimated.ScrollView
@@ -287,7 +304,27 @@ export function MobileHomeProjectsPage(props: {
           title={title}
           tabTitle={tabTitle}
           computer={shownComputer}
-          accessory={foldAll}
+          // As the computer page's Projects header: Collapse all by the title, "+" at the end.
+          accessory={
+            <>
+              {foldAll}
+              {props.onNewWorkspace || moreInTitle ? <View style={styles.fill} /> : null}
+              {props.onNewWorkspace ? (
+                <SectionIconButton
+                  accessibilityLabel={t('hostScreen.hostBottomBar.newWorkspace', 'New workspace')}
+                  onPress={props.onNewWorkspace}
+                />
+              ) : null}
+              {moreInTitle ? (
+                <SectionIconButton
+                  ref={moreRef}
+                  icon={Ellipsis}
+                  accessibilityLabel={t('agents.options.more', 'More')}
+                  onPress={() => setMenuOpen(true)}
+                />
+              ) : null}
+            </>
+          }
         />
         <View style={styles.content}>{body}</View>
       </ScrollAnimated.ScrollView>
@@ -384,5 +421,6 @@ function AgentsEmpty(props: { title: string; message?: string }) {
 }
 
 const stylesSheet = themedStyleSheet(() => ({
-  content: { paddingHorizontal: spacing.lg }
+  content: { paddingHorizontal: spacing.lg },
+  fill: { flex: 1 }
 }))

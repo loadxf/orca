@@ -90,12 +90,27 @@ const STATUS_SECTIONS: readonly Exclude<AgentStatusGroup, 'idle'>[] = [
 
 export function buildAgentList(
   input: AgentListInput,
-  options: Readonly<{ view: AgentListView; hostFilter: string | null; query: string }>
+  options: Readonly<{
+    view: AgentListView
+    hostFilter: string | null
+    query: string
+    /** Rows another list owns, such as a bot's chats on the Projects page. */
+    hidden?: (row: AgentListRow) => boolean
+  }>
 ): { sections: AgentListSection[]; anyLive: boolean } {
   const { view } = options
+  const { hidden } = options
+  // Another list's rows go with every worker under them, before anything reads or counts them.
+  const prune = (rows: readonly AgentListRow[]): AgentListRow[] =>
+    hidden
+      ? rows.filter((row) => !hidden(row)).map((row) => ({ ...row, workers: prune(row.workers) }))
+      : [...rows]
   const hosts = input.hosts
     .filter((host) => options.hostFilter === null || host.id === options.hostFilter)
-    .map((host) => hostAgents(input, host.id))
+    .map((host) => {
+      const agents = hostAgents(input, host.id)
+      return hidden ? { ...agents, roots: prune(agents.roots) } : agents
+    })
   // With no desktop read this session, an empty list says nothing about running agents.
   const anyLive = hosts.some((host) => host.live)
   const nameDesktop = input.hosts.length > 1 && options.hostFilter === null

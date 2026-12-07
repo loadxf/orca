@@ -189,7 +189,8 @@ export function HostWorkspaceList({
             collapsed={collapsedGroups.has(PROJECTS_SECTION_GROUP_KEY) && !searching}
             pending={pendingCollapseKeys.has(PROJECTS_SECTION_GROUP_KEY)}
             onToggle={() => toggleCollapsed(PROJECTS_SECTION_GROUP_KEY)}
-            action={foldAllButton}
+            foldAll={foldAllButton}
+            onNew={canCreate ? actions.openNewWorktreeModal : undefined}
           />
         )
       }
@@ -221,7 +222,9 @@ export function HostWorkspaceList({
       toggleCollapsed,
       bots,
       searching,
-      foldAllButton
+      foldAllButton,
+      canCreate,
+      actions.openNewWorktreeModal
     ]
   )
 

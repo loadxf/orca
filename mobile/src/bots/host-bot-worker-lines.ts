@@ -97,16 +97,31 @@ export function hostBotWorkerCounts(
   )
 }
 
-/** The worktree ids of a bot's workers, children included: what its row's counts are made of. */
+/** The worktree ids of a bot's workers and every workspace under them, as its worker lines list them. */
 export function hostBotWorkerIds(homeRow: Worktree, lineage: HostBotLineage): string[] {
-  const { childWorktrees } = getFolderWorkspaceChildWorktrees(
+  const { childWorktrees, lineageChildrenByParentIdentity } = getFolderWorkspaceChildWorktrees(
     composeWorktreeHostIdentity(lineage.hostOf(homeRow), homeRow.worktreeId),
     lineage.childrenByParentIdentity
   )
-  return childWorktrees.flatMap((worker) => {
-    const row = lineage.rowByIdentity.get(getWorktreeHostIdentity(worker))
-    return row ? [row.worktreeId] : []
-  })
+  const ids: string[] = []
+  // An older host's lineage can loop; each workspace counts once.
+  const seen = new Set<string>()
+  const visit = (worktree: HostWorktree) => {
+    const identity = getWorktreeHostIdentity(worktree)
+    if (seen.has(identity)) {
+      return
+    }
+    seen.add(identity)
+    const row = lineage.rowByIdentity.get(identity)
+    if (row) {
+      ids.push(row.worktreeId)
+    }
+    for (const child of lineageChildrenByParentIdentity.get(identity) ?? []) {
+      visit(child)
+    }
+  }
+  childWorktrees.forEach(visit)
+  return ids
 }
 
 /** One worker's workspace by its id, and its lines: its own first, then its children's. */
