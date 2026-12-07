@@ -1,4 +1,5 @@
 import {
+  useContext,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -17,12 +18,17 @@ import {
 import { pageBarRailIconName } from '../../mobile-web-shell/header-rail/page-bar-rail-icons'
 import {
   NavBarRailCollectorContext,
+  NavBarRailContext,
   setRailPressAnchor,
   type NavBarRailButtonProps,
   type NavBarRailCollector,
   type NavBarSlots
 } from './nav-bar-rail-context'
-import { railTopOrder } from './nav-bar-rail-order'
+import { holdsSidebarButton, railTopOrder } from './nav-bar-rail-order'
+import { PanelLeft } from 'lucide-react-native'
+import { NavBarButton } from './NavBarButton'
+import { useMobileTranslation } from '../../i18n/use-mobile-translation'
+import { useMenuDrawerGrant } from '../../session/use-menu-drawer-grant'
 import { leavePageThroughGuards } from './page-leave-guards'
 import { createPageBarRailClaims, type PageBarRailClaims } from './page-bar-rail-claims'
 import { recomputeOn } from '../../hooks/recompute-on'
@@ -168,11 +174,29 @@ const noClaims = { subscribe: () => () => undefined, top: () => null }
  * the one mounted last (a sub-page's over its screen's) holds the column.
  */
 export function usePageNavBarRail(
-  leading: ReactNode,
+  barLeading: ReactNode,
   trailing: ReactNode,
   enabled: boolean
 ): NavBarSlots {
   const client = usePageBridgeClientIfPresent()
+  const t = useMobileTranslation()
+  // A detail beside the computer's list (whose bar has it) leaves the main menu to the list.
+  const besideMenu = useContext(NavBarRailContext)?.menu === null
+  const menuDrawer = useMenuDrawerGrant() && !besideMenu
+  // Every page's bar (not a sheet's) leads with the app's main menu, the native drawer, whatever the layout.
+  const leading =
+    enabled && menuDrawer && !holdsSidebarButton(barLeading) ? (
+      <>
+        <NavBarButton
+          icon={PanelLeft}
+          accessibilityLabel={t('session.header.openMenu', 'Open menu')}
+          onPress={() => leavePageThroughGuards(() => client?.notifyNavigate('/menu', false))}
+        />
+        {barLeading}
+      </>
+    ) : (
+      barLeading
+    )
   const focused = useScreenFocused()
   const geometry = usePageGeometry()
   const [mounted] = useState(() => (nextOwner += 1))

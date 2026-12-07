@@ -1,5 +1,6 @@
 import {
   Children,
+  useCallback,
   Fragment,
   isValidElement,
   useContext,
@@ -9,16 +10,26 @@ import {
   useSyncExternalStore,
   type ReactNode
 } from 'react'
-import { useRouter } from 'expo-router'
+import { useFocusEffect, usePathname, useRouter } from 'expo-router'
+import { PanelLeft } from 'lucide-react-native'
+import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { useScreenFocused } from '../../navigation/use-screen-focused'
-import { useSideRailContent, useSideRailStrip } from '../../layout/side-rail'
+import {
+  isSideRailFocusedLast,
+  markSideRailFocused,
+  useSideRailContent,
+  useSideRailStrip
+} from '../../layout/side-rail'
 import { useMenuBarButtons } from '../../home/menu/MobileHomeMenuBar'
 import { MenuRailColumn, menuRailFits } from '../../home/menu/MobileHomeMenuRail'
 import { useHomePanes } from '../../home/menu/home-panes'
 import { requestHomeMenuIntent, useHomeMenuData } from '../../home/menu/home-menu-bridge'
-import { NavBarButtonInRailContext } from './NavBarButton'
+import { NavBarButton, NavBarButtonInRailContext } from './NavBarButton'
 import { NavBarRailContext, type NavBarSlots } from './nav-bar-rail-context'
-import { railTopOrder } from './nav-bar-rail-order'
+import { holdsSidebarButton, railTopOrder } from './nav-bar-rail-order'
+import { leavePageThroughGuards } from './page-leave-guards'
+
+const MENU_PATHNAME = '/menu'
 
 const noSettings = () => {}
 
@@ -86,7 +97,7 @@ function NavBarRailColumn({ slot }: { slot: RailSlot }) {
  * column is too short for them, on a sheet's own bar (`enabled` false), and in two panes.
  */
 export function useNavBarRail(
-  leading: ReactNode,
+  barLeading: ReactNode,
   trailing: ReactNode,
   enabled: boolean
 ): NavBarSlots {
@@ -95,6 +106,26 @@ export function useNavBarRail(
   const strip = useSideRailStrip()
   const panes = useHomePanes()
   const router = useRouter()
+  const t = useMobileTranslation()
+  // Every screen's bar (not a sheet's) leads with the main menu, so it is always one tap away.
+  // A screen's leave guards (an unsaved edit, a dictation) settle first: a pick in the drawer leaves it.
+  const menuPress =
+    screen?.menu === undefined
+      ? () => leavePageThroughGuards(() => router.push(MENU_PATHNAME))
+      : screen.menu
+  const leading =
+    enabled && menuPress && !holdsSidebarButton(barLeading) ? (
+      <>
+        <NavBarButton
+          icon={PanelLeft}
+          accessibilityLabel={t('session.header.openMenu', 'Open menu')}
+          onPress={menuPress}
+        />
+        {barLeading}
+      </>
+    ) : (
+      barLeading
+    )
   const paired = (useHomeMenuData()?.hostCatalog.length ?? 0) > 0
   const counts = { top: buttonCount(leading), bottom: buttonCount(trailing) }
   const fits = (newChat: boolean) =>
@@ -103,15 +134,31 @@ export function useNavBarRail(
   const startNewChat =
     screen?.onNewChat ??
     (paired
-      ? () => {
-          requestHomeMenuIntent({ kind: 'new-chat' })
-          router.dismissTo('/')
-        }
+      ? () =>
+          leavePageThroughGuards(() => {
+            requestHomeMenuIntent({ kind: 'new-chat' })
+            router.dismissTo('/')
+          })
       : undefined)
   const onNewChat = startNewChat && fits(true) ? startNewChat : undefined
   const { primary } = useMenuBarButtons({ onOpenSettings: noSettings, onNewChat })
+  // Kept while the drawer opens and closes over this screen, so its buttons never pop into the bar.
+  const [owner] = useState(() => Symbol('nav-bar-rail'))
+  useFocusEffect(
+    useCallback(() => {
+      // A sheet's bar keeps its buttons, so it never claims the column under the drawer.
+      if (enabled) {
+        markSideRailFocused(owner)
+      }
+    }, [owner, enabled])
+  )
+  const underDrawer = usePathname() === MENU_PATHNAME && isSideRailFocusedLast(owner)
   const shown =
-    enabled && focused && panes === null && counts.top + counts.bottom > 0 && fits(false)
+    enabled &&
+    (focused || underDrawer) &&
+    panes === null &&
+    counts.top + counts.bottom > 0 &&
+    fits(false)
   const [slot] = useState(createRailSlot)
   useLayoutEffect(() => {
     slot.write({

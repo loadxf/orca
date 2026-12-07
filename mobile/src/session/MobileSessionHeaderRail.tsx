@@ -1,4 +1,4 @@
-import { ChevronLeft, MoreHorizontal, PanelLeft } from 'lucide-react-native'
+import { Bot, ChevronLeft, MoreHorizontal, PanelLeft } from 'lucide-react-native'
 import { useRef } from 'react'
 import type { HostInstance } from 'react-native'
 import { NavBarButton, NavBarButtonInRailContext } from '../components/nav-bar/NavBarButton'
@@ -18,7 +18,8 @@ const noSettings = () => {}
 
 /**
  * A chat's header buttons down a closed iPhone Duo's side status column, as Home's menu lays its
- * bar there: the menu, Back and the tab count under the clock, ⋯ at the foot over New chat.
+ * bar there: the menu, the tab count right under it and Back under the clock; the bots panel and ⋯
+ * at the foot over New chat.
  */
 export function MobileSessionHeaderRail(props: {
   header: BridgeHeaderRail
@@ -56,13 +57,6 @@ export function MobileSessionHeaderRail(props: {
                 onPress={() => onPress('menu')}
               />
             ) : null}
-            {header.back ? (
-              <NavBarButton
-                accessibilityLabel={t('session.header.backToWorktrees', 'Back to worktrees')}
-                icon={ChevronLeft}
-                onPress={() => onPress('back')}
-              />
-            ) : null}
             <TabCountContext.Provider value={header.tabCount}>
               <NavBarButton
                 icon={TabCountGlyph}
@@ -72,10 +66,24 @@ export function MobileSessionHeaderRail(props: {
                 onPress={() => onPress('tabs')}
               />
             </TabCountContext.Provider>
+            {header.back ? (
+              <NavBarButton
+                accessibilityLabel={t('session.header.backToWorktrees', 'Back to worktrees')}
+                icon={ChevronLeft}
+                onPress={() => onPress('back')}
+              />
+            ) : null}
           </>
         }
         bottom={
           <>
+            {header.bots ? (
+              <NavBarButton
+                accessibilityLabel={t('home.tabs.bots', 'Bots')}
+                icon={Bot}
+                onPress={() => onPress('bots')}
+              />
+            ) : null}
             <NavBarButton
               ref={moreRef}
               accessibilityLabel={t('session.header.moreActions', 'More session actions')}
@@ -97,5 +105,5 @@ export function sessionHeaderRailFits(
   newChat: boolean
 ): boolean {
   const top = Number(header.back) + Number(header.menu) + 1
-  return menuRailFits(height, { top, bottom: 1, newChat })
+  return menuRailFits(height, { top, bottom: 1 + Number(header.bots === true), newChat })
 }

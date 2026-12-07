@@ -34,6 +34,7 @@ import { useTopChromeSpace } from '../layout/use-top-chrome-space'
 import { useKeyboardPersistingTaps } from '../platform/keyboard/keyboard-persisting-taps'
 import { useMenuDrawerGrant } from './use-menu-drawer-grant'
 import { useSessionHeaderRail } from './use-session-header-rail'
+import { MENU_BOTS_PANEL_HREF } from '../home/menu/menu-drawer-panel'
 import { sessionTabCount } from './session-tab-count'
 import type {
   BridgeHeaderRailAnchor,
@@ -79,9 +80,9 @@ export function MobileSessionHeader({
     openSessionTabActionSheetAfterKeyboardDismiss,
     standalone
   } = controller
-  // Opened from a computer's page, which a phone stacks under the chat: Back returns to it, and the
-  // menu stays beside it. Home's chats stand alone; a docked workspace pane leads back instead.
-  const showBack = !menuDrawer || (!standalone && !sidebar.docked)
+  // Opened from a computer's page, which is stacked under the chat: Back returns to it, and the menu
+  // stays beside it. Home's chats stand alone.
+  const showBack = !menuDrawer || !standalone
   // A switched-back terminal shows its last screen at once; only a slow catch-up shows the refresh line.
   const catchingUp = useSyncExternalStore(terminalResume.subscribe, terminalResume.anyCatchingUp)
   // While offline the header already says so; a resume queued for the reconnect isn't a refresh.
@@ -90,6 +91,8 @@ export function MobileSessionHeader({
   const topChrome = useTopChromeSpace()
   // Why: the first tap must reach the bar with the keyboard open instead of only dismissing it (#5106).
   const keepsKeyboard = useKeyboardPersistingTaps('handled')
+  // A pick in the bots panel can close this chat, so its drafts and dictation settle first.
+  const openBots = () => requestLeave(() => controller.router.push(MENU_BOTS_PANEL_HREF))
   // The clock only re-reads agent states; with no tabs there is nothing to age.
   const now = useNow(60_000, controller.visibleTabs.length > 0)
   const tabs = useMobileSessionTabSummaries(controller, homeChatId, now)
@@ -110,6 +113,8 @@ export function MobileSessionHeader({
       setShowHeaderMoreActions(true)
     } else if (button === 'newChat') {
       requestLeave(rail.startNewChat, true)
+    } else if (button === 'bots') {
+      openBots()
     } else {
       sidebar.toggle()
     }
@@ -121,7 +126,9 @@ export function MobileSessionHeader({
       menu: menuDrawer,
       tabCount: tabCount.count,
       needYou: tabCount.needYou,
-      sidebarOpen: sidebar.open
+      sidebarOpen: sidebar.open,
+      // The bots panel is the menu drawer's, so it shows where the drawer does.
+      bots: menuDrawer
     },
     railPress
   )
@@ -137,9 +144,20 @@ export function MobileSessionHeader({
     : worktreeName || t('session.header.terminalTitle', 'Terminal')
   // A bot's place line says how it's doing (Paused, Working…), as its header always has.
   const place = routeBot && botStatus ? `${routeBot.bot.name} · ${botStatus.line}` : workspace
+  // The main menu first, as on every screen; beside a docked pane, Back moves into ⋯ so the bar
+  // keeps two buttons.
+  const backInBar = showBack && !sidebar.docked
   const leading = (
     <>
-      {showBack ? (
+      {menuDrawer && !(sidebar.docked && sidebar.open) ? (
+        <NavBarButton
+          accessibilityLabel={t('session.header.openMenu', 'Open menu')}
+          icon={PanelLeft}
+          // The menu slides over this chat, which stays open under it.
+          onPress={press(requestOpenMenu)}
+        />
+      ) : null}
+      {backInBar ? (
         <NavBarButton
           accessibilityLabel={t('session.header.backToWorktrees', 'Back to worktrees')}
           icon={ChevronLeft}
@@ -156,14 +174,6 @@ export function MobileSessionHeader({
           }
           icon={sidebar.open ? PanelLeftClose : PanelLeftOpen}
           onPress={press(sidebar.toggle)}
-        />
-      ) : null}
-      {menuDrawer && !(sidebar.docked && sidebar.open) ? (
-        <NavBarButton
-          accessibilityLabel={t('session.header.openMenu', 'Open menu')}
-          icon={PanelLeft}
-          // The menu slides over this chat, which stays open under it.
-          onPress={press(requestOpenMenu)}
         />
       ) : null}
     </>
@@ -256,6 +266,9 @@ export function MobileSessionHeader({
         controller={controller}
         anchorRef={moreRef}
         anchorRect={inRail ? railAnchor : null}
+        // A bar has no room for a third button, so ⋯ holds Bots; the side column has its own.
+        onOpenBots={menuDrawer && !inRail ? openBots : undefined}
+        onBack={showBack && !backInBar ? requestLeaveSession : undefined}
       />
     </View>
   )

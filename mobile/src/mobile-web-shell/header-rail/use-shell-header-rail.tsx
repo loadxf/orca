@@ -1,6 +1,11 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useFocusEffect, usePathname, useRouter } from 'expo-router'
-import { useSideRailContent, useSideRailStrip } from '../../layout/side-rail'
+import {
+  isSideRailFocusedLast,
+  markSideRailFocused,
+  useSideRailContent,
+  useSideRailStrip
+} from '../../layout/side-rail'
 import { useHomePanes } from '../../home/menu/home-panes'
 import { requestHomeMenuIntent } from '../../home/menu/home-menu-bridge'
 import {
@@ -30,8 +35,6 @@ type HeaderClaim =
 type WindowFrame = { x: number; y: number; width: number; height: number }
 
 const MENU_PATHNAME = '/menu'
-// The shell screen focused last: the one the menu drawer opens over when it opens.
-let focusedLast: symbol | null = null
 
 /**
  * The chat header's buttons this shell screen draws in a closed iPhone Duo's side status column,
@@ -56,13 +59,13 @@ export function useShellHeaderRail(args: {
   const [focused, setFocused] = useState(false)
   useFocusEffect(
     useCallback(() => {
-      focusedLast = owner
+      markSideRailFocused(owner)
       setFocused(true)
       return () => setFocused(false)
     }, [owner])
   )
   // Kept while the drawer opens and closes over this chat, so its buttons never pop into the bar.
-  const underDrawer = usePathname() === MENU_PATHNAME && focusedLast === owner
+  const underDrawer = usePathname() === MENU_PATHNAME && isSideRailFocusedLast(owner)
   const held = claim?.sessionId === sessionId ? claim : null
   const shown =
     held !== null &&
@@ -86,8 +89,11 @@ export function useShellHeaderRail(args: {
           : false
   const withNewChat = shown && fits(true)
   const drawn = withNewChat || (shown && fits(false))
+  // The chat header's latest claim, which comes back when a page bar over it is released.
+  const lastHeader = useRef<HeaderClaim | null>(null)
   const reportClaim = useCallback(
-    (next: BridgeHeaderRail | null) =>
+    (next: BridgeHeaderRail | null) => {
+      lastHeader.current = next === null ? null : { sessionId, header: next }
       setClaim((previous) =>
         next === null
           ? previous?.header
@@ -96,7 +102,8 @@ export function useShellHeaderRail(args: {
           : previous?.sessionId === sessionId && sameHeaderRail(previous.header ?? null, next)
             ? previous
             : { sessionId, header: next }
-      ),
+      )
+    },
     [sessionId]
   )
   // A release names its owner, so a page bar leaving never drops the one that replaced it.
@@ -105,7 +112,7 @@ export function useShellHeaderRail(args: {
       setClaim((previous) =>
         next === null || owner === null
           ? previous?.bar && (owner === null || previous.bar.owner === owner)
-            ? null
+            ? lastHeader.current
             : previous
           : previous?.sessionId === sessionId &&
               previous.bar?.owner === owner &&

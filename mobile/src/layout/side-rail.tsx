@@ -27,7 +27,9 @@ type SideRailOwner = symbol
 type RailContent = { owner: SideRailOwner; node: ReactNode }
 
 function createRailStore() {
-  let content: RailContent | null = null
+  // Every screen's claim, the newest on top: one taken down hands the strip back to the one under it,
+  // which never has to claim again (a screen under the menu drawer, say).
+  let claims: RailContent[] = []
   const listeners = new Set<() => void>()
   const notify = () => {
     for (const listener of listeners) {
@@ -35,7 +37,7 @@ function createRailStore() {
     }
   }
   return {
-    read: () => content,
+    read: () => claims.at(-1) ?? null,
     subscribe: (listener: () => void) => {
       listeners.add(listener)
       return () => {
@@ -43,17 +45,30 @@ function createRailStore() {
       }
     },
     show: (owner: SideRailOwner, node: ReactNode) => {
-      content = { owner, node }
+      claims = [...claims.filter((claim) => claim.owner !== owner), { owner, node }]
       notify()
     },
-    // Only the screen that showed it takes it down, so a screen leaving never hides its successor's.
     hide: (owner: SideRailOwner) => {
-      if (content?.owner === owner) {
-        content = null
+      const kept = claims.filter((claim) => claim.owner !== owner)
+      if (kept.length !== claims.length) {
+        claims = kept
         notify()
       }
     }
   }
+}
+
+// The screen focused last that draws in the strip: the one the menu drawer opens over, which keeps
+// its buttons there meanwhile. One for every kind of screen, so a covered screen never takes it.
+let focusedLastOwner: symbol | null = null
+
+/** Marks `owner`'s screen as the one focused last, from its focus effect. */
+export function markSideRailFocused(owner: symbol): void {
+  focusedLastOwner = owner
+}
+
+export function isSideRailFocusedLast(owner: symbol): boolean {
+  return focusedLastOwner === owner
 }
 
 type RailStore = ReturnType<typeof createRailStore>

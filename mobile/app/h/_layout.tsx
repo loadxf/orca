@@ -19,10 +19,15 @@ import { usePageOwnsHostArea } from '../../src/mobile-web-shell/routing/page-own
 import { isOverlayPageRoute } from '../../src/new-workspace/overlay-page-route'
 import { MobileDictationHostProvider } from '../../src/dictation/mobile-dictation-host'
 import { MobileDictationPillLayer } from '../../src/dictation/MobileDictationPill'
+import {
+  NavBarRailContext,
+  type NavBarRail
+} from '../../src/components/nav-bar/nav-bar-rail-context'
 
 // Keep at least this much room for the detail pane when resizing the sidebar.
 const MIN_DETAIL_WIDTH = 320
 const RESIZE_EDGE_WIDTH = 24
+const BESIDE_HOST_LIST: NavBarRail = { menu: null }
 
 // Clamp restored sidebar width to current window so a smaller device retains usable detail space.
 function clampSidebarToWindow(width: number, windowWidth: number): number {
@@ -69,7 +74,7 @@ export default function HostGroupLayout() {
   const sidebarDrawnHere =
     Platform.OS === 'web' ? pageOwnsHostArea : !(pathname === `/h/${hostId}` && hostAreaServing)
   // A workspace's chats bring their own left pane (the workspace's listing), so the computer's list
-  // steps aside for them; its All workspaces row leads back here. A bot group has no workspace
+  // steps aside for them; the chat's Back leads back here. A bot group has no workspace
   // listing, so its room keeps the computer's list beside it.
   const workspaceSession = !!hostId && pathname.startsWith(`/h/${hostId}/session/`)
   const showSidebar = isWideLayout && !!hostId && sidebarDrawnHere && !workspaceSession
@@ -128,7 +133,10 @@ export default function HostGroupLayout() {
           {foldGap > 0 ? <View style={{ width: foldGap }} /> : null}
           <View style={styles.detail}>
             <HostAreaServingContext.Provider value={setHostAreaServing}>
-              <HostStack animation={showSidebar ? 'none' : 'default'} />
+              {/* Beside the computer's list, whose bar holds the main menu, a detail's bar has none. */}
+              <NavBarRailContext value={showSidebar ? BESIDE_HOST_LIST : null}>
+                <HostStack animation={showSidebar ? 'none' : 'default'} />
+              </NavBarRailContext>
             </HostAreaServingContext.Provider>
           </View>
         </View>

@@ -4,6 +4,8 @@ import { createContext, type ComponentType, type ReactNode } from 'react'
 export type NavBarRail = Readonly<{
   /** Absent until something can start a chat. */
   onNewChat?: () => void
+  /** The main menu button's press (Home's pages go back to the menu); null where the menu shows already. */
+  menu?: (() => void) | null
 }>
 
 export const NavBarRailContext = createContext<NavBarRail | null>(null)
@@ -18,7 +20,8 @@ export type UseNavBarRail = (
   enabled: boolean
 ) => NavBarSlots
 
-const useBarOwnButtons: UseNavBarRail = (leading, trailing) => ({
+/** Keeps a bar's buttons in it: the default, and for bars inside another screen's panel. */
+export const useBarOwnButtons: UseNavBarRail = (leading, trailing) => ({
   leading,
   trailing,
   hidden: false
