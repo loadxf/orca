@@ -21,7 +21,7 @@ export function ForkModelSwitchDivider({
 }): React.JSX.Element {
   const t = useTranslate()
   const model = launchModelLabel(continued.agent, continued.model)
-  const label = t('fork.continueWithModel.divider', 'Continued on {{agent}}, from {{fromAgent}}', {
+  const label = t('fork.continueWithModel.divider', 'Changed to {{agent}}, from {{fromAgent}}', {
     agent: [agentName(continued.agent), model].filter(Boolean).join(' · '),
     fromAgent: agentName(continued.fromAgent)
   })

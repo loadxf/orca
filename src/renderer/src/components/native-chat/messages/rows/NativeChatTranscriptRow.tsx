@@ -1,4 +1,5 @@
 import type { BotChatIdentity } from '../../../bots/use-bot-chat-identity'
+import { isEarlierChatRow } from '../../../../../../shared/fork-bots/fork-chat-earlier'
 import { memo, useContext } from 'react'
 import { cn } from '@/lib/class-names'
 import type { RuntimeFileOperationArgs } from '@/runtime/files/runtime-file-client-types'
@@ -261,6 +262,7 @@ export const NativeChatTranscriptRow = memo(function NativeChatTranscriptRow({
           }
           fork={
             fork &&
+            !isEarlierChatRow(message) &&
             nativeChatSlotOffersFork(slot, { chat: fork, latestTurnKey: context.latestTurnKey })
               ? fork.rowAction
               : undefined

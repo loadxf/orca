@@ -83,6 +83,10 @@ import {
   ForkUnarchiveChatParams
 } from '../fork-bots/fork-chat-actions'
 import {
+  ForkReadChatEarlierParams,
+  ForkRewindChatParams
+} from '../fork-bots/fork-chat-earlier-params'
+import {
   ForkContinueWithModel,
   ForkContinueWithModelLimitParams
 } from '../fork-bots/fork-continue-with-model'
@@ -1421,7 +1425,9 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.fork.handoffChat': ForkHandoffChatParams,
   'bots.fork.proposeSkill': ForkProposeSkill,
   'bots.fork.proposeSoul': ForkProposeSoul,
+  'bots.fork.readChatEarlier': ForkReadChatEarlierParams,
   'bots.fork.reviewAssistantChatsNow': null,
+  'bots.fork.rewindChat': ForkRewindChatParams,
   'bots.fork.searchMemory': ForkSearchMemory,
   'bots.fork.setAssistantAlwaysAllow': AssistantSetAlwaysAllow,
   'bots.fork.setAssistantFollowUps': AssistantSetFollowUps,

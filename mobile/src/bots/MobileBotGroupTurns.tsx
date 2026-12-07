@@ -38,6 +38,8 @@ import { nativeChatAutomationTurnKeys } from '../../../src/shared/native-chat/tr
 import { nativeChatActingTurnKeys } from '../../../src/shared/native-chat/transcript/turns/native-chat-acting-turns'
 import { projectStructuredAgentStartItem } from '../../../src/shared/native-chat/transcript/messages/structured-agent-start-projection'
 import { botCodedText } from '../../../src/shared/bots/bot-failure-copy'
+import { nativeChatMessageCopyText } from '../../../src/shared/native-chat/transcript/messages/native-chat-message-copy-text'
+import { MobileSourceCopyButton } from '../components/code-presentation/MobileSourceCopyButton'
 import { useThemedStyles } from '../theme/themed-styles'
 
 export type MobileBotGroupSession = StructuredMobileSession & {
@@ -208,6 +210,12 @@ export function MobileBotGroupTurn({
       ),
     [messages, fold, undrawn, turn.operationId, turn.answer]
   )
+  // The member's whole reply, as a chat's reply Copy copies it.
+  const replyText = shown
+    .filter((message) => message.role === 'assistant')
+    .map((message) => nativeChatMessageCopyText(message))
+    .filter(Boolean)
+    .join('\n\n')
   return (
     // Group turns keep the action sheet for every link; the phone's link setting isn't read here.
     <MobileNativeChatRowOverlaysHost
@@ -291,6 +299,12 @@ export function MobileBotGroupTurn({
                     }
                     fontScale={1}
                   />
+                  {replyText ? (
+                    <MobileSourceCopyButton
+                      text={replyText}
+                      accessibilityLabel={t('chat.message.copyMessage', 'Copy message')}
+                    />
+                  ) : null}
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={t('bots.groups.replyToValue', 'Reply to {{value0}}', {

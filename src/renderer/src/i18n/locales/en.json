@@ -22344,11 +22344,7 @@
         "refused": "Orca couldn't go back to this message. Check the conversation before continuing.",
         "unavailable": "Wait for the chat to finish connecting.",
         "pending": "Wait for the conversation to go back to the earlier message.",
-        "title": "Rewind to here?",
-        "confirmation": "Discard this message and everything after it? The message returns to the composer so you can edit and resend it. File changes on disk are kept.",
-        "confirm": "Rewind",
-        "cancel": "Cancel",
-        "action": "Rewind to here"
+        "cancel": "Cancel"
       },
       "drop": {
         "messageTitle": "Drop to attach to this message",

@@ -2,10 +2,8 @@ import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { structuredAgentSessionPayloadFingerprint } from '../../shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
 import type { BotAgent } from '../../shared/bots/bot-record-schemas'
 import type { BotLaunch } from '../../shared/bots/bot-launch'
-import { isTuiAgent } from '../../shared/agent-launch/catalog/tui-agent-config'
 import { formatAgentTypeLabel } from '../../shared/agent-status/presentation/agent-type-label'
 import { getAgentSessionOptionCatalog } from '../../shared/agent-session/options/agent-session-option-catalog'
-import { buildAgentSessionContinuationPrompt } from '../../shared/agent-session/conversation-context/agent-session-continuation'
 import {
   matchSwitchModelTarget,
   type SwitchModelCandidate
@@ -16,6 +14,8 @@ import { mintAgentSessionOperationId } from '../runtime/orchestration/mailbox/st
 import { agentSessionRecordShownName } from '../runtime/agent-session/records/agent-session-record-shown-name'
 import type { ProjectCatalog } from './bot-chat-projects'
 import { continueChatWithModel, readSwitchableChat } from './fork-continue-with-model'
+import { CHAT_SEED_CLOSING } from '../../shared/fork-bots/fork-chat-seed'
+import { chatContextPrompt, chatTranscriptPath } from './fork-chat-earlier'
 import { assertForkOwner } from './fork-owner-only'
 import type { ForkCaller } from './fork-caller'
 
@@ -58,33 +58,24 @@ async function buildSwitchCandidates(
 export async function buildFullChatContinuationPrompt(
   runtime: OrcaRuntimeService,
   sessionId: string,
-  extraInstructions?: string
+  extraInstructions?: string,
+  /** Replaces the ask to say where the chat stopped. */
+  closing?: string
 ): Promise<string> {
   const { host, record } = await readSwitchableChat(runtime, sessionId)
   const title = agentSessionRecordShownName(host.deps.store, record)
-  const reads = await host.journalReads(sessionId)
-  const rawContext = await reads.continuationContext()
-  const exported = await host.continuationContext({
-    sessionId,
-    workspaceId: record.location.workspaceId,
-    expectedCursor: rawContext.cursor
+  // Every record of the chat, so a chat switched again before its first message loses nothing.
+  const basePrompt = await chatContextPrompt(host, record, {
+    title: title ?? null,
+    closing,
+    transcriptPath: await chatTranscriptPath(host, record)
   })
-  const basePrompt =
-    exported.status === 'current'
-      ? (buildAgentSessionContinuationPrompt(
-          {
-            sourceKind: 'chat',
-            sourceAgent: isTuiAgent(record.provider) ? record.provider : null,
-            sourceTitle: title,
-            capturedText: exported.capturedText ?? '',
-            transcriptPath: exported.transcriptPath
-          },
-          exported.transcriptPath ? 'full' : 'focused'
-        ) ?? '')
-      : ''
   const parts = [
+    // A seed (`closing`) with no chat to carry is none.
     basePrompt ||
-      'Continue this conversation seamlessly with full context from the session so far.',
+      (closing
+        ? null
+        : 'Continue this conversation seamlessly with full context from the session so far.'),
     extraInstructions?.trim() || null
   ].filter((part): part is string => Boolean(part))
   return parts.join('\n\n')
@@ -167,10 +158,12 @@ export async function switchChatModel(
   }
 
   // Cross-provider switch carries full transcript snapshot and bot memory seamlessly.
+  // Rides the owner's next message, so the new agent answers that and never the hand-over.
   const prompt = await buildFullChatContinuationPrompt(
     runtime,
     record.sessionId,
-    'The user switched this chat to you. Retain full understanding of the conversation and context above, and stay ready for the user without repeating prior work.'
+    undefined,
+    CHAT_SEED_CLOSING
   )
   const continued = await continueChatWithModel({ runtime, catalog }, caller, {
     sessionId: record.sessionId,

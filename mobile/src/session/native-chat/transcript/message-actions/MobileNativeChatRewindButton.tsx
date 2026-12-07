@@ -1,14 +1,16 @@
 import { useContext } from 'react'
 import { Pressable, View } from 'react-native'
-import { Undo2 } from 'lucide-react-native'
+import { Pencil } from 'lucide-react-native'
 import { MobileNativeChatRewindContext } from './mobile-native-chat-rewind-context'
 import { useMobileTranslation } from '../../../../i18n/use-mobile-translation'
 import { pressedStyle, radii } from '../../../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../../../theme/themed-styles'
 import { useMobileColors } from '../../../../theme/use-mobile-color-scheme'
 import { MobileNativeChatRowOverlaysContext } from './mobile-native-chat-row-overlays'
+import { paddedIconButton } from '../../../../components/code-presentation/MobileSourceCopyButton'
 
-/** Desktop's "Rewind to here" beside a user row's time; renders nothing where the chat can't rewind to it. */
+/** Edit beside the person's message: the chat goes back to just before it and it returns to the
+ *  composer; renders nothing where the chat can't go back to it. */
 export function MobileNativeChatRewindButton({ itemId }: { itemId: string }) {
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
@@ -22,26 +24,20 @@ export function MobileNativeChatRewindButton({ itemId }: { itemId: string }) {
   if (rewind.disabledReason !== null) {
     return <View style={styles.button} />
   }
-  const label = t('chat.messageActionsSheet.rewind', 'Rewind to here')
+  const label = t('fork.messageActions.edit', 'Edit message')
   return (
     <Pressable
       style={({ pressed }) => [styles.button, pressed && pressedStyle]}
-      hitSlop={10}
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={() => openRewind(itemId)}
     >
-      <Undo2 size={14} color={colors.textMuted} />
+      <Pencil size={16} color={colors.textMuted} />
     </Pressable>
   )
 }
 
+// Padded to a 44 pt target like the reply's actions: the page ignores hitSlop.
 const stylesSheet = themedStyleSheet(() => ({
-  button: {
-    width: 24,
-    height: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radii.control
-  }
+  button: { ...paddedIconButton, borderRadius: radii.control }
 }))

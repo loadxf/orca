@@ -236,6 +236,8 @@ export function useStructuredAgentSession(args: StructuredAgentSessionViewArgs) 
     /** The transcript has caught up with the host since this pane last started reading. */
     readCurrent: transportEnabled && readCurrent,
     rewind,
+    /** Whether the host has said if this chat's agent goes back in place. */
+    rewindKnown: transportEnabled && rewindSupport !== undefined,
     conversationCommands,
     accountUsage,
     compactInstructions,

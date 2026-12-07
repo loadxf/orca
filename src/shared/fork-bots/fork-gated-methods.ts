@@ -39,6 +39,8 @@ export const FORK_GATED_RPC_METHODS: ReadonlySet<string> = new Set([
   'bots.fork.fileChat',
   'bots.fork.approveProjectJoin',
   'bots.fork.continueWithModel',
+  'bots.fork.readChatEarlier',
+  'bots.fork.rewindChat',
   // The assistant's own settings: refused to any agent outright (assistant-own-settings-gate.ts).
   'bots.fork.assistantSettings',
   'bots.fork.setAssistantAlwaysAllow',

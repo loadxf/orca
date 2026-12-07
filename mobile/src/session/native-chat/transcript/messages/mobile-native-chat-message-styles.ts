@@ -1,5 +1,6 @@
 import { StyleSheet } from 'react-native'
 import { feedback, radii, spacing, type, typography } from '../../../../theme/mobile-theme'
+import { dense } from '../../../../theme/mobile-density-scale'
 import { themedStyleSheet } from '../../../../theme/themed-styles'
 
 export const TEXT_SIZE = 17
@@ -27,14 +28,14 @@ export const TRANSCRIPT_TEXT_INDENT = TRANSCRIPT_GLYPH_SLOT + spacing.sm
 export const stylesSheet = themedStyleSheet((colors) => ({
   row: {
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm
+    paddingVertical: dense(spacing.sm)
   },
   rowUser: {
     alignItems: 'flex-end'
   },
   content: {
     maxWidth: '100%',
-    gap: spacing.sm
+    gap: dense(spacing.sm)
   },
   userBubble: {
     maxWidth: '88%',
@@ -105,12 +106,13 @@ export const stylesSheet = themedStyleSheet((colors) => ({
     alignItems: 'center',
     marginLeft: -spacing.sm
   },
-  // Copy and rewind sit together after the time; each 24 pt box centres a 14 pt glyph, so pulling 5 pt back on
-  // both ends keeps the time-to-glyph gap at the meta gap and ends a user row's icons on the bubble's edge.
+  // Copy and Edit under the person's bubble: 32 pt boxes padded to 44 pt targets (the page ignores
+  // hitSlop), 12 apart like the reply's; pulled 8 pt back so the last glyph ends on the bubble's edge.
   metaActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginHorizontal: -5
+    gap: spacing.md,
+    marginRight: -spacing.sm
   },
   unsentNotice: {
     maxWidth: '88%',

@@ -5,7 +5,7 @@ import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import { BOT_AGENTS } from '../bots/bot-record-schemas'
 import { BotLaunchSchema } from '../bots/bot-launch'
 
-/** The continuation turn: the saved chat's context, as hand-off words it. */
+/** What an older client sent as the chat so far. */
 export const MAX_FORK_CONTINUATION_PROMPT_LENGTH = 200_000
 
 export const ForkContinueWithModel = lazyZodSchema(() =>
@@ -13,7 +13,8 @@ export const ForkContinueWithModel = lazyZodSchema(() =>
     sessionId: z.string().min(8).max(128),
     agent: z.enum(BOT_AGENTS),
     launch: BotLaunchSchema.optional(),
-    prompt: z.string().min(1).max(MAX_FORK_CONTINUATION_PROMPT_LENGTH)
+    // Older clients send the chat so far; the host now builds it from every record.
+    prompt: z.string().min(1).max(MAX_FORK_CONTINUATION_PROMPT_LENGTH).optional()
   })
 )
 

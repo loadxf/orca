@@ -16,6 +16,16 @@ import {
   type ForkSwitchChatModelResult,
   type ForkUnarchiveChatResult
 } from '../../../../shared/fork-bots/fork-chat-actions'
+import {
+  ForkReadChatEarlierParams,
+  ForkRewindChatParams
+} from '../../../../shared/fork-bots/fork-chat-earlier-params'
+import type {
+  ForkChatEarlier,
+  ForkRewindChatResult
+} from '../../../../shared/fork-bots/fork-chat-earlier'
+import { readChatEarlier } from '../../../fork-bots/fork-chat-earlier'
+import { rewindChatInNewRecord } from '../../../fork-bots/fork-rewind-chat'
 import { forkCallerOf } from '../../../fork-bots/fork-caller'
 import {
   continueChatWithModel,
@@ -27,6 +37,7 @@ import { finishChat } from '../../../fork-bots/fork-finish-chat'
 import { unarchiveChatSession } from '../../../fork-bots/fork-chat-archive'
 import { defineMethod } from '../core'
 import { forkSettingsOf } from './fork-bots-settings-methods'
+import { assertForkReadsChat } from './fork-bots-read-access'
 
 /** "Continue with another model" at a usage limit (plan 5.7): the owner's only. */
 export const FORK_BOTS_CONTINUE_METHODS = [
@@ -42,10 +53,15 @@ export const FORK_BOTS_CONTINUE_METHODS = [
     permission: 'workspace',
     params: ForkContinueWithModel,
     handler: (params, context): Promise<ForkContinueWithModelResult> =>
+      // The host builds the chat so far from every record; an older client's prompt is not used.
       continueChatWithModel(
         { runtime: context.runtime, catalog: forkSettingsOf(context.runtime).catalog },
         forkCallerOf(context),
-        params
+        {
+          sessionId: params.sessionId,
+          agent: params.agent,
+          ...(params.launch ? { launch: params.launch } : {})
+        }
       )
   }),
   defineMethod({
@@ -54,6 +70,29 @@ export const FORK_BOTS_CONTINUE_METHODS = [
     params: ForkSwitchChatModelParams,
     handler: (params, context): Promise<ForkSwitchChatModelResult> =>
       switchChatModel(
+        { runtime: context.runtime, catalog: forkSettingsOf(context.runtime).catalog },
+        forkCallerOf(context),
+        params
+      )
+  }),
+  defineMethod({
+    // The records a continued chat went on from, shown above its own rows.
+    name: 'bots.fork.readChatEarlier',
+    permission: 'workspace',
+    params: ForkReadChatEarlierParams,
+    handler: async (params, context): Promise<ForkChatEarlier> => {
+      // A bot or worker reads another bot's chat only as that bot's sharing allows.
+      await assertForkReadsChat(context, params.sessionId)
+      return readChatEarlier(context.runtime, params.sessionId)
+    }
+  }),
+  defineMethod({
+    // Edit and Retry for an agent that cannot go back in place.
+    name: 'bots.fork.rewindChat',
+    permission: 'workspace',
+    params: ForkRewindChatParams,
+    handler: (params, context): Promise<ForkRewindChatResult> =>
+      rewindChatInNewRecord(
         { runtime: context.runtime, catalog: forkSettingsOf(context.runtime).catalog },
         forkCallerOf(context),
         params

@@ -26,6 +26,7 @@ import { refuseUndeliverableSessionRecipientWith } from './orchestration/messagi
 import { namedOrCallerBot } from './bots-caller-bot'
 import { assertForkReadsBot } from './fork-bots-read-access'
 import { defineMethod } from '../core'
+import { isContinuedChat } from '../../../fork-bots/fork-chat-continuation'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import {
   isBotBackgroundRun,
@@ -152,7 +153,9 @@ export function botChatRecordEmpty(record: AgentSessionConversationView): boolea
     !record.lastTurn &&
     record.providerHandleChain.length === 0 &&
     !record.conversationName &&
-    !record.forkedFrom
+    !record.forkedFrom &&
+    // Fork: a chat continued on another model shows its earlier messages before its first turn.
+    !isContinuedChat(record.sessionId)
   )
 }
 

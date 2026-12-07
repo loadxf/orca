@@ -12,7 +12,7 @@ import {
   type AgentSessionRecordReader
 } from '../runtime/orchestration/addressing/session-lineage/structured-session-lineage'
 import { getActiveForkStore } from '../fork-store/fork-store'
-import { readChatContinuedFrom } from './fork-chat-continuation'
+import { MAX_CHAT_RECORDS, readChatContinuedFrom } from './fork-chat-continuation'
 
 export type ForkSessionBot = {
   botId: string
@@ -72,8 +72,12 @@ export function createForkSessionBotResolver(deps: ForkSessionBotDeps): ForkSess
     }
     const canonical = createChatOrcaSessionIdResolver(records())
     let current = canonical(sessionId)
-    // A chat continued on another model is the chat it continued, whose Run named its creator.
-    for (let hop = 0, from = continuedFrom(current); from && hop < MAX_CREATOR_HOPS; hop += 1) {
+    // A chat continued on another model is the chat it continued, whose Run named its creator. A
+    // chain longer than any switch makes is refused, never read as no bot's.
+    for (let hop = 0, from = continuedFrom(current); from; hop += 1) {
+      if (hop >= MAX_CHAT_RECORDS) {
+        throw new Error('fork_chat_chain_unreadable: this chat went on from too many records.')
+      }
       current = canonical(from)
       from = continuedFrom(current)
     }

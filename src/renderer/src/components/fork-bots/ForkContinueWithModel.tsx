@@ -17,13 +17,13 @@ import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { activateAiVaultStructuredSession } from '@/lib/agent-session/open/activate-ai-vault-structured-session'
 import { BotAgentLaunchPicker, type BotAgentSetup } from '@/components/bots/BotAgentLaunchPicker'
 import { useBotAgentMenu } from '@/components/bots/use-bot-agent-choices'
+import { botHostIdOfTarget } from '@/lib/bot-hosts'
 import { botErrorMessage } from '@/components/bots/bot-presentation'
 import { UsageLimitToolButton } from '@/components/native-chat/usage/NativeChatUsageLimitRowControls'
-import { resolveNativeChatSessionContext } from '@/components/native-chat/pane/routing/native-chat-session-context'
 import type { NativeChatStructuredViewProps } from '@/components/native-chat/native-chat-view-types'
 import type { NativeChatFileLinkContext } from '@/components/native-chat/links/actions/native-chat-file-link-context'
 import type { NativeChatMessage } from '../../../../shared/native-chat/native-chat-types'
-import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
+import { resolveNativeChatSessionContext } from '@/components/native-chat/pane/routing/native-chat-session-context'
 import { isTuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent-config'
 import { buildAgentSessionContinuationPrompt } from '../../../../shared/agent-session/conversation-context/agent-session-continuation'
 import type {
@@ -61,26 +61,28 @@ export function ForkContinueWithModelTool({
   )
 }
 
-/** The chat's words for the new agent: hand-off's continuation prompt over the saved chat. */
-async function continuationPrompt(chat: ForkContinueChat): Promise<string | null> {
+/** The chat so far for a host older than the one that builds it from every record, which ignores
+ *  this; a host of either age gets one, since an older one requires it. */
+async function olderHostPrompt(chat: ForkContinueChat): Promise<string> {
   const context = await resolveNativeChatSessionContext({
     target: chat.pane.target,
     sessionId: chat.pane.sessionId,
     worktreeId: chat.directory.worktreeId,
     epoch: chat.epoch,
     messages: chat.messages
-  })
-  if (!context) {
-    return null
-  }
-  return buildAgentSessionContinuationPrompt(
-    {
-      sourceKind: 'chat',
-      sourceAgent: isTuiAgent(chat.pane.agent) ? chat.pane.agent : null,
-      sourceWorkingDirectory: chat.directory.pathBase ?? chat.directory.worktreePath,
-      ...context
-    },
-    'focused'
+  }).catch(() => null)
+  return (
+    (context &&
+      buildAgentSessionContinuationPrompt(
+        {
+          sourceKind: 'chat',
+          sourceAgent: isTuiAgent(chat.pane.agent) ? chat.pane.agent : null,
+          sourceWorkingDirectory: chat.directory.pathBase ?? chat.directory.worktreePath,
+          ...context
+        },
+        'focused'
+      )) ||
+    'Continue this conversation from where it stopped.'
   )
 }
 
@@ -90,10 +92,6 @@ async function switchChat(
   setup: BotAgentSetup
 ): Promise<{ continued: ForkContinueWithModelResult } | { error: string | null }> {
   try {
-    const prompt = await continuationPrompt(chat)
-    if (!prompt) {
-      return { error: null }
-    }
     const continued = await callRuntimeRpc<ForkContinueWithModelResult>(
       chat.pane.target,
       'bots.fork.continueWithModel',
@@ -101,13 +99,13 @@ async function switchChat(
         sessionId: chat.pane.sessionId,
         agent: setup.agent,
         ...(setup.launch ? { launch: setup.launch } : {}),
-        prompt
+        prompt: await olderHostPrompt(chat)
       },
       { timeoutMs: SWITCH_TIMEOUT_MS }
     )
     return { continued }
   } catch (failure) {
-    return { error: botErrorMessage(failure) }
+    return { error: botErrorMessage(failure) || null }
   }
 }
 
@@ -139,7 +137,7 @@ function ForkContinueWithModelDialog({
   onOpenChange: (open: boolean) => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const menu = useBotAgentMenu(LOCAL_EXECUTION_HOST_ID, true, undefined, true)
+  const menu = useBotAgentMenu(botHostIdOfTarget(chat.pane.target), true, undefined, true)
   const [picked, setPicked] = useState<BotAgentSetup | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
