@@ -23,6 +23,7 @@ import {
   StackedRow
 } from './native-chat-text-controls'
 import { NativeChatTextPreview } from './native-chat-text-preview'
+import { MobileDensityRow } from './mobile-density-control'
 import { SettingsScreen, SettingsSection, settingsScreenStylesSheet } from './settings-screen-frame'
 import { SettingsComputersSection } from './computer/SettingsComputersSection'
 import { useThemedStyles } from '../theme/themed-styles'
@@ -126,6 +127,15 @@ export default function NativeChatSettingsScreen({ onBack }: { onBack?: () => vo
               testIDPrefix="chat-text-spacing-"
             />
           </StackedRow>
+        </SettingsSection>
+
+        <SettingsSection
+          footer={t(
+            'settings.density.footer',
+            'How much room rows, lists and sheets take across the app. Text size stays as set.'
+          )}
+        >
+          <MobileDensityRow key="density" />
         </SettingsSection>
 
         <SettingsSection

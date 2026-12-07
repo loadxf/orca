@@ -9,6 +9,7 @@ import {
 import { Check, ChevronRight, ChevronsUpDown } from 'lucide-react-native'
 import { triggerMediumImpact, triggerSelection } from '../../platform/haptics/haptics'
 import { feedback, spacing, type, typography } from '../../theme/mobile-theme'
+import { dense, denseRow } from '../../theme/mobile-density-scale'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import { MiddleEllipsisText } from '../text/MiddleEllipsisText'
@@ -300,14 +301,14 @@ function WithIcon({
 
 const listRowStylesSheet = themedStyleSheet((colors) => ({
   row: {
-    minHeight: 48,
+    minHeight: denseRow(48),
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
     paddingHorizontal: LIST_ROW_PADDING,
-    paddingVertical: spacing.sm
+    paddingVertical: dense(spacing.sm)
   },
-  rowTwoLine: { minHeight: 60 },
+  rowTwoLine: { minHeight: denseRow(60) },
   // A translucent wash: bgRaised matches sheetGroup in dark, so it would not show.
   pressed: { backgroundColor: colors.translucentFill },
   disabled: { opacity: feedback.disabledOpacity },

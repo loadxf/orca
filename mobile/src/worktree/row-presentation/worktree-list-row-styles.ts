@@ -1,5 +1,6 @@
 import { StyleSheet } from 'react-native'
 import { feedback, radii, spacing, typography } from '../../theme/mobile-theme'
+import { dense } from '../../theme/mobile-density-scale'
 import { themedStyleSheet } from '../../theme/themed-styles'
 import { WORKTREE_ROW_LAYOUT } from './worktree-list-row-layout'
 
@@ -7,7 +8,8 @@ export const worktreeListRowStylesSheet = themedStyleSheet((colors) => ({
   worktreeRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    paddingVertical: spacing.md,
+    // A one-line row is under 44 pt at normal already, so Compact keeps its padding; Comfortable adds.
+    paddingVertical: Math.max(spacing.md, dense(spacing.md)),
     paddingLeft: spacing.lg,
     paddingRight: spacing.lg,
     // Reserve the active accent bar width so active/inactive rows align.

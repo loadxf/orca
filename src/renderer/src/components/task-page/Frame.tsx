@@ -8,7 +8,8 @@ export function TaskPageFrame({
   model: TaskPageComposerActionsModel
 }): React.JSX.Element | null {
   return (
-    <RailPage>
+    // Its lists follow Settings > Appearance > Density (main.css).
+    <RailPage data-task-page="">
       <TaskPageListChrome model={model} />
       <RailPageBody>
         <TaskPageContent model={model} />

@@ -19,6 +19,7 @@ import { pressFeedbackStyle } from '../components/controls/press-feedback'
 import { useReduceMotion } from '../platform/accessibility/use-reduced-motion'
 import { triggerMediumImpact } from '../platform/haptics/haptics'
 import { spacing, type } from '../theme/mobile-theme'
+import { dense, denseRow } from '../theme/mobile-density-scale'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import { AgentSpinner } from '../agents/presentation/AgentSpinner'
 import { intlLocaleFor } from '../i18n/ui-intl-locale'
@@ -369,8 +370,8 @@ const stylesSheet = themedStyleSheet((colors) => ({
     alignItems: 'center',
     gap: spacing.md,
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    minHeight: 64
+    paddingVertical: dense(spacing.sm),
+    minHeight: denseRow(64)
   },
   avatar: { position: 'relative', flexShrink: 0 },
   divider: {

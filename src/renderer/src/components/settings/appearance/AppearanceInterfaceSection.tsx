@@ -4,6 +4,7 @@ import type { GlobalSettings } from '../../../../../shared/settings/global-setti
 import { UIZoomControl } from './UIZoomControl'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
 import { ReduceVisualEffectsSetting } from './ReduceVisualEffectsSetting'
+import { UiDensitySetting } from './UiDensitySetting'
 import { getReduceVisualEffectsEntries } from './appearance-reduce-visual-effects-search'
 import { SettingsGroupDisclosure } from '../section-layout/SettingsGroupDisclosure'
 import { SettingsSearchableSelect } from '../form-controls/SettingsSearchableSelect'
@@ -272,6 +273,12 @@ export function AppearanceInterfaceSection({
           />
         </SearchableSetting>
       ) : null}
+
+      <UiDensitySetting
+        density={settings.uiDensity}
+        updateSettings={updateSettings}
+        forceVisible={forceVisiblePrimary}
+      />
 
       <SearchableSetting
         title={t('auto.components.settings.AppearancePane.657a7230a2', 'IDE font')}

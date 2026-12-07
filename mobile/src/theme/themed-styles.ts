@@ -1,32 +1,47 @@
 import { StyleSheet, type ImageStyle, type TextStyle, type ViewStyle } from 'react-native'
+import { useSyncExternalStore } from 'react'
 import { paletteForScheme, radii, type MobileColorScheme, type MobilePalette } from './mobile-theme'
+import {
+  buildAtDensity,
+  getMobileDensity,
+  subscribeMobileDensity,
+  type MobileDensity
+} from './mobile-density-scale'
 import { useMobileColorScheme } from './use-mobile-color-scheme'
 
 // RN 0.88's generated types dropped StyleSheet.NamedStyles; this mapped constraint keeps literal inference.
 type NamedStyles<T> = { [P in keyof T]: ViewStyle | TextStyle | ImageStyle }
 
-// A per-scheme style factory. Render code resolves it with useThemedStyles() so React Compiler
-// tracks the scheme; anything holding a scheme already can call resolve().
-export type ThemedStyles<T> = { readonly resolve: (scheme: MobileColorScheme) => T }
+// A per-scheme and per-density style factory. Render code resolves it with useThemedStyles() so React
+// Compiler tracks both; anything holding a scheme already can call resolve().
+export type ThemedStyles<T> = {
+  readonly resolve: (scheme: MobileColorScheme, density?: MobileDensity) => T
+}
 
 export function themedStyles<T>(
   create: (colors: MobilePalette, scheme: MobileColorScheme) => T
 ): ThemedStyles<T> {
-  const built = new Map<MobileColorScheme, T>()
+  const built = new Map<string, T>()
   return {
-    resolve: (scheme) => {
-      let styles = built.get(scheme)
+    // A factory runs once per scheme and density; dense() and denseRow() read the density it is built for.
+    resolve: (scheme, density = getMobileDensity()) => {
+      const key = scheme + density
+      let styles = built.get(key)
       if (styles === undefined) {
-        styles = create(paletteForScheme(scheme), scheme)
-        built.set(scheme, styles)
+        styles = buildAtDensity(density, () => create(paletteForScheme(scheme), scheme))
+        built.set(key, styles)
       }
       return styles
     }
   }
 }
 
+export function useMobileDensity(): MobileDensity {
+  return useSyncExternalStore(subscribeMobileDensity, getMobileDensity)
+}
+
 export function useThemedStyles<T>(sheet: ThemedStyles<T>): T {
-  return sheet.resolve(useMobileColorScheme())
+  return sheet.resolve(useMobileColorScheme(), useMobileDensity())
 }
 
 const CORNER_RADIUS_KEYS = [

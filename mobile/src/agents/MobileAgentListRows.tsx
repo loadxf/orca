@@ -13,6 +13,7 @@ import { HOME_ROW_TEXT_INSET, homeListStylesSheet } from '../home/home-list-styl
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { triggerMediumImpact } from '../platform/haptics/haptics'
 import { spacing, type } from '../theme/mobile-theme'
+import { dense, denseRow } from '../theme/mobile-density-scale'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
 import type { HostProfile } from '../host-catalog/host-profile'
@@ -337,7 +338,14 @@ const MobileAgentListRow = memo(function MobileAgentListRow(props: {
 }, areStructurallyEqual)
 
 const stylesSheet = themedStyleSheet((colors) => ({
-  text: { flex: 1, minWidth: 0, paddingTop: 9, paddingBottom: 10, paddingRight: 14, gap: 3 },
+  text: {
+    flex: 1,
+    minWidth: 0,
+    paddingTop: dense(9),
+    paddingBottom: dense(10),
+    paddingRight: 14,
+    gap: 3
+  },
   titleLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   // Opaque so a swipe's actions stay hidden until the row slides off them.
   row: { backgroundColor: colors.sheetGroup },
@@ -354,7 +362,7 @@ const stylesSheet = themedStyleSheet((colors) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    minHeight: 44,
+    minHeight: denseRow(44),
     paddingLeft: HOME_ROW_TEXT_INSET - 4,
     paddingRight: spacing.lg
   },

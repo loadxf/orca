@@ -94,7 +94,12 @@ export function SearchResultsPane({
         </div>
       )}
 
-      <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto scrollbar-sleek">
+      {/* Rows sit at fixed estimates (no measuring), so they keep the normal density. */}
+      <div
+        ref={scrollRef}
+        data-density-fixed=""
+        className="flex-1 min-h-0 overflow-y-auto scrollbar-sleek"
+      >
         {error && (
           <div
             role="alert"

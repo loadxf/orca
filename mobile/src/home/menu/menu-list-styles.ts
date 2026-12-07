@@ -1,4 +1,5 @@
 import { radii, spacing, type } from '../../theme/mobile-theme'
+import { dense, denseRow } from '../../theme/mobile-density-scale'
 import { themedStyleSheet } from '../../theme/themed-styles'
 
 /** The menu's plain lists, as the Claude app draws them: no cards, one text size, marks in one column. */
@@ -7,14 +8,14 @@ export const menuListStylesSheet = themedStyleSheet((colors) => ({
     ...type.body,
     color: colors.textMuted,
     paddingHorizontal: spacing.lg,
-    marginTop: spacing.xl,
-    marginBottom: spacing.xs
+    marginTop: dense(spacing.xl),
+    marginBottom: dense(spacing.xs)
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.lg,
-    minHeight: 48,
+    minHeight: denseRow(48),
     paddingHorizontal: spacing.lg,
     borderRadius: radii.control
   },

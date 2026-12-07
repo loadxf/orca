@@ -11,6 +11,7 @@ import {
 } from '../../../../../shared/native-chat/settings/native-chat-providers'
 import { normalizeAutoRenameBranchFromWorkDefaultOn } from '../../../../../shared/source-control/ai/settings/auto-rename-branch-from-work-settings'
 import { getDefaultSettings } from '../../../../../shared/orca-profiles/constants'
+import { normalizeUiDensity } from '../../../../../shared/app-lifecycle/appearance/ui-density'
 
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { normalizeTerminalCustomThemes } from '../../../../../shared/terminal-themes/terminal-custom-themes'
@@ -197,6 +198,9 @@ export function mergeSettings(
         : base.floatingTerminalNewTabMenuLayout
     ),
     uiLanguage: normalizeUiLanguage(updates.uiLanguage ?? base.uiLanguage),
+    ...(Object.hasOwn(updates, 'uiDensity')
+      ? { uiDensity: normalizeUiDensity(updates.uiDensity) }
+      : {}),
     experimentalActivityCenter:
       (Object.hasOwn(updates, 'experimentalAppRail')
         ? updates.experimentalAppRail === true
