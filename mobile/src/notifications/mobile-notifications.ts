@@ -18,13 +18,23 @@ import {
 } from '../../../src/shared/notifications/mobile-push-alert'
 import { reserveNotificationCooldown } from '../../../src/shared/notifications/notification-burst-cooldown'
 import type { MobileNotificationDispatchEvent } from '../../../src/main/runtime/push/notifications/runtime-mobile-notification-controller'
+import {
+  isLiveForegroundSocketAlert,
+  providerNotificationIdentifier,
+  watchSocketAlertResume
+} from './foreground-delivery/live-socket-alert'
+
+// Shared across hosts, on this phone's clock: a mirrored session's desktop and its execution host both send its news.
+const recentNotifications = new Map<string, number>()
 
 export function subscribeToDesktopNotifications(client: RpcClient, hostId: string): () => void {
   let disposed = false
   const pending = new AbortController()
-  const recentNotifications = new Map<string, number>()
+  const stopResumeWatch = watchSocketAlertResume()
 
-  async function present(event: MobileNotificationDispatchEvent): Promise<void> {
+  // `live`: the app was open when the frame arrived, so it beats provider push by seconds; the
+  // foreground handler then drops that copy as claimed, and the shared identifier replaces a late one.
+  async function present(event: MobileNotificationDispatchEvent, live: boolean): Promise<void> {
     const content = mobilePushAlertContent(event)
     if (!content) {
       return
@@ -37,13 +47,14 @@ export function subscribeToDesktopNotifications(client: RpcClient, hostId: strin
       getHostPushSupportCompletion(hostId, client) === support
     let noToken = false
     const isCurrent = () =>
-      currentConnection() && (noToken || getHostPushSupported(hostId) === false)
+      currentConnection() &&
+      (live ? isLiveForegroundSocketAlert() : noToken || getHostPushSupported(hostId) === false)
     async function prepareFallback(): Promise<boolean> {
       noToken = false
       if (!currentConnection()) {
         return false
       }
-      if (getHostPushSupported(hostId) !== false) {
+      if (!live && getHostPushSupported(hostId) !== false) {
         noToken = (await waitForPushFallback([support], pending.signal)) === 'no-token'
       }
       return isCurrent()
@@ -60,43 +71,44 @@ export function subscribeToDesktopNotifications(client: RpcClient, hostId: strin
     if (!hostFingerprint || disposed) {
       return
     }
-    if (
-      event.emittedAt !== undefined &&
-      !reserveNotificationCooldown(
-        recentNotifications,
-        event.attentionKey ?? event.worktreeId ?? 'global',
-        event.emittedAt
-      )
-    ) {
-      return
-    }
     const channelId = `${DESKTOP_NOTIFICATION_CHANNEL_ID}${preferences.sound ? '' : '-silent'}`
     await ensureDesktopNotificationChannel()
     if (disposed) {
       return
     }
+    // Reserved last, so an alert dropped by a later check leaves its subject free.
+    const reserve = () =>
+      event.emittedAt === undefined ||
+      reserveNotificationCooldown(
+        recentNotifications,
+        event.attentionKey ?? JSON.stringify([hostId, event.worktreeId ?? 'global']),
+        Date.now()
+      )
     await presentForegroundPush(
-      JSON.stringify([hostFingerprint, event.notificationEpoch, event.notificationSeq]),
+      providerNotificationIdentifier(hostFingerprint, event),
       {
         title: content.title,
         body: content.body,
         sound: preferences.sound ? 'default' : null,
+        // Shaped as a provider push, so native dismissal pushes find it under `orca`.
         data: {
-          kind: 'alert',
-          hostFingerprint,
-          notificationId: event.notificationId,
-          notificationEpoch: event.notificationEpoch,
-          notificationSeq: event.notificationSeq,
-          worktreeId: event.worktreeId,
-          paneKey: event.paneKey,
-          executionHost: event.executionHost,
-          source: content.source,
-          ...(content.agentState ? { agentState: content.agentState } : {}),
+          orca: {
+            kind: 'alert',
+            hostFingerprint,
+            notificationId: event.notificationId,
+            notificationEpoch: event.notificationEpoch,
+            notificationSeq: event.notificationSeq,
+            worktreeId: event.worktreeId,
+            paneKey: event.paneKey,
+            executionHost: event.executionHost,
+            source: content.source,
+            ...(content.agentState ? { agentState: content.agentState } : {})
+          },
           channelId
         }
       },
       prepareFallback,
-      isCurrent
+      () => isCurrent() && reserve()
     )
   }
 
@@ -117,7 +129,7 @@ export function subscribeToDesktopNotifications(client: RpcClient, hostId: strin
       void dismissHostPushNotification(event, hostId).catch(() => {})
     }
     if (!disposed && event.type === 'notification') {
-      void present(event).catch((error: unknown) => {
+      void present(event, isLiveForegroundSocketAlert()).catch((error: unknown) => {
         console.warn('[push] Live notification presentation failed', error)
       })
     }
@@ -126,6 +138,7 @@ export function subscribeToDesktopNotifications(client: RpcClient, hostId: strin
   return () => {
     disposed = true
     pending.abort()
+    stopResumeWatch()
     unsubscribeStream()
   }
 }

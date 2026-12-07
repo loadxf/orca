@@ -1,3 +1,4 @@
+import { Platform } from 'react-native'
 import { wasPushDismissed } from '../dismissal/push-dismissal-watermarks'
 import { botAccessRequestIdOfNotice } from '../../../../src/shared/bots/bot-access-request'
 import { dismissPresentedPushNotification } from '../dismissal/push-tray-dismissal'
@@ -16,8 +17,50 @@ import { allowsMobilePushAlertKind } from '../../../../src/shared/notifications/
 
 const RECENT_FOREGROUND_PUSH_CAP = 512
 const recentForegroundPushes = new Set<string>()
+// Provider copies land within this; a host's own repeat of an id is a new event, another host's is not.
+const SUBJECT_CLAIM_MS = 120_000
+const recentSubjects = new Map<string, { hostFingerprint: string; at: number }>()
 
-function claimForegroundPush(payload: OrcaPushPayload): boolean {
+// A mirroring desktop wraps the execution host's id as [executionHost, id]; both name one event.
+function producerNotificationId(notificationId: string): string {
+  try {
+    const parsed: unknown = JSON.parse(notificationId)
+    if (Array.isArray(parsed) && parsed.length === 2 && typeof parsed[1] === 'string') {
+      return parsed[1]
+    }
+  } catch {
+    // A plain producer id.
+  }
+  return notificationId
+}
+
+function claimSubject(payload: OrcaPushPayload): boolean {
+  if (!payload.notificationId) {
+    return true
+  }
+  const subject = producerNotificationId(payload.notificationId)
+  const now = Date.now()
+  const held = recentSubjects.get(subject)
+  if (
+    held &&
+    held.hostFingerprint !== payload.hostFingerprint &&
+    now - held.at < SUBJECT_CLAIM_MS
+  ) {
+    return false
+  }
+  recentSubjects.delete(subject)
+  recentSubjects.set(subject, { hostFingerprint: payload.hostFingerprint, at: now })
+  if (recentSubjects.size > RECENT_FOREGROUND_PUSH_CAP) {
+    const oldest = recentSubjects.keys().next().value
+    if (oldest !== undefined) {
+      recentSubjects.delete(oldest)
+    }
+  }
+  return true
+}
+
+/** 'repeat': this very alert was shown (socket copy, then provider copy); 'elsewhere': another host's copy was. */
+function claimForegroundPush(payload: OrcaPushPayload): 'first' | 'repeat' | 'elsewhere' {
   const seq = payload.notificationSeq
   if (
     !payload.notificationEpoch ||
@@ -25,7 +68,7 @@ function claimForegroundPush(payload: OrcaPushPayload): boolean {
     !Number.isSafeInteger(seq) ||
     seq < 0
   ) {
-    return true
+    return 'first'
   }
   const key = JSON.stringify([
     payload.hostFingerprint,
@@ -34,7 +77,10 @@ function claimForegroundPush(payload: OrcaPushPayload): boolean {
     seq
   ])
   if (recentForegroundPushes.has(key)) {
-    return false
+    return 'repeat'
+  }
+  if (!claimSubject(payload)) {
+    return 'elsewhere'
   }
   recentForegroundPushes.add(key)
   if (recentForegroundPushes.size > RECENT_FOREGROUND_PUSH_CAP) {
@@ -43,7 +89,7 @@ function claimForegroundPush(payload: OrcaPushPayload): boolean {
       recentForegroundPushes.delete(oldest)
     }
   }
-  return true
+  return 'first'
 }
 
 const BADGE_ONLY_BEHAVIOR: NotificationBehavior = {
@@ -70,10 +116,12 @@ export async function foregroundNotificationBehavior(notification: {
   const ineligible = await shouldSuppressForegroundPush(payload, preferences).catch(
     () => payload !== null
   )
-  const suppressed = ineligible || (payload !== null && !claimForegroundPush(payload))
+  const claim = ineligible || payload === null ? 'first' : claimForegroundPush(payload)
+  const suppressed = ineligible || claim !== 'first'
   return {
     shouldShowBanner: !suppressed,
-    shouldShowList: !suppressed,
+    // iOS replaces the shown copy with this same-identifier one, so it stays listed, silently.
+    shouldShowList: !suppressed || (claim === 'repeat' && Platform.OS === 'ios'),
     shouldPlaySound: !suppressed && preferences.sound,
     // The gateway puts the phone's total across hosts on each push.
     shouldSetBadge: true
