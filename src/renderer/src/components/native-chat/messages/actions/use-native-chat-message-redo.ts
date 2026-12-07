@@ -66,6 +66,43 @@ function carryComposer(from: string, result: ForkRewindChatResult): void {
   }
 }
 
+/** Goes on in a new record from the person's message, opening it; a failure shows as a toast and
+ *  never throws, so the caller's busy state always clears. */
+async function rewindInNewRecord(
+  target: RuntimeClientTarget,
+  sessionId: string,
+  itemId: string,
+  again: boolean
+): Promise<void> {
+  try {
+    const result = await callRuntimeRpc<ForkRewindChatResult>(
+      target,
+      'bots.fork.rewindChat',
+      { sessionId, itemId, ...(again ? { resend: true } : {}) },
+      { timeoutMs: REWIND_IN_NEW_RECORD_TIMEOUT_MS }
+    )
+    carryComposer(sessionId, result)
+    if (again && !result.resent) {
+      toast.message(
+        translate(
+          'fork.messageActions.notResent',
+          'Your message wasn’t sent again. It’s in the message box of the new chat.'
+        )
+      )
+    }
+    await activateAiVaultStructuredSession(
+      { structuredSession: { sessionId: result.sessionId, workspaceId: result.workspaceId } },
+      undefined,
+      target
+    )
+  } catch (error) {
+    toast.error(
+      forkRefusalText(error) ??
+        translate('fork.messageActions.failed', 'Couldn’t go back to that message.')
+    )
+  }
+}
+
 /** Edit and Retry. Where the agent goes back in place (Claude, Codex) Retry rewinds to the person's
  *  message and sends it again; elsewhere both go on in a new record of the same agent, which the
  *  host seeds with the chat up to that message, and Edit's message waits in its composer. */
@@ -115,35 +152,8 @@ export function useNativeChatMessageRedo(args: {
       }
       setMoving(true)
       latest.current = { ...latest.current, busy: true }
-      try {
-        const result = await callRuntimeRpc<ForkRewindChatResult>(
-          target,
-          'bots.fork.rewindChat',
-          { sessionId, itemId, ...(again ? { resend: true } : {}) },
-          { timeoutMs: REWIND_IN_NEW_RECORD_TIMEOUT_MS }
-        )
-        carryComposer(sessionId, result)
-        if (again && !result.resent) {
-          toast.message(
-            translate(
-              'fork.messageActions.notResent',
-              'Your message wasn’t sent again. It’s in the message box of the new chat.'
-            )
-          )
-        }
-        await activateAiVaultStructuredSession(
-          { structuredSession: { sessionId: result.sessionId, workspaceId: result.workspaceId } },
-          undefined,
-          target
-        )
-      } catch (error) {
-        toast.error(
-          forkRefusalText(error) ??
-            translate('fork.messageActions.failed', 'Couldn’t go back to that message.')
-        )
-      } finally {
-        setMoving(false)
-      }
+      await rewindInNewRecord(target, sessionId, itemId, again)
+      setMoving(false)
     },
     [sessionId, target]
   )

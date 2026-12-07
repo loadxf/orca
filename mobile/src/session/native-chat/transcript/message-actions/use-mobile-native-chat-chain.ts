@@ -23,7 +23,7 @@ import type { MobileForkChatContextValue } from '../../../../fork-bots/mobile-fo
 import { sendMobileRpc } from '../../../../fork-bots/mobile-fork-chat-actions'
 import type { RpcClient } from '../../../../transport/rpc/rpc-client-contract'
 import { translate } from '../../../../i18n/mobile-i18n'
-import { sayMobileNativeChatRewind } from '../../history/mobile-native-chat-rewind-copy'
+import { useMobileTranslation } from '../../../../i18n/use-mobile-translation'
 import { returnMobileNativeChatMessageToComposer } from '../../composer/delivery/mobile-native-chat-message-hand-back'
 import {
   readMobileNativeChatDraftText,
@@ -224,6 +224,7 @@ export function useMobileNativeChatChain(args: {
   )
 
   // Edit where the agent never goes back in place: the rows draw it, and ask, as the in-place one.
+  const t = useMobileTranslation()
   const fallback = !rewind && client !== null && !chatAgentGoesBackInPlace(args.agent)
   const personIds = fallback
     ? JSON.stringify(args.messages.filter(isPersonsChatRow).map((row) => row.id))
@@ -232,7 +233,7 @@ export function useMobileNativeChatChain(args: {
     const ids: unknown = JSON.parse(personIds)
     return fallback
       ? {
-          disabledReason: busy ? sayMobileNativeChatRewind('busy') : null,
+          disabledReason: busy ? t('chat.rewind.busy', 'Available when chat is idle') : null,
           eligibleItemIds: new Set(Array.isArray(ids) ? ids.map(String) : []),
           request: async (itemId, confirm) => {
             if (await confirm()) {
@@ -241,7 +242,7 @@ export function useMobileNativeChatChain(args: {
           }
         }
       : rewind
-  }, [busy, fallback, inNewRecord, personIds, rewind])
+  }, [busy, fallback, inNewRecord, personIds, rewind, t])
   return { messages, rewind: editSurface, redo }
 }
 
