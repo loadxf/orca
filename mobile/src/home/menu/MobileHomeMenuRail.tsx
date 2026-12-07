@@ -1,54 +1,29 @@
-import { PanelLeft, Search } from 'lucide-react-native'
-import { useMemo, type ReactNode } from 'react'
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
+import { useFocusEffect } from 'expo-router'
 import { View } from 'react-native'
-import { useSideRailContent } from '../../layout/side-rail'
-import { useMobileTranslation } from '../../i18n/use-mobile-translation'
+import { markSideRailFocused, useSideRailContent } from '../../layout/side-rail'
 import { spacing } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
-import type { HomeMenuPanelButton } from './MobileHomeMenu'
 import {
   MENU_PRIMARY_BUTTON_SIZE,
   MENU_QUIET_BUTTON_SIZE,
-  MenuRoundButton,
   useMenuBarButtons,
   type MenuBarActions
 } from './MobileHomeMenuBar'
-
-type MenuRailProps = MenuBarActions & {
-  panel?: HomeMenuPanelButton | null
-  /** Absent until there is something to search. */
-  onSearch?: () => void
-}
 
 /**
  * The menu's buttons where a closed iPhone Duo lays bars out, down its side status column, as the
  * Claude app's are: the sidebar button under the clock, Settings, Search and New chat at the foot.
  */
-export function MobileHomeMenuRail(props: MenuRailProps) {
-  const t = useMobileTranslation()
-  const { quiet, primary } = useMenuBarButtons(props)
+export function MobileHomeMenuRail(props: MenuBarActions) {
+  const { panel, quiet, search, primary } = useMenuBarButtons(props)
   return (
     <MenuRailColumn
-      top={
-        props.panel ? (
-          <MenuRoundButton
-            label={props.panel.accessibilityLabel}
-            icon={PanelLeft}
-            onPress={props.panel.onPress}
-          />
-        ) : null
-      }
+      top={panel}
       bottom={
         <>
           {quiet}
-          {/* While New chat's choices show, the column only cancels or starts. */}
-          {props.onSearch && !props.choosing ? (
-            <MenuRoundButton
-              label={t('home.menu.search', 'Search')}
-              icon={Search}
-              onPress={props.onSearch}
-            />
-          ) : null}
+          {search}
           {primary}
         </>
       }
@@ -83,7 +58,10 @@ export function menuRailFits(
 }
 
 /** Draws the menu's buttons in the window's side status column while `active`. */
-export function usePublishedMenuRail(active: boolean, props: MenuRailProps): void {
+export function usePublishedMenuRail(active: boolean, props: MenuBarActions): void {
+  // Home focused is the screen the strip belongs to, so a page left under a chat never takes it.
+  const [owner] = useState(() => Symbol('home-menu-rail'))
+  useFocusEffect(useCallback(() => markSideRailFocused(owner), [owner]))
   const { panel, onSearch, onOpenSettings, onNewChat, choosing } = props
   const node = useMemo(
     () =>

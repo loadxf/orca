@@ -2652,7 +2652,6 @@
       "reconnect": "다시 연결",
       "offlineSince": "{{time}}부터 오프라인",
       "notConnected": "연결되지 않음",
-      "tasks": "작업",
       "moreActions": "추가 작업",
       "automations": "자동화",
       "mcpServers": "MCP 서버"

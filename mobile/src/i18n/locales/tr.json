@@ -2642,7 +2642,6 @@
       "reconnect": "Yeniden bağlan",
       "offlineSince": "{{time}} tarihinden beri çevrimdışı",
       "notConnected": "Bağlı değil",
-      "tasks": "Görevler",
       "automations": "Otomasyonlar",
       "moreActions": "Diğer işlemler",
       "sharedLinks": "Paylaşılan bağlantılar",

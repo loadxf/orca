@@ -8,7 +8,6 @@ import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { useSoftKeyboard } from '../platform/keyboard/keyboard-occlusion'
 import { useMobileDictationClearance } from '../dictation/mobile-dictation-host-context'
 import { useAgentListRowActions } from '../agents/use-agent-list-row-actions'
-import { useOpenMobileTasks } from '../tasks/use-open-mobile-tasks'
 import { useOpenMobileAutomations } from '../automations/use-open-mobile-automations'
 import { spacing } from '../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
@@ -21,6 +20,7 @@ import { useHomeSparePage } from './use-home-spare-page'
 import { HomeNewBotSheet } from './bots/HomeNewBotSheet'
 import { homeNewBotComputers } from './bots/home-bot-rows'
 import { useHomeBotOpen } from './bots/use-home-bot-open'
+import { useHomeBotOptions } from './bots/use-home-bot-options'
 import { MobileHomeFab } from './pages/MobileHomeFab'
 import { publishHomeUsageFacts } from './usage/home-usage-facts'
 import { MobileHomeMenu, menuSearchable } from './menu/MobileHomeMenu'
@@ -28,6 +28,7 @@ import { MobileHomeMenuBar, type MenuBarActions } from './menu/MobileHomeMenuBar
 import { usePublishedMenuRail } from './menu/MobileHomeMenuRail'
 import { NavBarRailContext } from '../components/nav-bar/nav-bar-rail-context'
 import { useHomeMenuSearch } from './menu/use-home-menu-search'
+import { useHomeTasksOpen } from './menu/use-home-tasks-open'
 import { MobileHomeMenuPage, type HomeMenuPage } from './menu/MobileHomeMenuPage'
 import { MobileHomeMenuPageContent } from './menu/MobileHomeMenuPageContent'
 import { useHomePanes } from './menu/home-panes'
@@ -61,7 +62,6 @@ export function MobileHomeScreen() {
   const insets = useSafeAreaInsets()
   const hostActions = useHomeHostActions(data)
   const { openHostActions } = hostActions
-  const openMobileTasks = useOpenMobileTasks()
   const openMobileAutomations = useOpenMobileAutomations()
   // The page open over the menu; null shows the menu.
   const [page, setPage] = useState<HomeMenuPage | null>(null)
@@ -97,10 +97,13 @@ export function MobileHomeScreen() {
           : 0
   // The pill floats over whatever screen is on top, so only a focused Home asks it to clear Home's bars.
   useMobileDictationClearance(focused ? bottomCovered : 0)
+  // The menu's bot options, from its search, a bot's chat in Recents, or the drawer over a chat.
+  const botOptions = useHomeBotOptions()
   const agentActions = useAgentListRowActions(
     bottomCovered,
     data.sortedHosts,
-    data.applyAgentActivity
+    data.applyAgentActivity,
+    { botOptionsOf: (chat) => botOptions.ofChat(data.bots.rows, chat) }
   )
 
   const backToMenu = useCallback(() => setPage(null), [])
@@ -167,7 +170,7 @@ export function MobileHomeScreen() {
     [router, setHostCatalog, t]
   )
 
-  const openTasks = useCallback((hostId: string) => openMobileTasks(hostId), [openMobileTasks])
+  const tasks = useHomeTasksOpen(data.connectedHosts)
 
   const pairDesktop = useCallback(() => router.push('/pair-scan'), [router])
   const pastePairingCode = useCallback(
@@ -228,6 +231,7 @@ export function MobileHomeScreen() {
   const canChat = data.hostCatalog.length > 0
   const { show: showChoices, start: startChat, starting } = newChat
   const canStart = newChat.picked !== undefined
+  const searchable = menuSearchable(data) && !search.searching
   const barActions = useMemo(
     (): MenuBarActions => ({
       onOpenSettings: openSettings,
@@ -239,32 +243,32 @@ export function MobileHomeScreen() {
     }),
     [openSettings, canChat, showChoices, choosing, canStart, starting, startChat, hideNewChat]
   )
+  // The menu has no title bar: its sidebar and Search buttons are in its bar or the side column.
+  const menuActions = useMemo(
+    () => ({ ...barActions, panel: backToChat, onSearch: searchable ? search.open : undefined }),
+    [barActions, backToChat, searchable, search.open]
+  )
   // A page over the menu lays its own bar down the column, ending in New chat, which opens the menu's.
   const pageInRail = focused && inRail && page !== null
+  // A page's main menu button goes back to the menu; beside the menu (two panes) it needs none.
   const pageRail = useMemo(
-    () =>
-      pageInRail
-        ? {
-            onNewChat: canChat
-              ? () => {
-                  setPage(null)
-                  showChoices()
-                }
-              : undefined
-          }
-        : null,
-    [pageInRail, canChat, showChoices]
+    () => ({
+      menu: panes ? null : backToMenu,
+      onNewChat:
+        pageInRail && canChat
+          ? () => {
+              setPage(null)
+              showChoices()
+            }
+          : undefined
+    }),
+    [panes, backToMenu, pageInRail, canChat, showChoices]
   )
-  usePublishedMenuRail(focused && inRail && page === null, {
-    ...barActions,
-    panel: backToChat,
-    onSearch: menuSearchable(data) && !search.searching ? search.open : undefined
-  })
+  usePublishedMenuRail(focused && inRail && page === null, menuActions)
 
   // What was picked in the menu drawer over a chat, which brought the app back here to do it.
   const { show: showNewChat } = newChat
   const openChat = agentActions.handlers.onOpen
-  const chatOptions = agentActions.handlers.onLongPress
   const onePane = panes === null
   const optionsTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   // Leaving Home, or unmounting it, drops a sheet still waiting for the drawer to go.
@@ -276,10 +280,10 @@ export function MobileHomeScreen() {
         setPage(intent.page)
       } else if (intent?.kind === 'chat') {
         openChat(intent.row)
-      } else if (intent?.kind === 'chat-options') {
-        // The drawer's modal window must be gone before iOS presents the sheet's own.
-        const { row } = intent
-        optionsTimer.current = setTimeout(() => chatOptions(row), SHEET_DISMISS_MS)
+      } else if (intent?.kind === 'session') {
+        openMobileSession(intent.params)
+      } else if (intent?.kind === 'tasks') {
+        optionsTimer.current = setTimeout(() => tasks.open?.(), SHEET_DISMISS_MS)
       } else if (intent?.kind === 'bot') {
         openBot(intent.row)
       } else if (intent?.kind === 'new-chat') {
@@ -289,7 +293,7 @@ export function MobileHomeScreen() {
         }
         showNewChat()
       }
-    }, [openChat, chatOptions, openBot, showNewChat, onePane])
+    }, [openChat, openMobileSession, tasks.open, openBot, showNewChat, onePane])
   )
 
   return (
@@ -317,13 +321,13 @@ export function MobileHomeScreen() {
                   bottomInset={inRail ? insets.bottom : 0}
                   topInset={insets.top}
                   search={search}
-                  buttonsInRail={inRail}
-                  panel={backToChat}
                   selectedPage={panes ? shownPage : null}
                   onOpenPage={setPage}
+                  onOpenTasks={tasks.open}
                   onOpenChat={agentActions.handlers.onOpen}
                   onChatOptions={agentActions.handlers.onLongPress}
                   onOpenBot={openBot}
+                  onBotOptions={botOptions.open}
                   onPairDesktop={pairDesktop}
                   onPastePairingCode={pastePairingCode}
                 />
@@ -347,7 +351,7 @@ export function MobileHomeScreen() {
             {inRail ? null : (
               <HomeMenuBarUnderKeyboard focused={focused && (page === null || panes !== null)}>
                 <MobileHomeMenuBar
-                  {...barActions}
+                  {...menuActions}
                   bottomInset={insets.bottom}
                   onHeightChange={setMenuBarHeight}
                 />
@@ -389,7 +393,6 @@ export function MobileHomeScreen() {
                     onOpenHost={openHost}
                     onOpenHostActions={openHostActions}
                     onPairDesktop={pairDesktop}
-                    onOpenTasks={openTasks}
                   />
                 </MobileHomeMenuPage>
               </NavBarRailContext>
@@ -403,6 +406,8 @@ export function MobileHomeScreen() {
           onPress={() => fab?.onPress()}
         />
         {agentActions.sheet}
+        {tasks.picker}
+        {botOptions.sheet}
         {hostActions.overlays}
         <HomeNewBotSheet
           visible={newBotOpen}

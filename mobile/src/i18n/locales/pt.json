@@ -2710,7 +2710,6 @@
       "reconnect": "Reconectar",
       "offlineSince": "Offline desde {{time}}",
       "notConnected": "Não conectado",
-      "tasks": "Tarefas",
       "automations": "Automações",
       "sharedLinks": "Links compartilhados",
       "mcpServers": "Servidores MCP",

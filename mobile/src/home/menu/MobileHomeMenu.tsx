@@ -1,4 +1,3 @@
-import { PanelLeft, Search } from 'lucide-react-native'
 import { useEffect, useMemo, useState } from 'react'
 import {
   BackHandler,
@@ -11,7 +10,6 @@ import {
 } from 'react-native'
 import type { AgentListRow } from '../../agents/agent-list-rows'
 import { MobileSearchField } from '../../components/controls/MobileSearchField'
-import { NavBarButton, NavBarButtonOnSheetContext } from '../../components/nav-bar/NavBarButton'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { useResponsiveLayout } from '../../layout/responsive-layout'
 import { useTopChromeSpace } from '../../layout/use-top-chrome-space'
@@ -31,9 +29,6 @@ import { needsMeChats } from './needs-me'
 import { recentChatRows } from './recent-chats'
 import type { HomeMenuSearch } from './use-home-menu-search'
 
-/** The sidebar button in the menu's corner: back to the chat the menu came from. */
-export type HomeMenuPanelButton = Readonly<{ accessibilityLabel: string; onPress: () => void }>
-
 /** What the app opens on, and what slides over a chat: the places to go and the latest chats. */
 export function MobileHomeMenu(props: {
   data: MobileHomeData
@@ -41,21 +36,21 @@ export function MobileHomeMenu(props: {
   bottomInset: number
   /** Room above the header: the window's top inset, which the header shares where it can. */
   topInset: number
+  /** Its field shows at the top while searching; the menu's bar or side column opens it. */
   search: HomeMenuSearch
-  /** The header's buttons are in a side status column (a closed iPhone Duo's), so it shows none. */
-  buttonsInRail?: boolean
   /** The retired Android build's move-app banner; off where its screen would open unseen. */
   appMoveBanner?: boolean
-  panel?: HomeMenuPanelButton | null
   /** The page showing beside the menu, marked in its rows; null when pages slide over it. */
   selectedPage?: HomeMenuPage | null
   onOpenPage: (page: HomeMenuPage) => void
+  /** The Tasks row; absent until a computer is connected. */
+  onOpenTasks?: () => void
   onOpenChat: (row: AgentListRow) => void
   /** A Recents row's long press: the chat's options sheet. */
   onChatOptions?: (row: AgentListRow) => void
   onOpenBot: (row: HomeBotRow) => void
-  /** A bot's long press opens its options; off in the drawer, whose picks are carried out by Home. */
-  botOptions?: boolean
+  /** A bot's long press: its options, which Home shows (the drawer hands them to Home). */
+  onBotOptions?: (row: HomeBotRow) => void
   onPairDesktop: () => void
   onPastePairingCode: (code: string) => void
 }) {
@@ -64,7 +59,7 @@ export function MobileHomeMenu(props: {
   const styles = useThemedStyles(stylesSheet)
   const { isWideLayout, contentMaxWidth } = useResponsiveLayout()
   const { data } = props
-  const { searching, query, setQuery, open: openSearch, close: closeSearch } = props.search
+  const { searching, query, setQuery, close: closeSearch } = props.search
   const [refreshing, setRefreshing] = useState(false)
   // Beside the clock in an open iPhone Duo's top strip, as Claude's sidebar header sits there.
   const topChrome = useTopChromeSpace({ acrossArea: true })
@@ -82,7 +77,6 @@ export function MobileHomeMenu(props: {
       online: sortedHosts.filter((host) => hostStates[host.id] === 'connected').length
     }
   }, [bots, agentsNeedingYou, activeAgents, sortedHosts, hostStates, worktreeInfo])
-  const paired = menuSearchable(data)
 
   // Back closes search before it leaves the menu.
   useEffect(() => {
@@ -107,7 +101,7 @@ export function MobileHomeMenu(props: {
       }
     : null
 
-  // With its buttons in the side column the title bar goes, so the list starts at the top.
+  // No title bar: its buttons are in the menu's bar or side column, so the list starts at the top.
   const header = searching ? (
     <View style={[styles.header, column, inBand]}>
       <MobileSearchField
@@ -125,30 +119,7 @@ export function MobileHomeMenu(props: {
         <Text style={styles.cancel}>{t('common.cancel', 'Cancel')}</Text>
       </Pressable>
     </View>
-  ) : props.buttonsInRail ? null : (
-    // The page is grey, so the round buttons take the fill that reads on it.
-    <NavBarButtonOnSheetContext value>
-      <View style={[styles.header, column, inBand]}>
-        <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>
-          {t('home.menu.title', 'Orca')}
-        </Text>
-        {paired ? (
-          <NavBarButton
-            icon={Search}
-            accessibilityLabel={t('home.menu.search', 'Search')}
-            onPress={openSearch}
-          />
-        ) : null}
-        {props.panel ? (
-          <NavBarButton
-            icon={PanelLeft}
-            accessibilityLabel={props.panel.accessibilityLabel}
-            onPress={props.panel.onPress}
-          />
-        ) : null}
-      </View>
-    </NavBarButtonOnSheetContext>
-  )
+  ) : null
 
   // Measured from the window's top, so it can tell whether it may share the strip there.
   const top = (
@@ -161,7 +132,7 @@ export function MobileHomeMenu(props: {
     </View>
   )
 
-  // Keychain reads can outlast the splash; show the title instead of a blank frame.
+  // Keychain reads can outlast the splash; the bar shows meanwhile.
   if (!data.homeListsReady) {
     return top
   }
@@ -210,7 +181,7 @@ export function MobileHomeMenu(props: {
             onOpenChat={props.onOpenChat}
             onChatOptions={props.onChatOptions}
             onOpenBot={props.onOpenBot}
-            botOptions={props.botOptions !== false}
+            onBotOptions={props.onBotOptions}
             onClear={() => setQuery('')}
           />
         ) : searching ? (
@@ -231,6 +202,7 @@ export function MobileHomeMenu(props: {
               counts={counts}
               selected={props.selectedPage ?? null}
               onOpen={props.onOpenPage}
+              onOpenTasks={props.onOpenTasks}
             />
             <MobileHomeRecentChats
               rows={recent}
@@ -265,7 +237,6 @@ const stylesSheet = themedStyleSheet((colors) => ({
     borderBottomColor: colors.separator
   },
   column: { width: '100%', alignSelf: 'center' },
-  title: { ...type.pageTitle, flex: 1, color: colors.textPrimary },
   searchField: { flex: 1 },
   cancel: { ...type.navAction, color: colors.accentBlue },
   cancelTarget: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center' },
