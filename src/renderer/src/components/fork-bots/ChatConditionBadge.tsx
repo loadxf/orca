@@ -1,6 +1,7 @@
 import { CircleAlert, CircleCheck, CircleDashed, TriangleAlert } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
+import { SpinnerFrame } from '@/components/ui/LoadingSpinner'
 import type { ChatConditionStatus } from '../../../../shared/fork-bots/chat-condition-status'
 
 export function ChatConditionBadge({
@@ -46,10 +47,9 @@ export function ChatConditionBadge({
     ) : condition === 'resolve' ? (
       <CircleAlert className={iconClass} aria-hidden="true" />
     ) : condition === 'working' ? (
-      <CircleDashed
-        className={cn(iconClass, 'animate-spin motion-reduce:animate-none')}
-        aria-hidden="true"
-      />
+      <SpinnerFrame>
+        <CircleDashed className={cn(iconClass, 'block')} aria-hidden="true" />
+      </SpinnerFrame>
     ) : (
       <TriangleAlert className={iconClass} aria-hidden="true" />
     )

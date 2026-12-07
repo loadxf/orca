@@ -1,62 +1,46 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback } from 'react'
 import type { WorkingMotion } from './use-working-motion'
 
-// Web Animations on the element run on the compositor, so a busy page cannot stall them the way
-// a JS-driven Animated loop is stalled; every ring shares one phase, like desktop's spinner.
-function useElementLoop(
-  active: boolean,
-  keyframes: Keyframe[],
-  options: KeyframeAnimationOptions,
-  sharePhase = true
-): (node: unknown) => void {
-  const [element, setElement] = useState<HTMLElement | null>(null)
-  const ref = useCallback(
-    (node: unknown) => setElement(node instanceof HTMLElement ? node : null),
-    []
-  )
-  useEffect(() => {
-    if (!active || element === null || typeof element.animate !== 'function') {
-      return undefined
-    }
-    const animation = element.animate(keyframes, { ...options, iterations: Infinity })
-    if (sharePhase) {
-      animation.startTime = 0
-    }
-    return () => animation.cancel()
-  }, [active, element, keyframes, options, sharePhase])
-  return ref
-}
+// Plain CSS animations from the page's stylesheet (MOBILE_WEB_APP_WORKING_MOTION_STYLE): WebKit keeps
+// those on the compositor and resumes them after the WebView is hidden, which Web Animations did not.
+type Loop = 'spin' | 'pulse' | 'sweep'
 
-const SPIN: Keyframe[] = [{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }]
-const SPIN_TIMING: KeyframeAnimationOptions = { duration: 1000, easing: 'linear' }
-// Desktop's animate-pulse: the curve eases each half of the 2s breath.
-const PULSE_CURVE = 'cubic-bezier(0.4, 0, 0.6, 1)'
-const PULSE: Keyframe[] = [
-  { opacity: 1, easing: PULSE_CURVE },
-  { opacity: 0.5, easing: PULSE_CURVE },
-  { opacity: 1 }
-]
-const PULSE_TIMING: KeyframeAnimationOptions = { duration: 2000 }
-const SWEEP: Keyframe[] = [{ transform: 'translateX(-100%)' }, { transform: 'translateX(360%)' }]
-const SWEEP_TIMING: KeyframeAnimationOptions = {
-  duration: 1400,
-  easing: 'cubic-bezier(0.45, 0, 0.55, 1)'
+// A negative delay puts every ring and pulse on the page clock's phase, like desktop's spinners.
+const PHASE_MS: Partial<Record<Loop, number>> = { spin: 1000, pulse: 2000 }
+
+function useLoopRef(active: boolean, loop: Loop): (node: unknown) => void {
+  return useCallback(
+    (node: unknown) => {
+      if (!(node instanceof HTMLElement)) {
+        return
+      }
+      if (!active) {
+        delete node.dataset.orcaLoop
+        node.style.animationDelay = ''
+        return
+      }
+      // react-native-web re-runs refs on every render; only a fresh loop takes the clock's phase.
+      if (node.dataset.orcaLoop === loop) {
+        return
+      }
+      const phase = PHASE_MS[loop]
+      node.style.animationDelay = phase === undefined ? '' : `${-(performance.now() % phase)}ms`
+      node.dataset.orcaLoop = loop
+    },
+    [active, loop]
+  )
 }
 
 export function useWorkingRingRotation(active: boolean): WorkingMotion<never> {
-  return { ref: useElementLoop(active, SPIN, SPIN_TIMING), style: undefined }
+  return { ref: useLoopRef(active, 'spin'), style: undefined }
 }
 
 export function useWorkingPulse(active: boolean): WorkingMotion<never> {
-  return { ref: useElementLoop(active, PULSE, PULSE_TIMING), style: undefined }
+  return { ref: useLoopRef(active, 'pulse'), style: undefined }
 }
 
-// Percent keyframes follow the segment's own width, so the page needs no layout pass.
-// Each reveal starts at the left edge: a shared phase could show a short reveal only as it exits right.
+// Percent keyframes follow the segment's own width, so the page needs no layout pass; each reveal
+// starts at the left edge, since a shared phase could show a short one only as it exits right.
 export function useWorkingSweep(active: boolean): WorkingMotion<never> & { onLayout: undefined } {
-  return {
-    ref: useElementLoop(active, SWEEP, SWEEP_TIMING, false),
-    style: undefined,
-    onLayout: undefined
-  }
+  return { ref: useLoopRef(active, 'sweep'), style: undefined, onLayout: undefined }
 }

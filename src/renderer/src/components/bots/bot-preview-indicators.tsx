@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight, CircleDashed } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { AgentWorkingSpinner } from '@/components/agent/status/AgentWorkingSpinner'
+import { SpinnerFrame } from '@/components/ui/LoadingSpinner'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import type { BotPreviewSignal } from '../../../../shared/bots/bot-collapsed-preview'
@@ -79,7 +80,9 @@ export function BotPreviewPip({
       )}
     >
       {onEdge ? (
-        <CircleDashed aria-hidden className="size-2.5 text-agent-working" />
+        <SpinnerFrame>
+          <CircleDashed aria-hidden className="block size-2.5 text-agent-working" />
+        </SpinnerFrame>
       ) : (
         <AgentWorkingSpinner className="size-2.5" />
       )}

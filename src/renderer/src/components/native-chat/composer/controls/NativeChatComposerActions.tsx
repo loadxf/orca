@@ -247,7 +247,7 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
       ? [
           {
             id: 'chat-condition',
-            priority: 4,
+            // No priority: a narrow composer never tucks the chat's state into the overflow menu.
             content: (
               <ChatConditionBadge
                 condition={forkChat.condition}

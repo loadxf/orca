@@ -12,7 +12,6 @@ import type { MobileNativeChatContext } from '../commands/MobileNativeChatContex
 import { mobileNativeChatComposerStylesSheet as stylesSheet } from './mobile-native-chat-composer-styles'
 import { useThemedStyles } from '../../../../theme/themed-styles'
 import { useMobileForkChatContext } from '../../../../fork-bots/mobile-fork-chat-context'
-import { MobileChatConditionBadge } from '../../../../fork-bots/MobileChatConditionBadge'
 import { useMobileTranslation } from '../../../../i18n/use-mobile-translation'
 import { useMobileWorkerChat } from '../../../tabs/mobile-worker-auto-close'
 
@@ -28,7 +27,6 @@ export function MobileNativeChatComposerModeRow({
   focused,
   fieldRef,
   goalChip,
-  onResolve,
   onGetStatus
 }: {
   fade: object | null
@@ -41,8 +39,6 @@ export function MobileNativeChatComposerModeRow({
   focused: boolean
   fieldRef: RefObject<TextInputInstance | null>
   goalChip: ReactNode
-  /** Asks the chat to fix what stopped or failed its last run. */
-  onResolve: () => void
   /** Asks the chat for its status, from the model sheet; false when it wasn't sent. */
   onGetStatus: () => Promise<boolean>
 }): React.JSX.Element {
@@ -100,13 +96,6 @@ export function MobileNativeChatComposerModeRow({
         ) : null}
         <MobileNativeChatComposerPlanChip options={sessionOptions} inputRef={fieldRef} />
         {goalChip}
-        {forkChat?.condition ? (
-          <MobileChatConditionBadge
-            condition={forkChat.condition}
-            size="sm"
-            onPress={forkChat.condition === 'resolve' && !sendInFlight ? onResolve : undefined}
-          />
-        ) : null}
       </View>
     </Animated.View>
   )
