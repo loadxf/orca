@@ -4,54 +4,47 @@
 // it proves it is that bot's own chat, or its agent while the bot shares its memory with its agents.
 // Opening a file in the person's editor shows it to the person, not the agent, so those two commands
 // are left alone.
-import { realpath } from 'node:fs/promises'
-import { homedir } from 'node:os'
-import { isAbsolute, resolve } from 'node:path'
 import type { Bot } from '../../shared/bot-types'
 import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
-import {
-  isPathInsideOrEqual,
-  isWindowsAbsolutePathLike,
-  resolveRuntimePath
-} from '../../shared/file-access/cross-platform-path'
-import { botHomeFolder } from '../bots/bot-home'
 import { resolveTerminalStartupCwd } from '../../shared/shell/launch/terminal-startup-cwd'
+import { botHomeFolder } from '../bots/bot-home'
+import { getActiveForkStore } from '../fork-store/fork-store'
 import {
   eraseRpcMethods,
   isStreamingMethod,
   type RpcAnyMethodDeclaration,
   type RpcContext
 } from '../runtime/rpc/core'
+import {
+  browseTargetInsideHome,
+  browseTargetInsideHomeResolved,
+  extractFileTargetPaths,
+  lexicalPathVariants,
+  pathVariantsAsync,
+  resolveServerBrowseTarget,
+  variantsInsideHome,
+  variantsOverlapHome
+} from './bot-home-path-containment'
 import { forkCallerOf, type ForkCaller } from './fork-caller'
 import { readBotMemoryAgentsOn } from './fork-memory-sharing'
-import { getActiveForkStore } from '../fork-store/fork-store'
+
+export { browseTargetInsideHome, resolveServerBrowseTarget }
 
 export const FORK_BOT_HOME_FILES = 'fork_bot_home_files'
 
 const SHOWN_TO_THE_PERSON: ReadonlySet<string> = new Set(['files.open', 'files.openDiff'])
 
-function worktreeOf(params: unknown): string | null {
-  return typeof params === 'object' &&
-    params !== null &&
-    'worktree' in params &&
-    typeof params.worktree === 'string'
-    ? params.worktree
-    : null
+type ClosedHome = { bot: Bot; roots: readonly string[] }
+
+function fieldOf(params: unknown, key: string): unknown {
+  return typeof params === 'object' && params !== null
+    ? Object.getOwnPropertyDescriptor(params, key)?.value
+    : undefined
 }
 
-/** A local path the command names outright: a terminal artifact's `absolutePath`, or an absolute
- *  `pathText` to resolve. Its worktree is only where the path was seen, not where it points. */
-function namedLocalPath(params: unknown): string | null {
-  if (typeof params !== 'object' || params === null) {
-    return null
-  }
-  const absolute = Object.getOwnPropertyDescriptor(params, 'absolutePath')?.value
-  const text = Object.getOwnPropertyDescriptor(params, 'pathText')?.value
-  // Resolved, so a `..` can't step out of the path's own folder into a home.
-  if (typeof absolute === 'string') {
-    return resolve(absolute)
-  }
-  return typeof text === 'string' && isAbsolute(text) ? resolve(text) : null
+function worktreeOf(params: unknown): string | null {
+  const worktree = fieldOf(params, 'worktree')
+  return typeof worktree === 'string' ? worktree : null
 }
 
 function opensHome(caller: ForkCaller, bot: Pick<Bot, 'id'>): boolean {
@@ -73,69 +66,10 @@ function refuseHome(bot: Pick<Bot, 'name'> | undefined): void {
   }
 }
 
-/** Where `files.browseServerDir` resolves `rawPath`; null for null bytes or Windows drive listings. */
-export function resolveServerBrowseTarget(
-  rawPath: string,
-  homeDir: string = homedir(),
-  platform: NodeJS.Platform = process.platform
-): string | null {
-  const trimmed = rawPath.trim() || '~'
-  if (trimmed.includes('\0') || (platform === 'win32' && /^[\\/]+$/.test(trimmed))) {
-    return null
-  }
-  if (trimmed === '~') {
-    return resolve(homeDir)
-  }
-  if (/^~[\\/]/.test(trimmed)) {
-    return resolve(homeDir, trimmed.slice(2))
-  }
-  if (isAbsolute(trimmed)) {
-    return resolve(trimmed)
-  }
-  if (isWindowsAbsolutePathLike(trimmed)) {
-    return resolveRuntimePath('', trimmed, 'windows')
-  }
-  return resolve(homeDir, trimmed)
-}
-
-/** Whether a server-browse path lands inside (or at) `home` lexically. */
-export function browseTargetInsideHome(
-  rawPath: string,
-  home: string,
-  homeDir: string = homedir(),
-  platform: NodeJS.Platform = process.platform
-): boolean {
-  const candidate = resolveServerBrowseTarget(rawPath, homeDir, platform)
-  if (!candidate) {
-    return false
-  }
-  return homeVariantsOf(home).some((root) => isPathInsideOrEqual(root, candidate))
-}
-
-function homeVariantsOf(home: string): string[] {
-  if (!isAbsolute(home)) {
-    return [home]
-  }
-  const resolvedHome = resolve(home)
-  return resolvedHome === home ? [home] : [home, resolvedHome]
-}
-
-async function browseTargetInsideHomeResolved(rawPath: string, home: string): Promise<boolean> {
-  const candidate = resolveServerBrowseTarget(rawPath)
-  if (!candidate) {
-    return false
-  }
-  const [realCandidate, realHome] = await Promise.all([
-    realpath(candidate).catch(() => null),
-    realpath(home).catch(() => null)
-  ])
-  const targets =
-    realCandidate && realCandidate !== candidate ? [candidate, realCandidate] : [candidate]
-  const roots = homeVariantsOf(home)
-  if (realHome && !roots.includes(realHome)) {
-    roots.push(realHome)
-  }
-  return roots.some((root) => targets.some((target) => isPathInsideOrEqual(root, target)))
+async function resolveClosedHomes(homes: readonly Bot[]): Promise<ClosedHome[]> {
+  return Promise.all(
+    homes.map(async (bot) => ({ bot, roots: await pathVariantsAsync(botHomeFolder(bot)) }))
+  )
 }
 
 /** The homes still closed to the caller on a local target, for a check of where the call landed. */
@@ -143,29 +77,25 @@ async function assertForkFilesTarget(
   method: string,
   params: unknown,
   ctx: RpcContext
-): Promise<readonly Bot[] | null> {
+): Promise<readonly ClosedHome[] | null> {
   const caller = forkCallerOf(ctx)
   if (caller.kind === 'owner' || SHOWN_TO_THE_PERSON.has(method)) {
     return null
   }
-  const homes = ctx.runtime.bots.list().filter((bot) => !opensHome(caller, bot))
-  if (homes.length === 0) {
+  const rawHomes = ctx.runtime.bots.list().filter((bot) => !opensHome(caller, bot))
+  if (rawHomes.length === 0) {
     return null
   }
   if (method === 'files.browseServerDir') {
-    const path =
-      typeof params === 'object' &&
-      params !== null &&
-      'path' in params &&
-      typeof params.path === 'string'
-        ? params.path
-        : ''
-    for (const entry of homes) {
-      if (await browseTargetInsideHomeResolved(path, botHomeFolder(entry))) {
-        refuseHome(entry)
+    const path = fieldOf(params, 'path')
+    const rawPath = typeof path === 'string' ? path : ''
+    const closed = await resolveClosedHomes(rawHomes)
+    for (const entry of closed) {
+      if (await browseTargetInsideHomeResolved(rawPath, entry.roots)) {
+        refuseHome(entry.bot)
       }
     }
-    return homes
+    return closed
   }
   const selector = worktreeOf(params)
   if (selector === null) {
@@ -175,34 +105,56 @@ async function assertForkFilesTarget(
   if (executionHostId !== LOCAL_EXECUTION_HOST_ID) {
     return null
   }
-  const named = namedLocalPath(params)
-  refuseHome(
-    closedHomeAt(homes, worktree.path) ??
-      (named ? homes.find((entry) => isPathInsideOrEqual(botHomeFolder(entry), named)) : undefined)
-  )
-  return homes
+  const closed = await resolveClosedHomes(rawHomes)
+  const worktreeVariants = await pathVariantsAsync(worktree.path)
+  refuseHome(closed.find((entry) => variantsOverlapHome(entry.roots, worktreeVariants))?.bot)
+
+  if (method === 'files.resolveTerminalPath') {
+    const terminal = fieldOf(params, 'terminal')
+    const terminalWorktree =
+      typeof terminal === 'string' && terminal.length > 0
+        ? ctx.runtime.terminalWorktreeId?.(terminal)
+        : null
+    if (typeof terminalWorktree === 'string' && terminalWorktree.length > 0) {
+      refuseHome(
+        closed.find(
+          (entry) =>
+            entry.bot.folderWorkspaceId.length > 0 &&
+            terminalWorktree.includes(entry.bot.folderWorkspaceId)
+        )?.bot
+      )
+    }
+  }
+
+  for (const target of extractFileTargetPaths(method, params, worktree.path)) {
+    const variants = await pathVariantsAsync(target)
+    refuseHome(closed.find((entry) => variantsInsideHome(entry.roots, variants))?.bot)
+  }
+  return closed
 }
 
 // Resolves a path from text the caller wrote (relative to a cwd, `~/`, `file://`, a terminal's own
 // cwd), so where it lands is known only once it has run.
 const RESOLVES_A_PATH: ReadonlySet<string> = new Set(['files.resolveTerminalPath'])
 
-function assertLandedOutside(homes: readonly Bot[], result: unknown): void {
-  const landed =
-    typeof result === 'object' && result !== null
-      ? Object.getOwnPropertyDescriptor(result, 'absolutePath')?.value
-      : undefined
-  if (typeof landed === 'string') {
-    refuseHome(homes.find((bot) => isPathInsideOrEqual(botHomeFolder(bot), landed)))
+async function assertLandedOutside(homes: readonly ClosedHome[], result: unknown): Promise<void> {
+  if (typeof result !== 'object' || result === null) {
+    return
   }
-}
-
-/** The bot whose home is, holds, or is inside `path`, among homes the caller may not open. */
-function closedHomeAt<B extends Bot>(homes: readonly B[], path: string): B | undefined {
-  return homes.find((bot) => {
-    const home = botHomeFolder(bot)
-    return isPathInsideOrEqual(home, path) || isPathInsideOrEqual(path, home)
-  })
+  const candidates: string[] = []
+  const landed = fieldOf(result, 'absolutePath')
+  if (typeof landed === 'string' && landed.length > 0) {
+    candidates.push(landed)
+  }
+  const openTarget = fieldOf(result, 'openTarget')
+  const targetPath = fieldOf(openTarget, 'absolutePath')
+  if (typeof targetPath === 'string' && targetPath.length > 0 && targetPath !== landed) {
+    candidates.push(targetPath)
+  }
+  for (const candidate of candidates) {
+    const variants = await pathVariantsAsync(candidate)
+    refuseHome(homes.find((entry) => variantsInsideHome(entry.roots, variants))?.bot)
+  }
 }
 
 export const FORK_BOT_HOME_LAUNCH = 'fork_bot_home_launch'
@@ -235,13 +187,27 @@ function closedHomes(ctx: StartContext, caller: ForkCaller): readonly Bot[] {
     : ctx.runtime.bots.list().filter((entry) => !opensHome(caller, entry))
 }
 
-function refuseStartIn(homes: readonly Bot[], start: string): void {
-  const bot = homes.find((entry) => isPathInsideOrEqual(botHomeFolder(entry), start))
+function throwStartRefusal(bot: Pick<Bot, 'name'> | undefined): void {
   if (bot) {
     throw new Error(
       `${FORK_BOT_HOME_LAUNCH}: ${bot.name}'s home is its own; only you or ${bot.name} start chats there. Ask ${bot.name} through a request instead.`
     )
   }
+}
+
+function refuseStartIn(homes: readonly Bot[], start: string): void {
+  const startVariants = lexicalPathVariants(start)
+  throwStartRefusal(
+    homes.find((entry) =>
+      variantsInsideHome(lexicalPathVariants(botHomeFolder(entry)), startVariants)
+    )
+  )
+}
+
+async function refuseStartInAsync(homes: readonly Bot[], start: string): Promise<void> {
+  const closed = await resolveClosedHomes(homes)
+  const startVariants = await pathVariantsAsync(start)
+  throwStartRefusal(closed.find((entry) => variantsInsideHome(entry.roots, startVariants))?.bot)
 }
 
 /** The same rule for a workspace the start already resolved (a worker's): its path, never looked up
@@ -271,7 +237,7 @@ export async function assertForkBotHomeStart(
     .resolveTerminalWorkspaceLaunchScope(worktree, undefined, { readOnly: true })
     .catch(() => null)
   if (scope && !scope.connectionId) {
-    refuseStartIn(homes, resolveTerminalStartupCwd(scope.path, cwd) ?? scope.path)
+    await refuseStartInAsync(homes, resolveTerminalStartupCwd(scope.path, cwd) ?? scope.path)
   }
 }
 
@@ -286,7 +252,7 @@ function guarded<M extends RpcAnyMethodDeclaration>(method: M): M {
         const closed = await assertForkFilesTarget(erased.name, params, ctx)
         const result = await erased.handler(params, ctx)
         if (closed && RESOLVES_A_PATH.has(erased.name)) {
-          assertLandedOutside(closed, result)
+          await assertLandedOutside(closed, result)
         }
         return result
       }

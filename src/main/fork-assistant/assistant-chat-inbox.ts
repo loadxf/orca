@@ -3,7 +3,7 @@
 // come through these commands. Another bot's request goes to an outside chat of its own.
 import type { RpcContext } from '../runtime/rpc/core'
 import { isOwnerRpcCaller } from '../fork-pairing/owner-caller'
-import { isAssistantChatWithTools } from './assistant-outside-routing'
+import { isAssistantSessionWithTools } from './assistant-provider-tools'
 import { assistantBotId } from './assistant-mark'
 
 /** The commands that put a person's words or decisions into a chat, or change what it does next:
@@ -58,7 +58,7 @@ export const YOURS_CHAT_REFUSAL =
 export function assertMayTypeIntoAssistantChat(
   request: { method: string; params?: unknown },
   context: Pick<RpcContext, 'caller'>,
-  withTools: (sessionId: string) => boolean = isAssistantChatWithTools
+  withTools: (sessionId: string) => boolean = isAssistantSessionWithTools
 ): void {
   if (!TYPES_INTO_CHAT.has(request.method)) {
     return
@@ -80,7 +80,8 @@ export function assertMayTypeIntoAssistantChat(
 export function assistantRequestNeedsOutsideChat(
   receiving: { bot: { id: string }; via: 'alias' | 'address'; chat: string | null },
   assistant: string | null,
-  withTools: (sessionId: string) => boolean = isAssistantChatWithTools
+  withTools: (sessionId: string) => boolean = (sessionId) =>
+    isAssistantSessionWithTools(sessionId, assistant)
 ): boolean {
   if (!assistant || receiving.bot.id !== assistant) {
     return false

@@ -9,7 +9,7 @@ import { recordedAssistantChatKind } from './assistant-chat-kind'
 import { assistantBotId } from './assistant-mark'
 
 /** Whether this chat or worker belongs to the assistant and carries tools (not an outside chat). */
-function isAssistantSessionWithTools(
+export function isAssistantSessionWithTools(
   sessionId: string,
   assistant: string | null = assistantBotId(),
   botOfChat: (sessionId: string) => { botId: string; agent: boolean } | null = forkBotOfSession,

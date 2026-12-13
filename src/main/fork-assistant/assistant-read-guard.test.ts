@@ -3,6 +3,7 @@
 // new one fails here until it is.
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
+import { isWindowsAbsolutePathLike } from '../../shared/file-access/cross-platform-path'
 import { botHomeFolder } from '../bots/bot-home'
 import { eraseRpcMethods } from '../runtime/rpc/core'
 import { ALL_RPC_METHODS } from '../runtime/rpc/methods/rpc-method-registry'
@@ -201,6 +202,140 @@ describe('reads of the assistant', () => {
     expect(() =>
       assertMayReadAssistant(
         { method: 'files.browseServerDir', params: { path: '~' } },
+        context(otherBot),
+        () => 'assistant',
+        () => true
+      )
+    ).not.toThrow()
+  })
+
+  it('refuses files.readChatImage, terminal artifact reads, stat, pathsExist, and resolveTerminalPath aimed at the assistant', () => {
+    const assistantHome = botHomeFolder(HOME)
+    const calls = [
+      {
+        method: 'files.readChatImage',
+        params: { worktree: 'id:folder:ws-builder', path: join(assistantHome, 'secret.png') }
+      },
+      {
+        method: 'files.readChatImage',
+        params: {
+          worktree: 'id:folder:ws-builder',
+          path: isWindowsAbsolutePathLike(assistantHome)
+            ? `\\\\?\\${join(assistantHome, 'secret.png')}`
+            : `file://${join(assistantHome, 'secret.png')}`
+        }
+      },
+      {
+        method: 'files.readTerminalArtifact',
+        params: {
+          worktree: 'id:folder:ws-builder',
+          grantId: 'g1',
+          absolutePath: join(assistantHome, 'MEMORY.md')
+        }
+      },
+      {
+        method: 'files.readTerminalArtifactChunk',
+        params: {
+          worktree: 'id:folder:ws-builder',
+          grantId: 'g1',
+          absolutePath: join(assistantHome, 'MEMORY.md'),
+          offset: 0,
+          length: 1024
+        }
+      },
+      {
+        method: 'files.readTerminalArtifactPreview',
+        params: {
+          worktree: 'id:folder:ws-builder',
+          grantId: 'g1',
+          absolutePath: join(assistantHome, 'MEMORY.md')
+        }
+      },
+      {
+        method: 'files.statTerminalArtifact',
+        params: {
+          worktree: 'id:folder:ws-builder',
+          grantId: 'g1',
+          absolutePath: join(assistantHome, 'MEMORY.md')
+        }
+      },
+      {
+        method: 'files.resolveTerminalPath',
+        params: {
+          worktree: 'id:folder:ws-builder',
+          pathText: join(assistantHome, 'MEMORY.md')
+        }
+      },
+      {
+        method: 'files.resolveTerminalPath',
+        params: {
+          worktree: 'id:folder:ws-builder',
+          cwd: assistantHome,
+          pathText: 'MEMORY.md'
+        }
+      },
+      {
+        method: 'files.resolveTerminalPath',
+        params: {
+          worktree: 'id:folder:ws-builder',
+          terminal: 'term_1',
+          pathText: 'MEMORY.md'
+        }
+      },
+      {
+        method: 'files.stat',
+        params: { worktree: 'id:folder:ws-assistant', relativePath: 'MEMORY.md' }
+      },
+      {
+        method: 'files.pathsExist',
+        params: { worktree: 'id:folder:ws-assistant', relativePaths: ['MEMORY.md'] }
+      }
+    ]
+    for (const request of calls) {
+      expect(
+        () =>
+          assertMayReadAssistant(
+            request,
+            context(otherBot),
+            () => 'assistant',
+            () => true
+          ),
+        request.method
+      ).toThrow('fork_memory_not_shared')
+      expect(
+        () =>
+          assertMayReadAssistant(
+            request,
+            context({ kind: 'unknown' }),
+            () => 'assistant',
+            () => true
+          ),
+        request.method
+      ).toThrow('fork_memory_not_shared')
+      expect(() =>
+        assertMayReadAssistant(
+          request,
+          context('window'),
+          () => 'assistant',
+          () => true
+        )
+      ).not.toThrow()
+      expect(() =>
+        assertMayReadAssistant(
+          request,
+          context(itself),
+          () => 'assistant',
+          () => true
+        )
+      ).not.toThrow()
+    }
+    // Reading an image outside the assistant's home remains allowed.
+    expect(() =>
+      assertMayReadAssistant(
+        {
+          method: 'files.readChatImage',
+          params: { worktree: 'id:folder:ws-builder', path: '/work/diagram.png' }
+        },
         context(otherBot),
         () => 'assistant',
         () => true
