@@ -135,10 +135,8 @@ export class RuntimeRpcWebSocketDispatch extends RuntimeRpcMobileDevices {
     authenticatedDeviceToken?: string | null,
     authenticatedSocket?: AuthenticatedMobileSocket
   ): Promise<void> {
-    let request: RpcRequest
-    try {
-      request = JSON.parse(rawMessage) as RpcRequest
-    } catch {
+    let request = this.parseRpcRequestObject(rawMessage)
+    if (!request) {
       reply(JSON.stringify(this.buildError('unknown', 'bad_request', 'Invalid JSON request')))
       return
     }
@@ -179,9 +177,6 @@ export class RuntimeRpcWebSocketDispatch extends RuntimeRpcMobileDevices {
       return
     }
     const principal = devicePrincipalOf(device)
-    if (this.stagedReplies.answerRead(request, device.deviceId, reply)) {
-      return
-    }
     // Use authenticated scope for dispatcher permissions, never request scope.
     const callerScope = callerScopeOf(device)
 
@@ -209,6 +204,11 @@ export class RuntimeRpcWebSocketDispatch extends RuntimeRpcMobileDevices {
         return
       }
       request = localRequest
+    }
+
+    // Serve staged replies locally only after relay routing, so paired-server part reads reach the host that staged them.
+    if (this.stagedReplies.answerRead(request, device.deviceId, reply)) {
+      return
     }
 
     // Why: bind the device to this socket so ws.on('close') knows which client disconnected.

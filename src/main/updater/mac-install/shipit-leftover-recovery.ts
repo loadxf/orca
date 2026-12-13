@@ -1,7 +1,18 @@
 /** Cancelled ShipIt requests block later staging (#14732). Clear shared bundle-cache leftovers only under the install lock, with no other live staging owner or running ShipIt. */
+import { randomUUID } from 'node:crypto'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { mkdir, open, readFile, readdir, rm, unlink, writeFile } from 'node:fs/promises'
+import {
+  link,
+  lstat,
+  mkdir,
+  open,
+  readFile,
+  readdir,
+  rm,
+  unlink,
+  writeFile
+} from 'node:fs/promises'
 import {
   isProcessAlive,
   macCoordinationRoot
@@ -46,40 +57,144 @@ async function leftoverNames(cacheDir: string): Promise<string[]> {
   return names.filter((name) => name === SHIPIT_STATE_FILE || STAGED_UPDATE_PATTERN.test(name))
 }
 
-/** O_EXCL lock; a holder that died is reclaimed once. Returns null while a live holder has it. */
+const hasErrno = (error: unknown, code: string): boolean =>
+  error instanceof Error && 'code' in error && error.code === code
+
+function parseLockRecord(raw: string): { pid: number; token: string | null } {
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    if (typeof parsed === 'object' && parsed !== null) {
+      const pid = 'pid' in parsed ? Number(parsed.pid) : Number.NaN
+      const token =
+        'token' in parsed && typeof parsed.token === 'string' && parsed.token.length > 0
+          ? parsed.token
+          : null
+      return { pid, token }
+    }
+  } catch {
+    // Unparseable record has no provable live pid.
+  }
+  return { pid: Number.NaN, token: null }
+}
+
+const isLivePid = (pid: number, check: (pid: number) => boolean): boolean =>
+  Number.isSafeInteger(pid) && pid > 0 && check(pid)
+
+async function tryLinkAtomicFile(
+  coordinationDir: string,
+  targetPath: string,
+  payload: string
+): Promise<boolean> {
+  const tempPath = join(coordinationDir, `.install.lock.tmp.${randomUUID()}`)
+  await writeFile(tempPath, payload, { encoding: 'utf8', flag: 'wx', mode: 0o600 })
+  try {
+    await link(tempPath, targetPath)
+    return true
+  } catch (error) {
+    if (hasErrno(error, 'EEXIST')) {
+      return false
+    }
+    throw error
+  } finally {
+    await unlink(tempPath).catch(() => undefined)
+  }
+}
+
+async function readLockSnapshot(
+  path: string
+): Promise<{ dev: bigint; ino: bigint; raw: string } | null> {
+  let handle: Awaited<ReturnType<typeof open>> | null = null
+  try {
+    handle = await open(path, 'r')
+    const [stats, raw] = await Promise.all([
+      handle.stat({ bigint: true }),
+      handle.readFile({ encoding: 'utf8' })
+    ])
+    return { dev: stats.dev, ino: stats.ino, raw }
+  } catch (error) {
+    if (hasErrno(error, 'ENOENT')) {
+      return null
+    }
+    throw error
+  } finally {
+    await handle?.close().catch(() => undefined)
+  }
+}
+
+/** Claims reclamation of one stale inode so concurrent reclaimers cannot unlink a live replacement. */
+async function tryReclaimStaleLock(
+  deps: ShipItStagingDeps,
+  lockPath: string,
+  stale: { dev: bigint; ino: bigint; raw: string }
+): Promise<'reclaimed' | 'contended'> {
+  const reclaimPath = join(deps.coordinationDir, `.install.lock.reclaim.${stale.dev}.${stale.ino}`)
+  const claimToken = randomUUID()
+  const claimPayload = JSON.stringify({ pid: deps.pid, token: claimToken })
+  let claimed = false
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (await tryLinkAtomicFile(deps.coordinationDir, reclaimPath, claimPayload)) {
+      claimed = true
+      break
+    }
+    const existing = await readFile(reclaimPath, 'utf8').catch(() => null)
+    if (existing !== null && isLivePid(parseLockRecord(existing).pid, deps.isProcessAlive)) {
+      return 'contended'
+    }
+    await unlink(reclaimPath).catch(() => undefined)
+  }
+  if (!claimed) {
+    return 'contended'
+  }
+  try {
+    const current = await readLockSnapshot(lockPath)
+    if (
+      current &&
+      current.dev === stale.dev &&
+      current.ino === stale.ino &&
+      current.raw === stale.raw
+    ) {
+      await unlink(lockPath).catch(() => undefined)
+    }
+    return 'reclaimed'
+  } finally {
+    const currentClaim = await readFile(reclaimPath, 'utf8').catch(() => null)
+    if (currentClaim && parseLockRecord(currentClaim).token === claimToken) {
+      await unlink(reclaimPath).catch(() => undefined)
+    }
+  }
+}
+
+/** Atomic hard-link lock; a dead holder is reclaimed once. Returns null while a live holder has it. */
 async function acquireInstallLock(deps: ShipItStagingDeps): Promise<(() => Promise<void>) | null> {
   const path = shipItInstallLockPath(deps.coordinationDir)
   await mkdir(deps.coordinationDir, { recursive: true, mode: 0o700 })
   for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      const handle = await open(path, 'wx', 0o600)
-      try {
-        await handle.writeFile(JSON.stringify({ pid: deps.pid }))
-      } finally {
-        await handle.close()
-      }
+    const token = randomUUID()
+    if (
+      await tryLinkAtomicFile(deps.coordinationDir, path, JSON.stringify({ pid: deps.pid, token }))
+    ) {
+      const owned = await lstat(path, { bigint: true }).catch(() => null)
       return async () => {
-        await unlink(path).catch(() => undefined)
-      }
-    } catch (error) {
-      if (!(error instanceof Error && 'code' in error && error.code === 'EEXIST')) {
-        throw error
+        const current = await readLockSnapshot(path).catch(() => null)
+        if (
+          current &&
+          parseLockRecord(current.raw).token === token &&
+          (!owned || (current.dev === owned.dev && current.ino === owned.ino))
+        ) {
+          await unlink(path).catch(() => undefined)
+        }
       }
     }
-    let holder: unknown = null
-    try {
-      holder = JSON.parse(await readFile(path, 'utf8'))
-    } catch {
-      // Unreadable or half-written: its pid cannot be proven alive, so it is stale.
+    const snapshot = await readLockSnapshot(path)
+    if (!snapshot) {
+      continue
     }
-    const holderPid =
-      typeof holder === 'object' && holder !== null && 'pid' in holder
-        ? Number(holder.pid)
-        : Number.NaN
-    if (Number.isSafeInteger(holderPid) && holderPid > 0 && deps.isProcessAlive(holderPid)) {
+    if (isLivePid(parseLockRecord(snapshot.raw).pid, deps.isProcessAlive)) {
       return null
     }
-    await unlink(path).catch(() => undefined)
+    if ((await tryReclaimStaleLock(deps, path, snapshot)) !== 'reclaimed') {
+      return null
+    }
   }
   return null
 }

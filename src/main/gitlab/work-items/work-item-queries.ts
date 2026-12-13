@@ -38,7 +38,7 @@ export async function getWorkItemByProjectRef(
       [
         'api',
         // Pasted hosts are authoritative; cwd remotes must not redirect them.
-        ...(projectRef.host ? ['--hostname', projectRef.host] : []),
+        ...glabHostnameArgs(projectRef, connectionId),
         `projects/${encodedProject(projectRef.path)}/${resource}/${iid}`
       ],
       glabRepoExecOptions(repoPath, connectionId, localGitOptions)

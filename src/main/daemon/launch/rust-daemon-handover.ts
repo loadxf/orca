@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { readFile, rm } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { readDaemonPidRecordAsync } from '../endpoint/identity/daemon-endpoint-incarnation'
+import type { ListSessionsResult } from '../protocol/daemon-rpc-contract'
 import { DaemonClient } from '../transport/client/daemon-client'
 import { trackRustNativeDaemonLaunch } from '../../telemetry/rust-native-daemon-telemetry'
 import { terminateLaunchedDaemonChild } from './daemon-launched-child'
@@ -10,6 +11,10 @@ import {
   type RustDaemonLaunchParams,
   type RustDaemonLaunchResult
 } from './rust-daemon-launch'
+
+function hasUntransferableRelays(listed: ListSessionsResult | null | undefined): boolean {
+  return (listed?.liveRelays ?? 0) > 0 || (listed?.runningRelays ?? 0) > 0
+}
 
 /**
  * Moves all live Unix PTYs from an incumbent daemon (Node or older Rust) into a fresh
@@ -28,6 +33,22 @@ export async function tryLiveHandoverToRustDaemon(
   if (!existingEntry || existingEntry === binPath) {
     return null
   }
+  const incumbent = new DaemonClient({
+    socketPath: params.socketPath,
+    tokenPath: params.tokenPath
+  })
+  // orca-terminal-host does not host ProviderRelayHost chat agents; abort before touching the incumbent.
+  try {
+    await incumbent.ensureConnectedWithin(3_000)
+    const preflight = await incumbent.request<ListSessionsResult>('listSessions', undefined)
+    if (hasUntransferableRelays(preflight)) {
+      incumbent.disconnect()
+      return null
+    }
+  } catch {
+    incumbent.disconnect()
+    return null
+  }
   beforeHandover?.()
   const shortId = randomBytes(4).toString('hex')
   const sockDir = dirname(params.socketPath)
@@ -38,30 +59,38 @@ export async function tryLiveHandoverToRustDaemon(
     await rm(stagingTokenPath, { force: true }).catch(() => {})
   }
 
-  const staged = await tryLaunchRustDaemon(
-    {
-      ...params,
-      socketPath: stagingSocket,
-      tokenPath: stagingTokenPath,
-      // Omit pidPath during staging; rebindEndpoint writes the canonical PID record atomically.
-      pidPath: ''
-    },
-    binPath
-  )
+  let staged: RustDaemonLaunchResult | null
+  try {
+    staged = await tryLaunchRustDaemon(
+      {
+        ...params,
+        socketPath: stagingSocket,
+        tokenPath: stagingTokenPath,
+        // Omit pidPath during staging; rebindEndpoint writes the canonical PID record atomically.
+        pidPath: ''
+      },
+      binPath
+    )
+  } catch (error) {
+    incumbent.disconnect()
+    await cleanupStagingFiles()
+    throw error
+  }
   if (!staged) {
+    incumbent.disconnect()
     await cleanupStagingFiles()
     return null
   }
 
   let exportedCount = 0
   let rebound = false
-  const incumbent = new DaemonClient({
-    socketPath: params.socketPath,
-    tokenPath: params.tokenPath
-  })
   try {
     const stagingToken = (await readFile(stagingTokenPath, 'utf8')).trim()
     await incumbent.ensureConnectedWithin(3_000)
+    const recheck = await incumbent.request<ListSessionsResult>('listSessions', undefined)
+    if (hasUntransferableRelays(recheck)) {
+      throw new Error('Incumbent daemon owns active chat-agent relays; aborting Rust handover')
+    }
     const exportRes = await incumbent.request<{ exported: number; sessionIds: string[] }>(
       'exportSessions',
       {

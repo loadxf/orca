@@ -21,12 +21,15 @@ export const CLAUDE_RELAY_KEEP: ProviderRelayKeepSpec = {
 const OWN_SETTINGS_NOTE = 'own-settings'
 /** The note's word for the key of the MCP servers the agent launched with. */
 const TOOLS_NOTE = 'tools='
+/** The note's word for the key of the bot file fence the agent launched with. */
+const FENCE_NOTE = 'fence='
 
-/** The keep spec for a launch's arguments and MCP-set key, noting a launch that left the mode to
- *  Claude's settings, and the servers it was given. */
+/** The keep spec for a launch's arguments, MCP-set key, and file-fence key, noting a launch that
+ *  left the mode to Claude's settings, the servers it was given, and its active fence. */
 export function claudeRelayKeepFor(
   args: readonly string[],
-  toolsKey?: string
+  toolsKey?: string,
+  fenceKey?: string
 ): ProviderRelayKeepSpec {
   const flagged = args.some(
     (arg) =>
@@ -36,7 +39,8 @@ export function claudeRelayKeepFor(
   )
   const words = [
     ...(flagged ? [] : [OWN_SETTINGS_NOTE]),
-    ...(toolsKey ? [TOOLS_NOTE + toolsKey] : [])
+    ...(toolsKey ? [TOOLS_NOTE + toolsKey] : []),
+    ...(fenceKey ? [FENCE_NOTE + fenceKey] : [])
   ]
   return words.length > 0 ? { ...CLAUDE_RELAY_KEEP, note: words.join(' ') } : CLAUDE_RELAY_KEEP
 }
@@ -62,6 +66,12 @@ export function claudeLaunchToolsKey(
 function claudeKeptToolsOutgrown(child: RelayedProviderChild, currentKey: string): boolean {
   const word = noteWords(child).find((each) => each.startsWith(TOOLS_NOTE))
   return word === undefined || word.slice(TOOLS_NOTE.length) !== currentKey
+}
+
+/** Whether the kept agent's launch note proves it started with the same bot file fence `currentKey`. */
+export function claudeKeptFenceMatches(child: RelayedProviderChild, currentKey: string): boolean {
+  const word = noteWords(child).find((each) => each.startsWith(FENCE_NOTE))
+  return word === undefined ? currentKey === 'none' : word.slice(FENCE_NOTE.length) === currentKey
 }
 
 export type ClaudeKeptMode = {

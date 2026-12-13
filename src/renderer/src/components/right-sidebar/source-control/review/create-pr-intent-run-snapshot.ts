@@ -9,6 +9,7 @@ import {
 import type { SourceControlOperationTarget } from '../listing/operation-target'
 import type { SourceControlWorktreeContext } from '../listing/use-worktree-context'
 import type { SourceControlCreatePrIntentProbes } from './use-create-pr-intent-probes'
+import type { BeginBulkExecution } from '../commit/bulk-execution-state'
 
 export type CreatePrIntentRunSnapshot = {
   abortIfStale: () => boolean
@@ -21,20 +22,20 @@ export type CreatePrIntentRunSnapshot = {
 
 /** Use closure state so each async step reads the previous write without waiting for React. */
 export function createCreatePrIntentRunSnapshot({
+  beginBulkExecution,
   initialEntries,
   initialUpstreamStatus,
   operationTarget,
   refreshGitStatusForCreatePrIntent,
   runIsCurrent,
-  setIsExecutingBulk,
   token
 }: {
+  beginBulkExecution: BeginBulkExecution
   initialEntries: GitStatusEntry[]
   initialUpstreamStatus: SourceControlWorktreeContext['remoteStatus']
   operationTarget: SourceControlOperationTarget
   refreshGitStatusForCreatePrIntent: SourceControlCreatePrIntentProbes['refreshGitStatusForCreatePrIntent']
   runIsCurrent: () => boolean
-  setIsExecutingBulk: (value: boolean) => void
   token: CreatePrIntentRunToken
 }): CreatePrIntentRunSnapshot {
   let latestStatusEntries = initialEntries
@@ -75,11 +76,15 @@ export function createCreatePrIntentRunSnapshot({
     if (stagePaths.length === 0) {
       return true
     }
-    setIsExecutingBulk(true)
+    const bulkLease = beginBulkExecution(
+      operationTarget.worktreeId,
+      operationTarget.target,
+      operationTarget.worktreePath
+    )
     try {
       await bulkStageRuntimeGitPaths(operationGitContext(operationTarget), stagePaths)
     } finally {
-      setIsExecutingBulk(false)
+      bulkLease.finish()
     }
     if (abortIfStale()) {
       return false

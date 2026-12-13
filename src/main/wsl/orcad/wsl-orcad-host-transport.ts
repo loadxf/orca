@@ -113,10 +113,10 @@ export function createWslOrcadHostTransport(
         }
         return channel
       },
-      async execWithClosedStdin(command, execOptions) {
+      async execWithClosedStdin(this: WslOrcadHostTransport | undefined, command, execOptions) {
         return (
           (await loops?.run(fenced(command), execOptions?.signal)) ??
-          transport.exec(command, execOptions)
+          (this ?? transport).exec(command, execOptions)
         )
       },
       // The base transport owns the loops; a fenced one shares them.
@@ -139,11 +139,14 @@ export function createWslOrcadHostTransport(
       // One transport, one wsl.exe lane: nothing underneath is ever replaced.
       getConnectGeneration: () => 0,
       getTarget: () => target,
-      writeFile: (remotePath, contents, fileOptions) =>
-        writeStringViaExecStdin(transport, remotePath, contents, { signal: fileOptions?.signal }),
-      uploadDirectory: (localDir, remoteDir, fileOptions) =>
-        uploadDirectoryIntoWsl(
-          transport,
+      writeFile(this: WslOrcadHostTransport | undefined, remotePath, contents, fileOptions) {
+        return writeStringViaExecStdin(this ?? transport, remotePath, contents, {
+          signal: fileOptions?.signal
+        })
+      },
+      uploadDirectory(this: WslOrcadHostTransport | undefined, localDir, remoteDir, fileOptions) {
+        return uploadDirectoryIntoWsl(
+          this ?? transport,
           localDir,
           options.uploadSource === 'guest-mount'
             ? wslGuestSourcePath(localDir, target.distro)
@@ -151,6 +154,7 @@ export function createWslOrcadHostTransport(
           remoteDir,
           { signal: fileOptions?.signal }
         )
+      }
     }
     return transport
   }

@@ -14,6 +14,7 @@ export function useSourceControlCreatePrIntentFlows(
   const {
     activeRepo,
     activeWorktreeId,
+    beginBulkExecution,
     beginGitBranchCompareRequest,
     branchName,
     createHostedReview,
@@ -37,7 +38,6 @@ export function useSourceControlCreatePrIntentFlows(
     setGitBranchCompareResult,
     setGitStatus,
     setHostedReviewCreationState,
-    setIsExecutingBulk,
     setUpstreamStatus,
     updateCommitDraft,
     updateWorktreeGitIdentity,
@@ -79,6 +79,7 @@ export function useSourceControlCreatePrIntentFlows(
   const createPrIntentRun = useSourceControlCreatePrIntentRun({
     activeRepo,
     activeWorktreeId,
+    beginBulkExecution,
     branchName,
     createHostedReviewForCreatePrIntent: createPrIntentReview.createHostedReviewForCreatePrIntent,
     effectiveBaseRef,
@@ -99,7 +100,6 @@ export function useSourceControlCreatePrIntentFlows(
     refreshGitStatusForCreatePrIntent: createPrIntentProbes.refreshGitStatusForCreatePrIntent,
     remoteStatus,
     runRemoteAction,
-    setIsExecutingBulk,
     updateCommitDraft,
     worktreePath
   })

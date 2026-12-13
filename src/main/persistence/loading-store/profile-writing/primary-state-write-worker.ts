@@ -78,10 +78,13 @@ export async function writeProfileStateInWorker(
       restoreIntent(false)
       runtime.automationRunsChanges.markReplace()
       runtime.dirtyProfileStateDomains?.add('automationRuns')
-      if (runtime.writeGeneration === generation) {
-        return writeProfileStateInWorker(context, authority, wholeSessions, false)
+      if (runtime.fatalMutationError) {
+        throw runtime.fatalMutationError
       }
-      return false
+      if (runtime.writesFrozen) {
+        return false
+      }
+      return writeProfileStateInWorker(context, authority, wholeSessions, false)
     }
     restoreIntent(profileStateWriterFailureOutcome(error) === 'indeterminate')
     // A failed or indeterminate write leaves the writer's session copy unknown.

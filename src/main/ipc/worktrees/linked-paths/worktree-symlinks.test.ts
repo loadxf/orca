@@ -53,6 +53,19 @@ describe('createWorktreeSharedPaths', () => {
     writeFileSync(join(worktree, 'node_modules', 'installed'), 'SHARED\n')
     expect(readFileSync(join(primary, 'node_modules', 'installed'), 'utf8')).toBe('SHARED\n')
   })
+
+  it('refuses to link through a symlinked ancestor directory inside the worktree', async () => {
+    const outside = join(root, 'outside')
+    mkdirSync(outside, { recursive: true })
+    mkdirSync(join(primary, 'cfg', 'node_modules'), { recursive: true })
+    symlinkSync(outside, join(worktree, 'cfg'), 'junction')
+
+    await createWorktreeSharedPaths(primary, worktree, ['cfg/node_modules'], {
+      platform: process.platform
+    })
+
+    expect(existsSync(join(outside, 'node_modules'))).toBe(false)
+  })
 })
 
 describe('createWorktreeCopiedPaths', () => {
@@ -98,6 +111,38 @@ describe('createWorktreeCopiedPaths', () => {
     expect(lstatSync(join(worktree, '.env')).isSymbolicLink()).toBe(false)
     writeFileSync(join(worktree, '.env'), 'SECRET=2\n')
     expect(readFileSync(join(primary, '.env.shared'), 'utf8')).toBe('SECRET=1\n')
+  })
+
+  it('refuses symlinked ancestor writes outside the worktree without charging copy budget, while allowing symlinked prefixes above worktreePath', async () => {
+    const outside = join(root, 'outside')
+    mkdirSync(outside, { recursive: true })
+    mkdirSync(join(primary, 'cfg'), { recursive: true })
+    mkdirSync(join(primary, 'legit', 'nested'), { recursive: true })
+    writeFileSync(join(primary, 'cfg', 'app.env'), 'secret=1\n')
+    writeFileSync(join(primary, 'legit', 'nested', 'ok.env'), 'ok=1\n')
+    symlinkSync(outside, join(worktree, 'cfg'), 'junction')
+
+    const skipped = await createWorktreeCopiedPaths(
+      primary,
+      worktree,
+      ['cfg/app.env', 'legit/nested/ok.env'],
+      { platform: 'linux', copyBudget: { maxBytes: 10, maxEntries: 10 } }
+    )
+
+    expect(existsSync(join(outside, 'app.env'))).toBe(false)
+    expect(skipped).toEqual([])
+    expect(readFileSync(join(worktree, 'legit', 'nested', 'ok.env'), 'utf8')).toBe('ok=1\n')
+
+    const realParent = join(root, 'real-parent')
+    const realWorktree = join(realParent, 'wt')
+    const aliasParent = join(root, 'alias-parent')
+    mkdirSync(realWorktree, { recursive: true })
+    symlinkSync(realParent, aliasParent, 'junction')
+
+    await createWorktreeCopiedPaths(primary, join(aliasParent, 'wt'), ['legit/nested/ok.env'], {
+      platform: 'linux'
+    })
+    expect(readFileSync(join(realWorktree, 'legit', 'nested', 'ok.env'), 'utf8')).toBe('ok=1\n')
   })
 })
 
@@ -148,5 +193,27 @@ describe('removeWorktreeSymlinks', () => {
     writeFileSync(join(root, 'outside-file'), 'DO_NOT_DELETE')
     await removeWorktreeSymlinks(worktree, ['../outside-file'])
     expect(existsSync(join(root, 'outside-file'))).toBe(true)
+  })
+
+  it('refuses to unlink symlinks reached through a symlinked ancestor while removing legitimate nested symlinks', async () => {
+    const outside = join(root, 'outside')
+    const outsideRealDir = join(outside, 'real-dir')
+    mkdirSync(outsideRealDir, { recursive: true })
+    symlinkSync(outsideRealDir, join(outside, 'target-link'), 'junction')
+    symlinkSync(outside, join(worktree, 'cfg'), 'junction')
+
+    mkdirSync(join(primary, 'node_modules'), { recursive: true })
+    mkdirSync(join(worktree, 'apps', 'web'), { recursive: true })
+    symlinkSync(
+      join(primary, 'node_modules'),
+      join(worktree, 'apps', 'web', 'node_modules'),
+      'junction'
+    )
+
+    await removeWorktreeSymlinks(worktree, ['cfg/target-link', 'apps/web/node_modules'])
+
+    expect(lstatSync(join(outside, 'target-link')).isSymbolicLink()).toBe(true)
+    expect(existsSync(join(worktree, 'apps', 'web', 'node_modules'))).toBe(false)
+    expect(statSync(join(primary, 'node_modules')).isDirectory()).toBe(true)
   })
 })

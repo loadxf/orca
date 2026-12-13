@@ -26,33 +26,46 @@ export function answerShutdownIfIdle(
   return { retiring }
 }
 
+export async function disposeDaemonHostAndRelays(
+  options: Pick<ShutdownOptions, 'host' | 'relays' | 'log'>
+): Promise<void> {
+  // Both finish before shutdown goes on, even when one of them fails.
+  const disposed = await Promise.allSettled([options.host.dispose(), options.relays.dispose()])
+  const failure = disposed.find((result) => result.status === 'rejected')
+  if (failure) {
+    const error: unknown = failure.reason
+    options.log.log('shutdown-dispose-failed', {
+      error: error instanceof Error ? error.message : String(error)
+    })
+  }
+}
+
 export async function answerShutdown(
   options: ShutdownOptions,
   clientId: string,
   requestId: string,
   killSessions: boolean
 ): Promise<Record<string, never>> {
+  const disposeSessions = killSessions === true
   options.log.log('shutdown', {
     reason: 'rpc',
-    killSessions: killSessions === true
+    killSessions: disposeSessions
   })
   const serverClose = options.lifecycle.beginOrdinaryShutdownFence()
-  if (killSessions) {
-    // Both finish before shutdown goes on, even when one of them fails.
-    const disposed = await Promise.allSettled([options.host.dispose(), options.relays.dispose()])
-    const failure = disposed.find((result) => result.status === 'rejected')
-    if (failure) {
-      const error: unknown = failure.reason
-      options.log.log('shutdown-dispose-failed', {
-        error: error instanceof Error ? error.message : String(error)
-      })
-    }
+  if (disposeSessions) {
+    await disposeDaemonHostAndRelays(options)
   }
   const controlSocket = options.connections.get(clientId)?.controlSocket
   if (controlSocket) {
-    options.lifecycle.deferRpcShutdownUntilReply(clientId, requestId, controlSocket, serverClose)
+    options.lifecycle.deferRpcShutdownUntilReply(
+      clientId,
+      requestId,
+      controlSocket,
+      serverClose,
+      disposeSessions
+    )
   } else {
-    options.lifecycle.finishRpcShutdownWithoutReply(serverClose)
+    options.lifecycle.finishRpcShutdownWithoutReply(serverClose, disposeSessions)
   }
   return {}
 }

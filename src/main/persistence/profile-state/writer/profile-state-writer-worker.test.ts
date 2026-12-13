@@ -2,7 +2,7 @@ import { build } from 'esbuild'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { ProfileStateSqliteAuthority } from '../profile-state-sqlite-authority'
 
 import { openProfileStateDatabase } from '../database/profile-state-database'
@@ -287,5 +287,172 @@ describe('persistent profile state write worker', () => {
     expect(readState(committed.path, committed.profileId)).toEqual({
       settings: { interrupted: true }
     })
+  })
+
+  it('keeps assertWritable open during idle-stop and indeterminate-failure retirement windows while preserving abort, close, and maintenance guards', async () => {
+    const f = fixture()
+    const closeStarted = join(f.root, 'close-started')
+    const releaseClose = join(f.root, 'release-close')
+    const delayedCloseWorker = script(
+      f.root,
+      `
+      const fs = require('node:fs')
+      const { parentPort } = require('node:worker_threads')
+      const originalOn = parentPort.on.bind(parentPort)
+      parentPort.on = function(event, listener) {
+        if (event !== 'message') return originalOn(event, listener)
+        return originalOn(event, (message) => {
+          if (message?.command === 'close') {
+            fs.writeFileSync(${JSON.stringify(closeStarted)}, '')
+            const started = Date.now()
+            const wait = () => {
+              if (fs.existsSync(${JSON.stringify(releaseClose)}) || Date.now() - started > 5000) {
+                listener(message)
+              } else {
+                setTimeout(wait, 5)
+              }
+            }
+            wait()
+            return
+          }
+          listener(message)
+        })
+      }
+      require(${JSON.stringify(workerPath)})
+    `
+    )
+
+    const waitForFile = async (filePath: string): Promise<void> => {
+      await vi.waitFor(
+        () => {
+          expect(existsSync(filePath)).toBe(true)
+        },
+        { timeout: 5000, interval: 10 }
+      )
+    }
+
+    // 1. Idle-stop retirement window: assertWritable succeeds and pauseForMaintenance resumes cleanly.
+    const idleAuthority = new ProfileStateWorkerAuthority(f.initialization, {
+      workerPath: delayedCloseWorker,
+      writerIdleStopMs: 10
+    })
+    try {
+      await idleAuthority.ready
+      await waitForFile(closeStarted)
+
+      expect(() => idleAuthority.assertWritable()).not.toThrow()
+      const maintenancePromise = idleAuthority.pauseForMaintenance()
+      // Calling close/pause sets this.closing, so assertWritable must now reject as closed.
+      expect(() => idleAuthority.assertWritable()).toThrow(/closing/i)
+      writeFileSync(releaseClose, '')
+      const maintenance = await maintenancePromise
+      await maintenance.resume()
+      await expect(
+        idleAuthority.writeSerializedDomains([{ domain: 'settings', payload: '{"resumed":true}' }])
+      ).resolves.toBeUndefined()
+    } finally {
+      if (!existsSync(releaseClose)) {
+        writeFileSync(releaseClose, '')
+      }
+      await idleAuthority.close().catch(() => {})
+    }
+    expect(readState(f.path, f.profileId)).toEqual({ settings: { resumed: true } })
+
+    // 2. Abort during idle-stop retirement still makes assertWritable throw aborted synchronously.
+    const fAbort = fixture()
+    const abortCloseStarted = join(fAbort.root, 'close-started')
+    const abortReleaseClose = join(fAbort.root, 'release-close')
+    const abortWorker = script(
+      fAbort.root,
+      readFileSync(delayedCloseWorker, 'utf8')
+        .replace(JSON.stringify(closeStarted), JSON.stringify(abortCloseStarted))
+        .replace(JSON.stringify(releaseClose), JSON.stringify(abortReleaseClose))
+    )
+    const abortAuthority = new ProfileStateWorkerAuthority(fAbort.initialization, {
+      workerPath: abortWorker,
+      writerIdleStopMs: 10
+    })
+    try {
+      await abortAuthority.ready
+      await waitForFile(abortCloseStarted)
+      expect(() => abortAuthority.assertWritable()).not.toThrow()
+      const abortPromise = abortAuthority.abort()
+      expect(() => abortAuthority.assertWritable()).toThrow(/aborted/i)
+      writeFileSync(abortReleaseClose, '')
+      await abortPromise
+    } finally {
+      if (!existsSync(abortReleaseClose)) {
+        writeFileSync(abortReleaseClose, '')
+      }
+      await abortAuthority.close().catch(() => {})
+    }
+
+    // 3. Indeterminate-failure retirement window: assertWritable succeeds while termination is in
+    // flight so queued writes proceed to reopen, while pauseForMaintenance refuses unverified recovery.
+    const protocolFaultWorker = (root: string): string => {
+      const marker = join(root, 'faulted-once')
+      return script(
+        root,
+        `
+        const fs = require('node:fs')
+        const { parentPort } = require('node:worker_threads')
+        const originalOn = parentPort.on.bind(parentPort)
+        parentPort.on = function(event, listener) {
+          if (event !== 'message') return originalOn(event, listener)
+          return originalOn(event, (message) => {
+            if (message?.command === 'write-domains' && !fs.existsSync(${JSON.stringify(marker)})) {
+              fs.writeFileSync(${JSON.stringify(marker)}, '')
+              parentPort.postMessage({ id: 999999, ok: true, revision: 999 })
+              return
+            }
+            listener(message)
+          })
+        }
+        require(${JSON.stringify(workerPath)})
+      `
+      )
+    }
+
+    const fRecover = fixture()
+    const recovered = new ProfileStateWorkerAuthority(fRecover.initialization, {
+      workerPath: protocolFaultWorker(fRecover.root)
+    })
+    await recovered.ready
+    let assertErrorDuringRetirement: unknown = null
+    await recovered
+      .writeSerializedDomains([{ domain: 'settings', payload: '{"interrupted":true}' }])
+      .catch((error: unknown) => {
+        expect(profileStateWriterFailureOutcome(error)).toBe('indeterminate')
+        try {
+          recovered.assertWritable()
+        } catch (err) {
+          assertErrorDuringRetirement = err
+        }
+      })
+    expect(assertErrorDuringRetirement).toBeNull()
+    await expect(
+      recovered.writeSerializedDomains([{ domain: 'settings', payload: '{"afterCrash":true}' }])
+    ).resolves.toBeUndefined()
+    await recovered.close()
+    expect(readState(fRecover.path, fRecover.profileId)).toEqual({
+      settings: { afterCrash: true }
+    })
+
+    const fMaintRefuse = fixture()
+    const maintRefused = new ProfileStateWorkerAuthority(fMaintRefuse.initialization, {
+      workerPath: protocolFaultWorker(fMaintRefuse.root)
+    })
+    await maintRefused.ready
+    let pauseDuringRetirement: Promise<unknown> | undefined
+    await maintRefused
+      .writeSerializedDomains([{ domain: 'settings', payload: '{"interrupted":true}' }])
+      .catch((error: unknown) => {
+        expect(profileStateWriterFailureOutcome(error)).toBe('indeterminate')
+        pauseDuringRetirement = maintRefused.pauseForMaintenance()
+      })
+    await expect(pauseDuringRetirement).rejects.toMatchObject({
+      code: 'profile-state-writer-protocol'
+    })
+    await maintRefused.close().catch(() => {})
   })
 })

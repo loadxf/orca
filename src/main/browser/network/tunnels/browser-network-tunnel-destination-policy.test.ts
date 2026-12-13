@@ -8,6 +8,8 @@ import {
 } from '../execution-routes/browser-network-execution-route'
 import {
   BrowserTunnelDestinationBlockedError,
+  browserTunnelAddressBlockReason,
+  browserTunnelRemoteTargetBlockReason,
   browserTunnelTargetBlockReason,
   createBrowserTunnelGuardedLookup,
   reserveBrowserTunnelOrcaListenerPort
@@ -15,6 +17,14 @@ import {
 import type { BrowserNetworkTunnelSocket } from './browser-network-tunnel-stream-state'
 
 const cleanups: (() => void | Promise<void>)[] = []
+
+function assertBlockedError(error: unknown): BrowserTunnelDestinationBlockedError {
+  expect(error).toBeInstanceOf(BrowserTunnelDestinationBlockedError)
+  if (!(error instanceof BrowserTunnelDestinationBlockedError)) {
+    throw new Error('Expected BrowserTunnelDestinationBlockedError')
+  }
+  return error
+}
 
 afterEach(async () => {
   vi.restoreAllMocks()
@@ -90,6 +100,67 @@ describe('browser tunnel destination policy', () => {
     expect(missing).not.toBeInstanceOf(BrowserTunnelDestinationBlockedError)
     expect(missing).toMatchObject({ code: 'ENOTFOUND' })
   })
+
+  it.each([
+    'fe80::1%eth0',
+    'FE80::1%eth0',
+    'fe80::1%eth0_1',
+    'fd00:ec2::254%eth0_1',
+    '::ffff:169.254.169.254%eth0_1',
+    '[fe80::1]',
+    '[fe80::1%eth0]',
+    '[fd00:ec2::254]',
+    '[::ffff:169.254.169.254]',
+    '[::ffff:169.254.169.254%1]'
+  ])('blocks scoped and bracketed IPv6 link-local/metadata target %s', (host) => {
+    expect(browserTunnelAddressBlockReason(host, 80)).toBe('link_local')
+    expect(browserTunnelTargetBlockReason(host, 80)).toBe('link_local')
+    expect(browserTunnelRemoteTargetBlockReason(host)).toBe('link_local')
+  })
+
+  it('blocks scoped and bracketed IPv6 loopback/self targets on reserved Orca ports while allowing non-reserved/public IPv6', async () => {
+    const release = reserveBrowserTunnelOrcaListenerPort(43210)
+    cleanups.push(release)
+
+    for (const host of [
+      '::1%lo0',
+      '::1%lo_0',
+      '::1%1',
+      '[::1]',
+      '[::1%lo0]',
+      '::%lo_0',
+      '[::]',
+      '::ffff:127.0.0.1%lo_0',
+      '[::ffff:127.0.0.1]'
+    ]) {
+      expect(browserTunnelAddressBlockReason(host, 43210)).toBe('orca_listener')
+      expect(browserTunnelTargetBlockReason(host, 43210)).toBe('orca_listener')
+      expect(browserTunnelTargetBlockReason(host, 43211)).toBeNull()
+      expect(browserTunnelRemoteTargetBlockReason(host)).toBeNull()
+    }
+    expect(browserTunnelTargetBlockReason('[2001:db8::1]', 43210)).toBeNull()
+    expect(browserTunnelRemoteTargetBlockReason('[2001:db8::1]')).toBeNull()
+
+    const onBlocked = vi.fn()
+    const lookup = createBrowserTunnelGuardedLookup(43210, onBlocked, (_h, _o, callback) =>
+      callback(null, [{ address: '::1%lo_0', family: 6 }])
+    )
+    const blocked = await new Promise<unknown>((resolve) =>
+      lookup('scoped.test', { all: true }, (error) => resolve(error))
+    )
+    expect(assertBlockedError(blocked).reason).toBe('orca_listener')
+    expect(onBlocked).toHaveBeenCalledWith('orca_listener')
+
+    const onLinkLocal = vi.fn()
+    const linkLocalLookup = createBrowserTunnelGuardedLookup(80, onLinkLocal, (_h, _o, callback) =>
+      callback(null, [{ address: 'fe80::1%eth0_1', family: 6 }])
+    )
+    const blockedLinkLocal = await new Promise<unknown>((resolve) =>
+      linkLocalLookup('scoped-ll.test', { all: true }, (error) => resolve(error))
+    )
+    expect(assertBlockedError(blockedLinkLocal).reason).toBe('link_local')
+    expect(onLinkLocal).toHaveBeenCalledWith('link_local')
+  })
 })
 
 describe('remote (SSH/WSL) browser tunnel routes', () => {
@@ -125,6 +196,7 @@ describe('native browser tunnel dial', () => {
     const sockets = new Set<Socket>()
     const server = createServer((socket) => {
       sockets.add(socket)
+      socket.on('error', () => {})
       socket.end('ok')
     })
     const port = await new Promise<number>((resolve) =>

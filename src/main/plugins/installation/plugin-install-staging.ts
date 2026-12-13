@@ -144,6 +144,7 @@ export async function installStagedPluginTree(input: {
   source: PluginInstallSource
   resolvedCommit: string | null
   identity: PluginInstallIdentity
+  expectedContentHash?: string
   release?: PluginCatalogRelease
   /** Trusted bundled bytes may restore an immutable directory damaged on disk. */
   repairCorruptedVersion?: boolean
@@ -161,6 +162,9 @@ export async function installStagedPluginTree(input: {
   })
   if (!sourceInspection.ok) {
     return sourceInspection
+  }
+  if (input.expectedContentHash && sourceInspection.contentHash !== input.expectedContentHash) {
+    return { ok: false, error: 'the plugin folder changed while it was being installed; run again' }
   }
   const trustError = pluginInstallTrustError(sourceInspection.pluginKey, input.source)
   if (trustError) {

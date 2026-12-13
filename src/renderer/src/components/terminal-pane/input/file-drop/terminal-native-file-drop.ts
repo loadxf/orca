@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 import type { PaneManager } from '@/lib/pane-manager/pane-manager'
 import { stageClientFilesForAgent } from '@/runtime/files/imports/agent-file-staging'
 import { translate } from '@/i18n/i18n'
+import { readLocalGitBashAvailability } from '@/runtime/hosts/capabilities/local-git-bash-availability'
 import { useAppStore } from '@/store/index'
 import { parseWslUncPath, toWindowsWslPath } from '../../../../../../shared/file-access/wsl-paths'
 import { layoutContainsLeafId } from '../../../../../../shared/workspace-layout/terminal-topology/terminal-pane-tree'
@@ -18,7 +19,8 @@ import {
 } from './terminal-drop-target'
 import {
   getTerminalTargetShellForWorktreePath,
-  resolveTerminalDropTargetShell
+  resolveTerminalDropTargetShell,
+  type TerminalTargetShell
 } from './terminal-drop-shell'
 import { writeTerminalDropPathsToCapturedTarget } from './terminal-drop-path-writer'
 import { showTerminalDropWriteFailure } from './terminal-drop-write-failure'
@@ -72,10 +74,17 @@ export async function deliverNativeTerminalFileDrop(
     )
     return
   }
+  const state = useAppStore.getState()
+  const tab = (state.tabsByWorktree[worktreeId] ?? []).find((candidate) => candidate.id === tabId)
   const targetShell = resolveTerminalDropTargetShell({
     activeRuntimeEnvironmentId: null,
     worktreePath,
-    connectionId
+    connectionId,
+    windowsShell:
+      dropTarget.transport.getLocalSessionMetadata?.()?.shellOverride ??
+      tab?.shellOverride ??
+      state.settings?.terminalWindowsShell,
+    gitBashAvailable: readLocalGitBashAvailability()
   })
   const isRemote = connectionId !== null
 
@@ -168,7 +177,7 @@ async function uploadRuntimeDropPaths(
 async function pasteLocalDropPaths(
   args: NativeDropFlowArgs & {
     localWslDrop: boolean
-    targetShell: 'posix' | 'windows'
+    targetShell: TerminalTargetShell
   }
 ): Promise<void> {
   // Local WSL shells need distro-aware POSIX paths despite their Windows host.
@@ -204,7 +213,7 @@ async function pasteLocalDropPaths(
 async function uploadRemoteDropPaths(
   args: NativeDropFlowArgs & {
     connectionId: string
-    targetShell: 'posix' | 'windows'
+    targetShell: TerminalTargetShell
   }
 ): Promise<void> {
   const pending = toast.loading(
@@ -242,7 +251,7 @@ async function pasteResolvedDropPaths(
     paths: string[]
     uploaded?: boolean
     previewPaths?: readonly string[]
-    targetShell: 'posix' | 'windows'
+    targetShell: TerminalTargetShell
   }
 ): Promise<void> {
   args.assertCurrent?.()

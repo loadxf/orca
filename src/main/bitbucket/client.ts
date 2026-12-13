@@ -12,6 +12,10 @@ import {
   type RawBitbucketPullRequest
 } from './pull-request-mappers'
 import { getBitbucketRepoRef, type BitbucketRepoRef } from './repository-ref'
+import {
+  buildBitbucketBranchPullRequestQuery,
+  selectBitbucketBranchPullRequest
+} from './branch-pull-request-selection'
 import { shouldHideNonOpenReviewOnDefaultBranch } from '../source-control/repo-default-branch'
 import {
   getHostedReviewLocalGitOptions,
@@ -30,7 +34,6 @@ import { resolveBitbucketAuthConfig, storedAuthConfig } from './resolve-auth'
 const REQUEST_TIMEOUT_MS = 5000
 // Bounds polling cost for commits with very many statuses.
 const MAX_BUILD_STATUS_PAGES = 5
-const ALL_PULL_REQUEST_STATES = ['OPEN', 'MERGED', 'DECLINED', 'SUPERSEDED'] as const
 
 export type BitbucketAuthStatus = {
   configured: boolean
@@ -113,14 +116,6 @@ async function requestJson<T>(
 
 function encodedRepoPath(repo: BitbucketRepoRef): string {
   return `${encodeURIComponent(repo.workspace)}/${encodeURIComponent(repo.repoSlug)}`
-}
-
-function escapeBitbucketQueryString(value: string): string {
-  return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')
-}
-
-function allStateFilter(): string {
-  return `(${ALL_PULL_REQUEST_STATES.map((state) => `state = "${state}"`).join(' OR ')})`
 }
 
 async function getBuildStatus(
@@ -256,23 +251,21 @@ export async function getBitbucketPullRequestForBranch(
   }
 
   if (branchName) {
-    const query = [
-      `source.branch.name = "${escapeBitbucketQueryString(branchName)}"`,
-      allStateFilter()
-    ].join(' AND ')
-    const list = await requestJson<{ values?: RawBitbucketPullRequest[] }>(
-      `/repositories/${encodedRepoPath(repo)}/pullrequests`,
-      {
-        searchParams: {
-          pagelen: '1',
-          sort: '-updated_on',
-          q: query,
-          state: ALL_PULL_REQUEST_STATES
-        }
-      },
-      throwOnFailure
-    )
-    const raw = list?.values?.[0]
+    const raw = await selectBitbucketBranchPullRequest(async (states, pageSize) => {
+      const list = await requestJson<{ values?: RawBitbucketPullRequest[] }>(
+        `/repositories/${encodedRepoPath(repo)}/pullrequests`,
+        {
+          searchParams: {
+            pagelen: String(pageSize),
+            sort: '-updated_on',
+            q: buildBitbucketBranchPullRequestQuery(branchName, states),
+            state: states
+          }
+        },
+        throwOnFailure
+      )
+      return list?.values ?? []
+    })
     if (raw) {
       const state = mapBitbucketPullRequestState(raw.state)
       // Exclude implicit merged matches so they cannot block a new PR on the branch.

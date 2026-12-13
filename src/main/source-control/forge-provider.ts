@@ -274,12 +274,16 @@ const giteaForgeProvider = {
   async getReviewForBranch(input) {
     // Lookup failure is unavailable, never proof no review exists.
     const { getGiteaPullRequestForBranchOrThrow } = await import('../gitea/client')
+    const executionArgs = hostedReviewExecutionArgs(input)
     const pr = await getGiteaPullRequestForBranchOrThrow(
       input.repoPath,
       input.branch,
       input.linkedReviewNumber ?? null,
       forgeConnectionId(input),
-      ...hostedReviewExecutionArgs(input)
+      {
+        ...executionArgs[0],
+        currentHeadOid: input.currentHeadOid
+      }
     )
     return pr ? mapGiteaReview(pr) : null
   },

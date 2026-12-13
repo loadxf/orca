@@ -1,7 +1,9 @@
 // Decision 35 and plan 13: a bot other than the assistant is refused the assistant's memory and chats
 // on every read. Every command that could return a chat's or memory's content is classified, so a
 // new one fails here until it is.
+import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
+import { botHomeFolder } from '../bots/bot-home'
 import { eraseRpcMethods } from '../runtime/rpc/core'
 import { ALL_RPC_METHODS } from '../runtime/rpc/methods/rpc-method-registry'
 import { setForkCaller, type ForkCaller } from '../fork-bots/fork-caller'
@@ -63,6 +65,7 @@ function aimedAtAssistant(method: string): unknown {
     dispatch: 'd1',
     task: 't1',
     workspace: 'id:folder:ws-assistant',
+    'server-path': botHomeFolder(HOME),
     terminal: 'term_1'
   }
   const target = targets[read.kind]
@@ -134,6 +137,70 @@ describe('reads of the assistant', () => {
     expect(() =>
       assertMayReadAssistant(
         { method: 'bots.memory.read', params: { botId: 'builder' } },
+        context(otherBot),
+        () => 'assistant',
+        () => true
+      )
+    ).not.toThrow()
+  })
+
+  it('refuses files.readDocPreviewChunk, files.listMarkdownDocuments, and files.browseServerDir aimed at the assistant', () => {
+    const assistantHome = botHomeFolder(HOME)
+    const calls = [
+      {
+        method: 'files.readDocPreviewChunk',
+        params: {
+          worktree: 'id:folder:ws-assistant',
+          relativePath: 'MEMORY.md',
+          entryRelativePath: 'MEMORY.md',
+          implicitRootRelativePath: null,
+          authorizedRootRelativePaths: [],
+          offset: 0,
+          length: 65536
+        }
+      },
+      { method: 'files.listMarkdownDocuments', params: { worktree: 'id:folder:ws-assistant' } },
+      { method: 'files.browseServerDir', params: { path: assistantHome } },
+      { method: 'files.browseServerDir', params: { path: join(assistantHome, 'memory') } }
+    ]
+    for (const request of calls) {
+      expect(() =>
+        assertMayReadAssistant(
+          request,
+          context(otherBot),
+          () => 'assistant',
+          () => true
+        )
+      ).toThrow('fork_memory_not_shared')
+      expect(() =>
+        assertMayReadAssistant(
+          request,
+          context({ kind: 'unknown' }),
+          () => 'assistant',
+          () => true
+        )
+      ).toThrow('fork_memory_not_shared')
+      expect(() =>
+        assertMayReadAssistant(
+          request,
+          context('window'),
+          () => 'assistant',
+          () => true
+        )
+      ).not.toThrow()
+      expect(() =>
+        assertMayReadAssistant(
+          request,
+          context(itself),
+          () => 'assistant',
+          () => true
+        )
+      ).not.toThrow()
+    }
+    // Browsing outside the assistant's home remains allowed.
+    expect(() =>
+      assertMayReadAssistant(
+        { method: 'files.browseServerDir', params: { path: '~' } },
         context(otherBot),
         () => 'assistant',
         () => true

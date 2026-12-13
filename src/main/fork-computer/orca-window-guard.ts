@@ -12,18 +12,43 @@ import { RuntimeClientError } from '../computer/runtime-client-error'
 import type { callComputerSidecarAction as callComputerSidecarActionType } from '../computer/sidecar-transport/sidecar-client'
 
 const ORCA_BUNDLE_ID = 'com.stablyai.orca'
+const ORCA_EXECUTABLE_NAMES = new Set(['orca', 'orca-ide'])
+
+function isOrcaIdentifier(raw: string): boolean {
+  const trimmed = raw.trim().toLowerCase()
+  if (!trimmed) {
+    return false
+  }
+  if (
+    ORCA_EXECUTABLE_NAMES.has(trimmed) ||
+    trimmed === ORCA_BUNDLE_ID ||
+    trimmed.startsWith(`${ORCA_BUNDLE_ID}.`)
+  ) {
+    return true
+  }
+  const segments = trimmed.replace(/[\\/]+$/, '').split(/[\\/]+/)
+  if (
+    segments.some(
+      (segment, index) =>
+        (segment === 'orca.app' || segment === 'orca-ide.app') && segments[index + 1] === 'contents'
+    )
+  ) {
+    return true
+  }
+  const base = segments.at(-1) ?? ''
+  const stem = base.replace(/\.(exe|app|desktop)$/, '')
+  return (
+    ORCA_EXECUTABLE_NAMES.has(stem) ||
+    stem === ORCA_BUNDLE_ID ||
+    stem.startsWith(`${ORCA_BUNDLE_ID}.`)
+  )
+}
 
 export function isOrcaApp(app: Pick<ComputerAppInfo, 'name' | 'bundleId' | 'pid'>): boolean {
   if (app.pid === process.pid) {
     return true
   }
-  const bundleId = app.bundleId?.toLowerCase() ?? ''
-  return (
-    app.name.toLowerCase() === 'orca' ||
-    bundleId === 'orca' ||
-    bundleId === ORCA_BUNDLE_ID ||
-    bundleId.startsWith(`${ORCA_BUNDLE_ID}.`)
-  )
+  return isOrcaIdentifier(app.name) || (app.bundleId ? isOrcaIdentifier(app.bundleId) : false)
 }
 
 export function orcaWindowRefusal(): RuntimeClientError {
@@ -69,10 +94,14 @@ export function guardOrcaWindow(calls: {
     launchApp: async (params: unknown): Promise<ComputerLaunchAppResult> => {
       const app =
         typeof params === 'object' && params !== null && 'app' in params ? params.app : undefined
-      if (typeof app === 'string' && isOrcaApp({ name: app, bundleId: app, pid: -1 })) {
+      if (typeof app === 'string' && isOrcaIdentifier(app)) {
         throw orcaWindowRefusal()
       }
-      return await calls.launchApp(params)
+      const launched = await calls.launchApp(params)
+      if (isOrcaApp(launched.app)) {
+        throw orcaWindowRefusal()
+      }
+      return launched
     },
     listWindows,
     snapshot: async (params: unknown): Promise<ComputerSnapshotResult> => {

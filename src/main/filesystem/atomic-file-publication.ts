@@ -4,16 +4,28 @@ import {
   invalidateFileObservation,
   observeFilePublication
 } from './file-content-observation'
-import { createHash, randomUUID } from 'node:crypto'
 import { linkSync, lstatSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { grantDirAcl } from '../windows/windows-directory-acl'
-import { isPermissionError } from './permission-errors'
 import { isHardLinkUnsupported } from './hard-link-unsupported-error'
 import { isDefinitiveAbsence } from '../../shared/errors/definitive-filesystem-absence'
 import { nodeFileContentsEqualSync } from '../../shared/file-content/node-file-content-equality'
-import { renameFileWithWindowsRetry } from '../../shared/file-write/windows-retry-file-operations'
+import {
+  removeFileWithWindowsRetry,
+  renameFileWithWindowsRetry
+} from '../../shared/file-write/windows-retry-file-operations'
 import { assertGuardedFileCurrent, recordGuardedPublication } from './concurrent-file-edit-guard'
+import {
+  KEPT_NAME_ATTEMPTS,
+  canRepairWindowsDirAcl,
+  contentDigestPrefix,
+  createGuardedTempPath,
+  getGuardedOperationHeldPath,
+  isErrnoCode,
+  keptCandidatePath
+} from './guarded-file-publication-io'
+
+export { getGuardedOperationHeldPath }
 
 export function writeFileAtomically(
   targetPath: string,
@@ -27,7 +39,7 @@ export function writeFileAtomically(
   }
   let firstError: unknown
   for (let attempt = 0; attempt < 2; attempt++) {
-    const tmpPath = `${targetPath}.${process.pid}.${randomUUID()}.tmp`
+    const tmpPath = createGuardedTempPath(targetPath)
     try {
       writeFileSync(tmpPath, contents, { encoding: 'utf-8', mode: options?.mode })
       renameFileWithWindowsRetry(tmpPath, targetPath, stillCurrent)
@@ -45,7 +57,7 @@ export function writeFileAtomically(
         break
       }
       firstError = error
-      if (!isPermissionError(error) || process.platform !== 'win32') {
+      if (!canRepairWindowsDirAcl(error)) {
         break
       }
       try {
@@ -75,20 +87,88 @@ export function writeFileAtomicallyIfUnchanged(
   // Guarded recovery moves files through a held name; keep those passes eligible for retry.
   invalidateFileObservation(targetPath)
   assertGuardedFileCurrent(targetPath)
+  const keep = !options?.credential
+  const heldPath = getGuardedOperationHeldPath(targetPath)
   let published = false
-  for (let attempt = 0; ; attempt++) {
-    try {
-      published = attemptGuardedAtomicWrite(targetPath, expectedContents, contents, options)
-      break
-    } catch (error) {
-      if (attempt > 0 || !isPermissionError(error) || process.platform !== 'win32') {
-        throw error
+  let removeHeld = false
+  try {
+    for (let attempt = 0; ; attempt++) {
+      let removingHeld = false
+      try {
+        if (!published) {
+          const tmpPath = createGuardedTempPath(targetPath)
+          restoreMovedFileWithoutOverwrite(heldPath, targetPath, true, keep)
+          let held = false
+          let superseded = false
+          // How the held file goes back once this attempt ends; null when nothing was held.
+          let restoreHeld: boolean | null = null
+          try {
+            writeFileSync(tmpPath, contents, { encoding: 'utf-8', mode: options?.mode })
+            if (expectedContents === null) {
+              published = publishHeldFile(tmpPath, targetPath)
+              return published
+            }
+            try {
+              assertHardLinkPublicationSupported(tmpPath, targetPath)
+            } catch (error) {
+              // Why: \\wsl$ shares and FAT/exFAT have no hard links, so they go on to the rename path below.
+              if (!isHardLinkUnsupported(error)) {
+                throw error
+              }
+            }
+            try {
+              renameFileWithWindowsRetry(targetPath, heldPath)
+            } catch (error) {
+              if (isErrnoCode(error, 'ENOENT')) {
+                return false
+              }
+              throw error
+            }
+            held = true
+            if (!nodeFileContentsEqualSync(heldPath, expectedContents)) {
+              restoreHeld = true
+              return false
+            }
+            if (!publishHeldFile(tmpPath, targetPath)) {
+              // Another writer's file supersedes the held one, even if it is deleted again meanwhile.
+              superseded = true
+              restoreHeld = false
+              return false
+            }
+            published = true
+            removeHeld = true
+          } catch (error) {
+            if (held && !published) {
+              restoreHeld = !superseded
+            }
+            throw error
+          } finally {
+            try {
+              if (restoreHeld !== null) {
+                restoreMovedFileWithoutOverwrite(heldPath, targetPath, restoreHeld, keep)
+              }
+            } finally {
+              rmSync(tmpPath, { force: true })
+            }
+          }
+        }
+        if (removeHeld) {
+          removingHeld = true
+          removeFileWithWindowsRetry(heldPath)
+          removeHeld = false
+        }
+        break
+      } catch (error) {
+        if (attempt > 0 || !canRepairWindowsDirAcl(error) || (published && !removingHeld)) {
+          throw error
+        }
+        grantDirAcl(dirname(targetPath))
       }
-      grantDirAcl(dirname(targetPath))
     }
-  }
-  if (published) {
-    recordGuardedPublication(targetPath, () => digestFileContent(contents))
+  } finally {
+    if (published) {
+      recordGuardedPublication(targetPath, () => digestFileContent(contents))
+    }
   }
   return published
 }
@@ -104,16 +184,9 @@ export function removeFileAtomicallyIfUnchanged(
   restoreMovedFileWithoutOverwrite(heldPath, targetPath, true, keep)
   try {
     assertHardLinkPublicationSupported(targetPath, targetPath)
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-      return false
-    }
-    throw error
-  }
-  try {
     renameFileWithWindowsRetry(targetPath, heldPath)
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+    if (isErrnoCode(error, 'ENOENT')) {
       return false
     }
     throw error
@@ -170,13 +243,12 @@ function restoreMovedFileWithoutOverwrite(
   const drop = (): void => rmSync(sourcePath, { force: true })
   // Named by content, so a repeated conflict finds its copy already kept; a name holding other
   // bytes (a kept copy edited since) moves on to the next. The target comes first.
-  const name = held ? createHash('sha256').update(held).digest('hex').slice(0, 16) : null
+  const name = held ? contentDigestPrefix(held) : null
   for (let attempt = 0; attempt <= (keep ? KEPT_NAME_ATTEMPTS : 0); attempt++) {
     if (attempt > 0 && name === null) {
       break
     }
-    const path =
-      attempt === 0 ? targetPath : `${targetPath}.orca-kept-${name}${keptSuffix(attempt)}`
+    const path = keptCandidatePath(targetPath, name ?? '', attempt)
     let free = attempt === 0 && restore
     try {
       if (held !== null && nodeFileContentsEqualSync(path, held)) {
@@ -216,78 +288,8 @@ function restoreMovedFileWithoutOverwrite(
   throw new Error(`Could not keep an earlier version of ${targetPath}`)
 }
 
-const KEPT_NAME_ATTEMPTS = 16
-
-function keptSuffix(attempt: number): string {
-  return attempt > 1 ? `-${attempt - 1}` : ''
-}
-
-export function getGuardedOperationHeldPath(targetPath: string): string {
-  return `${targetPath}.orca-guarded`
-}
-
-function attemptGuardedAtomicWrite(
-  targetPath: string,
-  expectedContents: string | null,
-  contents: string,
-  options?: GuardedFileOptions
-): boolean {
-  const keep = !options?.credential
-  const tmpPath = `${targetPath}.${process.pid}.${randomUUID()}.tmp`
-  const heldPath = getGuardedOperationHeldPath(targetPath)
-  restoreMovedFileWithoutOverwrite(heldPath, targetPath, true, keep)
-  let superseded = false
-  // How the held file goes back once this attempt ends; null when nothing was held.
-  let restoreHeld: boolean | null = null
-  try {
-    writeFileSync(tmpPath, contents, { encoding: 'utf-8', mode: options?.mode })
-    if (expectedContents === null) {
-      return publishHeldFile(tmpPath, targetPath)
-    }
-    try {
-      assertHardLinkPublicationSupported(tmpPath, targetPath)
-    } catch (error) {
-      // Why: \\wsl$ shares and FAT/exFAT have no hard links, so they go on to the rename path below.
-      if (!isHardLinkUnsupported(error)) {
-        throw error
-      }
-    }
-    try {
-      renameFileWithWindowsRetry(targetPath, heldPath)
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-        return false
-      }
-      throw error
-    }
-    if (!nodeFileContentsEqualSync(heldPath, expectedContents)) {
-      restoreHeld = true
-      return false
-    }
-    if (!publishHeldFile(tmpPath, targetPath)) {
-      // Another writer's file supersedes the held one, even if it is deleted again meanwhile.
-      superseded = true
-      restoreHeld = false
-      return false
-    }
-    rmSync(heldPath, { force: true })
-    return true
-  } catch (error) {
-    restoreHeld = !superseded
-    throw error
-  } finally {
-    try {
-      if (restoreHeld !== null) {
-        restoreMovedFileWithoutOverwrite(heldPath, targetPath, restoreHeld, keep)
-      }
-    } finally {
-      rmSync(tmpPath, { force: true })
-    }
-  }
-}
-
 function assertHardLinkPublicationSupported(sourcePath: string, targetPath: string): void {
-  const probePath = `${targetPath}.${process.pid}.${randomUUID()}.link-probe`
+  const probePath = createGuardedTempPath(targetPath, 'link-probe')
   try {
     if (!publishFileWithoutOverwrite(sourcePath, probePath)) {
       throw new Error(`Guarded file publication probe already exists: ${probePath}`)
@@ -319,25 +321,18 @@ function publishHeldFile(sourcePath: string, targetPath: string): boolean {
 }
 
 export function publishFileWithoutOverwrite(sourcePath: string, targetPath: string): boolean {
-  try {
-    linkSync(sourcePath, targetPath)
-    return true
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
-      return false
-    }
-    if (isPermissionError(error) && process.platform === 'win32') {
-      grantDirAcl(dirname(targetPath))
-      try {
-        linkSync(sourcePath, targetPath)
-        return true
-      } catch (retryError) {
-        if ((retryError as NodeJS.ErrnoException).code === 'EEXIST') {
-          return false
-        }
-        throw retryError
+  for (let attempt = 0; ; attempt++) {
+    try {
+      linkSync(sourcePath, targetPath)
+      return true
+    } catch (error) {
+      if (isErrnoCode(error, 'EEXIST')) {
+        return false
       }
+      if (attempt > 0 || !canRepairWindowsDirAcl(error)) {
+        throw error
+      }
+      grantDirAcl(dirname(targetPath))
     }
-    throw error
   }
 }

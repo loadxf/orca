@@ -122,4 +122,48 @@ describe('staged replies', () => {
     expect(read).toMatchObject({ id: 'r1', ok: false, error: { code: 'reply_too_large' } })
     expect(sent).toBe(0)
   })
+
+  it('forwards options.envelope (including executionHost) on every rpc.readStagedReply part read', async () => {
+    const innerReply = JSON.stringify({
+      id: 'r1',
+      ok: true,
+      result: { value: 'relayed-ok' },
+      _meta: meta
+    })
+    const seenEnvelopes: unknown[] = []
+    const session = {
+      sendRequest: async (
+        method: string,
+        params?: unknown,
+        options?: { envelope?: Record<string, unknown> }
+      ): Promise<RpcResponse> => {
+        expect(method).toBe(RUNTIME_RPC_READ_STAGED_REPLY_METHOD)
+        seenEnvelopes.push(options?.envelope)
+        const { offset } = RuntimeRpcReadStagedReplyParamsSchema.parse(params)
+        return {
+          id: 'part-1',
+          ok: true,
+          result: { text: innerReply.slice(offset) },
+          _meta: meta
+        }
+      }
+    }
+    const staged: RpcResponse = {
+      id: 'r1',
+      ok: false,
+      error: {
+        code: 'reply_staged',
+        message: 'staged',
+        data: { replyId: 'remote-staged-1', length: innerReply.length }
+      }
+    }
+
+    const read = await readMobileStagedReply(staged, session, {
+      envelope: { executionHost: 'runtime:env-1' },
+      timeoutMs: 5_000
+    })
+
+    expect(read).toEqual(JSON.parse(innerReply))
+    expect(seenEnvelopes).toEqual([{ executionHost: 'runtime:env-1' }])
+  })
 })

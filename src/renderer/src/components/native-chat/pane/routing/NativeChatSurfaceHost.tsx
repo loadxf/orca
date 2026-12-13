@@ -17,6 +17,7 @@ import { NativeChatHostOutageOwner } from '../../host-access/native-chat-host-ou
 import { NativeChatPaneLifetime } from '../ownership/native-chat-pane-lifetime'
 import { isStructuredTab } from '../../../../../../shared/agent-session/view/structured-agent-session-tab'
 import { NativeChatViewTabContext } from '../ownership/native-chat-view-memory'
+import { ForkBesideChatFrame } from '../../../fork-bots/ForkBesideChatFrame'
 import {
   assignNativeChatSurfaceSlots,
   EMPTY_NATIVE_CHAT_SURFACE_SLOT_STATE,
@@ -167,18 +168,20 @@ const NativeChatSurfaceSlot = memo(function NativeChatSurfaceSlot({
             <NativeChatComposerEditorOwner>
               <ActivityPortalContainer visible={isActive}>
                 <Activity mode={effectsConnected ? 'visible' : 'hidden'}>
-                  <Suspense fallback={null}>
-                    <NativeChatView
-                      mode="structured"
-                      tabId={tab.id}
-                      groupId={groupId}
-                      sessionId={tab.entityId}
-                      agent={tab.agentSessionAgent}
-                      isVisible={isActive}
-                      isFocusedGroup={isFocusedGroup}
-                      target={target}
-                    />
-                  </Suspense>
+                  <ForkBesideChatFrame chatSessionId={tab.entityId} isVisible={isActive}>
+                    <Suspense fallback={null}>
+                      <NativeChatView
+                        mode="structured"
+                        tabId={tab.id}
+                        groupId={groupId}
+                        sessionId={tab.entityId}
+                        agent={tab.agentSessionAgent}
+                        isVisible={isActive}
+                        isFocusedGroup={isFocusedGroup}
+                        target={target}
+                      />
+                    </Suspense>
+                  </ForkBesideChatFrame>
                 </Activity>
               </ActivityPortalContainer>
             </NativeChatComposerEditorOwner>

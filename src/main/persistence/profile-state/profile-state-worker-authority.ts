@@ -70,7 +70,7 @@ export class ProfileStateWorkerAuthority implements AsyncProfileStateAuthority {
   }
 
   assertWritable(): void {
-    if (this.writer) {
+    if (this.writer && !this.stopping) {
       this.writer.assertWritable()
     } else if (this.stoppedFailure) {
       throw this.stoppedFailure

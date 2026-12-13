@@ -1,6 +1,5 @@
 import type { ExecutionHostId } from '../../shared/execution-host/execution-host'
 import { hostedReviewSshConnectionId } from '../source-control/hosted-review-execution-host'
-import { Buffer } from 'node:buffer'
 import type {
   CreateHostedReviewInput,
   CreateHostedReviewResult
@@ -17,6 +16,9 @@ import { readHostedPullRequestTemplate } from '../source-control/pull-request-te
 import {
   AZURE_DEVOPS_MAX_REQUEST_ATTEMPTS,
   azureDevOpsApiVersionForOrigin,
+  azureDevOpsAuthHeadersForUrl,
+  azureDevOpsTokenConfigured,
+  getAzureDevOpsAuthConfig,
   recordAzureDevOpsApiVersionRejection,
   resolveAzureDevOpsGitApiBaseUrl
 } from './azure-devops-api-request'
@@ -26,39 +28,8 @@ import { getAzureDevOpsRepoRef, type AzureDevOpsRepoRef } from './repository-ref
 
 const CREATE_REQUEST_TIMEOUT_MS = 60_000
 
-type AzureDevOpsCreateAuthConfig = {
-  pat: string | null
-  accessToken: string | null
-  username: string | null
-}
-
-function envValue(name: string): string | null {
-  const value = process.env[name]?.trim() ?? ''
-  return value.length > 0 ? value : null
-}
-
-function getAuthConfig(): AzureDevOpsCreateAuthConfig {
-  return {
-    pat: envValue('ORCA_AZURE_DEVOPS_TOKEN') ?? envValue('ORCA_AZURE_DEVOPS_PAT'),
-    accessToken: envValue('ORCA_AZURE_DEVOPS_ACCESS_TOKEN'),
-    username: envValue('ORCA_AZURE_DEVOPS_USERNAME')
-  }
-}
-
 export function isAzureDevOpsReviewCreationAuthenticated(): boolean {
-  const config = getAuthConfig()
-  return Boolean(config.pat || config.accessToken)
-}
-
-function authHeaders(config: AzureDevOpsCreateAuthConfig): Record<string, string> {
-  if (config.accessToken) {
-    return { Authorization: `Bearer ${config.accessToken}` }
-  }
-  if (config.pat) {
-    const encoded = Buffer.from(`${config.username ?? ''}:${config.pat}`).toString('base64')
-    return { Authorization: `Basic ${encoded}` }
-  }
-  return {}
+  return azureDevOpsTokenConfigured(getAzureDevOpsAuthConfig())
 }
 
 function apiUrl(repo: AzureDevOpsRepoRef, path: string): URL {
@@ -230,20 +201,28 @@ export async function createAzureDevOpsPullRequest(
     ...(input.draft ? { isDraft: true } : {})
   }
 
+  const createPath = `/_apis/git/repositories/${encodePathSegment(repo.repository)}/pullRequests`
+  const auth = azureDevOpsAuthHeadersForUrl(getAzureDevOpsAuthConfig(), apiUrl(repo, createPath))
+  if (!auth.Authorization) {
+    return {
+      ok: false,
+      code: 'auth_required',
+      error:
+        'Create PR failed: Azure DevOps is not authenticated for this host. Next step: set ORCA_AZURE_DEVOPS_TOKEN (and ORCA_AZURE_DEVOPS_API_BASE_URL for self-hosted servers) in this environment.',
+      reason: 'auth_required'
+    }
+  }
+
   try {
-    const raw = await requestCreatePullRequest(
-      repo,
-      `/_apis/git/repositories/${encodePathSegment(repo.repository)}/pullRequests`,
-      {
-        method: 'POST',
-        headers: {
-          Accept: 'application/json',
-          'Content-Type': 'application/json',
-          ...authHeaders(getAuthConfig())
-        },
-        body: JSON.stringify(requestBody)
-      }
-    )
+    const raw = await requestCreatePullRequest(repo, createPath, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        ...auth
+      },
+      body: JSON.stringify(requestBody)
+    })
     const created = mapAzureDevOpsPullRequest(raw, 'neutral', repo.webBaseUrl)
     if (created) {
       return { ok: true, number: created.number, url: created.url }

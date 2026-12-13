@@ -26,6 +26,7 @@ import { runWithFinally } from '@/lib/run-with-finally'
 export function useSourceControlCreatePrIntentRun({
   activeRepo,
   activeWorktreeId,
+  beginBulkExecution,
   branchName,
   createHostedReviewForCreatePrIntent,
   effectiveBaseRef,
@@ -44,12 +45,12 @@ export function useSourceControlCreatePrIntentRun({
   refreshGitStatusForCreatePrIntent,
   remoteStatus,
   runRemoteAction,
-  setIsExecutingBulk,
   updateCommitDraft,
   worktreePath
 }: {
   activeRepo: SourceControlWorktreeContext['activeRepo']
   activeWorktreeId: string | null
+  beginBulkExecution: SourceControlFileListing['beginBulkExecution']
   branchName: string
   createHostedReviewForCreatePrIntent: SourceControlCreatePrIntentReview['createHostedReviewForCreatePrIntent']
   effectiveBaseRef: string | null
@@ -68,7 +69,6 @@ export function useSourceControlCreatePrIntentRun({
   refreshGitStatusForCreatePrIntent: SourceControlCreatePrIntentProbes['refreshGitStatusForCreatePrIntent']
   remoteStatus: SourceControlWorktreeContext['remoteStatus']
   runRemoteAction: SourceControlRemoteActionRunner['runRemoteAction']
-  setIsExecutingBulk: SourceControlFileListing['setIsExecutingBulk']
   updateCommitDraft: SourceControlWorktreeOperationState['updateCommitDraft']
   worktreePath: string | null
 }): { runCreatePrIntent: () => Promise<void> } {
@@ -105,12 +105,12 @@ export function useSourceControlCreatePrIntentRun({
     })
     const operationTarget = getCreatePrIntentOperationTarget(token)
     const snapshot = createCreatePrIntentRunSnapshot({
+      beginBulkExecution,
       initialEntries: entries,
       initialUpstreamStatus: remoteStatus,
       operationTarget,
       refreshGitStatusForCreatePrIntent,
       runIsCurrent: () => createPrIntentRunIsCurrent(operationStore, token),
-      setIsExecutingBulk,
       token
     })
     const setNotice = (notice: CreatePrIntentNotice | null): void =>
@@ -176,6 +176,7 @@ export function useSourceControlCreatePrIntentRun({
   }, [
     activeRepo,
     activeWorktreeId,
+    beginBulkExecution,
     branchName,
     createHostedReviewForCreatePrIntent,
     effectiveBaseRef,
@@ -195,7 +196,6 @@ export function useSourceControlCreatePrIntentRun({
     remoteStatus,
     runRemoteAction,
     scope?.executionHostId,
-    setIsExecutingBulk,
     updateCommitDraft,
     worktreePath
   ])

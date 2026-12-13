@@ -148,6 +148,9 @@ export function serveLoopbackCallback<T>(
     }
 
     function resolveFlow(value: T): void {
+      if (settled) {
+        return
+      }
       settled = true
       resolve(value)
       closeServer(server)
@@ -172,7 +175,23 @@ export function serveLoopbackCallback<T>(
       }
       response.write(successPage.received)
       const rest = await successPage.finish(value)
-      response.end(rest, () => resolveFlow(value))
+      if (
+        response.destroyed ||
+        response.closed ||
+        response.writableEnded ||
+        response.socket?.destroyed
+      ) {
+        resolveFlow(value)
+        return
+      }
+      const finish = (): void => {
+        response.off('close', finish)
+        response.off('error', finish)
+        resolveFlow(value)
+      }
+      response.once('close', finish)
+      response.once('error', finish)
+      response.end(rest, finish)
     }
 
     // Enforced per connection: Node's own request timeouts are only checked every 30 s.

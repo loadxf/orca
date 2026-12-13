@@ -148,19 +148,33 @@ export function isBrowserTunnelPolicyDisabled(env: Record<string, string | undef
   return env[BROWSER_TUNNEL_ALLOW_ALL_DESTINATIONS_ENV] === '1'
 }
 
+function parseIpAddress(raw: string): { address: string; family: 4 | 6 } | null {
+  const unbracketed = raw.startsWith('[') && raw.endsWith(']') ? raw.slice(1, -1) : raw
+  const zoneIndex = unbracketed.indexOf('%')
+  if (zoneIndex !== -1) {
+    const bare = unbracketed.slice(0, zoneIndex)
+    return isIP(bare) === 6 ? { address: bare, family: 6 } : null
+  }
+  const family = isIP(unbracketed)
+  if (family === 6 || (family === 4 && unbracketed === raw)) {
+    return { address: unbracketed, family }
+  }
+  return null
+}
+
 export function browserTunnelAddressBlockReason(
   address: string,
   port: number
 ): BrowserTunnelDestinationBlockReason | null {
-  const family = isIP(address)
-  if (family === 0) {
+  const parsed = parseIpAddress(address)
+  if (!parsed) {
     return null
   }
-  const type = family === 4 ? 'ipv4' : 'ipv6'
-  if ((linkLocalAddresses ??= buildBlockList(LINK_LOCAL_RULES)).check(address, type)) {
+  const type = parsed.family === 4 ? 'ipv4' : 'ipv6'
+  if ((linkLocalAddresses ??= buildBlockList(LINK_LOCAL_RULES)).check(parsed.address, type)) {
     return 'link_local'
   }
-  if (orcaListenerPorts.has(port) && isHostOwnAddress(address, type)) {
+  if (orcaListenerPorts.has(port) && isHostOwnAddress(parsed.address, type)) {
     return 'orca_listener'
   }
   return null
@@ -174,8 +188,9 @@ export function browserTunnelRemoteTargetBlockReason(
   if (METADATA_HOSTNAMES.has(normalized)) {
     return 'link_local'
   }
-  const address = isIP(host) === 0 ? inetAtonIPv4(normalized) : host
-  const family = address ? isIP(address) : 0
+  const parsed = parseIpAddress(host)
+  const address = parsed?.address ?? inetAtonIPv4(normalized)
+  const family = parsed?.family ?? (address ? isIP(address) : 0)
   return family !== 0 &&
     (linkLocalAddresses ??= buildBlockList(LINK_LOCAL_RULES)).check(
       address!,
@@ -201,7 +216,7 @@ export function browserTunnelTargetBlockReason(
     return 'orca_listener'
   }
   return browserTunnelAddressBlockReason(
-    isIP(host) === 0 ? (inetAtonIPv4(normalized) ?? host) : host,
+    parseIpAddress(host)?.address ?? inetAtonIPv4(normalized) ?? host,
     port
   )
 }

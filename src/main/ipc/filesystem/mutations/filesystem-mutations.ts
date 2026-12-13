@@ -134,12 +134,8 @@ export function registerFilesystemMutationHandlers(
       if (args.connectionId) {
         throw new SshHostNotServedError(args.connectionId)
       }
-      const sourcePath = await resolveDesktopAuthorizedPath(args.sourcePath, store, {
-        preserveSymlink: true
-      })
-      const destinationPath = await resolveDesktopAuthorizedPath(args.destinationPath, store, {
-        preserveSymlink: true
-      })
+      const sourcePath = await resolveDesktopAuthorizedPath(args.sourcePath, store)
+      const destinationPath = await resolveDesktopAuthorizedPath(args.destinationPath, store)
       await mkdir(dirname(windowsFsPath(destinationPath)), { recursive: true })
       // Keep deconflicted copy destinations exclusive against late collisions.
       await copyFile(

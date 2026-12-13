@@ -58,6 +58,18 @@ export class LocalhostWorktreeLabelProxy {
     }
   }
 
+  async close(): Promise<void> {
+    const server = this.server
+    this.server = null
+    this.listenPort = null
+    this.serverReady = null
+    if (!server) {
+      return
+    }
+    server.closeAllConnections()
+    await new Promise<void>((resolve) => server.close(() => resolve()))
+  }
+
   private async ensureServer(): Promise<void> {
     if (this.server && this.listenPort !== null) {
       return
@@ -68,7 +80,7 @@ export class LocalhostWorktreeLabelProxy {
     }
 
     const server = http.createServer((request, response) => {
-      void this.handleRequest(request, response)
+      this.handleRequest(request, response)
     })
     server.on('upgrade', (request, socket, head) => {
       this.handleUpgrade(request, socket, head)
@@ -118,7 +130,7 @@ export class LocalhostWorktreeLabelProxy {
     return url.toString()
   }
 
-  private async handleRequest(request: IncomingMessage, response: ServerResponse): Promise<void> {
+  private handleRequest(request: IncomingMessage, response: ServerResponse): void {
     const route = this.routeForRequest(request)
     if (!route) {
       response.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' })
@@ -126,11 +138,25 @@ export class LocalhostWorktreeLabelProxy {
       return
     }
 
-    const target = targetUrlForRequest(route.target, request)
-    const proxyRequest = requestForTarget(target, {
-      method: request.method,
-      headers: requestHeadersForTarget(request, route.target)
-    })
+    const requestTarget = requestTargetForRequest(request)
+    if (!requestTarget) {
+      response.writeHead(400, { 'content-type': 'text/plain; charset=utf-8' })
+      response.end('Invalid request target.')
+      return
+    }
+
+    let proxyRequest: http.ClientRequest
+    try {
+      proxyRequest = requestForTarget(route.target, {
+        method: request.method,
+        path: requestTarget,
+        headers: requestHeadersForTarget(request, route.target)
+      })
+    } catch {
+      response.writeHead(400, { 'content-type': 'text/plain; charset=utf-8' })
+      response.end('Invalid request target.')
+      return
+    }
 
     // Downstream errors must release upstream work rather than leak requests or crash main.
     request.on('error', () => proxyRequest.destroy())
@@ -160,12 +186,18 @@ export class LocalhostWorktreeLabelProxy {
       return
     }
 
-    const target = targetUrlForRequest(route.target, request)
+    const requestTarget = requestTargetForRequest(request)
+    if (!requestTarget) {
+      socket.destroy()
+      return
+    }
+
+    const target = route.target
     const targetPort = Number(target.port || (target.protocol === 'https:' ? 443 : 80))
     const targetSocket = net.connect(targetPort, connectableLoopbackHost(target.hostname), () => {
       const headers = requestHeadersForTarget(request, route.target)
       targetSocket.write(
-        `${request.method ?? 'GET'} ${target.pathname}${target.search} HTTP/${request.httpVersion}\r\n`
+        `${request.method ?? 'GET'} ${requestTarget} HTTP/${request.httpVersion}\r\n`
       )
       for (const [name, value] of Object.entries(headers)) {
         if (Array.isArray(value)) {
@@ -212,25 +244,41 @@ function parseTargetUrl(rawUrl: string): URL {
 
 function requestForTarget(
   target: URL,
-  options: { method?: string; headers: http.OutgoingHttpHeaders }
+  options: { method?: string; path: string; headers: http.OutgoingHttpHeaders }
 ): http.ClientRequest {
   const requestOptions = {
     protocol: target.protocol,
     hostname: connectableLoopbackHost(target.hostname),
     port: target.port || (target.protocol === 'https:' ? 443 : 80),
-    path: `${target.pathname}${target.search}`,
+    path: options.path,
     method: options.method,
     headers: options.headers
   }
   return target.protocol === 'https:' ? https.request(requestOptions) : http.request(requestOptions)
 }
 
-function targetUrlForRequest(target: URL, request: IncomingMessage): URL {
-  const url = new URL(target.toString())
-  const incomingUrl = new URL(request.url || '/', target)
-  url.pathname = incomingUrl.pathname
-  url.search = incomingUrl.search
-  return url
+function requestTargetForRequest(request: IncomingMessage): string | null {
+  const rawUrl = request.url || '/'
+  if (!/^[\x21-\x7e]+$/.test(rawUrl)) {
+    return null
+  }
+  // Preserve origin-form targets verbatim so leading `//` is never parsed as scheme-relative authority.
+  if (rawUrl.startsWith('/')) {
+    const hashIndex = rawUrl.indexOf('#')
+    return hashIndex === -1 ? rawUrl : rawUrl.slice(0, hashIndex) || '/'
+  }
+  if (request.method === 'OPTIONS' && rawUrl === '*') {
+    return '*'
+  }
+  try {
+    const parsed = new URL(rawUrl)
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return null
+    }
+    return `${parsed.pathname}${parsed.search}`
+  } catch {
+    return null
+  }
 }
 
 function requestHeadersForTarget(request: IncomingMessage, target: URL): http.OutgoingHttpHeaders {

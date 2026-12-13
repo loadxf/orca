@@ -14,7 +14,8 @@ import { DialogCancel, DialogError } from '@/components/ui/dialog-parts'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { runWithFinally } from '@/lib/run-with-finally'
-import { useBots } from '@/lib/bot-catalog'
+import { useHostBots } from '@/lib/bot-catalog'
+import { botHostIdOfTarget } from '@/lib/bot-hosts'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { openBotSession } from '@/components/bots/bot-session-open'
 import { botErrorMessage } from '@/components/bots/bot-presentation'
@@ -36,16 +37,21 @@ export function ForkHandoffBotDialog({
   onOpenChange: (open: boolean) => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const allBots = useBots()
-  const assistantId = useForkBotsSettings()?.assistantBotId ?? null
-  // The assistant leads, as in every bot list, set apart from the other bots by a rule.
+  const targetHostId = botHostIdOfTarget(target)
+  const isLocalTarget = isLocalExecutionHost(targetHostId)
+  const hostBots = useHostBots(targetHostId)
+  const localAssistantId = useForkBotsSettings()?.assistantBotId ?? null
+  const assistantId = isLocalTarget ? localAssistantId : null
+  // The assistant leads on this computer, set apart from the other bots by a rule.
   const bots = useMemo(() => {
-    const local = allBots.filter((bot) => isLocalExecutionHost(bot.hostId))
+    if (!assistantId) {
+      return hostBots
+    }
     return [
-      ...local.filter((bot) => bot.id === assistantId),
-      ...local.filter((bot) => bot.id !== assistantId)
+      ...hostBots.filter((bot) => bot.id === assistantId),
+      ...hostBots.filter((bot) => bot.id !== assistantId)
     ]
-  }, [allBots, assistantId])
+  }, [hostBots, assistantId])
   const [selectedBotId, setSelectedBotId] = useState<string>(() => bots[0]?.id ?? '')
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
@@ -136,9 +142,14 @@ export function ForkHandoffBotDialog({
                         aria-hidden="true"
                       />
                       <span className="min-w-0 truncate font-medium">{bot.name}</span>
-                      <AssistantNameTag botId={bot.id} className="mr-auto" />
+                      {isLocalTarget ? (
+                        <AssistantNameTag botId={bot.id} className="mr-auto" />
+                      ) : null}
                     </button>
-                    {index === 0 && bot.id === assistantId && bots.length > 1 ? (
+                    {index === 0 &&
+                    assistantId !== null &&
+                    bot.id === assistantId &&
+                    bots.length > 1 ? (
                       <div
                         role="separator"
                         aria-orientation="horizontal"

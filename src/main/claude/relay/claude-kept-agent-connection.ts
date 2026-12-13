@@ -20,7 +20,12 @@ import { withLostProviderOutcome } from '../../provider-process/provider-process
 import { withObservedProviderExit } from '../../native-chat/agent-session-wire/startup/structured-agent-session-failure-text'
 import { createClaudeControlSurface } from '../sdk-transport/claude-agent-sdk-control-requests'
 import { relayedClaudeChildTree } from './claude-relayed-child-tree'
-import { claudeKeptLaunchOutgrown, feedClaudeKeptModeLines } from './claude-relay-kept-mode'
+import {
+  claudeKeptFenceMatches,
+  claudeKeptLaunchOutgrown,
+  feedClaudeKeptModeLines
+} from './claude-relay-kept-mode'
+import { forkClaudeFenceKey, plannedForkClaudeFence } from '../../fork-bots/fork-memory-fence'
 import { createClaudeKeptLinePump } from './claude-kept-line-pump'
 import { DaemonProtocolError } from '../../daemon/protocol/daemon-errors'
 
@@ -39,6 +44,8 @@ export type ClaudeKeptAgentRelay = {
   ownSettings: boolean
   /** Reattached for a launch whose tools it lacks: a fresh agent is due once its replay is acked. */
   launchOutgrown: Awaited<ReturnType<typeof claudeKeptLaunchOutgrown>>
+  /** Whether the kept agent launched with the same bot file fence this launch expects. */
+  fenceMatches: boolean
 }
 
 export type ClaudeKeptAgentConnection = ClaudeStreamJsonConnection & {
@@ -156,6 +163,10 @@ export async function openKeptClaudeAgentConnection(
   }
   const { managed, child } = relayed
   const launchOutgrown = await claudeKeptLaunchOutgrown(child, launch.options, appBound)
+  const fenceMatches = claudeKeptFenceMatches(
+    child,
+    forkClaudeFenceKey(plannedForkClaudeFence(launch.options)?.deny ?? [])
+  )
   const reattachedStdout = handlers.onReattach?.()
   // Ahead of every replayed or pending line, so a waiting request reads the mode Claude confirmed.
   const mode = feedClaudeKeptModeLines(child, handlers.onStdout)
@@ -288,7 +299,8 @@ export async function openKeptClaudeAgentConnection(
       taskIds: claudeRelayAttachTaskIds(child.attachResult),
       workCarried: child.attachResult?.openWork !== undefined,
       ...mode,
-      launchOutgrown
+      launchOutgrown,
+      fenceMatches
     },
     exited: exited.promise,
     spawned: Promise.resolve(),

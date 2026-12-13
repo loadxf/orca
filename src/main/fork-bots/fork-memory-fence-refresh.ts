@@ -26,7 +26,7 @@ export async function refreshForkClaudeFence(
     return
   }
   const deny = forkFenceRulesForSession(sessionId)
-  if (sameRules(deny, launched.deny)) {
+  if (launched.deny !== null && sameRules(deny, launched.deny)) {
     return
   }
   if (!(await claudeTakesFlagSettings(session))) {

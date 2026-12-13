@@ -406,4 +406,81 @@ describe('writeFileAtomically', () => {
       cleanup()
     }
   })
+
+  it('does not touch a concurrent writer held file when an attempt fails before holding targetPath', () => {
+    setup()
+    try {
+      const target = join(dir, 'auth.json')
+      const held = `${target}.orca-guarded`
+      writeFileSync(target, 'baseline')
+      const undo = onFirstCallTo(fsMock.renameSync, isHeld, () => {
+        writeFileSync(held, 'other-writer-held')
+        throw Object.assign(new Error('disk io'), { code: 'EIO' })
+      })
+
+      expect(() =>
+        writeFileAtomicallyIfUnchanged(target, 'baseline', 'next', { credential: true })
+      ).toThrow('disk io')
+      undo()
+      expect(readFileSync(held, 'utf-8')).toBe('other-writer-held')
+      expect(readFileSync(target, 'utf-8')).toBe('baseline')
+      expect(readdirSync(dir).sort()).toEqual(['auth.json', 'auth.json.orca-guarded'])
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('retries transient Windows held-file deletion after publish without creating .orca-kept-* or returning false', () => {
+    setup()
+    const rm = fsMock.rmSync.getMockImplementation()!
+    try {
+      const target = join(dir, 'config.toml')
+      writeFileSync(target, 'old')
+      Object.defineProperty(process, 'platform', { value: 'win32' })
+      let failedOnce = false
+      fsMock.rmSync.mockImplementation((path: string, options?: NodeFs.RmOptions) => {
+        if (!failedOnce && isHeld(path)) {
+          failedOnce = true
+          throw Object.assign(new Error('av lock'), { code: 'EPERM' })
+        }
+        return rm(path, options)
+      })
+
+      expect(writeFileAtomicallyIfUnchanged(target, 'old', 'new')).toBe(true)
+      expect(readFileSync(target, 'utf-8')).toBe('new')
+      expect(readdirSync(dir)).toEqual(['config.toml'])
+      // Next guarded write sees no stale held file and creates no spurious conflict copy.
+      expect(writeFileAtomicallyIfUnchanged(target, 'new', 'newer')).toBe(true)
+      expect(readFileSync(target, 'utf-8')).toBe('newer')
+      expect(readdirSync(dir)).toEqual(['config.toml'])
+    } finally {
+      fsMock.rmSync.mockImplementation(rm)
+      cleanup()
+    }
+  })
+
+  it('does not create a spurious .orca-kept-* file when held-file removal fails after publish', () => {
+    setup()
+    const rm = fsMock.rmSync.getMockImplementation()!
+    try {
+      const target = join(dir, 'config.toml')
+      writeFileSync(target, 'old')
+      Object.defineProperty(process, 'platform', { value: 'linux' })
+      fsMock.rmSync.mockImplementation((path: string, options?: NodeFs.RmOptions) => {
+        if (isHeld(path)) {
+          throw Object.assign(new Error('io'), { code: 'EIO' })
+        }
+        return rm(path, options)
+      })
+
+      expect(() => writeFileAtomicallyIfUnchanged(target, 'old', 'new')).toThrow('io')
+      fsMock.rmSync.mockImplementation(rm)
+      expect(readFileSync(target, 'utf-8')).toBe('new')
+      expect(readdirSync(dir).filter((name) => name.includes('.orca-kept-'))).toEqual([])
+      expect(readdirSync(dir).filter((name) => name.endsWith('.tmp'))).toEqual([])
+    } finally {
+      fsMock.rmSync.mockImplementation(rm)
+      cleanup()
+    }
+  })
 })

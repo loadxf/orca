@@ -85,9 +85,16 @@ export const NOTIFICATION_METHODS = [
     name: 'notifications.unsubscribe',
     permission: 'workspace',
     params: NotificationUnsubscribeParams,
-    handler: async (params, { runtime }) => {
-      runtime.cleanupSubscription(params.subscriptionId)
-      return { unsubscribed: true }
+    handler: async (params, { runtime, connectionId }) => {
+      const expectedPrefix = `notifications-${connectionId ?? 'inproc'}-`
+      if (!params.subscriptionId.startsWith(expectedPrefix)) {
+        return { unsubscribed: false }
+      }
+      const unsubscribed = runtime.cleanupSubscriptionIfOwnedByConnection(
+        params.subscriptionId,
+        connectionId
+      )
+      return { unsubscribed }
     }
   }),
   defineMethod({

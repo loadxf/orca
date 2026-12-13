@@ -68,6 +68,105 @@ describe('a login refreshed on this host', () => {
     expect(due.forms).toHaveLength(1)
   })
 
+  it('refreshes when a forced caller joins an in-flight non-forced check on a non-due grant', async () => {
+    const login: Login = { refreshToken: 'r1', expiresAt: NOW + 60 * 60_000, clientId: 'c1' }
+    let releaseRead: ((value: Login | null) => void) | undefined
+    const saved: HostOAuthRefreshed[] = []
+    const forms: URLSearchParams[] = []
+    const refresher = createHostOAuthRefresher<Login>({
+      tokenUrl: 'https://provider.example/token',
+      refreshAheadMs: 5 * 60_000,
+      rotates: true,
+      read: () =>
+        releaseRead
+          ? Promise.resolve(login)
+          : new Promise<Login | null>((resolve) => {
+              releaseRead = resolve
+            }),
+      grantOf: (item) => item,
+      save: (_id, _login, refreshed) => {
+        saved.push(refreshed)
+      },
+      ended: () => {}
+    })
+    const deps = {
+      now: () => NOW,
+      request: async (_url: unknown, init?: RequestInit) => {
+        forms.push(new URLSearchParams(String(init?.body)))
+        return json(200, { access_token: 'a2', refresh_token: 'r2', expires_in: 3600 })
+      }
+    }
+
+    const nonForced = refresher.refresh('a', deps, false)
+    const forced = refresher.refresh('a', deps, true)
+    releaseRead!(login)
+
+    expect(await Promise.all([nonForced, forced])).toEqual(['refreshed', 'refreshed'])
+    expect(forms).toHaveLength(1)
+    expect(saved).toEqual([{ accessToken: 'a2', refreshToken: 'r2', expiresAt: NOW + 3_600_000 }])
+  })
+
+  it('runs a single forced refresh when forced callers arrive as a non-forced check settles fresh, and shares an in-flight due request', async () => {
+    const login: Login = { refreshToken: 'r1', expiresAt: NOW + 60 * 60_000, clientId: 'c1' }
+    const forms: URLSearchParams[] = []
+    const refresher = createHostOAuthRefresher<Login>({
+      tokenUrl: 'https://provider.example/token',
+      refreshAheadMs: 5 * 60_000,
+      rotates: true,
+      read: async () => login,
+      grantOf: (item) => item,
+      save: () => {},
+      ended: () => {}
+    })
+
+    let forcedOne: Promise<string> | undefined
+    let forcedTwo: Promise<string> | undefined
+    let nowCalls = 0
+    const deps = {
+      now: () => {
+        nowCalls += 1
+        if (nowCalls === 1) {
+          forcedOne = refresher.refresh('a', deps, true)
+          forcedTwo = refresher.refresh('a', deps, true)
+        }
+        return NOW
+      },
+      request: async (_url: unknown, init?: RequestInit) => {
+        forms.push(new URLSearchParams(String(init?.body)))
+        return json(200, { access_token: 'a2', refresh_token: 'r2', expires_in: 3600 })
+      }
+    }
+
+    expect(await refresher.refresh('a', deps, false)).toBe('fresh')
+    expect(await Promise.all([forcedOne!, forcedTwo!])).toEqual(['refreshed', 'refreshed'])
+    expect(forms).toHaveLength(1)
+    // Running map cleaned up cleanly after the follow-up forced refresh.
+    expect(await refresher.refresh('a', deps, false)).toBe('fresh')
+    expect(forms).toHaveLength(1)
+
+    // In-flight due non-forced HTTP request must be shared with a concurrent forced caller (no duplicate POST).
+    const due = setup({ rotates: true })
+    let releaseRequest!: () => void
+    const requestStarted = new Promise<void>((resolve) => {
+      due.answer(
+        () =>
+          new Promise<Response>((resolveResponse) => {
+            resolve()
+            releaseRequest = () =>
+              resolveResponse(
+                json(200, { access_token: 'a3', refresh_token: 'r3', expires_in: 3600 })
+              )
+          })
+      )
+    })
+    const dueNonForced = due.refresher.refresh('a', due.deps, false)
+    await requestStarted
+    const dueForced = due.refresher.refresh('a', due.deps, true)
+    releaseRequest()
+    expect(await Promise.all([dueNonForced, dueForced])).toEqual(['refreshed', 'refreshed'])
+    expect(due.forms).toHaveLength(1)
+  })
+
   it('sends a client secret only for a login that has one', async () => {
     const plain = setup({ rotates: true })
     plain.answer(() => json(200, { access_token: 'a2', refresh_token: 'r2', expires_in: 60 }))

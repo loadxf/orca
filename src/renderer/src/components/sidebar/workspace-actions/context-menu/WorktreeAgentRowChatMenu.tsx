@@ -20,7 +20,7 @@ import { activateWorktreeAgentPane } from '../../workspace-card/activity/use-wor
 import type { AgentRowChat } from './worktree-context-menu-policy'
 
 /** The host a listed chat runs on, read as the menu opens; null for a chat this window has no tab of. */
-function agentRowChatTarget(sessionId: string): RuntimeClientTarget | null {
+export function agentRowChatTarget(sessionId: string): RuntimeClientTarget | null {
   const state = useAppStore.getState()
   const tab = getStructuredAgentSessionTabsByPaneKey(state.unifiedTabsByWorktree).get(
     chatPaneKey(sessionId)

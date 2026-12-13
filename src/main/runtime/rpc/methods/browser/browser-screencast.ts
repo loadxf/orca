@@ -148,15 +148,21 @@ export const BROWSER_SCREENCAST_METHODS = [
     name: 'browser.screencast.unsubscribe',
     permission: 'workspace',
     params: ScreencastUnsubscribe,
-    handler: async (params, { runtime }) => {
+    handler: async (params, { runtime, connectionId }) => {
       if (!runtimeBrowserCommandsFactoryIsAvailable()) {
         throw new BrowserError(
           BROWSER_UNAVAILABLE_ERROR_CODE,
           'Browser automation is unavailable on this host.'
         )
       }
-      runtime.cleanupSubscription(params.subscriptionId)
-      return { unsubscribed: true }
+      if (!params.subscriptionId.startsWith('browser-screencast:')) {
+        return { unsubscribed: false }
+      }
+      const unsubscribed = runtime.cleanupSubscriptionIfOwnedByConnection(
+        params.subscriptionId,
+        connectionId
+      )
+      return { unsubscribed }
     }
   }),
   defineMethod({

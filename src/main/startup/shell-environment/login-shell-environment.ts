@@ -114,7 +114,7 @@ function parsePowerShellEnvironment(output: Buffer): NodeJS.ProcessEnv | null {
     return null
   }
   try {
-    const parsed = JSON.parse(text.slice(start + START_MARKER.length, end)) as unknown
+    const parsed: unknown = JSON.parse(text.slice(start + START_MARKER.length, end))
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       return null
     }
@@ -139,8 +139,22 @@ function spawnShellAndReadEnvironment(
   return new Promise((resolve) => {
     let settled = false
     const chunks: Buffer[] = []
-    const child = spawnProcess({ program: shell, args, env, detached: shellProbeDetached() })
+    let child: ReturnType<typeof spawnProcess>
+    try {
+      child = spawnProcess({ program: shell, args, env, detached: shellProbeDetached() })
+    } catch {
+      // Synchronous spawn failure (for example Store pwsh EPERM) must reach fallback selection.
+      resolve(null)
+      return
+    }
     const lifetime = bindShellProbeLifetime(child)
+    const { stdin, stdout, stderr } = child
+    if (!stdin || !stdout || !stderr) {
+      lifetime.kill()
+      lifetime.release()
+      resolve(null)
+      return
+    }
     const finish = (value: NodeJS.ProcessEnv | null): void => {
       if (settled) {
         return
@@ -154,12 +168,12 @@ function spawnShellAndReadEnvironment(
       lifetime.kill()
       finish(null)
     }, timeoutMs)
-    child.stdin.on('error', () => {})
-    child.stdout.on('error', () => finish(null))
-    child.stderr.on('error', () => {})
-    child.stdin.end()
-    child.stderr.resume()
-    child.stdout.on('data', (chunk: Buffer) => chunks.push(chunk))
+    stdin.on('error', () => {})
+    stdout.on('error', () => finish(null))
+    stderr.on('error', () => {})
+    stdin.end()
+    stderr.resume()
+    stdout.on('data', (chunk: Buffer) => chunks.push(chunk))
     child.on('error', () => finish(null))
     child.on('close', () => {
       const output = Buffer.concat(chunks)

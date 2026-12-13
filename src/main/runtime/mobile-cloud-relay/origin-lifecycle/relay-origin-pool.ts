@@ -126,6 +126,7 @@ export class RelayOriginPool {
     }
     this.closed = true
     this.rotation.cancel()
+    this.drainRetry.cancel()
     this.drainRetry.reset()
     this.retirement.clear()
     for (const origin of this.origins) {

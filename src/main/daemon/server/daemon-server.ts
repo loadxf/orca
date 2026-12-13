@@ -36,6 +36,7 @@ import {
 import type { DaemonRequest } from '../protocol/daemon-rpc-contract'
 import { sendDaemonTransientFact } from './daemon-transient-fact-delivery'
 import { answerDaemonControlRequest } from './daemon-control-request'
+import { disposeDaemonHostAndRelays } from './daemon-shutdown-requests'
 
 export class DaemonServer {
   private static readonly INITIAL_ADOPTION_TIMEOUT_MS = 2 * 60 * 1000
@@ -193,7 +194,7 @@ export class DaemonServer {
       endpoint: this.endpoint,
       log: this.log,
       isIdle: () => this.isIdle(),
-      disposeResources: () => this.disposeResources(),
+      disposeResources: (disposeOptions) => this.disposeResources(disposeOptions),
       onIdleShutdown: options.onIdleShutdown ?? (() => {}),
       onRpcShutdown: options.onRpcShutdown ?? (() => {}),
       onShutdownRequested: options.onShutdownRequested ?? (() => {})
@@ -266,20 +267,14 @@ export class DaemonServer {
     )
   }
 
-  private async disposeResources(): Promise<void> {
+  private async disposeResources(options?: { disposeSessions?: boolean }): Promise<void> {
     this.terminalPolicy.dispose()
     this.endpoint.stopOwnershipWatch()
     this.stopStreamBacklogProbe()
     this.transientFactRelay.dispose()
     this.preparations.cancelAll()
-    // Both finish before shutdown goes on, even when one of them fails.
-    const disposed = await Promise.allSettled([this.host.dispose(), this.relays.dispose()])
-    const failure = disposed.find((result) => result.status === 'rejected')
-    if (failure) {
-      const error: unknown = failure.reason
-      this.log.log('shutdown-dispose-failed', {
-        error: error instanceof Error ? error.message : String(error)
-      })
+    if (options?.disposeSessions ?? true) {
+      await disposeDaemonHostAndRelays({ host: this.host, relays: this.relays, log: this.log })
     }
     this.streamDataBatcher.clear()
     this.historySeedTransfers.dispose()

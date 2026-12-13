@@ -30,7 +30,7 @@ const DESKTOP_TOKEN = 'a'.repeat(48)
 const HOST_TOKEN = 'b'.repeat(48)
 
 describe('rewriteRelayedPhoneRequest', () => {
-  it('swaps the desktop token everywhere and strips the envelope routing fields', () => {
+  it('rewrites client identity fields and terminal.unsubscribe subscriptionId while stripping envelope fields', () => {
     const frame = JSON.stringify({
       id: 'r1',
       deviceToken: DESKTOP_TOKEN,
@@ -39,7 +39,7 @@ describe('rewriteRelayedPhoneRequest', () => {
       params: {
         subscriptionId: `terminal-1:${DESKTOP_TOKEN}`,
         client: { id: DESKTOP_TOKEN, type: 'mobile' },
-        nested: [{ mobileClient: { id: DESKTOP_TOKEN } }]
+        mobileClient: { id: DESKTOP_TOKEN, type: 'mobile' }
       }
     })
     const rewritten = rewriteRelayedPhoneRequest(frame, DESKTOP_TOKEN, HOST_TOKEN)
@@ -51,7 +51,36 @@ describe('rewriteRelayedPhoneRequest', () => {
       params: {
         subscriptionId: `terminal-1:${HOST_TOKEN}`,
         client: { id: HOST_TOKEN, type: 'mobile' },
-        nested: [{ mobileClient: { id: HOST_TOKEN } }]
+        mobileClient: { id: HOST_TOKEN, type: 'mobile' }
+      }
+    })
+  })
+
+  it('does not rewrite arbitrary RPC params or nested objects, preventing host token leaks', () => {
+    const frame = JSON.stringify({
+      id: 'r2',
+      deviceToken: DESKTOP_TOKEN,
+      executionHost: 'runtime:env-1',
+      method: 'files.open',
+      params: {
+        worktree: 'id:wt1',
+        relativePath: DESKTOP_TOKEN,
+        note: `prefix-${DESKTOP_TOKEN}-suffix`,
+        subscriptionId: `terminal-1:${DESKTOP_TOKEN}`,
+        nested: [{ mobileClient: { id: DESKTOP_TOKEN } }]
+      }
+    })
+    const rewritten = rewriteRelayedPhoneRequest(frame, DESKTOP_TOKEN, HOST_TOKEN)
+    expect(rewritten).not.toContain(HOST_TOKEN)
+    expect(JSON.parse(rewritten)).toEqual({
+      id: 'r2',
+      method: 'files.open',
+      params: {
+        worktree: 'id:wt1',
+        relativePath: DESKTOP_TOKEN,
+        note: `prefix-${DESKTOP_TOKEN}-suffix`,
+        subscriptionId: `terminal-1:${DESKTOP_TOKEN}`,
+        nested: [{ mobileClient: { id: DESKTOP_TOKEN } }]
       }
     })
   })

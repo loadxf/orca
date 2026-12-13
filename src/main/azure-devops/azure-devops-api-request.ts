@@ -1,8 +1,10 @@
 import { Buffer } from 'node:buffer'
+import { isAzureDevOpsOrganizationName } from '../../shared/git/remotes/azure-devops-organization-name'
 import type { AzureDevOpsRepoRef } from './repository-ref'
 import { cancelUnreadResponseBody } from '../lib/unread-response-body'
 
 const REQUEST_TIMEOUT_MS = 5000
+const LOOPBACK_HOSTNAMES = new Set(['localhost', '127.0.0.1', '[::1]'])
 // Newest first: older on-prem Servers reject newer versions with VssVersionOutOfRangeException.
 const API_VERSIONS: readonly string[] = ['7.1', '6.1', '5.1']
 // Each retry either lowers the version or adds -preview once, so this bounds negotiation.
@@ -61,7 +63,7 @@ export function recordAzureDevOpsApiVersionRejection(
   return true
 }
 
-type AzureDevOpsAuthConfig = {
+export type AzureDevOpsAuthConfig = {
   apiBaseUrl: string | null
   pat: string | null
   accessToken: string | null
@@ -108,6 +110,59 @@ function authHeaders(config: AzureDevOpsAuthConfig): Record<string, string> {
     return { Authorization: `Basic ${encoded}` }
   }
   return {}
+}
+
+function isSecureTokenUrl(url: URL): boolean {
+  return (
+    url.protocol === 'https:' ||
+    (url.protocol === 'http:' && LOOPBACK_HOSTNAMES.has(url.hostname.toLowerCase()))
+  )
+}
+
+function isOfficialAzureDevOpsCloudUrl(url: URL): boolean {
+  if (url.protocol !== 'https:' || url.port !== '') {
+    return false
+  }
+  const host = url.hostname.toLowerCase()
+  if (host === 'dev.azure.com') {
+    return true
+  }
+  const suffix = '.visualstudio.com'
+  return host.endsWith(suffix) && isAzureDevOpsOrganizationName(host.slice(0, -suffix.length))
+}
+
+function parseConfiguredAzureDevOpsBaseUrl(apiBaseUrl: string | null): URL | null {
+  if (!apiBaseUrl) {
+    return null
+  }
+  try {
+    const url = new URL(normalizeAzureDevOpsApiBaseUrl(apiBaseUrl))
+    return isSecureTokenUrl(url) ? url : null
+  } catch {
+    return null
+  }
+}
+
+export function azureDevOpsAuthHeadersForUrl(
+  config: AzureDevOpsAuthConfig,
+  targetUrl: URL
+): Record<string, string> {
+  if (!azureDevOpsTokenConfigured(config)) {
+    return {}
+  }
+  if (config.apiBaseUrl) {
+    const configured = parseConfiguredAzureDevOpsBaseUrl(config.apiBaseUrl)
+    if (
+      !configured ||
+      !isSecureTokenUrl(targetUrl) ||
+      !isUrlPathAncestor(configured.href, targetUrl.href)
+    ) {
+      return {}
+    }
+  } else if (!isOfficialAzureDevOpsCloudUrl(targetUrl)) {
+    return {}
+  }
+  return authHeaders(config)
 }
 
 function isUrlPathAncestor(ancestor: string, descendant: string): boolean {
@@ -163,7 +218,7 @@ export async function requestAzureDevOpsJsonAtBase<T>(
     fetch(url, {
       headers: {
         Accept: 'application/json',
-        ...authHeaders(config)
+        ...azureDevOpsAuthHeadersForUrl(config, url)
       },
       signal: AbortSignal.timeout(options.timeoutMs ?? REQUEST_TIMEOUT_MS)
     })

@@ -151,7 +151,13 @@ async function moveTree(
         }
       } else if (item.isDirectory() && existing.isDirectory()) {
         await moveTree(from, to, result, options)
-      } else if (item.isFile() && item.dev === existing.dev && item.ino === existing.ino) {
+      } else if (
+        item.isFile() &&
+        existing.isFile() &&
+        item.ino !== 0n &&
+        item.dev === existing.dev &&
+        item.ino === existing.ino
+      ) {
         // A hard link to the shared file: dropping this name loses no bytes.
         await options.beforeShare?.(from)
         await unlink(from)

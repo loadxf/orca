@@ -149,9 +149,15 @@ export function isUsageEmptyState(
     (providers.antigravity !== undefined &&
       providers.antigravity !== null &&
       isProviderSnapshotPending(providers.antigravity)) ||
-    (providers.zcode !== undefined && isProviderSnapshotPending(providers.zcode)) ||
-    (providers.muse !== undefined && isProviderSnapshotPending(providers.muse)) ||
-    (providers.dsh !== undefined && isProviderSnapshotPending(providers.dsh))
+    (providers.zcode !== undefined &&
+      providers.zcode !== null &&
+      isProviderSnapshotPending(providers.zcode)) ||
+    (providers.muse !== undefined &&
+      providers.muse !== null &&
+      isProviderSnapshotPending(providers.muse)) ||
+    (providers.dsh !== undefined &&
+      providers.dsh !== null &&
+      isProviderSnapshotPending(providers.dsh))
   ) {
     return false
   }

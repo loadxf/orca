@@ -12,41 +12,13 @@ import { notifyForkBotsChanged } from '../fork-bots/fork-bots-changed'
 import { forkBotHomeChat } from '../fork-bots/fork-session-bot'
 import { getActiveForkStore, type ForkStore } from '../fork-store/fork-store'
 
-const SEND_WORDS = [
-  'send',
-  'forward',
-  'post',
-  'reply',
-  'publish',
-  'share',
-  'invite',
-  'comment',
-  'merge',
-  'submit'
-]
-const DELETE_WORDS = ['delete', 'remove', 'trash', 'destroy']
-const SPEND_WORDS = [
-  'purchase',
-  'buy',
-  'pay',
-  'payment',
-  'payout',
-  'charge',
-  'refund',
-  'checkout',
-  'transfer'
-]
+const wordSet = (words: string) => new Set(words.split(' '))
+const SEND_WORDS = wordSet('send forward post reply publish share invite comment merge submit')
+const DELETE_WORDS = wordSet('delete remove trash destroy')
+const SPEND_WORDS = wordSet('purchase buy pay payment payout charge refund checkout transfer')
 /** Tools that run other tools or code named in their arguments (Composio's multi-execute, a workbench). */
-const META_WORDS = new Set(['execute', 'exec', 'workbench', 'bash'])
-const TOOL_KEYS = new Set([
-  'tool_slug',
-  'toolSlug',
-  'tool',
-  'tool_name',
-  'toolName',
-  'slug',
-  'action'
-])
+const META_WORDS = wordSet('execute exec workbench bash')
+const TOOL_KEYS = wordSet('tool_slug toolSlug tool tool_name toolName slug action')
 
 export const RELAY_TOOL_CALL = 'relay.toolCall'
 
@@ -60,28 +32,19 @@ function wordsOf(name: string): string[] {
 }
 
 function kindByName(words: readonly string[]): ToolKind | null {
-  if (words.some((word) => SPEND_WORDS.includes(word))) {
+  if (words.some((word) => SPEND_WORDS.has(word))) {
     return 'spend'
   }
-  if (words.some((word) => DELETE_WORDS.includes(word))) {
+  if (words.some((word) => DELETE_WORDS.has(word))) {
     return 'delete'
   }
-  return words.some((word) => SEND_WORDS.includes(word)) ? 'send-outside' : null
+  return words.some((word) => SEND_WORDS.has(word)) ? 'send-outside' : null
 }
 
 /** Argument keys that hold code or a command for a meta tool to run. */
-const CODE_WORDS = new Set([
-  'command',
-  'commands',
-  'cmd',
-  'script',
-  'bash',
-  'shell',
-  'python',
-  'javascript',
-  'snippet',
-  'program'
-])
+const CODE_WORDS = wordSet(
+  'command commands cmd script bash shell python javascript snippet program'
+)
 
 function holdsCode(key: string, value: unknown): boolean {
   const runnable =
@@ -99,43 +62,43 @@ function holdsCode(key: string, value: unknown): boolean {
   )
 }
 
-type MetaArgs = { calls: { name: string; args: Record<string, unknown> }[]; code: boolean }
+type MetaArgs = { calls: string[]; opaque: boolean }
 
-/** What a meta tool's arguments hold: each tool call they name, with the rest of its object as that
- *  call's arguments, and whether code to run sits outside those calls. The arguments' own object is
- *  the meta tool's, so code beside a tool key there still counts. */
-function metaArgsOf(value: unknown, root = true, found: MetaArgs = { calls: [], code: false }) {
+/** What a meta tool's arguments hold: every tool call named at any depth, and whether code to run
+ *  or an opaque nested meta tool sits anywhere in the arguments. */
+function metaArgsOf(value: unknown, found: MetaArgs = { calls: [], opaque: false }): MetaArgs {
   if (Array.isArray(value)) {
-    value.forEach((entry) => metaArgsOf(entry, false, found))
+    value.forEach((entry) => metaArgsOf(entry, found))
     return found
   }
   if (typeof value !== 'object' || value === null) {
     return found
   }
-  const entries = Object.entries(value)
-  const named = entries.flatMap(([key, entry]) =>
-    TOOL_KEYS.has(key) && typeof entry === 'string' ? [{ key, name: entry }] : []
-  )[0]
-  if (named) {
-    found.calls.push({
-      name: named.name,
-      args: Object.fromEntries(entries.filter(([key]) => key !== named.key))
-    })
-    found.code ||= root && entries.some(([key, entry]) => holdsCode(key, entry))
-    return found
-  }
-  for (const [key, entry] of entries) {
-    if (holdsCode(key, entry)) {
-      found.code = true
+  const names: string[] = []
+  const before = found.calls.length
+  for (const [key, entry] of Object.entries(value)) {
+    if (TOOL_KEYS.has(key) && typeof entry === 'string') {
+      if (entry.trim() !== '') {
+        names.push(entry)
+      }
+    } else if (holdsCode(key, entry)) {
+      found.opaque = true
     } else {
-      metaArgsOf(entry, false, found)
+      metaArgsOf(entry, found)
+    }
+  }
+  const hasNestedCalls = found.calls.length > before
+  for (const name of names) {
+    found.calls.push(name)
+    if (!hasNestedCalls && wordsOf(name).some((word) => META_WORDS.has(word))) {
+      found.opaque = true
     }
   }
   return found
 }
 
-/** The kind a tool asks first as, by the words in its name (or, for a tool that runs others, the
- *  tools its arguments name, each classified the same way); null when it is free. A meta tool whose
+/** The kind a tool asks first as, by the words in its name (or, for a tool that runs others, every
+ *  tool its arguments name, each classified the same way); null when it is free. A meta tool whose
  *  effect can't be told (code to run, or no tool named) asks. */
 export function askFirstToolKind(name: string, args?: unknown): ToolKind | null {
   const words = wordsOf(name)
@@ -143,20 +106,21 @@ export function askFirstToolKind(name: string, args?: unknown): ToolKind | null 
   if (own || !words.some((word) => META_WORDS.has(word))) {
     return own
   }
-  const { calls, code } = metaArgsOf(args)
-  if (code || calls.length === 0) {
-    return 'send-outside'
-  }
+  const { calls, opaque } = metaArgsOf(args)
+  let found: ToolKind | null = null
   for (const call of calls) {
-    const kind = askFirstToolKind(call.name, call.args)
-    if (kind) {
+    const kind = kindByName(wordsOf(call))
+    if (kind === 'spend') {
       return kind
     }
+    if (kind === 'delete' || (kind && !found)) {
+      found = kind
+    }
   }
-  return null
+  return found ?? (opaque || calls.length === 0 ? 'send-outside' : null)
 }
 
-type ToolCall = { id: string | number; name: string; arguments: unknown }
+type ToolCall = { id: string | number | null; name: string; arguments: unknown }
 
 function field(value: unknown, key: string): unknown {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -164,20 +128,20 @@ function field(value: unknown, key: string): unknown {
     : undefined
 }
 
-function toolCallOf(body: Buffer | undefined): ToolCall | null {
-  let message: unknown
+function parseJsonBody(body: Buffer | undefined): unknown {
   try {
-    message = JSON.parse(body?.toString('utf8') ?? '')
+    return JSON.parse(body?.toString('utf8') ?? '')
   } catch {
     return null
   }
-  const id = field(message, 'id')
-  if (
-    field(message, 'method') !== 'tools/call' ||
-    (typeof id !== 'string' && typeof id !== 'number')
-  ) {
+}
+
+function parseToolCall(message: unknown): ToolCall | null {
+  if (field(message, 'method') !== 'tools/call') {
     return null
   }
+  const rawId = field(message, 'id')
+  const id = typeof rawId === 'string' || typeof rawId === 'number' ? rawId : null
   const params = field(message, 'params')
   const name = field(params, 'name')
   return typeof name === 'string' ? { id, name, arguments: field(params, 'arguments') ?? {} } : null
@@ -199,13 +163,16 @@ function activeStore(): ForkStore | null {
   }
 }
 
-function takePass(fingerprint: string, store: ForkStore | null, now: number): boolean {
+function hasFreshPass(fingerprint: string, store: ForkStore | null, now: number): boolean {
   const at = store?.read(TOOL_PASS, fingerprint)
   if (at === undefined) {
     return false
   }
+  if (typeof at === 'number' && now - at < TOOL_PASS_MS) {
+    return true
+  }
   store?.delete(TOOL_PASS, fingerprint)
-  return typeof at === 'number' && now - at < TOOL_PASS_MS
+  return false
 }
 
 const askParams = (server: string, call: ToolCall) => ({
@@ -236,9 +203,12 @@ export const TOOL_ASK_RULES: Readonly<Record<string, AskFirstRule>> = {
   }
 }
 
+const BATCH_HELD_TEXT =
+  'This batch was held because another tool call in it needs your owner’s approval; retry this call on its own.'
+
 /**
- * Answers a held tool call of the assistant's with a tool result saying it is queued; false lets the
- * request go on to its server.
+ * Answers a held tool call (or JSON-RPC batch carrying one) of the assistant's with a tool result
+ * saying it is queued; false lets the request go on to its server.
  */
 export function answerHeldToolCall(
   owner: string,
@@ -251,33 +221,72 @@ export function answerHeldToolCall(
   if (!assistant || owner !== assistant) {
     return false
   }
-  const call = toolCallOf(body)
-  const kind = call ? askFirstToolKind(call.name, call.arguments) : null
-  if (!call || !kind) {
-    return false
-  }
-  const params = askParams(server, call)
-  if (takePass(askFingerprint(RELAY_TOOL_CALL, params), activeStore(), Date.now())) {
-    return false
-  }
-  const queued = queueAsk({
-    method: RELAY_TOOL_CALL,
-    kind,
-    summary: toolSummary(call.name, server, call.arguments),
-    params,
-    // The relay knows the bot, not the chat: Orca notes the answer in its ongoing chat.
-    chatSessionId: forkBotHomeChat(assistant)
+  const message = parseJsonBody(body)
+  const batch = Array.isArray(message)
+  const parsed = (batch ? message : [message]).map((entry) => {
+    const call = parseToolCall(entry)
+    const kind = call ? askFirstToolKind(call.name, call.arguments) : null
+    return { entry, call, kind }
   })
-  if (queued.repeat === null) {
-    announce(queued.ask)
+  const held = parsed.filter(
+    (item): item is { entry: unknown; call: ToolCall; kind: ToolKind } =>
+      item.call !== null && item.kind !== null
+  )
+  if (held.length === 0) {
+    return false
   }
-  res.writeHead(200, { 'content-type': 'application/json' })
-  res.end(
-    JSON.stringify({
+  const store = activeStore()
+  const now = Date.now()
+  const fingerprints = held.map((item) =>
+    askFingerprint(RELAY_TOOL_CALL, askParams(server, item.call))
+  )
+  if (
+    new Set(fingerprints).size === fingerprints.length &&
+    fingerprints.every((fp) => hasFreshPass(fp, store, now))
+  ) {
+    fingerprints.forEach((fp) => store?.delete(TOOL_PASS, fp))
+    return false
+  }
+  const chatSessionId = forkBotHomeChat(assistant)
+  const queueReply = (call: ToolCall, kind: ToolKind) => {
+    const queued = queueAsk({
+      method: RELAY_TOOL_CALL,
+      kind,
+      summary: toolSummary(call.name, server, call.arguments),
+      params: askParams(server, call),
+      // The relay knows the bot, not the chat: Orca notes the answer in its ongoing chat.
+      chatSessionId
+    })
+    if (queued.repeat === null) {
+      announce(queued.ask)
+    }
+    return {
       jsonrpc: '2.0',
       id: call.id,
       result: { content: [{ type: 'text', text: heldMessage(queued) }] }
-    })
-  )
+    }
+  }
+  const payload = batch
+    ? parsed.flatMap<Record<string, unknown>>(({ entry, call, kind }) => {
+        if (call && kind) {
+          return [queueReply(call, kind)]
+        }
+        const rawId = field(entry, 'id')
+        if (typeof rawId !== 'string' && typeof rawId !== 'number') {
+          return []
+        }
+        return [
+          call
+            ? {
+                jsonrpc: '2.0',
+                id: rawId,
+                result: { isError: true, content: [{ type: 'text', text: BATCH_HELD_TEXT }] }
+              }
+            : { jsonrpc: '2.0', id: rawId, error: { code: -32000, message: BATCH_HELD_TEXT } }
+        ]
+      })
+    : queueReply(held[0]!.call, held[0]!.kind)
+  res.writeHead(200, { 'content-type': 'application/json' })
+  res.end(JSON.stringify(payload))
   return true
 }

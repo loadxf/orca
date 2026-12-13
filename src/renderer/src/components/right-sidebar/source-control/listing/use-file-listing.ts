@@ -193,7 +193,7 @@ export function useSourceControlFileListing({
   )
   const {
     isExecutingBulk,
-    setIsExecutingBulk,
+    beginBulkExecution,
     bulkStagePaths,
     bulkUnstagePaths,
     selectedKeySet,
@@ -270,7 +270,7 @@ export function useSourceControlFileListing({
     resolveSplitTargetGroupId,
     selectedKeySet,
     selectedKeys,
-    setIsExecutingBulk,
+    beginBulkExecution,
     submoduleStatusByKey,
     toggleSubmodule,
     unfilteredDisplaySectionsById,

@@ -169,10 +169,7 @@ export async function listMergeRequests(
     `page=${page}&per_page=${perPage}&order_by=updated_at&sort=desc&with_merge_status_recheck=false${stateParam}${searchParam}`
   const repoId = projectRef.path
   const execOptions = glabRepoExecOptions(repoPath, connectionId, localGitOptions)
-  // A filtered list pins the project's host so the user lookup and the list share one account.
-  const hostArgs = involvement
-    ? ['--hostname', projectRef.host]
-    : glabHostnameArgs(projectRef, connectionId)
+  const hostArgs = glabHostnameArgs(projectRef, connectionId)
 
   await acquire()
   try {

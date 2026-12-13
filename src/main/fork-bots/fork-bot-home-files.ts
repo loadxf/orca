@@ -4,10 +4,16 @@
 // it proves it is that bot's own chat, or its agent while the bot shares its memory with its agents.
 // Opening a file in the person's editor shows it to the person, not the agent, so those two commands
 // are left alone.
+import { realpath } from 'node:fs/promises'
+import { homedir } from 'node:os'
 import { isAbsolute, resolve } from 'node:path'
 import type { Bot } from '../../shared/bot-types'
 import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
-import { isPathInsideOrEqual } from '../../shared/file-access/cross-platform-path'
+import {
+  isPathInsideOrEqual,
+  isWindowsAbsolutePathLike,
+  resolveRuntimePath
+} from '../../shared/file-access/cross-platform-path'
 import { botHomeFolder } from '../bots/bot-home'
 import { resolveTerminalStartupCwd } from '../../shared/shell/launch/terminal-startup-cwd'
 import {
@@ -67,6 +73,71 @@ function refuseHome(bot: Pick<Bot, 'name'> | undefined): void {
   }
 }
 
+/** Where `files.browseServerDir` resolves `rawPath`; null for null bytes or Windows drive listings. */
+export function resolveServerBrowseTarget(
+  rawPath: string,
+  homeDir: string = homedir(),
+  platform: NodeJS.Platform = process.platform
+): string | null {
+  const trimmed = rawPath.trim() || '~'
+  if (trimmed.includes('\0') || (platform === 'win32' && /^[\\/]+$/.test(trimmed))) {
+    return null
+  }
+  if (trimmed === '~') {
+    return resolve(homeDir)
+  }
+  if (/^~[\\/]/.test(trimmed)) {
+    return resolve(homeDir, trimmed.slice(2))
+  }
+  if (isAbsolute(trimmed)) {
+    return resolve(trimmed)
+  }
+  if (isWindowsAbsolutePathLike(trimmed)) {
+    return resolveRuntimePath('', trimmed, 'windows')
+  }
+  return resolve(homeDir, trimmed)
+}
+
+/** Whether a server-browse path lands inside (or at) `home` lexically. */
+export function browseTargetInsideHome(
+  rawPath: string,
+  home: string,
+  homeDir: string = homedir(),
+  platform: NodeJS.Platform = process.platform
+): boolean {
+  const candidate = resolveServerBrowseTarget(rawPath, homeDir, platform)
+  if (!candidate) {
+    return false
+  }
+  return homeVariantsOf(home).some((root) => isPathInsideOrEqual(root, candidate))
+}
+
+function homeVariantsOf(home: string): string[] {
+  if (!isAbsolute(home)) {
+    return [home]
+  }
+  const resolvedHome = resolve(home)
+  return resolvedHome === home ? [home] : [home, resolvedHome]
+}
+
+async function browseTargetInsideHomeResolved(rawPath: string, home: string): Promise<boolean> {
+  const candidate = resolveServerBrowseTarget(rawPath)
+  if (!candidate) {
+    return false
+  }
+  const [realCandidate, realHome] = await Promise.all([
+    realpath(candidate).catch(() => null),
+    realpath(home).catch(() => null)
+  ])
+  const targets =
+    realCandidate && realCandidate !== candidate ? [candidate, realCandidate] : [candidate]
+  const roots = homeVariantsOf(home)
+  if (realHome && !roots.includes(realHome)) {
+    roots.push(realHome)
+  }
+  return roots.some((root) => targets.some((target) => isPathInsideOrEqual(root, target)))
+}
+
 /** The homes still closed to the caller on a local target, for a check of where the call landed. */
 async function assertForkFilesTarget(
   method: string,
@@ -74,12 +145,30 @@ async function assertForkFilesTarget(
   ctx: RpcContext
 ): Promise<readonly Bot[] | null> {
   const caller = forkCallerOf(ctx)
-  const selector = worktreeOf(params)
-  if (caller.kind === 'owner' || selector === null || SHOWN_TO_THE_PERSON.has(method)) {
+  if (caller.kind === 'owner' || SHOWN_TO_THE_PERSON.has(method)) {
     return null
   }
   const homes = ctx.runtime.bots.list().filter((bot) => !opensHome(caller, bot))
   if (homes.length === 0) {
+    return null
+  }
+  if (method === 'files.browseServerDir') {
+    const path =
+      typeof params === 'object' &&
+      params !== null &&
+      'path' in params &&
+      typeof params.path === 'string'
+        ? params.path
+        : ''
+    for (const entry of homes) {
+      if (await browseTargetInsideHomeResolved(path, botHomeFolder(entry))) {
+        refuseHome(entry)
+      }
+    }
+    return homes
+  }
+  const selector = worktreeOf(params)
+  if (selector === null) {
     return null
   }
   const { worktree, executionHostId } = await ctx.runtime.resolveRuntimeFileTarget(selector)

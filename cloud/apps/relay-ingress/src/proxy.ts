@@ -67,7 +67,20 @@ export function createIngressProxy(config: IngressConfig) {
       return
     }
     const kind = route(req.url ?? '')
-    const headers = await outboundHeaders(req, true)
+    let clientClosed = client.destroyed || client.closed
+    const onEarlyClose = () => { clientClosed = true }
+    client.once('close', onEarlyClose)
+    let headers: [string, string][]
+    try {
+      headers = await outboundHeaders(req, true)
+    } finally {
+      client.off('close', onEarlyClose)
+    }
+    if (clientClosed || client.destroyed || client.closed || !client.writable) { return }
+    if (draining) {
+      client.end('HTTP/1.1 503 Service Unavailable\r\nconnection: close\r\ncontent-length: 0\r\n\r\n')
+      return
+    }
     const upstream = tlsConnect({ host: config.upstream.hostname, port: upstreamPort, servername, ca: config.upstreamCa, ALPNProtocols: ['http/1.1'] })
     tunnels.add(client)
     stats.opened++
@@ -76,6 +89,16 @@ export function createIngressProxy(config: IngressConfig) {
       client.destroy()
       upstream.destroy()
     }
+    client.on('close', () => {
+      tunnels.delete(client)
+      stats.tunnels = tunnels.size
+      upstream.end()
+      setTimeout(() => upstream.destroy(), 5_000).unref()
+    })
+    upstream.on('close', () => {
+      client.end()
+      setTimeout(() => client.destroy(), 5_000).unref()
+    })
     idle(client, both)
     idle(upstream, both)
     upstream.on('error', () => {
@@ -92,16 +115,6 @@ export function createIngressProxy(config: IngressConfig) {
     // Byte pipe both ways. A FIN on one side half-closes the other once its writes have flushed.
     upstream.pipe(client)
     client.pipe(upstream)
-    client.on('close', () => {
-      tunnels.delete(client)
-      stats.tunnels = tunnels.size
-      upstream.end()
-      setTimeout(() => upstream.destroy(), 5_000).unref()
-    })
-    upstream.on('close', () => {
-      client.end()
-      setTimeout(() => client.destroy(), 5_000).unref()
-    })
   }
 
   async function onRequest(req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -110,13 +123,15 @@ export function createIngressProxy(config: IngressConfig) {
       return
     }
     stats.requests++
+    const headers = (await outboundHeaders(req, false)).flat()
+    if (req.destroyed || res.destroyed) { return }
     const upstream = httpsRequest({
       agent,
       host: config.upstream.hostname,
       port: upstreamPort,
       method: req.method,
       path: req.url,
-      headers: (await outboundHeaders(req, false)).flat()
+      headers
     })
     upstream.on('response', (up) => {
       const headers: string[] = []

@@ -71,28 +71,36 @@ export function createForkSessionBotResolver(deps: ForkSessionBotDeps): ForkSess
       return null
     }
     const canonical = createChatOrcaSessionIdResolver(records())
-    let current = canonical(sessionId)
     // A chat continued on another model is the chat it continued, whose Run named its creator. A
     // chain longer than any switch makes is refused, never read as no bot's.
-    for (let hop = 0, from = continuedFrom(current); from; hop += 1) {
-      if (hop >= MAX_CHAT_RECORDS) {
-        throw new Error('fork_chat_chain_unreadable: this chat went on from too many records.')
+    const originOf = (id: string): string => {
+      let root = canonical(id)
+      for (let hop = 0, from = continuedFrom(root); from; hop += 1) {
+        if (hop >= MAX_CHAT_RECORDS) {
+          throw new Error('fork_chat_chain_unreadable: this chat went on from too many records.')
+        }
+        root = canonical(from)
+        from = continuedFrom(root)
       }
-      current = canonical(from)
-      from = continuedFrom(current)
+      return root
     }
+    let current = originOf(sessionId)
     for (let hop = 0; hop < MAX_CREATOR_HOPS; hop += 1) {
       const creator = creatorOf(db, current)
-      // A chat that dispatched work to itself started nothing.
-      if (!creator || canonical(creator) === current) {
+      if (!creator) {
         return null
       }
-      const bot = homeBot(creator)
+      const next = originOf(creator)
+      // A chat that dispatched work to itself started nothing.
+      if (next === current) {
+        return null
+      }
+      const bot = homeBot(creator) ?? homeBot(next)
       if (bot) {
         agents.set(sessionId, bot)
         return bot
       }
-      current = canonical(creator)
+      current = next
     }
     return null
   }

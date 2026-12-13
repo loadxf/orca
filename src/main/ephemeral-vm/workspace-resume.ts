@@ -68,12 +68,9 @@ export async function resumeEphemeralVmWorkspace(
     }
   }
   // After the recipe marked the VM running, an SSH host Orca cannot reach again is still a failed
-  // resume, saved with its reason so the row can explain it after a restart.
+  // resume (even on lostContact, where dialing cleared the prior reconnection-failed state),
+  // saved with its reason so the row can explain and retry it.
   const failAfterResume = (error: unknown): void => {
-    if (lostContact) {
-      restoreAfterFailedRecovery()
-      return
-    }
     updateEphemeralVmRuntimeStatus(userDataPath, runtime.id, {
       status: 'resume_failed',
       lifecycleLastError: ephemeralVmFailureFromError(error)

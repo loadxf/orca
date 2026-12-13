@@ -6,6 +6,7 @@ import { MOBILE_MCP_SERVER_RPC_METHODS } from './runtime-rpc-mobile-mcp-server-m
 import { MOBILE_ORCA_ACCOUNT_RPC_METHODS } from './runtime-rpc-mobile-orca-account-methods'
 import { MOBILE_PROJECT_RPC_METHODS } from './runtime-rpc-mobile-project-methods'
 import { DEFAULT_SCOPE_HOST_METHODS } from './runtime-rpc-mobile-tracker-methods'
+import { RUNTIME_RPC_READ_STAGED_REPLY_METHOD } from '../../../../shared/remote-runtime/rpc/runtime-rpc-staged-reply'
 
 // Execution-host routes follow the configured target; paired-desktop routes stay with the relaying Mac;
 // default-scope-host routes follow the target, else the Mac's default host. This table also defines mobile allowlisting.
@@ -247,6 +248,8 @@ export const EXECUTION_HOST_METHODS = [
   'orchestration.workerAutoClose',
   'orchestration.workerKeepOpen',
   ...MOBILE_PROJECT_RPC_METHODS,
+  // Read staged parts from the host that staged the >4 MiB reply.
+  RUNTIME_RPC_READ_STAGED_REPLY_METHOD,
   'settings.getAgentLaunch',
   // The host that owns the workspace scans its skills.
   'skills.discover',

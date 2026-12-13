@@ -4,7 +4,23 @@
 import { readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { isAssistantChatWithTools } from './assistant-outside-routing'
+import { forkBotOfSession } from '../fork-bots/fork-session-bot'
+import { recordedAssistantChatKind } from './assistant-chat-kind'
+import { assistantBotId } from './assistant-mark'
+
+/** Whether this chat or worker belongs to the assistant and carries tools (not an outside chat). */
+function isAssistantSessionWithTools(
+  sessionId: string,
+  assistant: string | null = assistantBotId(),
+  botOfChat: (sessionId: string) => { botId: string; agent: boolean } | null = forkBotOfSession,
+  kindOf: (sessionId: string) => 'yours' | 'outside' | null = recordedAssistantChatKind
+): boolean {
+  if (!assistant) {
+    return false
+  }
+  const owner = botOfChat(sessionId)
+  return owner?.botId === assistant && (owner.agent || kindOf(sessionId) !== 'outside')
+}
 
 /** A permission rule naming an MCP server denies every tool it has. */
 export const CLAUDE_CHROME_TOOLS = 'mcp__claude-in-chrome'
@@ -16,7 +32,7 @@ export function withAssistantClaudeServersOnly<
 >(
   sessionId: string,
   options: T,
-  withTools: (sessionId: string) => boolean = isAssistantChatWithTools
+  withTools: (sessionId: string) => boolean = isAssistantSessionWithTools
 ): T {
   if (!withTools(sessionId)) {
     return options
@@ -48,7 +64,7 @@ export async function readCodexConfigServers(
 export function withAssistantCodexAppsOff(
   sessionId: string,
   threadConfig: Record<string, unknown> | null,
-  withTools: (sessionId: string) => boolean = isAssistantChatWithTools,
+  withTools: (sessionId: string) => boolean = isAssistantSessionWithTools,
   ownServers: () => string[] = () => configServers
 ): Record<string, unknown> | null {
   if (!withTools(sessionId)) {

@@ -16,7 +16,7 @@ type DaemonServerLifecycleOptions = {
   endpoint: DaemonEndpointLifecycle
   log: DaemonFileLog
   isIdle: () => boolean
-  disposeResources: () => Promise<void>
+  disposeResources: (options?: { disposeSessions?: boolean }) => Promise<void>
   onIdleShutdown: () => void
   onRpcShutdown: () => void
   onShutdownRequested: () => void
@@ -160,14 +160,15 @@ export class DaemonServerLifecycle {
     clientId: string,
     requestId: string,
     socket: Socket,
-    serverClose: Promise<void>
+    serverClose: Promise<void>,
+    disposeSessions = true
   ): void {
     this.deferShutdownUntilReply(clientId, requestId, socket, () =>
-      this.finishRpcShutdown(serverClose)
+      this.finishRpcShutdown(serverClose, disposeSessions)
     )
   }
-  finishRpcShutdownWithoutReply(serverClose: Promise<void>): void {
-    this.shutdownPromise ??= this.finishRpcShutdown(serverClose)
+  finishRpcShutdownWithoutReply(serverClose: Promise<void>, disposeSessions = true): void {
+    this.shutdownPromise ??= this.finishRpcShutdown(serverClose, disposeSessions)
   }
 
   retireAfterIdleReply(clientId: string, requestId: string, socket: Socket): void {
@@ -217,26 +218,32 @@ export class DaemonServerLifecycle {
     this.shutdownPromise = this.finishIdleShutdown(serverClose)
   }
 
-  private async finishOrdinaryShutdown(serverClose: Promise<void>): Promise<void> {
+  private async finishOrdinaryShutdown(
+    serverClose: Promise<void>,
+    disposeSessions = true
+  ): Promise<void> {
     this.options.endpoint.unlinkOwnedArtifacts()
-    await this.disposeResources()
+    await this.disposeResources(disposeSessions)
     await serverClose
   }
 
-  private async finishRpcShutdown(serverClose: Promise<void>): Promise<void> {
-    await this.finishOrdinaryShutdown(serverClose)
+  private async finishRpcShutdown(
+    serverClose: Promise<void>,
+    disposeSessions = true
+  ): Promise<void> {
+    await this.finishOrdinaryShutdown(serverClose, disposeSessions)
     this.options.onRpcShutdown()
   }
 
   private async finishIdleShutdown(serverClose: Promise<void>): Promise<void> {
     this.options.endpoint.unlinkOwnedArtifacts()
-    await this.disposeResources()
+    await this.disposeResources(true)
     await serverClose
     this.options.onIdleShutdown()
   }
 
-  private async disposeResources(): Promise<void> {
-    await this.options.disposeResources()
+  private async disposeResources(disposeSessions = true): Promise<void> {
+    await this.options.disposeResources({ disposeSessions })
     this.pendingShutdownReplies.clear()
   }
 

@@ -275,9 +275,16 @@ const ACCOUNT_METHOD_DEFINITIONS = [
     name: 'accounts.unsubscribe',
     permission: 'workspace',
     params: AccountsUnsubscribeParams,
-    handler: async (params, { runtime }) => {
-      runtime.cleanupSubscription(params.subscriptionId)
-      return { unsubscribed: true }
+    handler: async (params, { runtime, connectionId }) => {
+      const expectedPrefix = `accounts-${connectionId ?? 'inproc'}-`
+      if (!params.subscriptionId.startsWith(expectedPrefix)) {
+        return { unsubscribed: false }
+      }
+      const unsubscribed = runtime.cleanupSubscriptionIfOwnedByConnection(
+        params.subscriptionId,
+        connectionId
+      )
+      return { unsubscribed }
     }
   })
 ]

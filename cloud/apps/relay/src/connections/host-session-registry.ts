@@ -943,7 +943,7 @@ export class HostSessionRegistry {
         })
       } catch {
         capacityReservation?.release()
-        await this.store.failReservation(reservation)
+        this.failReservationBestEffort(reservation)
         this.rejectClient(socket, RELAY_CLOSE_CODE.LIMIT_EXCEEDED)
         return
       }
@@ -1171,7 +1171,8 @@ export class HostSessionRegistry {
       }
     } catch {
       session.activeConnIds.delete(connId)
-      await this.store.failReservation(pending.reservation)
+      pending.capacityReservation?.release()
+      this.failReservationBestEffort(pending.reservation)
       if (spliceActivityId) this.releaseActivityBestEffort(identity, spliceActivityId)
       if (pending.credentialActivityId) {
         this.releaseActivityBestEffort(identity, pending.credentialActivityId)

@@ -68,23 +68,30 @@ export function fenceTransportOnStop<T extends OrcadHostTransport>(
   transport: T,
   fence: WslConnectStopFence
 ): T {
-  const guarded =
-    <A extends unknown[], R>(run: (...args: A) => Promise<R>) =>
-    async (...args: A): Promise<R> => {
+  let wrapped: T
+  const guarded = <A extends unknown[], R>(run: (this: T, ...args: A) => Promise<R>) =>
+    async function (this: T | undefined, ...args: A): Promise<R> {
       fence.assertNotStopped()
-      return run.apply(transport, args)
+      return run.apply(this ?? wrapped, args)
     }
   const overrides: PropertyDescriptorMap = {
     exec: { value: guarded(transport.exec) },
     writeFile: { value: guarded(transport.writeFile) },
     uploadDirectory: { value: guarded(transport.uploadDirectory) }
   }
-  const { execWithClosedStdin } = transport
+  const { execWithClosedStdin, withCommandFence } = transport
   if (execWithClosedStdin) {
     overrides.execWithClosedStdin = { value: guarded(execWithClosedStdin) }
   }
+  if (withCommandFence) {
+    overrides.withCommandFence = {
+      value: (commandFence: string) =>
+        fenceTransportOnStop(withCommandFence.call(transport, commandFence), fence)
+    }
+  }
   // Delegate rather than spread so prototype methods (and dispose) survive.
-  return Object.create(transport, overrides)
+  wrapped = Object.create(transport, overrides)
+  return wrapped
 }
 
 /** A holder spawn re-checks the fence too: it would boot a distro stopped since the check. */

@@ -6,6 +6,7 @@
 // and a bot writes only its own memory. The rules hold in every permission mode, full access
 // included (plan 18 trial 2). They do not reach shell commands: Orca turns on no Claude Code sandbox, so
 // a script run through the shell still reads (plan 9.3).
+import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import type { Bot } from '../../shared/bot-types'
 import { BoundedMap } from '../../shared/collections/bounded-map'
@@ -150,14 +151,36 @@ function strings(value: unknown): string[] {
     : []
 }
 
-/** A session's fence as its Claude runs it: the rules its launch already had, and the fence's. */
+/** A session's fence as its Claude runs it: the rules its launch already had, and the fence's
+ *  (null when reattached to a kept process whose active rules may differ from the current ones). */
 export type ForkLaunchedFence = {
   permissions: Record<string, unknown>
   earlier: string[]
-  deny: string[]
+  deny: string[] | null
 }
 
 const launchedFences = new BoundedMap<string, ForkLaunchedFence>({ maxEntries: 2_000 })
+const plannedFences = new WeakMap<object, ForkLaunchedFence & { deny: string[] }>()
+
+/** Short deterministic key of the active deny rules, stored in a relayed launch's keep note. */
+export function forkClaudeFenceKey(deny: readonly string[]): string {
+  if (deny.length === 0) {
+    return 'none'
+  }
+  return createHash('sha256').update(JSON.stringify(deny)).digest('hex').slice(0, 16)
+}
+
+/** The fence prepared for a launch's SDK options by `withForkClaudeFence`; null when unfenced. */
+export function plannedForkClaudeFence(
+  options: ClaudeSettingsOverlay | undefined
+): (ForkLaunchedFence & { deny: string[] }) | null {
+  const overlay = typeof options?.settings === 'object' ? options.settings : null
+  const permissions =
+    overlay && typeof overlay.permissions === 'object' && overlay.permissions !== null
+      ? overlay.permissions
+      : null
+  return permissions ? (plannedFences.get(permissions) ?? null) : null
+}
 
 export function forkLaunchedFence(sessionId: string): ForkLaunchedFence | undefined {
   return launchedFences.get(sessionId)
@@ -165,6 +188,25 @@ export function forkLaunchedFence(sessionId: string): ForkLaunchedFence | undefi
 
 export function noteForkLaunchedFence(sessionId: string, fence: ForkLaunchedFence): void {
   launchedFences.set(sessionId, fence)
+}
+
+/** Records the fence once a connection is acquired: `applied` is true for a fresh spawn or a kept
+ *  process whose launch note proves the same fence, and false when a reattached process must refresh. */
+export function recordForkLaunchedFence(
+  sessionId: string,
+  options: ClaudeSettingsOverlay | undefined,
+  applied: boolean
+): void {
+  const planned = plannedForkClaudeFence(options)
+  if (!planned) {
+    launchedFences.delete(sessionId)
+    return
+  }
+  launchedFences.set(sessionId, {
+    permissions: planned.permissions,
+    earlier: planned.earlier,
+    deny: applied ? planned.deny : null
+  })
 }
 
 /** A Claude launch's options with the fence added to the session's own settings. A fence that cannot
@@ -175,7 +217,6 @@ export function withForkClaudeFence<O extends ClaudeSettingsOverlay>(
 ): O {
   const deny = forkFenceRulesForSession(sessionId)
   if (deny.length === 0) {
-    launchedFences.delete(sessionId)
     return options
   }
   const overlay = typeof options.settings === 'object' ? options.settings : {}
@@ -184,9 +225,10 @@ export function withForkClaudeFence<O extends ClaudeSettingsOverlay>(
       ? overlay.permissions
       : {}
   const earlier = 'deny' in permissions ? strings(permissions.deny) : []
-  launchedFences.set(sessionId, { permissions: { ...permissions }, earlier, deny })
+  const nextPermissions = { ...permissions, deny: [...earlier, ...deny] }
+  plannedFences.set(nextPermissions, { permissions: { ...permissions }, earlier, deny })
   return {
     ...options,
-    settings: { ...overlay, permissions: { ...permissions, deny: [...earlier, ...deny] } }
+    settings: { ...overlay, permissions: nextPermissions }
   }
 }

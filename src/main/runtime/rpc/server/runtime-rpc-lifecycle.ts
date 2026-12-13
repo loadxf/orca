@@ -37,7 +37,6 @@ import {
   daemonSocketDirIsTrusted,
   ensureDaemonSocketDir
 } from '../../../daemon/endpoint/publication/daemon-socket-endpoint-path'
-import { errorMessage } from '../../../../shared/errors/error-message'
 import {
   loadHostDescriptor,
   publishHostDescriptor
@@ -89,18 +88,7 @@ export class RuntimeRpcLifecycle extends RuntimeRpcWebSocketDispatch {
         .then((response) => {
           reply(JSON.stringify(response))
         })
-        .catch((error) => {
-          const message = errorMessage(error)
-          // Recover request id best-effort so clients can correlate failure.
-          let id = 'unknown'
-          try {
-            const parsed = JSON.parse(msg) as { id?: unknown }
-            if (typeof parsed.id === 'string' && parsed.id.length > 0) {
-              id = parsed.id
-            }
-          } catch {}
-          reply(JSON.stringify(this.buildError(id, 'internal_error', message)))
-        })
+        .catch((error) => this.replyInternalError(msg, error, reply))
     })
 
     await socketTransport.start()
@@ -282,7 +270,7 @@ export class RuntimeRpcLifecycle extends RuntimeRpcWebSocketDispatch {
             socket.device.deviceToken ?? null,
             socket
           )
-        )
+        ).catch((error) => this.replyInternalError(plaintext, error, reply))
       },
       onBinary: (socket, bytes) => {
         this.handleWebSocketBinaryMessage(bytes, socket.ws)

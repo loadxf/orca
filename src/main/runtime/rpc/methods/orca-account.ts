@@ -104,9 +104,16 @@ export const ORCA_ACCOUNT_METHODS = [
     name: 'orcaAccount.unsubscribe',
     permission: 'workspace',
     params: OrcaAccountUnsubscribeParams,
-    handler: async ({ subscriptionId }, { runtime }) => {
-      runtime.cleanupSubscription(subscriptionId)
-      return { unsubscribed: true }
+    handler: async ({ subscriptionId }, { runtime, connectionId }) => {
+      const expectedPrefix = `orca-account-${connectionId ?? 'inproc'}-`
+      if (!subscriptionId.startsWith(expectedPrefix)) {
+        return { unsubscribed: false }
+      }
+      const unsubscribed = runtime.cleanupSubscriptionIfOwnedByConnection(
+        subscriptionId,
+        connectionId
+      )
+      return { unsubscribed }
     }
   })
 ]

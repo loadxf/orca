@@ -175,7 +175,7 @@ export function createSubscriptionRegistryDouble(): SubscriptionRegistryDouble {
       if (throughVersion !== undefined && entry.version > throughVersion) {
         return false
       }
-      if (connectionId && connectionByEntry.get(id) !== connectionId) {
+      if (connectionByEntry.get(id) !== (connectionId || undefined)) {
         return false
       }
       cleanupSubscription(id)

@@ -272,9 +272,16 @@ const FILE_METHOD_DECLARATIONS = [
     name: 'files.unwatch',
     permission: 'workspace',
     params: FileUnwatch,
-    handler: async (params, { runtime }) => {
-      await runtime.cleanupSubscriptionAndWait(params.subscriptionId)
-      return { unsubscribed: true }
+    handler: async (params, { runtime, connectionId }) => {
+      const expectedPrefix = `files-watch-${connectionId ?? 'inproc'}-`
+      if (!params.subscriptionId.startsWith(expectedPrefix)) {
+        return { unsubscribed: false }
+      }
+      const unsubscribed = await runtime.cleanupSubscriptionAndWaitIfOwnedByConnection(
+        params.subscriptionId,
+        connectionId
+      )
+      return { unsubscribed }
     }
   })
 ]

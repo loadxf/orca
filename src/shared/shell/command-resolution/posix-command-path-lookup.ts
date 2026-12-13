@@ -21,17 +21,35 @@ export function buildPosixCommandPathLookupScript(
   // callers loop over every agent, and one awk fork each previously spent 36 probes’ 10s budget.
   const mountPrelude = options.skipWindowsMountDirs
     ? [
-        '[ "${_orca_win_mounts+set}" = set ] || _orca_win_mounts=$(awk \'$3 == "drvfs" || $3 == "9p" || $3 == "virtiofs" { print $2 }\' /proc/mounts 2>/dev/null)'
+        '[ "${_orca_win_mounts+set}" = set ] || _orca_win_mounts=$(awk \'$3 == "drvfs" || $3 == "9p" || $3 == "virtiofs" { print $2 }\' /proc/mounts 2>/dev/null)',
+        "_orca_nl='\n'"
       ]
     : []
   const skipMountComponent = options.skipWindowsMountDirs
     ? [
-        '      for _orca_win_mount in $_orca_win_mounts; do',
+        // Split on newlines with POSIX parameter expansion so zsh (NO_SH_WORD_SPLIT) matches sh/bash/dash.
+        '      _orca_lookup_skip=',
+        '      _orca_win_mounts_rest=$_orca_win_mounts',
+        '      while [ -n "$_orca_win_mounts_rest" ]; do',
+        '        case "$_orca_win_mounts_rest" in',
+        '          *"$_orca_nl"*)',
+        '            _orca_win_mount=${_orca_win_mounts_rest%%"$_orca_nl"*}',
+        '            _orca_win_mounts_rest=${_orca_win_mounts_rest#*"$_orca_nl"}',
+        '            ;;',
+        '          *)',
+        '            _orca_win_mount=$_orca_win_mounts_rest',
+        '            _orca_win_mounts_rest=',
+        '            ;;',
+        '        esac',
+        '        [ -n "$_orca_win_mount" ] || continue',
         '        case "$_orca_lookup_component/" in',
-        '          "$_orca_win_mount"/*) _orca_lookup_component= ;;',
+        '          "$_orca_win_mount"/*)',
+        '            _orca_lookup_skip=1',
+        '            break',
+        '            ;;',
         '        esac',
         '      done',
-        '      if [ -z "$_orca_lookup_component" ]; then',
+        '      if [ -n "$_orca_lookup_skip" ]; then',
         '        [ -n "$_orca_lookup_has_more" ] || break',
         '        continue',
         '      fi'

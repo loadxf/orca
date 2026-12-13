@@ -1,6 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { browserCookieImportFailure } from '../../../../shared/browser/cookies/browser-cookie-import-failure-copy'
-import { copyFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdtempSync } from 'node:fs'
+import { rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { BrowserCookieImportResult } from '../../../../shared/browser/workspaces/browser-workspace-types'
@@ -12,6 +13,15 @@ import { databaseSameSite, deriveUrl, type ValidatedCookie } from './browser-coo
 import type { DetectedBrowser } from './browser-cookie-source-profiles'
 import { diag } from '../browser-cookie-import-diagnostics'
 import { isMacPrivacyDenial } from './browser-cookie-macos-privacy-denial'
+
+async function removeTempImportDir(dir: string): Promise<void> {
+  try {
+    // Windows may retain SQLite handles briefly after close; retry cleanup without masking results.
+    await rm(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 })
+  } catch {
+    /* best-effort cleanup */
+  }
+}
 
 export async function importCookiesFromFirefox(
   browser: DetectedBrowser,
@@ -36,57 +46,59 @@ export async function importCookiesFromFirefox(
       }
     }
   } catch (err) {
-    rmSync(tmpDir, { recursive: true, force: true })
+    await removeTempImportDir(tmpDir)
     const code = isMacPrivacyDenial(err) ? 'macFullDiskAccess' : 'databaseCopyFailed'
     return browserCookieImportFailure(code, { browser: 'Firefox' })
   }
 
   try {
-    const db = new DatabaseSync(tmpCookiesPath, { readOnly: true })
-    type FirefoxRow = Record<string, unknown> & {
-      name: string
-      value: string
-      host: string
-      path: string
-      expiry: number
-      isSecure: number
-      isHttpOnly: number
-      sameSite: number
-      isPartitionedAttributeSet?: number
+    let firefoxColumns: Set<string>
+    let rows: Record<string, unknown>[]
+    let db: InstanceType<typeof DatabaseSync> | null = null
+    try {
+      db = new DatabaseSync(tmpCookiesPath, { readOnly: true })
+      // Older Firefox schemas lack the server-declared partition column.
+      firefoxColumns = new Set(
+        db
+          .prepare('PRAGMA table_info(moz_cookies)')
+          .all()
+          .flatMap((column) => (typeof column.name === 'string' ? [column.name] : []))
+      )
+      const partitionColumn = firefoxColumns.has('isPartitionedAttributeSet')
+        ? ', isPartitionedAttributeSet'
+        : ''
+      rows = db
+        .prepare(
+          `SELECT name, value, host, path, expiry, isSecure, isHttpOnly, sameSite${partitionColumn} FROM moz_cookies`
+        )
+        .all()
+    } finally {
+      try {
+        db?.close()
+      } catch {
+        /* best-effort */
+      }
+      await removeTempImportDir(tmpDir)
     }
-    // Older Firefox schemas lack the server-declared partition column.
-    const firefoxColumns = new Set(
-      (db.prepare('PRAGMA table_info(moz_cookies)').all() as { name: string }[]).map(
-        (column) => column.name
-      )
-    )
-    const partitionColumn = firefoxColumns.has('isPartitionedAttributeSet')
-      ? ', isPartitionedAttributeSet'
-      : ''
-    const rows = db
-      .prepare(
-        `SELECT name, value, host, path, expiry, isSecure, isHttpOnly, sameSite${partitionColumn} FROM moz_cookies`
-      )
-      .all() as FirefoxRow[]
-    db.close()
 
     diag(`  Firefox source has ${rows.length} cookies`)
     if (rows.length === 0) {
-      rmSync(tmpDir, { recursive: true, force: true })
       return browserCookieImportFailure('noCookies', { browser: 'Firefox' })
     }
 
     const now = Math.floor(Date.now() / 1000)
     const validated: ValidatedCookie[] = []
     for (const row of rows) {
-      if (!row.name || !row.host) {
+      const name = typeof row.name === 'string' ? row.name : ''
+      const domain = typeof row.host === 'string' ? row.host : ''
+      if (!name || !domain) {
         continue
       }
-      if (row.expiry > 0 && row.expiry < now) {
+      const expiry = typeof row.expiry === 'number' ? row.expiry : 0
+      if (expiry > 0 && expiry < now) {
         continue
       }
 
-      const domain = row.host
       const secure = row.isSecure === 1
       const url = deriveUrl(domain, secure)
       if (!url) {
@@ -95,19 +107,17 @@ export async function importCookiesFromFirefox(
 
       validated.push({
         url,
-        name: row.name,
-        value: row.value ?? '',
+        name,
+        value: typeof row.value === 'string' ? row.value : '',
         domain,
-        path: row.path || '/',
+        path: typeof row.path === 'string' && row.path ? row.path : '/',
         secure,
         httpOnly: row.isHttpOnly === 1,
-        sameSite: databaseSameSite(row.sameSite),
-        expirationDate: row.expiry > 0 ? row.expiry : undefined,
+        sameSite: databaseSameSite(typeof row.sameSite === 'number' ? row.sameSite : -1),
+        expirationDate: expiry > 0 ? expiry : undefined,
         partition: readFirefoxRowPartition(row, firefoxColumns)
       })
     }
-
-    rmSync(tmpDir, { recursive: true, force: true })
 
     if (validated.length === 0) {
       return browserCookieImportFailure('noValidCookies', { browser: 'Firefox' })
@@ -120,7 +130,6 @@ export async function importCookiesFromFirefox(
       options
     )
   } catch (err) {
-    rmSync(tmpDir, { recursive: true, force: true })
     diag(`  Firefox import failed: ${String(err)}`)
     return browserCookieImportFailure('importFailedTryClosing', { browser: 'Firefox' })
   }

@@ -120,16 +120,10 @@ export function connectMobileRelayRpcSession(args: {
       return sendRpc(method, params, timeoutMs, false, options?.envelope, options?.signal)
     },
 
-    subscribe(method, params, listener, options) {
-      if (closed) {
-        return () => {}
-      }
-      return streams.subscribe(method, params, listener, options)
-    },
-
-    updateTerminalSubscriptionViewport(terminal, viewport) {
-      streams.updateTerminalViewport(terminal, viewport)
-    },
+    subscribe: (method, params, listener, options) =>
+      closed ? () => {} : streams.subscribe(method, params, listener, options),
+    updateTerminalSubscriptionViewport: (terminal, viewport) =>
+      streams.updateTerminalViewport(terminal, viewport),
     getState: () => state,
     getReconnectAttempt: () => 0,
     getLastConnectedAt: () => lastConnectedAt,
@@ -139,28 +133,23 @@ export function connectMobileRelayRpcSession(args: {
       return () => stateListeners.delete(listener)
     },
     notifyForeground: (reason = 'focus') => {
-      if (state === 'connected') {
-        if (reason === 'app-resume') {
-          livenessWatchdog.probeAfterBackground(livenessIdentity)
-        } else {
-          livenessWatchdog.probeNow(
-            livenessIdentity,
-            reason === 'network-change' ? DECISIVE_PROBE_TIMEOUT_MS : null
-          )
-        }
+      if (state !== 'connected') {
+        return
+      }
+      if (reason === 'app-resume') {
+        livenessWatchdog.probeAfterBackground(livenessIdentity)
+      } else {
+        livenessWatchdog.probeNow(
+          livenessIdentity,
+          reason === 'network-change' ? DECISIVE_PROBE_TIMEOUT_MS : null
+        )
       }
     },
     close() {
       connectWaiters.releaseAll()
-      if (closed) {
-        return
+      if (!closed) {
+        teardown(new Error('Client closed'), 'disconnected')
       }
-      closed = true
-      livenessWatchdog.stop(livenessIdentity)
-      link.close()
-      pending.rejectAll(new Error('Client closed'))
-      streams.clear()
-      publishState('disconnected')
     },
     getDialStage: () => dialStage.getDialStage(),
     onDialStageChange: (listener) => dialStage.onDialStageChange(listener),
@@ -197,21 +186,23 @@ export function connectMobileRelayRpcSession(args: {
   return client
 
   async function confirmResume(): Promise<void> {
+    if (closed) {
+      return
+    }
     dialStage.advance('confirming')
     try {
+      const sendEarly = (method: string, params: unknown) =>
+        sendRpc(method, params, requestTimeoutMs, true)
       // Pipeline capabilities update ahead of pairing.getEndpoints to save a full RTT before connected.
-      const capsPromise = settleMobileRuntimeCapabilities(
-        (method, params) => sendRpc(method, params, requestTimeoutMs, true),
-        args.hostId
-      )
+      const capsPromise = settleMobileRuntimeCapabilities(sendEarly, args.hostId)
       // Attach no-op handler while awaiting endpoints so an early failure cannot surface as unhandled.
       capsPromise.catch(() => {})
-      const response = await sendRpc(
-        'pairing.getEndpoints',
-        { resumeConfirmReqId: args.resumeConfirmReqId },
-        requestTimeoutMs,
-        true
-      )
+      const response = await sendEarly('pairing.getEndpoints', {
+        resumeConfirmReqId: args.resumeConfirmReqId
+      })
+      if (closed) {
+        return
+      }
       if (!response.ok) {
         throw new Error(response.error.code)
       }
@@ -219,15 +210,18 @@ export function connectMobileRelayRpcSession(args: {
       if (!result.resumeConfirmation || result.relay?.relayHostId !== args.relay.relayHostId) {
         throw new Error('relay resume confirmation missing')
       }
+      // Why: an unanswered advisory must not keep a slow relay from ever reaching connected.
+      await capsPromise
+      if (closed) {
+        return
+      }
       resumeConfirmation = result.resumeConfirmation
       resumeExpiresAt = result.resumeConfirmation.resumeExpiresAt
       lastConnectedAt = Date.now()
-      // Why: an unanswered advisory must not keep a slow relay from ever reaching connected.
-      await capsPromise
       livenessWatchdog.start(livenessIdentity)
       publishState('connected')
     } catch (error) {
-      fail(asError(error))
+      fail(error instanceof Error ? error : new Error(String(error)))
     }
   }
 
@@ -300,20 +294,20 @@ export function connectMobileRelayRpcSession(args: {
     }
   }
 
-  function fail(error: Error): void {
-    if (closed) {
-      return
-    }
+  function teardown(error: Error, nextState: ConnectionState): void {
     closed = true
-    failure = error
     livenessWatchdog.stop(livenessIdentity)
     streams.clear()
     link.close()
     pending.rejectAll(error)
-    publishState(error instanceof MobileE2EEAuthenticationError ? 'auth-failed' : 'disconnected')
+    publishState(nextState)
   }
-}
 
-function asError(error: unknown): Error {
-  return error instanceof Error ? error : new Error(String(error))
+  function fail(error: Error): void {
+    if (closed) {
+      return
+    }
+    failure = error
+    teardown(error, error instanceof MobileE2EEAuthenticationError ? 'auth-failed' : 'disconnected')
+  }
 }

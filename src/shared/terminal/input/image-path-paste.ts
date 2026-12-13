@@ -1,15 +1,15 @@
 import { isWindowsAbsolutePathLike } from '../../file-access/cross-platform-path'
 import { IMAGE_FILE_EXTENSIONS } from '../../file-preview/image-mime-types'
-import { shellEscapePath } from '../../shell/launch/shell-path-quoting'
+import { shellEscapePath, type ShellPathTarget } from '../../shell/launch/shell-path-quoting'
 import { isWslUncPath } from '../../file-access/wsl-paths'
 
-type TerminalTargetShell = 'posix' | 'windows'
+type TerminalTargetShell = ShellPathTarget
 
 // Terminal TUIs recognize bracketed file-path pastes as image attachments, matching clipboard screenshots (#2842).
 const IMAGE_DROP_EXTENSIONS = new Set(IMAGE_FILE_EXTENSIONS)
 // Why: an ASCII space is unsafe because Codex shlex-splits a raw spaced path into several tokens.
 const POSIX_RAW_IMAGE_DROP_UNSAFE_RE = /[ "'`$;&|<>(){}[\]*?!#\\]/
-const WINDOWS_RAW_IMAGE_DROP_UNSAFE_RE = /[ "'`$;&|<>(){}[\]*?!#^%]/
+const WINDOWS_RAW_IMAGE_DROP_UNSAFE_RE = /[ "'`$;&|<>(){}[\]*?!#^%\u2018-\u201E]/
 
 /** Match image extensions case-insensitively within POSIX/Windows basenames; dots in parent directories do not count. */
 export function isImageDropPath(path: string): boolean {
@@ -35,8 +35,11 @@ export function canPasteImageDropPathRaw(path: string, targetShell: TerminalTarg
   if (hasControlByte(path)) {
     return false
   }
+  if (targetShell !== 'posix' && path.startsWith('@')) {
+    return false
+  }
   const unsafeRe =
-    targetShell === 'windows' ? WINDOWS_RAW_IMAGE_DROP_UNSAFE_RE : POSIX_RAW_IMAGE_DROP_UNSAFE_RE
+    targetShell === 'posix' ? POSIX_RAW_IMAGE_DROP_UNSAFE_RE : WINDOWS_RAW_IMAGE_DROP_UNSAFE_RE
   return !unsafeRe.test(path)
 }
 
@@ -52,9 +55,9 @@ export function formatImageDropPasteText(
     return path
   }
   // Claude strips only one quote pair, so POSIX splice quoting leaks into paths; backslash escapes round-trip across Claude/Codex/shells.
-  return targetShell === 'windows'
-    ? shellEscapePath(path, 'windows')
-    : backslashEscapePosixPath(path)
+  return targetShell === 'posix'
+    ? backslashEscapePosixPath(path)
+    : shellEscapePath(path, targetShell)
 }
 
 function backslashEscapePosixPath(path: string): string {

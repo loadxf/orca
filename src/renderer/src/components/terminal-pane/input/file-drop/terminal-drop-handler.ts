@@ -1,6 +1,8 @@
 import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
 import { getConnectionId } from '@/lib/workspace/ownership/connection-context'
+import { readLocalGitBashAvailability } from '@/runtime/hosts/capabilities/local-git-bash-availability'
+import { useAppStore } from '@/store/index'
 import {
   parseExecutionHostId,
   toRuntimeExecutionHostId
@@ -112,10 +114,17 @@ export async function handleInternalTerminalFileDrop({
     )
     return { status: 'ignored', reason: 'worktree-unavailable' }
   }
+  const state = useAppStore.getState()
+  const tab = (state.tabsByWorktree[worktreeId] ?? []).find((candidate) => candidate.id === tabId)
   const targetShell = resolveTerminalDropTargetShell({
     activeRuntimeEnvironmentId: runtimeEnvironmentId,
     worktreePath,
-    connectionId
+    connectionId,
+    windowsShell:
+      transport.getLocalSessionMetadata?.()?.shellOverride ??
+      tab?.shellOverride ??
+      state.settings?.terminalWindowsShell,
+    gitBashAvailable: readLocalGitBashAvailability()
   })
 
   const writeResult = await writeTerminalDropPathsToCapturedTarget({

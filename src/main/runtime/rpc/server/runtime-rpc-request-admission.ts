@@ -3,6 +3,7 @@ import { writeRuntimeMetadata } from './runtime-metadata'
 import type { RpcMessageContext } from '../transport'
 import type { PairingOffersRpcContext, RpcRequest, RpcResponse } from '../core'
 import { errorResponse } from '../responses/rpc-response'
+import { errorMessage } from '../../../../shared/errors/error-message'
 import { RuntimeRpcBinaryRouting } from './runtime-rpc-binary-routing'
 import { classifyRuntimeLongPoll, type RuntimeLongPollClass } from './runtime-rpc-long-poll'
 import { OWNER_RPC_CALLER_SCOPE, type RpcCallerScope } from '../callers/rpc-caller-scope'
@@ -18,6 +19,11 @@ const DISCONNECT_FORWARDED_METHODS = new Set([
   'linear.commentEdit',
   'linear.commentDelete'
 ])
+
+// Reject non-object JSON frames here; callers validate id, method, and authToken next.
+function isRpcRequestObject(value: unknown): value is RpcRequest {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
 
 export class RuntimeRpcRequestAdmission extends RuntimeRpcBinaryRouting {
   // Set where Orca has its window; a server with no window keeps `orca pair` as it was.
@@ -164,13 +170,32 @@ export class RuntimeRpcRequestAdmission extends RuntimeRpcBinaryRouting {
     }
   }
 
+  protected parseRpcRequestObject(rawMessage: string): RpcRequest | null {
+    try {
+      const parsed: unknown = JSON.parse(rawMessage)
+      return isRpcRequestObject(parsed) ? parsed : null
+    } catch {
+      return null
+    }
+  }
+
+  // Recover request id best-effort so clients can correlate unexpected dispatch failures.
+  protected replyInternalError(
+    rawMessage: string,
+    error: unknown,
+    reply: (response: string) => void
+  ): void {
+    const request = this.parseRpcRequestObject(rawMessage)
+    const id =
+      request && typeof request.id === 'string' && request.id.length > 0 ? request.id : 'unknown'
+    reply(JSON.stringify(this.buildError(id, 'internal_error', errorMessage(error))))
+  }
+
   protected parseAndAuth(
     rawMessage: string
   ): { request: RpcRequest; callerScope: RpcCallerScope } | { error: RpcResponse } {
-    let request: RpcRequest
-    try {
-      request = JSON.parse(rawMessage) as RpcRequest
-    } catch {
+    const request = this.parseRpcRequestObject(rawMessage)
+    if (!request) {
       return { error: this.buildError('unknown', 'bad_request', 'Invalid JSON request') }
     }
 

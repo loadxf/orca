@@ -70,6 +70,20 @@ function decodePathSegment(value: string): string | null {
   }
 }
 
+// Malformed or scheme-relative upgrade targets must return 400; an uncaught URL TypeError kills the process.
+function parseUpgradeUrl(rawUrl: string | undefined, publicOrigin: string): URL | null {
+  const target = rawUrl ?? '/'
+  if (!target.startsWith('/') || target.startsWith('//') || target.startsWith('/\\')) {
+    return null
+  }
+  try {
+    const parsed = new URL(target, publicOrigin)
+    return parsed.origin === publicOrigin ? parsed : null
+  } catch {
+    return null
+  }
+}
+
 // Healthy cells peak at 2 waiters; a pool’s worth queued past half the 2s timeout means hellos already fail. Count floor ignores lone slow waiters.
 export const HOST_HELLO_SHED_OLDEST_WAIT_MS = 1_000
 const HOST_HELLO_SHED_RETRY_AFTER_SECONDS = 2
@@ -667,8 +681,13 @@ export function createRelayServer(
     })
   }
 
+  const publicOrigin = new URL(config.publicUrl).origin
   server.on('upgrade', (request, socket, head) => {
-    const url = new URL(request.url ?? '/', config.publicUrl)
+    const url = parseUpgradeUrl(request.url, publicOrigin)
+    if (!url) {
+      rejectUpgrade(socket, 400, 'Bad Request')
+      return
+    }
     const source = admissionSource(request)
     if (url.search) {
       rejectUpgrade(socket, 400, 'Bad Request')

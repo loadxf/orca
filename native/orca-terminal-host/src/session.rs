@@ -722,16 +722,14 @@ impl PtySession {
             start_identity: pid_start_identity,
         });
 
-        let mut emulator = HeadlessEmulator::new(cols, rows, meta.cwd.clone());
-        if !meta.scrollback_ansi.is_empty() {
-            emulator.feed(meta.scrollback_ansi.as_bytes());
-        }
-        if !meta.snapshot_ansi.is_empty() {
-            emulator.feed(meta.snapshot_ansi.as_bytes());
-        }
-        if !meta.rehydrate_sequences.is_empty() {
-            emulator.feed(meta.rehydrate_sequences.as_bytes());
-        }
+        let emulator = restore_handover_emulator(
+            cols,
+            rows,
+            meta.cwd.clone(),
+            &meta.scrollback_ansi,
+            &meta.snapshot_ansi,
+            &meta.rehydrate_sequences,
+        );
 
         let initial_utf8_carry = meta.utf8_carry;
         let session_id = meta.session_id.clone();
@@ -1702,6 +1700,64 @@ fn resolve_shell(req: &CreateOrAttachPayload, wsl_distro: Option<&str>) -> (Stri
     }
 }
 
+/// Splits `rehydrate_sequences` immediately after any DECSET alt-screen entry (`1049`/`1047`/`47`)
+/// so the screen switch runs before `snapshot_ansi` while mode flags (`\x1b[?7l`, `\x1b[4h`, etc.)
+/// apply after `snapshot_ansi` without interfering with wrapped-line or pen replay.
+#[cfg_attr(not(unix), allow(dead_code))]
+fn split_alt_screen_rehydrate(rehydrate_sequences: &str) -> (&str, &str) {
+    let bytes = rehydrate_sequences.as_bytes();
+    let mut i = 0;
+    while i + 3 < bytes.len() {
+        if bytes[i] == 0x1b && bytes[i + 1] == b'[' && bytes[i + 2] == b'?' {
+            let mut j = i + 3;
+            while j < bytes.len() && (bytes[j].is_ascii_digit() || bytes[j] == b';') {
+                j += 1;
+            }
+            if j < bytes.len() && bytes[j] == b'h' {
+                if let Ok(params) = std::str::from_utf8(&bytes[i + 3..j]) {
+                    if params.split(';').any(|p| matches!(p, "1049" | "1047" | "47")) {
+                        let split = j + 1;
+                        return (&rehydrate_sequences[..split], &rehydrate_sequences[split..]);
+                    }
+                }
+            }
+            i = j;
+        } else {
+            i += 1;
+        }
+    }
+    ("", rehydrate_sequences)
+}
+
+#[cfg_attr(not(unix), allow(dead_code))]
+fn restore_handover_emulator(
+    cols: u16,
+    rows: u16,
+    cwd: Option<String>,
+    scrollback_ansi: &str,
+    snapshot_ansi: &str,
+    rehydrate_sequences: &str,
+) -> HeadlessEmulator {
+    let mut emulator = HeadlessEmulator::new(cols, rows, cwd);
+    let (pre_snapshot_rehydrate, post_snapshot_rehydrate) =
+        split_alt_screen_rehydrate(rehydrate_sequences);
+    if !scrollback_ansi.is_empty() {
+        emulator.feed(scrollback_ansi.as_bytes());
+    }
+    if !pre_snapshot_rehydrate.is_empty() {
+        emulator.feed(pre_snapshot_rehydrate.as_bytes());
+        // DECSET 1049 enters alt screen without homing the cursor; snapshot_ansi replays from row 0.
+        emulator.feed(b"\x1b[H");
+    }
+    if !snapshot_ansi.is_empty() {
+        emulator.feed(snapshot_ansi.as_bytes());
+    }
+    if !post_snapshot_rehydrate.is_empty() {
+        emulator.feed(post_snapshot_rehydrate.as_bytes());
+    }
+    emulator
+}
+
 #[cfg(test)]
 mod tests {
     use super::{decode_utf8_stream, resolve_windows_shell_command_args, scan_startup_queries};
@@ -1859,5 +1915,139 @@ mod tests {
         );
         assert!(super::is_wsl_shell_name(Some("wsl.exe")));
         assert!(!super::is_wsl_shell_name(Some("powershell.exe")));
+    }
+
+    #[test]
+    fn handover_emulator_restore_preserves_alt_screen_normal_scrollback_pen_and_modes() {
+        let mut src = super::HeadlessEmulator::new(20, 6, Some("/tmp/repo".into()));
+        src.feed(b"normal-line-1\r\nnormal-line-2\r\n");
+        // Enter alt screen, write a wrapped 25-char line plus colored text, then disable
+        // LINE_WRAP (\x1b[?7l) and enable INSERT (\x1b[4h), bracketed paste, and SGR mouse.
+        src.feed(b"\x1b[?1049h");
+        src.feed(b"0123456789abcdefghijWRAPD\r\n");
+        src.feed(b"\x1b[32mALT-CONTENT");
+        src.feed(b"\x1b[?2004h\x1b[?1000h\x1b[?1006h\x1b[?7l\x1b[4h");
+
+        let src_snap = src.get_snapshot(42, None);
+        assert!(src_snap.modes.alternate_screen);
+        assert!(src_snap.scrollback_ansi.contains("normal-line-1"));
+        assert!(src_snap.snapshot_ansi.contains("ALT-CONTENT"));
+
+        let mut dst = super::restore_handover_emulator(
+            src_snap.cols,
+            src_snap.rows,
+            src_snap.cwd.clone(),
+            &src_snap.scrollback_ansi,
+            &src_snap.snapshot_ansi,
+            &src_snap.rehydrate_sequences,
+        );
+        let src_proj = src.get_visible_projection_snapshot(42);
+        let dst_snap = dst.get_snapshot(42, None);
+        let dst_proj = dst.get_visible_projection_snapshot(42);
+
+        assert!(dst_snap.modes.alternate_screen);
+        assert_eq!(
+            dst_proj.visible_projection.lines,
+            src_proj.visible_projection.lines,
+            "alt-screen visible rows diverged after handover"
+        );
+        assert!(
+            dst_proj.visible_projection.lines.iter().any(|l| l.contains("ALT-CONTENT")),
+            "alt-screen content was blanked: {:?}",
+            dst_proj.visible_projection.lines
+        );
+        assert!(
+            dst_proj.visible_projection.lines.iter().any(|l| l == "0123456789abcdefghij"),
+            "wrapped alt-screen first row corrupted: {:?}",
+            dst_proj.visible_projection.lines
+        );
+        assert!(
+            dst_proj.visible_projection.lines.iter().any(|l| l == "WRAPD"),
+            "wrapped alt-screen continuation row corrupted: {:?}",
+            dst_proj.visible_projection.lines
+        );
+        assert!(
+            dst_snap.scrollback_ansi.contains("normal-line-1")
+                && dst_snap.scrollback_ansi.contains("normal-line-2"),
+            "saved normal scrollback was lost: {:?}",
+            dst_snap.scrollback_ansi
+        );
+        assert!(
+            !dst_snap.scrollback_ansi.contains("ALT-CONTENT"),
+            "alt-screen content leaked into saved normal scrollback: {:?}",
+            dst_snap.scrollback_ansi
+        );
+        assert!(dst_snap.modes.bracketed_paste);
+        assert!(dst_snap.modes.mouse_tracking);
+        assert_eq!(dst_snap.modes.sgr_mouse_mode, Some(true));
+        assert!(dst_snap.rehydrate_sequences.contains("\x1b[?7l"));
+        assert!(dst_snap.rehydrate_sequences.contains("\x1b[4h"));
+
+        // Live SGR pen (green fg = 32) must survive rehydration without \x1b[0m clobbering it.
+        dst.feed(b"!");
+        let after_pen = dst.get_snapshot(43, None);
+        assert!(
+            after_pen.snapshot_ansi.contains("\x1b[0;32mALT-CONTENT!"),
+            "live SGR pen was clobbered: {:?}",
+            after_pen.snapshot_ansi
+        );
+
+        // Exiting alt screen on the adopted emulator must reveal the original normal buffer.
+        dst.feed(b"\x1b[?1049l");
+        let back_normal = dst.get_visible_projection_snapshot(44);
+        assert!(
+            back_normal.visible_projection.lines.iter().any(|l| l == "normal-line-1")
+                && back_normal.visible_projection.lines.iter().any(|l| l == "normal-line-2"),
+            "normal screen after exiting alt screen was corrupted: {:?}",
+            back_normal.visible_projection.lines
+        );
+    }
+
+    #[test]
+    fn handover_emulator_restore_preserves_normal_screen_and_alt_pending_wrap() {
+        // Normal screen with wrapped line, LINE_WRAP off, INSERT on, and live SGR pen.
+        let mut normal_src = super::HeadlessEmulator::new(10, 4, None);
+        normal_src.feed(b"0123456789WRAP\r\n\x1b[31mRED");
+        normal_src.feed(b"\x1b[?7l\x1b[4h\x1b[?2004h");
+        let normal_snap = normal_src.get_snapshot(10, None);
+        let mut normal_dst = super::restore_handover_emulator(
+            normal_snap.cols,
+            normal_snap.rows,
+            normal_snap.cwd.clone(),
+            &normal_snap.scrollback_ansi,
+            &normal_snap.snapshot_ansi,
+            &normal_snap.rehydrate_sequences,
+        );
+        let normal_proj = normal_dst.get_visible_projection_snapshot(10);
+        assert_eq!(normal_proj.visible_projection.lines, vec!["0123456789", "WRAP", "RED"]);
+        let normal_dst_snap = normal_dst.get_snapshot(10, None);
+        assert!(!normal_dst_snap.modes.alternate_screen);
+        assert!(normal_dst_snap.modes.bracketed_paste);
+        assert!(normal_dst_snap.rehydrate_sequences.contains("\x1b[?7l"));
+        assert!(normal_dst_snap.rehydrate_sequences.contains("\x1b[4h"));
+        normal_dst.feed(b"!");
+        assert!(normal_dst.get_snapshot(11, None).snapshot_ansi.contains("\x1b[0;31mRED!"));
+
+        // Alt screen with pending wrap (input_needs_wrap = true at right margin).
+        let mut alt_src = super::HeadlessEmulator::new(10, 4, None);
+        alt_src.feed(b"norm\r\n\x1b[?1049h\x1b[H1234567890");
+        let alt_snap = alt_src.get_snapshot(20, None);
+        let mut alt_dst = super::restore_handover_emulator(
+            alt_snap.cols,
+            alt_snap.rows,
+            alt_snap.cwd.clone(),
+            &alt_snap.scrollback_ansi,
+            &alt_snap.snapshot_ansi,
+            &alt_snap.rehydrate_sequences,
+        );
+        alt_src.feed(b"Z");
+        alt_dst.feed(b"Z");
+        let alt_src_proj = alt_src.get_visible_projection_snapshot(21);
+        let alt_dst_proj = alt_dst.get_visible_projection_snapshot(21);
+        assert_eq!(alt_dst_proj.visible_projection.lines, vec!["1234567890", "Z"]);
+        assert_eq!(
+            alt_dst_proj.visible_projection.lines,
+            alt_src_proj.visible_projection.lines
+        );
     }
 }

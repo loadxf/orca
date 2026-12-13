@@ -35,6 +35,7 @@ async function readStagedParts(
   // The parts share one budget, so a many-part reply can't outlast the caller's timeout per part.
   const deadline = options?.timeoutMs === undefined ? undefined : Date.now() + options.timeoutMs
   const partOptions = (): SendRequestOptions => ({
+    ...(options?.envelope ? { envelope: options.envelope } : {}),
     ...(options?.signal ? { signal: options.signal } : {}),
     ...(deadline === undefined
       ? {}

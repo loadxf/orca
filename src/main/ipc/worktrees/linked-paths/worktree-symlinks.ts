@@ -14,7 +14,7 @@ import {
   type SkippedWorktreeCopyPath,
   type WorktreeCopyBudget
 } from './worktree-include-copy-budget'
-import { getSafeRelativePath } from '../../../git/worktrees/content-paths/worktree-symlink-detection'
+import { iterateContainedWorktreePaths } from './worktree-ancestor-containment'
 import { copyPath } from '../../../../shared/copy-path'
 
 type WorktreeLinkedPathOptions = {
@@ -168,15 +168,9 @@ async function materializeWorktreePaths(
   const copyBudget = createWorktreeCopyBudgetTracker(options.copyBudget)
   const skipped: SkippedWorktreeCopyPath[] = []
 
-  for (const rawPath of paths) {
-    const safePath = getSafeRelativePath(rawPath)
-    if (!safePath.safe) {
-      console.warn(`[worktree-symlinks] Skipping unsafe path "${rawPath}"`)
-      continue
-    }
-
-    const source = resolve(primaryPath, safePath.rel)
-    const target = resolve(worktreePath, safePath.rel)
+  for await (const safeRel of iterateContainedWorktreePaths(worktreePath, paths, true)) {
+    const source = resolve(primaryPath, safeRel)
+    const target = resolve(worktreePath, safeRel)
 
     let sourceIsDirectory = false
     let sourceIsSymbolicLink = false
@@ -212,15 +206,15 @@ async function materializeWorktreePaths(
         const verdict = await copyBudget.admit(copySource, { bytesAreCopied })
         if (!verdict.withinBudget) {
           // Refuse before copying: fs.cp cannot cancel mid-copy and would leave partial content.
-          skipped.push({ path: safePath.rel, reason: verdict.reason })
+          skipped.push({ path: safeRel, reason: verdict.reason })
           console.warn(
-            `[worktree-symlinks] Skipping "${safePath.rel}": copy exceeds the worktree copy budget (${verdict.reason})`
+            `[worktree-symlinks] Skipping "${safeRel}": copy exceeds the worktree copy budget (${verdict.reason})`
           )
           continue
         }
         measuredBytes = verdict.bytes
       } catch (error) {
-        console.error(`[worktree-symlinks] Failed to size "${safePath.rel}" (${source}):`, error)
+        console.error(`[worktree-symlinks] Failed to size "${safeRel}" (${source}):`, error)
         continue
       }
     }
@@ -241,15 +235,15 @@ async function materializeWorktreePaths(
       if (error instanceof WorktreeCopyBudgetFallbackError) {
         // Failed directory clones can leave reserved contents; file clone publication leaves no partial target.
         skipped.push({
-          path: safePath.rel,
+          path: safeRel,
           reason: 'bytes',
           ...(sourceIsDirectory ? { mayBePartial: true } : {})
         })
-        console.warn(`[worktree-symlinks] Skipping "${safePath.rel}": ${error.message}`)
+        console.warn(`[worktree-symlinks] Skipping "${safeRel}": ${error.message}`)
         continue
       }
       console.error(
-        `[worktree-symlinks] Failed to link "${safePath.rel}" (${source} -> ${target}):`,
+        `[worktree-symlinks] Failed to link "${safeRel}" (${source} -> ${target}):`,
         error
       )
     }
@@ -299,12 +293,8 @@ export async function removeWorktreeLinkedPaths(
   worktreePath: string,
   paths: readonly string[]
 ): Promise<void> {
-  for (const rawPath of paths) {
-    const safePath = getSafeRelativePath(rawPath)
-    if (!safePath.safe) {
-      continue
-    }
-    const target = resolve(worktreePath, safePath.rel)
+  for await (const safeRel of iterateContainedWorktreePaths(worktreePath, paths, false)) {
+    const target = resolve(worktreePath, safeRel)
     try {
       const s = await lstat(target)
       if (s.isSymbolicLink()) {
@@ -312,7 +302,7 @@ export async function removeWorktreeLinkedPaths(
       }
     } catch (error) {
       if ((error as { code?: unknown })?.code !== 'ENOENT') {
-        console.error(`[worktree-symlinks] Failed to remove "${safePath.rel}" (${target}):`, error)
+        console.error(`[worktree-symlinks] Failed to remove "${safeRel}" (${target}):`, error)
       }
     }
   }

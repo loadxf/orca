@@ -92,10 +92,15 @@ export type HostOAuthRefresher = {
   isDue: (grant: Pick<HostOAuthGrant, 'expiresAt'>, now: number) => boolean
 }
 
+type RunningRefresh = {
+  state: { force: boolean }
+  promise: Promise<HostOAuthRefreshOutcome>
+}
+
 export function createHostOAuthRefresher<TLogin>(
   config: HostOAuthRefresherConfig<TLogin>
 ): HostOAuthRefresher {
-  const running = new Map<string, Promise<HostOAuthRefreshOutcome>>()
+  const running = new Map<string, RunningRefresh>()
   const ended = new Set(['invalid_grant', ...(config.endedErrors ?? [])])
   const isDue = (grant: Pick<HostOAuthGrant, 'expiresAt'>, now: number) =>
     grant.expiresAt - now <= config.refreshAheadMs
@@ -103,14 +108,14 @@ export function createHostOAuthRefresher<TLogin>(
   async function refreshOnce(
     id: string,
     deps: HostOAuthRefreshDeps,
-    force: boolean
+    state: { force: boolean }
   ): Promise<HostOAuthRefreshOutcome> {
     const login = await config.read(id)
     const grant = login ? config.grantOf(login) : null
     if (!login || !grant) {
       return 'none'
     }
-    if (!force && !isDue(grant, deps.now())) {
+    if (!state.force && !isDue(grant, deps.now())) {
       return 'fresh'
     }
     let response: Response
@@ -167,15 +172,42 @@ export function createHostOAuthRefresher<TLogin>(
     return 'offline'
   }
 
+  const refresh = (
+    id: string,
+    deps: HostOAuthRefreshDeps = defaultHostOAuthRefreshDeps,
+    force = false
+  ): Promise<HostOAuthRefreshOutcome> => {
+    const existing = running.get(id)
+    if (existing) {
+      if (force) {
+        existing.state.force = true
+        // If an unforced check already settled 'fresh' before promotion, run a forced refresh once it clears.
+        return existing.promise.then((outcome) => {
+          if (outcome !== 'fresh') {
+            return outcome
+          }
+          if (running.get(id) === existing) {
+            running.delete(id)
+          }
+          return refresh(id, deps, true)
+        })
+      }
+      return existing.promise
+    }
+    const state = { force }
+    let entry: RunningRefresh | undefined
+    const promise = refreshOnce(id, deps, state).finally(() => {
+      if (running.get(id) === entry) {
+        running.delete(id)
+      }
+    })
+    entry = { state, promise }
+    running.set(id, entry)
+    return promise
+  }
+
   return {
     isDue,
-    refresh: (id, deps = defaultHostOAuthRefreshDeps, force = false) => {
-      let refresh = running.get(id)
-      if (!refresh) {
-        refresh = refreshOnce(id, deps, force).finally(() => running.delete(id))
-        running.set(id, refresh)
-      }
-      return refresh
-    }
+    refresh
   }
 }

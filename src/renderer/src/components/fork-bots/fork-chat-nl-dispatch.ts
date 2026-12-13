@@ -2,7 +2,8 @@ import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { activateAiVaultStructuredSession } from '@/lib/agent-session/open/activate-ai-vault-structured-session'
-import { readBots } from '@/lib/bot-catalog-snapshot'
+import { readHostBots } from '@/lib/bot-catalog-snapshot'
+import { botHostIdOfTarget } from '@/lib/bot-hosts'
 import { openBotSession } from '@/components/bots/bot-session-open'
 import { botErrorMessage } from '@/components/bots/bot-presentation'
 import { parseChatNlCommand } from '../../../../shared/fork-bots/chat-nl-commands'
@@ -72,7 +73,7 @@ export async function tryHandleForkChatNlCommand({
     toast.success(
       translate('fork.handoffBot.handedOff', 'Handed off to {{bot}}', { bot: result.botName })
     )
-    const bot = readBots().find((entry) => entry.id === result.botId)
+    const bot = readHostBots(botHostIdOfTarget(target)).find((entry) => entry.id === result.botId)
     if (bot) {
       openBotSession(bot, result.sessionId)
     }

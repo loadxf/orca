@@ -2,9 +2,12 @@
 
 import { app, dialog, ipcMain, shell } from 'electron'
 import type { IpcHandleRegistrar } from './lazy-ipc-handle-group'
-import { existsSync, mkdirSync, unlinkSync, writeFileSync } from 'node:fs'
+import { constants as fsConstants } from 'node:fs'
+import { lstat, mkdir, open, unlink } from 'node:fs/promises'
 import { arch as osArch, platform as osPlatform, release as osRelease, tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { getOwnedTempStagingRoot } from '../filesystem/owned-temp-staging-root'
+import { isSafeOwnedDirectory } from '../../shared/secure-storage/owned-private-directory'
 import {
   collectDiagnosticBundle,
   deleteDiagnosticBundle,
@@ -37,24 +40,26 @@ type PendingBundle = {
 
 const pendingBundles = new Map<string, PendingBundle>()
 
-function prunePendingBundles(now = Date.now()): void {
+function prunePendingBundles(now = Date.now()): Promise<void> {
+  const deletions: Promise<void>[] = []
   for (const [id, pending] of pendingBundles) {
     if (now - pending.createdAtMs > PENDING_BUNDLE_TTL_MS) {
-      deletePendingBundle(id)
+      deletions.push(deletePendingBundle(id))
     }
   }
   while (pendingBundles.size > MAX_PENDING_BUNDLES) {
-    const oldest = pendingBundles.keys().next().value as string | undefined
+    const oldest = pendingBundles.keys().next().value
     if (!oldest) {
       break
     }
-    deletePendingBundle(oldest)
+    deletions.push(deletePendingBundle(oldest))
   }
+  return Promise.all(deletions).then(() => undefined)
 }
 
-function rememberBundle(bundle: CollectedBundle): void {
-  deletePendingBundle(bundle.bundleSubmissionId)
-  const previewFilePath = writeBundlePreviewFile(bundle)
+async function rememberBundle(bundle: CollectedBundle): Promise<void> {
+  await deletePendingBundle(bundle.bundleSubmissionId)
+  const previewFilePath = await writeBundlePreviewFile(bundle)
   pendingBundles.set(bundle.bundleSubmissionId, {
     bundle,
     createdAtMs: Date.now(),
@@ -63,12 +68,12 @@ function rememberBundle(bundle: CollectedBundle): void {
     ttlTimer: schedulePendingBundleExpiry(bundle.bundleSubmissionId),
     previewOpened: false
   })
-  prunePendingBundles()
+  await prunePendingBundles()
 }
 
 function schedulePendingBundleExpiry(bundleSubmissionId: string): ReturnType<typeof setTimeout> {
   const timer = setTimeout(() => {
-    deletePendingBundle(bundleSubmissionId)
+    void deletePendingBundle(bundleSubmissionId)
   }, PENDING_BUNDLE_TTL_MS)
   if (typeof timer === 'object' && 'unref' in timer) {
     timer.unref()
@@ -84,18 +89,26 @@ function toBundlePreview(bundle: CollectedBundle): DiagnosticsBundlePreview {
   }
 }
 
+const DIAGNOSTIC_ID_PATTERN = /^[A-Za-z0-9_-]{16,64}$/
+
+function isDiagnosticId(value: unknown): value is string {
+  return typeof value === 'string' && DIAGNOSTIC_ID_PATTERN.test(value)
+}
+
+function assertBundleSubmissionId(bundleSubmissionId: unknown): string {
+  if (!isDiagnosticId(bundleSubmissionId)) {
+    throw new Error('bundleSubmissionId has invalid format')
+  }
+  return bundleSubmissionId
+}
+
 function getPendingBundleForUpload(bundleSubmissionId: unknown): {
   readonly bundle: CollectedBundle
   readonly payload: string
 } {
-  if (
-    typeof bundleSubmissionId !== 'string' ||
-    !/^[A-Za-z0-9_-]{16,64}$/.test(bundleSubmissionId)
-  ) {
-    throw new Error('bundleSubmissionId has invalid format')
-  }
-  prunePendingBundles()
-  const pending = pendingBundles.get(bundleSubmissionId)
+  const id = assertBundleSubmissionId(bundleSubmissionId)
+  void prunePendingBundles()
+  const pending = pendingBundles.get(id)
   if (!pending) {
     throw diagnosticsBundleFailure('expiredBeforeSending')
   }
@@ -106,37 +119,44 @@ function getPendingBundleForUpload(bundleSubmissionId: unknown): {
   return { bundle: pending.bundle, payload: pending.bundle.payload }
 }
 
-function getPendingPreviewFilePath(bundleSubmissionId: unknown): string {
-  if (
-    typeof bundleSubmissionId !== 'string' ||
-    !/^[A-Za-z0-9_-]{16,64}$/.test(bundleSubmissionId)
-  ) {
-    throw new Error('bundleSubmissionId has invalid format')
-  }
-  prunePendingBundles()
-  const pending = pendingBundles.get(bundleSubmissionId)
+function getPendingPreviewFilePath(bundleSubmissionId: unknown): {
+  readonly id: string
+  readonly previewFilePath: string
+} {
+  const id = assertBundleSubmissionId(bundleSubmissionId)
+  void prunePendingBundles()
+  const pending = pendingBundles.get(id)
   if (!pending) {
     throw diagnosticsBundleFailure('expiredBeforeOpening')
   }
-  return pending.previewFilePath
+  return { id, previewFilePath: pending.previewFilePath }
 }
 
-function discardPendingBundle(bundleSubmissionId: unknown): void {
-  if (
-    typeof bundleSubmissionId !== 'string' ||
-    !/^[A-Za-z0-9_-]{16,64}$/.test(bundleSubmissionId)
-  ) {
-    throw new Error('bundleSubmissionId has invalid format')
-  }
-  deletePendingBundle(bundleSubmissionId)
+function discardPendingBundle(bundleSubmissionId: unknown): Promise<void> {
+  return deletePendingBundle(assertBundleSubmissionId(bundleSubmissionId))
 }
 
-function deletePendingBundle(bundleSubmissionId: string): void {
+function deletePendingBundle(bundleSubmissionId: string): Promise<void> {
   const pending = pendingBundles.get(bundleSubmissionId)
-  if (pending) {
-    clearTimeout(pending.ttlTimer)
-    deletePreviewFile(pending.previewFilePath)
-    pendingBundles.delete(bundleSubmissionId)
+  if (!pending) {
+    return Promise.resolve()
+  }
+  clearTimeout(pending.ttlTimer)
+  pendingBundles.delete(bundleSubmissionId)
+  return deletePreviewFile(pending.previewFilePath)
+}
+
+async function isSafeOwnedPreviewFile(filePath: string): Promise<boolean> {
+  try {
+    const [stats, dirStats] = await Promise.all([lstat(filePath), lstat(dirname(filePath))])
+    return (
+      isSafeOwnedDirectory(dirStats) &&
+      stats.isFile() &&
+      !stats.isSymbolicLink() &&
+      (typeof process.getuid !== 'function' || stats.uid === process.getuid())
+    )
+  } catch {
+    return false
   }
 }
 
@@ -147,29 +167,43 @@ function getPreviewDirectory(): string {
   } catch {
     base = tmpdir()
   }
-  return join(base, 'orca-diagnostic-bundle-previews')
+  return getOwnedTempStagingRoot(base, 'orca-diagnostic-bundle-previews')
 }
 
-function writeBundlePreviewFile(bundle: CollectedBundle): string {
+async function writeBundlePreviewFile(bundle: CollectedBundle): Promise<string> {
   const previewDirectory = getPreviewDirectory()
-  mkdirSync(previewDirectory, { mode: 0o700, recursive: true })
+  await mkdir(previewDirectory, { mode: 0o700, recursive: true })
+  if (!isSafeOwnedDirectory(await lstat(previewDirectory))) {
+    throw new Error('Diagnostic preview directory is not owned by the current user')
+  }
   const previewFilePath = join(previewDirectory, `${bundle.bundleSubmissionId}.ndjson`)
-  writeFileSync(previewFilePath, bundle.payload, { encoding: 'utf8', mode: 0o600 })
+  const flags =
+    fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_EXCL | (fsConstants.O_NOFOLLOW || 0)
+  const handle = await open(previewFilePath, flags, 0o600)
+  let wrote = false
+  try {
+    await handle.writeFile(bundle.payload, { encoding: 'utf8' })
+    wrote = true
+  } finally {
+    try {
+      await handle.close()
+    } finally {
+      if (!wrote) {
+        await deletePreviewFile(previewFilePath)
+      }
+    }
+  }
   return previewFilePath
 }
 
-function deletePreviewFile(filePath: string): void {
+async function deletePreviewFile(filePath: string): Promise<void> {
   try {
-    if (existsSync(filePath)) {
-      unlinkSync(filePath)
+    if (isSafeOwnedDirectory(await lstat(dirname(filePath)))) {
+      await unlink(filePath)
     }
   } catch {
     /* best effort */
   }
-}
-
-function isTicketId(value: unknown): value is string {
-  return typeof value === 'string' && /^[A-Za-z0-9_-]{16,64}$/.test(value)
 }
 
 async function confirmBundleUpload(bundle: CollectedBundle): Promise<boolean> {
@@ -203,9 +237,7 @@ async function confirmBundleUpload(bundle: CollectedBundle): Promise<boolean> {
 }
 
 export function registerDiagnosticsHandlers(ipc: IpcHandleRegistrar = ipcMain): void {
-  ipc.handle('diagnostics:getStatus', (): DiagnosticsStatus => {
-    return getDiagnosticsStatus()
-  })
+  ipc.handle('diagnostics:getStatus', (): DiagnosticsStatus => getDiagnosticsStatus())
 
   ipc.handle(
     'diagnostics:collectBundle',
@@ -228,7 +260,7 @@ export function registerDiagnosticsHandlers(ipc: IpcHandleRegistrar = ipcMain): 
         orcaChannel: resolveDiagnosticOrcaChannel(),
         ...(lookbackMinutes !== undefined ? { lookbackMinutes } : {})
       })
-      rememberBundle(bundle)
+      await rememberBundle(bundle)
       return toBundlePreview(bundle)
     }
   )
@@ -262,30 +294,33 @@ export function registerDiagnosticsHandlers(ipc: IpcHandleRegistrar = ipcMain): 
       })
       const uploadedPending = pendingBundles.get(bundle.bundleSubmissionId)
       if (uploadedPending) {
-        deletePendingBundle(bundle.bundleSubmissionId)
+        await deletePendingBundle(bundle.bundleSubmissionId)
       }
       return result
     }
   )
 
   ipc.handle('diagnostics:openBundlePreview', async (_event, bundleSubmissionId: unknown) => {
-    const previewFilePath = getPendingPreviewFilePath(bundleSubmissionId)
+    const { id, previewFilePath } = getPendingPreviewFilePath(bundleSubmissionId)
+    if (!(await isSafeOwnedPreviewFile(previewFilePath))) {
+      throw diagnosticsBundleFailure('previewOpenFailed')
+    }
     const errorMessage = await shell.openPath(previewFilePath)
     if (errorMessage) {
       throw diagnosticsBundleFailure('previewOpenFailed')
     }
-    const pending = pendingBundles.get(bundleSubmissionId as string)
+    const pending = pendingBundles.get(id)
     if (pending) {
       pending.previewOpened = true
     }
   })
 
-  ipc.handle('diagnostics:discardBundlePreview', (_event, bundleSubmissionId: unknown) => {
+  ipc.handle('diagnostics:discardBundlePreview', (_event, bundleSubmissionId: unknown) =>
     discardPendingBundle(bundleSubmissionId)
-  })
+  )
 
   ipc.handle('diagnostics:deleteBundle', async (_event, ticketId: unknown): Promise<void> => {
-    if (!isTicketId(ticketId)) {
+    if (!isDiagnosticId(ticketId)) {
       throw new Error('ticketId has invalid format')
     }
     const tokenEndpoint = resolveDiagnosticTokenEndpoint()

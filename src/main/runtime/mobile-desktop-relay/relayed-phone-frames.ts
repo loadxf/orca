@@ -17,17 +17,17 @@ import {
   readTerminalStreamFrameId,
   writeTerminalStreamFrameId
 } from '../../../shared/terminal/stream/terminal-stream-protocol'
+import { rewriteRelayedClientIdentityParams } from './relayed-phone-identity-rewrite'
 
 const STRIPPED_ENVELOPE_FIELDS = new Set(['deviceToken', 'executionHost'])
 
-// Swap every desktop-token occurrence, including composite subscription ids; field lists silently rot.
 export function rewriteRelayedPhoneRequest(
   frame: string,
   phoneDesktopToken: string,
   phoneHostToken: string,
   requestId?: string
 ): string {
-  const parsed: unknown = JSON.parse(frame.split(phoneDesktopToken).join(phoneHostToken))
+  const parsed: unknown = JSON.parse(frame)
   if (!isRecord(parsed)) {
     throw new Error('relayed_phone_frame_not_an_object')
   }
@@ -35,6 +35,14 @@ export function rewriteRelayedPhoneRequest(
   const forwarded = Object.fromEntries(
     Object.entries(parsed).filter(([field]) => !STRIPPED_ENVELOPE_FIELDS.has(field))
   )
+  if ('params' in forwarded) {
+    forwarded.params = rewriteRelayedClientIdentityParams(
+      forwarded.params,
+      forwarded.method,
+      phoneDesktopToken,
+      phoneHostToken
+    )
+  }
   return JSON.stringify(requestId === undefined ? forwarded : { ...forwarded, id: requestId })
 }
 

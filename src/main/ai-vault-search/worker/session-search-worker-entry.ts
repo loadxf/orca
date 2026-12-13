@@ -1,12 +1,13 @@
 import { SessionSearchToolPurge } from '../storage/session-search-tool-purge'
 import { readIndexGeneration } from '../storage/session-search-index-generation'
 import { parentPort } from 'node:worker_threads'
-import SyncDatabase from '../../sqlite/sync-database'
 import { withSpan, setActiveSink } from '../../observability/tracer'
 import { SessionSearchStore } from '../storage/session-search-store'
 import type { SessionSearchStateCounts } from '../storage/session-search-store-types'
-import { SessionSearchEngine } from '../query/session-search-engine'
-import { createSessionSearchService } from '../session-search-service'
+import {
+  replaceSessionSearchWorkerReader,
+  type SessionSearchWorkerReader
+} from './session-search-worker-reader'
 import { PARTIAL_FILE_CURSOR } from '../storage/session-search-file-cursor'
 import type { SessionSearchFileWrite } from '../storage/session-search-index-writer'
 import type { TranscriptSessionIdentity } from '../../ai-vault/transcripts/session-transcript-consumers'
@@ -24,8 +25,7 @@ setActiveSink({
 
 let store: SessionSearchStore | null = null
 let toolPurge: SessionSearchToolPurge | null = null
-let reader: SyncDatabase | null = null
-let engine: SessionSearchEngine | null = null
+let activeReader: SessionSearchWorkerReader | null = null
 let dataVersion: unknown
 let counts: SessionSearchStateCounts = {
   current: 0,
@@ -130,9 +130,9 @@ async function execute({
 }: Protocol.SearchWorkerRequest): Promise<Protocol.SearchWorkerResponse> {
   if (c.op === 'open') {
     if (c.reader) {
-      reader = new SyncDatabase(c.path, { readonly: true, fileMustExist: true })
-      engine = new SessionSearchEngine(reader, { retentionCutoffMs: c.cutoff })
-      reader.pragma('query_only = ON')
+      const previous = activeReader
+      activeReader = null
+      activeReader = replaceSessionSearchWorkerReader(previous, c.path, c.cutoff)
       return { id }
     }
     const onMessagesChanged = (n: number): void => {
@@ -159,18 +159,10 @@ async function execute({
     return { id, snapshot: snapshot(), counts, generation: readIndexGeneration(store.connection) }
   }
   if (c.op === 'query') {
-    if (!engine) {
+    if (!activeReader) {
       throw new Error('Search reader is not open')
     }
-    const service = createSessionSearchService({
-      engine,
-      indexer: {
-        status: () => {
-          throw new Error('Reader has no indexer')
-        },
-        reconcile: async () => undefined
-      }
-    })
+    const { service } = activeReader
     return {
       id,
       result: await withSpan('aiVault.search.query', () => service.search(c.request, c.scope))
@@ -300,7 +292,9 @@ parentPort?.on('message', (request: Protocol.SearchWorkerRequest) => {
       pendingCount -= 1
       if (pendingCount === 0) {
         idleShrink.schedule(() =>
-          pendingCount === 0 && writes.size === 0 ? (reader ?? store?.connection ?? null) : null
+          pendingCount === 0 && writes.size === 0
+            ? (activeReader?.reader ?? store?.connection ?? null)
+            : null
         )
       }
     }

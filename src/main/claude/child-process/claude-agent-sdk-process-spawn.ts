@@ -17,6 +17,7 @@ import {
 } from '../../provider-relay/app-provider-relays'
 import { CLAUDE_RELAY_WORK_MARKERS } from '../relay/claude-relay-markers'
 import { claudeLaunchToolsKey, claudeRelayKeepFor } from '../relay/claude-relay-kept-mode'
+import { forkClaudeFenceKey, plannedForkClaudeFence } from '../../fork-bots/fork-memory-fence'
 import { ClaudeRelaySpawnStandIn } from '../relay/claude-relay-spawn-stand-in'
 import { relayedClaudeChildTree } from '../relay/claude-relayed-child-tree'
 import { claudeRelaySdkRecordTaking } from '../relay/claude-relay-sdk-record-taking'
@@ -81,8 +82,11 @@ export function createClaudeCodeProcessSpawn(
     prefixArgs?: readonly string[]
     /** The chat whose agent should run under the terminal daemon, so it outlives a restart. */
     relayChatKey?: string
-    /** Its MCP servers, keyed in the relay's note so a reattach knows the set it launched with. */
-    options?: { mcpServers?: Readonly<Record<string, McpServerConfig>> }
+    /** Its MCP servers and settings, keyed in the relay's note so a reattach knows what it launched with. */
+    options?: {
+      mcpServers?: Readonly<Record<string, McpServerConfig>>
+      settings?: string | Record<string, unknown>
+    }
   },
   onStdout?: (chunk: Buffer | string) => void
 ): ClaudeCodeProcessSpawn {
@@ -129,10 +133,11 @@ export function createClaudeCodeProcessSpawn(
       bound = (async () => {
         // A key that can't be made leaves the note without one: a later reattach starts afresh.
         const toolsKey = await claudeLaunchToolsKey(launch?.options?.mcpServers).catch(() => '')
+        const fenceKey = forkClaudeFenceKey(plannedForkClaudeFence(launch?.options)?.deny ?? [])
         const kept = await launchRelayedProviderProcess(processLaunch, {
           chatKey: relayChatKey,
           markers: CLAUDE_RELAY_WORK_MARKERS,
-          keep: claudeRelayKeepFor(args, toolsKey),
+          keep: claudeRelayKeepFor(args, toolsKey, fenceKey),
           inheritedEnv,
           only: 'spawn'
         })

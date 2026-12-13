@@ -24,6 +24,8 @@ import { ClaudeSlashCommandCatalog } from '../../command-catalog/claude-slash-co
 import type { ClaudeStructuredLaunch } from '../launch/claude-structured-launch-resolution'
 import type { ClaudeAcquisitionLaunch } from '../launch/claude-structured-acquisition-launch'
 import type { ClaudeNamingGeneration } from '../../conversation-naming/claude-naming-generation'
+import { keptClaudeAgentRelay } from '../../relay/claude-kept-agent-connection'
+import { recordForkLaunchedFence } from '../../../fork-bots/fork-memory-fence'
 import { readClaudeStartupFacts } from './claude-structured-session-startup'
 
 function claudeSessionInitialization(input: {
@@ -102,6 +104,11 @@ export function createClaudeSessionPublication(input: {
   >
 }): { acquisition: AgentSessionAcquisition; session: ClaudeSession } {
   const acquisitionGeneration = mintClaudeAcquisitionGeneration(input.deps)
+  recordForkLaunchedFence(
+    input.request.identity.sessionId,
+    input.launch.options,
+    keptClaudeAgentRelay(input.connection)?.fenceMatches ?? true
+  )
   const linkId = input.deps.mintLinkId?.()
   const link = claudeProviderHandleLink({
     sessionId: input.launch.providerSessionId,

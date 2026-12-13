@@ -10,6 +10,96 @@ import {
   OPENCODE_SQLITE_RESPONSE_MAX_BYTES
 } from './session-scanner-opencode-sqlite-process-framing'
 
+const VALID_PLATFORMS = new Set<string>([
+  'aix',
+  'android',
+  'darwin',
+  'freebsd',
+  'haiku',
+  'linux',
+  'openbsd',
+  'sunos',
+  'win32',
+  'cygwin',
+  'netbsd'
+])
+
+function isValidNativeOrHermesRequest(value: unknown): boolean {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'dbPath' in value &&
+    typeof value.dbPath === 'string' &&
+    'sessionId' in value &&
+    typeof value.sessionId === 'string' &&
+    (!('limit' in value) ||
+      (typeof value.limit === 'number' &&
+        Number.isSafeInteger(value.limit) &&
+        value.limit > 0 &&
+        value.limit <= 2400)) &&
+    (!('beforeMessageRowId' in value) ||
+      (typeof value.beforeMessageRowId === 'number' &&
+        Number.isSafeInteger(value.beforeMessageRowId) &&
+        value.beforeMessageRowId >= 0))
+  )
+}
+
+function isValidParseOrCaptureRequest(value: unknown): boolean {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'dbPath' in value &&
+    typeof value.dbPath === 'string' &&
+    'sessionId' in value &&
+    typeof value.sessionId === 'string' &&
+    'platform' in value &&
+    typeof value.platform === 'string' &&
+    VALID_PLATFORMS.has(value.platform) &&
+    (!('fullFirstUserPrompt' in value) || typeof value.fullFirstUserPrompt === 'boolean')
+  )
+}
+
+// Keyed by OpenCodeSqliteWorkerRequest['kind'] so new protocol kinds fail typecheck until validated.
+const REQUEST_VALIDATORS: Record<OpenCodeSqliteWorkerRequest['kind'], (value: unknown) => boolean> =
+  {
+    'native-page': isValidNativeOrHermesRequest,
+    'native-signal': isValidNativeOrHermesRequest,
+    'hermes-history': isValidNativeOrHermesRequest,
+    'hermes-exists': isValidNativeOrHermesRequest,
+    'fork-coverage': (value) =>
+      typeof value === 'object' &&
+      value !== null &&
+      'dbPath' in value &&
+      typeof value.dbPath === 'string' &&
+      'sessionId' in value &&
+      typeof value.sessionId === 'string' &&
+      'sourceSessionId' in value &&
+      typeof value.sourceSessionId === 'string',
+    'stored-session-ids': (value) =>
+      typeof value === 'object' &&
+      value !== null &&
+      'dbPath' in value &&
+      typeof value.dbPath === 'string' &&
+      'sessionIds' in value &&
+      Array.isArray(value.sessionIds) &&
+      value.sessionIds.every((id) => typeof id === 'string'),
+    list: (value) =>
+      typeof value === 'object' &&
+      value !== null &&
+      'dbPaths' in value &&
+      Array.isArray(value.dbPaths) &&
+      value.dbPaths.every((path) => typeof path === 'string') &&
+      'limit' in value &&
+      (value.limit === null ||
+        (typeof value.limit === 'number' && Number.isSafeInteger(value.limit) && value.limit >= 0)),
+    parse: isValidParseOrCaptureRequest,
+    capture: isValidParseOrCaptureRequest
+  }
+
+function isKnownRequestKind(kind: unknown): kind is OpenCodeSqliteWorkerRequest['kind'] {
+  return typeof kind === 'string' && Object.hasOwn(REQUEST_VALIDATORS, kind)
+}
+
 function validRequest(value: unknown): value is OpenCodeSqliteWorkerRequest {
   if (
     typeof value !== 'object' ||
@@ -17,6 +107,7 @@ function validRequest(value: unknown): value is OpenCodeSqliteWorkerRequest {
     !('id' in value) ||
     !Number.isSafeInteger(value.id) ||
     !('kind' in value) ||
+    !isKnownRequestKind(value.kind) ||
     ('agent' in value &&
       value.agent !== 'opencode2' &&
       value.agent !== 'zcode' &&
@@ -29,70 +120,7 @@ function validRequest(value: unknown): value is OpenCodeSqliteWorkerRequest {
   ) {
     return false
   }
-  if (
-    value.kind === 'native-page' ||
-    value.kind === 'native-signal' ||
-    value.kind === 'hermes-history' ||
-    value.kind === 'hermes-exists'
-  ) {
-    return (
-      'dbPath' in value &&
-      typeof value.dbPath === 'string' &&
-      'sessionId' in value &&
-      typeof value.sessionId === 'string' &&
-      (!('limit' in value) ||
-        (typeof value.limit === 'number' &&
-          Number.isSafeInteger(value.limit) &&
-          value.limit > 0 &&
-          value.limit <= 2400)) &&
-      (!('beforeMessageRowId' in value) ||
-        (typeof value.beforeMessageRowId === 'number' &&
-          Number.isSafeInteger(value.beforeMessageRowId) &&
-          value.beforeMessageRowId >= 0))
-    )
-  }
-  if (value.kind === 'stored-session-ids') {
-    return (
-      'dbPath' in value &&
-      typeof value.dbPath === 'string' &&
-      'sessionIds' in value &&
-      Array.isArray(value.sessionIds) &&
-      value.sessionIds.every((id) => typeof id === 'string')
-    )
-  }
-  if (value.kind === 'list') {
-    return (
-      'dbPaths' in value &&
-      Array.isArray(value.dbPaths) &&
-      value.dbPaths.every((path) => typeof path === 'string') &&
-      'limit' in value &&
-      (value.limit === null ||
-        (typeof value.limit === 'number' && Number.isSafeInteger(value.limit) && value.limit >= 0))
-    )
-  }
-  return (
-    (value.kind === 'parse' || value.kind === 'capture') &&
-    'dbPath' in value &&
-    typeof value.dbPath === 'string' &&
-    'sessionId' in value &&
-    typeof value.sessionId === 'string' &&
-    'platform' in value &&
-    typeof value.platform === 'string' &&
-    [
-      'aix',
-      'android',
-      'darwin',
-      'freebsd',
-      'haiku',
-      'linux',
-      'openbsd',
-      'sunos',
-      'win32',
-      'cygwin',
-      'netbsd'
-    ].includes(value.platform) &&
-    (!('fullFirstUserPrompt' in value) || typeof value.fullFirstUserPrompt === 'boolean')
-  )
+  return REQUEST_VALIDATORS[value.kind](value)
 }
 
 if (!isMainThread) {

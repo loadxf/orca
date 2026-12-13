@@ -1,4 +1,5 @@
 import { getSshConnectionStore } from '../ipc/ssh/ssh'
+import { getRuntimeOwnedSshTargetId } from '../ssh/targets/ssh-target-runtime-ownership'
 import { connectRegisteredSshTarget } from '../ssh/targets/ssh-target-registry'
 import {
   disconnectRegisteredSshTarget,
@@ -35,6 +36,7 @@ export async function connectRuntimeOwnedSshTarget(args: {
   if (!store) {
     throw new Error('SSH handlers are not registered.')
   }
+  const existed = store.getTarget(getRuntimeOwnedSshTargetId(args.runtimeId)) !== undefined
   const target = store.upsertRuntimeOwnedTarget(args.runtimeId, args.connection.target)
   let environmentId: string
   try {
@@ -47,8 +49,10 @@ export async function connectRuntimeOwnedSshTarget(args: {
     }
     environmentId = state.managedServer.environmentId
   } catch (error) {
-    // Upsert persisted the target; remove it on failure to avoid orphaning it.
-    await removeRuntimeOwnedSshTarget(target.id).catch(() => undefined)
+    // Only roll back newly created targets (initial provisioning); keep pre-existing targets intact for retry.
+    if (!existed) {
+      await removeRuntimeOwnedSshTarget(target.id).catch(() => undefined)
+    }
     throw error
   }
   return { targetId: target.id, target, environmentId }

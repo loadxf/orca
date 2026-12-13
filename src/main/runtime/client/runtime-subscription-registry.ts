@@ -92,6 +92,34 @@ export class RuntimeSubscriptionRegistry {
     connectionId?: string,
     throughVersion?: number
   ): boolean {
+    if (!this.canCleanupForConnection(subscriptionId, connectionId, throughVersion)) {
+      return false
+    }
+    if (this.cleanups.has(subscriptionId)) {
+      this.cleanup(subscriptionId)
+    }
+    return true
+  }
+
+  async cleanupAndWaitIfOwnedByConnection(
+    subscriptionId: string,
+    connectionId?: string,
+    throughVersion?: number
+  ): Promise<boolean> {
+    if (!this.canCleanupForConnection(subscriptionId, connectionId, throughVersion)) {
+      return false
+    }
+    if (this.cleanups.has(subscriptionId)) {
+      await this.cleanupAndWait(subscriptionId)
+    }
+    return true
+  }
+
+  private canCleanupForConnection(
+    subscriptionId: string,
+    connectionId?: string,
+    throughVersion?: number
+  ): boolean {
     const entry = this.cleanups.get(subscriptionId)
     if (!entry) {
       return true
@@ -99,11 +127,7 @@ export class RuntimeSubscriptionRegistry {
     if (throughVersion !== undefined && entry.version > throughVersion) {
       return false
     }
-    if (connectionId && this.connectionBySubscription.get(subscriptionId) !== connectionId) {
-      return false
-    }
-    this.cleanup(subscriptionId)
-    return true
+    return this.connectionBySubscription.get(subscriptionId) === (connectionId || undefined)
   }
 
   cleanup(subscriptionId: string): void {
