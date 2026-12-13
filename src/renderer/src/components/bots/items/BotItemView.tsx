@@ -385,6 +385,8 @@ export function BotItemBody({
                               item={item}
                               view={view}
                               place="view"
+                              // Its own box is right here: nothing else opens.
+                              openItem={(words) => answerFromCard(words ?? '')}
                             />
                           ) : null}
                         </section>

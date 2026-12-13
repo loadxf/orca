@@ -281,8 +281,7 @@ export function botItemAskAdvice({
     ) {
       found.add('prose_choices')
     }
-    // A pick-several question with no options is left to the owner's own words.
-    if (bare.some((question) => !question.multi)) {
+    if (bare.length > 0) {
       found.add('no_options')
     }
     words = [...written, ...options.map(prose)].join('\n')

@@ -29,6 +29,7 @@ import { NativeChatUserBubble } from '../messages/rows/NativeChatUserBubble'
 import { NativeChatUserMessageBody } from '../messages/rows/NativeChatUserMessageBody'
 import { useBotItemChipPreview } from './bot-item-chip-preview'
 import { NativeChatBotItemNeedsYouCards } from './NativeChatBotItemNeedsYouCards'
+import { botItemNoteNeedsYou } from '../../../../../shared/bots/bot-item-needs-you-card'
 import {
   botItemNoteLines,
   botItemNoteRunLine,
@@ -396,7 +397,9 @@ export function NativeChatBotItemNoteRow({
   const ownerLabel = ownerName
     ? t('bots.items.chat.forBot', 'For {{name}}', { name: ownerName })
     : undefined
-  return (
+  // A run of quick moves ending in Needs you carries the card its last such move holds.
+  const asked = note.run.findLast((change) => botItemNoteNeedsYou(change).length > 0)
+  const row = (
     <NativeChatEventRow
       icon={<ListTodo className="size-3.5" aria-hidden />}
       label={lineLabel(line, ownerLabel)}
@@ -413,5 +416,13 @@ export function NativeChatBotItemNoteRow({
     >
       <LineWords line={line} allChips onAllChips={() => {}} ownerName={ownerName} />
     </NativeChatEventRow>
+  )
+  return asked ? (
+    <div className="flex flex-col gap-1.5">
+      {row}
+      <NativeChatBotItemNeedsYouCards note={{ ...asked, owner: note.owner }} />
+    </div>
+  ) : (
+    row
   )
 }

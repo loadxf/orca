@@ -294,6 +294,28 @@ export function botItemAskLine(
   }
 }
 
+/** The item's open prose question (a Needs you comment with no question lines) as a line the box can
+ *  name. The box never names it unasked: only an answer begun on its card does. */
+export function botItemProseQuestionLine(
+  item: Pick<BotItem, 'question' | 'status' | 'waitingAsk'>
+): BotItemWaitingLine | null {
+  const { question } = item
+  if (
+    item.status !== 'needs_you' ||
+    !question ||
+    question.decisions?.length ||
+    (item.waitingAsk !== undefined && item.waitingAsk !== question.eventId)
+  ) {
+    return null
+  }
+  return {
+    id: `${question.eventId}:0`,
+    eventId: question.eventId,
+    line: botItemQuestionLine(question.gist || question.text),
+    replies: false
+  }
+}
+
 /** What the comment box replies to while the agent waits: the first open line of its ask, with
  *  `replies` when that line has quick replies. The item's own question stands in until its event is
  *  read. A Needs you comment that asks no question has nothing to reply to. */

@@ -29,6 +29,11 @@ import { mobileBotAvatarSource } from './host-bot-row-facts'
 import { MobileBotFaceStack } from './MobileBotFaceStack'
 import { openBotItemFile } from './items/bot-item-file-open'
 import { MobileBotItemPage } from './items/MobileBotItemPage'
+import {
+  MobileBotItemNeedsYouAnswers,
+  MobileBotNeedsYouItemRow
+} from './items/MobileBotItemNeedsYouAnswers'
+import { botItemAskCardKey } from './items/bot-item-ask-card-drafts'
 import { MobileBotGroupItemsAllClear } from './items/MobileBotItemsAllClear'
 import { MobileBotItemRow } from './items/MobileBotItemRow'
 import { MobileBotItemSheets, type BotItemSheet } from './items/MobileBotItemSheets'
@@ -224,7 +229,29 @@ export function MobileBotGroupItems({
               items={groups.needs_you}
               now={now}
               disabled={failed}
-              renderItem={(item) => row(item, id)}
+              renderItem={(item) => {
+                const owner = ownerOf.get(item.uid)
+                return owner ? (
+                  <MobileBotNeedsYouItemRow key={item.uid} row={row(item, id)}>
+                    <MobileBotItemNeedsYouAnswers
+                      client={client}
+                      itemKey={botItemAskCardKey(hostBotsKey(hostId), owner.id, item.uid)}
+                      hostId={hostId}
+                      hostName={hostName}
+                      botName={owner.name}
+                      item={item}
+                      disabled={failed}
+                      showToast={showToast}
+                      refresh={retry}
+                      onOpen={() =>
+                        walk.open(item, botItemWalkOf(groups, groups.closed.length, item.uid))
+                      }
+                    />
+                  </MobileBotNeedsYouItemRow>
+                ) : (
+                  row(item, id)
+                )
+              }}
               onOpenAsk={(ask) => {
                 const bot = askBots.get(ask.key)
                 openPhoneAsk(ask, {

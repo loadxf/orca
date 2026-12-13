@@ -300,12 +300,19 @@ function BotItemGroup({
       listItem={listItem ?? tabbable === undefined}
     />
   )
-  // A Needs you row carries its question and quick replies under it, read only while shown.
+  // A Needs you row carries its question and quick replies under it, read only while shown. Its
+  // answer in the box opens the item as the row does, in this panel or a group's.
   const needsYouRow = (item: BotItem, folded: boolean): React.JSX.Element => (
     <div key={item.uid} role="listitem">
       {row(item, undefined, false)}
       {folded ? null : (
-        <BotItemNeedsYouCard bot={owner.botOf(item)} uid={item.uid} listed={item} place="list" />
+        <BotItemNeedsYouCard
+          bot={owner.botOf(item)}
+          uid={item.uid}
+          listed={item}
+          place="list"
+          open={() => onAction(item, { kind: 'open' })}
+        />
       )}
     </div>
   )

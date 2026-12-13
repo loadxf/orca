@@ -20,6 +20,8 @@ import {
   type BotItemNoteLineChat
 } from '../../../../../../src/shared/bots/bot-item-note-lines'
 import { botItemStatusName } from '../../../../../../src/shared/bots/bot-item-status-name'
+import { botItemNoteNeedsYou } from '../../../../../../src/shared/bots/bot-item-needs-you-card'
+import { MobileNativeChatBotItemNeedsYouCards } from './MobileNativeChatBotItemNeedsYouCards'
 import { BotChatOpenContext, BotItemOpenContext } from '../../../../bots/bot-item-open'
 import { MobileBotItemCommentImages } from '../../../../bots/items/MobileBotItemCommentAttachments'
 import { MobileBotItemStatusIcon } from '../../../../bots/items/MobileBotItemStatusIcon'
@@ -310,6 +312,10 @@ export function MobileNativeChatBotItemNoteRow({
   const lines = noteLines(note, t)
   const ownerName = resolveBotItemOwnerName(note.owner)
   const firstActivityIndex = lines.findIndex((line) => line.kind === 'line')
+  // A run of quick moves ending in Needs you carries the card its last such move holds.
+  const asked = note.run
+    ? note.run.findLast((change) => botItemNoteNeedsYou(change).length > 0)
+    : note
   return (
     <View style={styles.row} testID={mobileNativeChatRowId(rowId)}>
       {lines.map((line, index) =>
@@ -330,6 +336,9 @@ export function MobileNativeChatBotItemNoteRow({
           />
         )
       )}
+      {asked ? (
+        <MobileNativeChatBotItemNeedsYouCards note={{ ...asked, owner: note.owner }} />
+      ) : null}
     </View>
   )
 }

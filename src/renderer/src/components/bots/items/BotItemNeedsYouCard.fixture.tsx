@@ -1,5 +1,6 @@
 // The Needs you card in a chat and under a Needs you row: an ask with options, an ask of several, a
-// question the agent gave no options, a prose question, and a move to Needs you with no question.
+// question the agent gave no options (one pick or several), a prose question, and a move to Needs you
+// with no question.
 import { defineFixture } from '../../../component-fixtures/component-fixture'
 import { fixtureCos } from '../../../component-fixtures/fixture-bot-panel'
 import { stubBots } from '../../../component-fixtures/fixture-bots'
@@ -78,9 +79,19 @@ const CASES: Record<string, { item: BotItem; events: BotItemEvent[] }> = {
     ask({ questions: [{ prompt: 'Rename the settings page to Preferences?', options: [] }] }),
     'Settings copy pass'
   ),
+  severalNoOptions: asked(
+    17,
+    ask({
+      questions: [{ prompt: 'Which regions should get it first?', options: [], multi: true }]
+    }),
+    'Staged rollout'
+  ),
+  // Context first, the question on its last line.
   prose: asked(
     15,
-    { text: 'The import found 40 duplicate contacts. Should I merge them into one list?' },
+    {
+      text: 'The import found 40 duplicate contacts.\n\nShould I merge them into one list or keep them separate?'
+    },
     'Clean up contacts'
   ),
   bare: (() => {
@@ -105,7 +116,13 @@ function read(item: BotItem, events: BotItemEvent[]): BotItemViewRead {
 function Card({ id, place }: { id: string; place: 'chat' | 'list' }): React.JSX.Element {
   const { item, events } = CASES[id]!
   return (
-    <BotItemNeedsYouAnswers bot={fixtureCos} item={item} view={read(item, events)} place={place} />
+    <BotItemNeedsYouAnswers
+      bot={fixtureCos}
+      item={item}
+      view={read(item, events)}
+      place={place}
+      openItem={() => {}}
+    />
   )
 }
 
@@ -144,13 +161,27 @@ export const inList = defineFixture({
   render: () => <List />
 })
 
-// Keyboard: Tab reaches the first reply, its focus ring visible.
+// Keyboard: Tab reaches the first reply, its focus ring visible (the chat's at full strength).
 export const focused = defineFixture({
   width: 360,
   setup: () => stubBots([fixtureCos]),
   render: () => (
     <div className="bg-sidebar py-2">
       <Card id="prose" place="list" />
+    </div>
+  ),
+  interact: async (frame) => {
+    frame.querySelector<HTMLButtonElement>('button')?.focus()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  }
+})
+
+export const focusedInChat = defineFixture({
+  width: 480,
+  setup: () => stubBots([fixtureCos]),
+  render: () => (
+    <div className="native-chat-appearance p-4">
+      <Card id="bare" place="chat" />
     </div>
   ),
   interact: async (frame) => {

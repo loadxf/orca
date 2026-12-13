@@ -45,6 +45,11 @@ import { openPhoneAsk, type PhoneAsk, type PhoneAskOpeners } from './phone-needs
 import type { BotItemSheet } from './MobileBotItemSheets'
 import type { PhoneBotItems } from './use-phone-bot-items'
 import { shownRowCount } from '../../../../src/shared/list-overflow'
+import { botItemAskCardKey } from './bot-item-ask-card-drafts'
+import {
+  MobileBotItemNeedsYouAnswers,
+  MobileBotNeedsYouItemRow
+} from './MobileBotItemNeedsYouAnswers'
 
 export function MobileBotItemsTab({
   bot,
@@ -64,6 +69,8 @@ export function MobileBotItemsTab({
   asks,
   askOpeners,
   client,
+  hostKey,
+  hostId,
   showToast
 }: {
   bot: PhoneBot
@@ -88,6 +95,9 @@ export function MobileBotItemsTab({
   asks: readonly PhoneAsk[]
   askOpeners: PhoneAskOpeners
   client: RpcClient | null
+  /** The bot's host, as the item's page keys its pending comments and draft. */
+  hostKey: string
+  hostId: string
   showToast: (message: string) => void
 }) {
   const styles = useThemedStyles(stylesSheet)
@@ -214,7 +224,26 @@ export function MobileBotItemsTab({
           items={groups.needs_you}
           now={now}
           disabled={disabled}
-          renderItem={(item) => row(item, id)}
+          renderItem={(item) =>
+            selecting ? (
+              row(item, id)
+            ) : (
+              <MobileBotNeedsYouItemRow key={item.uid} row={row(item, id)}>
+                <MobileBotItemNeedsYouAnswers
+                  client={client}
+                  itemKey={botItemAskCardKey(hostKey, bot.id, item.uid)}
+                  hostId={hostId}
+                  hostName={hostName}
+                  botName={botName}
+                  item={item}
+                  disabled={disabled}
+                  showToast={showToast}
+                  refresh={items.retry}
+                  onOpen={() => onOpen(item, botItemWalkOf(groups, closedTotal, item.uid))}
+                />
+              </MobileBotNeedsYouItemRow>
+            )
+          }
           onOpenAsk={(ask) => openPhoneAsk(ask, askOpeners)}
           client={client}
           onSkipFailed={showToast}

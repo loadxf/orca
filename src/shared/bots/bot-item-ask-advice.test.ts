@@ -19,11 +19,11 @@ describe('botItemAskAdvice', () => {
     expect(botItemAskAdvice({ ask: bare })?.codes).toContain('prose_choices')
   })
 
-  it('asks for options on a one-pick question that has none', () => {
+  it('asks for options on a question that has none, one pick or several', () => {
     const bare = { questions: [{ prompt: 'Merge without the review?', options: [] }] }
     expect(botItemAskAdvice({ ask: bare })?.codes).toEqual(['no_options'])
     const several = { questions: [{ prompt: 'Which checks?', options: [], multi: true }] }
-    expect(botItemAskAdvice({ ask: several })).toBeNull()
+    expect(botItemAskAdvice({ ask: several })?.codes).toEqual(['no_options'])
   })
 
   it('reads a full-width question mark as the question', () => {

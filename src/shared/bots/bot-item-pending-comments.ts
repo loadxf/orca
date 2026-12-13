@@ -159,6 +159,9 @@ export type BotItemPendingComments = {
   ) => void
   retry: (id: string) => void
   discard: (id: string) => void
+  /** The pending comments as of now, ahead of the next render: a second click in the same moment
+   *  sees the first one's send. */
+  current: () => readonly BotItemPendingComment[]
 }
 
 const NONE: readonly BotItemPendingComment[] = []
@@ -339,7 +342,8 @@ export function createBotItemPendingCommentsHook({
           delivery.delivered?.(entry)
         }
         update(key, id, null)
-      }
+      },
+      current: () => read(key)
     }
   }
 }

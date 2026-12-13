@@ -9260,7 +9260,15 @@
     },
     "bots": {
       "unreadChats_one": "{{count}} unread chat",
-      "unreadChats_other": "{{count}} unread chats"
+      "unreadChats_other": "{{count}} unread chats",
+      "needsYou": {
+        "goAhead": "Go ahead",
+        "goAheadDetail": "Continue with your best judgment",
+        "holdOff": "Hold off",
+        "holdOffDetail": "Don’t continue until I reply",
+        "continueQuestion": "How should {{name}} continue?",
+        "sending": "Sending: {{answer}}"
+      }
     },
     "assistant": {
       "settings": {

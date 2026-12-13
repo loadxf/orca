@@ -2,14 +2,26 @@
 // with its options (detail, Recommended, pick several where the agent asked so), Other… for your own
 // words, one question at a time when there are several. The answers post as one comment naming the ask,
 // so the agent wakes once; lines left unanswered close as skipped. Not now folds it to the chat's strip.
+// A wait with no options to pick (a prose question, a bare move to Needs you) gets Go ahead / Hold off.
 import { useContext, useEffect, useRef, useState } from 'react'
 import { Alert, Keyboard, Pressable, Text } from 'react-native'
 import { ChevronUp } from 'lucide-react-native'
 import {
   botItemQuestionLine,
-  type BotItemQuestionShape
+  type BotItemQuestionShape,
+  type BotItemQuickReply
 } from '../../../../src/shared/bots/bot-item-ask'
 import { botItemAnswersText } from '../../../../src/shared/bots/bot-item-answer-lines'
+import {
+  botItemNeedsYouSend,
+  botItemNeedsYouTarget,
+  botItemShapeWithFallbackReplies,
+  type BotItemNeedsYouTarget
+} from '../../../../src/shared/bots/bot-item-needs-you-card'
+import type { BotItemPendingComment } from '../../../../src/shared/bots/bot-item-pending-comments'
+import { isBotItemReplyingTo } from '../../../../src/shared/bots/bot-item-replying'
+import type { BotItemQuestionStepsSend } from '../../../../src/shared/bots/use-bot-item-question-steps'
+import { usePhoneBotItemFallbackReplies } from './bot-item-fallback-replies'
 import { botItemWaitingAsk } from '../../../../src/shared/bots/bot-item-question-answers'
 import {
   BOT_ITEM_LIMITS,
@@ -37,7 +49,14 @@ import {
 } from './bot-item-ask-card-drafts'
 import { botItemHeldAnswersLimitNotice } from './bot-item-held-answers-notice'
 
-type OpenAsk = { askId: string; shape: BotItemQuestionShape; open: number[] }
+/** `target`: a prose question or a move to Needs you, which the card answers with the fallback
+ *  replies and posts as the desktop's Needs you card does, not as an ask's lines. */
+type OpenAsk = {
+  askId: string
+  shape: BotItemQuestionShape
+  open: number[]
+  target?: Exclude<BotItemNeedsYouTarget, { kind: 'ask' }>
+}
 
 // The answer box opens two lines tall under the question, not chat's three, and grows to the usual seven.
 const ANSWER_LINES = { min: 2, max: 7 }
@@ -95,27 +114,101 @@ const stripStylesSheet = themedStyleSheet((colors) => ({
 }))
 
 /** The waiting ask's lines no comment answered yet; the item's own copy of its question stands in until
- *  its event is read. */
-export function botItemOpenAsk(item: BotItem, events: readonly BotItemEvent[]): OpenAsk | null {
+ *  its event is read. A line the agent gave no options gets `fallback`; so does a prose question, and
+ *  a move to Needs you that asks nothing (`continueQuestion`), so every wait answers in one tap. */
+export function botItemOpenAsk(
+  item: BotItem,
+  events: readonly BotItemEvent[],
+  fallback: readonly BotItemQuickReply[],
+  continueQuestion: string
+): OpenAsk | null {
   const waiting = botItemWaitingAsk(item, events)
-  if (waiting) {
+  if (waiting && waiting.shape.decisions.length > 0) {
     const open = waiting.answers.flatMap((answer, index) => (answer ? [] : [index]))
-    return open.length > 0 ? { askId: waiting.askId, shape: waiting.shape, open } : null
+    return open.length > 0
+      ? {
+          askId: waiting.askId,
+          shape: botItemShapeWithFallbackReplies(waiting.shape, fallback),
+          open
+        }
+      : null
   }
   const { question } = item
   const decisions = question?.decisions
   if (
-    item.status !== 'needs_you' ||
-    !question ||
-    !decisions?.length ||
-    events.some((event) => event.id === question.eventId)
+    item.status === 'needs_you' &&
+    question &&
+    decisions?.length &&
+    !events.some((event) => event.id === question.eventId)
   ) {
+    return {
+      askId: question.eventId,
+      shape: botItemShapeWithFallbackReplies({ body: '', decisions }, fallback),
+      open: decisions.map((_, index) => index)
+    }
+  }
+  const target = botItemNeedsYouTarget(item, events)
+  if (!target || target.kind === 'ask') {
     return null
   }
   return {
-    askId: question.eventId,
-    shape: { body: '', decisions },
-    open: decisions.map((_, index) => index)
+    askId: target.kind === 'prose' ? target.questionId : target.moveId,
+    shape: {
+      body: '',
+      decisions: [
+        {
+          question: target.kind === 'prose' ? target.text : continueQuestion,
+          replies: [...fallback]
+        }
+      ]
+    },
+    open: [0],
+    target
+  }
+}
+
+type AskSend = (text: string, answering: { askId: string; skipped: readonly number[] }) => void
+
+/** The item page's open ask, whether a reply to it is on its way, and how its card posts: an ask's
+ *  lines as their quick replies do (`quick`), a prose question or a bare move as the desktop's Needs
+ *  you card does (through `send`). */
+export function usePhoneBotItemOpenAsk(
+  { item, events }: { item: BotItem | null; events: readonly BotItemEvent[] },
+  botName: string,
+  pending: readonly BotItemPendingComment[],
+  quick: AskSend,
+  send: BotItemQuestionStepsSend
+): { openAsk: OpenAsk | null; replying: boolean; answer: AskSend } {
+  const t = useMobileTranslation()
+  const fallback = usePhoneBotItemFallbackReplies()
+  const openAsk = item
+    ? botItemOpenAsk(
+        item,
+        events,
+        fallback,
+        t('fork.bots.needsYou.continueQuestion', 'How should {{name}} continue?', {
+          name: item.owner.name ?? botName
+        })
+      )
+    : null
+  const target = openAsk?.target
+  return {
+    openAsk,
+    // A reply already on its way answers its question, before the host's read says so; a move's
+    // answer is plain, so it is known by the move it names.
+    replying: pending.some((entry) =>
+      target?.kind === 'move'
+        ? !entry.failed && entry.origin === target.moveId
+        : isBotItemReplyingTo(entry, openAsk?.askId ?? null)
+    ),
+    answer: (text, answering) => {
+      if (!target) {
+        quick(text, answering)
+        return
+      }
+      const { questionId, plain, intent } = botItemNeedsYouSend(target, text)
+      send(text, [], questionId, plain, undefined, undefined, intent)
+    }
   }
 }
 

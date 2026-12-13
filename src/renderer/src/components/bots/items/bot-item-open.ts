@@ -1,6 +1,7 @@
 // Opening an item from outside the panel (a chat's item chip): that bot's Items tab shows it. The ask
 // names its bot and is taken once, by that bot's panel, however often panels remount. A Needs you
-// card's "answer in the box" opens it the same way, its words taken once by the item's comment box.
+// card's "answer in the box" leaves its words for the item's comment box, taken once when the item
+// opens, however its card's place opens it.
 import { useEffect, useSyncExternalStore } from 'react'
 import { botRefKey, type BotRef } from '@/lib/bot-hosts'
 import { useAppStore } from '@/store'
@@ -25,11 +26,10 @@ export function openBotItem(bot: BotRef, uid: string): void {
 let answer: (Request & { words: string }) | null = null
 const answerListeners = new Set<() => void>()
 
-/** Opens the item with its comment box answering the waiting question, `words` after the box's own. */
-export function openBotItemToAnswer(bot: BotRef, uid: string, words = ''): void {
+/** The item's comment box, once the item opens, answers its waiting question, `words` after its own. */
+export function requestBotItemAnswer(bot: BotRef, uid: string, words: string): void {
   answer = { bot: botRefKey(bot), uid, words }
   answerListeners.forEach((listener) => listener())
-  openBotItem(bot, uid)
 }
 
 function subscribeAnswer(listener: () => void): () => void {
