@@ -101,6 +101,11 @@ export function botMascotIdFrom(value: string): BotMascotId | null {
   return isBotMascotId(value) ? value : (LEGACY_BOT_MASCOTS.get(value) ?? null)
 }
 
+/** A phone's bots.list params: the mascots it draws, so the host lists them as mascots, not tile uploads. */
+export function botListParams(): { mascots: string[] } {
+  return { mascots: [...BOT_MASCOT_IDS] }
+}
+
 export function mascotAvatar(id: BotMascotId): string {
   return `${MASCOT_PREFIX}${id}`
 }

@@ -13,6 +13,16 @@ export const SettableBotAvatar = lazyZodSchema(() =>
     .transform(normalizeBotAvatar)
 )
 
+/** bots.list: `mascots` names the mascot ids the reader draws (`botListParams`). A phone that names none
+ *  predates them and is listed each mascot as an upload of its tile. Nothing here is ever refused, as before. */
+export const BotList = lazyZodSchema(() =>
+  z
+    .looseObject({
+      mascots: z.array(z.string().max(16)).max(256).optional().catch(undefined)
+    })
+    .catch({})
+)
+
 /** A square PNG, base64, that becomes the bot's picture. */
 export const BotAvatarUpload = lazyZodSchema(() =>
   z.object({

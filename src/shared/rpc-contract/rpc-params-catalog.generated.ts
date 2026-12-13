@@ -201,6 +201,7 @@ import {
 import {
   BotAvatarRead,
   BotAvatarUpload,
+  BotList,
   BotSlackIconUpload,
   BotSlackIconWanted
 } from './bot-avatar-params'
@@ -1493,7 +1494,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.linear.setDefaultBot': BotLinearDefaultBot,
   'bots.linear.state': null,
   'bots.linear.unlink': BotLinearWorkspace,
-  'bots.list': null,
+  'bots.list': BotList,
   'bots.lookAround.lookNow': BotLookNow,
   'bots.lookAround.set': BotLookAroundSet,
   'bots.memory.edit': BotMemoryEdit,

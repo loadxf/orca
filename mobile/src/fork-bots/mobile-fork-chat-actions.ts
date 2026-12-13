@@ -1,3 +1,4 @@
+import { botListParams } from '../../../src/shared/bot-avatar'
 import type { Bot } from '../../../src/shared/bot-types'
 import { BOT_AGENTS, type BotAgent } from '../../../src/shared/bots/bot-record-schemas'
 import type { BotLaunch } from '../../../src/shared/bots/bot-launch'
@@ -74,7 +75,7 @@ export async function fetchMobileAssistantBotId(client: RpcClient): Promise<stri
 }
 
 export async function fetchMobileHostBots(client: RpcClient): Promise<Bot[]> {
-  const raw = await sendMobileRpc(client, 'bots.list', undefined, 15_000)
+  const raw = await sendMobileRpc(client, 'bots.list', botListParams(), 15_000)
   if (!isRecord(raw) || !Array.isArray(raw.bots)) {
     return []
   }

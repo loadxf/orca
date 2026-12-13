@@ -1,5 +1,6 @@
 import * as z from 'zod'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../src/shared/execution-host/execution-host'
+import { botListParams } from '../../../src/shared/bot-avatar'
 import type { ConnectorCloudStatus } from '../../../src/shared/bots/connector-cloud-status'
 import {
   BOTS_CREATE_RUNTIME_CAPABILITY,
@@ -92,7 +93,7 @@ function joinBotsList(client: RpcClient, key: string): BotsListFlight {
     return out
   }
   const flight = {
-    reply: botsListRead.request(client).finally(() => flights.delete(key)),
+    reply: botsListRead.request(client, botListParams()).finally(() => flights.delete(key)),
     sentAt: hostBotsReadMark()
   }
   flights.set(key, flight)
@@ -119,7 +120,10 @@ export async function readHostBots(
       return { kind: 'no-capability' }
     }
     const flight = options
-      ? { reply: botsListRead.request(client, undefined, options), sentAt: hostBotsReadMark() }
+      ? {
+          reply: botsListRead.request(client, botListParams(), options),
+          sentAt: hostBotsReadMark()
+        }
       : joinBotsList(client, key)
     const reply = botsListRead.interpret(await flight.reply)
     if (!reply.accepted) {
