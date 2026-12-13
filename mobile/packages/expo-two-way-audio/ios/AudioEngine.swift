@@ -30,12 +30,7 @@ class AudioEngine {
         voiceIOFormat = format
         print("Voice IO format: \(String(describing: voiceIOFormat))")
 
-        engineConfigChangeObserver = NotificationCenter.default.addObserver(
-            forName: .AVAudioEngineConfigurationChange,
-            object: avAudioEngine,
-            queue: .main) { [weak self] _ in
-                self?.checkEngineIsRunning()
-            }
+        observeEngineConfigurationChange()
         sessionInterruptionObserver = NotificationCenter.default.addObserver(
             forName: AVAudioSession.interruptionNotification,
             object: AVAudioSession.sharedInstance(),
@@ -243,18 +238,34 @@ class AudioEngine {
         }
     }
 
+    private func observeEngineConfigurationChange() {
+        if let observer = engineConfigChangeObserver {
+            NotificationCenter.default.removeObserver(observer)
+        }
+        engineConfigChangeObserver = NotificationCenter.default.addObserver(
+            forName: .AVAudioEngineConfigurationChange,
+            object: avAudioEngine,
+            queue: .main) { [weak self] _ in
+                self?.checkEngineIsRunning()
+            }
+    }
+
     private func handleMediaServicesWereReset() {
         guard !isTornDown else { return }
         self.avAudioEngine.stop()
+        // Media services reset invalidates the engine and session config; rebuild both from scratch.
+        self.avAudioEngine = AVAudioEngine()
+        self.observeEngineConfigurationChange()
+        self.setupAudioSession()
         do {
             try self.setup()
+            try self.avAudioEngine.start()
         } catch {
             print("Could not rebuild the audio engine: \(error)")
-            tearDown()
-            onAudioInterruptionCallback?("blocked")
+            self.tearDown()
+            self.onAudioInterruptionCallback?("blocked")
             return
         }
-        self.start()
     }
 
     private func updateInputVolume() {
