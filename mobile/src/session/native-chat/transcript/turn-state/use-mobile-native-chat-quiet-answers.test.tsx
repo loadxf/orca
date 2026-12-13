@@ -78,7 +78,7 @@ function mount(inBotChat: boolean) {
       inBotChat
         ? createElement(
             MobileNativeChatBotIdentityContext.Provider,
-            { value: { name: 'Scout', avatar: { kind: 'mascot', id: 'A1' } } },
+            { value: { name: 'Scout', avatar: { kind: 'mascot', id: 'F01' } } },
             harness
           )
         : harness
