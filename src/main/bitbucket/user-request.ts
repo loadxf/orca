@@ -1,4 +1,4 @@
-import { authHeaders, type BitbucketAuthConfig } from './bitbucket-auth-config'
+import { authHeaders, hasAllowedBaseUrl, type BitbucketAuthConfig } from './bitbucket-auth-config'
 import { cancelUnreadResponseBody } from '../lib/unread-response-body'
 
 const USER_REQUEST_TIMEOUT_MS = 4000
@@ -12,7 +12,7 @@ export type RawBitbucketUser = {
 /** Network, server and decode failures do not prove the credentials are invalid. */
 export type BitbucketUserResult =
   | { ok: true; user: RawBitbucketUser | null }
-  | { ok: false; reason: 'rejected' | 'unreachable' }
+  | { ok: false; reason: 'rejected' | 'unreachable' | 'invalidBaseUrl' }
 
 export function accountNameFromUser(user: RawBitbucketUser | null): string | null {
   return user?.username ?? user?.display_name ?? user?.account_id ?? null
@@ -22,6 +22,9 @@ export async function fetchBitbucketUserResult(
   config: BitbucketAuthConfig,
   timeoutMs: number = USER_REQUEST_TIMEOUT_MS
 ): Promise<BitbucketUserResult> {
+  if (!hasAllowedBaseUrl(config)) {
+    return { ok: false, reason: 'invalidBaseUrl' }
+  }
   let response: Response
   try {
     const base = config.baseUrl.replace(/\/+$/, '')
@@ -47,7 +50,8 @@ export async function fetchBitbucketUserResult(
     return { ok: false, reason: response.status === 401 ? 'rejected' : 'unreachable' }
   }
   try {
-    return { ok: true, user: (await response.json()) as RawBitbucketUser }
+    const user: RawBitbucketUser = await response.json()
+    return { ok: true, user }
   } catch {
     return { ok: false, reason: 'unreachable' }
   }

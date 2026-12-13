@@ -22,7 +22,13 @@ import {
   type HostedReviewExecutionOptions
 } from '../source-control/hosted-review-git-options'
 import { cancelUnreadResponseBody } from '../lib/unread-response-body'
-import { authHeaders, getEnvAuthConfig, hasAuth } from './bitbucket-auth-config'
+import {
+  authHeaders,
+  hasAllowedEffectiveBaseUrl,
+  getEnvAuthConfig,
+  hasAuth,
+  hasUsableAuth
+} from './bitbucket-auth-config'
 import { accountNameFromUser, fetchBitbucketUserResult } from './user-request'
 import {
   getStoredBitbucketCredentialError,
@@ -81,9 +87,10 @@ async function requestJson<T>(
 ): Promise<T | null> {
   const config = await resolveBitbucketAuthConfig()
   // Anonymous private-repo 404s must not be mistaken for an absent PR.
-  if (!hasAuth(config)) {
+  if (!hasUsableAuth(config)) {
     if (throwOnFailure) {
-      throw new Error('Bitbucket request failed: no usable credential')
+      const detail = hasAuth(config) ? 'API base URL must use https' : 'no usable credential'
+      throw new Error(`Bitbucket request failed: ${detail}`)
     }
     return null
   }
@@ -105,7 +112,8 @@ async function requestJson<T>(
       }
       return null
     }
-    return (await response.json()) as T
+    const data: T = await response.json()
+    return data
   } catch (error) {
     if (throwOnFailure) {
       throw error
@@ -180,7 +188,7 @@ export async function getBitbucketAuthStatus(): Promise<BitbucketAuthStatus> {
   }
   const { metadata, secret: cached } = await loadStoredBitbucketCredential()
   if (metadata && (await hasStoredBitbucketCredential())) {
-    if (getStoredBitbucketCredentialError()) {
+    if (getStoredBitbucketCredentialError() || !hasAllowedEffectiveBaseUrl(metadata.baseUrl)) {
       return { configured: true, authenticated: false, account: metadata.account }
     }
     if (!cached) {

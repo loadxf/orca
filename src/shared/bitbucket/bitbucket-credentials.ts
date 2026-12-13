@@ -27,6 +27,7 @@ export type BitbucketConnectionStatus = {
 // One English table for Bitbucket connect failures: main builds the wire `error`, the renderer translates by code.
 export const BITBUCKET_CONNECT_FAILURE_COPY = {
   invalidInput: 'Invalid Bitbucket credentials',
+  invalidBaseUrl: 'Bitbucket API base URL must use https.',
   accessTokenRequired: 'Enter an access token.',
   emailAndApiTokenRequired: 'Enter both an email and an API token.',
   rejected: 'Bitbucket rejected these credentials. Check the email and token, then try again.',

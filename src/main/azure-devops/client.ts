@@ -23,6 +23,7 @@ import {
   azureDevOpsTokenConfigured,
   getAzureDevOpsAuthConfig,
   normalizeAzureDevOpsApiBaseUrl,
+  parseConfiguredAzureDevOpsBaseUrl,
   requestAzureDevOpsJson,
   requestAzureDevOpsJsonAtBase
 } from './azure-devops-api-request'
@@ -136,21 +137,12 @@ export async function getAzureDevOpsAuthStatus(): Promise<AzureDevOpsAuthStatus>
   const config = getAzureDevOpsAuthConfig()
   const baseUrl = config.apiBaseUrl ? normalizeAzureDevOpsApiBaseUrl(config.apiBaseUrl) : null
   const hasToken = azureDevOpsTokenConfigured(config)
-  if (!baseUrl && !hasToken) {
+  if (!baseUrl || (hasToken && !parseConfiguredAzureDevOpsBaseUrl(config.apiBaseUrl))) {
     return {
-      configured: false,
+      configured: hasToken,
       authenticated: false,
       account: null,
-      baseUrl: null,
-      tokenConfigured: false
-    }
-  }
-  if (!baseUrl) {
-    return {
-      configured: true,
-      authenticated: false,
-      account: null,
-      baseUrl: null,
+      baseUrl,
       tokenConfigured: hasToken
     }
   }
@@ -162,7 +154,8 @@ export async function getAzureDevOpsAuthStatus(): Promise<AzureDevOpsAuthStatus>
       uniqueName?: string | null
     } | null
   }>(baseUrl, '/_apis/connectionData', { timeoutMs: 4000 })
-  const user = connection?.authenticatedUser
+  const rawUser = connection?.authenticatedUser
+  const user = typeof rawUser === 'object' && rawUser !== null ? rawUser : null
   return {
     configured: hasToken || connection !== null,
     authenticated: connection !== null && (hasToken || user !== null),

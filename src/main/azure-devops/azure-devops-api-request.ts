@@ -131,7 +131,7 @@ function isOfficialAzureDevOpsCloudUrl(url: URL): boolean {
   return host.endsWith(suffix) && isAzureDevOpsOrganizationName(host.slice(0, -suffix.length))
 }
 
-function parseConfiguredAzureDevOpsBaseUrl(apiBaseUrl: string | null): URL | null {
+export function parseConfiguredAzureDevOpsBaseUrl(apiBaseUrl: string | null): URL | null {
   if (!apiBaseUrl) {
     return null
   }
@@ -228,7 +228,8 @@ export async function requestAzureDevOpsJsonAtBase<T>(
       const response = await doFetch(url)
       if (response.ok) {
         options.onResponse?.(response)
-        return (await response.json()) as T
+        const data: T = await response.json()
+        return data
       }
       const body = response.status === 400 ? await response.text().catch(() => '') : ''
       await cancelUnreadResponseBody(response)

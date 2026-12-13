@@ -9,6 +9,7 @@ vi.mock('./repository-ref', () => ({
 }))
 
 import { createGiteaPullRequest } from './pull-request-creation'
+import { reviewCopy } from '../source-control/hosted-review-creation-provider'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -64,4 +65,20 @@ it('does not suggest creation completed when a success response is a non-JSON pa
     ok: false,
     code: 'unknown'
   })
+})
+
+it('instructs setting both ORCA_GITEA_TOKEN and ORCA_GITEA_API_BASE_URL on Gitea auth failures (R7c)', async () => {
+  stubFetch(() => new Response('Unauthorized', { status: 401 }))
+
+  const created = await createGiteaPullRequest('/repo', input, 'local')
+  expect(created.ok).toBe(false)
+  if (!created.ok) {
+    expect(created.code).toBe('auth_required')
+    expect(created.error).toContain('ORCA_GITEA_TOKEN')
+    expect(created.error).toContain('ORCA_GITEA_API_BASE_URL')
+  }
+
+  const copy = reviewCopy('gitea')
+  expect(copy.authInstruction).toContain('ORCA_GITEA_TOKEN')
+  expect(copy.authInstruction).toContain('ORCA_GITEA_API_BASE_URL')
 })

@@ -2,6 +2,7 @@ import {
   DEFAULT_API_BASE_URL,
   envValue,
   getEnvAuthConfig,
+  hasAllowedBaseUrl,
   hasAuth,
   type BitbucketAuthConfig
 } from './bitbucket-auth-config'
@@ -47,9 +48,18 @@ export async function connectBitbucket(
       input.authMode === 'token' ? 'accessTokenRequired' : 'emailAndApiTokenRequired'
     )
   }
+  if (!hasAllowedBaseUrl(config)) {
+    return bitbucketConnectFailure('invalidBaseUrl')
+  }
   const result = await fetchBitbucketUserResult(config, VERIFY_TIMEOUT_MS)
   if (!result.ok) {
-    return bitbucketConnectFailure(result.reason === 'rejected' ? 'rejected' : 'unreachable')
+    return bitbucketConnectFailure(
+      result.reason === 'rejected'
+        ? 'rejected'
+        : result.reason === 'invalidBaseUrl'
+          ? 'invalidBaseUrl'
+          : 'unreachable'
+    )
   }
   const account = accountNameFromUser(result.user)
   await saveBitbucketCredential({

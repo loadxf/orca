@@ -19,6 +19,7 @@ import {
   azureDevOpsAuthHeadersForUrl,
   azureDevOpsTokenConfigured,
   getAzureDevOpsAuthConfig,
+  parseConfiguredAzureDevOpsBaseUrl,
   recordAzureDevOpsApiVersionRejection,
   resolveAzureDevOpsGitApiBaseUrl
 } from './azure-devops-api-request'
@@ -29,7 +30,11 @@ import { getAzureDevOpsRepoRef, type AzureDevOpsRepoRef } from './repository-ref
 const CREATE_REQUEST_TIMEOUT_MS = 60_000
 
 export function isAzureDevOpsReviewCreationAuthenticated(): boolean {
-  return azureDevOpsTokenConfigured(getAzureDevOpsAuthConfig())
+  const config = getAzureDevOpsAuthConfig()
+  if (!azureDevOpsTokenConfigured(config)) {
+    return false
+  }
+  return !config.apiBaseUrl || parseConfiguredAzureDevOpsBaseUrl(config.apiBaseUrl) !== null
 }
 
 function apiUrl(repo: AzureDevOpsRepoRef, path: string): URL {
@@ -202,7 +207,10 @@ export async function createAzureDevOpsPullRequest(
   }
 
   const createPath = `/_apis/git/repositories/${encodePathSegment(repo.repository)}/pullRequests`
-  const auth = azureDevOpsAuthHeadersForUrl(getAzureDevOpsAuthConfig(), apiUrl(repo, createPath))
+  const config = getAzureDevOpsAuthConfig()
+  const auth = isAzureDevOpsReviewCreationAuthenticated()
+    ? azureDevOpsAuthHeadersForUrl(config, apiUrl(repo, createPath))
+    : {}
   if (!auth.Authorization) {
     return {
       ok: false,

@@ -6,6 +6,7 @@ import {
 
 const COPY: Record<BitbucketConnectFailureCode, () => string> = {
   invalidInput: () => translate('codeHost.bitbucketConnect.invalidInput', EN.invalidInput),
+  invalidBaseUrl: () => translate('codeHost.bitbucketConnect.invalidBaseUrl', EN.invalidBaseUrl),
   accessTokenRequired: () =>
     translate('codeHost.bitbucketConnect.accessTokenRequired', EN.accessTokenRequired),
   emailAndApiTokenRequired: () =>

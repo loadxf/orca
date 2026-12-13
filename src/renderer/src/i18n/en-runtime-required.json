@@ -2440,6 +2440,7 @@
     "bitbucketConnect": {
       "accessTokenRequired": "Enter an access token.",
       "emailAndApiTokenRequired": "Enter both an email and an API token.",
+      "invalidBaseUrl": "Bitbucket API base URL must use https.",
       "invalidInput": "Invalid Bitbucket credentials",
       "rejected": "Bitbucket rejected these credentials. Check the email and token, then try again.",
       "unreachable": "Could not reach Bitbucket. Check your connection or the API base URL, then try again."

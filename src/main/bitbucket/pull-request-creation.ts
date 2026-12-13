@@ -13,9 +13,16 @@ import {
   requestHostedReviewJson
 } from '../source-control/hosted-review-api-request'
 import { readHostedPullRequestTemplate } from '../source-control/pull-request-template'
-import { authHeaders, getEnvAuthConfig, hasAuth } from './bitbucket-auth-config'
+import {
+  authHeaders,
+  getEnvAuthConfig,
+  hasAllowedBaseUrl,
+  hasAllowedEffectiveBaseUrl,
+  hasAuth,
+  hasUsableAuth
+} from './bitbucket-auth-config'
 import { resolveBitbucketAuthConfig } from './resolve-auth'
-import { hasStoredBitbucketCredential } from './credential-store'
+import { getStoredBitbucketMetadata, hasStoredBitbucketCredential } from './credential-store'
 import { getBitbucketPullRequestForBranch } from './client'
 import { mapBitbucketPullRequest, type RawBitbucketPullRequest } from './pull-request-mappers'
 import { getBitbucketRepoRef, type BitbucketRepoRef } from './repository-ref'
@@ -26,7 +33,15 @@ const CREATE_REQUEST_TIMEOUT_MS = 60_000
 
 // Sidebar eligibility must avoid keychain prompts; creation validates the actual credential.
 export async function isBitbucketReviewCreationAuthenticated(): Promise<boolean> {
-  return hasAuth(getEnvAuthConfig()) || (await hasStoredBitbucketCredential())
+  const env = getEnvAuthConfig()
+  if (hasAuth(env)) {
+    return hasAllowedBaseUrl(env)
+  }
+  if (!(await hasStoredBitbucketCredential())) {
+    return false
+  }
+  const metadata = await getStoredBitbucketMetadata()
+  return hasAllowedEffectiveBaseUrl(metadata?.baseUrl)
 }
 
 function encodedRepoPath(repo: BitbucketRepoRef): string {
@@ -131,12 +146,13 @@ export async function createBitbucketPullRequest(
   const connectionId = hostedReviewSshConnectionId(executionHostId)
 
   const config = await resolveBitbucketAuthConfig()
-  if (!hasAuth(config)) {
+  if (!hasUsableAuth(config)) {
     return {
       ok: false,
       code: 'auth_required',
-      error:
-        'Create PR failed: Bitbucket is not connected. Next step: connect Bitbucket in Settings > Integrations.',
+      error: hasAuth(config)
+        ? 'Create PR failed: Bitbucket API base URL must use https. Next step: update ORCA_BITBUCKET_API_BASE_URL or reconnect Bitbucket in Settings > Integrations.'
+        : 'Create PR failed: Bitbucket is not connected. Next step: connect Bitbucket in Settings > Integrations.',
       reason: 'auth_required'
     }
   }

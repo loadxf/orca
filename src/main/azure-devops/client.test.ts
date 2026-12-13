@@ -11,6 +11,7 @@ vi.mock('./azure-devops-api-request', () => ({
   azureDevOpsTokenConfigured: () => true,
   getAzureDevOpsAuthConfig: () => ({}),
   normalizeAzureDevOpsApiBaseUrl: (value: string) => value,
+  parseConfiguredAzureDevOpsBaseUrl: (value: string | null) => (value ? new URL(value) : null),
   requestAzureDevOpsJson: requestJson,
   requestAzureDevOpsJsonAtBase: vi.fn()
 }))

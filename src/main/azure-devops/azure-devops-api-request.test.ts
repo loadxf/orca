@@ -13,8 +13,11 @@ vi.mock('../source-control/repo-default-branch', () => ({
 }))
 
 import { _resetAzureDevOpsApiVersionCache } from './azure-devops-api-request'
-import { getAzureDevOpsPullRequestForBranch } from './client'
-import { createAzureDevOpsPullRequest } from './pull-request-creation'
+import { getAzureDevOpsAuthStatus, getAzureDevOpsPullRequestForBranch } from './client'
+import {
+  createAzureDevOpsPullRequest,
+  isAzureDevOpsReviewCreationAuthenticated
+} from './pull-request-creation'
 import { _resetAzureDevOpsRepoRefCache, parseAzureDevOpsRepoRef } from './repository-ref'
 
 type CapturedRequest = {
@@ -150,5 +153,102 @@ describe('Azure DevOps credential isolation (C26)', () => {
       'https://proxy.corp.example/org/proj/_apis/git/repositories/'
     )
     expect(requests.every((r) => r.authorization === expectedBasic)).toBe(true)
+  })
+})
+
+describe('Azure DevOps auth status and base URL validation (R7b)', () => {
+  beforeEach(() => {
+    readRemoteUrlMock.mockReset()
+    _resetAzureDevOpsRepoRefCache()
+    _resetAzureDevOpsApiVersionCache()
+    vi.stubEnv('ORCA_AZURE_DEVOPS_API_BASE_URL', '')
+    vi.stubEnv('ORCA_AZURE_DEVOPS_TOKEN', '')
+    vi.stubEnv('ORCA_AZURE_DEVOPS_PAT', '')
+    vi.stubEnv('ORCA_AZURE_DEVOPS_ACCESS_TOKEN', '')
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+  })
+
+  it('refuses to probe and reports unauthenticated when token is paired with non-loopback http or invalid base URL', async () => {
+    vi.stubEnv('ORCA_AZURE_DEVOPS_TOKEN', 'test-ado-pat')
+
+    for (const baseUrl of ['http://untrusted.example/org', 'not-a-url']) {
+      vi.stubEnv('ORCA_AZURE_DEVOPS_API_BASE_URL', baseUrl)
+      const requests = captureRequests(() =>
+        Response.json({ authenticatedUser: { providerDisplayName: 'Spoof' } })
+      )
+
+      await expect(getAzureDevOpsAuthStatus()).resolves.toEqual({
+        configured: true,
+        authenticated: false,
+        account: null,
+        baseUrl,
+        tokenConfigured: true
+      })
+      expect(isAzureDevOpsReviewCreationAuthenticated()).toBe(false)
+      expect(requests).toEqual([])
+    }
+
+    vi.stubEnv('ORCA_AZURE_DEVOPS_API_BASE_URL', 'not-a-url')
+    readRemoteUrlMock.mockResolvedValue('https://tfs.corp.example/org/proj/_git/repo')
+    const createRequests = captureRequests(() => Response.json({}))
+    await expect(
+      createAzureDevOpsPullRequest(
+        '/repo',
+        { provider: 'azure-devops', base: 'main', head: 'feat/x', title: 'Test' },
+        'local'
+      )
+    ).resolves.toMatchObject({ ok: false, code: 'auth_required', reason: 'auth_required' })
+    expect(createRequests).toEqual([])
+  })
+
+  it('does not report authenticated when unauthenticated connectionData omits authenticatedUser', async () => {
+    vi.stubEnv('ORCA_AZURE_DEVOPS_API_BASE_URL', 'https://tfs.corp.example/DefaultCollection')
+
+    for (const body of [{}, { authenticatedUser: null }]) {
+      captureRequests(() => Response.json(body))
+      await expect(getAzureDevOpsAuthStatus()).resolves.toEqual({
+        configured: true,
+        authenticated: false,
+        account: null,
+        baseUrl: 'https://tfs.corp.example/DefaultCollection',
+        tokenConfigured: false
+      })
+    }
+
+    captureRequests(() => Response.json({ authenticatedUser: { providerDisplayName: 'Jane' } }))
+    await expect(getAzureDevOpsAuthStatus()).resolves.toEqual({
+      configured: true,
+      authenticated: true,
+      account: 'Jane',
+      baseUrl: 'https://tfs.corp.example/DefaultCollection',
+      tokenConfigured: false
+    })
+  })
+
+  it('preserves Cloud token auth without base URL and valid https/loopback probes', async () => {
+    vi.stubEnv('ORCA_AZURE_DEVOPS_TOKEN', 'test-ado-pat')
+    expect(isAzureDevOpsReviewCreationAuthenticated()).toBe(true)
+
+    for (const baseUrl of ['https://tfs.corp.example/org', 'http://127.0.0.1:8080/org']) {
+      vi.stubEnv('ORCA_AZURE_DEVOPS_API_BASE_URL', baseUrl)
+      const requests = captureRequests(() =>
+        Response.json({ authenticatedUser: { providerDisplayName: 'Jane' } })
+      )
+
+      await expect(getAzureDevOpsAuthStatus()).resolves.toEqual({
+        configured: true,
+        authenticated: true,
+        account: 'Jane',
+        baseUrl,
+        tokenConfigured: true
+      })
+      expect(isAzureDevOpsReviewCreationAuthenticated()).toBe(true)
+      expect(requests).toHaveLength(1)
+      expect(requests[0]?.authorization).toMatch(/^Basic /)
+    }
   })
 })

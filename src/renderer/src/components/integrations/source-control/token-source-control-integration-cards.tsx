@@ -1,10 +1,12 @@
 import { ExternalLink, GitPullRequestArrow } from 'lucide-react'
+import { Trans } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import {
   IntegrationCardDetails,
   IntegrationCardShell
 } from '../presentation/integration-card-shell'
 import { usePreflightCardStatuses } from './source-control-preflight-card-status'
+import { i18n } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
 import { tokenProviderStatusLabel } from './token-source-control-status'
 import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
@@ -191,32 +193,17 @@ export function GiteaIntegrationCard(): React.JSX.Element {
                 'Gitea status is not available in this runtime yet.'
               )
             ) : status === 'not-configured' ? (
-              <>
-                {t(
-                  'auto.components.settings.token.source.control.integration.cards.fcbe0469fd',
-                  'Public repositories are detected from their git remote. Set'
-                )}{' '}
-                <span className="font-mono text-[11px]">
-                  {t(
-                    'auto.components.settings.token.source.control.integration.cards.6d5c2a3005',
-                    'ORCA_GITEA_TOKEN'
-                  )}
-                </span>{' '}
-                {t(
-                  'auto.components.settings.token.source.control.integration.cards.6da9dfa5de',
-                  'for private repositories, and set'
-                )}{' '}
-                <span className="font-mono text-[11px]">
-                  {t(
-                    'auto.components.settings.token.source.control.integration.cards.709057ad91',
-                    'ORCA_GITEA_API_BASE_URL'
-                  )}
-                </span>{' '}
-                {t(
-                  'auto.components.settings.token.source.control.integration.cards.60708f23da',
-                  'only when Orca cannot derive the API URL from the remote.'
+              <Trans
+                i18n={i18n}
+                defaults={t(
+                  'components.settings.tokenSourceControl.giteaNotConfigured',
+                  'Public repositories are detected from their git remote. Set <token>ORCA_GITEA_TOKEN</token> and <baseUrl>ORCA_GITEA_API_BASE_URL</baseUrl> for private repositories and creating pull requests.'
                 )}
-              </>
+                components={{
+                  token: <span className="font-mono text-[11px]" />,
+                  baseUrl: <span className="font-mono text-[11px]" />
+                }}
+              />
             ) : (
               t(
                 'auto.components.settings.token.source.control.integration.cards.19fb419c12',

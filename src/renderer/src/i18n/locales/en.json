@@ -13247,11 +13247,6 @@
                   "793a06e899": "Re-check",
                   "1a9475dace": "Learn more",
                   "19fb419c12": "Gitea credentials are configured but could not authenticate. Check the token, API base URL, and repository permissions, then restart Orca if environment variables changed.",
-                  "60708f23da": "only when Orca cannot derive the API URL from the remote.",
-                  "709057ad91": "ORCA_GITEA_API_BASE_URL",
-                  "6da9dfa5de": "for private repositories, and set",
-                  "6d5c2a3005": "ORCA_GITEA_TOKEN",
-                  "fcbe0469fd": "Public repositories are detected from their git remote. Set",
                   "0613928cb3": "Gitea status is not available in this runtime yet.",
                   "05863d2599": "Pull requests and commit statuses via the Gitea REST API.",
                   "52f75876be": "Pull requests and commit statuses for detected repositories",
@@ -24499,6 +24494,9 @@
         "serverDescription": "Terminal themes used by {{host}} for phones and headless terminals.",
         "serverLoadFailed": "Couldn't load terminal themes from {{host}}.",
         "retry": "Try again"
+      },
+      "tokenSourceControl": {
+        "giteaNotConfigured": "Public repositories are detected from their git remote. Set <token>ORCA_GITEA_TOKEN</token> and <baseUrl>ORCA_GITEA_API_BASE_URL</baseUrl> for private repositories and creating pull requests."
       }
     },
     "agentChildRow": {
@@ -25224,7 +25222,9 @@
         "stackRegistrationUnavailable": "The pull request was created, but GitHub stacks are not available for this repository.",
         "stackRegistrationFailed": "The pull request was created, but GitHub could not add it to the stack. Retry to finish stack registration."
       },
-      "baseHeadTitleRequired": "base branch, head branch, and title are required."
+      "baseHeadTitleRequired": "base branch, head branch, and title are required.",
+      "authRequiredGitea": "Gitea is not authenticated. Next step: set ORCA_GITEA_TOKEN and ORCA_GITEA_API_BASE_URL in this environment.",
+      "signInHintGitea": "Set ORCA_GITEA_TOKEN and ORCA_GITEA_API_BASE_URL in this environment"
     },
     "variables": {
       "basePrompt": "Orca’s built-in prompt for this action, including the context Orca knows how to gather safely.",
@@ -27858,7 +27858,8 @@
       "accessTokenRequired": "Enter an access token.",
       "emailAndApiTokenRequired": "Enter both an email and an API token.",
       "rejected": "Bitbucket rejected these credentials. Check the email and token, then try again.",
-      "unreachable": "Could not reach Bitbucket. Check your connection or the API base URL, then try again."
+      "unreachable": "Could not reach Bitbucket. Check your connection or the API base URL, then try again.",
+      "invalidBaseUrl": "Bitbucket API base URL must use https."
     }
   },
   "featureWall": {
