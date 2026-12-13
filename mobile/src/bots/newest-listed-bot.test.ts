@@ -22,7 +22,8 @@ const BOT = {
   linear: null,
   github: null
 }
-const listed = (fields: object) => phoneBotSchema.parse({ ...BOT, ...fields })
+const listed = (fields: { avatar?: string; avatarColor?: string | null }) =>
+  phoneBotSchema.parse({ ...BOT, ...fields })
 
 // The store is module-wide, so each case uses its own host keys.
 describe('newestListedBot', () => {
