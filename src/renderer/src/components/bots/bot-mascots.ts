@@ -16,6 +16,7 @@ import F12 from '../../../../shared/bot-mascots/F12.webp'
 import F13 from '../../../../shared/bot-mascots/F13.webp'
 import F14 from '../../../../shared/bot-mascots/F14.webp'
 import F15 from '../../../../shared/bot-mascots/F15.webp'
+import F16 from '../../../../shared/bot-mascots/F16.webp'
 import F01Rim from '../../../../shared/bot-mascots/F01-rim.webp'
 import F02Rim from '../../../../shared/bot-mascots/F02-rim.webp'
 import F03Rim from '../../../../shared/bot-mascots/F03-rim.webp'
@@ -31,6 +32,7 @@ import F12Rim from '../../../../shared/bot-mascots/F12-rim.webp'
 import F13Rim from '../../../../shared/bot-mascots/F13-rim.webp'
 import F14Rim from '../../../../shared/bot-mascots/F14-rim.webp'
 import F15Rim from '../../../../shared/bot-mascots/F15-rim.webp'
+import F16Rim from '../../../../shared/bot-mascots/F16-rim.webp'
 
 export const BOT_MASCOT_URLS: Record<BotMascotId, string> = {
   F01,
@@ -47,7 +49,8 @@ export const BOT_MASCOT_URLS: Record<BotMascotId, string> = {
   F12,
   F13,
   F14,
-  F15
+  F15,
+  F16
 }
 
 export const BOT_MASCOT_RIM_URLS: Record<BotMascotId, string> = {
@@ -65,7 +68,8 @@ export const BOT_MASCOT_RIM_URLS: Record<BotMascotId, string> = {
   F12: F12Rim,
   F13: F13Rim,
   F14: F14Rim,
-  F15: F15Rim
+  F15: F15Rim,
+  F16: F16Rim
 }
 
 /** A mascot as a picture draws it: on `color`, or the mascot's own swatch when null. */

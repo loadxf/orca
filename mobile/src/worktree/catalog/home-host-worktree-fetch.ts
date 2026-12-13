@@ -137,7 +137,7 @@ function botsByHomeWorktreeId(answer: HostBotsRead): ReadonlyMap<string, HomeAge
     answer.kind === 'bots'
       ? answer.bots.map((bot) => [
           botHomeWorktreeId(bot),
-          { id: bot.id, name: bot.name, avatar: bot.avatar }
+          { id: bot.id, name: bot.name, avatar: bot.avatar, avatarColor: bot.avatarColor }
         ])
       : []
   )

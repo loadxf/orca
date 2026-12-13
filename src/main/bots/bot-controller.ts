@@ -217,8 +217,9 @@ export class BotController {
     )
   }
 
-  /** A function reads the bot as saved, inside the queue, so a concurrent edit is not lost. */
-  update(botId: string, edit: BotEdit): Promise<Bot> {
+  /** A function reads the bot as saved, inside the queue, so a concurrent edit is not lost. A write the
+   *  owner didn't ask for (`automatic`) refuses a damaged home rather than restarting its history. */
+  update(botId: string, edit: BotEdit, options: { automatic?: boolean } = {}): Promise<Bot> {
     return this.serialize(async () => {
       const store = requireBotStore(this.deps.getStore())
       const home = await readBotHomePicture(this.deps, requireStoredBot(store, botId))
@@ -230,7 +231,7 @@ export class BotController {
         (value) => value !== undefined
       )
       const bot =
-        updates.avatar !== undefined
+        updates.avatar !== undefined && !options.automatic
           ? botForManualPicture(this.deps, home, () => store.getFolderWorkspaces())
           : pictureChoice
             ? knownBotPicture(home)

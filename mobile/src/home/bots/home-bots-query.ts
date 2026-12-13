@@ -36,10 +36,11 @@ export type HomeComputerBots = {
 
 export const homeBotsQuery = defineHostQuery<typeof NO_HOST_LIST_INPUT, HomeComputerBots>({
   family: 'bots.home',
-  // No options, so the paired computer's list read joins the worktree read's (home-host-worktree-fetch).
-  fetch: async (client, _target, _input, _previous, { hostId }) => {
+  // The first read joins the worktree read's list (home-host-worktree-fetch). A re-read, which a bots
+  // notice asks for, sends its own: a list already out may predate the change it was told of.
+  fetch: async (client, _target, _input, previous, { hostId }) => {
     const epoch = hostConnectionEpoch(client)
-    const answers = await readBotComputerAnswers(client, hostId)
+    const answers = await readBotComputerAnswers(client, hostId, previous ? {} : undefined)
     const own = answers.find((entry) => entry.key === hostBotsKey(hostId, LOCAL_EXECUTION_HOST_ID))
     // Rooms are unknown (null) unless read, or none because the computer's Bots switch is off.
     const groups =

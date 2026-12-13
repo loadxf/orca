@@ -7,7 +7,7 @@ import type { Store } from '../persistence/loading-store/store'
 import { BOT_AVATAR_FILE, mascotAvatar } from '../../shared/bot-avatar'
 import { RuntimeProjectGroupController } from '../runtime/repositories/runtime-project-group-controller'
 import { BotController } from './bot-controller'
-import { botsRootFolder, localBotHomeFilesystem, writeBotHome } from './bot-home'
+import { botsRootFolder, localBotHomeFilesystem } from './bot-home'
 import { ForkStore } from '../fork-store/fork-store'
 import { giveAssistantDefaultPicture } from '../fork-assistant/assistant-default-picture'
 
@@ -74,33 +74,84 @@ describe('BotController', () => {
   })
 
   describe('avatar revision', () => {
-    it('recovers a committed Willy avatar migration when the profile save was interrupted', async () => {
+    it('moves an earlier Willy default to F16 once, even after an interrupted profile save', async () => {
       const bot = await bots.create({ name: 'Willy', avatar: mascotAvatar('F06') })
-      const old = {
-        ...bot,
-        avatar: 'upload:acb9f6c7f5a03548',
-        avatarRevision: 1,
-        generatedOverMascot: 'mascot:F06'
-      }
-      await writeBotHome(localBotHomeFilesystem, join(botsRoot(), 'willy'), old)
-      store.saveBot(old)
+      const fas03 = await bots.setAvatarImage(
+        bot.id,
+        readFileSync('resources/bot-avatars/willy-fas-03.png'),
+        0
+      )
+      expect(fas03.avatar).toBe('upload:10ed1efd17bc91c8')
       const fork = ForkStore.inMemory()
       fork.write('assistant', 'default-picture', { botId: bot.id, givenAt: 1 })
-      const png = readFileSync('resources/bot-avatars/willy-fas-03.png')
-      const host = { bots, readDefaultPicture: async () => png }
+      const host = { bots }
 
       const failSave = vi.spyOn(store, 'saveBot').mockImplementationOnce(() => {
         throw new Error('interrupted')
       })
-      await expect(giveAssistantDefaultPicture(host, fork, old)).rejects.toThrow('interrupted')
+      await expect(giveAssistantDefaultPicture(host, fork, fas03)).rejects.toThrow('interrupted')
       failSave.mockRestore()
 
-      const recovered = await giveAssistantDefaultPicture(host, fork, old)
-      expect(recovered.avatar).toBe('upload:10ed1efd17bc91c8')
-      expect(recovered.avatarRevision).toBe(2)
-      expect(bots.list().find((entry) => entry.id === bot.id)?.avatar).toBe(recovered.avatar)
-      expect(await bots.readAvatarImage(bot.id)).toEqual(png)
-      expect((await giveAssistantDefaultPicture(host, fork, recovered)).avatarRevision).toBe(2)
+      const moved = await giveAssistantDefaultPicture(host, fork, fas03)
+      expect(moved.avatar).toBe('mascot:F16')
+      expect(moved.avatarColor).toBeNull()
+      expect(bots.list().find((entry) => entry.id === bot.id)).toMatchObject({
+        avatar: 'mascot:F16',
+        avatarRevision: moved.avatarRevision
+      })
+      // The next start finds nothing to move, and a later FAS-03 upload by the owner stays.
+      expect(await giveAssistantDefaultPicture(host, fork, moved)).toBe(moved)
+      const chosen = await bots.setAvatarImage(
+        bot.id,
+        readFileSync('resources/bot-avatars/willy-fas-03.png')
+      )
+      expect(await giveAssistantDefaultPicture(host, fork, chosen)).toBe(chosen)
+    })
+
+    it('leaves a conflicting or damaged home untouched instead of giving Willy its default', async () => {
+      const willy = await bots.create({ name: 'Willy', avatar: mascotAvatar('F06') })
+      const path = join(botsRoot(), 'willy', 'bot.json')
+      const manifest = JSON.parse(readFileSync(path, 'utf8'))
+      const homes = [
+        JSON.stringify({
+          ...manifest,
+          avatar: 'upload:02d46134644bb78f',
+          avatarRevision: undefined
+        }),
+        JSON.stringify({ ...manifest, avatarRevision: 'bad' })
+      ]
+      for (const damaged of homes) {
+        writeFileSync(path, damaged)
+        await expect(
+          giveAssistantDefaultPicture({ bots }, ForkStore.inMemory(), willy)
+        ).rejects.toThrow('bot_avatar_home_unreadable')
+        expect(readFileSync(path, 'utf8')).toBe(damaged)
+        expect(bots.list().find((entry) => entry.id === willy.id)?.avatar).toBe('mascot:F06')
+      }
+    })
+
+    it("keeps an owner's FAS-03 upload chosen after Willy was given F16", async () => {
+      const fas03 = readFileSync('resources/bot-avatars/willy-fas-03.png')
+      const fork = ForkStore.inMemory()
+      const fresh = await bots.create({ name: 'Willy', avatar: mascotAvatar('F06') })
+      const given = await giveAssistantDefaultPicture({ bots }, fork, fresh)
+      expect(given).toMatchObject({ avatar: 'mascot:F16', avatarRevision: 1 })
+      const chosen = await bots.setAvatarImage(fresh.id, fas03)
+      expect(chosen).toMatchObject({ avatar: 'upload:10ed1efd17bc91c8', avatarRevision: 2 })
+
+      expect(await giveAssistantDefaultPicture({ bots }, fork, chosen)).toBe(chosen)
+      expect(bots.list().find((entry) => entry.id === fresh.id)?.avatarRevision).toBe(2)
+    })
+
+    it("keeps an owner's FAS-03 upload over a Willy that was never given a default", async () => {
+      const fresh = await bots.create({ name: 'Willy', avatar: mascotAvatar('F06') })
+      const chosen = await bots.setAvatarImage(
+        fresh.id,
+        readFileSync('resources/bot-avatars/willy-fas-03.png')
+      )
+      expect(chosen.avatarRevision).toBe(1)
+      expect(chosen.generatedOverMascot).toBeUndefined()
+      expect(await giveAssistantDefaultPicture({ bots }, ForkStore.inMemory(), chosen)).toBe(chosen)
     })
 
     it('bumps on every picture, color or outfit write, the same value again included, and not on a rename', async () => {

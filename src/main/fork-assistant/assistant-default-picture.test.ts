@@ -3,77 +3,114 @@ import type { Bot } from '../../shared/bot-types'
 import { ForkStore } from '../fork-store/fork-store'
 import { giveAssistantDefaultPicture } from './assistant-default-picture'
 
-function pictureHost() {
+// A bots queue holding one saved record per id; a picture edit bumps the revision, as the controller does.
+function pictureHost(saved: Bot[]) {
   const written: string[] = []
   return {
     written,
+    saved,
     bots: {
-      list: () => [],
-      generationRevision: async () => ({ revision: 2 }),
-      setAvatarImage: async (botId: string): Promise<Bot> => {
-        written.push(botId)
-        if (botId === 'raced') {
-          throw new Error('bot_avatar_changed')
+      list: () => saved,
+      generationRevision: async () => ({ revision: 0 }),
+      update: async (botId: string, edit: Bot | ((bot: Bot) => Partial<Bot> | null)) => {
+        const index = saved.findIndex((entry) => entry.id === botId)
+        const current = saved[index]
+        if (!current || typeof edit !== 'function') {
+          throw new Error('bot_not_found')
         }
-        return assistant(botId, 'upload:10ed1efd17bc91c8')
+        const updates = edit(current)
+        if (updates === null) {
+          return current
+        }
+        written.push(botId)
+        const next = {
+          ...current,
+          ...updates,
+          avatarRevision: (current.avatarRevision ?? 0) + 1
+        }
+        saved[index] = next
+        return next
       }
-    },
-    readDefaultPicture: async () => new Uint8Array([1])
+    }
   }
 }
 
-function assistant(id: string, avatar: string | null): Bot {
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the picture rule reads only id and avatar.
-  return { id, name: 'Willy', avatar } as Bot
+function assistant(id: string, avatar: string | null, extra: Partial<Bot> = {}): Bot {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the picture rule reads only its picture fields.
+  return { id, name: 'Willy', avatar, ...extra } as Bot
+}
+
+async function given(bot: Bot, store = ForkStore.inMemory()) {
+  const host = pictureHost([bot])
+  const next = await giveAssistantDefaultPicture(host, store, bot)
+  return { next, host, store }
 }
 
 describe('the assistant default picture', () => {
-  it('is given once, so a picture picked afterwards stays', async () => {
-    const store = ForkStore.inMemory()
-    const host = pictureHost()
-    await giveAssistantDefaultPicture(host, store, assistant('willy', 'mascot:F14'))
-    const repicked = await giveAssistantDefaultPicture(
-      host,
-      store,
-      assistant('willy', 'mascot:F15')
-    )
+  it('gives a fresh assistant the Fuzzy Orca on its own swatch, once', async () => {
+    const { next, host, store } = await given(assistant('willy', 'mascot:F14'))
+    expect(next.avatar).toBe('mascot:F16')
+    expect(next.avatarColor).toBeNull()
+    expect(await giveAssistantDefaultPicture(host, store, next)).toBe(next)
     expect(host.written).toEqual(['willy'])
-    expect(repicked.avatar).toBe('mascot:F15')
   })
 
-  it('keeps a manual upload even if it is the old mark', async () => {
-    const store = ForkStore.inMemory()
-    const host = pictureHost()
-    const kept = await giveAssistantDefaultPicture(host, store, {
-      ...assistant('willy', 'upload:acb9f6c7f5a03548'),
-      avatarRevision: 1
-    })
+  it('moves the FAS-03 upload an earlier build gave, fresh or over the blue mark', async () => {
+    const earlier = [
+      { avatarRevision: 1, generatedOverMascot: 'mascot:F06' },
+      { avatarRevision: 2 }
+    ]
+    for (const shape of earlier) {
+      const store = ForkStore.inMemory()
+      store.write('assistant', 'default-picture', { botId: 'willy', givenAt: 1 })
+      const { next } = await given(assistant('willy', 'upload:10ed1efd17bc91c8', shape), store)
+      expect(next.avatar).toBe('mascot:F16')
+    }
+  })
+
+  it('moves the blue mark it gave over a mascot', async () => {
+    const { next } = await given(
+      assistant('willy', 'upload:acb9f6c7f5a03548', {
+        avatarRevision: 1,
+        generatedOverMascot: 'mascot:F06'
+      })
+    )
+    expect(next.avatar).toBe('mascot:F16')
+  })
+
+  it('keeps a picture the owner chose: an upload, a later FAS-03 choice, a color or a mascot', async () => {
+    const chosen = [
+      assistant('willy', 'upload:0123456789abcdef', { avatarRevision: 1 }),
+      assistant('willy', 'upload:acb9f6c7f5a03548', { avatarRevision: 1 }),
+      assistant('willy', 'upload:10ed1efd17bc91c8', { avatarRevision: 1 }),
+      assistant('willy', 'upload:10ed1efd17bc91c8', {
+        avatarRevision: 2,
+        generatedOverMascot: 'mascot:F16'
+      }),
+      assistant('willy', 'upload:10ed1efd17bc91c8', { avatarRevision: 3 }),
+      assistant('willy', 'upload:10ed1efd17bc91c8', { avatarRevision: 2, avatarColor: '#1f2126' }),
+      assistant('willy', 'mascot:F06', { avatarRevision: 2 })
+    ]
+    for (const bot of chosen) {
+      const { next, host } = await given(bot)
+      expect(next).toEqual(bot)
+      expect(host.written).toEqual([])
+    }
+  })
+
+  it('leaves a picture the owner set while it was deciding', async () => {
+    const stale = assistant('willy', 'upload:10ed1efd17bc91c8', { avatarRevision: 2 })
+    const host = pictureHost([assistant('willy', 'mascot:F03', { avatarRevision: 3 })])
+    const next = await giveAssistantDefaultPicture(host, ForkStore.inMemory(), stale)
+    expect(next.avatar).toBe('mascot:F03')
     expect(host.written).toEqual([])
-    expect(kept.avatar).toBe('upload:acb9f6c7f5a03548')
-  })
-
-  it('leaves a picture the owner set while it was being written', async () => {
-    const store = ForkStore.inMemory()
-    const host = pictureHost()
-    const kept = await giveAssistantDefaultPicture(host, store, assistant('raced', 'mascot:F14'))
-    expect(kept.avatar).toBe('mascot:F14')
-    await giveAssistantDefaultPicture(host, store, assistant('raced', 'upload:theirs'))
-    expect(host.written).toEqual(['raced'])
   })
 
   it('is given again to an assistant made anew', async () => {
     const store = ForkStore.inMemory()
-    const host = pictureHost()
+    const host = pictureHost([assistant('willy', null), assistant('willy-2', null)])
     await giveAssistantDefaultPicture(host, store, assistant('willy', null))
     await giveAssistantDefaultPicture(host, store, assistant('willy-2', null))
     expect(host.written).toEqual(['willy', 'willy-2'])
-  })
-
-  it('keeps a newer picture choice even with no seed receipt', async () => {
-    const store = ForkStore.inMemory()
-    const host = pictureHost()
-    const chosen = { ...assistant('willy', 'mascot:F06'), avatarRevision: 2 }
-    expect(await giveAssistantDefaultPicture(host, store, chosen)).toEqual(chosen)
-    expect(host.written).toEqual([])
   })
 })

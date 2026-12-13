@@ -6,8 +6,8 @@ import { Alert, Pressable, Text, View } from 'react-native'
 import { formatAgentTypeLabel } from '../../../src/shared/agent-status/presentation/agent-type-label'
 import { ThreadLeadingMark } from './presentation/ThreadLeadingMark'
 import { MobileAgentIcon } from '../components/icons/MobileAgentIcon'
-import { MobileBotAvatar } from '../bots/MobileBotAvatar'
-import { mobileBotAvatarSource } from '../bots/host-bot-row-facts'
+import { MobileListedBotAvatar } from '../bots/MobileBotAvatar'
+import { hostBotsKey } from '../bots/host-bots-read'
 import { SwipeRowActions } from '../components/list/SwipeRowActions'
 import { HOME_ROW_TEXT_INSET, homeListStylesSheet } from '../home/home-list-styles'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
@@ -301,7 +301,11 @@ const MobileAgentListRow = memo(function MobileAgentListRow(props: {
             ) : null}
             <View style={styles.footer}>
               {row.entry.bot && props.footer === 'workspace' ? (
-                <MobileBotAvatar avatar={mobileBotAvatarSource(row.entry.bot)} size={13} />
+                <MobileListedBotAvatar
+                  hostKey={hostBotsKey(row.hostId, row.entry.executionHost)}
+                  bot={row.entry.bot}
+                  size={13}
+                />
               ) : agent.agentType ? (
                 <MobileAgentIcon agentId={agent.agentType} size={13} />
               ) : null}

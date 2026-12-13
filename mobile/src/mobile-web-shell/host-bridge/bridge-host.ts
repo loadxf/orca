@@ -26,6 +26,7 @@ import { pageStorageForReader } from '../page-storage/page-storage-keys'
 import { BRIDGE_TERMINAL_KEY_FRAME } from '../bridge/native-capabilities/bridge-terminal-key'
 import { createBridgeVerdictHold, isDesktopBound } from './bridge-host-verdict-hold'
 import type { BridgeHost, BridgeHostOptions } from './bridge-host-contract'
+import { publishBridgedBotEdit } from '../../bots/bridged-bot-edits'
 
 // Bind the host structurally to one RPC client; the protocol lets pages name no other host. Native origin checks reject expired sessions, and init caps are enforced here.
 export function createBridgeHost(options: BridgeHostOptions): BridgeHost {
@@ -157,6 +158,8 @@ export function createBridgeHost(options: BridgeHostOptions): BridgeHost {
     sendError,
     capExceeded: (message) => new BridgeCapExceededError(message),
     readClientIdentity: () => options.readClientIdentity(),
+    observeReply: (message, payload) =>
+      publishBridgedBotEdit(options.host.id, message.method, message.envelope, payload),
     serveNative: createNativeVerbServer({
       granted,
       serveVerb: (verb, params) => options.serveNativeVerb(verb, params)

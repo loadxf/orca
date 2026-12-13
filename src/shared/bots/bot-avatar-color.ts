@@ -22,7 +22,8 @@ export const BOT_MASCOT_SWATCHES: Readonly<Record<BotMascotId, string>> = {
   F12: '#ccfbf1',
   F13: '#e0e7ff',
   F14: '#e2e8f0',
-  F15: '#fef3c7'
+  F15: '#fef3c7',
+  F16: '#cfe8fa'
 }
 
 /** The tile a mascot is drawn on: its bot's own color, else the mascot's swatch. */

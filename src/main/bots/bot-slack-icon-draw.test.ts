@@ -30,9 +30,15 @@ describe('bot Slack icon PNG codec', () => {
       for (const file of [`${id}.png`, `${id}-rim.png`]) {
         const { width, height, rgba } = await decodePng(await readFile(join(ART, file)))
         expect([file, width, height]).toEqual([file, 512, 512])
-        const alphas = rgba.filter((_, i) => i % 4 === 3)
+        let clear = false
+        let solid = 0
+        // A loop, not a spread: 262,144 alphas overflow the call stack under some runners.
+        for (let i = 3; i < rgba.length; i += 4) {
+          clear ||= rgba[i] === 0
+          solid = Math.max(solid, rgba[i])
+        }
         // Clear around the figure, near-solid on it (the rims are drawn at about 90%).
-        expect([file, alphas.includes(0), Math.max(...alphas) > 200]).toEqual([file, true, true])
+        expect([file, clear, solid > 200]).toEqual([file, true, true])
       }
     }
   })

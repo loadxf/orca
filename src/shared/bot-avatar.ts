@@ -19,7 +19,8 @@ export const BOT_MASCOT_IDS = [
   'F12',
   'F13',
   'F14',
-  'F15'
+  'F15',
+  'F16'
 ] as const
 
 export type BotMascotId = (typeof BOT_MASCOT_IDS)[number]

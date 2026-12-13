@@ -40,7 +40,12 @@ export type HomeAgentEntry = Readonly<{
   executionHost?: ExecutionHostId
 }>
 
-export type HomeAgentBot = Readonly<{ id: string; name: string; avatar: string | null }>
+export type HomeAgentBot = Readonly<{
+  id: string
+  name: string
+  avatar: string | null
+  avatarColor?: string | null
+}>
 
 export type HostWorktreeInfo = {
   hostId: string

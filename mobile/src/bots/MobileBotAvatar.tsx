@@ -1,6 +1,8 @@
 import { Image, StyleSheet, Text, View } from 'react-native'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
-import type { MobileBotAvatarSource } from './host-bot-row-facts'
+import { mobileBotAvatarSource, type MobileBotAvatarSource } from './host-bot-row-facts'
+import { useNewestListedBot } from './host-bot-store'
+import type { Bot } from '../../../src/shared/bot-types'
 import { useBotAvatarUpload } from './bot-avatar-uploads'
 import { mobileBotMascotAsset, mobileBotMascotRimAsset } from './mobile-bot-mascot-assets'
 import { botMascotTile, isDarkBotAvatarColor } from '../../../src/shared/bots/bot-avatar-color'
@@ -60,6 +62,21 @@ export function MobileBotAvatar({
         accessibilityIgnoresInvertColors
       />
     </View>
+  )
+}
+
+/** A listed bot's picture from its newest list read or edit, for a row holding an older copy of the bot. */
+export function MobileListedBotAvatar(props: {
+  /** The `hostBotsKey` of the list the row's copy came from. */
+  hostKey: string
+  bot: Pick<Bot, 'id' | 'name' | 'avatar' | 'avatarColor'>
+  size: number
+}) {
+  return (
+    <MobileBotAvatar
+      avatar={mobileBotAvatarSource(useNewestListedBot(props.hostKey, props.bot))}
+      size={props.size}
+    />
   )
 }
 
