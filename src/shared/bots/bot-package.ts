@@ -5,7 +5,7 @@ import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import type { AutomationBotResultsTo } from '../automation-bot-target'
 import { AUTOMATION_EVENT_KINDS } from '../automation-event-triggers'
 import { GOOGLE_EVENT_SOURCES } from '../automation-google-triggers'
-import { BOT_MASCOT_IDS, BOT_AVATAR_FILE, mascotAvatar } from '../bot-avatar'
+import { BOT_MASCOT_IDS, BOT_AVATAR_FILE, botMascotIdFrom, mascotAvatar } from '../bot-avatar'
 import { BotAvatarColorSchema } from './bot-avatar-color'
 import { BotStoredOutfitSchema } from './bot-avatar-outfit'
 import { BOT_TOOL_HEADER_NAME_PATTERN, BOT_TOOL_NAME_PATTERN, BotToolUrl } from '../bot-tools'
@@ -69,7 +69,8 @@ export const BotPackageV1Schema = lazyZodSchema(() =>
     avatar: z
       .union([
         z.object({
-          mascot: z.enum(BOT_MASCOT_IDS),
+          // A package shared before the mascots changed names a retired one: it reads as its stand-in.
+          mascot: z.string().transform(botMascotIdFrom).pipe(z.enum(BOT_MASCOT_IDS)),
           color: BotAvatarColorSchema.optional().catch(undefined),
           outfit: BotStoredOutfitSchema.optional().catch(undefined)
         }),

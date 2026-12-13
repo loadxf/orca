@@ -31,7 +31,7 @@ const BOT: Bot = {
   folder: 'builder',
   folderWorkspaceId: 'fw-builder',
   agent: 'claude',
-  avatar: mascotAvatar('F1'),
+  avatar: mascotAvatar('F12'),
   paused: false,
   notifications: { needsPermission: true, taskComplete: true, couldNotFinish: true },
   members: [],

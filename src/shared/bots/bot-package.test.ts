@@ -20,22 +20,22 @@ function sharedAvatar(avatar: Record<string, unknown>) {
 
 describe('a shared mascot look', () => {
   it("reads the sharer's tile color and outfit", () => {
-    expect(sharedAvatar({ mascot: 'H1', color: '#f4c4cf', outfit: 'tie' })).toEqual({
-      avatar: { mascot: 'H1', color: '#f4c4cf', outfit: 'tie' },
+    expect(sharedAvatar({ mascot: 'F06', color: '#f4c4cf', outfit: 'tie' })).toEqual({
+      avatar: { mascot: 'F06', color: '#f4c4cf', outfit: 'tie' },
       droppedKeys: []
     })
   })
 
   it('opens a package from a sharer without colors or outfits', () => {
-    expect(sharedAvatar({ mascot: 'H1' })).toEqual({
-      avatar: { mascot: 'H1' },
+    expect(sharedAvatar({ mascot: 'F06' })).toEqual({
+      avatar: { mascot: 'F06' },
       droppedKeys: []
     })
   })
 
   it('drops a color it cannot read and lists a field it does not know, as an older importer does', () => {
-    expect(sharedAvatar({ mascot: 'H1', color: 'pink', sparkle: true })).toEqual({
-      avatar: { mascot: 'H1' },
+    expect(sharedAvatar({ mascot: 'F06', color: 'pink', sparkle: true })).toEqual({
+      avatar: { mascot: 'F06' },
       droppedKeys: ['avatar.sparkle']
     })
   })

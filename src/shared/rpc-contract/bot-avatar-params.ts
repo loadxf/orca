@@ -1,14 +1,16 @@
 import { z } from 'zod'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
-import { isSettableBotAvatar, MAX_BOT_AVATAR_BYTES } from '../bot-avatar'
+import { isSettableBotAvatar, MAX_BOT_AVATAR_BYTES, normalizeBotAvatar } from '../bot-avatar'
 import { requiredString } from './rpc-param-primitives'
 
-/** A mascot, an emoji or null; an upload is set with bots.avatar.upload. */
+/** A mascot, an emoji or null; an upload is set with bots.avatar.upload. An older client's retired mascot is
+ *  stored as its stand-in. */
 export const SettableBotAvatar = lazyZodSchema(() =>
   z
     .string()
     .nullable()
     .refine(isSettableBotAvatar, 'Set an uploaded picture with bots.avatar.upload')
+    .transform(normalizeBotAvatar)
 )
 
 /** A square PNG, base64, that becomes the bot's picture. */
@@ -35,7 +37,8 @@ export const BotAvatarRead = lazyZodSchema(() =>
   })
 )
 
-/** Whether a window should draw the bot's Slack icon for `look` (bots.avatar.slackIcon.wanted). */
+/** Whether a window should draw the bot's Slack icon for `look` (bots.avatar.slackIcon.wanted): kept
+ *  for older windows; this version's host draws its own and always answers no. */
 export const BotSlackIconWanted = lazyZodSchema(() =>
   z.object({
     botId: requiredString('Missing bot id'),

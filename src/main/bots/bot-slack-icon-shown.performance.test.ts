@@ -18,7 +18,7 @@ async function attemptsOnFailingDisk(bots: number, answers: number): Promise<num
     exists: () => true
   })
   for (let bot = 0; bot < bots; bot += 1) {
-    records.mark(`bot-${bot}`, { account: 'a1b2', mascot: 'G1' })
+    records.mark(`bot-${bot}`, { account: 'a1b2', mascot: 'F02' })
   }
   await idle()
   attempts = 0
@@ -85,7 +85,7 @@ async function visitsOnSpentAnswers(bots: number, answers: number): Promise<numb
     exists: () => true
   })
   for (let bot = 0; bot < bots; bot += 1) {
-    records.mark(`bot-${bot}`, { account: 'a1b2', mascot: 'G1' })
+    records.mark(`bot-${bot}`, { account: 'a1b2', mascot: 'F02' })
   }
   await idle()
   records.answered()
@@ -129,7 +129,7 @@ async function writersAcrossSteppedRounds(rounds: number): Promise<number> {
     },
     exists: () => true
   })
-  records.mark('bot-1', { account: 'a1b2', mascot: 'G1' })
+  records.mark('bot-1', { account: 'a1b2', mascot: 'F02' })
   writers.add(records.settled())
   while (left > 0) {
     await idle()

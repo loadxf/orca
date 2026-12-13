@@ -7,7 +7,9 @@ import type { Store } from '../persistence/loading-store/store'
 import { BOT_AVATAR_FILE, mascotAvatar } from '../../shared/bot-avatar'
 import { RuntimeProjectGroupController } from '../runtime/repositories/runtime-project-group-controller'
 import { BotController } from './bot-controller'
-import { botsRootFolder, localBotHomeFilesystem } from './bot-home'
+import { botsRootFolder, localBotHomeFilesystem, writeBotHome } from './bot-home'
+import { ForkStore } from '../fork-store/fork-store'
+import { giveAssistantDefaultPicture } from '../fork-assistant/assistant-default-picture'
 
 /** A PNG header for a square image; `salt` changes the bytes without changing the size. */
 function squarePng(size: number, salt = 0): Uint8Array {
@@ -72,27 +74,56 @@ describe('BotController', () => {
   })
 
   describe('avatar revision', () => {
+    it('recovers a committed Willy avatar migration when the profile save was interrupted', async () => {
+      const bot = await bots.create({ name: 'Willy', avatar: mascotAvatar('F06') })
+      const old = {
+        ...bot,
+        avatar: 'upload:acb9f6c7f5a03548',
+        avatarRevision: 1,
+        generatedOverMascot: 'mascot:F06'
+      }
+      await writeBotHome(localBotHomeFilesystem, join(botsRoot(), 'willy'), old)
+      store.saveBot(old)
+      const fork = ForkStore.inMemory()
+      fork.write('assistant', 'default-picture', { botId: bot.id, givenAt: 1 })
+      const png = readFileSync('resources/bot-avatars/willy-fas-03.png')
+      const host = { bots, readDefaultPicture: async () => png }
+
+      const failSave = vi.spyOn(store, 'saveBot').mockImplementationOnce(() => {
+        throw new Error('interrupted')
+      })
+      await expect(giveAssistantDefaultPicture(host, fork, old)).rejects.toThrow('interrupted')
+      failSave.mockRestore()
+
+      const recovered = await giveAssistantDefaultPicture(host, fork, old)
+      expect(recovered.avatar).toBe('upload:10ed1efd17bc91c8')
+      expect(recovered.avatarRevision).toBe(2)
+      expect(bots.list().find((entry) => entry.id === bot.id)?.avatar).toBe(recovered.avatar)
+      expect(await bots.readAvatarImage(bot.id)).toEqual(png)
+      expect((await giveAssistantDefaultPicture(host, fork, recovered)).avatarRevision).toBe(2)
+    })
+
     it('bumps on every picture, color or outfit write, the same value again included, and not on a rename', async () => {
-      const bot = await bots.create({ name: 'Reviewer', avatar: mascotAvatar('A1') })
+      const bot = await bots.create({ name: 'Reviewer', avatar: mascotAvatar('F14') })
       expect(bot.avatarRevision).toBeUndefined()
 
       expect((await bots.setAvatarImage(bot.id, squarePng(512))).avatarRevision).toBe(1)
-      expect((await bots.update(bot.id, { avatar: mascotAvatar('A1') })).avatarRevision).toBe(2)
-      expect((await bots.update(bot.id, { avatar: mascotAvatar('A1') })).avatarRevision).toBe(3)
+      expect((await bots.update(bot.id, { avatar: mascotAvatar('F14') })).avatarRevision).toBe(2)
+      expect((await bots.update(bot.id, { avatar: mascotAvatar('F14') })).avatarRevision).toBe(3)
       expect((await bots.update(bot.id, { avatarColor: '#c9b8e8' })).avatarRevision).toBe(4)
       expect((await bots.update(bot.id, { name: 'Scout' })).avatarRevision).toBe(4)
     })
 
     it('refuses an upload once another picture write landed since its revision, A to B to A included', async () => {
-      const bot = await bots.create({ name: 'Reviewer', avatar: mascotAvatar('A1') })
-      await bots.update(bot.id, { avatar: mascotAvatar('K2') })
-      await bots.update(bot.id, { avatar: mascotAvatar('A1') })
+      const bot = await bots.create({ name: 'Reviewer', avatar: mascotAvatar('F14') })
+      await bots.update(bot.id, { avatar: mascotAvatar('F01') })
+      await bots.update(bot.id, { avatar: mascotAvatar('F14') })
 
       await expect(bots.setAvatarImage(bot.id, squarePng(512), 0)).rejects.toThrow(
         'bot_avatar_changed'
       )
       const after = store.getBots().find((entry) => entry.id === bot.id)
-      expect(after?.avatar).toBe(mascotAvatar('A1'))
+      expect(after?.avatar).toBe(mascotAvatar('F14'))
       expect(existsSync(join(botsRoot(), 'reviewer', BOT_AVATAR_FILE))).toBe(false)
       expect((await bots.setAvatarImage(bot.id, squarePng(512), 2)).avatarRevision).toBe(3)
     })
@@ -123,7 +154,7 @@ describe('BotController', () => {
     })
 
     it('refuses an upload asked for before an outfit-only change, so the outfit wins', async () => {
-      const bot = await bots.create({ name: 'Reviewer', avatar: mascotAvatar('A1') })
+      const bot = await bots.create({ name: 'Reviewer', avatar: mascotAvatar('F14') })
       const dressed = await bots.update(bot.id, { avatarOutfit: 'tie' })
       expect(dressed.avatarRevision).toBe(1)
 
@@ -131,13 +162,13 @@ describe('BotController', () => {
         'bot_avatar_changed'
       )
       const after = store.getBots().find((entry) => entry.id === bot.id)
-      expect(after?.avatar).toBe(mascotAvatar('A1'))
+      expect(after?.avatar).toBe(mascotAvatar('F14'))
       expect(after?.avatarOutfit).toBe('tie')
       expect(existsSync(join(botsRoot(), 'reviewer', BOT_AVATAR_FILE))).toBe(false)
     })
 
     it('recovers the whole picture from a newer home after a transient failure without admitting a stale upload', async () => {
-      const older = await bots.create({ name: 'Reviewer', avatar: mascotAvatar('A1') })
+      const older = await bots.create({ name: 'Reviewer', avatar: mascotAvatar('F14') })
       await bots.update(older.id, { avatarOutfit: 'tie' })
       const saved = await bots.setAvatarImage(older.id, squarePng(512))
       const folder = join(botsRoot(), 'reviewer')
@@ -171,7 +202,7 @@ describe('BotController', () => {
     })
 
     it('leaves a conflicting revisionless home untouched and invalidates old tokens when its owner repairs it', async () => {
-      const original = await bots.create({ name: 'Reviewer', avatar: mascotAvatar('A1') })
+      const original = await bots.create({ name: 'Reviewer', avatar: mascotAvatar('F14') })
       const manual = squarePng(512, 1)
       const different = squarePng(512, 2)
       const before = await bots.setAvatarImage(original.id, manual)
@@ -207,7 +238,7 @@ describe('BotController', () => {
       const folder = join(botsRoot(), 'reviewer')
       const path = join(folder, 'bot.json')
       rmSync(path)
-      const older = await bots.update(id, { avatar: mascotAvatar('A1') })
+      const older = await bots.update(id, { avatar: mascotAvatar('F14') })
       rmSync(path)
       const manual = squarePng(512, 1)
       const saved = await bots.setAvatarImage(id, manual)
@@ -239,10 +270,10 @@ describe('BotController', () => {
     })
 
     it('restores a mascot under a look picked at its revision only while the automatic replacement is current', async () => {
-      const bot = await bots.create({ name: 'Reviewer', avatar: mascotAvatar('A1') })
+      const bot = await bots.create({ name: 'Reviewer', avatar: mascotAvatar('F14') })
       const look = { avatarOutfit: 'tie', lookAtRevision: 0 }
       await bots.setAvatarImage(bot.id, squarePng(512), 0)
-      expect((await bots.update(bot.id, look)).avatar).toBe(mascotAvatar('A1'))
+      expect((await bots.update(bot.id, look)).avatar).toBe(mascotAvatar('F14'))
       await bots.setAvatarImage(bot.id, squarePng(512), 2)
       const manual = await bots.setAvatarImage(bot.id, squarePng(512, 1))
       expect((await bots.update(bot.id, { ...look, lookAtRevision: 2 })).avatar).toBe(manual.avatar)

@@ -6,7 +6,7 @@ it('loads a saved Gemini CLI bot as an Antigravity bot, keeping everything but i
   const kept = makeTestBot({
     id: 'bot-gemini',
     name: 'Researcher',
-    avatar: 'mascot:D1',
+    avatar: 'mascot:F07',
     chatSessionId: 'chat-1',
     members: [{ id: 'U1', name: 'Ada', source: 'slack' }],
     skillProjects: ['repo-1']

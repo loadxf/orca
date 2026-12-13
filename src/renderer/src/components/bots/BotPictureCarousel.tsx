@@ -5,11 +5,8 @@ import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
-import type { BotMascotId } from '../../../../shared/bot-avatar'
 import { BotAvatarTile } from './BotAvatar'
-import type { BotOutfitArt } from './bot-mascot-look'
-import type { BotOutfitSprite } from './bot-outfit-art'
-import { BotMascotBitmapTile } from './BotMascotBitmapTile'
+import type { BotMascotPicture } from './bot-mascots'
 import { BotPictureVeil } from './BotPictureIntakeLine'
 
 const FACE_CLASS =
@@ -20,10 +17,9 @@ export type BotPictureFace =
   | {
       key: string
       src: string | null
-      outfit?: BotOutfitArt | null
       fallback: string
-      /** A mascot, drawn from its bitmap instead of `src`. */
-      mascot?: { id: BotMascotId; color: string | null; face?: BotOutfitSprite | null }
+      /** A mascot on its tile color, drawn instead of `src`. */
+      mascot?: BotMascotPicture
       render?: undefined
     }
   | { key: string; render: (current: boolean) => React.ReactNode; label: string }
@@ -68,17 +64,14 @@ export function BotPictureCarousel({
   index,
   description,
   dropping,
-  badge,
   onIndexChange
 }: {
   faces: readonly BotPictureFace[]
   index: number
   /** A picture is dragged in: the current face shows the drop target. */
   dropping: boolean
-  /** Announced when the picture changes, e.g. "Mascot 3 of 20". */
+  /** Announced when the picture changes, e.g. "Mascot 3 of 15". */
   description: string
-  /** Pinned to the current face's bottom-right corner, as the dialog's pencil is to its picture. */
-  badge?: React.ReactNode
   onIndexChange: (index: number) => void
 }): React.JSX.Element {
   const t = useTranslate()
@@ -92,15 +85,6 @@ export function BotPictureCarousel({
     setSlideOver(null)
   }
   const sliding = slideOver === order
-  // Every face in view since the slide began, so faces leaving view keep their outfit until it ends,
-  // whatever moved the current face (an arrow, or a pasted picture taking Generate).
-  const [dressed, setDressed] = useState<ReadonlySet<string>>(() => new Set())
-  const [seenIndex, setSeenIndex] = useState(index)
-  if (index !== seenIndex) {
-    setSeenIndex(index)
-    const left = faces.filter((_, i) => Math.abs(faceOffset(i, seenIndex, count)) <= 1)
-    setDressed((was) => (sliding ? new Set([...was, ...left.map((face) => face.key)]) : new Set()))
-  }
   // The slide lasts a little past the 300 ms move from the latest change of face, however it moved;
   // a layout effect, so the previous timer is cleared in the same commit and can't end the new slide.
   useLayoutEffect(() => {
@@ -117,9 +101,6 @@ export function BotPictureCarousel({
       return
     }
     setSlideOver(order)
-    if (!sliding) {
-      setDressed(new Set())
-    }
     onIndexChange(target)
   }
   const faceClass = cn(
@@ -153,8 +134,6 @@ export function BotPictureCarousel({
           // Faces past the neighbours wait further out, so they slide in rather than appear.
           const x = `calc(${Math.sign(offset) * (distance > 1 ? 1.4 : 1)} * ${NEIGHBOUR_OFFSET})`
           const position = distance === 0 ? 'current' : distance === 1 ? 'neighbour' : 'hidden'
-          // Hidden faces wear nothing, so only the faces in view read and decode outfit art.
-          const shown = position !== 'hidden' || (sliding && dressed.has(face.key))
           const style = {
             transform: `translate(calc(-50% + ${x}), -50%) scale(${distance === 0 ? 1 : NEIGHBOUR_SCALE})`
           }
@@ -187,18 +166,10 @@ export function BotPictureCarousel({
             >
               {face.render ? (
                 face.render(false)
-              ) : face.mascot ? (
-                <BotMascotBitmapTile
-                  id={face.mascot.id}
-                  color={face.mascot.color}
-                  face={shown ? face.mascot.face : null}
-                  outfit={shown ? face.outfit : null}
-                  className="size-28 rounded-xl"
-                />
               ) : (
                 <BotAvatarTile
                   src={face.src}
-                  outfit={shown ? face.outfit : null}
+                  mascot={face.mascot}
                   fallback={face.fallback}
                   className="size-28 rounded-xl text-4xl"
                 />
@@ -208,10 +179,6 @@ export function BotPictureCarousel({
           )
         })}
       </div>
-      {badge ? (
-        // Outside the clipped strip so it can overhang the face by 4 px, within the carousel's height.
-        <div className="absolute top-[calc(50%+36px)] left-[calc(50%+36px)] z-30">{badge}</div>
-      ) : null}
       <ArrowButton
         label={t('bots.new.nextPicture', 'Next picture')}
         side="right"

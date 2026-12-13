@@ -15,7 +15,7 @@ export function botsTipDemo(t: Translate) {
     folder: 'release-bot',
     folderWorkspaceId: 'bots-tip',
     agent: 'claude',
-    avatar: 'mascot:A1',
+    avatar: 'mascot:F14',
     paused: false,
     notifications: { needsPermission: true, taskComplete: true, couldNotFinish: true },
     members: [],

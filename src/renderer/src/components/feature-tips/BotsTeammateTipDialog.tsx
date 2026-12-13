@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react'
-import { BOT_MASCOT_URLS } from '@/components/bots/bot-mascots'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
@@ -13,6 +12,7 @@ import { BotsTipMascots } from './BotsTipMascots'
 import { GroupPageCopy, ItemsPageCopy, TeammatePageCopy } from './BotsTipPageCopy'
 import { BotsTipPageNav } from './BotsTipPageNav'
 import { BotsTipSlackVisual } from './BotsTipSlackVisual'
+import { TipFace } from './bots-tip-pieces'
 import { BOTS_TIP_PAGE_COUNT, mascotPawTapping } from './bots-tip-timeline'
 import { useBotsTipPlayback } from './use-bots-tip-playback'
 import './bots-tip.css'
@@ -159,9 +159,9 @@ export function BotsTeammateTipDialog({
         <span className="flex-1" />
         <Button ref={primaryButtonRef} onClick={onPrimaryAction}>
           <span className="bt-faces" aria-hidden>
-            <img src={BOT_MASCOT_URLS.A1} alt="" />
-            <img src={BOT_MASCOT_URLS.E1} alt="" />
-            <img src={BOT_MASCOT_URLS.B1} alt="" />
+            <TipFace id="F14" />
+            <TipFace id="F05" />
+            <TipFace id="F15" />
           </span>
           {getLocalizedFeatureTipCopy(tip).ctaLabel}
         </Button>

@@ -14,6 +14,7 @@ import { BotAvatarColorSchema } from './bot-avatar-color'
 import { BotStoredOutfitSchema } from './bot-avatar-outfit'
 import { BOT_AGENT_SUCCESSORS, BOT_RETIRED_AGENTS, isBotRetiredAgent } from './bot-retired-agents'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import { normalizeBotAvatar } from '../bot-avatar'
 
 /** Native-chat agents a bot cannot run on yet; each waits on a live check of its preamble delivery. */
 export const BOT_HELD_BACK_AGENTS = [] as const
@@ -151,11 +152,11 @@ export const BotSchema = lazyZodSchema(() =>
     /** The bot's home folder workspace, in the hidden Bots project group. */
     folderWorkspaceId: z.string().min(1),
     agent: z.enum(BOT_AGENTS),
-    avatar: z.string().nullable(),
-    /** The mascot's tile color; absent or null, its own sky blue. Older hosts drop it. */
+    /** Read with a retired mascot's id replaced by its stand-in's, so the next save stores the new one. */
+    avatar: z.string().nullable().transform(normalizeBotAvatar),
+    /** The mascot's tile color; absent or null, the mascot's own swatch. Older hosts drop it. */
     avatarColor: BotAvatarColorSchema.nullable().optional().catch(undefined),
-    /** What the mascot wears; absent or null, nothing. Kept as stored: one this version doesn't know draws
-     *  as none (wornBotOutfit) but survives a save, for the version that added it. */
+    /** What the mascot wore before outfits were retired; kept as stored, never drawn. */
     avatarOutfit: BotStoredOutfitSchema.nullable().optional().catch(undefined),
     /** Mascot replaced by an automatic upload at the current revision. */
     generatedOverMascot: z.string().optional().catch(undefined),

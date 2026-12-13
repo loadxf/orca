@@ -1,6 +1,5 @@
 import { useEffect, useState, type JSX } from 'react'
-import monkey from '@/assets/bot-mascot-cutouts/E1-cut.webp'
-import penguin from '@/assets/bot-mascot-cutouts/A1-cut.webp'
+import { BOT_MASCOT_URLS } from '@/components/bots/bot-mascots'
 import { on } from './bots-tip-pieces'
 
 // Why: they rise once the dialog has settled from its 200 ms open.
@@ -8,30 +7,6 @@ const RISE_AFTER_MS = 260
 
 const PAW_PATH =
   'M3 9c0-5 4-8 12-8s12 3 12 8c0 4-2 7-5 7-1.5 0-2.4-1-3.3-1s-1.8 1-3.7 1-2.8-1-3.7-1-1.8 1-3.3 1C5 16 3 13 3 9Z'
-
-type Lid = { left: number; top: number; width: number; height: number }
-
-/** Eyelids over each eye, in percent of the picture, closing together in a blink. */
-function Lids({ lids, color, delay }: { lids: Lid[]; color: string; delay: string }): JSX.Element {
-  return (
-    <>
-      {lids.map((lid) => (
-        <i
-          key={lid.left}
-          className="bt-lid"
-          style={{
-            left: `${lid.left}%`,
-            top: `${lid.top}%`,
-            width: `${lid.width}%`,
-            height: `${lid.height}%`,
-            background: color,
-            animationDelay: delay
-          }}
-        />
-      ))}
-    </>
-  )
-}
 
 function Paw({
   left,
@@ -72,8 +47,8 @@ function Paw({
 }
 
 /**
- * Two of the bots peeking over the dialog's top edge: bodies behind it, paws over its edge. They
- * blink, and the monkey's paws tap as page 1's messages land. Still under reduced motion.
+ * Two of the bots peeking over the dialog's top edge: bodies behind it, flippers over its edge. The
+ * walrus's flippers tap as page 1's messages land. Still under reduced motion.
  */
 export function BotsTipMascots({
   open,
@@ -100,36 +75,17 @@ export function BotsTipMascots({
   return (
     <div aria-hidden>
       <div className="bt-mascot-bodies" data-mascots {...on(risen)}>
-        <span className="bt-mk bt-mk-monkey">
-          <img src={monkey} alt="" draggable={false} />
-          <Lids
-            color="#fef5d8"
-            delay="0s"
-            lids={[
-              { left: 35.63, top: 37.94, width: 12.16, height: 12.86 },
-              { left: 75.73, top: 30.19, width: 11.91, height: 12.39 }
-            ]}
-          />
+        <span className="bt-mk bt-mk-walrus">
+          <img src={BOT_MASCOT_URLS.F05} alt="" draggable={false} />
         </span>
         <span className="bt-mk bt-mk-penguin">
-          <img src={penguin} alt="" draggable={false} />
-          <Lids
-            color="#fff4dc"
-            delay="2.3s"
-            lids={[
-              { left: 33.15, top: 38.6, width: 10.68, height: 14.11 },
-              { left: 70.21, top: 29.42, width: 10.02, height: 13.63 }
-            ]}
-          />
+          <img src={BOT_MASCOT_URLS.F14} alt="" draggable={false} />
         </span>
       </div>
       <div className="bt-mascot-paws" data-mascots {...on(risen)}>
-        <span className="bt-mk bt-mk-monkey-paws">
-          <Paw left={0} width={30} height={18} rotate={-8} fill="#835137" tapping={tapping} />
-          <Paw left={78} width={30} height={18} rotate={8} fill="#835137" tapping={tapping} />
-        </span>
-        <span className="bt-mk bt-mk-penguin-paws">
-          <Paw left={0} width={26} height={16} rotate={-18} fill="#1a3251" tapping={false} />
+        <span className="bt-mk bt-mk-walrus-paws">
+          <Paw left={0} width={30} height={18} rotate={-8} fill="#743d28" tapping={tapping} />
+          <Paw left={78} width={30} height={18} rotate={8} fill="#743d28" tapping={tapping} />
         </span>
       </div>
     </div>

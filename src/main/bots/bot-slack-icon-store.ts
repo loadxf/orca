@@ -6,17 +6,19 @@ import { promisify } from 'node:util'
 import { crc32, inflate } from 'node:zlib'
 import { isBotAvatarImage } from '../../shared/bot-avatar'
 import type { Bot } from '../../shared/bot-types'
+import type { BotMascotId } from '../../shared/bot-avatar'
 import {
+  botSlackIconArt,
   botSlackIconFile,
-  botSlackIconLegacyLook,
   botSlackIconLook,
   isBotSlackIconFile
 } from '../../shared/bots/bot-slack-icon'
 import type { BotHomeFilesystem } from './bot-home'
+import { drawBotSlackIcon } from './bot-slack-icon-draw'
 import { createBotLookupIndex } from '../../shared/bots/bot-lookup-index'
 import { type BotSlackIconShown, BotSlackIconShownRecords } from './bot-slack-icon-shown'
 
-type LookedBot = Pick<Bot, 'id' | 'avatar' | 'avatarColor' | 'avatarOutfit'>
+type LookedBot = Pick<Bot, 'id' | 'avatar' | 'avatarColor'>
 
 const PNG_SIGNATURE_BYTES = 8
 
@@ -99,7 +101,7 @@ async function readIconAtLook(
   return png && (await isWholeIcon(png)) ? { look, png } : null
 }
 
-/** The whole icon at this bot's preferred art version. */
+/** The whole icon kept for this bot's look now, or null; it never draws one. */
 export async function readBotSlackIcon(
   filesystem: BotHomeFilesystem,
   root: string,
@@ -109,13 +111,11 @@ export async function readBotSlackIcon(
   return look ? readIconAtLook(filesystem, root, bot.id, look) : null
 }
 
-function preferredIconLook(bot: LookedBot, requested: string): string | null {
-  const look = botSlackIconLook(bot)
-  return look && (look === requested || botSlackIconLegacyLook(look) === requested) ? look : null
+function isBotIconLook(bot: LookedBot, look: string): boolean {
+  return botSlackIconLook(bot) === look
 }
 
-/** Whether a window should draw `look`, and whether it is the bot's look at all (a window's newer edit
- *  may not be saved yet, so it asks again once it is). */
+/** Whether a window should draw `look` (never: the host draws), and whether it is the bot's look at all. */
 export type BotSlackIconWant = { wanted: boolean; current: boolean }
 
 export async function writeBotSlackIcon(
@@ -164,7 +164,7 @@ export async function readBotSlackIconShown(
       return { account: shown.account, mascot: shown.mascot }
     }
   } catch {
-    // Written whole or not at all; anything else unreadable reads as none, so the mascot id goes as before.
+    // Written whole or not at all; anything else unreadable reads as none, so the icon goes again.
   }
   return null
 }
@@ -187,8 +187,6 @@ export async function writeBotSlackIconShown(
 /** A bot's drawn icon by id: whether one is wanted, kept, and read back for the cloud. */
 export class BotSlackIcons {
   private readonly listeners = new Set<(botId: string) => void>()
-  // Per bot, the icon file last found whole, by its size and change time.
-  private readonly whole = new Map<string, { path: string; size: number; mtimeMs: number }>()
   /** Which drawing the cloud last took per bot, saved in the background and once more at quit. */
   readonly shownRecords = new BotSlackIconShownRecords({
     read: (botId) => this.shown(botId),
@@ -206,64 +204,33 @@ export class BotSlackIcons {
       enabled: () => boolean
       /** The bots' write queue, so a look check and its write never interleave with an edit. */
       serialize: <T>(work: () => Promise<T>) => Promise<T>
+      /** Draws the icon for a mascot on its tile; the host's own art unless a test stands in. */
+      draw?: (mascot: BotMascotId, tile: string) => Promise<Buffer>
     }
   ) {}
 
+  /** The host draws its own icons, so no window is asked to; an older window still gets its answer. */
   async wanted(botId: string, look: string): Promise<BotSlackIconWant> {
     const bot = this.deps.bot(botId)
-    const preferred = this.deps.enabled() && preferredIconLook(bot, look)
-    if (!preferred) {
-      return { wanted: false, current: false }
-    }
-    const kept =
-      (await this.hasKeptIcon(botId, preferred)) ||
-      (look !== preferred && (await this.hasKeptIcon(botId, look)))
-    return { wanted: !kept, current: true }
+    return { wanted: false, current: this.deps.enabled() && isBotIconLook(bot, look) }
   }
 
-  private async hasKeptIcon(botId: string, look: string): Promise<boolean> {
-    // A file already found whole, unchanged since, is not read and decoded again (each reconnect asks).
-    const path = join(botFolder(this.deps.root(), botId), botSlackIconFile(look))
-    const stat = await this.deps.filesystem.statFile(path)
-    const known = this.whole.get(botId)
-    if (
-      stat &&
-      known?.path === path &&
-      known.size === stat.size &&
-      known.mtimeMs === stat.mtimeMs
-    ) {
-      return true
-    }
-    const kept = stat && (await readIconAtLook(this.deps.filesystem, this.deps.root(), botId, look))
-    // A bot deleted while its icon was read keeps nothing here.
-    if (stat && kept && this.has(botId)) {
-      this.whole.set(botId, { path, size: stat.size, mtimeMs: stat.mtimeMs })
-    }
-    return Boolean(kept)
-  }
-
-  /** Keeps a window's drawing of `look`; false when the bot's look changed since, so it is dropped. */
+  /** Keeps an older window's drawing of `look`; false when the bot's look changed since, so it is dropped. */
   async store(botId: string, look: string, png: Uint8Array): Promise<boolean> {
     // A drawing for a look the bot no longer has is dropped before its pixels are decoded.
-    if (!this.deps.enabled() || !preferredIconLook(this.deps.bot(botId), look)) {
+    if (!this.deps.enabled() || !isBotIconLook(this.deps.bot(botId), look)) {
       return false
     }
     if (!(await isWholeIcon(png))) {
       throw new Error('bot_avatar_invalid')
     }
     const stored = await this.deps.serialize(async () => {
-      const bot = this.deps.bot(botId)
-      const preferred = this.deps.enabled() && preferredIconLook(bot, look)
-      if (!preferred) {
+      if (!this.deps.enabled() || !isBotIconLook(this.deps.bot(botId), look)) {
         return 'refused'
       }
       const { filesystem, root } = this.deps
       const folder = root()
-      // An older window may supply a missing icon, but it may not replace the preferred art.
-      if (
-        (await readIconAtLook(filesystem, folder, botId, preferred)) ||
-        (look !== preferred && (await readIconAtLook(filesystem, folder, botId, look)))
-      ) {
+      if (await readIconAtLook(filesystem, folder, botId, look)) {
         return 'kept'
       }
       await writeBotSlackIcon(filesystem, folder, botId, look, png)
@@ -286,17 +253,30 @@ export class BotSlackIcons {
     }
   }
 
+  /** The icon for the bot's look now: the one kept, else drawn here and kept, so none waits on a window. */
   async read(botId: string): Promise<{ look: string; png: Buffer } | null> {
-    const bot = this.deps.bot(botId)
-    const look = botSlackIconLook(bot)
-    if (!look) {
+    const art = botSlackIconArt(this.deps.bot(botId))
+    if (!art) {
       return null
     }
     const { filesystem, root } = this.deps
-    const folder = root()
-    const icon = await readIconAtLook(filesystem, folder, botId, look)
-    const legacy = icon ? null : botSlackIconLegacyLook(look)
-    return legacy ? readIconAtLook(filesystem, folder, botId, legacy) : icon
+    const kept = await readIconAtLook(filesystem, root(), botId, art.look)
+    if (kept || !this.deps.enabled()) {
+      return kept
+    }
+    const png = await (this.deps.draw ?? drawBotSlackIcon)(art.mascot, art.tile)
+    // Kept without telling listeners: the send that asked carries it.
+    return this.deps.serialize(async () => {
+      if (!this.deps.enabled() || botSlackIconLook(this.deps.bot(botId)) !== art.look) {
+        return null
+      }
+      const raced = await readIconAtLook(filesystem, root(), botId, art.look)
+      if (raced) {
+        return raced
+      }
+      await writeBotSlackIcon(filesystem, root(), botId, art.look, png)
+      return { look: art.look, png }
+    })
   }
 
   /** The drawing the cloud last took for the bot (its account's hash and mascot), or null. */
@@ -318,7 +298,6 @@ export class BotSlackIcons {
 
   /** A deleted bot's icons go with it, after a record save of it already on its way, so none comes back. */
   async forget(botId: string): Promise<void> {
-    this.whole.delete(botId)
     await this.shownRecords.forget(botId)
     await this.deps.filesystem.removeTree(botFolder(this.deps.root(), botId))
   }

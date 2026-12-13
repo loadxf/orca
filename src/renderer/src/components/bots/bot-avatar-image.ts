@@ -4,11 +4,11 @@ import { readBotAvatarPng } from '@/lib/bot-catalog'
 import { readBotHostState, subscribeToBotChanges } from '@/lib/bot-catalog-snapshot'
 import { botHostGeneration, useBotHostGeneration } from '@/lib/bot-host-link-read'
 import { botRefKey, type BotOnHost, type BotRef } from '@/lib/bot-hosts'
-import { parseBotAvatar } from '../../../../shared/bot-avatar'
+import { parseBotAvatar, WILLY_DEFAULT_AVATAR_VERSION } from '../../../../shared/bot-avatar'
+import willyDefaultAvatarUrl from '../../../../../resources/bot-avatars/willy-fas-03.png'
 import type { Bot } from '../../../../shared/bot-types'
-import { wornBotOutfit } from '../../../../shared/bots/bot-avatar-outfit'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
-import { useBotMascotLayers, type BotOutfitArt, type BotPictureSize } from './bot-mascot-look'
+import type { BotMascotPicture } from './bot-mascots'
 
 /** A read that failed (its host away or unreachable) says nothing about the picture, so it never
  *  replaces one already shown; one that answered null means the host has no picture for the bot. */
@@ -30,6 +30,10 @@ const uploads = new Map<string, UploadEntry>()
 // Told a bot's key (botRefKey) when a picture lands in the cache, so a view showing that bot's initial
 // from its own failed or empty read takes the picture another view read.
 const loadListeners = new Set<(key: string) => void>()
+
+export function bundledBotUploadSrc(version: string): string | undefined {
+  return version === WILLY_DEFAULT_AVATAR_VERSION ? willyDefaultAvatarUrl : undefined
+}
 
 /** Hears each bot picture that lands in the shared cache, by botRefKey. */
 export function subscribeToBotUploadLoads(listener: (key: string) => void): () => void {
@@ -87,6 +91,10 @@ function loadedUploadRead(bot: BotRef, version: string): Promise<UploadRead> | n
 /** The shared cache's finished read of that version, if any: a data URL or null; undefined when none,
  *  or when it answered null before its host last came back (so it is read again). */
 export function peekBotUploadSrc(bot: BotRef, version: string): string | null | undefined {
+  const bundled = bundledBotUploadSrc(version)
+  if (bundled) {
+    return bundled
+  }
   const cached = uploads.get(botRefKey(bot))
   if (cached?.version !== version) {
     return undefined
@@ -99,9 +107,12 @@ export function peekBotUploadSrc(bot: BotRef, version: string): string | null | 
 /** The bot's uploaded picture through the shared cache: a data URL, null for none, undefined when the
  *  read failed. */
 export function readBotUploadSrc(bot: BotRef, version: string): Promise<string | null | undefined> {
-  return uploadRead(bot, version, botHostGeneration(bot.hostId)).then((read) =>
-    read === 'failed' ? undefined : read.src
-  )
+  const bundled = bundledBotUploadSrc(version)
+  return bundled
+    ? Promise.resolve(bundled)
+    : uploadRead(bot, version, botHostGeneration(bot.hostId)).then((read) =>
+        read === 'failed' ? undefined : read.src
+      )
 }
 
 /** Only an away paired server is offline; this computer, or a host not listed, is tried. */
@@ -110,31 +121,26 @@ function useBotHostAway(hostId: ExecutionHostId): boolean {
   return useSyncExternalStore(subscribeToBotChanges, read, read)
 }
 
-type AvatarBot = Pick<Bot, 'id' | 'avatar' | 'avatarColor' | 'avatarOutfit'> & BotOnHost
+type AvatarBot = Pick<Bot, 'id' | 'avatar' | 'avatarColor'> & BotOnHost
 
-/** The picture with its outfit's art as a second image over it, for a tile that can stack the two. */
-export function useBotAvatarLook(
-  bot: AvatarBot,
-  size: BotPictureSize = 'small'
-): { src: string | null; outfit: BotOutfitArt | null } {
+/** The bot's mascot on its tile color, or the image to show (its upload, or a bundled one like Willy's). */
+export function useBotAvatarLook(bot: AvatarBot): {
+  src: string | null
+  mascot: BotMascotPicture | null
+} {
   const parsed = parseBotAvatar(bot.avatar)
-  const mascot = useBotMascotLayers(
-    parsed?.kind === 'mascot' ? parsed.id : null,
-    bot.avatarColor,
-    wornBotOutfit(bot.avatarOutfit),
-    size
-  )
-  const upload = useUploadSrc(bot)
-  return mascot ?? { src: upload, outfit: null }
+  const version = parsed?.kind === 'upload' ? parsed.version : null
+  const bundled = version === null ? undefined : bundledBotUploadSrc(version)
+  const upload = useUploadSrc(bot, bundled ? null : version)
+  return parsed?.kind === 'mascot'
+    ? { src: null, mascot: { id: parsed.id, color: bot.avatarColor ?? null } }
+    : { src: bundled ?? upload, mascot: null }
 }
 
-function useUploadSrc(bot: AvatarBot): string | null {
-  const parsed = parseBotAvatar(bot.avatar)
+function useUploadSrc(bot: AvatarBot, version: string | null): string | null {
   const { hostId, id } = bot
   // The picture shown is bound to this host, bot and version.
-  const uploadKey =
-    parsed?.kind === 'upload' ? `${botRefKey({ hostId, id })}|${parsed.version}` : null
-  const version = parsed?.kind === 'upload' ? parsed.version : null
+  const uploadKey = version === null ? null : `${botRefKey({ hostId, id })}|${version}`
   const [upload, setUpload] = useState<{ key: string; src: string | null } | null>(null)
   const away = useBotHostAway(hostId)
   // A paired server's picture read while it was away (as at launch, from its kept list) failed;

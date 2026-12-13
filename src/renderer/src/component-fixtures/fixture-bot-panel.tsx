@@ -36,7 +36,7 @@ export const fixtureCos: Bot = {
   folder: 'cos',
   folderWorkspaceId: 'fw-cos',
   agent: 'claude',
-  avatar: mascotAvatar('G1'),
+  avatar: mascotAvatar('F02'),
   paused: false,
   notifications: { needsPermission: true, taskComplete: true, couldNotFinish: true },
   members: [],

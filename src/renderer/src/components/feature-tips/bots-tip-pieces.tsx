@@ -1,5 +1,7 @@
 import { useLayoutEffect, useRef, type JSX, type ReactNode } from 'react'
 import { cn } from '@/lib/class-names'
+import { BotAvatarTile } from '@/components/bots/BotAvatar'
+import type { BotMascotId } from '../../../../shared/bot-avatar'
 
 /** A timeline cue as the attribute the card's CSS reads. */
 export function on(shown: boolean): { 'data-on'?: '' } {
@@ -56,5 +58,17 @@ export function Grow({
     <div className="bt-grow" {...on(shown)}>
       <div className={className}>{children}</div>
     </div>
+  )
+}
+
+/** A demo bot's face: a mascot on the default tile, sized by the tip's own styles. */
+export function TipFace({ id, className }: { id: BotMascotId; className?: string }): JSX.Element {
+  return (
+    <BotAvatarTile
+      src={null}
+      mascot={{ id, color: null }}
+      fallback=""
+      className={cn('bt-face', className)}
+    />
   )
 }

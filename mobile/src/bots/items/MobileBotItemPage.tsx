@@ -83,10 +83,7 @@ export function MobileBotItemPage({
   hostKey: string
   /** That host's id, which the bot folder's file and skill reads go through. */
   hostId: string
-  bot: Pick<
-    PhoneBot,
-    'id' | 'name' | 'folderWorkspaceId' | 'agent' | 'avatar' | 'avatarColor' | 'avatarOutfit'
-  >
+  bot: Pick<PhoneBot, 'id' | 'name' | 'folderWorkspaceId' | 'agent' | 'avatar' | 'avatarColor'>
   uid: string
   /** Up and down through the list the item opened from; null when it opened from elsewhere. */
   stepper: PhoneBotItemStepper | null

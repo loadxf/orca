@@ -25,7 +25,7 @@ export const base: Bot = {
   folder: 'cos',
   folderWorkspaceId: 'fw-cos',
   agent: 'claude',
-  avatar: mascotAvatar('K2'),
+  avatar: mascotAvatar('F01'),
   paused: false,
   notifications: { needsPermission: true, taskComplete: true, couldNotFinish: true },
   members: [{ id: 'U-sam', name: 'Sam Lee' }],

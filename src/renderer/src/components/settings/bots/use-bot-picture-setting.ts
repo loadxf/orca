@@ -16,11 +16,9 @@ import {
   generatedPictureDescription,
   useSavedPictureDescription
 } from '@/components/bots/generated-avatar-descriptions'
-import { isUploadAvatar, parseBotAvatar } from '../../../../../shared/bot-avatar'
-import { withSlackIconPublish } from '../../bots/use-bot-slack-icons'
+import { isUploadAvatar } from '../../../../../shared/bot-avatar'
 import type { Bot } from '../../../../../shared/bot-types'
 import type { BotUpdateParams } from '../../../../../shared/rpc-contract/bots-params'
-import type { BotAvatarOutfit } from '../../../../../shared/bots/bot-avatar-outfit'
 import { useBotPictureLook } from './use-bot-picture-look'
 import { useSaveOnClose } from './use-save-on-close'
 import { sendBotPicture } from './bot-picture-setting-send'
@@ -46,12 +44,9 @@ export function useBotPictureSetting(
   upload: (png: string, after: number) => void
   /** Puts back the picture the last upload replaced. */
   undo: () => void
-  /** The mascot's tile color shown; null is its own sky blue. */
+  /** The mascot's tile color shown; null is the mascot's own swatch. */
   color: string | null
   pickColor: (color: string | null) => void
-  /** What the mascot wears shown; null is nothing. */
-  outfit: BotAvatarOutfit | null
-  pickOutfit: (outfit: BotAvatarOutfit | null) => void
   /** A picture starts being taken in (a paste, drop or file): a choice from now. The returned call
    *  runs once it is read, whichever way. */
   beginIntake: () => () => void
@@ -59,8 +54,6 @@ export function useBotPictureSetting(
    *  whether one came after a moment. */
   uploads: () => number
 } {
-  // A saved look is drawn for Slack at once, without waiting for the Bots sidebar.
-  const update = withSlackIconPublish(save, bot.hostId)
   const t = useTranslate()
   const [kept, setKeptState] = useState(() => keptFrom(bot.avatar, 0, -1))
   const [shown, setShown] = useState(() => savedChoice(bot.avatar))
@@ -119,7 +112,7 @@ export function useBotPictureSetting(
   }
 
   const send = (choice: BotPictureValue): Promise<boolean> =>
-    sendBotPicture(choice, { bot, live, update, setKept })
+    sendBotPicture(choice, { bot, live, update: save, setKept })
 
   // One save in flight; when it lands, the latest choice is saved if it differs.
   const kick = (): void => {
@@ -254,7 +247,7 @@ export function useBotPictureSetting(
     })
   }
 
-  const look = useBotPictureLook(bot, update)
+  const look = useBotPictureLook(bot, save)
 
   useSaveOnClose(() => {
     commit()
@@ -312,15 +305,12 @@ export function useBotPictureSetting(
   )
   // Unmounting leaves the op open: the save on close is still in flight, and ends it as it settles.
 
-  // A retired mascot kept as the bot's own picture is still drawn and dressed as that mascot.
-  const keptMascot = kept && !kept.png ? parseBotAvatar(kept.avatar) : null
   return {
     value: shown,
     custom: kept && {
       src,
       fallback: botFallback({ name: bot.name, avatar: kept.avatar }),
       after: kept.after,
-      ...(keptMascot?.kind === 'mascot' ? { mascot: keptMascot.id } : {}),
       // A generated picture's caption is the description that made it.
       description:
         generatedPictureDescription(kept.png) ??
@@ -334,8 +324,6 @@ export function useBotPictureSetting(
     undo,
     color: look.color,
     pickColor: look.pickColor,
-    outfit: look.outfit,
-    pickOutfit: look.pickOutfit,
     beginIntake: () => {
       noteBotPictureChoice(key)
       return beginBotPictureOp(key).end

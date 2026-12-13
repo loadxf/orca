@@ -1166,7 +1166,6 @@
         "waiting": "等待安装",
         "updateNeeded": "需要更新"
       },
-      "avatarSlackNote": "Slack 会同步头像，但不包括颜色或装扮",
       "avatarSlackNoteColor": "Slack 会同步头像，但不包括颜色",
       "linearStatus": {
         "checking": "检查中",
@@ -28175,17 +28174,6 @@
       },
       "identityWatches": "关注{{what}}",
       "identityReports": "汇报：{{what}}",
-      "outfitArtist": "艺术家",
-      "outfitDetective": "侦探",
-      "outfitHardHat": "安全帽",
-      "outfitNightShift": "夜班",
-      "outfitNone": "无装扮",
-      "outfitParty": "派对",
-      "outfitReviewer": "评审人",
-      "outfitScientist": "科学家",
-      "outfitSecurity": "保安",
-      "outfitTie": "领带",
-      "pictureOutfit": "装扮",
       "wslSetupFailedShort": "设置未完成",
       "wslSettingUp": "正在设置…",
       "wslSetup": {

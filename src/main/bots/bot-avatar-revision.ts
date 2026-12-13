@@ -5,6 +5,7 @@ import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import {
   BOT_AVATAR_FILE,
   isBotAvatarImage,
+  normalizeBotAvatar,
   parseBotAvatar,
   uploadAvatar
 } from '../../shared/bot-avatar'
@@ -25,7 +26,8 @@ const homePicture = lazyZodSchema(() =>
     name: z.string(),
     agent: z.string(),
     members: z.array(z.unknown()),
-    avatar: z.string().nullable(),
+    // As the profile reads it, so a home saved before the mascots changed still matches its profile.
+    avatar: z.string().nullable().transform(normalizeBotAvatar),
     avatarColor: BotAvatarColorSchema.nullable().optional(),
     avatarOutfit: BotStoredOutfitSchema.nullable().optional(),
     generatedOverMascot: z

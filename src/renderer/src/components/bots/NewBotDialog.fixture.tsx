@@ -22,7 +22,7 @@ const dialog = () => (
 
 const longProposal: BotProposal = {
   name: 'Eng-Bot-Builder',
-  mascot: 'B1',
+  mascot: 'F15',
   purpose:
     'I build Orca bots for Carol, and every bot I recruit follows ~/.orca/bots/company_guide.md.',
   watches:
@@ -195,7 +195,7 @@ const pictureReview = (width: 340 | 480) => ({
   render: () => (
     <NewBotFixtureStage
       width={width}
-      proposal={{ name: 'Pebble', purpose: 'Sort invented notes for the demo.', mascot: 'B1' }}
+      proposal={{ name: 'Pebble', purpose: 'Sort invented notes for the demo.', mascot: 'F15' }}
     />
   )
 })
@@ -290,7 +290,7 @@ const LONGEST_LINK: BotShareReview = {
   bot: {
     schemaVersion: 1,
     name: 'Customer Escalations Concierge for the Platform Team',
-    avatar: { mascot: 'B1' },
+    avatar: { mascot: 'F15' },
     purpose: 'Owns customer escalations.',
     agentHint: 'claude',
     skills: [],

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { recomputeOn } from '../../../../hooks/recompute-on'
 import { Text, View } from 'react-native'
 import { Check, ChevronDown, ChevronUp } from 'lucide-react-native'
-import { isBotMascotId } from '../../../../../../src/shared/bot-avatar'
+import { botMascotIdFrom } from '../../../../../../src/shared/bot-avatar'
 import {
   type BotOfferAgentCheck,
   botCreateOfferAgent,
@@ -212,13 +212,14 @@ export function MobileBotCreateOfferCard({
   }
 
   const Chevron = open ? ChevronUp : ChevronDown
+  const proposedMascot = proposal.mascot ? botMascotIdFrom(proposal.mascot) : null
   const avatar = created ? (
     <MobileBotAvatar avatar={mobileBotAvatarSource(created)} size={BOT_CARD_AVATAR_SIZE} />
   ) : (
     <MobileBotAvatar
       avatar={
-        proposal.mascot && isBotMascotId(proposal.mascot)
-          ? { kind: 'mascot', id: proposal.mascot }
+        proposedMascot
+          ? { kind: 'mascot', id: proposedMascot }
           : { kind: 'text', text: proposal.name.slice(0, 1).toUpperCase() }
       }
       size={BOT_CARD_AVATAR_SIZE}

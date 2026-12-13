@@ -7,12 +7,16 @@ function pictureHost() {
   const written: string[] = []
   return {
     written,
-    setAvatarImage: async (botId: string): Promise<Bot> => {
-      written.push(botId)
-      if (botId === 'raced') {
-        throw new Error('bot_avatar_changed')
+    bots: {
+      list: () => [],
+      generationRevision: async () => ({ revision: 2 }),
+      setAvatarImage: async (botId: string): Promise<Bot> => {
+        written.push(botId)
+        if (botId === 'raced') {
+          throw new Error('bot_avatar_changed')
+        }
+        return assistant(botId, 'upload:10ed1efd17bc91c8')
       }
-      return assistant(botId, 'upload:orca')
     },
     readDefaultPicture: async () => new Uint8Array([1])
   }
@@ -27,25 +31,32 @@ describe('the assistant default picture', () => {
   it('is given once, so a picture picked afterwards stays', async () => {
     const store = ForkStore.inMemory()
     const host = pictureHost()
-    await giveAssistantDefaultPicture(host, store, assistant('willy', 'mascot:A1'))
-    const repicked = await giveAssistantDefaultPicture(host, store, assistant('willy', 'mascot:B1'))
+    await giveAssistantDefaultPicture(host, store, assistant('willy', 'mascot:F14'))
+    const repicked = await giveAssistantDefaultPicture(
+      host,
+      store,
+      assistant('willy', 'mascot:F15')
+    )
     expect(host.written).toEqual(['willy'])
-    expect(repicked.avatar).toBe('mascot:B1')
+    expect(repicked.avatar).toBe('mascot:F15')
   })
 
-  it('never replaces a picture the owner uploaded', async () => {
+  it('keeps a manual upload even if it is the old mark', async () => {
     const store = ForkStore.inMemory()
     const host = pictureHost()
-    const kept = await giveAssistantDefaultPicture(host, store, assistant('willy', 'upload:mine'))
+    const kept = await giveAssistantDefaultPicture(host, store, {
+      ...assistant('willy', 'upload:acb9f6c7f5a03548'),
+      avatarRevision: 1
+    })
     expect(host.written).toEqual([])
-    expect(kept.avatar).toBe('upload:mine')
+    expect(kept.avatar).toBe('upload:acb9f6c7f5a03548')
   })
 
   it('leaves a picture the owner set while it was being written', async () => {
     const store = ForkStore.inMemory()
     const host = pictureHost()
-    const kept = await giveAssistantDefaultPicture(host, store, assistant('raced', 'mascot:A1'))
-    expect(kept.avatar).toBe('mascot:A1')
+    const kept = await giveAssistantDefaultPicture(host, store, assistant('raced', 'mascot:F14'))
+    expect(kept.avatar).toBe('mascot:F14')
     await giveAssistantDefaultPicture(host, store, assistant('raced', 'upload:theirs'))
     expect(host.written).toEqual(['raced'])
   })
@@ -56,5 +67,13 @@ describe('the assistant default picture', () => {
     await giveAssistantDefaultPicture(host, store, assistant('willy', null))
     await giveAssistantDefaultPicture(host, store, assistant('willy-2', null))
     expect(host.written).toEqual(['willy', 'willy-2'])
+  })
+
+  it('keeps a newer picture choice even with no seed receipt', async () => {
+    const store = ForkStore.inMemory()
+    const host = pictureHost()
+    const chosen = { ...assistant('willy', 'mascot:F06'), avatarRevision: 2 }
+    expect(await giveAssistantDefaultPicture(host, store, chosen)).toEqual(chosen)
+    expect(host.written).toEqual([])
   })
 })

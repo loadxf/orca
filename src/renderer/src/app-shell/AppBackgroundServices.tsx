@@ -13,7 +13,6 @@ import { StructuredAgentSessionAttentionBridge } from '../components/native-chat
 import { StructuredAgentSessionStatusBridge } from '../components/native-chat/session/status/StructuredAgentSessionStatusBridge'
 import { NativeChatVisualGuestThemePublisher } from '../components/native-chat/media/visuals/NativeChatVisualGuestThemePublisher'
 import { usePairedMobileDevices } from '../components/mobile/paired-mobile-devices'
-import { useBotSlackIcons } from '../components/bots/use-bot-slack-icons'
 
 function hasAnyKey(record: Readonly<Record<string, unknown>>): boolean {
   for (const _key in record) {
@@ -45,9 +44,6 @@ export function AppBackgroundServices(): React.JSX.Element {
     (s) =>
       hasAnyKey(s.runtimeAgentOrchestrationByPaneKey) || hasAnyKey(s.remoteAgentOrchestrationByHost)
   )
-  // A Slack-linked bot's colored or dressed mascot is drawn here, from the bots list once anything loads it.
-  useBotSlackIcons()
-
   return (
     <>
       <NativeChatVisualGuestThemePublisher />

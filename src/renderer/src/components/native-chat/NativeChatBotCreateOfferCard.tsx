@@ -11,9 +11,7 @@ import { createBot, openBotHomeTabById, useBots } from '@/lib/bot-catalog'
 import { botHostHas } from '@/lib/bot-host-status'
 import { BOTS_TEMPLATES_RUNTIME_CAPABILITY } from '../../../../shared/bot-runtime-capabilities'
 import { BotAvatar, BotAvatarTile } from '../bots/BotAvatar'
-import { BOT_MASCOT_URLS } from '../bots/bot-mascots'
 import { botErrorMessage } from '../bots/bot-presentation'
-import { isBotMascotId } from '../../../../shared/bot-avatar'
 import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
 import { AgentIcon } from '../agent/icons/AgentIcon'
 import { StateIndicatorTooltip } from '../agent/status/StateIndicatorTooltip'
@@ -136,11 +134,10 @@ export function ProposalAvatar({
   proposal: BotProposal
   className?: string
 }): React.JSX.Element {
-  const src =
-    proposal.mascot && isBotMascotId(proposal.mascot) ? BOT_MASCOT_URLS[proposal.mascot] : null
   return (
     <BotAvatarTile
-      src={src}
+      src={null}
+      mascot={proposal.mascot ? { id: proposal.mascot, color: null } : null}
       fallback={proposal.name.slice(0, 1).toUpperCase()}
       className={className}
     />

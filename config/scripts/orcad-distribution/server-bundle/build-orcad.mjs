@@ -231,6 +231,10 @@ cpSync(join(ROOT, 'resources', 'licenses', 'ripgrep'), join(OUT_DIR, 'ripgrep', 
 cpSync(join(ROOT, 'resources', 'native-chat-visuals'), join(OUT_DIR, 'native-chat-visuals'), {
   recursive: true
 })
+// Mascots' Slack icons are drawn on the host (src/main/bots/bot-slack-icon-draw.ts).
+cpSync(join(ROOT, 'resources', 'bot-slack-icons'), join(OUT_DIR, 'bot-slack-icons'), {
+  recursive: true
+})
 for (const artifact of ORCAD_COMPUTER_USE_RUNTIME_ARTIFACTS) {
   mkdirSync(dirname(join(OUT_DIR, artifact)), { recursive: true })
   copyFileSync(join(ROOT, 'native', ...artifact.split('/')), join(OUT_DIR, ...artifact.split('/')))

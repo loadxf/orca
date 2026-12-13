@@ -3,12 +3,12 @@ import { Bookmark, Check, UserRound } from 'lucide-react'
 import { AgentIcon } from '@/components/agent/icons/AgentIcon'
 import { AgentWorkingSpinner } from '@/components/agent/status/AgentWorkingSpinner'
 import { BotItemStatusIcon } from '@/components/bots/items/BotItemStatusIcon'
-import { BOT_MASCOT_URLS } from '@/components/bots/bot-mascots'
 import { GitHubIcon } from '@/components/icons/GitHubIcon'
 import { SlackIcon } from '@/components/icons/SlackIcon'
 import { useTranslate } from '@/i18n/use-translate'
+import type { BotMascotId } from '../../../../shared/bot-avatar'
 import { cueOn, SLACK_PAGE } from './bots-tip-timeline'
-import { BotsTipScroll, on } from './bots-tip-pieces'
+import { BotsTipScroll, on, TipFace } from './bots-tip-pieces'
 
 // Sample data drawn as Slack would print it: times, a duration and the repo, never translated.
 const ASKED_AT = '9:41 AM'
@@ -21,7 +21,7 @@ function BotMessage({
   time,
   children
 }: {
-  avatar: string
+  avatar: BotMascotId
   name: string
   time: string
   children: React.ReactNode
@@ -30,7 +30,7 @@ function BotMessage({
   return (
     <div className="bt-sl-msg">
       <span className="bt-sl-av">
-        <img src={avatar} alt="" />
+        <TipFace id={avatar} />
       </span>
       <div>
         <div>
@@ -109,7 +109,7 @@ export const BotsTipSlackVisual = memo(function BotsTipSlackVisual({
           </div>
           <div className="bt-grow" {...on(cueOn(time, p.reply))}>
             <div>
-              <BotMessage avatar={BOT_MASCOT_URLS.A1} name={releaseBot} time="9:41 AM">
+              <BotMessage avatar="F14" name={releaseBot} time="9:41 AM">
                 <div className="bt-sl-text">
                   {t('featureTips.botsTeammate.slackReply', 'On it. Running 4 agents in parallel.')}
                 </div>
@@ -156,7 +156,7 @@ export const BotsTipSlackVisual = memo(function BotsTipSlackVisual({
           <div className="bt-grow" {...on(cueOn(time, p.review))}>
             <div>
               <BotMessage
-                avatar={BOT_MASCOT_URLS.E1}
+                avatar="F05"
                 name={t('featureTips.botsTeammate.reviewBot', 'Review bot')}
                 time="9:55 AM"
               >
@@ -171,7 +171,7 @@ export const BotsTipSlackVisual = memo(function BotsTipSlackVisual({
           </div>
           <div className="bt-grow" {...on(cueOn(time, p.memory))}>
             <div>
-              <BotMessage avatar={BOT_MASCOT_URLS.A1} name={releaseBot} time="9:56 AM">
+              <BotMessage avatar="F14" name={releaseBot} time="9:56 AM">
                 <div className="bt-sl-text">
                   {t(
                     'featureTips.botsTeammate.slackMemory',
@@ -187,7 +187,7 @@ export const BotsTipSlackVisual = memo(function BotsTipSlackVisual({
           </div>
           <div className="bt-grow" {...on(cueOn(time, p.pullRequest))}>
             <div>
-              <BotMessage avatar={BOT_MASCOT_URLS.A1} name={releaseBot} time="9:58 AM">
+              <BotMessage avatar="F14" name={releaseBot} time="9:58 AM">
                 <div className="bt-sl-text">
                   {t('featureTips.botsTeammate.slackReady', 'Ready for review.')}
                 </div>

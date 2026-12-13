@@ -57,7 +57,7 @@ export function NewBotPictureButton({
   }
   const running = generate?.run.kind === 'running'
   // The popover stays inside the dialog's padding sideways, so a narrow dialog narrows it rather than its
-  // edge; downward it may pass the dialog, so an open outfit grid shows whole.
+  // edge; downward it may pass the dialog.
   const [dialogWidth, setDialogWidth] = useState<number | null>(null)
   useEffect(() => {
     const dialog = rootRef.current?.closest<HTMLElement>('[role="dialog"]')
@@ -94,7 +94,7 @@ export function NewBotPictureButton({
             >
               <BotAvatarTile
                 src={picture.src}
-                outfit={picture.outfitArt}
+                mascot={picture.mascot}
                 fallback=""
                 className="size-16 rounded-[inherit] shadow-[0_0_0_3px_var(--dialog-surface)] transition-[filter] group-hover/picture:brightness-95"
               />
@@ -142,8 +142,6 @@ export function NewBotPictureButton({
                 onUpload={picture.onUpload}
                 color={picture.color}
                 onColorChange={picture.onColorChange}
-                outfit={picture.outfit}
-                onOutfitChange={picture.onOutfitChange}
                 descriptionDraft={picture.descriptionDraft}
                 uploadLink
                 intake={intake}

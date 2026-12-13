@@ -46,22 +46,22 @@ function bot(id: string, name: string, mascot: BotMascotId, order: number, pause
 }
 
 const BOTS = [
-  bot('reviewer', 'Eng - Reviewer', 'D1', 0),
-  bot('ux', 'UX Designer', 'K2', 1),
-  bot('release', 'Release manager', 'H1', 2),
-  bot('triage', 'Triage bot', 'F1', 3),
-  bot('docs', 'Docs writer', 'H2', 4),
-  bot('sleepy', 'Old reviewer', 'M1', 5, true)
+  bot('reviewer', 'Eng - Reviewer', 'F07', 0),
+  bot('ux', 'UX Designer', 'F01', 1),
+  bot('release', 'Release manager', 'F06', 2),
+  bot('triage', 'Triage bot', 'F12', 3),
+  bot('docs', 'Docs writer', 'F10', 4),
+  bot('sleepy', 'Old reviewer', 'F11', 5, true)
 ]
 
 /** Invented names for the focus-ring shots. */
 const SAMPLE_BOTS = [
-  bot('weather', 'Weather watcher', 'D1', 0),
-  bot('garden', 'Garden planner', 'K2', 1),
-  bot('recipes', 'Recipe helper', 'H1', 2),
-  bot('trips', 'Trip organizer', 'F1', 3),
-  bot('budget', 'Budget keeper', 'H2', 4),
-  bot('books', 'Book club notes', 'M1', 5, true)
+  bot('weather', 'Weather watcher', 'F07', 0),
+  bot('garden', 'Garden planner', 'F01', 1),
+  bot('recipes', 'Recipe helper', 'F06', 2),
+  bot('trips', 'Trip organizer', 'F12', 3),
+  bot('budget', 'Budget keeper', 'F10', 4),
+  bot('books', 'Book club notes', 'F11', 5, true)
 ]
 
 const PURPOSES: Record<string, string> = {
@@ -235,7 +235,7 @@ export const noMatches = defineFixture({ width: 300, ...searching('zzz') })
 export const narrow = defineFixture({ width: 180, ...searching('release') })
 
 const MANY_BOTS: Bot[] = Array.from({ length: 18 }, (_, index) =>
-  bot(`bot-${index}`, index === 0 ? "Carol's CoS" : `Bot ${index + 1}`, 'D1', index)
+  bot(`bot-${index}`, index === 0 ? "Carol's CoS" : `Bot ${index + 1}`, 'F07', index)
 )
 
 /** Eighteen bots in the height-capped split under a Projects list: the field takes its own row above them. */

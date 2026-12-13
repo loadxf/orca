@@ -185,7 +185,7 @@ const PICKER_SKILL_SOURCE = {
 /** The owner's other bots and the bot folder's skills, answered without a runtime. */
 function stubPickerSources(): void {
   stubBots(
-    [fixtureCos, { ...fixtureCos, id: 'bot-perf', name: 'Perf', avatar: mascotAvatar('B1') }],
+    [fixtureCos, { ...fixtureCos, id: 'bot-perf', name: 'Perf', avatar: mascotAvatar('F15') }],
     { 'bot-perf': 'Owns performance audits and fixes' }
   )
   const runtime = window.api.runtime

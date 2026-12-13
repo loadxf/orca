@@ -19,7 +19,7 @@ export const perf: Bot = {
   folder: 'perf',
   folderWorkspaceId: 'fw-perf',
   agent: 'claude',
-  avatar: 'mascot:D1',
+  avatar: 'mascot:F07',
   paused: false,
   notifications: { needsPermission: true, taskComplete: true, couldNotFinish: true },
   members: [],
@@ -122,7 +122,7 @@ export function NewBot(): React.JSX.Element {
         open
         onOpenChange={() => {}}
         initialName="Perf Manager"
-        proposal={{ name: 'Perf Manager', purpose: '', mascot: 'D1' }}
+        proposal={{ name: 'Perf Manager', purpose: '', mascot: 'F07' }}
       />
     </div>
   )

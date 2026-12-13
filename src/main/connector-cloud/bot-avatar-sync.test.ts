@@ -7,8 +7,8 @@ import type * as z from 'zod'
 import type { Bot } from '../../shared/bot-types'
 import { type ConnectorResult, SIGNED_OUT } from './connector-cloud-request'
 import { botSlackIconLook } from '../../shared/bots/bot-slack-icon'
-import { makeTestBot } from '../bots/bot.test-fixture'
 import { localBotHomeFilesystem } from '../bots/bot-home'
+import { makeTestBot } from '../../shared/bots/bot.test-fixture'
 import {
   BotSlackIcons,
   readBotSlackIcon,
@@ -32,7 +32,7 @@ function chunk(type: string, data: Buffer): Buffer {
   return framed
 }
 
-// A real, blank square PNG: what a window's drawing is to the store; its size tells drawings apart.
+// A real, blank square PNG: a drawing as the store keeps it; its size tells drawings apart.
 function squarePng(size: number): Buffer {
   const header = Buffer.alloc(13)
   header.writeUInt32BE(size, 0)
@@ -63,13 +63,90 @@ function shownIn(folder: string): { shownRecords: BotSlackIconShownRecords } {
   }
 }
 
-it('publishes a compatible icon until the preferred drawing is available, then keeps the preferred one', async () => {
+it('sends a drawn icon only for the look the bot has now, and nothing while none can be read', async () => {
+  home = await mkdtemp(join(tmpdir(), 'bot-slack-icon-'))
+  const folder = home
+  let bot: Pick<Bot, 'id' | 'folderWorkspaceId' | 'avatar' | 'avatarColor' | 'slack' | 'github'> = {
+    id: 'bot-1',
+    folderWorkspaceId: 'home-1',
+    avatar: 'mascot:F14',
+    avatarColor: '#1f2126',
+    slack: { appId: 'A1', teamId: 'T1' },
+    github: null
+  }
+  const sent: unknown[] = []
+  let reads = 0
+  const start = (): BotAvatarSync =>
+    new BotAvatarSync({
+      bots: {
+        enabled: () => true,
+        list: () => [bot],
+        readAvatarImage: async () => null,
+        slackIcons: {
+          ...shownIn(folder),
+          read: async () => {
+            const icon = await readBotSlackIcon(localBotHomeFilesystem, folder, bot)
+            reads += 1
+            return icon
+          }
+        }
+      },
+      cloud: () => ({
+        knownAccount: () => 'acct-1',
+        call: async <T extends z.ZodType>(
+          _path: string,
+          body: unknown,
+          schema: T
+        ): Promise<ConnectorResult<z.infer<T>>> => {
+          sent.push(body)
+          return { ok: true, value: schema.parse(undefined) }
+        }
+      })
+    })
+  let sync = start()
+  // Nothing goes until the look's icon reads, as the cloud's own art is only the retired mascots'.
+  const undrawn = async (): Promise<void> => {
+    const before = reads
+    const count = sent.length
+    sync.changed()
+    await vi.waitFor(() => expect(reads).toBeGreaterThan(before))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(sent).toHaveLength(count)
+  }
+  const drawn = async (size: number): Promise<void> => {
+    const png = squarePng(size)
+    const count = sent.length
+    await writeBotSlackIcon(localBotHomeFilesystem, folder, bot.id, botSlackIconLook(bot)!, png)
+    sync.iconStored(bot.id)
+    await vi.waitFor(() => expect(sent).toHaveLength(count + 1))
+    expect(sent.at(-1)).toMatchObject({ v: 1, kind: 'upload', png: png.toString('base64') })
+  }
+
+  await undrawn()
+  await drawn(512)
+  // A new color not drawn yet: the old look's icon doesn't go.
+  bot = { ...bot, avatarColor: '#f4c4cf' }
+  await undrawn()
+  await drawn(520)
+  // Quit after a look's save, before its drawing: the restarted host still sends nothing.
+  sync = start()
+  bot = { ...bot, avatarColor: null }
+  await undrawn()
+  await drawn(530)
+  // Another mascot not drawn yet: Slack keeps the last drawing until that one is drawn.
+  bot = { ...bot, avatar: 'mascot:F02' }
+  await undrawn()
+  await drawn(540)
+  expect(sent).toEqual(sent.map(() => expect.objectContaining({ kind: 'upload' })))
+})
+
+it("sends a mascot's first icon drawn by the host itself, with no window open", async () => {
   home = await mkdtemp(join(tmpdir(), 'bot-slack-icon-'))
   const folder = home
   const bot = makeTestBot({
-    avatar: 'mascot:G1',
-    avatarColor: '#ffffff',
-    avatarOutfit: 'hard-hat',
+    id: 'bot-1',
+    avatar: 'mascot:F09',
+    avatarColor: null,
     slack: { appId: 'A1', teamId: 'T1' }
   })
   const icons = new BotSlackIcons({
@@ -88,7 +165,7 @@ it('publishes a compatible icon until the preferred drawing is available, then k
       slackIcons: icons
     },
     cloud: () => ({
-      knownAccount: () => 'account',
+      knownAccount: () => 'acct-1',
       call: async <T extends z.ZodType>(
         _path: string,
         body: unknown,
@@ -99,134 +176,16 @@ it('publishes a compatible icon until the preferred drawing is available, then k
       }
     })
   })
-  const stop = icons.onStored((id) => sync.iconStored(id))
-  try {
-    const oldLook = 'v1-G1-ffffff-hard-hat'
-    const newLook = 'v2-G1-ffffff-hard-hat'
-    const oldPng = squarePng(512)
-    const newPng = squarePng(520)
-    expect(await icons.wanted(bot.id, oldLook)).toEqual({ current: true, wanted: true })
-    expect(await icons.store(bot.id, oldLook, oldPng)).toBe(true)
-    await vi.waitFor(() =>
-      expect(sent.at(-1)).toMatchObject({ kind: 'upload', png: oldPng.toString('base64') })
-    )
-    expect(await icons.wanted(bot.id, newLook)).toEqual({ current: true, wanted: true })
-    expect(await icons.store(bot.id, newLook, newPng)).toBe(true)
-    expect(await icons.wanted(bot.id, oldLook)).toEqual({ current: true, wanted: false })
-    expect(await icons.store(bot.id, oldLook, oldPng)).toBe(true)
-    expect(await icons.store(bot.id, 'v1-G1-plain-hard-hat', oldPng)).toBe(false)
-    await vi.waitFor(() =>
-      expect(sent.at(-1)).toMatchObject({ kind: 'upload', png: newPng.toString('base64') })
-    )
-    expect(await icons.read(bot.id)).toEqual({ look: newLook, png: newPng })
-  } finally {
-    stop()
-    await icons.shownRecords.finalSave()
-  }
-})
-
-it('sends a drawn icon only for the look the bot has now, and the mascot id only before any drawing', async () => {
-  home = await mkdtemp(join(tmpdir(), 'bot-slack-icon-'))
-  const folder = home
-  let bot: Pick<
-    Bot,
-    'id' | 'folderWorkspaceId' | 'avatar' | 'avatarColor' | 'avatarOutfit' | 'slack' | 'github'
-  > = {
-    id: 'bot-1',
-    folderWorkspaceId: 'home-1',
-    avatar: 'mascot:A1',
-    avatarColor: '#1f2126',
-    avatarOutfit: null,
-    slack: { appId: 'A1', teamId: 'T1' },
-    github: null
-  }
-  const sent: unknown[] = []
-  let reads = 0
-  let account = 'acct-1'
-  const start = (): BotAvatarSync =>
-    new BotAvatarSync({
-      bots: {
-        enabled: () => true,
-        list: () => [bot],
-        readAvatarImage: async () => null,
-        slackIcons: {
-          ...shownIn(folder),
-          read: async () => {
-            const icon = await readBotSlackIcon(localBotHomeFilesystem, folder, bot)
-            reads += 1
-            return icon
-          }
-        }
-      },
-      cloud: () => ({
-        knownAccount: () => account,
-        call: async <T extends z.ZodType>(
-          _path: string,
-          body: unknown,
-          schema: T
-        ): Promise<ConnectorResult<z.infer<T>>> => {
-          sent.push(body)
-          return { ok: true, value: schema.parse(undefined) }
-        }
-      })
-    })
-  let sync = start()
-
   sync.changed()
-  await vi.waitFor(() => expect(sent).toHaveLength(1))
-  expect(sent[0]).toEqual({ v: 1, kind: 'mascot', id: 'A1' })
-
-  const drawn = squarePng(512)
-  await writeBotSlackIcon(localBotHomeFilesystem, folder, bot.id, botSlackIconLook(bot)!, drawn)
-  sync.iconStored(bot.id)
-  await vi.waitFor(() => expect(sent).toHaveLength(2))
-  expect(sent[1]).toMatchObject({ v: 1, kind: 'upload', png: drawn.toString('base64') })
-
-  // A new outfit not drawn yet: neither the old look's icon nor the mascot id (older art) goes.
-  const before = reads
-  bot = { ...bot, avatarOutfit: 'party' }
-  sync.changed()
-  await vi.waitFor(() => expect(reads).toBeGreaterThan(before))
-  await new Promise((resolve) => setTimeout(resolve, 0))
-  expect(sent).toHaveLength(2)
-  const party = squarePng(520)
-  await writeBotSlackIcon(localBotHomeFilesystem, folder, bot.id, botSlackIconLook(bot)!, party)
-  sync.iconStored(bot.id)
-  await vi.waitFor(() => expect(sent).toHaveLength(3))
-  expect(sent[2]).toMatchObject({ v: 1, kind: 'upload', png: party.toString('base64') })
-
-  // Quit after a look's save, before its drawing: the restarted host still leaves the last drawing.
-  sync = start()
-  const restarted = reads
-  bot = { ...bot, avatarOutfit: 'reviewer' }
-  sync.changed()
-  await vi.waitFor(() => expect(reads).toBeGreaterThan(restarted))
-  await new Promise((resolve) => setTimeout(resolve, 0))
-  expect(sent).toHaveLength(3)
-  await writeBotSlackIcon(localBotHomeFilesystem, folder, bot.id, botSlackIconLook(bot)!, party)
-  sync.iconStored(bot.id)
-  await vi.waitFor(() => expect(sent).toHaveLength(4))
-
-  // Another mascot not drawn yet: Slack gets that mascot, not the old one's drawing.
-  bot = { ...bot, avatar: 'mascot:G1' }
-  sync.changed()
-  await vi.waitFor(() => expect(sent).toHaveLength(5))
-  expect(sent[4]).toEqual({ v: 1, kind: 'mascot', id: 'G1' })
-  await writeBotSlackIcon(localBotHomeFilesystem, folder, bot.id, botSlackIconLook(bot)!, drawn)
-  sync.iconStored(bot.id)
-  await vi.waitFor(() => expect(sent).toHaveLength(6))
-
-  // A drawing another account's cloud took never holds this one's picture back.
-  account = 'acct-2'
-  bot = { ...bot, avatarOutfit: null }
-  sync.changed()
-  await vi.waitFor(() => expect(sent).toHaveLength(7))
-  expect(sent[6]).toEqual({ v: 1, kind: 'mascot', id: 'G1' })
+  await vi.waitFor(() => expect(sent).toHaveLength(1), { timeout: 5000 })
+  const kept = await readBotSlackIcon(localBotHomeFilesystem, folder, bot)
+  expect(kept?.look).toBe('v3-F09-ffedd5')
+  expect(sent[0]).toMatchObject({ v: 1, kind: 'upload', png: kept!.png.toString('base64') })
 })
 
 it('reads an icon cut short by a crash as none, so it is drawn again', async () => {
   home = await mkdtemp(join(tmpdir(), 'bot-slack-icon-'))
-  const bot = { id: 'bot-1', avatar: 'mascot:A1', avatarColor: '#1f2126', avatarOutfit: null }
+  const bot = { id: 'bot-1', avatar: 'mascot:F14', avatarColor: '#1f2126' }
   const look = botSlackIconLook(bot)!
   await writeBotSlackIcon(
     localBotHomeFilesystem,
@@ -255,18 +214,15 @@ it('leaves a drawn icon the cloud failed to take for the next real step, not the
   vi.useFakeTimers()
   home = await mkdtemp(join(tmpdir(), 'bot-slack-icon-'))
   const folder = home
-  const bot: Pick<
-    Bot,
-    'id' | 'folderWorkspaceId' | 'avatar' | 'avatarColor' | 'avatarOutfit' | 'slack' | 'github'
-  > = {
-    id: 'bot-1',
-    folderWorkspaceId: 'home-1',
-    avatar: 'mascot:A1',
-    avatarColor: '#1f2126',
-    avatarOutfit: null,
-    slack: { appId: 'A1', teamId: 'T1' },
-    github: null
-  }
+  const bot: Pick<Bot, 'id' | 'folderWorkspaceId' | 'avatar' | 'avatarColor' | 'slack' | 'github'> =
+    {
+      id: 'bot-1',
+      folderWorkspaceId: 'home-1',
+      avatar: 'mascot:F14',
+      avatarColor: '#1f2126',
+      slack: { appId: 'A1', teamId: 'T1' },
+      github: null
+    }
   await writeBotSlackIcon(
     localBotHomeFilesystem,
     folder,
@@ -398,15 +354,11 @@ it('leaves a drawn icon the cloud failed to take for the next real step, not the
 it('sends only drawings of the latest look through every edit, a plain look included', async () => {
   home = await mkdtemp(join(tmpdir(), 'bot-slack-icon-'))
   const folder = home
-  let bot: Pick<
-    Bot,
-    'id' | 'folderWorkspaceId' | 'avatar' | 'avatarColor' | 'avatarOutfit' | 'slack' | 'github'
-  > = {
+  let bot: Pick<Bot, 'id' | 'folderWorkspaceId' | 'avatar' | 'avatarColor' | 'slack' | 'github'> = {
     id: 'bot-1',
     folderWorkspaceId: 'home-1',
-    avatar: 'mascot:G1',
+    avatar: 'mascot:F02',
     avatarColor: '#3a3f4b',
-    avatarOutfit: 'reviewer',
     slack: { appId: 'A1', teamId: 'T1' },
     github: null
   }
@@ -451,12 +403,12 @@ it('sends only drawings of the latest look through every edit, a plain look incl
     sync.iconStored(bot.id)
     return png
   }
-  // Reviewer on dark, then the outfit off, the default tile, and white, each saved while the last send is out.
+  // Dark, then pink, the default tile, and white, each saved while the last send is out.
   await draw(512)
   sync.changed()
   await vi.waitFor(() => expect(held).toHaveLength(1))
   for (const [edit, size] of [
-    [{ avatarOutfit: null }, 520],
+    [{ avatarColor: '#f4c4cf' }, 520],
     [{ avatarColor: null }, 530],
     [{ avatarColor: '#ffffff' }, 540]
   ] as const) {
@@ -473,7 +425,7 @@ it('sends only drawings of the latest look through every edit, a plain look incl
   // With nothing in flight, the write goes before the window draws its look: Slack keeps the last drawing.
   hold = false
   const before = reads
-  bot = { ...bot, avatarOutfit: 'reviewer' }
+  bot = { ...bot, avatarColor: '#c5dfb5' }
   sync.changed()
   await vi.waitFor(() => expect(reads).toBeGreaterThan(before))
   await new Promise((resolve) => setTimeout(resolve, 0))
@@ -489,9 +441,8 @@ it('keeps no record for a drawing another account may have taken, and keeps it t
   const bot = {
     id: 'bot-1',
     folderWorkspaceId: 'home-1',
-    avatar: 'mascot:A1',
+    avatar: 'mascot:F14',
     avatarColor: '#1f2126',
-    avatarOutfit: null,
     slack: { appId: 'A1', teamId: 'T1' },
     github: null
   }
@@ -540,9 +491,8 @@ it('sends a picture again to another account as it signs in, never again to the 
   const bot = {
     id: 'bot-1',
     folderWorkspaceId: 'home-1',
-    avatar: 'mascot:A1',
+    avatar: 'mascot:F14',
     avatarColor: null,
-    avatarOutfit: null,
     slack: { appId: 'A1', teamId: 'T1' },
     github: null
   }
@@ -559,7 +509,7 @@ it('sends a picture again to another account as it signs in, never again to the 
           write: async () => {},
           exists: () => true
         }),
-        read: async () => null
+        read: async () => ({ look: botSlackIconLook(bot)!, png: squarePng(512) })
       }
     },
     cloud: () => ({
@@ -604,7 +554,7 @@ it('saves a record whose save failed when a new drawing is stored, even if its u
     },
     exists: () => true
   })
-  const drawing = { account: 'a1b2', mascot: 'A1' }
+  const drawing = { account: 'a1b2', mascot: 'F14' }
   shownRecords.mark('bot-1', drawing)
   await new Promise((resolve) => setImmediate(resolve))
   shownRecords.answered()
@@ -613,9 +563,8 @@ it('saves a record whose save failed when a new drawing is stored, even if its u
   const bot = {
     id: 'bot-1',
     folderWorkspaceId: 'home-1',
-    avatar: 'mascot:A1',
+    avatar: 'mascot:F14',
     avatarColor: null,
-    avatarOutfit: null,
     slack: { appId: 'A1', teamId: 'T1' },
     github: null
   }
@@ -640,9 +589,8 @@ it('sends again to an account that signed in while an upload was out', async () 
   const bot = {
     id: 'bot-1',
     folderWorkspaceId: 'home-1',
-    avatar: 'mascot:A1',
+    avatar: 'mascot:F14',
     avatarColor: null,
-    avatarOutfit: null,
     slack: { appId: 'A1', teamId: 'T1' },
     github: null
   }
@@ -660,7 +608,7 @@ it('sends again to an account that signed in while an upload was out', async () 
           write: async () => {},
           exists: () => true
         }),
-        read: async () => null
+        read: async () => ({ look: botSlackIconLook(bot)!, png: squarePng(512) })
       }
     },
     cloud: () => ({
@@ -713,9 +661,8 @@ it('sends nothing and starts no timer for a look changed while signed out', asyn
     let bot = {
       id: 'bot-1',
       folderWorkspaceId: 'home-1',
-      avatar: 'mascot:A1',
+      avatar: 'mascot:F14',
       avatarColor: '#1f2126',
-      avatarOutfit: null,
       slack: { appId: 'A1', teamId: 'T1' },
       github: null
     }
@@ -758,9 +705,8 @@ it('leaves a picture the account must sign in again for to the sign-in, never th
     let bot = {
       id: 'bot-1',
       folderWorkspaceId: 'home-1',
-      avatar: 'mascot:A1',
+      avatar: 'mascot:F14',
       avatarColor: '#1f2126',
-      avatarOutfit: null,
       slack: { appId: 'A1', teamId: 'T1' },
       github: null
     }
@@ -777,7 +723,7 @@ it('leaves a picture the account must sign in again for to the sign-in, never th
             write: async () => {},
             exists: () => true
           }),
-          read: async () => null
+          read: async () => ({ look: botSlackIconLook(bot)!, png: squarePng(512) })
         }
       },
       cloud: () => ({

@@ -1,6 +1,5 @@
 // The picture a shared bot's review shows, as the new bot will look when it keeps the shared picture.
-import { isBotMascotId } from '../../../../src/shared/bot-avatar'
-import { wornBotOutfit } from '../../../../src/shared/bots/bot-avatar-outfit'
+import { botMascotIdFrom } from '../../../../src/shared/bot-avatar'
 import type { MobileBotAvatarSource } from '../host-bot-row-facts'
 import type { PhoneShareReview } from './bot-share-receive-operations'
 
@@ -10,16 +9,11 @@ export function reviewAvatar(review: {
   bot: Pick<PhoneShareReview['bot'], 'name' | 'avatar'>
 }): MobileBotAvatarSource {
   const shared = review.bot.avatar
-  const mascot = shared?.mascot
-  const outfit = wornBotOutfit(shared?.outfit)
+  // An older host's review names a retired mascot; show the creature it maps to.
+  const mascot = shared?.mascot ? botMascotIdFrom(shared.mascot) : null
   return review.avatarDataUrl
     ? { kind: 'image', uri: review.avatarDataUrl }
-    : mascot && isBotMascotId(mascot)
-      ? {
-          kind: 'mascot',
-          id: mascot,
-          ...(shared?.color ? { color: shared.color } : {}),
-          ...(outfit ? { outfit } : {})
-        }
+    : mascot
+      ? { kind: 'mascot', id: mascot, ...(shared?.color ? { color: shared.color } : {}) }
       : { kind: 'text', text: review.bot.name.slice(0, 1).toUpperCase() }
 }

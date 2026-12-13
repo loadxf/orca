@@ -78,12 +78,11 @@ export const BotGroupTurn = memo(function BotGroupTurn({
       id: turn.botId,
       name: turn.botName,
       avatar: turn.avatar,
-      avatarColor: turn.avatarColor,
-      avatarOutfit: turn.avatarOutfit
+      avatarColor: turn.avatarColor
     }),
-    [hostId, turn.botId, turn.botName, turn.avatar, turn.avatarColor, turn.avatarOutfit]
+    [hostId, turn.botId, turn.botName, turn.avatar, turn.avatarColor]
   )
-  const { src, outfit } = useBotAvatarLook(bot)
+  const { src, mascot } = useBotAvatarLook(bot)
   const submissions = session?.submissions ?? noItems
   const readTurn = session?.groupTurnItems
   const items = useMemo(
@@ -255,7 +254,7 @@ export const BotGroupTurn = memo(function BotGroupTurn({
           onKeyDown={(event) => closeNativeChatSubagentOnEscape(event, subagentKey)}
         >
           <NativeChatWorkingStatus
-            bot={{ name: turn.botName, src, outfit, fallback: botFallback(bot), showName: true }}
+            bot={{ name: turn.botName, src, mascot, fallback: botFallback(bot), showName: true }}
             {...status}
             pendingLabel={pendingLabel}
             workedSeconds={membershipEnded || waiting || rejection ? 0 : status.workedSeconds}

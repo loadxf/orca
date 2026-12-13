@@ -56,10 +56,9 @@ export function sharedMascot(review: BotShareReview): string | undefined {
   return sharedMascotAvatar(review)?.mascot
 }
 
-/** The shared mascot's tile color and outfit. */
-export function sharedLook(review: BotShareReview): { color?: string; outfit?: string } {
-  const avatar = sharedMascotAvatar(review)
-  return { color: avatar?.color, outfit: avatar?.outfit }
+/** The shared mascot's tile color. */
+export function sharedLook(review: BotShareReview): { color?: string } {
+  return { color: sharedMascotAvatar(review)?.color }
 }
 
 /** What Create writes for the agent: the owner's permission, kept even on an agent that can't offer
@@ -124,8 +123,7 @@ export async function createNewBotFromShare(
       ? {}
       : {
           avatar: picture.avatar,
-          avatarColor: picture.avatarColor,
-          avatarOutfit: picture.avatarOutfit
+          avatarColor: picture.avatarColor
         })
   })
   return !bot || keepsShared ? bot : picture.saveUpload(bot)

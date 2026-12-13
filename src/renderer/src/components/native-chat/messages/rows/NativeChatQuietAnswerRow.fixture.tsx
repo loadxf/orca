@@ -13,7 +13,7 @@ const SCOUT: Bot = {
   folder: 'scout',
   folderWorkspaceId: 'fw-scout',
   agent: 'claude',
-  avatar: mascotAvatar('K2'),
+  avatar: mascotAvatar('F01'),
   paused: false,
   notifications: { needsPermission: true, taskComplete: true, couldNotFinish: true },
   members: [],

@@ -166,7 +166,6 @@ export function ImportBotDialog({
           ...agentSetup.setup,
           avatar: picture.avatar,
           avatarColor: picture.avatarColor,
-          avatarOutfit: picture.avatarOutfit,
           importFrom
         }).then(picture.saveUpload)
       )
@@ -232,7 +231,7 @@ export function ImportBotDialog({
           pencil="hover"
           readOnly={
             existing ? (
-              <BotAvatar bot={existing} size="large" className="size-16 shrink-0 rounded-[18px]" />
+              <BotAvatar bot={existing} className="size-16 shrink-0 rounded-[18px]" />
             ) : undefined
           }
         >

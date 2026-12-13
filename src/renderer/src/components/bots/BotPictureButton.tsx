@@ -4,7 +4,6 @@ import { useRef, useState } from 'react'
 import { useBotHostHas } from '@/lib/bot-host-status'
 import {
   BOTS_AVATAR_COLOR_RUNTIME_CAPABILITY,
-  BOTS_AVATAR_OUTFIT_RUNTIME_CAPABILITY,
   BOTS_SLACK_ICON_RUNTIME_CAPABILITY
 } from '../../../../shared/bot-runtime-capabilities'
 import { Pencil } from 'lucide-react'
@@ -37,21 +36,18 @@ export function BotPictureButton({
 }): React.JSX.Element {
   const t = useTranslate()
   const colors = useBotHostHas(bot.hostId, BOTS_AVATAR_COLOR_RUNTIME_CAPABILITY)
-  const outfits = useBotHostHas(bot.hostId, BOTS_AVATAR_OUTFIT_RUNTIME_CAPABILITY)
   const generating = useBotPictureGenerating(bot)
   const [open, setOpen] = useState(false)
   const [tipOpen, setTipOpen] = useState(false)
-  // A host that sends Slack the drawn picture gives it the color and outfit too.
+  // A host that sends Slack the drawn picture gives it the color too.
   const slackIcon = useBotHostHas(bot.hostId, BOTS_SLACK_ICON_RUNTIME_CAPABILITY)
-  // The note is only for a mascot's color and outfit, which an older host's Slack icon leaves out; an
-  // image (one being generated included) has neither.
+  // The note is only for a mascot's color, which an older host's Slack icon leaves out; an image (one
+  // being generated included) has none.
   const look = pictureTakesLook(picture.value, picture.custom)
   const slackNote = (onGenerate: boolean): React.ReactNode =>
-    bot.slack && look && !onGenerate && !slackIcon && (outfits || colors) ? (
+    bot.slack && look && !onGenerate && !slackIcon && colors ? (
       <p className="text-center text-xs text-muted-foreground">
-        {outfits
-          ? t('settings.bots.avatarSlackNote', 'Slack gets the picture, not the color or outfit.')
-          : t('settings.bots.avatarSlackNoteColor', 'Slack gets the picture, not the color.')}
+        {t('settings.bots.avatarSlackNoteColor', 'Slack gets the picture, not the color.')}
       </p>
     ) : null
   // Uploads counted when the last run was asked for: a picture taken in since keeps the slot.
@@ -132,8 +128,6 @@ export function BotPictureButton({
             onUndo={picture.undo}
             color={picture.color}
             onColorChange={colors ? picture.pickColor : undefined}
-            outfit={picture.outfit}
-            onOutfitChange={outfits ? picture.pickOutfit : undefined}
             footer={slackNote}
             generate={face}
             onIntakeStart={picture.beginIntake}

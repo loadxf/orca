@@ -1,6 +1,6 @@
 // The carousel's faces in order: the mascots with the custom picture after the mascot it was
 // chosen from, and Generate, when an agent can make pictures, left of the face selected at open.
-import { PICKABLE_BOT_MASCOT_IDS, type BotMascotId } from '../../../../shared/bot-avatar'
+import { BOT_MASCOT_IDS, type BotMascotId } from '../../../../shared/bot-avatar'
 
 export type PictureFaceKey = 'generate' | 'custom' | BotMascotId
 
@@ -19,7 +19,7 @@ export function pictureFaceOrder(
   customAfter: number | null,
   generate: GenerateSlot | null
 ): PictureFaceKey[] {
-  const mascots: PictureFaceKey[] = [...PICKABLE_BOT_MASCOT_IDS]
+  const mascots: PictureFaceKey[] = [...BOT_MASCOT_IDS]
   const faces =
     customAfter === null
       ? mascots

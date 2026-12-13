@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { defineFixture } from '../../component-fixtures/component-fixture'
 import type { Bot } from '../../../../shared/bot-types'
 import type { useBotPictureSetting } from '../settings/bots/use-bot-picture-setting'
-import { mascotAvatar, PICKABLE_BOT_MASCOT_IDS } from '../../../../shared/bot-avatar'
+import { mascotAvatar, BOT_MASCOT_IDS } from '../../../../shared/bot-avatar'
 import { BotPictureButton } from './BotPictureButton'
 import { refreshAvatarCapability } from './avatar-generation-capability-store'
 import type { BotPictureCustom, BotPictureValue } from './BotPicturePicker'
@@ -14,7 +14,7 @@ const bot: Bot = {
   folder: 'perf',
   folderWorkspaceId: 'fw-perf',
   agent: 'claude',
-  avatar: 'mascot:D1',
+  avatar: 'mascot:F07',
   paused: false,
   notifications: { needsPermission: true, taskComplete: true, couldNotFinish: true },
   members: [],
@@ -52,7 +52,7 @@ function Picture({
     ...bot,
     avatar:
       initial.kind === 'mascot'
-        ? mascotAvatar(PICKABLE_BOT_MASCOT_IDS[initial.index])
+        ? mascotAvatar(BOT_MASCOT_IDS[initial.index])
         : custom.src
           ? 'upload:1'
           : custom.fallback
@@ -67,8 +67,6 @@ function Picture({
     undo: () => {},
     color,
     pickColor: setColor,
-    outfit: null,
-    pickOutfit: () => {},
     beginIntake: () => () => {},
     uploads: () => 0
   }

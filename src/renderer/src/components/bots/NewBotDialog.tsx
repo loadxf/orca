@@ -28,7 +28,7 @@ import { NewBotDialogFooter } from './NewBotDialogFooter'
 import { BotImportNudge } from './BotImportNudge'
 import { openCreatedBot } from './bot-create-open'
 import { NewBotPictureButton } from './NewBotPictureButton'
-import { useNewBotHostLooks, useNewBotPicture } from './use-new-bot-picture'
+import { newBotPictureBand, useNewBotHostLooks, useNewBotPicture } from './use-new-bot-picture'
 import { followedByPicture, useNewBotDialogPicture } from './use-new-bot-generate-face'
 import { useNewBotAgentMenu } from './use-bot-agent-choices'
 import { useBotCreateHost } from './bot-create-hosts'
@@ -41,7 +41,6 @@ import { botAgentChoices } from '../../../../shared/bots/bot-agent-choices'
 import { proposalCreateParams, type BotProposal } from '../../../../shared/bots/bot-proposal'
 import { BOTS_TEMPLATES_RUNTIME_CAPABILITY } from '../../../../shared/bot-runtime-capabilities'
 import { useBotHostHas } from '@/lib/bot-host-status'
-import { DEFAULT_BOT_AVATAR_COLOR } from '../../../../shared/bots/bot-avatar-color'
 import { botTemplate, type BotTemplateSkill } from '../../../../shared/bots/bot-templates'
 import { botTemplateWord } from '../../../../shared/bots/bot-template-text'
 import { NewBotTemplateParts } from './NewBotTemplateParts'
@@ -50,7 +49,6 @@ import { NewBotProposalFields, NewBotTakesOver } from './NewBotProposalFields'
 import { NewBotPurposeField } from './NewBotPurposeField'
 import { BARE_HEADING_CLASS, FIELD_ERROR, keyboardNavMarkerHandlers } from './new-bot-bare-fields'
 import { openBotTemplates } from './templates/bot-templates-open'
-import { pictureTintFor } from './avatar-picture-tint'
 import {
   canonicalDraft,
   draftOf,
@@ -240,7 +238,6 @@ export function NewBotDialog({
             ...agentSetup.setup,
             avatar: picture.avatar,
             avatarColor: picture.avatarColor,
-            avatarOutfit: picture.avatarOutfit,
             ...(takingOver ? { takingOver } : {})
           }).then(picture.saveUpload)
         )
@@ -272,13 +269,9 @@ export function NewBotDialog({
   const shownOrigin = useShareOrigin(fromShare) ?? origin
   const pictureButton = { picture, intake, submitted, generate: face, disabled: creating }
   const showTemplateLink = !proposal && !fromShare && !fromTemplates && !name && !draft.purpose
-  // A mascot's band is its tile color; a picture's is its background's, read when it was taken in.
-  const band = picture.shownUpload
-    ? pictureTintFor(picture.shownUpload)
-    : (picture.color ?? DEFAULT_BOT_AVATAR_COLOR)
-  const bandStyle: React.CSSProperties & { '--new-bot-band': string } = {
-    '--new-bot-band': band ?? DEFAULT_BOT_AVATAR_COLOR
-  }
+  const band = newBotPictureBand(picture)
+  const bandStyle: (React.CSSProperties & { '--new-bot-band': string }) | null =
+    band === null ? null : { '--new-bot-band': band }
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -318,7 +311,7 @@ export function NewBotDialog({
       >
         {/* A soft band of the picture's colour behind the top of the dialog; none for a picture whose
             edge is transparent. */}
-        {band === null ? null : (
+        {bandStyle === null ? null : (
           <div
             aria-hidden
             style={bandStyle}

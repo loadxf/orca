@@ -6,10 +6,10 @@ import { HideSidebarMenu } from '@/components/sidebar/chrome/sidebar-nav-control
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store'
 import { BotAvatarTile } from './BotAvatar'
-import { BOT_MASCOT_URLS } from './bot-mascots'
+import type { BotMascotId } from '../../../../shared/bot-avatar'
 
 // Three faces hint at a team of bots, the intro's fleet story in miniature.
-const FACES = [BOT_MASCOT_URLS.A1, BOT_MASCOT_URLS.E1, BOT_MASCOT_URLS.M1]
+const FACES: readonly BotMascotId[] = ['F14', 'F05', 'F11']
 
 /** The Bots section before the first bot: a raised card to make one, or skip/right-click to hide it. */
 export function SidebarBotsEmptyState({ onNewBot }: { onNewBot: () => void }): JSX.Element {
@@ -27,10 +27,11 @@ export function SidebarBotsEmptyState({ onNewBot }: { onNewBot: () => void }): J
           {/* The title wraps beside the faces, and drops below them before it would split a word. */}
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
             <span className="flex shrink-0 -space-x-1" aria-hidden="true">
-              {FACES.map((src) => (
+              {FACES.map((id) => (
                 <BotAvatarTile
-                  key={src}
-                  src={src}
+                  key={id}
+                  src={null}
+                  mascot={{ id, color: null }}
                   fallback=""
                   className="size-5 rounded-[5px] ring-2 ring-(--bots-onboarding-card)"
                 />
