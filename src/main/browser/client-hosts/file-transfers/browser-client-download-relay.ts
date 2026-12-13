@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { mkdirSync, rmSync } from 'node:fs'
-import { open, rm, stat } from 'node:fs/promises'
+import { constants, mkdirSync } from 'node:fs'
+import { lstat, open, rm } from 'node:fs/promises'
 import path from 'node:path'
 
 import {
@@ -12,6 +12,11 @@ import {
 import type { BrowserClientHostedPageInventory } from '../../../../shared/browser/client-hosting/browser-client-host-protocol'
 import type { BrowserDownloadFinishedEvent } from '../../../../shared/browser/guest-lifecycle/browser-guest-events'
 import { hasRuntimeRpcErrorCode } from '../../../../shared/remote-runtime/rpc/runtime-rpc-error-code'
+import {
+  ensureOwnedDirectoryChain,
+  resolveOwnedStagingChain,
+  verifyOwnedDirectoryChain
+} from '../../../filesystem/owned-temp-staging-root'
 import type { BrowserClientFileChannelTransport } from './browser-client-file-channel-transport'
 import type {
   BrowserClientDownloadRouteInput,
@@ -23,25 +28,36 @@ export const BROWSER_CLIENT_FILE_CHANNEL_ABORT_METHOD = 'browser.clientHost.file
 export const BROWSER_CLIENT_FILE_CHANNEL_BEGIN_METHOD = 'browser.clientHost.fileChannel.begin'
 
 type RelayFilesystem = {
-  // will-download must setSavePath synchronously, so create the directory before returning.
+  // will-download must setSavePath synchronously, so create the transfer directory before returning.
   mkdirSync(directory: string): void
-  // Sweep synchronously before any new transfer can stage bytes.
-  removeDirectorySync(directory: string): void
+  ensureDirectoryChain(root: string, segments: readonly string[]): Promise<boolean>
+  verifyDirectoryChain(root: string, segments: readonly string[]): Promise<boolean>
   readChunks(filePath: string, chunkBytes: number): AsyncIterable<Buffer>
   size(filePath: string): Promise<number>
   removeDirectory(directory: string): Promise<void>
 }
 
+async function statSafeRegularDownloadFile(filePath: string): Promise<number> {
+  const fileStats = await lstat(filePath)
+  if (fileStats.isSymbolicLink() || !fileStats.isFile()) {
+    throw new Error('browser_client_download_unsafe_staging_file')
+  }
+  return fileStats.size
+}
+
 const nodeRelayFilesystem: RelayFilesystem = {
   mkdirSync: (directory) => {
-    mkdirSync(directory, { recursive: true, mode: 0o700 })
+    mkdirSync(directory, { mode: 0o700 })
   },
-  removeDirectorySync: (directory) => {
-    rmSync(directory, { recursive: true, force: true })
-  },
+  ensureDirectoryChain: ensureOwnedDirectoryChain,
+  verifyDirectoryChain: verifyOwnedDirectoryChain,
   readChunks: async function* (filePath, chunkBytes) {
-    const handle = await open(filePath, 'r')
+    await statSafeRegularDownloadFile(filePath)
+    const handle = await open(filePath, constants.O_RDONLY | (constants.O_NOFOLLOW || 0))
     try {
+      if (!(await handle.stat()).isFile()) {
+        throw new Error('browser_client_download_unsafe_staging_file')
+      }
       const buffer = Buffer.alloc(chunkBytes)
       for (;;) {
         const { bytesRead } = await handle.read(buffer, 0, chunkBytes, null)
@@ -54,7 +70,7 @@ const nodeRelayFilesystem: RelayFilesystem = {
       await handle.close()
     }
   },
-  size: async (filePath) => (await stat(filePath)).size,
+  size: statSafeRegularDownloadFile,
   removeDirectory: async (directory) => {
     await rm(directory, { recursive: true, force: true })
   }
@@ -82,6 +98,9 @@ export async function sendStagedDownload(
     BROWSER_CLIENT_FILE_CHANNEL_CHUNK_MAX_BYTES
   )) {
     assertNotCanceled()
+    if (offset + chunk.byteLength > BROWSER_CLIENT_FILE_CHANNEL_TRANSFER_MAX_BYTES) {
+      throw new Error('browser_client_download_too_large')
+    }
     await write({ contentBase64: chunk.toString('base64'), offset, final: false })
     offset += chunk.byteLength
   }
@@ -96,10 +115,14 @@ export async function sendStagedDownload(
 
 export class BrowserClientDownloadRelay {
   private readonly filesystem: RelayFilesystem
+  private readonly ownedChain: { root: string; segments: readonly string[] }
+  private rootReady = false
+  readonly ready: Promise<boolean>
 
   constructor(
     private readonly options: {
       stagingRoot: string
+      ownedAncestorRoot?: string
       /** Non-page-controlled label for the execution host, shown beside the remote destination. */
       hostLabel: string
       transport: BrowserClientFileChannelTransport
@@ -108,11 +131,34 @@ export class BrowserClientDownloadRelay {
     }
   ) {
     this.filesystem = options.filesystem ?? nodeRelayFilesystem
+    this.ownedChain = resolveOwnedStagingChain(options.stagingRoot, options.ownedAncestorRoot)
+    this.ready = this.prepareStagingRoot()
+  }
+
+  private async prepareStagingRoot(): Promise<boolean> {
+    const { root, segments } = this.ownedChain
     try {
-      // Remove staging left by abnormal exits; no other cleanup revisits this root.
-      this.filesystem.removeDirectorySync(options.stagingRoot)
+      if (await this.filesystem.verifyDirectoryChain(root, segments)) {
+        await this.filesystem.removeDirectory(this.options.stagingRoot).catch(() => undefined)
+      }
+      this.rootReady = await this.filesystem.ensureDirectoryChain(root, segments)
+      return this.rootReady
     } catch {
-      // Let new transfers try even if startup cleanup fails.
+      this.rootReady = false
+      return false
+    }
+  }
+
+  private verifyTransferDirectory(transferId: string): Promise<boolean> {
+    return this.filesystem.verifyDirectoryChain(this.ownedChain.root, [
+      ...this.ownedChain.segments,
+      transferId
+    ])
+  }
+
+  private async removeOwnedTransferDirectory(transfer: StagedTransfer): Promise<void> {
+    if (await this.verifyTransferDirectory(transfer.transferId)) {
+      await this.filesystem.removeDirectory(transfer.directory)
     }
   }
 
@@ -124,6 +170,9 @@ export class BrowserClientDownloadRelay {
     const availability = this.options.transport.availability
     if (availability !== 'negotiated') {
       return availability === 'unsupported' ? { kind: 'local-fallback' } : { kind: 'unavailable' }
+    }
+    if (!this.rootReady) {
+      return { kind: 'unavailable' }
     }
     const transferId = randomUUID()
     const transfer: StagedTransfer = {
@@ -139,9 +188,7 @@ export class BrowserClientDownloadRelay {
     } catch {
       return { kind: 'unavailable' }
     }
-    // Tells the page's host what started this download before any byte arrives. Only an older host
-    // that lacks the method lets it go the ordinary way; any other failure fails the download, so a
-    // download the host would have claimed never lands in the workspace instead.
+    // Tells the page's host what started this download before any byte arrives.
     transfer.begun = this.options.transport
       .request(BROWSER_CLIENT_FILE_CHANNEL_BEGIN_METHOD, {
         ...fileChannelAuthority(page),
@@ -176,6 +223,9 @@ export class BrowserClientDownloadRelay {
       if ((await transfer.begun) !== null) {
         throw new Error('browser_client_download_begin_failed')
       }
+      if (!(await this.verifyTransferDirectory(transferId))) {
+        throw new Error('browser_client_download_unsafe_staging_dir')
+      }
       const authority = fileChannelAuthority(page)
       const workspaceRelativePath = await sendStagedDownload(
         stagingPath,
@@ -188,7 +238,7 @@ export class BrowserClientDownloadRelay {
       await this.abort(page, transfer)
       throw error
     } finally {
-      await this.filesystem.removeDirectory(transfer.directory).catch(() => undefined)
+      await this.removeOwnedTransferDirectory(transfer).catch(() => undefined)
     }
   }
 
@@ -231,7 +281,7 @@ export class BrowserClientDownloadRelay {
     page: BrowserClientHostedPageInventory,
     transfer: StagedTransfer
   ): Promise<void> {
-    await this.filesystem.removeDirectory(transfer.directory).catch(() => undefined)
+    await this.removeOwnedTransferDirectory(transfer).catch(() => undefined)
     if (!this.options.transport.available) {
       return
     }
@@ -250,7 +300,6 @@ type StagedTransfer = {
   stagingPath: string
   canceled: boolean
   aborting: Promise<void> | null
-  /** Why the host couldn't be told the download began; null when it was, or predates `begin`. */
   begun: Promise<unknown>
 }
 

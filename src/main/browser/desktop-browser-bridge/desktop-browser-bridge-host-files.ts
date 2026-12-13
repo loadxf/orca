@@ -1,6 +1,5 @@
 /** Upload and download for an SSH host's agent: the files are the host's, so this desktop pulls the named ones from orcad and streams downloads back, never touching a path the host names. */
 import { randomUUID } from 'node:crypto'
-import { rm } from 'node:fs/promises'
 import path from 'node:path'
 import {
   DESKTOP_BROWSER_BRIDGE_DOWNLOAD_ABORT_METHOD,
@@ -12,6 +11,11 @@ import {
   BROWSER_CLIENT_FILE_CHANNEL_MAX_FILES_PER_COMMAND,
   BROWSER_CLIENT_FILE_CHANNEL_TRANSFER_MAX_BYTES
 } from '../../../shared/browser/client-hosting/browser-client-file-channel-protocol'
+import {
+  ensureOwnedDirectoryChain,
+  removeOwnedDirectoryChild,
+  verifyOwnedDirectoryChain
+} from '../../filesystem/owned-temp-staging-root'
 import type { RpcResponse } from '../../runtime/rpc/core'
 import { BrowserError } from '../browser-error'
 import { registerClaimedBrowserDownloadRoute } from '../client-hosts/file-transfers/browser-client-download-routing'
@@ -43,11 +47,12 @@ export class DesktopBrowserBridgeHostFiles {
       hostLabel: () => string
     }
   ) {
-    this.uploads = new BrowserClientUploadStaging(path.join(options.stagingRoot, 'uploads'))
-    this.downloadsSwept = rm(path.join(options.stagingRoot, 'downloads'), {
-      recursive: true,
-      force: true
-    }).catch(() => undefined)
+    this.uploads = new BrowserClientUploadStaging(path.join(options.stagingRoot, 'uploads'), {
+      ownedAncestorRoot: options.stagingRoot
+    })
+    this.downloadsSwept = removeOwnedDirectoryChild(options.stagingRoot, ['downloads']).catch(
+      () => false
+    )
   }
 
   /** Runs the local upload on copies of the host files the command named. */
@@ -57,6 +62,12 @@ export class DesktopBrowserBridgeHostFiles {
     host: DesktopBrowserBridgeHostChannel,
     dispatch: Dispatch
   ): Promise<RpcResponse> {
+    if (!(await this.uploads.ensureStagingRoot())) {
+      throw new BrowserError(
+        'browser_staging_unavailable',
+        'Cannot stage browser upload files in an unsafe directory.'
+      )
+    }
     let files: Awaited<ReturnType<typeof fetchBrowserClientUploadFiles>>
     try {
       files = await fetchBrowserClientUploadFiles({
@@ -110,12 +121,22 @@ export class DesktopBrowserBridgeHostFiles {
       throw new BrowserError('invalid_argument', 'The SSH host sent a download without a transfer.')
     }
     await this.downloadsSwept
-    const directory = path.join(this.options.stagingRoot, 'downloads', randomUUID())
+    const transferDirName = randomUUID()
+    const downloadSegments = ['downloads', transferDirName] as const
+    if (!(await ensureOwnedDirectoryChain(this.options.stagingRoot, downloadSegments))) {
+      throw new BrowserError(
+        'browser_staging_unavailable',
+        'Cannot stage browser download files in an unsafe directory.'
+      )
+    }
+    const directory = path.join(this.options.stagingRoot, 'downloads', transferDirName)
     const stagingPath = path.join(directory, 'download')
+    const cleanupDirectory = (): Promise<unknown> =>
+      removeOwnedDirectoryChild(this.options.stagingRoot, downloadSegments).catch(() => undefined)
     let aborting: Promise<void> | null = null
     const abort = (): Promise<void> => {
       aborting ??= Promise.all([
-        rm(directory, { recursive: true, force: true }),
+        cleanupDirectory(),
         host.request(DESKTOP_BROWSER_BRIDGE_DOWNLOAD_ABORT_METHOD, { transferId })
       ]).then(
         () => undefined,
@@ -129,6 +150,12 @@ export class DesktopBrowserBridgeHostFiles {
       stagingPath,
       complete: async () => {
         try {
+          if (!(await verifyOwnedDirectoryChain(this.options.stagingRoot, downloadSegments))) {
+            throw new BrowserError(
+              'browser_staging_unavailable',
+              'Browser download staging directory is unsafe.'
+            )
+          }
           const savedPath = await sendStagedDownload(
             stagingPath,
             () => {
@@ -154,7 +181,7 @@ export class DesktopBrowserBridgeHostFiles {
           await abort()
           throw error
         } finally {
-          await rm(directory, { recursive: true, force: true }).catch(() => undefined)
+          await cleanupDirectory()
         }
       },
       abort
@@ -164,7 +191,7 @@ export class DesktopBrowserBridgeHostFiles {
     } finally {
       // Taken once the download starts; otherwise nothing will ever use the staging path.
       if (unregister()) {
-        await rm(directory, { recursive: true, force: true }).catch(() => undefined)
+        await cleanupDirectory()
       }
     }
   }

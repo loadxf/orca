@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { rmSync } from 'node:fs'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
 import {
@@ -9,6 +8,11 @@ import {
 } from '../../../../shared/browser/client-hosting/browser-client-file-channel-protocol'
 import { normalizeBrowserDownloadFilename } from '../../../../shared/browser/downloads/browser-download-filename'
 import { removeTree } from '../../../../shared/file-write/windows-transient-lock-removal'
+import {
+  ensureOwnedDirectoryChain,
+  resolveOwnedStagingChain,
+  verifyOwnedDirectoryChain
+} from '../../../filesystem/owned-temp-staging-root'
 
 export type BrowserClientStagedUpload = {
   stagingId: string
@@ -29,51 +33,57 @@ type StagedDirectory = {
 }
 
 type StagingFilesystem = {
-  mkdir(directory: string): Promise<void>
+  ensureDirectoryChain(root: string, segments: readonly string[]): Promise<boolean>
+  verifyDirectoryChain(root: string, segments: readonly string[]): Promise<boolean>
   writeFile(filePath: string, contents: Buffer): Promise<void>
   removeDirectory(directory: string): Promise<void>
-  removeDirectorySync(directory: string): void
 }
 
-// Chromium or antivirus handles can transiently block removal; rmSync's native retries are top-level only.
-const stagingRemovalOptions = {
-  recursive: true,
-  force: true,
-  maxRetries: 3,
-  retryDelay: 50
-} as const
-
 const nodeStagingFilesystem: StagingFilesystem = {
-  mkdir: async (directory) => {
-    await mkdir(directory, { recursive: true, mode: 0o700 })
-  },
+  ensureDirectoryChain: ensureOwnedDirectoryChain,
+  verifyDirectoryChain: verifyOwnedDirectoryChain,
   writeFile: async (filePath, contents) => {
-    await writeFile(filePath, contents, { mode: 0o600 })
+    await writeFile(filePath, contents, { mode: 0o600, flag: 'wx' })
   },
   removeDirectory: async (directory) => {
     await removeTree(directory)
-  },
-  removeDirectorySync: (directory) => {
-    rmSync(directory, stagingRemovalOptions)
   }
+}
+
+export type BrowserClientUploadStagingOptions = {
+  ownedAncestorRoot?: string
+  filesystem?: StagingFilesystem
 }
 
 /** Remote paths supply filenames only; staged bytes stay in a main-owned directory. */
 export class BrowserClientUploadStaging {
   private readonly staged = new Map<string, StagedDirectory>()
   private readonly filesystem: StagingFilesystem
+  private readonly ownedRoot: string
+  private readonly rootSegments: readonly string[]
+  private readonly swept: Promise<void>
 
   constructor(
     private readonly stagingRoot: string,
-    filesystem: StagingFilesystem = nodeStagingFilesystem
+    options: BrowserClientUploadStagingOptions = {}
   ) {
-    this.filesystem = filesystem
-    try {
-      // Sweep crash leftovers from the staging root reused across relaunches.
-      this.filesystem.removeDirectorySync(stagingRoot)
-    } catch {
-      // Let new commands try even if startup cleanup fails.
+    this.filesystem = options.filesystem ?? nodeStagingFilesystem
+    const chain = resolveOwnedStagingChain(stagingRoot, options.ownedAncestorRoot)
+    this.ownedRoot = chain.root
+    this.rootSegments = chain.segments
+    this.swept = this.sweepStartupLeftovers().catch(() => undefined)
+  }
+
+  private async sweepStartupLeftovers(): Promise<void> {
+    if (await this.filesystem.verifyDirectoryChain(this.ownedRoot, this.rootSegments)) {
+      await this.filesystem.removeDirectory(this.stagingRoot)
     }
+  }
+
+  /** Wait for startup cleanup and verify/create the owned staging root before transferring bytes. */
+  async ensureStagingRoot(): Promise<boolean> {
+    await this.swept
+    return await this.filesystem.ensureDirectoryChain(this.ownedRoot, this.rootSegments)
   }
 
   async stage(input: {
@@ -91,7 +101,12 @@ export class BrowserClientUploadStaging {
     if (totalBytes > BROWSER_CLIENT_FILE_CHANNEL_TRANSFER_MAX_BYTES) {
       throw new Error('browser_client_upload_too_large')
     }
+    await this.swept
     const stagingId = randomUUID()
+    const stagingSegments = [...this.rootSegments, stagingId]
+    if (!(await this.filesystem.ensureDirectoryChain(this.ownedRoot, stagingSegments))) {
+      throw new Error('browser_client_upload_staging_unsafe')
+    }
     const directory = path.join(this.stagingRoot, stagingId)
     const record: StagedDirectory = {
       stagingId,
@@ -102,12 +117,19 @@ export class BrowserClientUploadStaging {
     }
     this.staged.set(stagingId, record)
     try {
-      await this.filesystem.mkdir(directory)
       const localFilePaths: string[] = []
       for (const [index, file] of input.files.entries()) {
         // Separate directories keep sanitized basenames from colliding.
-        const fileDirectory = path.join(directory, String(index))
-        await this.filesystem.mkdir(fileDirectory)
+        const indexSegment = String(index)
+        if (
+          !(await this.filesystem.ensureDirectoryChain(this.ownedRoot, [
+            ...stagingSegments,
+            indexSegment
+          ]))
+        ) {
+          throw new Error('browser_client_upload_staging_unsafe')
+        }
+        const fileDirectory = path.join(directory, indexSegment)
         const localFilePath = path.join(fileDirectory, stagedFilename(file.remotePath))
         await this.filesystem.writeFile(localFilePath, file.contents)
         localFilePaths.push(localFilePath)
@@ -148,7 +170,11 @@ export class BrowserClientUploadStaging {
       return false
     }
     // Keep the record until removal succeeds so page cleanup can retry.
-    await this.filesystem.removeDirectory(record.directory)
+    if (
+      await this.filesystem.verifyDirectoryChain(this.ownedRoot, [...this.rootSegments, stagingId])
+    ) {
+      await this.filesystem.removeDirectory(record.directory)
+    }
     this.staged.delete(stagingId)
     return true
   }

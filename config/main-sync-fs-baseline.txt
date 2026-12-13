@@ -38,8 +38,7 @@
 2 src/main/browser/agent-browser/helper-process/agent-browser-process-environment.ts
 1 src/main/browser/agent-browser/session-lifecycle/agent-browser-session-reset.ts
 1 src/main/browser/bundled-main-file-path.ts
-2 src/main/browser/client-hosts/file-transfers/browser-client-download-relay.ts
-1 src/main/browser/client-hosts/file-transfers/browser-client-upload-staging.ts
+1 src/main/browser/client-hosts/file-transfers/browser-client-download-relay.ts
 2 src/main/browser/client-hosts/leases/browser-host-client-identity.ts
 1 src/main/browser/cookies/browser-cookie-import-diagnostics.ts
 2 src/main/browser/cookies/chromium/chromium-cookie-path.ts

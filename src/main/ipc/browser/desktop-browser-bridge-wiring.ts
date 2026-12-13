@@ -1,6 +1,5 @@
 /** Route eligible SSH hosts through their paired orcad connection to this desktop's browser bridge. */
 import { createHash, randomUUID } from 'node:crypto'
-import path from 'node:path'
 import { app, webContents, type BrowserWindow } from 'electron'
 import {
   DESKTOP_BROWSER_BRIDGE_CANCEL_CAPABILITY,
@@ -13,6 +12,7 @@ import {
 } from '../../../shared/browser/client-hosting/desktop-browser-bridge-protocol'
 import { DESKTOP_BROWSER_BRIDGE_FILE_TRANSFER_CAPABILITY } from '../../../shared/browser/client-hosting/desktop-browser-bridge-file-transfer-protocol'
 import { DesktopBrowserBridgeHostFiles } from '../../browser/desktop-browser-bridge/desktop-browser-bridge-host-files'
+import { getOwnedTempStagingRoot } from '../../filesystem/owned-temp-staging-root'
 import { ELECTRON_REMOTE_RUNTIME_CLIENT_CAPABILITIES } from '../../../shared/remote-runtime/protocol/electron-remote-runtime-client-capabilities'
 import '../../../shared/remote-runtime/requests/remote-runtime-request-socket'
 import { subscribeRemoteRuntimeTransport } from '../../../shared/remote-runtime/requests/remote-runtime-subscription-transport'
@@ -65,14 +65,18 @@ let manager: DesktopBrowserBridgeManager | null = null
 const hostFilesByEnvironmentId = new Map<string, DesktopBrowserBridgeHostFiles>()
 const hostLabelByEnvironmentId = new Map<string, string>()
 
+export function desktopBrowserBridgeStagingRoot(tempRoot: string, environmentId: string): string {
+  const scope = createHash('sha256').update(environmentId).digest('hex').slice(0, 16)
+  return getOwnedTempStagingRoot(tempRoot, `orca-desktop-browser-bridge-files-${scope}`)
+}
+
 function hostFilesFor(candidate: DesktopBrowserBridgeCandidate): DesktopBrowserBridgeHostFiles {
   const { environmentId } = candidate
   hostLabelByEnvironmentId.set(environmentId, candidate.hostLabel)
   let files = hostFilesByEnvironmentId.get(candidate.environmentId)
   if (!files) {
-    const scope = createHash('sha256').update(candidate.environmentId).digest('hex').slice(0, 16)
     files = new DesktopBrowserBridgeHostFiles({
-      stagingRoot: path.join(app.getPath('temp'), 'orca-desktop-browser-bridge-files', scope),
+      stagingRoot: desktopBrowserBridgeStagingRoot(app.getPath('temp'), candidate.environmentId),
       hostLabel: () => hostLabelByEnvironmentId.get(environmentId) ?? candidate.hostLabel
     })
     hostFilesByEnvironmentId.set(candidate.environmentId, files)

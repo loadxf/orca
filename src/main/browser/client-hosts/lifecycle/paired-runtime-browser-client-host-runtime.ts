@@ -32,6 +32,7 @@ import { createBrowserClientPageGuestBinding } from '../../client-pages/lifecycl
 import { browserManager } from '../../guest-lifecycle/manager/browser-manager'
 import { browserSessionRegistry } from '../../sessions/profiles/browser-session-registry'
 import { BrowserClientUploadStaging } from '../file-transfers/browser-client-upload-staging'
+import { getOwnedTempStagingRoot } from '../../../filesystem/owned-temp-staging-root'
 import {
   executeBrowserClientPageAutomation,
   retireBrowserClientPageAutomation
@@ -86,10 +87,13 @@ const browserClientHosts =
       // Authority replacement rebinds this composition-owned transport to the new lease.
       const fileChannel = new BrowserClientFileChannelTransport()
       const stagingRoot = browserClientFileStagingRoot(input.environmentId)
-      const uploadStaging = new BrowserClientUploadStaging(path.join(stagingRoot, 'uploads'))
+      const uploadStaging = new BrowserClientUploadStaging(path.join(stagingRoot, 'uploads'), {
+        ownedAncestorRoot: stagingRoot
+      })
       let executor: BrowserClientPageCommandExecutor | null = null
       const downloadRelay = new BrowserClientDownloadRelay({
         stagingRoot: path.join(stagingRoot, 'downloads'),
+        ownedAncestorRoot: stagingRoot,
         hostLabel: input.environmentLabel,
         transport: fileChannel,
         resolvePage: (webContentsId) => executor?.findPageByWebContentsId(webContentsId)
@@ -273,7 +277,7 @@ function createNetworkRoutes(
 
 function browserClientFileStagingRoot(environmentId: string): string {
   const scope = createHash('sha256').update(environmentId).digest('hex').slice(0, 16)
-  return path.join(app.getPath('temp'), 'orca-browser-file-channel', scope)
+  return getOwnedTempStagingRoot(app.getPath('temp'), `orca-browser-file-channel-${scope}`)
 }
 
 function reportBrowserClientHostError(error: Error): void {

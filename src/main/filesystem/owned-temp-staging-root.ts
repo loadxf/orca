@@ -1,7 +1,7 @@
 import { isSafeOwnedDirectory } from '../../shared/secure-storage/owned-private-directory'
 
 import { lstat, mkdir } from 'node:fs/promises'
-import { dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { removeTree } from '../../shared/file-write/windows-transient-lock-removal'
 import { openDirectory, type DirectoryHandle } from '../../shared/open-directory'
 
@@ -25,6 +25,101 @@ export function getOwnedTempStagingRoot(tempRoot: string, rootName: string): str
 export async function ensureOwnedTempStagingRoot(stagingRoot: string): Promise<boolean> {
   await mkdir(stagingRoot, { recursive: true, mode: 0o700 })
   return isSafeOwnedDirectory(await lstat(stagingRoot))
+}
+
+function isAlreadyExistsError(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'code' in error && error.code === 'EEXIST'
+}
+
+/** True only when `directory` exists and is a non-symlink directory privately owned by this user. */
+export async function isSafeOwnedDirectoryPath(directory: string): Promise<boolean> {
+  try {
+    return isSafeOwnedDirectory(await lstat(directory))
+  } catch {
+    return false
+  }
+}
+
+async function ensureOwnedDirectoryNode(
+  directory: string,
+  allowRecursiveCreate: boolean
+): Promise<boolean> {
+  try {
+    return isSafeOwnedDirectory(await lstat(directory))
+  } catch (error) {
+    if (!isMissingPathError(error)) {
+      return false
+    }
+  }
+  try {
+    await mkdir(directory, { recursive: allowRecursiveCreate, mode: 0o700 })
+  } catch (error) {
+    if (!isAlreadyExistsError(error)) {
+      return false
+    }
+  }
+  return await isSafeOwnedDirectoryPath(directory)
+}
+
+/** True only when `root` and every descendant segment already exist as safe owned directories. */
+export async function verifyOwnedDirectoryChain(
+  root: string,
+  segments: readonly string[] = []
+): Promise<boolean> {
+  if (!(await isSafeOwnedDirectoryPath(root))) {
+    return false
+  }
+  let current = root
+  for (const segment of segments) {
+    const next = join(current, segment)
+    if (!isDirectChild(current, next) || !(await isSafeOwnedDirectoryPath(next))) {
+      return false
+    }
+    current = next
+  }
+  return true
+}
+
+/** Verify or create `root` and each descendant segment one level at a time without following symlinks. */
+export async function ensureOwnedDirectoryChain(
+  root: string,
+  segments: readonly string[] = []
+): Promise<boolean> {
+  if (!(await ensureOwnedDirectoryNode(root, true))) {
+    return false
+  }
+  let current = root
+  for (const segment of segments) {
+    const next = join(current, segment)
+    if (!isDirectChild(current, next) || !(await ensureOwnedDirectoryNode(next, false))) {
+      return false
+    }
+    current = next
+  }
+  return true
+}
+
+/** Remove a child directory only when `root` and every segment along the path are safe owned directories. */
+export async function removeOwnedDirectoryChild(
+  root: string,
+  segments: readonly string[]
+): Promise<boolean> {
+  if (segments.length === 0 || !(await verifyOwnedDirectoryChain(root, segments))) {
+    return false
+  }
+  await removeOwnedDirectory(join(root, ...segments))
+  return true
+}
+
+/** Anchor a staging subdirectory under its owned ancestor when it is a direct child. */
+export function resolveOwnedStagingChain(
+  stagingRoot: string,
+  ownedAncestorRoot?: string
+): { root: string; segments: readonly string[] } {
+  if (ownedAncestorRoot && isDirectChild(ownedAncestorRoot, stagingRoot)) {
+    return { root: ownedAncestorRoot, segments: [basename(stagingRoot)] }
+  }
+  return { root: stagingRoot, segments: [] }
 }
 
 export function isDirectChild(parent: string, candidate: string): boolean {
