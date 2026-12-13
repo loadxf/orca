@@ -25,7 +25,7 @@ import { triggerSelection } from '../platform/haptics/haptics'
 import { ImageLibraryPermissionError } from '../platform/media-picking/media-picker-contract'
 import { useMediaPicker } from '../platform/media-picking/media-picker'
 import { SettingsNote } from '../settings/settings-screen-frame'
-import { radii, spacing } from '../theme/mobile-theme'
+import { spacing } from '../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
 import { BotAvatarPhotoError, botAvatarPngFromPhoto } from './bot-avatar-photo'
@@ -35,8 +35,9 @@ import { BOT_HERO_FACE, MobileBotAvatar } from './MobileBotAvatar'
 
 type IdentityUpdates = Pick<BotUpdateParams['updates'], 'name' | 'avatar' | 'avatarColor'>
 
-// The 16 mascots as four rows of four on a phone, or two rows of eight on a sheet wide enough for them.
-const WIDE_GRID = 560
+// The 16 mascots as four rows of four on a phone, or two rows of eight where a tile stays a 44pt target:
+// a tablet's drawer (480pt less its insets) clears this, a phone's portrait sheet does not.
+const WIDE_GRID = 420
 const gridColumns = (width: number): number => (width >= WIDE_GRID ? 8 : 4)
 
 export function MobileBotIdentityPage(props: {
@@ -286,7 +287,12 @@ function Tile(props: {
         }
         props.onPress()
       }}
-      style={[styles.tile, props.checked && styles.tileOn]}
+      // The ring sits 3pt outside the picture, so its corners follow the picture's (size / 4).
+      style={[
+        styles.tile,
+        { borderRadius: (props.size - 6) / 4 + 3 },
+        props.checked && styles.tileOn
+      ]}
     >
       <MobileBotAvatar avatar={props.avatar} size={props.size - 6} />
     </Pressable>
@@ -299,7 +305,6 @@ const stylesSheet = themedStyleSheet((colors) => ({
   grid: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'flex-start' },
   tile: {
     padding: 1,
-    borderRadius: radii.control,
     borderWidth: 2,
     borderColor: 'transparent'
   },
