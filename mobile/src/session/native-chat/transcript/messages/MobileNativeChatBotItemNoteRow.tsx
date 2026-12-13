@@ -21,7 +21,7 @@ import {
 } from '../../../../../../src/shared/bots/bot-item-note-lines'
 import { botItemStatusName } from '../../../../../../src/shared/bots/bot-item-status-name'
 import { botItemNoteNeedsYou } from '../../../../../../src/shared/bots/bot-item-needs-you-card'
-import { MobileNativeChatBotItemNeedsYouCards } from './MobileNativeChatBotItemNeedsYouCards'
+import { MobileBotItemNoteNeedsYouCards } from '../../../../bots/items/MobileBotItemNeedsYouCard'
 import { BotChatOpenContext, BotItemOpenContext } from '../../../../bots/bot-item-open'
 import { MobileBotItemCommentImages } from '../../../../bots/items/MobileBotItemCommentAttachments'
 import { MobileBotItemStatusIcon } from '../../../../bots/items/MobileBotItemStatusIcon'
@@ -336,9 +336,7 @@ export function MobileNativeChatBotItemNoteRow({
           />
         )
       )}
-      {asked ? (
-        <MobileNativeChatBotItemNeedsYouCards note={{ ...asked, owner: note.owner }} />
-      ) : null}
+      {asked ? <MobileBotItemNoteNeedsYouCards note={{ ...asked, owner: note.owner }} /> : null}
     </View>
   )
 }

@@ -60,22 +60,25 @@ export function MobileSessionSurface({ controller }: { controller: MobileSession
   const routeBotName = routeBot?.bot.name
   const routeHostKey = routeBot?.hostKey
   const itemReads = routeBot?.itemReads ?? 0
+  // Another bot's item, noted in this bot's chat, reads once; only this bot's items open here.
+  const online = connState === 'connected'
   const answerHost = useMemo(
     () =>
-      itemsOnPhone && routeBotId && routeBotName !== undefined && routeHostKey && hostId
+      openItem && routeBotId && routeBotName !== undefined && routeHostKey && hostId
         ? {
             client,
             hostKey: routeHostKey,
             hostId,
             hostName,
             bot: { id: routeBotId, name: routeBotName },
-            reads: itemReads,
-            online: connState === 'connected',
+            reads: (botId: string) => (botId === routeBotId ? itemReads : 0),
+            open: (botId: string, uid: string) => botId === routeBotId && openItem(uid),
+            online,
             showToast
           }
         : null,
     [
-      itemsOnPhone,
+      openItem,
       routeBotId,
       routeBotName,
       routeHostKey,
@@ -83,7 +86,7 @@ export function MobileSessionSurface({ controller }: { controller: MobileSession
       client,
       hostName,
       itemReads,
-      connState,
+      online,
       showToast
     ]
   )

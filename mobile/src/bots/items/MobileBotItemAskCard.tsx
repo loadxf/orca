@@ -8,8 +8,7 @@ import { Alert, Keyboard, Pressable, Text } from 'react-native'
 import { ChevronUp } from 'lucide-react-native'
 import {
   botItemQuestionLine,
-  type BotItemQuestionShape,
-  type BotItemQuickReply
+  type BotItemQuestionShape
 } from '../../../../src/shared/bots/bot-item-ask'
 import { botItemAnswersText } from '../../../../src/shared/bots/bot-item-answer-lines'
 import {
@@ -21,7 +20,11 @@ import {
 import type { BotItemPendingComment } from '../../../../src/shared/bots/bot-item-pending-comments'
 import { isBotItemReplyingTo } from '../../../../src/shared/bots/bot-item-replying'
 import type { BotItemQuestionStepsSend } from '../../../../src/shared/bots/use-bot-item-question-steps'
-import { usePhoneBotItemFallbackReplies } from './bot-item-fallback-replies'
+import {
+  phoneBotItemFallbackReplies,
+  phoneBotItemTargetQuestion,
+  type MobileT
+} from './bot-item-fallback-replies'
 import { botItemWaitingAsk } from '../../../../src/shared/bots/bot-item-question-answers'
 import {
   BOT_ITEM_LIMITS,
@@ -114,14 +117,15 @@ const stripStylesSheet = themedStyleSheet((colors) => ({
 }))
 
 /** The waiting ask's lines no comment answered yet; the item's own copy of its question stands in until
- *  its event is read. A line the agent gave no options gets `fallback`; so does a prose question, and
- *  a move to Needs you that asks nothing (`continueQuestion`), so every wait answers in one tap. */
+ *  its event is read. A line the agent gave no options gets the fallback replies; so does a prose
+ *  question, and a move to Needs you that asks nothing, so every wait answers in one tap. */
 export function botItemOpenAsk(
   item: BotItem,
   events: readonly BotItemEvent[],
-  fallback: readonly BotItemQuickReply[],
-  continueQuestion: string
+  t: MobileT,
+  botName: string
 ): OpenAsk | null {
+  const fallback = phoneBotItemFallbackReplies(t)
   const waiting = botItemWaitingAsk(item, events)
   if (waiting && waiting.shape.decisions.length > 0) {
     const open = waiting.answers.flatMap((answer, index) => (answer ? [] : [index]))
@@ -157,8 +161,8 @@ export function botItemOpenAsk(
       body: '',
       decisions: [
         {
-          question: target.kind === 'prose' ? target.text : continueQuestion,
-          replies: [...fallback]
+          question: phoneBotItemTargetQuestion(target, t, item.owner.name ?? botName),
+          replies: fallback
         }
       ]
     },
@@ -180,17 +184,7 @@ export function usePhoneBotItemOpenAsk(
   send: BotItemQuestionStepsSend
 ): { openAsk: OpenAsk | null; replying: boolean; answer: AskSend } {
   const t = useMobileTranslation()
-  const fallback = usePhoneBotItemFallbackReplies()
-  const openAsk = item
-    ? botItemOpenAsk(
-        item,
-        events,
-        fallback,
-        t('fork.bots.needsYou.continueQuestion', 'How should {{name}} continue?', {
-          name: item.owner.name ?? botName
-        })
-      )
-    : null
+  const openAsk = item ? botItemOpenAsk(item, events, t, botName) : null
   const target = openAsk?.target
   return {
     openAsk,

@@ -17,7 +17,7 @@ import {
   type BotItemGroupId
 } from '../../../../src/shared/bots/bot-item-groups'
 import { mergeBotItemsByUid } from '../../../../src/shared/bots/bot-item-merge'
-import type { BotItem } from '../../../../src/shared/bots/bot-items'
+import { parseBotItemEventId, type BotItem } from '../../../../src/shared/bots/bot-items'
 import { botItemWalkOf, type BotItemWalk } from '../../../../src/shared/bots/bot-item-walk'
 import { botItemGroupName } from '../../../../src/shared/bots/bot-item-status-name'
 import {
@@ -45,11 +45,7 @@ import { openPhoneAsk, type PhoneAsk, type PhoneAskOpeners } from './phone-needs
 import type { BotItemSheet } from './MobileBotItemSheets'
 import type { PhoneBotItems } from './use-phone-bot-items'
 import { shownRowCount } from '../../../../src/shared/list-overflow'
-import { botItemAskCardKey } from './bot-item-ask-card-drafts'
-import {
-  MobileBotItemNeedsYouAnswers,
-  MobileBotNeedsYouItemRow
-} from './MobileBotItemNeedsYouAnswers'
+import { MobileBotItemNeedsYouCard } from './MobileBotItemNeedsYouCard'
 
 export function MobileBotItemsTab({
   bot,
@@ -228,20 +224,16 @@ export function MobileBotItemsTab({
             selecting ? (
               row(item, id)
             ) : (
-              <MobileBotNeedsYouItemRow key={item.uid} row={row(item, id)}>
-                <MobileBotItemNeedsYouAnswers
-                  client={client}
-                  itemKey={botItemAskCardKey(hostKey, bot.id, item.uid)}
-                  hostId={hostId}
-                  hostName={hostName}
-                  botName={botName}
-                  item={item}
-                  disabled={disabled}
-                  showToast={showToast}
-                  refresh={items.retry}
+              <View key={item.uid}>
+                {row(item, id)}
+                <MobileBotItemNeedsYouCard
+                  host={{ client, hostKey, hostId, hostName, online: !disabled, showToast }}
+                  bot={bot}
+                  uid={item.uid}
+                  reads={parseBotItemEventId(item.lastEventId) ?? 0}
                   onOpen={() => onOpen(item, botItemWalkOf(groups, closedTotal, item.uid))}
                 />
-              </MobileBotNeedsYouItemRow>
+              </View>
             )
           }
           onOpenAsk={(ask) => openPhoneAsk(ask, askOpeners)}
