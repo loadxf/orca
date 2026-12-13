@@ -17,7 +17,7 @@ import {
   type BotItemGroupId
 } from '../../../../src/shared/bots/bot-item-groups'
 import { mergeBotItemsByUid } from '../../../../src/shared/bots/bot-item-merge'
-import type { BotItem } from '../../../../src/shared/bots/bot-items'
+import { parseBotItemEventId, type BotItem } from '../../../../src/shared/bots/bot-items'
 import { botItemWalkOf, type BotItemWalk } from '../../../../src/shared/bots/bot-item-walk'
 import { botItemGroupName } from '../../../../src/shared/bots/bot-item-status-name'
 import {
@@ -45,6 +45,7 @@ import { openPhoneAsk, type PhoneAsk, type PhoneAskOpeners } from './phone-needs
 import type { BotItemSheet } from './MobileBotItemSheets'
 import type { PhoneBotItems } from './use-phone-bot-items'
 import { shownRowCount } from '../../../../src/shared/list-overflow'
+import { MobileBotItemNeedsYouCard } from './MobileBotItemNeedsYouCard'
 
 export function MobileBotItemsTab({
   bot,
@@ -64,6 +65,8 @@ export function MobileBotItemsTab({
   asks,
   askOpeners,
   client,
+  hostKey,
+  hostId,
   showToast
 }: {
   bot: PhoneBot
@@ -88,6 +91,9 @@ export function MobileBotItemsTab({
   asks: readonly PhoneAsk[]
   askOpeners: PhoneAskOpeners
   client: RpcClient | null
+  /** The bot's host, as the item's page keys its pending comments and draft. */
+  hostKey: string
+  hostId: string
   showToast: (message: string) => void
 }) {
   const styles = useThemedStyles(stylesSheet)
@@ -214,7 +220,22 @@ export function MobileBotItemsTab({
           items={groups.needs_you}
           now={now}
           disabled={disabled}
-          renderItem={(item) => row(item, id)}
+          renderItem={(item) =>
+            selecting ? (
+              row(item, id)
+            ) : (
+              <View key={item.uid}>
+                {row(item, id)}
+                <MobileBotItemNeedsYouCard
+                  host={{ client, hostKey, hostId, hostName, online: !disabled, showToast }}
+                  bot={bot}
+                  uid={item.uid}
+                  reads={parseBotItemEventId(item.lastEventId) ?? 0}
+                  onOpen={() => onOpen(item, botItemWalkOf(groups, closedTotal, item.uid))}
+                />
+              </View>
+            )
+          }
           onOpenAsk={(ask) => openPhoneAsk(ask, askOpeners)}
           client={client}
           onSkipFailed={showToast}

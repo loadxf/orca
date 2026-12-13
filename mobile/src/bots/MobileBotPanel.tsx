@@ -257,6 +257,8 @@ export function MobileBotPanel(props: {
             connector: showSettings
           }}
           client={props.client}
+          hostKey={props.hostKey}
+          hostId={props.hostId}
           showToast={showToast}
         />
       </ScrollView>

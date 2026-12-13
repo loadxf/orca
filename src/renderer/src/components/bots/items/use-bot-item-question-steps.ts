@@ -40,6 +40,7 @@ import type { BotItemPendingComment } from '../../../../../shared/bots/bot-item-
 import { botItemSentAnswers } from '../../../../../shared/bots/bot-item-sent-answers'
 import { botItemCommentDraftScope, botItemReplyTargetDrafts } from './bot-item-comment-draft'
 import { botItemHeldAnswersScope, useBotItemHeldAnswers } from './bot-item-held-answers'
+import { useBotItemProseLine } from './use-bot-item-prose-line'
 import {
   readNativeChatComposerDraft,
   subscribeToNativeChatComposerDraft
@@ -110,8 +111,10 @@ export function useBotItemQuestionSteps(
   const waiting = asked && asked.shape.decisions.length > 1 ? asked : null
   const askId = waiting?.askId ?? ''
   const shape = waiting?.shape ?? NO_ASK
-  // One question, or one in prose: the box names it until its × closes.
-  const oneLine = waiting ? null : botItemWaitingLine(item, events)
+  // One question, or one in prose: the box names it until its × closes. A question in prose only
+  // once an answer to it began on its card.
+  const prose = useBotItemProseLine(item)
+  const oneLine = waiting ? null : (botItemWaitingLine(item, events) ?? prose.named)
   const heldScope = botItemHeldAnswersScope(bot, item.uid, askId)
   const { held, hold } = useBotItemHeldAnswers(heldScope, shape)
   const sent = botItemSentAnswers(pending)
@@ -317,8 +320,8 @@ export function useBotItemQuestionSteps(
   const answerNone = useLatestHandler(() => target.none())
   // Several questions: the line's own edit or Type your answer already bound its line (`steps.bind`).
   const answerWaiting = useLatestHandler(() => {
-    if (!waiting && open[0]) {
-      target.bind(open[0].id)
+    if (!waiting) {
+      prose.answer(open[0], target.bind)
     }
   })
   // Read fresh each render, as the waiting ask is.

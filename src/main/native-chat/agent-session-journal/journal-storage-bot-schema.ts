@@ -242,6 +242,7 @@ export const storedBotItemNote = {
         title: z.string(),
         status: z.string(),
         event: z.string(),
+        eventId: z.string().optional(),
         from: text,
         to: text,
         note: text,

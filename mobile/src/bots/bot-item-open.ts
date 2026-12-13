@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react'
+import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import type { BotPanelOpen } from './MobileBotPanel'
 
 /** The page one bot item opens on. */
@@ -26,6 +27,25 @@ export type BotPanelOpener = {
 }
 
 export const BotPanelOpenContext = createContext<BotPanelOpener | null>(null)
+
+/** The host a chat note's Needs you card reads and answers through (MobileSessionSurface for a bot's
+ *  chat, MobileBotGroupRoom for a group room); null where items don't reach the phone, so notes show none. */
+export type BotItemAnswerHost = {
+  client: RpcClient | null
+  hostKey: string
+  hostId: string
+  hostName: string
+  /** The chat's bot, whose notes may not name their owner; a group room's notes always do. */
+  bot?: { id: string; name: string }
+  /** A bot's item reads, so its cards re-read when its items may have moved. */
+  reads: (botId: string) => number
+  /** Opens a bot's item where the chat can; absent where it can't, so its cards offer no Other…. */
+  open?: (botId: string, uid: string) => void
+  online: boolean
+  showToast: (message: string) => void
+}
+
+export const BotItemAnswerContext = createContext<BotItemAnswerHost | null>(null)
 
 /** The opener for this bot's cards; null for another bot's, whose panel this chat doesn't hold. */
 export function useBotPanelOpener(botId: string | undefined): BotPanelOpener | null {

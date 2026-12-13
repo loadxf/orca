@@ -134,6 +134,15 @@
         "openInWorkspace": "Open in its workspace",
         "close": "Close",
         "noChat": "{{name}} has no chat to show beside this one, so it opens in its workspace."
+      },
+      "needsYou": {
+        "goAhead": "Go ahead",
+        "goAheadDetail": "Continue with your best judgment",
+        "holdOff": "Hold off",
+        "holdOffDetail": "Don’t continue until I reply",
+        "continueQuestion": "How should {{name}} continue?",
+        "heading": "{{name}} needs your answer",
+        "label": "Needs you: {{title}}"
       }
     },
     "continueWithModel": {

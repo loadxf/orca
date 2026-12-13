@@ -9,6 +9,7 @@ import { nativeChatRowRendersContent } from '../native-chat/transcript/row-conte
 import { nativeChatRowRendersProse } from '../native-chat/transcript/folding/native-chat-trailing-run'
 import { isBotItemMailSource } from './bot-item-owner'
 import type { BotItemNoteItem, BotItemNoteView } from './bot-item-note'
+import { botItemNoteEntriesWithMoveIds } from './bot-item-needs-you-card'
 
 /** Item mail ids: only Orca's item code mints one, as no send, ask or reply takes a caller's message id. */
 export const BOT_ITEM_MAIL_ID_PREFIX = 'msg_item_'
@@ -246,7 +247,11 @@ function foldBotTurnNotes(
     if (note?.by === 'bot' && turn !== undefined) {
       const leader = lead >= 0 ? out[lead]! : null
       if (leader?.botItemNote && turnKeys[lead] === turn) {
-        const entries = [...leader.botItemNote.entries, ...note.entries]
+        // Each write keeps its own move, which a Needs you card is matched by.
+        const entries = [
+          ...botItemNoteEntriesWithMoveIds(leader.botItemNote.noteId, leader.botItemNote.entries),
+          ...botItemNoteEntriesWithMoveIds(note.noteId, note.entries)
+        ]
         const at = message.timestamp ?? leader.botItemNote.at
         const position = message.journalPosition ?? leader.botItemNote.position
         out[lead] = {

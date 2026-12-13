@@ -26,6 +26,7 @@ import { botErrorMessage } from '../bot-presentation'
 import { BotPanelSectionHeader } from '../BotPanelSection'
 import { useBotPanelFold, type BotPanelFoldId } from '../use-bot-panel-fold'
 import { BotNeedsYouSection, type BotNeedsYouAsks } from '../BotNeedsYouSection'
+import { BotItemNeedsYouCard } from './BotItemNeedsYouCard'
 import { botNeedsYouCount } from '../../../../../shared/bots/bot-now'
 import { shownRowCount } from '../../../../../shared/list-overflow'
 import { BotItemRow, type BotItemRowAction } from './BotItemRow'
@@ -279,7 +280,7 @@ function BotItemGroup({
   if (count === 0) {
     return null
   }
-  const row = (item: BotItem, tabbable?: boolean): React.JSX.Element => (
+  const row = (item: BotItem, tabbable?: boolean, listItem?: boolean): React.JSX.Element => (
     <BotItemRow
       key={item.uid}
       item={item}
@@ -296,8 +297,24 @@ function BotItemGroup({
       place={owner.placeOf(item)}
       // In a window, the window's slot is the list item and the Tab stop is chosen there.
       tabbable={tabbable}
-      listItem={tabbable === undefined}
+      listItem={listItem ?? tabbable === undefined}
     />
+  )
+  // A Needs you row carries its question and quick replies under it, read only while shown. Its
+  // answer in the box opens the item as the row does, in this panel or a group's.
+  const needsYouRow = (item: BotItem, folded: boolean): React.JSX.Element => (
+    <div key={item.uid} role="listitem">
+      {row(item, undefined, false)}
+      {folded ? null : (
+        <BotItemNeedsYouCard
+          bot={owner.botOf(item)}
+          uid={item.uid}
+          listed={item}
+          place="list"
+          open={() => onAction(item, { kind: 'open' })}
+        />
+      )}
+    </div>
   )
   const fresh =
     id === 'closed' ? items.filter((item) => isBotItemUnseen(item, owner.seenOf(item))) : []
@@ -383,7 +400,7 @@ function BotItemGroup({
             bot={owner.needBot}
             asks={asks}
             items={items}
-            renderItem={row}
+            renderItem={needsYouRow}
             revealUid={focusUid}
             offline={offline}
             focusFallback={focusFallback}

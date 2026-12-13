@@ -3,7 +3,7 @@ import { itemChatTarget } from './items/item-chat-target'
 import { ScrollView, View } from 'react-native'
 import { Inbox, ListFilter } from 'lucide-react-native'
 import { BOT_ITEM_GROUP_IDS, type BotItemGroupId } from '../../../src/shared/bots/bot-item-groups'
-import type { BotItem } from '../../../src/shared/bots/bot-items'
+import { parseBotItemEventId, type BotItem } from '../../../src/shared/bots/bot-items'
 import { botItemWalkOf } from '../../../src/shared/bots/bot-item-walk'
 import { BottomDrawer, OptionPager, useOptionPager } from '../components/bottom-drawer/BottomDrawer'
 import { BottomDrawerModalHost } from '../components/bottom-drawer/bottom-drawer-modal-host'
@@ -29,6 +29,7 @@ import { mobileBotAvatarSource } from './host-bot-row-facts'
 import { MobileBotFaceStack } from './MobileBotFaceStack'
 import { openBotItemFile } from './items/bot-item-file-open'
 import { MobileBotItemPage } from './items/MobileBotItemPage'
+import { MobileBotItemNeedsYouCard } from './items/MobileBotItemNeedsYouCard'
 import { MobileBotGroupItemsAllClear } from './items/MobileBotItemsAllClear'
 import { MobileBotItemRow } from './items/MobileBotItemRow'
 import { MobileBotItemSheets, type BotItemSheet } from './items/MobileBotItemSheets'
@@ -224,7 +225,32 @@ export function MobileBotGroupItems({
               items={groups.needs_you}
               now={now}
               disabled={failed}
-              renderItem={(item) => row(item, id)}
+              renderItem={(item) => {
+                const owner = ownerOf.get(item.uid)
+                return owner ? (
+                  <View key={item.uid}>
+                    {row(item, id)}
+                    <MobileBotItemNeedsYouCard
+                      host={{
+                        client,
+                        hostKey: hostBotsKey(hostId),
+                        hostId,
+                        hostName,
+                        online: !failed,
+                        showToast
+                      }}
+                      bot={owner}
+                      uid={item.uid}
+                      reads={parseBotItemEventId(item.lastEventId) ?? 0}
+                      onOpen={() =>
+                        walk.open(item, botItemWalkOf(groups, groups.closed.length, item.uid))
+                      }
+                    />
+                  </View>
+                ) : (
+                  row(item, id)
+                )
+              }}
               onOpenAsk={(ask) => {
                 const bot = askBots.get(ask.key)
                 openPhoneAsk(ask, {

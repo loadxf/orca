@@ -3,6 +3,7 @@
 import {
   BOT_ITEM_STATUSES,
   botItemCommentImages,
+  botItemEventId,
   type BotItemCommentImage,
   type BotItemLinkView,
   type BotItemStatus
@@ -15,7 +16,8 @@ export type BotItemNoteItem = { uid: string; number: number; title: string; stat
 
 export type BotItemNoteChange =
   | { event: 'made' }
-  | { event: 'status'; from: BotItemStatus; to: BotItemStatus; note?: string }
+  /** `eventId`: the move's own event, absent from notes older hosts wrote. */
+  | { event: 'status'; from: BotItemStatus; to: BotItemStatus; note?: string; eventId?: string }
   | { event: 'edited'; fields: string[]; doneMeans?: string | null }
   | { event: 'commented'; text: string; images?: BotItemCommentImage[] }
   /** `names`: each new link's short name, read against the item's links when the note was made. */
@@ -66,7 +68,7 @@ function changedTo(change: unknown): string | null {
 /** The note entry for a stored item event; null for one a chat doesn't show. `links`: the item's
  *  links, which name the new ones. */
 export function botItemNoteEntry(
-  event: { kind: string; data: Record<string, unknown> },
+  event: { id?: number; kind: string; data: Record<string, unknown> },
   item: BotItemNoteItem,
   links?: readonly BotItemLinkView[]
 ): BotItemNoteEntry | null {
@@ -83,7 +85,8 @@ export function botItemNoteEntry(
         event: 'status',
         from: statusOf(event.data.from, to),
         to,
-        ...(note ? { note } : {})
+        ...(note ? { note } : {}),
+        ...(event.id === undefined ? {} : { eventId: botItemEventId(event.id) })
       }
     }
     case 'edited': {

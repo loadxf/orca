@@ -19,10 +19,18 @@ describe('botItemAskAdvice', () => {
     expect(botItemAskAdvice({ ask: bare })?.codes).toContain('prose_choices')
   })
 
+  it('asks for options on a question that has none, one pick or several', () => {
+    const bare = { questions: [{ prompt: 'Merge without the review?', options: [] }] }
+    expect(botItemAskAdvice({ ask: bare })?.codes).toEqual(['no_options'])
+    const several = { questions: [{ prompt: 'Which checks?', options: [], multi: true }] }
+    expect(botItemAskAdvice({ ask: several })?.codes).toEqual(['no_options'])
+  })
+
   it('reads a full-width question mark as the question', () => {
     const ask = { questions: [{ prompt: 'レビューなしでマージしますか？', options }] }
     expect(botItemAskAdvice({ ask })).toBeNull()
-    expect(botItemAskAdvice({ comment: '要现在合并吗？' })).toBeNull()
+    // A prose question asks for options, never for a question mark.
+    expect(botItemAskAdvice({ comment: '要现在合并吗？' })?.codes).toEqual(['no_options'])
     // Ending a link, it is still the question's mark, not the URL's.
     const fused = { questions: [{ prompt: '合并 https://github.com/a/b/pull/1？', options }] }
     expect(botItemAskAdvice({ ask: fused })).toBeNull()

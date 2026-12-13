@@ -352,6 +352,7 @@ it('shows a pending owner answer immediately under You while the host read is in
               failed: false
             }
           ],
+          current: () => [],
           send: () => {},
           retry: () => {},
           discard: () => {}

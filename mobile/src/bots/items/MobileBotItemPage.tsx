@@ -17,7 +17,6 @@ import {
   type BotItem
 } from '../../../../src/shared/bots/bot-items'
 import { botItemStatusName } from '../../../../src/shared/bots/bot-item-status-name'
-import { isBotItemReplyingTo } from '../../../../src/shared/bots/bot-item-replying'
 import type { BotChatTreeWorker } from '../../../../src/shared/bots/bot-chat-tree'
 import { ListGroup, SectionHeader } from '../../components/list/ListGroup'
 import { LIST_ROW_PADDING, ListRow } from '../../components/list/ListRow'
@@ -39,7 +38,7 @@ import { ItemWaitChatOpener } from './MobileItemWaitLines'
 import { MobileBotItemCommentBox } from './MobileBotItemCommentBox'
 import {
   MobileBotItemAskStrip,
-  botItemOpenAsk,
+  usePhoneBotItemOpenAsk,
   useMobileBotItemAskSlot
 } from './MobileBotItemAskCard'
 import { botItemAskCardKey } from './bot-item-ask-card-drafts'
@@ -142,18 +141,16 @@ export function MobileBotItemPage({
     pending.shown,
     boxEmpty
   )
-  const openAsk = view.item ? botItemOpenAsk(view.item, view.events) : null
-  // A reply already on its way answers its question, before the host's read says so.
-  const replying = pending.shown.some((entry) => isBotItemReplyingTo(entry, openAsk?.askId ?? null))
+  const opened = usePhoneBotItemOpenAsk(view, bot.name, pending.shown, quick, sendComment)
   const { askOpen, askShown, ...ask } = useMobileBotItemAskSlot({
     itemKey,
-    ask: openAsk,
+    ask: opened.openAsk,
     online: online && !view.failed,
-    replying,
+    replying: opened.replying,
     loaded: view.item !== null,
     host: view.item ? { item: view.item, events: view.events } : null,
     onOpenWithCard: jump.top,
-    send: quick,
+    send: opened.answer,
     commentScope: `bot-item-comment:${uid}`,
     hasDraft: !boxEmpty
   })
@@ -342,7 +339,7 @@ export function MobileBotItemPage({
                 hostName={hostName}
                 // While the card holds the answer, the box is a plain comment: one place to type the answer.
                 question={
-                  waitingLine && !replying && !askOpen
+                  waitingLine && !opened.replying && !askOpen
                     ? { ...waitingLine, asker: item.owner.name ?? bot.name }
                     : null
                 }

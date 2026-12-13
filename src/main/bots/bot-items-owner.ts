@@ -53,7 +53,8 @@ export class BotItemsOwner extends BotItemsWrites {
     images: readonly BotItemCommentImage[] = [],
     now = Date.now(),
     requestId?: string,
-    /** The question event a quick reply answers: refused once the agent is asking another. */
+    /** What a reply answers: the question or ask, or a Needs you's move when it asks none. Refused
+     *  once that no longer waits. */
     questionEventId?: number,
     /** A comment of its own: it answers no question, so a Needs you item keeps waiting on it. */
     plain = false,
@@ -71,30 +72,33 @@ export class BotItemsOwner extends BotItemsWrites {
       if (made !== null) {
         return { uid, eventId: made }
       }
-      const question =
-        item.status === 'needs_you' && item.questionEvent !== null
-          ? this.botQuestion(item.questionEvent)
-          : null
+      const current = item.status === 'needs_you' ? item.questionEvent : null
+      const question = current !== null ? this.botQuestion(current) : null
       // The latest ask waits even when a later Needs you comment asks nothing, or an answer moved the
       // item on with a line still open: replies go to it.
       const waitingAsk = isOpenBotItemStatus(item.status) ? this.waitingAsk(item) : null
       const asking = question !== null || waitingAsk !== null
+      // A Needs you with no question is named by its move, so a second device's answer to it is refused.
+      const move =
+        questionEventId !== undefined && item.status === 'needs_you' && current === null
+          ? this.lastNeedsYouMove(uid)
+          : null
+      // A reply naming what it answers lands only while that still waits: never twice, never on a
+      // newer question, an answered one or a closed item.
       if (
-        asking &&
         questionEventId !== undefined &&
-        question?.id !== questionEventId &&
-        waitingAsk !== questionEventId
+        questionEventId !== current &&
+        questionEventId !== waitingAsk &&
+        questionEventId !== move
       ) {
-        throw new BotItemError(
-          'item_changed',
-          `Item ${item.number} has a new question. Read it, then reply.`
-        )
+        const why = asking ? 'has a new question' : "isn't waiting on that question any more"
+        throw new BotItemError('item_changed', `Item ${item.number} ${why}. Read it, then reply.`)
       }
+      const named = questionEventId === move ? undefined : questionEventId
       // While the bot asks, a comment not sent as plain is the answer: it names the question (a quick
       // reply's own, else the ask waiting), and the move it makes says so. A plain one leaves the item
       // waiting on its question.
-      const answeringId =
-        asking && !plain ? (questionEventId ?? waitingAsk ?? question?.id ?? null) : null
+      const answeringId = asking && !plain ? (named ?? waitingAsk ?? question?.id ?? null) : null
       const answering =
         answeringId === null
           ? null
@@ -116,7 +120,7 @@ export class BotItemsOwner extends BotItemsWrites {
         skills,
         typeof askedIn === 'string' ? askedIn : undefined,
         // Only an answer naming its ask skips: a delayed one never closes a newer ask.
-        answering && answers && questionEventId !== undefined && skipped.length > 0
+        answering && answers && named !== undefined && skipped.length > 0
           ? skippedQuestionsOf(this.db, uid, answering.id, skipped, {
               text: commentText,
               answers
@@ -138,7 +142,17 @@ export class BotItemsOwner extends BotItemsWrites {
   private botQuestion(eventId: number): BotItemEventRecord | null {
     const row = this.db.prepare('SELECT * FROM item_events WHERE id = ?').get(eventId)
     const event = row === undefined ? null : eventRecordOf(row)
-    return event?.actor.kind === 'bot' ? event : null
+    return event?.actor.kind === 'bot' && event.kind === 'commented' ? event : null
+  }
+
+  private lastNeedsYouMove(uid: string): number | null {
+    const row: unknown = this.db
+      .prepare(
+        `SELECT id FROM item_events WHERE item_uid = ? AND kind = 'status'
+           AND json_extract(data, '$.to') = 'needs_you' ORDER BY id DESC LIMIT 1`
+      )
+      .get(uid)
+    return eventIdOf(row)
   }
 
   ownerCommentByRequest(uid: string, requestId: string): number | null {
@@ -148,9 +162,7 @@ export class BotItemsOwner extends BotItemsWrites {
            AND json_extract(data, '$.requestId') = ? LIMIT 1`
       )
       .get(uid, requestId)
-    return typeof row === 'object' && row !== null && 'id' in row && typeof row.id === 'number'
-      ? row.id
-      : null
+    return eventIdOf(row)
   }
 
   private writeOwnerComment(
@@ -328,4 +340,10 @@ export class BotItemsOwner extends BotItemsWrites {
         .run(JSON.stringify(eventIds))
     })
   }
+}
+
+function eventIdOf(row: unknown): number | null {
+  return typeof row === 'object' && row !== null && 'id' in row && typeof row.id === 'number'
+    ? row.id
+    : null
 }

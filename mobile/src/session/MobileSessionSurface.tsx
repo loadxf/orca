@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo } from 'react'
+import { useCallback, useContext, useEffect, useMemo } from 'react'
 import { View } from 'react-native'
 import { stylesSheet } from './mobile-session-styles'
 import { useThemedStyles } from '../theme/themed-styles'
@@ -7,7 +7,14 @@ import { MobileSessionContentRow } from './MobileSessionContentRow'
 import { MobileSessionHeader } from './MobileSessionHeader'
 import { MobileSessionSheets } from './MobileSessionSheets'
 import { MobileWorkerAutoCloseStrip } from './tabs/MobileWorkerAutoCloseStrip'
-import { BotChatOpenContext, BotItemOpenContext, BotPanelOpenContext } from '../bots/bot-item-open'
+import {
+  BotChatOpenContext,
+  BotItemAnswerContext,
+  BotItemOpenContext,
+  BotPanelOpenContext
+} from '../bots/bot-item-open'
+import { useMobileTranslation } from '../i18n/use-mobile-translation'
+import { WorkspaceServerContext } from '../worktree/execution-hosts/workspace-server-context'
 import { openBotChatTab } from './bot-chat-tab-open'
 import { useResponsiveLayout } from '../layout/responsive-layout'
 import { MobileSessionSidebar } from './tabs/MobileSessionSidebar'
@@ -44,6 +51,45 @@ export function MobileSessionSurface({ controller }: { controller: MobileSession
     [itemsOnPhone, openBotPanel]
   )
   const routeBotId = routeBot?.bot.id
+  const t = useMobileTranslation()
+  const server = useContext(WorkspaceServerContext)
+  const { client, hostId, showToast, connState } = controller
+  // As the bot panel names the host in its failures.
+  const hostName =
+    (server ? server.name : controller.hostName) || t('bots.items.thisComputer', 'The computer')
+  const routeBotName = routeBot?.bot.name
+  const routeHostKey = routeBot?.hostKey
+  const itemReads = routeBot?.itemReads ?? 0
+  // Another bot's item, noted in this bot's chat, reads once; only this bot's items open here.
+  const online = connState === 'connected'
+  const answerHost = useMemo(
+    () =>
+      openItem && routeBotId && routeBotName !== undefined && routeHostKey && hostId
+        ? {
+            client,
+            hostKey: routeHostKey,
+            hostId,
+            hostName,
+            bot: { id: routeBotId, name: routeBotName },
+            reads: (botId: string) => (botId === routeBotId ? itemReads : 0),
+            open: (botId: string, uid: string) => botId === routeBotId && openItem(uid),
+            online,
+            showToast
+          }
+        : null,
+    [
+      openItem,
+      routeBotId,
+      routeBotName,
+      routeHostKey,
+      hostId,
+      client,
+      hostName,
+      itemReads,
+      online,
+      showToast
+    ]
+  )
   // Keyed on the ids, so an Activity read that changes none doesn't redraw every card using the opener.
   const automationIds = (routeBot?.activity?.automations ?? [])
     .map((row) => row.automation.id)
@@ -102,9 +148,11 @@ export function MobileSessionSurface({ controller }: { controller: MobileSession
           <BotItemOpenContext.Provider value={openItem}>
             <BotChatOpenContext.Provider value={openChat}>
               <BotPanelOpenContext.Provider value={panelOpener}>
-                <SidebarPageDragContext.Provider value={sidebar.pageDrag}>
-                  <MobileSessionContentRow controller={controller} />
-                </SidebarPageDragContext.Provider>
+                <BotItemAnswerContext.Provider value={answerHost}>
+                  <SidebarPageDragContext.Provider value={sidebar.pageDrag}>
+                    <MobileSessionContentRow controller={controller} />
+                  </SidebarPageDragContext.Provider>
+                </BotItemAnswerContext.Provider>
               </BotPanelOpenContext.Provider>
             </BotChatOpenContext.Provider>
           </BotItemOpenContext.Provider>
