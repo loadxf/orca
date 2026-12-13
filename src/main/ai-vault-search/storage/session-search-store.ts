@@ -49,20 +49,30 @@ export class SessionSearchStore {
     private readonly onMessagesChanged: (delta: number) => void = () => undefined
   ) {
     this.db = openSessionSearchDatabase(path)
-    ensureSessionSearchQuerySchema(this.db)
-    seedSessionSearchDeletedRows(this.db)
-    this.orphanCleanup = new SessionSearchOrphanCleanup(
-      this.db,
-      () => this.closed,
-      onMessagesChanged,
-      this.onError
-    )
-    this.writer = new SessionSearchIndexWriter(
-      this.db,
-      SESSION_SEARCH_COMMIT_CHARS,
-      (sessionRowId) => this.orphanCleanup.request(sessionRowId),
-      onMessagesChanged
-    )
+    try {
+      ensureSessionSearchQuerySchema(this.db)
+      seedSessionSearchDeletedRows(this.db)
+      this.orphanCleanup = new SessionSearchOrphanCleanup(
+        this.db,
+        () => this.closed,
+        onMessagesChanged,
+        this.onError
+      )
+      this.writer = new SessionSearchIndexWriter(
+        this.db,
+        SESSION_SEARCH_COMMIT_CHARS,
+        (sessionRowId) => this.orphanCleanup.request(sessionRowId),
+        onMessagesChanged
+      )
+    } catch (error) {
+      this.closed = true
+      try {
+        this.db.close()
+      } catch {
+        // Ignore close errors while unwinding a failed open.
+      }
+      throw error
+    }
     this.orphanCleanup.request()
     this.scheduleIdleShrink()
   }
@@ -191,31 +201,27 @@ export class SessionSearchStore {
   }
 
   files(): SessionSearchFileRow[] {
-    return (
-      this.db
-        .prepare(
-          // Numeric stat IDs may exceed SQLite's safe INTEGER-to-number read range.
-          `SELECT path, CAST(dev AS REAL) AS dev, CAST(ino AS REAL) AS ino,
-                  mtime_ms AS mtimeMs, size_bytes AS sizeBytes,
-                  state, fail_count AS failCount, failed_mtime_ms AS failedMtimeMs
-           FROM files`
-        )
-        .all() as (Omit<SessionSearchFileRow, 'identity'> & {
-        dev: number | null
-        ino: number | null
-      })[]
-    ).map((row) => ({
-      path: row.path,
-      identity:
-        typeof row.dev === 'number' && typeof row.ino === 'number'
-          ? { dev: row.dev, ino: row.ino }
-          : null,
-      mtimeMs: row.mtimeMs,
-      sizeBytes: row.sizeBytes,
-      state: row.state,
-      failCount: row.failCount,
-      failedMtimeMs: row.failedMtimeMs
-    }))
+    return this.db
+      .prepare(
+        // Numeric stat IDs may exceed SQLite's safe INTEGER-to-number read range.
+        `SELECT path, CAST(dev AS REAL) AS dev, CAST(ino AS REAL) AS ino,
+                mtime_ms AS mtimeMs, size_bytes AS sizeBytes,
+                state, fail_count AS failCount, failed_mtime_ms AS failedMtimeMs
+         FROM files`
+      )
+      .all()
+      .map((row) => ({
+        path: String(row.path),
+        identity:
+          typeof row.dev === 'number' && typeof row.ino === 'number'
+            ? { dev: row.dev, ino: row.ino }
+            : null,
+        mtimeMs: Number(row.mtimeMs),
+        sizeBytes: row.sizeBytes === null ? null : Number(row.sizeBytes),
+        state: row.state === 'due' ? 'due' : row.state === 'failed' ? 'failed' : 'current',
+        failCount: Number(row.failCount),
+        failedMtimeMs: row.failedMtimeMs === null ? null : Number(row.failedMtimeMs)
+      }))
   }
 
   setFileState(path: string, state: SessionSearchFileState, atMtimeMs?: number): void {
@@ -243,10 +249,7 @@ export class SessionSearchStore {
   }
 
   stateCounts(): SessionSearchStateCounts {
-    const rows = this.db.prepare('SELECT state, count(*) AS n FROM files GROUP BY state').all() as {
-      state: SessionSearchFileState
-      n: number
-    }[]
+    const rows = this.db.prepare('SELECT state, count(*) AS n FROM files GROUP BY state').all()
     const counts: SessionSearchStateCounts = {
       current: 0,
       due: 0,
@@ -255,7 +258,9 @@ export class SessionSearchStore {
       messages: 0
     }
     for (const row of rows) {
-      counts[row.state] = Number(row.n)
+      if (row.state === 'current' || row.state === 'due' || row.state === 'failed') {
+        counts[row.state] = Number(row.n)
+      }
     }
     counts.messages = Number(
       asRecord(this.db.prepare('SELECT count(*) AS n FROM messages').get())?.n ?? 0
