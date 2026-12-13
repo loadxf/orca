@@ -21,9 +21,20 @@ export type AssistantPictureHost = {
   bots: Pick<BotController, 'update' | 'list' | 'generationRevision'>
 }
 
-function givenTo(store: ForkStore, botId: string): boolean {
+function receipt(store: ForkStore, botId: string): { botId: unknown; avatar?: unknown } | null {
   const value = store.read(PICTURE_KIND, PICTURE_KEY)
   return typeof value === 'object' && value !== null && 'botId' in value && value.botId === botId
+    ? value
+    : null
+}
+
+// Names F16, so an earlier build's receipt (no avatar) still lets its default move once, and this one never again.
+function settle(store: ForkStore, botId: string): void {
+  store.write(PICTURE_KIND, PICTURE_KEY, {
+    botId,
+    avatar: ASSISTANT_DEFAULT_AVATAR,
+    givenAt: Date.now()
+  })
 }
 
 /** No picture, color or outfit was ever chosen for it. */
@@ -43,13 +54,15 @@ function earlierDefault(bot: Bot): boolean {
     return false
   }
   const revision = bot.avatarRevision ?? 0
+  const anchor = parseBotAvatar(bot.generatedOverMascot ?? null)?.kind
   // The mark was a revision-checked upload over a mascot; a manual upload has no mascot anchor.
-  const mark =
-    bot.avatar === ORCA_MARK_AVATAR &&
-    revision === 1 &&
-    parseBotAvatar(bot.generatedOverMascot ?? null)?.kind === 'mascot'
-  // FAS-03 was given over a fresh assistant (revision 1) or over the mark (revision 2).
-  const fas03 = bot.avatar === FAS03_AVATAR && (revision === 1 || revision === 2)
+  const mark = bot.avatar === ORCA_MARK_AVATAR && revision === 1 && anchor === 'mascot'
+  // FAS-03 was a revision-checked upload over a fresh assistant's mascot (revision 1, anchored) or over
+  // the mark (revision 2, which left no anchor); an owner's FAS-03 upload matches neither.
+  const fas03 =
+    bot.avatar === FAS03_AVATAR &&
+    ((revision === 1 && anchor === 'mascot') ||
+      (revision === 2 && bot.generatedOverMascot === undefined))
   return mark || fas03
 }
 
@@ -58,32 +71,41 @@ export async function giveAssistantDefaultPicture(
   store: ForkStore,
   bot: Bot
 ): Promise<Bot> {
-  const earlier = earlierDefault(bot)
-  if (!earlier && givenTo(store, bot.id)) {
+  const given = receipt(store, bot.id)
+  if (given?.avatar === ASSISTANT_DEFAULT_AVATAR) {
     return bot
   }
-  if (!earlier && !untouched(bot)) {
-    store.write(PICTURE_KIND, PICTURE_KEY, { botId: bot.id, givenAt: Date.now() })
+  const earlier = earlierDefault(bot)
+  if (!earlier && (given || !untouched(bot))) {
+    settle(store, bot.id)
     return bot
   }
   let wrote = false
   // Decided in the bots' queue against the picture saved there, so a choice that landed meanwhile wins.
-  const next = await host.bots.update(bot.id, (current) => {
-    if (
-      current.avatar !== bot.avatar ||
-      (current.avatarRevision ?? 0) !== (bot.avatarRevision ?? 0) ||
-      current.avatarRevisionEpoch !== bot.avatarRevisionEpoch
-    ) {
-      return null
-    }
-    wrote = true
-    return { avatar: ASSISTANT_DEFAULT_AVATAR, avatarColor: null }
-  })
-  if (!wrote) {
-    // A home write that landed before its profile save is saved now; an owner's newer choice stays.
-    await host.bots.generationRevision(bot.id, bot.avatarRevision ?? 0, bot.avatarRevisionEpoch)
-    return host.bots.list().find((entry) => entry.id === bot.id) ?? next
+  const next = await host.bots.update(
+    bot.id,
+    (current) => {
+      if (
+        current.avatar !== bot.avatar ||
+        (current.avatarRevision ?? 0) !== (bot.avatarRevision ?? 0) ||
+        current.avatarRevisionEpoch !== bot.avatarRevisionEpoch
+      ) {
+        return null
+      }
+      wrote = true
+      return { avatar: ASSISTANT_DEFAULT_AVATAR, avatarColor: null }
+    },
+    { automatic: true }
+  )
+  if (wrote) {
+    settle(store, bot.id)
+    return next
   }
-  store.write(PICTURE_KIND, PICTURE_KEY, { botId: bot.id, givenAt: Date.now() })
-  return next
+  // A home write that landed before its profile save is saved now; an owner's newer choice stays.
+  await host.bots.generationRevision(bot.id, bot.avatarRevision ?? 0, bot.avatarRevisionEpoch)
+  const recovered = host.bots.list().find((entry) => entry.id === bot.id) ?? next
+  if (!earlierDefault(recovered)) {
+    settle(store, bot.id)
+  }
+  return recovered
 }

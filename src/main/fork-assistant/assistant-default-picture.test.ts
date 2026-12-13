@@ -56,13 +56,14 @@ describe('the assistant default picture', () => {
   })
 
   it('moves the FAS-03 upload an earlier build gave, fresh or over the blue mark', async () => {
-    for (const avatarRevision of [1, 2]) {
+    const earlier = [
+      { avatarRevision: 1, generatedOverMascot: 'mascot:F06' },
+      { avatarRevision: 2 }
+    ]
+    for (const shape of earlier) {
       const store = ForkStore.inMemory()
       store.write('assistant', 'default-picture', { botId: 'willy', givenAt: 1 })
-      const { next } = await given(
-        assistant('willy', 'upload:10ed1efd17bc91c8', { avatarRevision }),
-        store
-      )
+      const { next } = await given(assistant('willy', 'upload:10ed1efd17bc91c8', shape), store)
       expect(next.avatar).toBe('mascot:F16')
     }
   })
@@ -81,6 +82,11 @@ describe('the assistant default picture', () => {
     const chosen = [
       assistant('willy', 'upload:0123456789abcdef', { avatarRevision: 1 }),
       assistant('willy', 'upload:acb9f6c7f5a03548', { avatarRevision: 1 }),
+      assistant('willy', 'upload:10ed1efd17bc91c8', { avatarRevision: 1 }),
+      assistant('willy', 'upload:10ed1efd17bc91c8', {
+        avatarRevision: 2,
+        generatedOverMascot: 'mascot:F16'
+      }),
       assistant('willy', 'upload:10ed1efd17bc91c8', { avatarRevision: 3 }),
       assistant('willy', 'upload:10ed1efd17bc91c8', { avatarRevision: 2, avatarColor: '#1f2126' }),
       assistant('willy', 'mascot:F06', { avatarRevision: 2 })

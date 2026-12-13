@@ -108,6 +108,52 @@ describe('BotController', () => {
       expect(await giveAssistantDefaultPicture(host, fork, chosen)).toBe(chosen)
     })
 
+    it('leaves a conflicting or damaged home untouched instead of giving Willy its default', async () => {
+      const willy = await bots.create({ name: 'Willy', avatar: mascotAvatar('F06') })
+      const path = join(botsRoot(), 'willy', 'bot.json')
+      const manifest = JSON.parse(readFileSync(path, 'utf8'))
+      const homes = [
+        JSON.stringify({
+          ...manifest,
+          avatar: 'upload:02d46134644bb78f',
+          avatarRevision: undefined
+        }),
+        JSON.stringify({ ...manifest, avatarRevision: 'bad' })
+      ]
+      for (const damaged of homes) {
+        writeFileSync(path, damaged)
+        await expect(
+          giveAssistantDefaultPicture({ bots }, ForkStore.inMemory(), willy)
+        ).rejects.toThrow('bot_avatar_home_unreadable')
+        expect(readFileSync(path, 'utf8')).toBe(damaged)
+        expect(bots.list().find((entry) => entry.id === willy.id)?.avatar).toBe('mascot:F06')
+      }
+    })
+
+    it("keeps an owner's FAS-03 upload chosen after Willy was given F16", async () => {
+      const fas03 = readFileSync('resources/bot-avatars/willy-fas-03.png')
+      const fork = ForkStore.inMemory()
+      const fresh = await bots.create({ name: 'Willy', avatar: mascotAvatar('F06') })
+      const given = await giveAssistantDefaultPicture({ bots }, fork, fresh)
+      expect(given).toMatchObject({ avatar: 'mascot:F16', avatarRevision: 1 })
+      const chosen = await bots.setAvatarImage(fresh.id, fas03)
+      expect(chosen).toMatchObject({ avatar: 'upload:10ed1efd17bc91c8', avatarRevision: 2 })
+
+      expect(await giveAssistantDefaultPicture({ bots }, fork, chosen)).toBe(chosen)
+      expect(bots.list().find((entry) => entry.id === fresh.id)?.avatarRevision).toBe(2)
+    })
+
+    it("keeps an owner's FAS-03 upload over a Willy that was never given a default", async () => {
+      const fresh = await bots.create({ name: 'Willy', avatar: mascotAvatar('F06') })
+      const chosen = await bots.setAvatarImage(
+        fresh.id,
+        readFileSync('resources/bot-avatars/willy-fas-03.png')
+      )
+      expect(chosen.avatarRevision).toBe(1)
+      expect(chosen.generatedOverMascot).toBeUndefined()
+      expect(await giveAssistantDefaultPicture({ bots }, ForkStore.inMemory(), chosen)).toBe(chosen)
+    })
+
     it('bumps on every picture, color or outfit write, the same value again included, and not on a rename', async () => {
       const bot = await bots.create({ name: 'Reviewer', avatar: mascotAvatar('F14') })
       expect(bot.avatarRevision).toBeUndefined()
