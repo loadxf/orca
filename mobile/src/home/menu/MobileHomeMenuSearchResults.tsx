@@ -103,7 +103,7 @@ function BotResult(props: {
     >
       <View style={list.mark}>
         {row.kind === 'bot' ? (
-          <MobileListedBotAvatar bot={row.bot} size={MENU_BOT_FACE} />
+          <MobileListedBotAvatar hostKey={row.computerKey} bot={row.bot} size={MENU_BOT_FACE} />
         ) : (
           <Users size={18} color={colors.textSecondary} />
         )}

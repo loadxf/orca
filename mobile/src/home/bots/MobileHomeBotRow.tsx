@@ -18,7 +18,7 @@ import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import type { HomeBotRow } from './home-bot-rows'
 import { MobileChatConditionBadge } from '../../fork-bots/MobileChatConditionBadge'
 import { MobileUnreadCountBubble } from '../../fork-bots/MobileUnreadCountBubble'
-import { useNewestListedBot } from '../../bots/host-bot-store'
+import { useHostBotsEntry, useNewestListedBot } from '../../bots/host-bot-store'
 import type { PhoneBot } from '../../bots/host-bots-operations'
 import type { BotRowStatus } from '../../../../src/shared/bots/bot-row-status'
 
@@ -68,6 +68,7 @@ export const MobileHomeBotRow = memo(function MobileHomeBotRow(props: {
       avatar={
         row.kind === 'bot' ? (
           <ListedBotRowAvatar
+            hostKey={row.computerKey}
             bot={row.bot}
             dot={row.dot}
             stopped={limitText !== null}
@@ -75,7 +76,7 @@ export const MobileHomeBotRow = memo(function MobileHomeBotRow(props: {
           />
         ) : (
           <>
-            <MobileBotFaceStack faces={row.faces} ringColor={surface} />
+            <ListedGroupFaces hostKey={row.computerKey} faces={row.faces} ringColor={surface} />
             <MobileBotRowStatus dot={row.dot} surface={surface} />
           </>
         )
@@ -108,6 +109,7 @@ export const MobileHomeBotRow = memo(function MobileHomeBotRow(props: {
 
 // Home's answer is read on its own notices; the picture follows the newest read or edit, as Settings does.
 function ListedBotRowAvatar(props: {
+  hostKey: string
   bot: PhoneBot
   dot: BotRowStatus | null
   stopped: boolean
@@ -115,12 +117,30 @@ function ListedBotRowAvatar(props: {
 }) {
   return (
     <MobileBotRowAvatar
-      avatar={mobileBotAvatarSource(useNewestListedBot(props.bot))}
+      avatar={mobileBotAvatarSource(useNewestListedBot(props.hostKey, props.bot))}
       dot={props.dot}
       stopped={props.stopped}
       surface={props.surface}
     />
   )
+}
+
+// A room's members drawn as their newest records on its computer, as its bots' rows are.
+function ListedGroupFaces(props: {
+  hostKey: string
+  faces: Extract<HomeBotRow, { kind: 'group' }>['faces']
+  ringColor?: string
+}) {
+  const listed = useHostBotsEntry(props.hostKey)?.bots
+  const faces = useMemo(
+    () =>
+      props.faces.map((face) => {
+        const bot = listed?.find((candidate) => candidate.id === face.id)
+        return bot ? { ...face, avatar: mobileBotAvatarSource(bot) } : face
+      }),
+    [listed, props.faces]
+  )
+  return <MobileBotFaceStack faces={faces} ringColor={props.ringColor} />
 }
 
 /** Home's bot rows, kept from redrawing while their list is unchanged. */

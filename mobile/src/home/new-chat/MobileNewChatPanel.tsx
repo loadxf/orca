@@ -86,7 +86,11 @@ export function MobileNewChatPanel(props: {
           title={t('home.newChat.bot', 'Bot')}
           leading={<Bot size={18} color={iconColor} />}
           value={picked ? picked.bot.name : t('home.newChat.noBot', 'None reachable')}
-          valueIcon={picked ? <MobileListedBotAvatar bot={picked.bot} size={16} /> : undefined}
+          valueIcon={
+            picked ? (
+              <MobileListedBotAvatar hostKey={picked.computerKey} bot={picked.bot} size={16} />
+            ) : undefined
+          }
           navigates={chat.bots.length > 1}
           disabled={chat.bots.length === 0}
           onPress={chat.bots.length > 1 ? () => setList('bot') : undefined}
@@ -153,7 +157,7 @@ export function MobileNewChatPanel(props: {
                   : undefined
             }
             subtitleLines={1}
-            leading={<MobileListedBotAvatar bot={row.bot} size={22} />}
+            leading={<MobileListedBotAvatar hostKey={row.computerKey} bot={row.bot} size={22} />}
             selected={picked?.key === row.key}
             accessibilityRole="radio"
             onPress={() => {

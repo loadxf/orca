@@ -1,6 +1,7 @@
 import { Pressable, Text, View } from 'react-native'
 import { agentListRowCondition, type AgentListRow } from '../../agents/agent-list-rows'
 import { MobileListedBotAvatar } from '../../bots/MobileBotAvatar'
+import { hostBotsKey } from '../../bots/host-bots-read'
 import { MobileAgentIcon } from '../../components/icons/MobileAgentIcon'
 import {
   MobileChatConditionBadge,
@@ -117,7 +118,11 @@ function ChatRow(props: {
     >
       <View style={[list.mark, row.offline && styles.offline]}>
         {row.entry.bot ? (
-          <MobileListedBotAvatar bot={row.entry.bot} size={MENU_BOT_FACE} />
+          <MobileListedBotAvatar
+            hostKey={hostBotsKey(row.hostId)}
+            bot={row.entry.bot}
+            size={MENU_BOT_FACE}
+          />
         ) : (
           <MobileAgentIcon agentId={row.entry.agent.agentType ?? 'blank'} size={18} />
         )}

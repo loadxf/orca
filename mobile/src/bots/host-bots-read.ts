@@ -16,7 +16,7 @@ import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import { bindDeferredRpcOperation, defineRpcOperation } from '../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../transport/rpc/rpc-operation-result-reader'
 import { noteListedBots } from './bot-avatar-uploads'
-import { publishHostBots } from './host-bot-store'
+import { hostBotsReadMark, publishHostBots } from './host-bot-store'
 import { botsListRead, type PhoneBot } from './host-bots-operations'
 import { mobileAgentSessionRefusalText } from '../session/native-chat/agent-session/mobile-agent-session-refusal-text'
 import { readAgentSessionErrorRefusal } from '../../../src/shared/agent-session/failures/agent-session-write-failure'
@@ -81,16 +81,20 @@ export function pairedHostIdOfBotsKey(key: string): string | undefined {
 }
 
 // Readers that ask while a list is out join it instead of sending their own.
-const botListFlights = new WeakMap<RpcClient, Map<string, Promise<RpcResponse>>>()
+type BotsListFlight = { reply: Promise<RpcResponse>; sentAt: number }
+const botListFlights = new WeakMap<RpcClient, Map<string, BotsListFlight>>()
 
-function joinBotsList(client: RpcClient, key: string): Promise<RpcResponse> {
-  const flights = botListFlights.get(client) ?? new Map<string, Promise<RpcResponse>>()
+function joinBotsList(client: RpcClient, key: string): BotsListFlight {
+  const flights = botListFlights.get(client) ?? new Map<string, BotsListFlight>()
   botListFlights.set(client, flights)
   const out = flights.get(key)
   if (out) {
     return out
   }
-  const flight = botsListRead.request(client).finally(() => flights.delete(key))
+  const flight = {
+    reply: botsListRead.request(client).finally(() => flights.delete(key)),
+    sentAt: hostBotsReadMark()
+  }
   flights.set(key, flight)
   return flight
 }
@@ -114,9 +118,10 @@ export async function readHostBots(
     if (!capabilities.includes(BOTS_MOBILE_RUNTIME_CAPABILITY)) {
       return { kind: 'no-capability' }
     }
-    const reply = botsListRead.interpret(
-      await (options ? botsListRead.request(client, undefined, options) : joinBotsList(client, key))
-    )
+    const flight = options
+      ? { reply: botsListRead.request(client, undefined, options), sentAt: hostBotsReadMark() }
+      : joinBotsList(client, key)
+    const reply = botsListRead.interpret(await flight.reply)
     if (!reply.accepted) {
       return { kind: 'unreadable' }
     }
@@ -136,7 +141,7 @@ export async function readHostBots(
       return { kind: 'unreadable' }
     }
     options?.beforeSend?.()
-    publishHostBots(key, read)
+    publishHostBots(key, read, flight.sentAt)
     noteListedBots(client, key, read.bots)
     return read
   } catch {

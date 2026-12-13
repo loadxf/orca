@@ -7,6 +7,7 @@ import { formatAgentTypeLabel } from '../../../src/shared/agent-status/presentat
 import { ThreadLeadingMark } from './presentation/ThreadLeadingMark'
 import { MobileAgentIcon } from '../components/icons/MobileAgentIcon'
 import { MobileListedBotAvatar } from '../bots/MobileBotAvatar'
+import { hostBotsKey } from '../bots/host-bots-read'
 import { SwipeRowActions } from '../components/list/SwipeRowActions'
 import { HOME_ROW_TEXT_INSET, homeListStylesSheet } from '../home/home-list-styles'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
@@ -300,7 +301,11 @@ const MobileAgentListRow = memo(function MobileAgentListRow(props: {
             ) : null}
             <View style={styles.footer}>
               {row.entry.bot && props.footer === 'workspace' ? (
-                <MobileListedBotAvatar bot={row.entry.bot} size={13} />
+                <MobileListedBotAvatar
+                  hostKey={hostBotsKey(row.hostId)}
+                  bot={row.entry.bot}
+                  size={13}
+                />
               ) : agent.agentType ? (
                 <MobileAgentIcon agentId={agent.agentType} size={13} />
               ) : null}
