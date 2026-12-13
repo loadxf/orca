@@ -12,9 +12,11 @@ import {
   type BotUpdateParams
 } from '../../../../shared/rpc-contract/bots-params'
 import {
+  BotList,
   BotSlackIconUpload,
   BotSlackIconWanted
 } from '../../../../shared/rpc-contract/bot-avatar-params'
+import { botsListedTo, readBotPictureFor } from '../../../bots/bot-mascot-upload-projection'
 import { googleSetupRuns } from '../../../google/google-setup-runs'
 import { readSharedBotActivity } from '../../../bots/bot-activity-host'
 import { runtimeBotChats, startBotSession } from '../../../bots/bot-chat-session'
@@ -114,7 +116,7 @@ export const BOT_METHODS = [
   defineMethod({
     name: 'bots.list',
     permission: 'workspace',
-    params: null,
+    params: BotList,
     // webhooks: whether this host's Orca Cloud takes them, so a bot can be offered webhook.call;
     // threadReplies: whether it binds an event's run to its thread, for --results-to thread.
     // githubEvents2: whether it sends GitHub's newer events and label=, for trigger-options.
@@ -126,12 +128,13 @@ export const BOT_METHODS = [
     // can't reach Orca Cloud, refused (connectorMessage says why), or ok; absent without Orca Cloud.
     // signInServer: this host's name when it is a headless server, whose signed-out copy names it;
     // null with a window (an older host omits it, so the CLI can't tell which).
-    handler: async (_params, { runtime }) => {
+    handler: async (params, { runtime, clientKind }) => {
       const webhooks = runtime.getWebhooks()
       const listing = runtime.bots.listing()
       const signInServer = orcaSignInServer(runtime)
       return {
         ...listing,
+        bots: await botsListedTo(listing.bots, clientKind, params.mascots),
         // The host's Bot options, so a phone lists its bots as this sidebar does.
         botSidebarView: normalizeBotSidebarView(runtime.getUIState().botSidebarView),
         ...(listing.bots.length > 0 ? await listedBotsFacts(runtime) : {}),
@@ -234,9 +237,9 @@ export const BOT_METHODS = [
     name: 'bots.avatar.read',
     permission: 'workspace',
     params: BotAvatarRead,
-    handler: async (params, { runtime }) =>
+    handler: async (params, { runtime, clientKind }) =>
       params.catalogRevision === undefined
-        ? { png: (await runtime.bots.readAvatarImage(params.botId))?.toString('base64') ?? null }
+        ? { png: await readBotPictureFor(runtime.bots, params.botId, clientKind) }
         : runtime.bots.generationRevision(params.botId, params.catalogRevision, params.catalogEpoch)
   }),
   defineMethod({
