@@ -2,8 +2,7 @@ import { Users } from 'lucide-react-native'
 import { useMemo } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import type { AgentListRow } from '../../agents/agent-list-rows'
-import { mobileBotAvatarSource } from '../../bots/host-bot-row-facts'
-import { MobileBotAvatar } from '../../bots/MobileBotAvatar'
+import { MobileListedBotAvatar } from '../../bots/MobileBotAvatar'
 import { MobileNoMatchState } from '../../components/feedback/MobileStateView'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { useThemedStyles } from '../../theme/themed-styles'
@@ -13,7 +12,7 @@ import { longPressAccessibility } from '../../components/list/long-press-accessi
 import { DEFAULT_HOME_BOTS_FILTER, filterHomeBotRows } from '../pages/MobileHomeBotsBottomBar'
 import type { MobileHomeData } from '../use-mobile-home-data'
 import { MobileHomeChatList } from './MobileHomeRecentChats'
-import { menuListStylesSheet } from './menu-list-styles'
+import { MENU_BOT_FACE, menuListStylesSheet } from './menu-list-styles'
 import { recentChatRows } from './recent-chats'
 
 /** What the menu's search finds: bots by name or computer, then open chats by their title, workspace or project. */
@@ -104,7 +103,7 @@ function BotResult(props: {
     >
       <View style={list.mark}>
         {row.kind === 'bot' ? (
-          <MobileBotAvatar avatar={mobileBotAvatarSource(row.bot)} size={20} />
+          <MobileListedBotAvatar bot={row.bot} size={MENU_BOT_FACE} />
         ) : (
           <Users size={18} color={colors.textSecondary} />
         )}

@@ -6,8 +6,7 @@ import Animated, {
   type EntryAnimationsValues,
   type ExitAnimationsValues
 } from 'react-native-reanimated'
-import { mobileBotAvatarSource } from '../../bots/host-bot-row-facts'
-import { MobileBotAvatar } from '../../bots/MobileBotAvatar'
+import { MobileListedBotAvatar } from '../../bots/MobileBotAvatar'
 import { botAgentLabel } from '../../bots/mobile-bot-sheet-copy'
 import { bottomDrawerStylesSheet } from '../../components/bottom-drawer/bottom-drawer-styles'
 import { MobileAgentIcon } from '../../components/icons/MobileAgentIcon'
@@ -87,11 +86,7 @@ export function MobileNewChatPanel(props: {
           title={t('home.newChat.bot', 'Bot')}
           leading={<Bot size={18} color={iconColor} />}
           value={picked ? picked.bot.name : t('home.newChat.noBot', 'None reachable')}
-          valueIcon={
-            picked ? (
-              <MobileBotAvatar avatar={mobileBotAvatarSource(picked.bot)} size={16} />
-            ) : undefined
-          }
+          valueIcon={picked ? <MobileListedBotAvatar bot={picked.bot} size={16} /> : undefined}
           navigates={chat.bots.length > 1}
           disabled={chat.bots.length === 0}
           onPress={chat.bots.length > 1 ? () => setList('bot') : undefined}
@@ -158,7 +153,7 @@ export function MobileNewChatPanel(props: {
                   : undefined
             }
             subtitleLines={1}
-            leading={<MobileBotAvatar avatar={mobileBotAvatarSource(row.bot)} size={22} />}
+            leading={<MobileListedBotAvatar bot={row.bot} size={22} />}
             selected={picked?.key === row.key}
             accessibilityRole="radio"
             onPress={() => {

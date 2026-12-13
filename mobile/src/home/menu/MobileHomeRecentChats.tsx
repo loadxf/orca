@@ -1,7 +1,6 @@
 import { Pressable, Text, View } from 'react-native'
 import { agentListRowCondition, type AgentListRow } from '../../agents/agent-list-rows'
-import { mobileBotAvatarSource } from '../../bots/host-bot-row-facts'
-import { MobileBotAvatar } from '../../bots/MobileBotAvatar'
+import { MobileListedBotAvatar } from '../../bots/MobileBotAvatar'
 import { MobileAgentIcon } from '../../components/icons/MobileAgentIcon'
 import {
   MobileChatConditionBadge,
@@ -10,7 +9,7 @@ import {
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { pressedStyle, spacing, type } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
-import { menuListStylesSheet } from './menu-list-styles'
+import { MENU_BOT_FACE, menuListStylesSheet } from './menu-list-styles'
 
 export const RECENT_CHATS_SHOWN = 10
 
@@ -118,7 +117,7 @@ function ChatRow(props: {
     >
       <View style={[list.mark, row.offline && styles.offline]}>
         {row.entry.bot ? (
-          <MobileBotAvatar avatar={mobileBotAvatarSource(row.entry.bot)} size={20} />
+          <MobileListedBotAvatar bot={row.entry.bot} size={MENU_BOT_FACE} />
         ) : (
           <MobileAgentIcon agentId={row.entry.agent.agentType ?? 'blank'} size={18} />
         )}

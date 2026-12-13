@@ -18,6 +18,9 @@ import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import type { HomeBotRow } from './home-bot-rows'
 import { MobileChatConditionBadge } from '../../fork-bots/MobileChatConditionBadge'
 import { MobileUnreadCountBubble } from '../../fork-bots/MobileUnreadCountBubble'
+import { useNewestListedBot } from '../../bots/host-bot-store'
+import type { PhoneBot } from '../../bots/host-bots-operations'
+import type { BotRowStatus } from '../../../../src/shared/bots/bot-row-status'
 
 const keepNow = (now: number): number => now
 const noClock = (): number => 0
@@ -64,8 +67,8 @@ export const MobileHomeBotRow = memo(function MobileHomeBotRow(props: {
     <MobileBotRowView
       avatar={
         row.kind === 'bot' ? (
-          <MobileBotRowAvatar
-            avatar={mobileBotAvatarSource(row.bot)}
+          <ListedBotRowAvatar
+            bot={row.bot}
             dot={row.dot}
             stopped={limitText !== null}
             surface={surface}
@@ -102,6 +105,23 @@ export const MobileHomeBotRow = memo(function MobileHomeBotRow(props: {
     />
   )
 })
+
+// Home's answer is read on its own notices; the picture follows the newest read or edit, as Settings does.
+function ListedBotRowAvatar(props: {
+  bot: PhoneBot
+  dot: BotRowStatus | null
+  stopped: boolean
+  surface?: string
+}) {
+  return (
+    <MobileBotRowAvatar
+      avatar={mobileBotAvatarSource(useNewestListedBot(props.bot))}
+      dot={props.dot}
+      stopped={props.stopped}
+      surface={props.surface}
+    />
+  )
+}
 
 /** Home's bot rows, kept from redrawing while their list is unchanged. */
 export const MobileHomeBotRows = memo(function MobileHomeBotRows(props: {

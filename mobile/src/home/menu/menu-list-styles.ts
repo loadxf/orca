@@ -2,6 +2,9 @@ import { radii, spacing, type } from '../../theme/mobile-theme'
 import { dense, denseRow } from '../../theme/mobile-density-scale'
 import { themedStyleSheet } from '../../theme/themed-styles'
 
+/** A bot's face in the menu's lists: wider than the 22 pt mark column, centred on it, so titles stay aligned. */
+export const MENU_BOT_FACE = 27
+
 /** The menu's plain lists, as the Claude app draws them: no cards, one text size, marks in one column. */
 export const menuListStylesSheet = themedStyleSheet((colors) => ({
   heading: {

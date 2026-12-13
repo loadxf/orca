@@ -103,6 +103,21 @@ export function useHostBotById(botId: string): PhoneBot | null {
   )
 }
 
+/** The newest listed record of a bot a screen holds its own copy of. Every list read and edit reply lands
+ *  here, while Home's and Recents' reads refresh only on their own notices, so a row drawn from their copy
+ *  shows the picture and color Settings shows. A bot no list has read yet keeps its copy. */
+export function newestListedBot<T extends { id: string }>(bot: T): T | PhoneBot {
+  return botById(bot.id) ?? bot
+}
+
+export function useNewestListedBot<T extends { id: string }>(bot: T): T | PhoneBot {
+  return useSyncExternalStore(
+    subscribe,
+    () => newestListedBot(bot),
+    () => bot
+  )
+}
+
 const NO_BOTS: readonly PhoneBot[] = []
 
 function botsListing(botId: string): readonly PhoneBot[] {
