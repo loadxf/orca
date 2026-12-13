@@ -119,7 +119,7 @@ function ChatRow(props: {
       <View style={[list.mark, row.offline && styles.offline]}>
         {row.entry.bot ? (
           <MobileListedBotAvatar
-            hostKey={hostBotsKey(row.hostId)}
+            hostKey={hostBotsKey(row.hostId, row.entry.executionHost)}
             bot={row.entry.bot}
             size={MENU_BOT_FACE}
           />

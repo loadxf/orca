@@ -302,7 +302,7 @@ const MobileAgentListRow = memo(function MobileAgentListRow(props: {
             <View style={styles.footer}>
               {row.entry.bot && props.footer === 'workspace' ? (
                 <MobileListedBotAvatar
-                  hostKey={hostBotsKey(row.hostId)}
+                  hostKey={hostBotsKey(row.hostId, row.entry.executionHost)}
                   bot={row.entry.bot}
                   size={13}
                 />
