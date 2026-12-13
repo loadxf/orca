@@ -47,11 +47,11 @@ function bot(id: string, name: string, mascot: BotMascotId, sidebarOrder: number
 }
 
 const BOTS = [
-  bot('disk', 'Disk Space', 'D1', 0),
-  bot('triage', 'Triage bot', 'K2', 1),
-  bot('release', 'Release manager', 'H1', 2),
-  bot('docs', 'Docs writer', 'H2', 3),
-  bot('builder', 'Builder bot', 'F1', 4)
+  bot('disk', 'Disk Space', 'F07', 0),
+  bot('triage', 'Triage bot', 'F01', 1),
+  bot('release', 'Release manager', 'F06', 2),
+  bot('docs', 'Docs writer', 'F10', 3),
+  bot('builder', 'Builder bot', 'F12', 4)
 ]
 const BUILDER = BOTS[4]!
 

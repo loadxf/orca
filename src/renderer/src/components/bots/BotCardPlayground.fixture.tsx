@@ -36,7 +36,7 @@ const releaseBot: Bot = {
   folder: 'bot-release-manager',
   folderWorkspaceId: 'fw-release',
   agent: 'claude',
-  avatar: mascotAvatar('M1'),
+  avatar: mascotAvatar('F11'),
   paused: false,
   notifications: { needsPermission: true, taskComplete: true, couldNotFinish: true },
   members: [],
@@ -54,7 +54,7 @@ const localBot: Bot = {
   name: 'Docs bot',
   folder: 'docs-bot',
   folderWorkspaceId: 'fw-docs',
-  avatar: mascotAvatar('H1'),
+  avatar: mascotAvatar('F06'),
   chatSessionId: 'chat-docs'
 }
 

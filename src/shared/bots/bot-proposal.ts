@@ -7,7 +7,7 @@ import type {
   AgentJournalPlainStatusItem
 } from '../agent-session/journal/agent-session-journal-types'
 import type { BotCreateParams } from '../rpc-contract/bots-params'
-import { isBotMascotId, mascotAvatar } from '../bot-avatar'
+import { BOT_MASCOT_IDS, botMascotIdFrom, mascotAvatar } from '../bot-avatar'
 import { BOT_AGENTS, type Bot, type BotAgent, BotNameSchema } from '../bot-types'
 import { tuiAgentDisplayName } from '../agent-launch/catalog/tui-agent-display-names'
 import {
@@ -56,8 +56,8 @@ export type BotProposalSeed = z.infer<typeof BotProposalSeedSchema>
 export const BotProposalSchema = lazyZodSchema(() =>
   BotProposalSeedSchema.extend({
     name: BotNameSchema,
-    /** A mascot id; absent, the new bot gets a random one. */
-    mascot: z.string().refine(isBotMascotId).optional(),
+    /** A mascot id, a retired one read as its stand-in; absent, the new bot gets a random one. */
+    mascot: z.string().transform(botMascotIdFrom).pipe(z.enum(BOT_MASCOT_IDS)).optional(),
     /** Workspaces it is made for: its first turn offers to take them over. */
     worktrees: z.array(HandedWorkspaceSchema).max(HANDED_WORKSPACES_MAX).optional(),
     /** The agent a bot's card asks for (`--agent`); absent, the card makes it on its proposer's. */
@@ -127,9 +127,7 @@ export function proposalCreateParams(
   return {
     name: proposal.name.trim(),
     agent,
-    ...(proposal.mascot && isBotMascotId(proposal.mascot)
-      ? { avatar: mascotAvatar(proposal.mascot) }
-      : {}),
+    ...(proposal.mascot ? { avatar: mascotAvatar(proposal.mascot) } : {}),
     ...(proposal.worktrees?.length ? { handOff: proposal.worktrees } : {}),
     seed,
     ...(template && target.templatePackages

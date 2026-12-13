@@ -1486,7 +1486,6 @@
         "waiting": "En attente d’installation",
         "updateNeeded": "Mise à jour requise"
       },
-      "avatarSlackNote": "Slack reçoit l’image, pas la couleur ni la tenue.",
       "avatarSlackNoteColor": "Slack reçoit l’image, pas la couleur.",
       "linearStatus": {
         "checking": "Vérification",
@@ -28763,17 +28762,6 @@
         "needsApps_many": "Nécessite {{count}} apps",
         "automations_many": "{{count}} automatisations"
       },
-      "pictureOutfit": "Tenue",
-      "outfitNone": "Aucune tenue",
-      "outfitTie": "Cravate",
-      "outfitDetective": "Détective",
-      "outfitHardHat": "Casque de chantier",
-      "outfitReviewer": "Relecteur",
-      "outfitNightShift": "Équipe de nuit",
-      "outfitArtist": "Artiste",
-      "outfitScientist": "Scientifique",
-      "outfitParty": "Fête",
-      "outfitSecurity": "Sécurité",
       "identityWatches": "Surveille {{what}}",
       "identityReports": "Rapporte {{what}}",
       "wslSetupFailedShort": "La configuration n’a pas abouti",

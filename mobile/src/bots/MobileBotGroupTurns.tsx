@@ -173,12 +173,11 @@ export function MobileBotGroupTurn({
         id: turn.botId,
         name: turn.botName,
         avatar: turn.avatar,
-        avatarColor: turn.avatarColor,
-        avatarOutfit: turn.avatarOutfit
+        avatarColor: turn.avatarColor
       }),
       showName: true
     }),
-    [turn.botId, turn.botName, turn.avatar, turn.avatarColor, turn.avatarOutfit]
+    [turn.botId, turn.botName, turn.avatar, turn.avatarColor]
   )
   const settled = clock !== null && !working
   const undrawn = useMemo(() => {

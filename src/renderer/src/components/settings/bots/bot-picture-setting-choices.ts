@@ -1,11 +1,7 @@
 // The bot settings picture's choices compared by value, and the save loop's state; see
 // use-bot-picture-setting.ts.
 import type { BotPictureValue } from '@/components/bots/BotPicturePicker'
-import {
-  mascotAvatar,
-  parseBotAvatar,
-  PICKABLE_BOT_MASCOT_IDS
-} from '../../../../../shared/bot-avatar'
+import { BOT_MASCOT_IDS, mascotAvatar, parseBotAvatar } from '../../../../../shared/bot-avatar'
 
 export const BOT_PICTURE_SAVE_DELAY_MS = 500
 
@@ -29,14 +25,14 @@ export type PictureKey = string
 
 export function choiceKey(choice: BotPictureValue, kept: KeptPicture | null): PictureKey {
   return choice.kind === 'mascot'
-    ? mascotAvatar(PICKABLE_BOT_MASCOT_IDS[choice.index] ?? PICKABLE_BOT_MASCOT_IDS[0])
+    ? mascotAvatar(BOT_MASCOT_IDS[choice.index] ?? BOT_MASCOT_IDS[0])
     : `custom:${kept?.id ?? -1}`
 }
 
-// The carousel's place of a mascot it offers; -1 for anything else, a retired mascot included.
+// The carousel's place of a mascot, a retired one at its stand-in's; -1 for anything else.
 function pickableIndex(avatar: string | null): number {
   const parsed = parseBotAvatar(avatar)
-  return parsed?.kind === 'mascot' ? PICKABLE_BOT_MASCOT_IDS.indexOf(parsed.id) : -1
+  return parsed?.kind === 'mascot' ? BOT_MASCOT_IDS.indexOf(parsed.id) : -1
 }
 
 export function savedChoice(avatar: string | null): BotPictureValue {
@@ -44,7 +40,7 @@ export function savedChoice(avatar: string | null): BotPictureValue {
   return index >= 0 ? { kind: 'mascot', index } : { kind: 'custom' }
 }
 
-// A picture the carousel doesn't offer (an upload, an emoji, a retired mascot) is kept as the bot's own.
+// A picture the carousel doesn't offer (an upload, an emoji) is kept as the bot's own.
 export function keptFrom(avatar: string | null, id: number, after: number): KeptPicture | null {
   return pickableIndex(avatar) >= 0 ? null : { id, avatar, png: null, after }
 }

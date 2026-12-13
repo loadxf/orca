@@ -2,7 +2,6 @@ import { lazyZodSchema } from './schema/lazy-zod-schema'
 // Mirror of cloud/packages/connector-contract/src/slack-{grant,bot}-messages.ts for the desktop's reads.
 import * as z from 'zod'
 import { optionalConnectorAvatarUrl } from './connector-message-asker'
-import type { BotMascotId } from './bot-avatar'
 
 /** Slack's configuration refresh tokens; the cloud spends one at once and keeps only its rotation. */
 export const SLACK_CONFIG_REFRESH_TOKEN_PREFIX = 'xoxe-'
@@ -24,10 +23,9 @@ export function slackConfigTokenKind(text: string): 'refresh' | 'access' | null 
   return value.startsWith(SLACK_CONFIG_REFRESH_TOKEN_PREFIX) ? 'refresh' : null
 }
 
-// PUT `${bots}/<bot id>/avatar`: a mascot by id, or an upload's PNG (base64) and the version naming it.
-export type ConnectorBotAvatarRequest =
-  | { v: 1; kind: 'mascot'; id: BotMascotId }
-  | { v: 1; kind: 'upload'; version: string; png: string }
+// PUT `${bots}/<bot id>/avatar`: an upload's PNG (base64) and the version naming it. A mascot goes as a window's
+// drawing of it; the cloud's own mascot ids name only the retired set.
+export type ConnectorBotAvatarRequest = { v: 1; kind: 'upload'; version: string; png: string }
 
 export const ConnectorSlackGrantResponse = lazyZodSchema(() =>
   z.object({

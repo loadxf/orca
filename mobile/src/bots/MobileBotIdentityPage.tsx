@@ -5,9 +5,9 @@ import { useState, type ReactNode } from 'react'
 import { Pressable, View } from 'react-native'
 import { ImageUp } from 'lucide-react-native'
 import {
+  BOT_MASCOT_IDS,
   mascotAvatar,
   parseBotAvatar,
-  PICKABLE_BOT_MASCOT_IDS,
   type BotMascotId
 } from '../../../src/shared/bot-avatar'
 import {
@@ -15,11 +15,6 @@ import {
   DEFAULT_BOT_AVATAR_COLOR
 } from '../../../src/shared/bots/bot-avatar-color'
 import { BOT_NAME_MAX_LENGTH } from '../../../src/shared/bot-types'
-import {
-  BOT_AVATAR_OUTFITS,
-  wornBotOutfit,
-  type BotAvatarOutfit
-} from '../../../src/shared/bots/bot-avatar-outfit'
 import type { BotUpdateParams } from '../../../src/shared/rpc-contract/bots-params'
 import { TextField } from '../components/composer-input/TextField'
 import { ListGroup, ListRow, SectionHeader } from '../components/list/ListGroup'
@@ -41,21 +36,16 @@ import type { SheetBot } from './bot-sheet-operations'
 import type { MobileBotAvatarSource } from './host-bot-row-facts'
 import { BOT_HERO_FACE, MobileBotAvatar } from './MobileBotAvatar'
 
-type IdentityUpdates = Pick<
-  BotUpdateParams['updates'],
-  'name' | 'avatar' | 'avatarColor' | 'avatarOutfit'
->
+type IdentityUpdates = Pick<BotUpdateParams['updates'], 'name' | 'avatar' | 'avatarColor'>
 
-// Seven to a row: the 19 mascots end on a row of five, not one.
-const COLUMNS = 7
+// Five to a row: the 15 mascots fill three rows.
+const COLUMNS = 5
 
 export function MobileBotIdentityPage(props: {
   bot: SheetBot
   avatar: MobileBotAvatarSource
   /** The host keeps a mascot's background; an older one drops it, so the row hides. */
   takesColor: boolean
-  /** The host keeps what a mascot wears; an older one refuses it, so the outfits hide. */
-  takesOutfit: boolean
   disabled: boolean
   banner: ReactNode
   onCancel: () => void
@@ -76,33 +66,24 @@ export function MobileBotIdentityPage(props: {
     return {
       name: bot.name,
       mascot: saved?.kind === 'mascot' ? saved.id : null,
-      color: bot.avatarColor ?? null,
-      outfit: bot.avatarOutfit ?? null
+      color: bot.avatarColor ?? null
     }
   })
   const [name, setName] = useState(opened.name)
   const [mascot, setMascot] = useState<BotMascotId | null>(opened.mascot)
   const [color, setColor] = useState<string | null>(opened.color)
-  // Unpicked, an outfit this version doesn't know draws as none and stays saved; picked, it is replaced.
-  const [picked, setOutfit] = useState<BotAvatarOutfit | null | undefined>(undefined)
-  const outfit = picked === undefined ? wornBotOutfit(opened.outfit) : picked
   const [photo, setPhoto] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [width, setWidth] = useState(0)
 
-  const [tab, setTab] = useState<'mascot' | 'color' | 'outfit'>('mascot')
-  const look = (
-    id: BotMascotId,
-    worn: BotAvatarOutfit | null,
-    tint: string | null = color
-  ): MobileBotAvatarSource => ({
+  const [tab, setTab] = useState<'mascot' | 'color'>('mascot')
+  const look = (id: BotMascotId, tint: string | null = color): MobileBotAvatarSource => ({
     kind: 'mascot',
     id,
-    ...(tint ? { color: tint } : {}),
-    ...(worn ? { outfit: worn } : {})
+    ...(tint ? { color: tint } : {})
   })
   const preview: MobileBotAvatarSource = mascot
-    ? look(mascot, outfit)
+    ? look(mascot)
     : photo
       ? { kind: 'image', uri: `data:image/png;base64,${photo}` }
       : props.avatar
@@ -114,10 +95,7 @@ export function MobileBotIdentityPage(props: {
     const updates: IdentityUpdates = {
       ...(trimmed !== opened.name ? { name: trimmed } : {}),
       ...(mascot && mascot !== opened.mascot ? { avatar: mascotAvatar(mascot) } : {}),
-      ...(mascot && props.takesColor && color !== opened.color ? { avatarColor: color } : {}),
-      ...(mascot && props.takesOutfit && picked !== undefined && picked !== opened.outfit
-        ? { avatarOutfit: picked }
-        : {})
+      ...(mascot && props.takesColor && color !== opened.color ? { avatarColor: color } : {})
     }
     // A mascot picked after the photo replaces it.
     const png = mascot ? null : photo
@@ -175,26 +153,12 @@ export function MobileBotIdentityPage(props: {
     '#3a3f4b': t('bots.picture.colorGraphite', 'Graphite'),
     '#1f2126': t('bots.picture.colorInk', 'Ink')
   }
-  const outfitNames: Record<BotAvatarOutfit, string> = {
-    tie: t('bots.picture.outfitTie', 'Tie'),
-    detective: t('bots.picture.outfitDetective', 'Detective'),
-    'hard-hat': t('bots.picture.outfitHardHat', 'Hard hat'),
-    reviewer: t('bots.picture.outfitReviewer', 'Reviewer'),
-    'night-shift': t('bots.picture.outfitNightShift', 'Night shift'),
-    artist: t('bots.picture.outfitArtist', 'Artist'),
-    scientist: t('bots.picture.outfitScientist', 'Scientist'),
-    party: t('bots.picture.outfitParty', 'Party'),
-    security: t('bots.picture.outfitSecurity', 'Security')
-  }
-  // Color and Outfit dress the picked mascot, so a photo shows the mascots alone.
-  const tabs: MobileSegment<'mascot' | 'color' | 'outfit'>[] = mascot
+  // Color backs the picked mascot, so a photo shows the mascots alone.
+  const tabs: MobileSegment<'mascot' | 'color'>[] = mascot
     ? [
         { value: 'mascot', label: t('bots.picture.mascot', 'Mascot') },
         ...(props.takesColor
           ? [{ value: 'color' as const, label: t('bots.picture.color', 'Color') }]
-          : []),
-        ...(props.takesOutfit
-          ? [{ value: 'outfit' as const, label: t('bots.picture.outfit', 'Outfit') }]
           : [])
       ]
     : []
@@ -255,36 +219,24 @@ export function MobileBotIdentityPage(props: {
                   checked={swatch === current}
                   disabled={locked}
                   onPress={() => setColor(swatch === DEFAULT_BOT_AVATAR_COLOR ? null : swatch)}
-                  avatar={look(mascot, outfit, swatch)}
+                  avatar={look(mascot, swatch)}
                   size={tile}
                 />
               ))
-            : shown === 'outfit' && mascot
-              ? [null, ...BOT_AVATAR_OUTFITS].map((worn) => (
-                  <Tile
-                    key={worn ?? 'none'}
-                    label={worn ? outfitNames[worn] : t('bots.picture.outfitNone', 'No outfit')}
-                    checked={worn === outfit}
-                    disabled={locked}
-                    onPress={() => setOutfit(worn)}
-                    avatar={look(mascot, worn)}
-                    size={tile}
-                  />
-                ))
-              : PICKABLE_BOT_MASCOT_IDS.map((id, index) => (
-                  <Tile
-                    key={id}
-                    label={t('bots.picture.mascotN', 'Mascot {{n}} of {{total}}', {
-                      n: index + 1,
-                      total: PICKABLE_BOT_MASCOT_IDS.length
-                    })}
-                    checked={id === mascot}
-                    disabled={locked}
-                    onPress={() => setMascot(id)}
-                    avatar={look(id, null)}
-                    size={tile}
-                  />
-                ))}
+            : BOT_MASCOT_IDS.map((id, index) => (
+                <Tile
+                  key={id}
+                  label={t('bots.picture.mascotN', 'Mascot {{n}} of {{total}}', {
+                    n: index + 1,
+                    total: BOT_MASCOT_IDS.length
+                  })}
+                  checked={id === mascot}
+                  disabled={locked}
+                  onPress={() => setMascot(id)}
+                  avatar={look(id, null)}
+                  size={tile}
+                />
+              ))}
       </View>
       <ListGroup style={styles.photos}>
         <ListRow

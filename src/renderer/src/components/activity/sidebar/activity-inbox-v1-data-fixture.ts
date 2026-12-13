@@ -169,14 +169,14 @@ export const triageBot: Bot = {
   ...fixtureCos,
   id: 'bot-triage',
   name: 'Triage bot',
-  avatar: mascotAvatar('K2'),
+  avatar: mascotAvatar('F01'),
   folderWorkspaceId: 'fw-triage'
 }
 export const releaseBot: Bot = {
   ...fixtureCos,
   id: 'bot-release',
   name: 'Release bot',
-  avatar: mascotAvatar('R3'),
+  avatar: mascotAvatar('F06'),
   folderWorkspaceId: 'fw-release'
 }
 

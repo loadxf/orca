@@ -30,7 +30,7 @@ const letterBot: Bot = {
   createdAt: 1,
   updatedAt: 1
 }
-const mascotBot: Bot = { ...letterBot, avatar: 'mascot:A1' }
+const mascotBot: Bot = { ...letterBot, avatar: 'mascot:F14' }
 
 const items = [
   makeTestBotItem(41, {
@@ -93,7 +93,7 @@ export const wide = defineFixture({ width: 320, render: () => <Panel bot={mascot
 const groupMembers: Bot[] = [
   mascotBot,
   { ...letterBot, id: 'fixture-bot-2', name: 'Docs writer', paused: true },
-  { ...letterBot, id: 'fixture-bot-3', name: 'Triage', avatar: 'mascot:B1', paused: true }
+  { ...letterBot, id: 'fixture-bot-3', name: 'Triage', avatar: 'mascot:F15', paused: true }
 ]
 export const groupNarrow = defineFixture({
   width: 200,

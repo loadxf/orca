@@ -40,7 +40,7 @@ export const SLACK_PAGE = {
   pullRequest: 10.3
 } as const
 
-/** The monkey's paws tap as each Slack message lands. */
+/** The walrus's flippers tap as each Slack message lands. */
 export const MASCOT_PAW_TAPS = [0.4, 2.4, 7.6, 9.2, 10.3] as const
 const PAW_TAP_SECONDS = 0.22
 

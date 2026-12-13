@@ -41,26 +41,24 @@ export const newColor = defineFixture({
   }
 })
 
-function wearOutfit(name: string): () => Promise<void> {
+function pickColor(name: string): () => Promise<void> {
   return async () => {
     document.querySelector<HTMLButtonElement>('button[aria-label="Change picture"]')?.click()
-    await settle(300)
-    document.querySelector<HTMLButtonElement>('button[aria-label="Pink"]')?.click()
-    document.querySelector<HTMLButtonElement>('button[aria-label="Outfit"]')?.click()
     await settle(300)
     document.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)?.click()
     await settle(600)
   }
 }
 
-export const newOutfit = defineFixture({
+export const newPink = defineFixture({
   width: 560,
   setup: stubUpload,
   render: () => <NewBot />,
-  interact: wearOutfit('Detective')
+  interact: pickColor('Pink')
 })
 
-export const newReviewer = defineFixture({ ...newOutfit, interact: wearOutfit('Reviewer') })
+// A dark tile: the rim shows under each portrait.
+export const newInk = defineFixture({ ...newPink, interact: pickColor('Ink') })
 
 export const newDrag = defineFixture({
   width: 560,

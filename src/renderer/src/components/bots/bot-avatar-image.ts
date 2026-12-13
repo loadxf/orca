@@ -7,9 +7,8 @@ import { botRefKey, type BotOnHost, type BotRef } from '@/lib/bot-hosts'
 import { parseBotAvatar, WILLY_DEFAULT_AVATAR_VERSION } from '../../../../shared/bot-avatar'
 import willyDefaultAvatarUrl from '../../../../../resources/bot-avatars/willy-fas-03.png'
 import type { Bot } from '../../../../shared/bot-types'
-import { wornBotOutfit } from '../../../../shared/bots/bot-avatar-outfit'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
-import { useBotMascotLayers, type BotOutfitArt, type BotPictureSize } from './bot-mascot-look'
+import type { BotMascotPicture } from './bot-mascots'
 
 /** A read that failed (its host away or unreachable) says nothing about the picture, so it never
  *  replaces one already shown; one that answered null means the host has no picture for the bot. */
@@ -122,24 +121,20 @@ function useBotHostAway(hostId: ExecutionHostId): boolean {
   return useSyncExternalStore(subscribeToBotChanges, read, read)
 }
 
-type AvatarBot = Pick<Bot, 'id' | 'avatar' | 'avatarColor' | 'avatarOutfit'> & BotOnHost
+type AvatarBot = Pick<Bot, 'id' | 'avatar' | 'avatarColor'> & BotOnHost
 
-/** The picture with its outfit's art as a second image over it, for a tile that can stack the two. */
-export function useBotAvatarLook(
-  bot: AvatarBot,
-  size: BotPictureSize = 'small'
-): { src: string | null; outfit: BotOutfitArt | null } {
+/** The bot's mascot on its tile color, or the image to show (its upload, or a bundled one like Willy's). */
+export function useBotAvatarLook(bot: AvatarBot): {
+  src: string | null
+  mascot: BotMascotPicture | null
+} {
   const parsed = parseBotAvatar(bot.avatar)
-  const mascot = useBotMascotLayers(
-    parsed?.kind === 'mascot' ? parsed.id : null,
-    bot.avatarColor,
-    wornBotOutfit(bot.avatarOutfit),
-    size
-  )
   const version = parsed?.kind === 'upload' ? parsed.version : null
   const bundled = version === null ? undefined : bundledBotUploadSrc(version)
   const upload = useUploadSrc(bot, bundled ? null : version)
-  return mascot ?? { src: bundled ?? upload, outfit: null }
+  return parsed?.kind === 'mascot'
+    ? { src: null, mascot: { id: parsed.id, color: bot.avatarColor ?? null } }
+    : { src: bundled ?? upload, mascot: null }
 }
 
 function useUploadSrc(bot: AvatarBot, version: string | null): string | null {

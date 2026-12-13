@@ -216,7 +216,7 @@
   height: 18px;
   flex: none;
 }
-[data-feature-tip='bots'] .bt-faces img {
+[data-feature-tip='bots'] .bt-faces .bt-face {
   position: absolute;
   top: 0;
   width: 18px;
@@ -224,15 +224,15 @@
   border-radius: 999px;
   box-shadow: 0 0 0 1.5px var(--primary);
 }
-[data-feature-tip='bots'] .bt-faces img:nth-child(1) {
+[data-feature-tip='bots'] .bt-faces .bt-face:nth-child(1) {
   left: 0;
   z-index: 3;
 }
-[data-feature-tip='bots'] .bt-faces img:nth-child(2) {
+[data-feature-tip='bots'] .bt-faces .bt-face:nth-child(2) {
   left: 8px;
   z-index: 2;
 }
-[data-feature-tip='bots'] .bt-faces img:nth-child(3) {
+[data-feature-tip='bots'] .bt-faces .bt-face:nth-child(3) {
   left: 16px;
   z-index: 1;
 }
@@ -267,8 +267,7 @@
   opacity: 0;
   transform: translateY(14px) rotate(var(--bt-rot, 0deg));
 }
-[data-feature-tip='bots'] [data-mascots] .bt-mk-penguin,
-[data-feature-tip='bots'] [data-mascots] .bt-mk-penguin-paws {
+[data-feature-tip='bots'] [data-mascots] .bt-mk-penguin {
   transition-delay: 250ms;
 }
 [data-feature-tip='bots'] .bt-mk img {
@@ -276,46 +275,24 @@
   width: 100%;
   height: auto;
 }
-/* Bodies sit in a box that ends at the dialog's top edge, so their tops are 90px - offset. */
-[data-feature-tip='bots'] .bt-mk-monkey {
-  width: 150px;
-  left: 92px;
-  top: 11px;
+/* Bodies sit in a box that ends at the dialog's top edge, so their tops are 90px - offset. The portraits
+   are whole creatures on a transparent square, so only their upper part shows above the edge. */
+[data-feature-tip='bots'] .bt-mk-walrus {
+  width: 140px;
+  left: 87px;
+  top: 7px;
 }
 [data-feature-tip='bots'] .bt-mk-penguin {
-  width: 132px;
+  width: 124px;
   left: 250px;
-  top: 12px;
+  top: 7px;
   --bt-rot: -5deg;
 }
-[data-feature-tip='bots'] .bt-mk-monkey-paws {
+[data-feature-tip='bots'] .bt-mk-walrus-paws {
   left: 100px;
   top: -8px;
   width: 112px;
   height: 20px;
-}
-[data-feature-tip='bots'] .bt-mk-penguin-paws {
-  left: 364px;
-  top: -7px;
-  width: 30px;
-  height: 18px;
-}
-[data-feature-tip='bots'] .bt-lid {
-  position: absolute;
-  border-radius: 50%;
-  transform: scaleY(0);
-  transform-origin: 50% 0;
-  animation: bt-blink 5.2s infinite;
-}
-@keyframes bt-blink {
-  0%,
-  93%,
-  100% {
-    transform: scaleY(0);
-  }
-  95.5% {
-    transform: scaleY(1);
-  }
 }
 [data-feature-tip='bots'] .bt-paw {
   position: absolute;
@@ -353,9 +330,6 @@
   background: radial-gradient(closest-side, rgba(0, 0, 0, 0.5), transparent);
 }
 @media (prefers-reduced-motion: reduce) {
-  [data-feature-tip='bots'] .bt-lid {
-    animation: none;
-  }
   [data-feature-tip='bots'] .bt-mk,
   [data-feature-tip='bots'] .bt-paw-press {
     transition: none;
@@ -478,10 +452,9 @@
   align-items: center;
   justify-content: center;
 }
-[data-feature-tip='bots'] .bt-sl-av img {
+[data-feature-tip='bots'] .bt-sl-av .bt-face {
   width: 100%;
   height: 100%;
-  object-fit: cover;
 }
 [data-feature-tip='bots'] .bt-sl-av.bt-person {
   background: var(--muted);
@@ -793,7 +766,7 @@
   height: 14px;
   flex: none;
 }
-[data-feature-tip='bots'] .bt-tab-faces img {
+[data-feature-tip='bots'] .bt-tab-faces .bt-face {
   position: absolute;
   top: 1px;
   width: 12px;
@@ -801,10 +774,10 @@
   border-radius: 999px;
   box-shadow: 0 0 0 1.5px var(--chat-pane);
 }
-[data-feature-tip='bots'] .bt-tab-faces img:nth-child(2) {
+[data-feature-tip='bots'] .bt-tab-faces .bt-face:nth-child(2) {
   left: 5px;
 }
-[data-feature-tip='bots'] .bt-tab-faces img:nth-child(3) {
+[data-feature-tip='bots'] .bt-tab-faces .bt-face:nth-child(3) {
   left: 10px;
 }
 [data-feature-tip='bots'] .bt-chat {
@@ -1237,7 +1210,7 @@
   align-items: flex-start;
   gap: 10px;
 }
-[data-feature-tip='bots'] .bt-turn > img {
+[data-feature-tip='bots'] .bt-turn > .bt-face {
   width: 24px;
   height: 24px;
   border-radius: 999px;

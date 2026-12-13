@@ -16,9 +16,9 @@ import { BotRow } from './BotRow'
 
 const awakeOwners = (
   [
-    ['awake-idle', 'Planning assistant', 'D1'],
-    ['awake-done', 'Release assistant', 'H1'],
-    ['awake-unread', 'Review assistant', 'K2']
+    ['awake-idle', 'Planning assistant', 'F07'],
+    ['awake-done', 'Release assistant', 'F06'],
+    ['awake-unread', 'Review assistant', 'F01']
   ] as const
 ).map(([id, name, mascot]) => ({
   ...fixtureCos,

@@ -3,8 +3,6 @@ import { parseBotAvatar } from '../../../../../shared/bot-avatar'
 import type { Bot } from '../../../../../shared/bot-types'
 import { botFallback } from '../../../../../shared/bots/bot-avatar-fallback'
 import { BotAvatar, BotAvatarTile } from '../BotAvatar'
-import { wornBotOutfit } from '../../../../../shared/bots/bot-avatar-outfit'
-import { useBotMascotLayers } from '../bot-mascot-look'
 import {
   BotGroupFacePicturesContext,
   BotItemFaceFolded,
@@ -43,15 +41,10 @@ function BotPanelFace({
   const handle = parsed?.kind === 'upload' ? pictures.faceOf(bot, parsed.version) : NO_UPLOAD
   const picture = folded ? (handle.folded ?? handle) : handle
   const upload = useSyncExternalStore(picture.subscribe, picture.read, picture.read)
-  const look = useBotMascotLayers(
-    parsed?.kind === 'mascot' ? parsed.id : null,
-    bot.avatarColor,
-    wornBotOutfit(bot.avatarOutfit)
-  )
   return (
     <BotAvatarTile
-      src={look?.src ?? upload}
-      outfit={look?.outfit}
+      src={upload}
+      mascot={parsed?.kind === 'mascot' ? { id: parsed.id, color: bot.avatarColor ?? null } : null}
       fallback={botFallback(bot)}
       className={FACE_CLASS}
     />

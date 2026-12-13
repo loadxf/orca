@@ -6,20 +6,20 @@ import { createBotFromShare, lookForOlderClient } from './bot-share-create'
 import type { BotRecipientContent } from './bot-share-recipient'
 
 const shared: Parameters<typeof lookForOlderClient>[2] = {
-  avatar: { mascot: 'H1', color: '#f4c4cf', outfit: 'tie' }
+  avatar: { mascot: 'F06', color: '#f4c4cf', outfit: 'tie' }
 }
 
 describe('a shared bot created by a client from before shared looks', () => {
   it("gets the shared mascot's color and outfit", () => {
-    expect(lookForOlderClient({ avatar: 'mascot:H1' }, {}, shared)).toEqual({
+    expect(lookForOlderClient({ avatar: 'mascot:F06' }, {}, shared)).toEqual({
       avatarColor: '#f4c4cf',
       avatarOutfit: 'tie'
     })
   })
 
   it('keeps the look a newer client sent, and gives another mascot none', () => {
-    expect(lookForOlderClient({ avatar: 'mascot:H1' }, { lookSent: true }, shared)).toEqual({})
-    expect(lookForOlderClient({ avatar: 'mascot:A1' }, {}, shared)).toEqual({})
+    expect(lookForOlderClient({ avatar: 'mascot:F06' }, { lookSent: true }, shared)).toEqual({})
+    expect(lookForOlderClient({ avatar: 'mascot:F14' }, {}, shared)).toEqual({})
   })
 
   it('creates the bot wearing the shared look', async () => {
@@ -63,7 +63,7 @@ describe('a shared bot created by a client from before shared looks', () => {
         createPausedSchedule: vi.fn(),
         reviewed: async () => recipient
       },
-      { name: 'Release notes', avatar: 'mascot:H1', fromShare: { reviewId: 'r1', toolIds: [] } }
+      { name: 'Release notes', avatar: 'mascot:F06', fromShare: { reviewId: 'r1', toolIds: [] } }
     )
     await expect(made).rejects.toThrow('stop')
     expect(create.mock.calls[0]?.[0]).toMatchObject({ avatarColor: '#f4c4cf', avatarOutfit: 'tie' })

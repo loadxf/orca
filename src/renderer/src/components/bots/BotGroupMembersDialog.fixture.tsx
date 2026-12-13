@@ -35,8 +35,8 @@ function bot(id: string, name: string, mascot: BotMascotId): Bot {
   }
 }
 
-const here = [bot('star', 'Star 管家王', 'K2'), bot('notes', 'Release notes', 'H1')]
-const away = [bot('dispatch', 'Workstation 管家', 'B1'), bot('builds', 'Nightly builds', 'F1')]
+const here = [bot('star', 'Star 管家王', 'F01'), bot('notes', 'Release notes', 'F06')]
+const away = [bot('dispatch', 'Workstation 管家', 'F15'), bot('builds', 'Nightly builds', 'F12')]
 const PURPOSES: Record<string, string> = {
   star: '我是你的私人管家：盯住各台设备和各个项目，每天早上汇报进度',
   notes: 'Drafts release notes from merged pull requests',

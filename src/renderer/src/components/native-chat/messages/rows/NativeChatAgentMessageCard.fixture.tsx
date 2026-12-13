@@ -205,7 +205,7 @@ export const fromAnotherComputer = defineFixture({
   render: () => (
     <div className="space-y-4 bg-chat-pane p-4">
       {[
-        { name: 'Release helper', bot: true as const, botAvatar: 'mascot:A1', agent: 'claude' },
+        { name: 'Release helper', bot: true as const, botAvatar: 'mascot:F14', agent: 'claude' },
         { name: 'Release check', agent: 'codex' }
       ].map((sender) => {
         const from: AgentMessageSource = {

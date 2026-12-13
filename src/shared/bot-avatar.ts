@@ -3,39 +3,51 @@ import { readPngDimensions } from './file-preview/raster-image-dimensions'
 
 export type BotPictureRevision = { revision: number; epoch?: string }
 
-/** The mascots Orca ships, as `mascot:<id>` avatars; ids are never renamed, since bots store them. */
+/** The mascots Orca ships, as `mascot:<id>` avatars, in carousel order; ids are never renamed, since bots store them. */
 export const BOT_MASCOT_IDS = [
-  'A1',
-  'B1',
-  'D1',
-  'E1',
-  'F1',
-  'G1',
-  'H1',
-  'H2',
-  'I1',
-  'J1',
-  'K2',
-  'L2',
-  'M1',
-  'N1',
-  'O1',
-  'P3',
-  'Q1',
-  'R3',
-  'S2',
-  'T1'
+  'F01',
+  'F02',
+  'F03',
+  'F04',
+  'F05',
+  'F06',
+  'F07',
+  'F08',
+  'F09',
+  'F10',
+  'F11',
+  'F12',
+  'F13',
+  'F14',
+  'F15'
 ] as const
 
 export type BotMascotId = (typeof BOT_MASCOT_IDS)[number]
 
-// Retired from the picker; a bot that already has one keeps it.
-const RETIRED_BOT_MASCOT_IDS: readonly BotMascotId[] = ['S2']
-
-/** The mascots a new picture is picked from, in carousel order. */
-export const PICKABLE_BOT_MASCOT_IDS = BOT_MASCOT_IDS.filter(
-  (id) => !RETIRED_BOT_MASCOT_IDS.includes(id)
-)
+/** The first mascot set, retired: each id a saved bot, share, proposal or older client may still carry reads
+ *  as the mascot drawn for it now, chosen by likeness and never changed. */
+const LEGACY_BOT_MASCOTS: ReadonlyMap<string, BotMascotId> = new Map([
+  ['A1', 'F14'],
+  ['B1', 'F15'],
+  ['D1', 'F07'],
+  ['E1', 'F05'],
+  ['F1', 'F12'],
+  ['G1', 'F02'],
+  ['H1', 'F06'],
+  ['H2', 'F10'],
+  ['I1', 'F08'],
+  ['J1', 'F04'],
+  ['K2', 'F01'],
+  ['L2', 'F09'],
+  ['M1', 'F11'],
+  ['N1', 'F03'],
+  ['O1', 'F01'],
+  ['P3', 'F05'],
+  ['Q1', 'F03'],
+  ['R3', 'F06'],
+  ['S2', 'F14'],
+  ['T1', 'F13']
+])
 
 /** An upload, stored as this file in the bot's home. */
 export const BOT_AVATAR_FILE = 'avatar.png'
@@ -83,8 +95,22 @@ export function isBotMascotId(value: string): value is BotMascotId {
   return BOT_MASCOT_IDS.some((id) => id === value)
 }
 
+/** The mascot an id names: a current id, or a retired one's stand-in; null for an id this version doesn't know. */
+export function botMascotIdFrom(value: string): BotMascotId | null {
+  return isBotMascotId(value) ? value : (LEGACY_BOT_MASCOTS.get(value) ?? null)
+}
+
 export function mascotAvatar(id: BotMascotId): string {
   return `${MASCOT_PREFIX}${id}`
+}
+
+/** A stored or sent avatar with a retired mascot's id replaced by its stand-in's; anything else as it is. */
+export function normalizeBotAvatar(value: string | null): string | null {
+  if (!value?.startsWith(MASCOT_PREFIX)) {
+    return value
+  }
+  const id = botMascotIdFrom(value.slice(MASCOT_PREFIX.length))
+  return id ? mascotAvatar(id) : value
 }
 
 export function uploadAvatar(version: string): string {
@@ -101,8 +127,8 @@ export function parseBotAvatar(value: string | null): ParsedBotAvatar | null {
     return null
   }
   if (value.startsWith(MASCOT_PREFIX)) {
-    const id = value.slice(MASCOT_PREFIX.length)
-    return isBotMascotId(id) ? { kind: 'mascot', id } : null
+    const id = botMascotIdFrom(value.slice(MASCOT_PREFIX.length))
+    return id ? { kind: 'mascot', id } : null
   }
   if (value.startsWith(UPLOAD_PREFIX)) {
     const version = value.slice(UPLOAD_PREFIX.length)
@@ -114,10 +140,8 @@ export function parseBotAvatar(value: string | null): ParsedBotAvatar | null {
 /** Any mascot but the current one, so a shuffle always changes the picture. */
 export function randomMascotAvatar(current: string | null, random = Math.random): string {
   const shown = parseBotAvatar(current)
-  const pool = PICKABLE_BOT_MASCOT_IDS.filter(
-    (id) => !(shown?.kind === 'mascot' && shown.id === id)
-  )
-  return mascotAvatar(pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))] ?? 'A1')
+  const pool = BOT_MASCOT_IDS.filter((id) => !(shown?.kind === 'mascot' && shown.id === id))
+  return mascotAvatar(pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))] ?? 'F01')
 }
 
 /** What a client may set directly; an upload is set only by sending its image. */

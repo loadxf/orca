@@ -12,7 +12,7 @@ import { SettingsNote, SettingsSection } from '../settings/settings-screen-frame
 import { spacing } from '../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
-import { isBotMascotId, mascotAvatar, randomMascotAvatar } from '../../../src/shared/bot-avatar'
+import { botMascotIdFrom, mascotAvatar, randomMascotAvatar } from '../../../src/shared/bot-avatar'
 import {
   BOT_PURPOSE_MAX_LENGTH,
   proposalCreateParams,
@@ -95,11 +95,10 @@ function NewBotForm(props: NewBotSheetProps) {
   const [computerId, setComputerId] = useState(props.computerId)
   // The owner's own pick; until then the seed's agent (`keptAgent`).
   const [picked, setPicked] = useState<BotAgent | undefined>()
-  const [avatar, setAvatar] = useState(() =>
-    seed?.proposal.mascot && isBotMascotId(seed.proposal.mascot)
-      ? mascotAvatar(seed.proposal.mascot)
-      : randomMascotAvatar(null)
-  )
+  const [avatar, setAvatar] = useState(() => {
+    const proposed = seed?.proposal.mascot ? botMascotIdFrom(seed.proposal.mascot) : null
+    return proposed ? mascotAvatar(proposed) : randomMascotAvatar(null)
+  })
   const [creating, setCreating] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // The computer refused a longer purpose because its Orca is older: the update notice, not an error.

@@ -5,30 +5,29 @@ import { bundledBotUploadSrc, useBotAvatarLook } from './bot-avatar-image'
 import type { BotOnHost } from '@/lib/bot-hosts'
 import { botFallback } from '../../../../shared/bots/bot-avatar-fallback'
 import { parseBotAvatar } from '../../../../shared/bot-avatar'
-import { BOT_MASCOT_URLS } from './bot-mascots'
-import type { BotOutfitArt, BotPictureSize } from './bot-mascot-look'
-import type { BotOutfitSprite } from './bot-outfit-art'
+import {
+  DEFAULT_BOT_AVATAR_COLOR,
+  isDarkBotAvatarColor
+} from '../../../../shared/bots/bot-avatar-color'
+import { BOT_MASCOT_RIM_URLS, BOT_MASCOT_URLS, type BotMascotPicture } from './bot-mascots'
 import { useBotPictureGenerating } from './avatar-generation-requests'
 
 /** The bot's picture, else its emoji, else its initial; veiled with a spinner while a new one is being
  *  made for it, from a picker open or closed. */
 export function BotAvatar({
   bot,
-  size,
   className,
   style
 }: {
-  bot: Pick<Bot, 'id' | 'name' | 'avatar' | 'avatarColor' | 'avatarOutfit'> & BotOnHost
-  /** 'large' for a picture over about 48 px, so an outfit draws its large art. */
-  size?: BotPictureSize
+  bot: Pick<Bot, 'id' | 'name' | 'avatar' | 'avatarColor'> & BotOnHost
   className?: string
   style?: React.CSSProperties
 }): React.JSX.Element {
-  const look = useBotAvatarLook(bot, size)
+  const look = useBotAvatarLook(bot)
   return (
     <BotAvatarTile
       src={look.src}
-      outfit={look.outfit}
+      mascot={look.mascot}
       fallback={botFallback(bot)}
       className={className}
       style={style}
@@ -37,7 +36,8 @@ export function BotAvatar({
   )
 }
 
-/** A bot on another computer, using the picture its mail carried when the art is bundled here. */
+/** A bot on another computer, using the picture its mail carried when the art is bundled here; a mascot
+ *  shows on the default tile, since mail carries no color. */
 export function CarriedBotAvatar({
   name,
   avatar,
@@ -51,48 +51,67 @@ export function CarriedBotAvatar({
   const bundled = parsed?.kind === 'upload' ? bundledBotUploadSrc(parsed.version) : undefined
   return (
     <BotAvatarTile
-      src={parsed?.kind === 'mascot' ? BOT_MASCOT_URLS[parsed.id] : (bundled ?? null)}
+      src={bundled ?? null}
+      mascot={parsed?.kind === 'mascot' ? { id: parsed.id, color: null } : null}
       fallback={botFallback({ name, avatar })}
       className={className}
     />
   )
 }
 
-/** The tile itself, for a picture not yet saved to a bot (the New bot dialog); `outfit` draws over it. */
+/** The tile itself, for a picture not yet saved to a bot (the New bot dialog): a mascot on its tile color,
+ *  else `src`, else the fallback. */
 export function BotAvatarTile({
   src,
+  mascot = null,
   fallback,
-  outfit,
   className,
   style,
   generating = false
 }: {
   src: string | null
+  mascot?: BotMascotPicture | null
   fallback: string
-  outfit?: BotOutfitArt | null
   className?: string
   style?: React.CSSProperties
   /** A new picture is being made: a light veil with a spinner, the current face still showing. */
   generating?: boolean
 }): React.JSX.Element {
+  const tile = mascot ? (mascot.color ?? DEFAULT_BOT_AVATAR_COLOR) : null
   return (
     <span
       aria-hidden
-      style={style}
+      style={tile ? { ...style, backgroundColor: tile } : style}
       className={cn(
         'relative flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-muted text-xs font-semibold text-foreground',
-        src && 'border-0 bg-transparent',
+        (src || mascot) && 'border-0 bg-transparent',
         className
       )}
     >
-      {src ? (
+      {mascot && tile ? (
+        <>
+          {/* The rim sits under the portrait, on a tile too dark for the portrait's own edge. */}
+          {isDarkBotAvatarColor(tile) ? <MascotLayer src={BOT_MASCOT_RIM_URLS[mascot.id]} /> : null}
+          <MascotLayer src={BOT_MASCOT_URLS[mascot.id]} />
+        </>
+      ) : src ? (
         <img src={src} alt="" draggable={false} className="size-full object-cover" />
       ) : (
         fallback
       )}
-      {src && outfit ? <OutfitArt art={outfit} /> : null}
       {generating ? <BotPictureGeneratingVeil /> : null}
     </span>
+  )
+}
+
+function MascotLayer({ src }: { src: string }): React.JSX.Element {
+  return (
+    <img
+      src={src}
+      alt=""
+      draggable={false}
+      className="pointer-events-none absolute inset-0 size-full"
+    />
   )
 }
 
@@ -101,40 +120,6 @@ export function BotPictureGeneratingVeil(): React.JSX.Element {
   return (
     <span className="absolute inset-0 flex items-center justify-center rounded-[inherit] bg-black/40 text-white">
       <LoadingSpinner className="size-1/2 max-h-4 max-w-4" />
-    </span>
-  )
-}
-
-/** Draws one sprite slice from an outfit WebP sheet filling its clipped parent box. */
-export function OutfitSprite({ sprite }: { sprite: BotOutfitSprite }): React.JSX.Element {
-  const [sheetW, sheetH] = sprite.sheetSize
-  const [sx, sy, sw, sh] = sprite.rect
-  return (
-    <img
-      src={sprite.sheet}
-      alt=""
-      // Off the paint path: the mascot draws at once and its outfit joins when decoded.
-      decoding="async"
-      draggable={false}
-      style={{
-        width: `${(sheetW / sw) * 100}%`,
-        height: `${(sheetH / sh) * 100}%`,
-        transform: `translate(${-(sx / sheetW) * 100}%, ${-(sy / sheetH) * 100}%)`
-      }}
-      className="pointer-events-none block max-w-none"
-    />
-  )
-}
-
-// The art's place on the 128 px tile, as a share of the tile, so it fits any tile size.
-export function OutfitArt({ art }: { art: BotOutfitArt }): React.JSX.Element {
-  const [x, y, width, height] = art.at.map((v) => `${(v / 128) * 100}%`)
-  return (
-    <span
-      style={{ left: x, top: y, width, height }}
-      className="pointer-events-none absolute overflow-hidden"
-    >
-      <OutfitSprite sprite={art.sprite} />
     </span>
   )
 }

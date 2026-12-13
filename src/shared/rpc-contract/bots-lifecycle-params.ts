@@ -56,7 +56,7 @@ export const BotCreate = lazyZodSchema(() =>
     avatar: SettableBotAvatar.optional(),
     /** Absent, the mascot's own sky blue. */
     avatarColor: BotAvatarColorSchema.optional(),
-    /** Absent, the mascot wears nothing. Any well-formed id, so a newer client's outfit is kept for it. */
+    /** A retired outfit an older client still sends: kept as stored, never drawn. */
     avatarOutfit: BotStoredOutfitSchema.optional(),
     /** Workspaces the owner made it for: its first turn offers to take them over. */
     handOff: HandedWorkspaces.optional(),
@@ -136,7 +136,7 @@ export const BotUpdate = lazyZodSchema(() =>
         lookAtRevision: z.number().int().nonnegative().optional(),
         /** null puts back the mascot's own sky blue. */
         avatarColor: BotAvatarColorSchema.nullable().optional(),
-        /** null takes the outfit off; any well-formed id is kept, as on create. */
+        /** As on create; null clears a retired outfit. */
         avatarOutfit: BotStoredOutfitSchema.nullable().optional(),
         paused: z.boolean().optional(),
         sidebarOrder: z.number().int().nonnegative().optional(),

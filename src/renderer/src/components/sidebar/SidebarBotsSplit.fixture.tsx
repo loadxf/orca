@@ -38,10 +38,10 @@ function bot(id: string, name: string, mascot: BotMascotId, sidebarOrder: number
 }
 
 const BOTS = [
-  bot('disk', 'Disk Space', 'D1', 0),
-  bot('triage', 'Triage bot', 'K2', 1),
-  bot('release', 'Release manager', 'H1', 2),
-  bot('builder', 'Builder bot', 'F1', 3)
+  bot('disk', 'Disk Space', 'F07', 0),
+  bot('triage', 'Triage bot', 'F01', 1),
+  bot('release', 'Release manager', 'F06', 2),
+  bot('builder', 'Builder bot', 'F12', 3)
 ]
 
 // The Projects rows' scroll container, so bot rows line up against it.
@@ -115,10 +115,10 @@ export const folded = splitAt(170, { folded: true })
 
 const MANY_BOTS = [
   ...BOTS,
-  bot('nudge', 'Nudge', 'M1', 4),
-  bot('perf', 'Perf manager', 'N1', 5),
-  bot('docs', 'Docs writer', 'H2', 6),
-  bot('deps', 'Dependency bot', 'O1', 7)
+  bot('nudge', 'Nudge', 'F11', 4),
+  bot('perf', 'Perf manager', 'F03', 5),
+  bot('docs', 'Docs writer', 'F10', 6),
+  bot('deps', 'Dependency bot', 'F01', 7)
 ]
 
 const BUILDER_WORKSPACES = ['fix-flaky-test', 'update-install-docs', 'perf-sweep'].map((name) =>

@@ -32,7 +32,7 @@ describe('stored outfits', () => {
           operationId: 'op1',
           botId: 'b1',
           botName: 'Perf',
-          avatar: 'mascot:D1',
+          avatar: 'mascot:F07',
           avatarOutfit: 'aviator',
           agent: 'claude',
           sessionId: 's1'

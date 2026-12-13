@@ -7632,18 +7632,7 @@
       "mascot": "Талисман",
       "choosePhoto": "Выбрать из «Фото»",
       "slackToo": "Также меняет изображение вашего бота в Slack.",
-      "outfitReviewer": "Рецензент",
-      "color": "Цвет",
-      "outfit": "Наряд",
-      "outfitNone": "Без наряда",
-      "outfitTie": "Галстук",
-      "outfitDetective": "Детектив",
-      "outfitHardHat": "Каска",
-      "outfitNightShift": "Ночная смена",
-      "outfitArtist": "Художник",
-      "outfitScientist": "Учёный",
-      "outfitParty": "Вечеринка",
-      "outfitSecurity": "Охрана"
+      "color": "Цвет"
     },
     "agentSwitch": {
       "title": "Переключить {{name}} на {{agent}}?",

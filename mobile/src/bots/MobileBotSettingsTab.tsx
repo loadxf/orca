@@ -1,9 +1,6 @@
 import { useState } from 'react'
 import { useHostUpdateToast } from '../host-update-notice/HostUpdateNotice'
-import {
-  BOTS_AVATAR_COLOR_RUNTIME_CAPABILITY,
-  BOTS_AVATAR_OUTFIT_RUNTIME_CAPABILITY
-} from '../../../src/shared/bot-runtime-capabilities'
+import { BOTS_AVATAR_COLOR_RUNTIME_CAPABILITY } from '../../../src/shared/bot-runtime-capabilities'
 import type { BotUpdateParams } from '../../../src/shared/rpc-contract/bots-params'
 import { UNSAVED_DRAFTS_REMOVAL_REFUSAL } from '../../../src/shared/worktree/removal/removal'
 import { SheetHeader } from '../components/nav-bar/SheetHeader'
@@ -82,7 +79,6 @@ export function MobileBotSettingsTab(props: {
   const { bot, applyBot } = props.routeBot
   const status = props.client ? readConnectionStatusProbe(props.client) : undefined
   const takesColor = useRouteCapability(BOTS_AVATAR_COLOR_RUNTIME_CAPABILITY)
-  const takesOutfit = useRouteCapability(BOTS_AVATAR_OUTFIT_RUNTIME_CAPABILITY)
   const accessBot = { ...bot, accessHost: phoneAccessHost(status) }
   const [saving, setSaving] = useState(false)
   const locked = saving || !props.online
@@ -283,7 +279,6 @@ export function MobileBotSettingsTab(props: {
         bot={bot}
         avatar={props.routeBot.avatar}
         takesColor={takesColor}
-        takesOutfit={takesOutfit}
         disabled={!props.online}
         banner={offlineBanner}
         onCancel={closePage}

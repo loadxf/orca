@@ -3,7 +3,7 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Bot } from '../../../../../shared/bot-types'
-import { mascotAvatar, PICKABLE_BOT_MASCOT_IDS } from '../../../../../shared/bot-avatar'
+import { mascotAvatar, BOT_MASCOT_IDS } from '../../../../../shared/bot-avatar'
 
 const mocks = vi.hoisted(() => {
   const catalog: Bot[] = []
@@ -16,7 +16,7 @@ vi.mock('@/lib/bot-catalog', () => ({
   readBotAvatarPng: mocks.readBotAvatarPng
 }))
 vi.mock('@/components/bots/bot-avatar-image', () => ({
-  useBotAvatarLook: () => ({ src: null, outfit: null })
+  useBotAvatarLook: () => ({ src: null, mascot: null })
 }))
 vi.mock('@/lib/bot-host-refresh', () => ({ beginBotHostUpdate: () => () => {} }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }))
@@ -28,8 +28,8 @@ import {
   type BotPictureEvent
 } from '@/components/bots/bot-picture-ops'
 
-const A = PICKABLE_BOT_MASCOT_IDS[0]
-const B = PICKABLE_BOT_MASCOT_IDS[1]
+const A = BOT_MASCOT_IDS[0]
+const B = BOT_MASCOT_IDS[1]
 const KEY = 'local\u0000b1'
 
 function bot(overrides: Partial<Bot> = {}): Bot {
@@ -117,7 +117,7 @@ describe('useBotPictureSetting', () => {
       vi.advanceTimersByTime(BOT_PICTURE_SAVE_DELAY_MS)
     })
     // Another window set mascot 3 while this save was in flight; the prop hasn't caught up.
-    const C = PICKABLE_BOT_MASCOT_IDS[2]
+    const C = BOT_MASCOT_IDS[2]
     mocks.catalog = [bot({ avatar: mascotAvatar(C) })]
 
     await act(async () => refuse())

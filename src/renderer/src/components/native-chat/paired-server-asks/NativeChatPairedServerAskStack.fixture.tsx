@@ -12,7 +12,7 @@ const literature: Bot = {
   folder: 'literature',
   folderWorkspaceId: 'fw-literature',
   agent: 'claude',
-  avatar: mascotAvatar('H1'),
+  avatar: mascotAvatar('F06'),
   paused: false,
   notifications: { needsPermission: true, taskComplete: true, couldNotFinish: true },
   members: [],

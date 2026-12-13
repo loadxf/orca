@@ -20,7 +20,6 @@ vi.mock('@/lib/bot-catalog-snapshot', () => ({
 }))
 vi.mock('@/lib/bot-host-status', () => ({ botHostHas: () => true }))
 vi.mock('@/lib/bot-host-link-read', () => ({ onBotHostCameBack: () => () => {} }))
-vi.mock('./bot-outfit-art', () => ({ allowOutfitReadsAgain: () => {} }))
 vi.mock('./bot-slack-icon-raster', () => ({ drawBotSlackIcon: async () => 'cG5n' }))
 vi.mock('./bot-slack-icon-rpc', () => ({
   botSlackIconWanted: async () => ({ wanted: true, current: true }),
@@ -30,7 +29,7 @@ vi.mock('./bot-slack-icon-rpc', () => ({
 const fields = {
   id: 'bot-1',
   hostId: 'local',
-  avatar: 'mascot:A1',
+  avatar: 'mascot:F14',
   avatarColor: '#1f2126',
   avatarOutfit: null,
   slack: { appId: 'A1', teamId: 'T1' },
@@ -62,14 +61,14 @@ it('never lets an older save of this window cancel the drawing of a newer look s
   upload.mockReset()
   upload.mockResolvedValue(true)
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: as above.
-  const older = { ...fields, id: 'bot-2', avatar: 'mascot:A1', updatedAt: 1 } as unknown as Bot
+  const older = { ...fields, id: 'bot-2', avatar: 'mascot:F14', updatedAt: 1 } as unknown as Bot
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: as above.
-  const newer = { ...fields, id: 'bot-2', avatar: 'mascot:G1', updatedAt: 2 } as unknown as Bot
+  const newer = { ...fields, id: 'bot-2', avatar: 'mascot:F02', updatedAt: 2 } as unknown as Bot
   // A phone's save of G1 is listed (and asked for) while this window's save of A1 is still answering.
   listed = [newer]
   publishBotSlackIcon(newer)
   await withSlackIconPublish(async () => older, older.hostId)({})
   await vi.waitFor(() => expect(upload).toHaveBeenCalled())
-  expect(upload.mock.calls.map(([bot]) => bot.avatar)).toEqual(['mascot:G1'])
+  expect(upload.mock.calls.map(([bot]) => bot.avatar)).toEqual(['mascot:F02'])
   listed = []
 })

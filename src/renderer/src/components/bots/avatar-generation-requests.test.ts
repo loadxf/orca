@@ -55,7 +55,7 @@ const BOT_KEY = 'local\u0000b1'
 
 function bot(overrides: Partial<Bot> = {}): Bot {
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the store reads only id, hostId, name and avatarRevision.
-  return { id: 'b1', hostId: 'local', name: 'Scout', avatar: 'mascot:A1', ...overrides } as Bot
+  return { id: 'b1', hostId: 'local', name: 'Scout', avatar: 'mascot:F14', ...overrides } as Bot
 }
 
 /** The next run's outcome, settled by the test. */

@@ -240,7 +240,6 @@ export function NewBotDialog({
             ...agentSetup.setup,
             avatar: picture.avatar,
             avatarColor: picture.avatarColor,
-            avatarOutfit: picture.avatarOutfit,
             ...(takingOver ? { takingOver } : {})
           }).then(picture.saveUpload)
         )

@@ -1,19 +1,13 @@
-// A mascot's look under the picture carousel: its tile color and what it wears.
+// A mascot's look under the picture carousel: its tile color.
 import { Plus } from 'lucide-react'
-import { HangerIcon } from '@/components/icons/HangerIcon'
-import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible'
 import { ColorPicker } from '@/components/ui/color-picker'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
-import type { BotMascotId } from '../../../../shared/bot-avatar'
 import {
   BOT_AVATAR_COLORS,
   DEFAULT_BOT_AVATAR_COLOR
 } from '../../../../shared/bots/bot-avatar-color'
-import { BOT_AVATAR_OUTFITS, type BotAvatarOutfit } from '../../../../shared/bots/bot-avatar-outfit'
-import { useBotMascotTileLooks } from './bot-mascot-look'
-import { BotMascotBitmapTile } from './BotMascotBitmapTile'
 
 /** The mascot's tile color: the swatches, then any color. */
 function BotPictureColors({
@@ -92,197 +86,17 @@ function BotPictureColors({
   )
 }
 
-function OutfitTile({
-  id,
-  color,
-  outfit,
-  label,
-  selected,
-  side,
-  onPick
-}: {
-  id: BotMascotId
-  color: string | null
-  outfit: BotAvatarOutfit | null
-  label: string
-  selected: boolean
-  /** Away from the other row, so the label never covers a tile. */
-  side: 'top' | 'bottom'
-  onPick: () => void
-}): React.JSX.Element {
-  const look = useBotMascotTileLooks(outfit)(id)
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button
-          type="button"
-          aria-label={label}
-          aria-pressed={selected}
-          onClick={onPick}
-          className={cn(
-            'cursor-pointer rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
-            selected && 'ring-2 ring-foreground ring-offset-2 ring-offset-popover'
-          )}
-        >
-          <BotMascotBitmapTile
-            id={id}
-            color={color}
-            face={look.face}
-            outfit={look.outfit}
-            className="size-9 rounded-md"
-          />
-        </button>
-      </TooltipTrigger>
-      <TooltipContent side={side} sideOffset={4}>
-        {label}
-      </TooltipContent>
-    </Tooltip>
-  )
-}
-
-const OUTFIT_GRID_COLUMNS = 5
-
-/** What the mascot wears: nothing, then each outfit, shown on the mascot itself. */
-function BotPictureOutfitGrid({
-  id,
-  color,
-  outfit,
-  names,
-  onChange
-}: {
-  id: BotMascotId
-  color: string | null
-  outfit: BotAvatarOutfit | null
-  names: Record<BotAvatarOutfit, string>
-  onChange: (outfit: BotAvatarOutfit | null) => void
-}): React.JSX.Element {
-  const t = useTranslate()
-  return (
-    <div
-      role="group"
-      aria-label={t('bots.new.pictureOutfit', 'Outfit')}
-      className="mx-auto grid w-fit grid-cols-5 gap-2 p-1"
-    >
-      <OutfitTile
-        id={id}
-        color={color}
-        outfit={null}
-        label={t('bots.new.outfitNone', 'No outfit')}
-        selected={outfit === null}
-        side="top"
-        onPick={() => onChange(null)}
-      />
-      {BOT_AVATAR_OUTFITS.map((worn, index) => (
-        <OutfitTile
-          key={worn}
-          id={id}
-          color={color}
-          outfit={worn}
-          label={names[worn]}
-          selected={outfit === worn}
-          // "No outfit" fills the first row's first place.
-          side={index < OUTFIT_GRID_COLUMNS - 1 ? 'top' : 'bottom'}
-          onPick={() => onChange(worn)}
-        />
-      ))}
-    </div>
-  )
-}
-
-/** The mascot's look under the carousel: the color row, then the outfits while the avatar's outfit
- *  badge has them open. Either half is absent when the host can't store it. */
+/** The mascot's look under the carousel: its tile color. */
 export function BotPictureLook({
-  id,
   color,
-  onColorChange,
-  outfit,
-  onOutfitChange,
-  outfitsOpen = false,
-  outfitsId
+  onColorChange
 }: {
-  id: BotMascotId
   color: string | null
-  onColorChange?: (color: string | null) => void
-  outfit: BotAvatarOutfit | null
-  onOutfitChange?: (outfit: BotAvatarOutfit | null) => void
-  outfitsOpen?: boolean
-  /** The outfit grid's id, for the badge's aria-controls. */
-  outfitsId?: string
+  onColorChange: (color: string | null) => void
 }): React.JSX.Element {
-  const t = useTranslate()
-  const names: Record<BotAvatarOutfit, string> = {
-    tie: t('bots.new.outfitTie', 'Tie'),
-    detective: t('bots.new.outfitDetective', 'Detective'),
-    'hard-hat': t('bots.new.outfitHardHat', 'Hard hat'),
-    reviewer: t('bots.new.outfitReviewer', 'Reviewer'),
-    'night-shift': t('bots.new.outfitNightShift', 'Night shift'),
-    artist: t('bots.new.outfitArtist', 'Artist'),
-    scientist: t('bots.new.outfitScientist', 'Scientist'),
-    party: t('bots.new.outfitParty', 'Party'),
-    security: t('bots.new.outfitSecurity', 'Security')
-  }
   return (
-    <Collapsible open={outfitsOpen} className="flex flex-col items-center">
-      {onColorChange ? (
-        <div className="mt-2 flex flex-wrap items-center justify-center gap-1">
-          <BotPictureColors color={color} onChange={onColorChange} />
-        </div>
-      ) : null}
-      {onOutfitChange ? (
-        <CollapsibleContent id={outfitsId} animation="height">
-          <div className="pt-1">
-            <BotPictureOutfitGrid
-              id={id}
-              color={color}
-              outfit={outfit}
-              names={names}
-              onChange={onOutfitChange}
-            />
-          </div>
-        </CollapsibleContent>
-      ) : null}
-    </Collapsible>
-  )
-}
-
-/** The outfit badge on the carousel's current mascot: opens the outfits under the color row. */
-export function BotOutfitBadge({
-  open,
-  controls,
-  onOpenChange
-}: {
-  open: boolean
-  controls: string
-  onOpenChange: (open: boolean) => void
-}): React.JSX.Element {
-  const t = useTranslate()
-  const label = t('bots.new.pictureOutfit', 'Outfit')
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button
-          type="button"
-          aria-label={label}
-          aria-expanded={open}
-          aria-controls={controls}
-          onClick={() => onOpenChange(!open)}
-          // ←/→ would move the carousel, which can drop this badge while it holds focus.
-          onKeyDown={(event) => {
-            if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-              event.stopPropagation()
-            }
-          }}
-          className={cn(
-            'flex size-6 cursor-pointer items-center justify-center rounded-full border border-border bg-popover text-muted-foreground shadow-[0_0_0_2px_var(--floating-surface)] outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50',
-            open && 'border-foreground bg-foreground text-popover hover:text-popover'
-          )}
-        >
-          <HangerIcon className="size-3.5" />
-        </button>
-      </TooltipTrigger>
-      <TooltipContent side="bottom" sideOffset={4}>
-        {label}
-      </TooltipContent>
-    </Tooltip>
+    <div className="mt-2 flex flex-wrap items-center justify-center gap-1">
+      <BotPictureColors color={color} onChange={onColorChange} />
+    </div>
   )
 }

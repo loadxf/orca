@@ -2,7 +2,11 @@
 // for bots made from a link) and the review's tool ticks. Create writes the reviewed version whole.
 import { useState, type ReactElement, type ReactNode } from 'react'
 import { View } from 'react-native'
-import { isBotMascotId, mascotAvatar, randomMascotAvatar } from '../../../../src/shared/bot-avatar'
+import {
+  botMascotIdFrom,
+  mascotAvatar,
+  randomMascotAvatar
+} from '../../../../src/shared/bot-avatar'
 import { BOT_NAME_MAX_LENGTH, type BotAgent } from '../../../../src/shared/bot-types'
 import { freeBotName } from '../../../../src/shared/bots/bot-template-view'
 import { TextField } from '../../components/composer-input/TextField'
@@ -82,9 +86,8 @@ export function MobileBotShareCreate(props: {
       review.bot.name,
       props.bots.map((bot) => bot.name)
     )
-  const sharedMascot = review.bot.avatar?.mascot
-  const sharedMascotAvatar =
-    sharedMascot && isBotMascotId(sharedMascot) ? mascotAvatar(sharedMascot) : null
+  const sharedMascot = review.bot.avatar?.mascot ? botMascotIdFrom(review.bot.avatar.mascot) : null
+  const sharedMascotAvatar = sharedMascot ? mascotAvatar(sharedMascot) : null
   // The shared picture until the owner shuffles to another mascot; shuffling back to the shared one
   // keeps the shared picture, an uploaded image included.
   const chosen =

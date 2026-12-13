@@ -35,7 +35,7 @@ const bot = makeTestBot({
   id: '3f2b6c1e-8d4a-4b7e-9c1f-5a6d7e8f9a0b',
   name: 'Release notes',
   agent: 'claude',
-  avatar: 'mascot:H1',
+  avatar: 'mascot:F06',
   github: {}
 })
 
@@ -188,7 +188,7 @@ describe('bot package export and archive', () => {
     expect(read.bot).toEqual({
       schemaVersion: 1,
       name: 'Release notes',
-      avatar: { mascot: 'H1' },
+      avatar: { mascot: 'F06' },
       purpose: 'Drafts release notes from merged pull requests.',
       agentHint: 'claude',
       skills: [{ name: 'changelog-style' }],
@@ -235,7 +235,7 @@ describe('bot package export and archive', () => {
     expect(
       planBotFromPackage(read.bot, read.transport.files, { agent: 'codex', toolIds: ['t1'] })
     ).toMatchObject({
-      create: { name: 'Release notes', agent: 'codex', avatar: 'mascot:H1' },
+      create: { name: 'Release notes', agent: 'codex', avatar: 'mascot:F06' },
       avatarImage: null,
       files: [
         { from: 'SOUL.md', to: 'SOUL.md', executable: false },
@@ -298,7 +298,7 @@ describe('what a bot export may read', () => {
     await writeHome(home)
     const dressed = { ...bot, avatarColor: '#f4c4cf', avatarOutfit: 'tie' }
     const shareable = await readBotShareable({ bot: dressed, home, automations: [] })
-    expect(shareable.avatar).toEqual({ mascot: 'H1', color: '#f4c4cf', outfit: 'tie' })
+    expect(shareable.avatar).toEqual({ mascot: 'F06', color: '#f4c4cf', outfit: 'tie' })
   })
 
   it("shares the copy of a same-named skill that the bot's own agent loads", async () => {

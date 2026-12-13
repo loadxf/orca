@@ -39,7 +39,7 @@ const cutter: BotCreateOffer = {
     does: 'Keep a short readiness list: failing checks, PRs waiting for review, open blockers.',
     reports: 'Here, weekday mornings',
     templateId: 'release',
-    mascot: 'P3',
+    mascot: 'F05',
     worktrees: [
       { id: 'w1', name: 'release-checklist' },
       { id: 'w2', name: 'mobile-keyboard-fix' },
@@ -52,14 +52,14 @@ const ledger: BotCreateOffer = {
   botId: atlas.id,
   offerId: 'offer-ledger',
   offeredAt: 1000,
-  proposal: { name: 'Ledger', purpose: 'Keeps the monthly spend sheet up to date.', mascot: 'D1' }
+  proposal: { name: 'Ledger', purpose: 'Keeps the monthly spend sheet up to date.', mascot: 'F07' }
 }
 
 const scout: BotCreateOffer = {
   botId: atlas.id,
   offerId: 'offer-scout',
   offeredAt: 1000,
-  proposal: { name: 'Scout', purpose: 'Reads new papers on retrieval.', mascot: 'H1' }
+  proposal: { name: 'Scout', purpose: 'Reads new papers on retrieval.', mascot: 'F06' }
 }
 
 function stub(bots: Bot[]): () => void {
@@ -100,7 +100,7 @@ export const offerOpen = defineFixture({
 })
 
 const accepted = { ...atlas, acceptedOffers: [{ offerId: 'offer-cutter', botId: 'cutter' }] }
-const cutterBot = makeBot('cutter', 'Cutter', 2000, 'mascot:P3')
+const cutterBot = makeBot('cutter', 'Cutter', 2000, 'mascot:F05')
 
 // Just created: its first turn hasn't taken the workspaces over yet.
 export const created = defineFixture({
@@ -134,7 +134,7 @@ export const createdTakingOver = defineFixture({
 
 export const nameTaken = defineFixture({
   width: 640,
-  setup: stub([atlas, makeBot('scout', 'Scout', 10, 'mascot:H1')]),
+  setup: stub([atlas, makeBot('scout', 'Scout', 10, 'mascot:F06')]),
   render: () => <Cards offers={[scout]} />
 })
 

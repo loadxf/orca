@@ -8,7 +8,6 @@ import { isBotAvatarImage } from '../../shared/bot-avatar'
 import type { Bot } from '../../shared/bot-types'
 import {
   botSlackIconFile,
-  botSlackIconLegacyLook,
   botSlackIconLook,
   isBotSlackIconFile
 } from '../../shared/bots/bot-slack-icon'
@@ -16,7 +15,7 @@ import type { BotHomeFilesystem } from './bot-home'
 import { createBotLookupIndex } from '../../shared/bots/bot-lookup-index'
 import { type BotSlackIconShown, BotSlackIconShownRecords } from './bot-slack-icon-shown'
 
-type LookedBot = Pick<Bot, 'id' | 'avatar' | 'avatarColor' | 'avatarOutfit'>
+type LookedBot = Pick<Bot, 'id' | 'avatar' | 'avatarColor'>
 
 const PNG_SIGNATURE_BYTES = 8
 
@@ -109,9 +108,8 @@ export async function readBotSlackIcon(
   return look ? readIconAtLook(filesystem, root, bot.id, look) : null
 }
 
-function preferredIconLook(bot: LookedBot, requested: string): string | null {
-  const look = botSlackIconLook(bot)
-  return look && (look === requested || botSlackIconLegacyLook(look) === requested) ? look : null
+function isBotIconLook(bot: LookedBot, look: string): boolean {
+  return botSlackIconLook(bot) === look
 }
 
 /** Whether a window should draw `look`, and whether it is the bot's look at all (a window's newer edit
@@ -211,14 +209,10 @@ export class BotSlackIcons {
 
   async wanted(botId: string, look: string): Promise<BotSlackIconWant> {
     const bot = this.deps.bot(botId)
-    const preferred = this.deps.enabled() && preferredIconLook(bot, look)
-    if (!preferred) {
+    if (!this.deps.enabled() || !isBotIconLook(bot, look)) {
       return { wanted: false, current: false }
     }
-    const kept =
-      (await this.hasKeptIcon(botId, preferred)) ||
-      (look !== preferred && (await this.hasKeptIcon(botId, look)))
-    return { wanted: !kept, current: true }
+    return { wanted: !(await this.hasKeptIcon(botId, look)), current: true }
   }
 
   private async hasKeptIcon(botId: string, look: string): Promise<boolean> {
@@ -245,25 +239,19 @@ export class BotSlackIcons {
   /** Keeps a window's drawing of `look`; false when the bot's look changed since, so it is dropped. */
   async store(botId: string, look: string, png: Uint8Array): Promise<boolean> {
     // A drawing for a look the bot no longer has is dropped before its pixels are decoded.
-    if (!this.deps.enabled() || !preferredIconLook(this.deps.bot(botId), look)) {
+    if (!this.deps.enabled() || !isBotIconLook(this.deps.bot(botId), look)) {
       return false
     }
     if (!(await isWholeIcon(png))) {
       throw new Error('bot_avatar_invalid')
     }
     const stored = await this.deps.serialize(async () => {
-      const bot = this.deps.bot(botId)
-      const preferred = this.deps.enabled() && preferredIconLook(bot, look)
-      if (!preferred) {
+      if (!this.deps.enabled() || !isBotIconLook(this.deps.bot(botId), look)) {
         return 'refused'
       }
       const { filesystem, root } = this.deps
       const folder = root()
-      // An older window may supply a missing icon, but it may not replace the preferred art.
-      if (
-        (await readIconAtLook(filesystem, folder, botId, preferred)) ||
-        (look !== preferred && (await readIconAtLook(filesystem, folder, botId, look)))
-      ) {
+      if (await readIconAtLook(filesystem, folder, botId, look)) {
         return 'kept'
       }
       await writeBotSlackIcon(filesystem, folder, botId, look, png)
@@ -292,11 +280,7 @@ export class BotSlackIcons {
     if (!look) {
       return null
     }
-    const { filesystem, root } = this.deps
-    const folder = root()
-    const icon = await readIconAtLook(filesystem, folder, botId, look)
-    const legacy = icon ? null : botSlackIconLegacyLook(look)
-    return legacy ? readIconAtLook(filesystem, folder, botId, legacy) : icon
+    return readIconAtLook(this.deps.filesystem, this.deps.root(), botId, look)
   }
 
   /** The drawing the cloud last took for the bot (its account's hash and mascot), or null. */

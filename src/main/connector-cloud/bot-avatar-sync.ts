@@ -1,11 +1,10 @@
 // A bot's picture becomes its Slack app's icon, and the picture the cloud's own pages show (GitHub's
 // choose page): the cloud gets the picture of each bot with a Slack app or a GitHub link whenever it
 // differs from the one last sent, and sets the icon itself. A mascot goes as the PNG a window drew of
-// its look (today's art, with its tile color and outfit or neither). Until one is drawn it goes as the
-// mascot id, unless the cloud already took a drawing: that one stays, since the id shows older art.
+// its look (today's art on its tile color). Until one is drawn nothing goes: the cloud knows only the
+// retired mascots' ids, so the icon it shows stays until the drawing comes.
 import { createHash } from 'node:crypto'
 import { parseBotAvatar } from '../../shared/bot-avatar'
-import { botSlackIconLegacyLook } from '../../shared/bots/bot-slack-icon'
 import { type BotLookupIndex, createBotLookupIndex } from '../../shared/bots/bot-lookup-index'
 import type { Bot } from '../../shared/bot-types'
 import type { ConnectorBotAvatarRequest } from '../../shared/connector-bot-slack-contract'
@@ -21,7 +20,7 @@ import type { ConnectorCloud } from './connector-cloud'
 
 type SyncedBot = Pick<
   Bot,
-  'id' | 'folderWorkspaceId' | 'avatar' | 'avatarColor' | 'avatarOutfit' | 'slack' | 'github'
+  'id' | 'folderWorkspaceId' | 'avatar' | 'avatarColor' | 'slack' | 'github'
 >
 
 // A failed send tries again after this, unless a bot write retries it first.
@@ -245,9 +244,9 @@ export class BotAvatarSync {
       const icon = parsed.kind === 'mascot' ? await this.mascotIcon(bot) : null
       const body: ConnectorBotAvatarRequest | null = icon
         ? { v: 1, kind: 'upload', version: icon.version, png: icon.png }
-        : parsed.kind === 'mascot'
-          ? { v: 1, kind: 'mascot', id: parsed.id }
-          : png && { v: 1, kind: 'upload', version: parsed.version, png: png.toString('base64') }
+        : parsed.kind === 'upload' && png
+          ? { v: 1, kind: 'upload', version: parsed.version, png: png.toString('base64') }
+          : null
       carried = icon !== null
       // The drawing the cloud last took for this bot, kept across restarts by the icon store.
       const shown = parsed.kind === 'mascot' && !icon ? await this.shown.get(bot.id) : null
@@ -342,8 +341,8 @@ export class BotAvatarSync {
     this.pump()
   }
 
-  // The drawn icon for the mascot's look now, named by its bytes as an upload is; null sends the mascot
-  // id. Kept per bot while its send is out; a missing one is kept until its look or icon changes.
+  // The drawn icon for the mascot's look now, named by its bytes as an upload is; null when none is drawn
+  // yet. Kept per bot while its send is out; a missing one is kept until its look or icon changes.
   private async mascotIcon(bot: SyncedBot): Promise<{ version: string; png: string } | null> {
     const look = lookOf(bot)
     if (!look) {
@@ -357,7 +356,7 @@ export class BotAvatarSync {
     }
     const read = await this.deps.bots.slackIcons.read(bot.id)
     const icon =
-      read && (read.look === look || read.look === botSlackIconLegacyLook(look))
+      read?.look === look
         ? {
             version: createHash('sha256').update(read.png).digest('hex').slice(0, 16),
             png: read.png.toString('base64')

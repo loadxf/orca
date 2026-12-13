@@ -12,12 +12,9 @@ import {
 } from '@/components/ui/dialog'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
-import { isBotMascotId } from '../../../../../shared/bot-avatar'
 import type { BotShareReview } from '../../../../../shared/bots/bot-share-received'
-import { BOT_MASCOT_URLS } from '../bot-mascots'
+import type { BotMascotPicture } from '../bot-mascots'
 import { BotAvatarTile } from '../BotAvatar'
-import { useBotMascotLayers } from '../bot-mascot-look'
-import { wornBotOutfit } from '../../../../../shared/bots/bot-avatar-outfit'
 import { botShareCheckSummary, botShareFlagLabel, botShareFlagPage } from './bot-share-flags'
 import type { BotShareFlagSpot } from '../../../../../shared/bots/bot-share-flag-spots'
 import { reviewFlagSpots, reviewPartFiles } from '../../../../../shared/bots/bot-share-review-files'
@@ -31,30 +28,23 @@ import {
   type BotShareReviewContext
 } from './BotShareReviewPages'
 
-/** The picture the review shows: the shared image, else its mascot. */
-export function reviewPictureSrc(review: BotShareReview): string | null {
-  const avatar = review.bot.avatar
-  if (review.avatarDataUrl) {
-    return review.avatarDataUrl
-  }
-  return avatar && 'mascot' in avatar && isBotMascotId(avatar.mascot)
-    ? BOT_MASCOT_URLS[avatar.mascot]
-    : null
-}
-
-// The shared mascot on its tile color, wearing its outfit, or the shared image.
-function ReviewPicture({ review }: { review: BotShareReview }): React.JSX.Element {
+/** The picture the review shows: the shared image, else its mascot on the shared tile color. */
+export function reviewPicture(review: BotShareReview): {
+  src: string | null
+  mascot: BotMascotPicture | null
+} {
   const avatar = review.bot.avatar
   const shared = !review.avatarDataUrl && avatar && 'mascot' in avatar ? avatar : null
-  const look = useBotMascotLayers(
-    shared && isBotMascotId(shared.mascot) ? shared.mascot : null,
-    shared?.color,
-    wornBotOutfit(shared?.outfit)
-  )
+  return {
+    src: review.avatarDataUrl ?? null,
+    mascot: shared ? { id: shared.mascot, color: shared.color ?? null } : null
+  }
+}
+
+function ReviewPicture({ review }: { review: BotShareReview }): React.JSX.Element {
   return (
     <BotAvatarTile
-      src={look?.src ?? reviewPictureSrc(review)}
-      outfit={look?.outfit}
+      {...reviewPicture(review)}
       fallback={review.bot.name.slice(0, 1)}
       className="size-11 shrink-0 rounded-lg"
     />

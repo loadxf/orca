@@ -36,8 +36,7 @@ export function BotGroupRemoteAsk({ ask }: { ask: RemoteAsk }): React.JSX.Elemen
             hostId: `runtime:${ask.environmentId}`,
             name: ask.name,
             avatar: ask.avatar,
-            avatarColor: ask.avatarColor,
-            avatarOutfit: ask.avatarOutfit
+            avatarColor: ask.avatarColor
           }}
           className="size-6 shrink-0 rounded-md text-xs"
         />

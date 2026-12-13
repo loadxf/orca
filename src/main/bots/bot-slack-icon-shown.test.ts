@@ -59,7 +59,7 @@ function disk(exists: (botId: string) => boolean = () => true): Disk {
 
 const idle = (): Promise<void> => new Promise((resolve) => setImmediate(resolve))
 
-const G1 = { account: 'a1b2', mascot: 'G1' }
+const G1 = { account: 'a1b2', mascot: 'F02' }
 const G2 = { account: 'a1b2', mascot: 'G2' }
 
 it('saves a record whose write failed on the next poll answer, with no other upload', async () => {

@@ -31,10 +31,14 @@ describe('the assistant default picture', () => {
   it('is given once, so a picture picked afterwards stays', async () => {
     const store = ForkStore.inMemory()
     const host = pictureHost()
-    await giveAssistantDefaultPicture(host, store, assistant('willy', 'mascot:A1'))
-    const repicked = await giveAssistantDefaultPicture(host, store, assistant('willy', 'mascot:B1'))
+    await giveAssistantDefaultPicture(host, store, assistant('willy', 'mascot:F14'))
+    const repicked = await giveAssistantDefaultPicture(
+      host,
+      store,
+      assistant('willy', 'mascot:F15')
+    )
     expect(host.written).toEqual(['willy'])
-    expect(repicked.avatar).toBe('mascot:B1')
+    expect(repicked.avatar).toBe('mascot:F15')
   })
 
   it('keeps a manual upload even if it is the old mark', async () => {
@@ -51,8 +55,8 @@ describe('the assistant default picture', () => {
   it('leaves a picture the owner set while it was being written', async () => {
     const store = ForkStore.inMemory()
     const host = pictureHost()
-    const kept = await giveAssistantDefaultPicture(host, store, assistant('raced', 'mascot:A1'))
-    expect(kept.avatar).toBe('mascot:A1')
+    const kept = await giveAssistantDefaultPicture(host, store, assistant('raced', 'mascot:F14'))
+    expect(kept.avatar).toBe('mascot:F14')
     await giveAssistantDefaultPicture(host, store, assistant('raced', 'upload:theirs'))
     expect(host.written).toEqual(['raced'])
   })
@@ -68,7 +72,7 @@ describe('the assistant default picture', () => {
   it('keeps a newer picture choice even with no seed receipt', async () => {
     const store = ForkStore.inMemory()
     const host = pictureHost()
-    const chosen = { ...assistant('willy', 'mascot:R3'), avatarRevision: 2 }
+    const chosen = { ...assistant('willy', 'mascot:F06'), avatarRevision: 2 }
     expect(await giveAssistantDefaultPicture(host, store, chosen)).toEqual(chosen)
     expect(host.written).toEqual([])
   })

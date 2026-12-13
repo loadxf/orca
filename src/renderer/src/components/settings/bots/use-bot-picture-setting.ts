@@ -16,11 +16,10 @@ import {
   generatedPictureDescription,
   useSavedPictureDescription
 } from '@/components/bots/generated-avatar-descriptions'
-import { isUploadAvatar, parseBotAvatar } from '../../../../../shared/bot-avatar'
+import { isUploadAvatar } from '../../../../../shared/bot-avatar'
 import { withSlackIconPublish } from '../../bots/use-bot-slack-icons'
 import type { Bot } from '../../../../../shared/bot-types'
 import type { BotUpdateParams } from '../../../../../shared/rpc-contract/bots-params'
-import type { BotAvatarOutfit } from '../../../../../shared/bots/bot-avatar-outfit'
 import { useBotPictureLook } from './use-bot-picture-look'
 import { useSaveOnClose } from './use-save-on-close'
 import { sendBotPicture } from './bot-picture-setting-send'
@@ -49,9 +48,6 @@ export function useBotPictureSetting(
   /** The mascot's tile color shown; null is its own sky blue. */
   color: string | null
   pickColor: (color: string | null) => void
-  /** What the mascot wears shown; null is nothing. */
-  outfit: BotAvatarOutfit | null
-  pickOutfit: (outfit: BotAvatarOutfit | null) => void
   /** A picture starts being taken in (a paste, drop or file): a choice from now. The returned call
    *  runs once it is read, whichever way. */
   beginIntake: () => () => void
@@ -312,15 +308,12 @@ export function useBotPictureSetting(
   )
   // Unmounting leaves the op open: the save on close is still in flight, and ends it as it settles.
 
-  // A retired mascot kept as the bot's own picture is still drawn and dressed as that mascot.
-  const keptMascot = kept && !kept.png ? parseBotAvatar(kept.avatar) : null
   return {
     value: shown,
     custom: kept && {
       src,
       fallback: botFallback({ name: bot.name, avatar: kept.avatar }),
       after: kept.after,
-      ...(keptMascot?.kind === 'mascot' ? { mascot: keptMascot.id } : {}),
       // A generated picture's caption is the description that made it.
       description:
         generatedPictureDescription(kept.png) ??
@@ -334,8 +327,6 @@ export function useBotPictureSetting(
     undo,
     color: look.color,
     pickColor: look.pickColor,
-    outfit: look.outfit,
-    pickOutfit: look.pickOutfit,
     beginIntake: () => {
       noteBotPictureChoice(key)
       return beginBotPictureOp(key).end

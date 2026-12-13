@@ -2,11 +2,17 @@
 // the profile read behind `signedInAccount()`, however many bots a pass sends.
 import { expect, it, vi } from 'vitest'
 import type * as z from 'zod'
+import { botSlackIconLook } from '../../shared/bots/bot-slack-icon'
 import { BotSlackIconShownRecords } from '../bots/bot-slack-icon-shown'
 import { BotAvatarSync } from './bot-avatar-sync'
 import { ConnectorCloud } from './connector-cloud'
 import type { ConnectorResult } from './connector-cloud-request'
 import type { ConnectorMachine } from './connector-machine'
+
+const DRAWN = {
+  look: botSlackIconLook({ avatar: 'mascot:F14', avatarColor: null })!,
+  png: Buffer.from('drawn icon')
+}
 
 async function accountReadsForSends(bots: number): Promise<number> {
   let reads = 0
@@ -28,9 +34,8 @@ async function accountReadsForSends(bots: number): Promise<number> {
   const roster = Array.from({ length: bots }, (_, index) => ({
     id: `bot-${index}`,
     folderWorkspaceId: `home-${index}`,
-    avatar: 'mascot:A1',
+    avatar: 'mascot:F14',
     avatarColor: null,
-    avatarOutfit: null,
     slack: { appId: `A${index}`, teamId: 'T1' },
     github: null
   }))
@@ -59,7 +64,8 @@ async function accountReadsForSends(bots: number): Promise<number> {
           write: async () => {},
           exists: () => true
         }),
-        read: async () => null
+        // Each bot's icon is drawn: only a drawing is ever sent.
+        read: async () => DRAWN
       }
     },
     cloud: () => cloud
@@ -92,9 +98,8 @@ async function iconReadsAfterFence(bots: number): Promise<number> {
   const roster = Array.from({ length: bots }, (_, index) => ({
     id: `bot-${index}`,
     folderWorkspaceId: `home-${index}`,
-    avatar: 'mascot:A1',
-    avatarColor: '#1f2126',
-    avatarOutfit: null,
+    avatar: 'mascot:F14',
+    avatarColor: null,
     slack: { appId: `A${index}`, teamId: 'T1' },
     github: null
   }))
@@ -115,7 +120,7 @@ async function iconReadsAfterFence(bots: number): Promise<number> {
         }),
         read: async () => {
           reads += 1
-          return null
+          return DRAWN
         }
       }
     },

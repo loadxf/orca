@@ -44,13 +44,13 @@ function bot(
 }
 
 const BOTS = [
-  bot('disk', 'Disk Space', 'D1', 0),
-  bot('triage', 'Triage bot', 'K2', 1),
-  bot('release', 'Release manager', 'H1', 2),
-  bot('docs', 'Docs bot', 'B1', 3),
-  bot('builder', 'Builder bot', 'F1', 4),
-  bot('notes', 'Notes bot', 'J1', 5),
-  bot('lint', 'Lint bot', 'M1', 6)
+  bot('disk', 'Disk Space', 'F07', 0),
+  bot('triage', 'Triage bot', 'F01', 1),
+  bot('release', 'Release manager', 'F06', 2),
+  bot('docs', 'Docs bot', 'F15', 3),
+  bot('builder', 'Builder bot', 'F12', 4),
+  bot('notes', 'Notes bot', 'F04', 5),
+  bot('lint', 'Lint bot', 'F11', 6)
 ]
 
 function chat(owner: Bot, state: AgentStatusEntry['state']): AgentStatusEntry {
@@ -179,7 +179,7 @@ export const foldedTwoBotsHeader = defineFixture({
 })
 
 // Three bots a drag placed, then "New bot" and a group made after the drag.
-const PLACED_AND_NEW = [...BOTS.slice(0, 3), bot('fresh', 'New bot', 'A1', undefined, 2)]
+const PLACED_AND_NEW = [...BOTS.slice(0, 3), bot('fresh', 'New bot', 'F14', undefined, 2)]
 const NEW_GROUP: BotGroup = {
   id: 'crew',
   name: 'Release crew',
@@ -293,7 +293,7 @@ export const plusMenuNewBotSubmenu = defineFixture({
   }
 })
 
-const MASCOTS: BotMascotId[] = ['A1', 'B1', 'D1', 'F1', 'H1', 'J1', 'K2', 'M1']
+const MASCOTS: BotMascotId[] = ['F14', 'F15', 'F07', 'F12', 'F06', 'F04', 'F01', 'F11']
 const MANY_BOTS = Array.from({ length: 24 }, (_, index) =>
   bot(`many-${index}`, `Bot ${index + 1}`, MASCOTS[index % MASCOTS.length]!, index)
 )
