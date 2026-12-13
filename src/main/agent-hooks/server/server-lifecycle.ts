@@ -18,7 +18,11 @@ import { resolveHookSource } from '../../../shared/agent-hook-listener/source-ro
 import { HOOK_REQUEST_SLOWLORIS_MS } from '../../../shared/agent-hook-listener/listener-limits'
 import { isHookRequestTruncatedError } from '../../../shared/agent-hook-listener/transport/agent-hook-transport-interference'
 import { clearAllListenerCaches } from '../../../shared/agent-hook-listener/listener-state'
-import { trackEmptyPaneKeyHook } from './server-transport-rules'
+import {
+  endHookResponse,
+  parseHookRequestPathname,
+  trackEmptyPaneKeyHook
+} from './server-transport-rules'
 import { AgentHookServerClaudeStatusLineModel } from './server-claude-statusline-model'
 import { OPENCODE_STARTUP_PROMPT_CLAIM_PATH } from '../../../shared/agent-launch/startup/opencode-startup-prompt'
 import { CLAUDE_AGENT_VIEW_PATH } from '../../../shared/agent-hook-listener/providers/claude/view/claude-agent-view'
@@ -75,6 +79,12 @@ export abstract class AgentHookServerLifecycle extends AgentHookServerClaudeStat
         res.end()
         return
       }
+      const pathname = parseHookRequestPathname(req.url)
+      if (!pathname) {
+        res.writeHead(400)
+        res.end()
+        return
+      }
       const statusHookGeneration = this.statusHookGeneration
       const isStatusCurrent = () =>
         isCurrent() && this.statusHooksEnabled && this.statusHookGeneration === statusHookGeneration
@@ -84,7 +94,6 @@ export abstract class AgentHookServerLifecycle extends AgentHookServerClaudeStat
         destroyedBySlowlorisCap = true
         req.destroy()
       })
-      const pathname = new URL(req.url ?? '/', 'http://127.0.0.1').pathname
       try {
         const body = await readRequestBody(req)
         if (!isCurrent()) {
@@ -191,13 +200,12 @@ export abstract class AgentHookServerLifecycle extends AgentHookServerClaudeStat
           this.transportInterference.record({ source: resolveHookSource(pathname) ?? null, error })
         }
         // Malformed hooks must not block the agent.
-        res.writeHead(204)
-        res.end()
+        endHookResponse(res, 204)
       }
     }
-    // Node ignores handler promises; handleRequest catches request errors internally.
+    // Node ignores handler promises; catch any unexpected rejection so the server never crashes or hangs.
     this.server = createServer((req, res) => {
-      void handleRequest(req, res)
+      void handleRequest(req, res).catch(() => endHookResponse(res, 500))
     })
     const server = this.server
     try {
