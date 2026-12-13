@@ -71,6 +71,12 @@ export async function runRecipeCommand(args: {
       return
     }
 
+    // Why: fast-exiting recipes ignore stdin and emit EPIPE/ECONNRESET/EOF on the pipe.
+    const ignoreStreamError = (): void => undefined
+    child.stdin.on('error', ignoreStreamError)
+    child.stdout.on('error', ignoreStreamError)
+    child.stderr.on('error', ignoreStreamError)
+
     const stdout = new GrowingByteBuffer()
     const stderr = new GrowingByteBuffer()
     let settled = false
