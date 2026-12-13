@@ -61,4 +61,47 @@ describe('findExistingWorktreeSymlinkPaths', () => {
       findExistingWorktreeSymlinkPaths(worktree, ['C:/payload', 'C:\\payload', 'C:payload'])
     ).resolves.toEqual([])
   })
+
+  it('ignores symlinks reached through a symlinked ancestor inside the worktree while keeping legitimate nested symlinks', async () => {
+    const outside = join(root, 'outside')
+    const outsideRealDir = join(outside, 'real-dir')
+    mkdirSync(outsideRealDir, { recursive: true })
+    symlinkSync(outsideRealDir, join(outside, 'target-link'), 'junction')
+    symlinkSync(outside, join(worktree, 'cfg'), 'junction')
+
+    mkdirSync(join(primary, 'node_modules'), { recursive: true })
+    mkdirSync(join(worktree, 'apps', 'web'), { recursive: true })
+    symlinkSync(
+      join(primary, 'node_modules'),
+      join(worktree, 'apps', 'web', 'node_modules'),
+      'junction'
+    )
+    symlinkSync(join(worktree, 'apps', 'web'), join(worktree, 'alias-web'), 'junction')
+
+    await expect(
+      findExistingWorktreeSymlinkPaths(worktree, [
+        'cfg/target-link',
+        'alias-web/node_modules',
+        'apps/web/node_modules'
+      ])
+    ).resolves.toEqual(['apps/web/node_modules'])
+  })
+
+  it('allows a symlinked prefix above worktreePath when intermediate ancestors below it are real directories', async () => {
+    const realParent = join(root, 'real-parent')
+    const realWorktree = join(realParent, 'wt')
+    const aliasParent = join(root, 'alias-parent')
+    mkdirSync(join(primary, 'node_modules'), { recursive: true })
+    mkdirSync(join(realWorktree, 'apps', 'web'), { recursive: true })
+    symlinkSync(
+      join(primary, 'node_modules'),
+      join(realWorktree, 'apps', 'web', 'node_modules'),
+      'junction'
+    )
+    symlinkSync(realParent, aliasParent, 'junction')
+
+    await expect(
+      findExistingWorktreeSymlinkPaths(join(aliasParent, 'wt'), ['apps/web/node_modules'])
+    ).resolves.toEqual(['apps/web/node_modules'])
+  })
 })
