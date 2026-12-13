@@ -319,7 +319,8 @@ export function BotNeedsYouSection({
   asks: BotNeedsYouAsks
   /** The items in Needs you, after the asks, in their group's order. */
   items?: readonly BotItem[]
-  renderItem?: (item: BotItem) => React.ReactNode
+  /** `folded`: the row is hidden behind Show N more. */
+  renderItem?: (item: BotItem, folded: boolean) => React.ReactNode
   /** The item Back returns to: shown even past the cap. */
   revealUid?: string | null
   /** The host is offline: the panel's controls are off, the footer too, so every row shows. */
@@ -392,7 +393,7 @@ export function BotNeedsYouSection({
               ) : 'stopped' in row ? (
                 <StoppedForSignInRow row={row.stopped} />
               ) : (
-                renderItem?.(row.item)
+                renderItem?.(row.item, folded)
               )
             return (
               <div

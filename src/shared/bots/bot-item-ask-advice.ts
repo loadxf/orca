@@ -6,6 +6,7 @@ import type { BotItemAsk } from './bot-item-ask'
 export type BotItemAskAdviceCode =
   | 'prose_choices'
   | 'no_question'
+  | 'no_options'
   | 'long_question'
   | 'long_context'
   | 'jargon'
@@ -27,6 +28,8 @@ const PIECE_LIMIT = 200
 const TIPS: Record<BotItemAskAdviceCode, string> = {
   prose_choices: 'Give the choices as --option values after --ask, so they show as quick replies.',
   no_question: 'Lead with the question itself, ending in a question mark.',
+  no_options:
+    'Give the decision as --ask "<question>" with an --option per choice, so your owner answers with one click; without options they only get Go ahead and Hold off.',
   long_question: 'Keep the question to one line under 140 characters; put the why in --comment.',
   long_context:
     'Keep --comment short or link to details; longer context fits in the same call with --comment-file instead.',
@@ -37,6 +40,7 @@ const TIPS: Record<BotItemAskAdviceCode, string> = {
 const ORDER: readonly BotItemAskAdviceCode[] = [
   'prose_choices',
   'no_question',
+  'no_options',
   'long_question',
   'long_context',
   'jargon'
@@ -277,6 +281,10 @@ export function botItemAskAdvice({
     ) {
       found.add('prose_choices')
     }
+    // A pick-several question with no options is left to the owner's own words.
+    if (bare.some((question) => !question.multi)) {
+      found.add('no_options')
+    }
     words = [...written, ...options.map(prose)].join('\n')
   } else {
     const text = comment ?? ''
@@ -287,6 +295,7 @@ export function botItemAskAdvice({
     if (!QUESTION_MARK.test(words)) {
       found.add('no_question')
     }
+    found.add('no_options')
     if (leadLength(text.slice(0, SCAN_LIMIT)) > LEAD_LIMIT) {
       found.add('long_question')
     }

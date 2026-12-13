@@ -48,6 +48,8 @@ import { BotItemLoading } from './BotItemLoading'
 import { BotItemCloseNote } from './BotItemCloseNote'
 import { BotItemChatLink } from './BotItemChatLink'
 import { botItemChatTarget } from './bot-item-chat-target'
+import { useBotItemAnswerRequest } from './bot-item-open'
+import { BotItemNeedsYouAnswers } from './BotItemNeedsYouCard'
 import { BOT_ITEM_GUTTER as GUTTER } from './bot-item-gutter'
 
 const NO_FOLDERS: never[] = []
@@ -275,6 +277,9 @@ export function BotItemBody({
           },
     [deleted, comment, quick, answerNone, answerWaiting, steps, sent]
   )
+  // A card elsewhere (a chat, the list) asked to answer here: the box names the waiting question.
+  const answerFromCard = useLatestHandler((words: string) => quickReplies?.type(words))
+  useBotItemAnswerRequest(bot, item.uid, deleted ? null : answerFromCard)
   const questionId = item.waitingAsk ?? item.question?.eventId
   useScrollToInitialBotItemQuestion(
     scrollRef,
@@ -372,6 +377,14 @@ export function BotItemBody({
                               events={view.events}
                               pending={pending}
                               quickReplies={quickReplies}
+                            />
+                          ) : null}
+                          {view.eventsRead && !deleted ? (
+                            <BotItemNeedsYouAnswers
+                              bot={bot}
+                              item={item}
+                              view={view}
+                              place="view"
                             />
                           ) : null}
                         </section>

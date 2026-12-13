@@ -3,7 +3,8 @@
 // One question: a quick reply posts its words as the owner's comment, and Alt- or Shift-click puts them
 // in the comment box to add to first; Other… sends typed words. Several: every line at once
 // (BotItemQuestionStep), picks held until Send. Answered, a line reads "Question → answer", muted,
-// and the answer's own card is not drawn again.
+// and the answer's own card is not drawn again. A waiting one-pick line the agent gave no replies
+// offers Go ahead and Hold off, so it still answers in one click.
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import {
@@ -29,13 +30,15 @@ import {
 } from './BotItemQuickReplyRows'
 import { BotItemHeldAnswerAttachments, botItemShownAnswer } from './BotItemFoldedAnswer'
 import { useBotItemHeldAnswers } from './bot-item-held-answers'
+import { useBotItemFallbackReplies } from './bot-item-fallback-replies'
+import { botItemShapeWithFallbackReplies } from '../../../../../shared/bots/bot-item-needs-you-card'
 import type { BotItemQuickReplyActions } from './use-bot-item-question-steps'
 
 const NO_ANSWERS: readonly (BotItemEvent | null)[] = []
 const NO_HELD_SCOPE = 'bot-item-answers:none'
 
 export function BotItemQuestionLines({
-  shape,
+  shape: askShape,
   askId,
   heldScope,
   waiting,
@@ -67,10 +70,12 @@ export function BotItemQuestionLines({
   className?: string
 }): React.JSX.Element {
   const t = useTranslate()
+  const fallback = useBotItemFallbackReplies()
+  const shape = waiting && actions ? botItemShapeWithFallbackReplies(askShape, fallback) : askShape
   const steps = actions?.steps?.askId === askId ? actions.steps : null
   const several = shape.decisions.length > 1
   // Answers held for an ask the agent no longer waits on (it asked again): its draft, until sent.
-  const stored = useBotItemHeldAnswers(heldScope ?? NO_HELD_SCOPE, shape)
+  const stored = useBotItemHeldAnswers(heldScope ?? NO_HELD_SCOPE, askShape)
   // Its sends on their way: shown on their lines until the host's read has them.
   const sent = actions?.sent?.get(askId) ?? null
   const lines = shape.decisions.map((_, index) => {
