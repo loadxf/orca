@@ -1,5 +1,5 @@
 // Build history resume lines for the execution platform and actual shell.
-import { quoteCmdDoubleQuoted } from '../../shell/launch/shell-argument-quoting'
+import { buildWindowsCmdDelayedLaunchCommand } from '../../shell/launch/windows-cmd-runner-delayed-launch'
 import {
   isAntigravityReferenceSession,
   antigravityTranscriptReferencePrompt
@@ -37,12 +37,7 @@ export function buildAiVaultResumeCommand(args: {
     (agent === 'omp' || agent === 'prime-agent') && resumeFilePath?.trim()
       ? resumeFilePath.trim()
       : sessionId
-  const sessionArg =
-    shell === 'cmd'
-      ? quoteCmdDoubleQuoted(resumeTarget)
-      : shell
-        ? quoteStartupArg(resumeTarget, shell)
-        : quoteShellArg(resumeTarget, platform)
+  const sessionArg = quoteResumeArg(resumeTarget, platform, shell)
   // Profile names are [a-z0-9._-] only, literal in every shell like `--resume`.
   const profileArgs =
     agent === 'omp'
@@ -123,15 +118,15 @@ export function buildAiVaultResumeShellCommand(args: {
       : ''
   if (platform === 'win32' && shell === 'cmd') {
     // Interactive cmd splits nested-wrapper doubled quotes; queued lines need direct cmd syntax.
-    return `${clearPrefix}${cwd ? `cd /d ${quoteCmdDoubleQuoted(cwd)} && ${resumeCommand}` : resumeCommand}`
+    return `${clearPrefix}${cwd ? `cd /d ${quoteCmdCwd(cwd)} && ${resumeCommand}` : resumeCommand}`
   }
   if (!cwd) {
     return `${clearPrefix}${resumeCommand}`
   }
 
   if (platform === 'win32') {
-    const inner = `${clearPrefix}cd /d ${quoteCmdDoubleQuoted(cwd)} && ${resumeCommand}`
-    return `cmd /d /s /c ${quoteCmdDoubleQuoted(inner)}`
+    const inner = `${clearPrefix}cd /d ${quoteCmdCwd(cwd)} && ${resumeCommand}`
+    return wrapPersistedWindowsCmdCommand(inner)
   }
 
   return `cd ${quoteResumeArg(cwd, platform, shell)} && ${resumeCommand}`
@@ -257,7 +252,7 @@ function homeEnvPrefix(
     return ''
   }
   if (platform === 'win32') {
-    return `set ${quoteCmdDoubleQuoted(`${homeEnv.name}=${homeEnv.value}`)} && `
+    return formatCmdSetPrefix(homeEnv.name, homeEnv.value)
   }
   // fish accepts the `NAME=value cmd` prefix (3.1+), but not sh's quoting.
   return `${homeEnv.name}=${quoteResumeArg(homeEnv.value, platform, shell)} `
@@ -269,10 +264,69 @@ function quoteResumeArg(
   platform: NodeJS.Platform,
   shell?: AgentStartupShell
 ): string {
-  return shell ? quoteStartupArg(value, shell) : quoteShellArg(value, platform)
+  const target = shell ?? (platform === 'win32' ? 'cmd' : 'posix')
+  return quoteStartupArg(target === 'cmd' ? stripCmdLineBreaks(value) : value, target)
 }
 
-/** Use quoteStartupArg for fish: sh quoting would halve path backslashes and reject a trailing one, with or without an explicit shell. */
-function quoteShellArg(value: string, platform: NodeJS.Platform): string {
-  return platform === 'win32' ? quoteCmdDoubleQuoted(value) : quoteStartupArg(value, 'posix')
+function stripCmdLineBreaks(value: string): string {
+  return value.replace(/[\r\n]+/g, '')
+}
+
+function quoteCmdCwd(value: string): string {
+  const singleLine = stripCmdLineBreaks(value)
+  if (!singleLine) {
+    return '""'
+  }
+  // cd is a cmd builtin: backslashes are literal, quotes are stripped, and % / " must sit outside quotes.
+  return singleLine
+    .split('%')
+    .map((part) =>
+      part
+        ? part
+            .split('"')
+            .map((segment) => (segment ? `"${segment}"` : ''))
+            .join('^"')
+        : ''
+    )
+    .join('^%')
+}
+
+function formatCmdSetPrefix(name: string, value: string): string {
+  const singleLine = stripCmdLineBreaks(value)
+  if (!singleLine.includes('%') && !singleLine.includes('"')) {
+    return `set "${name}=${singleLine}" && `
+  }
+  // Unquoted set absorbs trailing spaces before &&, so keep && adjacent after caret-escaping.
+  return `set ${name}=${singleLine.replace(/([&|<>^()%"])/g, '^$1')}&& `
+}
+
+const OUTER_QUOTED_UNSAFE = /[%$`\r\n\u201C\u201D\u201E]/
+const OUTER_UNQUOTED_UNSAFE = /[%&|<>^()!,;=$`'{}@#\r\n\u201C\u201D\u201E]/
+
+function canUsePlainCmdWrapper(inner: string): boolean {
+  const segments = inner.split('"')
+  if (segments.length % 2 === 0 || inner.includes('""') || inner.includes('\\"')) {
+    return false
+  }
+  for (let index = 0; index < segments.length; index += 1) {
+    const segment = segments[index]
+    if (index % 2 === 0) {
+      if (OUTER_QUOTED_UNSAFE.test(segment)) {
+        return false
+      }
+    } else if (
+      OUTER_UNQUOTED_UNSAFE.test(segment) ||
+      /^\s|\s$/.test(segment) ||
+      (index > 1 && /\s/.test(segment))
+    ) {
+      return false
+    }
+  }
+  return true
+}
+
+function wrapPersistedWindowsCmdCommand(inner: string): string {
+  return canUsePlainCmdWrapper(inner)
+    ? `cmd /d /s /c "${inner}"`
+    : buildWindowsCmdDelayedLaunchCommand(inner)
 }

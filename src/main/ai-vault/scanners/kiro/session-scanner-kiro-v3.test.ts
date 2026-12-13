@@ -197,7 +197,7 @@ describe('parseKiroV3SessionFile', () => {
       ]
     })
     expect(session?.resumeCommand).toBe(
-      `cmd /d /s /c "cd /d ""C:\\Users\\Ada\\My Project"" && kiro-cli chat --tui --resume-id ""${V3_SESSION_ID}"""`
+      `cmd /d /s /c "cd /d "C:\\Users\\Ada\\My Project" && kiro-cli chat --tui --resume-id "${V3_SESSION_ID}""`
     )
   })
 

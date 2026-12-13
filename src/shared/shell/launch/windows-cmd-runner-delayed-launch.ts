@@ -30,3 +30,21 @@ export function buildWindowsCmdRunnerDelayedLaunchCommand(runnerScriptPath: stri
   // EncodedCommand is not policy-gated, so omit noisy no-op Bypass. Base64 still shields this pane-typed command from the outer shell.
   return `powershell.exe -NoProfile -NonInteractive -EncodedCommand ${encodePowerShellCommand(script)}`
 }
+
+/** Launch a cmd.exe /d /s /c command verbatim via ProcessStartInfo so outer cmd/PowerShell/Git Bash cannot reparse quotes or metacharacters. */
+export function buildWindowsCmdDelayedLaunchCommand(innerCommand: string): string {
+  const script = [
+    `$command = ${quotePowerShellLiteral(innerCommand)}`,
+    'if ([string]::IsNullOrEmpty($command)) { exit 1 }',
+    '$processInfo = [System.Diagnostics.ProcessStartInfo]::new()',
+    '$processInfo.FileName = $env:ComSpec',
+    "if (-not $processInfo.FileName) { $processInfo.FileName = 'cmd.exe' }",
+    "$processInfo.Arguments = '/d /s /c \"' + $command + '\"'",
+    '$processInfo.UseShellExecute = $false',
+    '$process = [System.Diagnostics.Process]::Start($processInfo)',
+    '$process.WaitForExit()',
+    'exit $process.ExitCode'
+  ].join('; ')
+
+  return `powershell.exe -NoProfile -NonInteractive -EncodedCommand ${encodePowerShellCommand(script)}`
+}
