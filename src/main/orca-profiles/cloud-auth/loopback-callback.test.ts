@@ -1,4 +1,6 @@
-import { request as httpRequest } from 'node:http'
+import { subscribe, unsubscribe } from 'node:diagnostics_channel'
+import { once } from 'node:events'
+import { request as httpRequest, IncomingMessage, ServerResponse } from 'node:http'
 import { connect as netConnect } from 'node:net'
 import { describe, expect, it } from 'vitest'
 import { serveHeldLoopbackCallback, serveLoopbackCallback } from './loopback-callback'
@@ -10,28 +12,50 @@ const ERRORS = {
   failed: 'failed'
 }
 
-async function waitForPortClosed(port: number, timeoutMs = 500): Promise<void> {
-  const deadline = Date.now() + timeoutMs
-  while (Date.now() < deadline) {
-    const refused = await new Promise<boolean>((resolve) => {
-      const socket = netConnect({ host: '127.0.0.1', port })
-      socket.once('connect', () => {
-        socket.destroy()
-        resolve(false)
-      })
-      socket.once('error', (error: NodeJS.ErrnoException) => {
-        socket.destroy()
-        resolve(error.code === 'ECONNREFUSED')
-      })
+function connectionRefused(port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = netConnect({ host: '127.0.0.1', port })
+    socket.once('connect', () => {
+      socket.destroy()
+      resolve(false)
     })
-    if (refused) {
+    socket.once('error', (error: NodeJS.ErrnoException) => {
+      socket.destroy()
+      resolve(error.code === 'ECONNREFUSED')
+    })
+  })
+}
+
+async function waitForPortClosed(port: number): Promise<void> {
+  await expect
+    .poll(() => connectionRefused(port), {
+      timeout: 500,
+      interval: 15,
+      message: `Expected loopback server on port ${port} to be closed, but it is still listening`
+    })
+    .toBe(true)
+}
+
+/** The server's response to the next request for `path`; it settles after the handler has run. */
+function serverResponseFor(path: string): Promise<ServerResponse> {
+  const seen = Promise.withResolvers<ServerResponse>()
+  const onRequestStart = (message: unknown): void => {
+    if (typeof message !== 'object' || message === null) {
       return
     }
-    await new Promise((r) => setTimeout(r, 15))
+    const request = 'request' in message ? message.request : undefined
+    const response = 'response' in message ? message.response : undefined
+    if (
+      request instanceof IncomingMessage &&
+      response instanceof ServerResponse &&
+      request.url === path
+    ) {
+      unsubscribe('http.server.request.start', onRequestStart)
+      seen.resolve(response)
+    }
   }
-  throw new Error(
-    `Expected loopback server on port ${port} to be closed, but it is still listening`
-  )
+  subscribe('http.server.request.start', onRequestStart)
+  return seen.promise
 }
 
 function httpGet(
@@ -68,6 +92,8 @@ async function sendAndCloseAfterChunk(
   path: string,
   expectedChunk: string
 ): Promise<void> {
+  // Listen before the request so the close is never missed.
+  const serverSawClose = serverResponseFor(path).then((response) => once(response, 'close'))
   await new Promise<void>((resolve, reject) => {
     const socket = netConnect({ host: '127.0.0.1', port })
     let received = ''
@@ -83,8 +109,7 @@ async function sendAndCloseAfterChunk(
     })
     socket.once('close', () => resolve())
   })
-  // Give the loopback server a moment to observe the peer disconnect.
-  await new Promise((r) => setTimeout(r, 30))
+  await serverSawClose
 }
 
 describe('serveLoopbackCallback', () => {
@@ -179,9 +204,10 @@ describe('serveLoopbackCallback', () => {
     expect((await httpGet(port, '/other')).status).toBe(404)
     expect((await httpGet(port, '/callback')).status).toBe(400)
 
+    const accepted = serverResponseFor('/callback?code=full-body')
     const responsePromise = httpGet(port, '/callback?code=full-body')
     // Duplicate hit while the accepted response is held returns 410.
-    await new Promise((r) => setTimeout(r, 30))
+    await accepted
     expect((await httpGet(port, '/callback?code=dup')).status).toBe(410)
 
     const largeRest = `second-part-${'x'.repeat(32_768)}</html>`

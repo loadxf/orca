@@ -11,7 +11,7 @@ import {
 import type * as FsPromises from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
   DirectoryLinkError,
   MERGE_PENDING_SUFFIX,
@@ -32,6 +32,11 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 })
 
 const roots: string[] = []
+let realFs: typeof FsPromises
+
+beforeAll(async () => {
+  realFs = await vi.importActual<typeof FsPromises>('node:fs/promises')
+})
 
 function makeDirs() {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'orca-merged-dir-link-')))
@@ -43,9 +48,8 @@ function makeDirs() {
   return { root, source, destination }
 }
 
-afterEach(async () => {
-  const actual = await vi.importActual<typeof FsPromises>('node:fs/promises')
-  fsPromisesMock.lstat.mockImplementation(actual.lstat)
+afterEach(() => {
+  fsPromisesMock.lstat.mockImplementation(realFs.lstat)
   for (const root of roots.splice(0)) {
     rmSync(root, { recursive: true, force: true })
   }
@@ -58,13 +62,12 @@ describe('mergeDirectoryIntoLink hard-link deduplication identity', () => {
     writeFileSync(join(destination, 'session.jsonl'), 'shared-data\n', 'utf8')
     writeFileSync(join(source, 'unique.jsonl'), 'unique-data\n', 'utf8')
 
-    const actual = await vi.importActual<typeof FsPromises>('node:fs/promises')
     fsPromisesMock.lstat.mockImplementation(
       async (
-        path: Parameters<typeof actual.lstat>[0],
-        options?: Parameters<typeof actual.lstat>[1]
+        path: Parameters<typeof realFs.lstat>[0],
+        options?: Parameters<typeof realFs.lstat>[1]
       ) => {
-        const stats = await actual.lstat(path, options)
+        const stats = await realFs.lstat(path, options)
         if (basename(String(path)) === 'session.jsonl' && stats.isFile()) {
           return Object.assign(Object.create(Object.getPrototypeOf(stats)), stats, {
             dev: 1n,
@@ -103,13 +106,12 @@ describe('mergeDirectoryIntoLink hard-link deduplication identity', () => {
     mkdirSync(join(destination, 'entry'), { recursive: true })
     writeFileSync(join(destination, 'entry', 'inside.txt'), 'keep\n', 'utf8')
 
-    const actual = await vi.importActual<typeof FsPromises>('node:fs/promises')
     fsPromisesMock.lstat.mockImplementation(
       async (
-        path: Parameters<typeof actual.lstat>[0],
-        options?: Parameters<typeof actual.lstat>[1]
+        path: Parameters<typeof realFs.lstat>[0],
+        options?: Parameters<typeof realFs.lstat>[1]
       ) => {
-        const stats = await actual.lstat(path, options)
+        const stats = await realFs.lstat(path, options)
         if (basename(String(path)) === 'entry') {
           return Object.assign(Object.create(Object.getPrototypeOf(stats)), stats, {
             dev: 1n,

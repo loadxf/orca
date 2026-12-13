@@ -21,6 +21,37 @@ afterEach(async () => {
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })))
 })
 
+/** Runs two processes at once; each holds its critical section until its rival enters one or settles. */
+async function raceTwoProcesses(cacheDir: string, coordinationDir: string, pids: [number, number]) {
+  let inCriticalSection = 0
+  let maxConcurrent = 0
+  const livePids = new Set(pids)
+  const entered = [Promise.withResolvers<void>(), Promise.withResolvers<void>()]
+  const settled = [Promise.withResolvers<void>(), Promise.withResolvers<void>()]
+
+  const run = (self: 0 | 1) => {
+    const rival = 1 - self
+    return prepareShipItStaging({
+      bundleId: 'com.stablyai.orca',
+      cacheDir,
+      coordinationDir,
+      pid: pids[self],
+      isProcessAlive: (candidate: number) => livePids.has(candidate),
+      listProcesses: async () => {
+        inCriticalSection += 1
+        maxConcurrent = Math.max(maxConcurrent, inCriticalSection)
+        entered[self].resolve()
+        await Promise.race([entered[rival].promise, settled[rival].promise])
+        inCriticalSection -= 1
+        return ''
+      }
+    }).finally(() => settled[self].resolve())
+  }
+
+  const results = await Promise.all([run(0), run(1)])
+  return { results, maxConcurrent }
+}
+
 describe('prepareShipItStaging install.lock mutual exclusion', () => {
   it('never lets two concurrent processes enter recoverUnderLock simultaneously', async () => {
     for (let round = 0; round < 30; round += 1) {
@@ -31,32 +62,13 @@ describe('prepareShipItStaging install.lock mutual exclusion', () => {
       await writeFile(join(cacheDir, 'ShipItState.plist'), 'leftover')
       await mkdir(join(cacheDir, 'update.ABC123'), { recursive: true })
 
-      let inCriticalSection = 0
-      let maxConcurrent = 0
-      const livePids = new Set([1001, 1002])
-
-      const makeDeps = (pid: number) => ({
-        bundleId: 'com.stablyai.orca',
+      const { results, maxConcurrent } = await raceTwoProcesses(
         cacheDir,
         coordinationDir,
-        pid,
-        isProcessAlive: (candidate: number) => livePids.has(candidate),
-        listProcesses: async () => {
-          inCriticalSection += 1
-          maxConcurrent = Math.max(maxConcurrent, inCriticalSection)
-          await new Promise((resolve) => setTimeout(resolve, 10))
-          inCriticalSection -= 1
-          return ''
-        }
-      })
-
-      const [first, second] = await Promise.all([
-        prepareShipItStaging(makeDeps(1001)),
-        prepareShipItStaging(makeDeps(1002))
-      ])
+        [1001, 1002]
+      )
 
       expect(maxConcurrent).toBeLessThanOrEqual(1)
-      const results = [first, second]
       expect(results.filter((r) => r.kind === 'recovered').length).toBeLessThanOrEqual(1)
       expect(existsSync(join(shipItStagingOwnersDir(coordinationDir), '1001'))).toBe(true)
       expect(existsSync(join(shipItStagingOwnersDir(coordinationDir), '1002'))).toBe(true)
@@ -147,32 +159,13 @@ describe('prepareShipItStaging install.lock mutual exclusion', () => {
       await writeFile(join(cacheDir, 'ShipItState.plist'), 'leftover')
       await writeFile(shipItInstallLockPath(coordinationDir), JSON.stringify({ pid: 999999 }))
 
-      let inCriticalSection = 0
-      let maxConcurrent = 0
-      const livePids = new Set([2001, 2002])
-
-      const makeDeps = (pid: number) => ({
-        bundleId: 'com.stablyai.orca',
+      const { results, maxConcurrent } = await raceTwoProcesses(
         cacheDir,
         coordinationDir,
-        pid,
-        isProcessAlive: (candidate: number) => livePids.has(candidate),
-        listProcesses: async () => {
-          inCriticalSection += 1
-          maxConcurrent = Math.max(maxConcurrent, inCriticalSection)
-          await new Promise((resolve) => setTimeout(resolve, 10))
-          inCriticalSection -= 1
-          return ''
-        }
-      })
-
-      const [first, second] = await Promise.all([
-        prepareShipItStaging(makeDeps(2001)),
-        prepareShipItStaging(makeDeps(2002))
-      ])
+        [2001, 2002]
+      )
 
       expect(maxConcurrent).toBeLessThanOrEqual(1)
-      const results = [first, second]
       expect(results.filter((r) => r.kind === 'recovered').length).toBeLessThanOrEqual(1)
       expect(existsSync(shipItInstallLockPath(coordinationDir))).toBe(false)
       const lockArtifacts = (await readdir(coordinationDir)).filter((name) =>
