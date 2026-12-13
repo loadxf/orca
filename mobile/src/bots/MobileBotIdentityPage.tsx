@@ -35,8 +35,9 @@ import { BOT_HERO_FACE, MobileBotAvatar } from './MobileBotAvatar'
 
 type IdentityUpdates = Pick<BotUpdateParams['updates'], 'name' | 'avatar' | 'avatarColor'>
 
-// Five to a row: the 15 mascots fill three rows.
-const COLUMNS = 5
+// The 16 mascots as four rows of four on a phone, or two rows of eight on a sheet wide enough for them.
+const WIDE_GRID = 560
+const gridColumns = (width: number): number => (width >= WIDE_GRID ? 8 : 4)
 
 export function MobileBotIdentityPage(props: {
   bot: SheetBot
@@ -131,7 +132,10 @@ export function MobileBotIdentityPage(props: {
   }
 
   const gap = spacing.sm
-  const tile = width > 0 ? Math.floor((width - gap * (COLUMNS - 1)) / COLUMNS) : 0
+  const columns = gridColumns(width)
+  const tile = width > 0 ? Math.floor((width - gap * (columns - 1)) / columns) : 0
+  // The mascots' height, kept on the Color tab so switching tabs never moves what is under the grid.
+  const mascotRows = Math.ceil(BOT_MASCOT_IDS.length / columns)
   // The mascot's own swatch first, saved as no color; then the palette, and a saved color outside it.
   const swatches: readonly (string | null)[] =
     color === null || BOT_AVATAR_COLORS.some((swatch) => swatch === color)
@@ -200,7 +204,10 @@ export function MobileBotIdentityPage(props: {
         <SectionHeader title={t('bots.picture.mascot', 'Mascot')} />
       )}
       <View
-        style={[styles.grid, { gap, minHeight: tabs.length > 1 ? 3 * tile + 2 * gap : 0 }]}
+        style={[
+          styles.grid,
+          { gap, minHeight: tabs.length > 1 ? mascotRows * tile + (mascotRows - 1) * gap : 0 }
+        ]}
         accessibilityRole="radiogroup"
         accessibilityLabel={
           tabs.find((entry) => entry.value === shown)?.label ?? t('bots.picture.mascot', 'Mascot')
