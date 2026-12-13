@@ -17,6 +17,7 @@ import {
 } from '../../provider-relay/app-provider-relays'
 import { CLAUDE_RELAY_WORK_MARKERS } from '../relay/claude-relay-markers'
 import { claudeLaunchToolsKey, claudeRelayKeepFor } from '../relay/claude-relay-kept-mode'
+import { forkClaudePluginsKey } from '../../fork-bots/fork-bot-plugins'
 import { forkClaudeFenceKey, plannedForkClaudeFence } from '../../fork-bots/fork-memory-fence'
 import { ClaudeRelaySpawnStandIn } from '../relay/claude-relay-spawn-stand-in'
 import { relayedClaudeChildTree } from '../relay/claude-relayed-child-tree'
@@ -134,10 +135,11 @@ export function createClaudeCodeProcessSpawn(
         // A key that can't be made leaves the note without one: a later reattach starts afresh.
         const toolsKey = await claudeLaunchToolsKey(launch?.options?.mcpServers).catch(() => '')
         const fenceKey = forkClaudeFenceKey(plannedForkClaudeFence(launch?.options)?.deny ?? [])
+        const pluginsKey = forkClaudePluginsKey(launch?.options)
         const kept = await launchRelayedProviderProcess(processLaunch, {
           chatKey: relayChatKey,
           markers: CLAUDE_RELAY_WORK_MARKERS,
-          keep: claudeRelayKeepFor(args, toolsKey, fenceKey),
+          keep: claudeRelayKeepFor(args, toolsKey, fenceKey, pluginsKey),
           inheritedEnv,
           only: 'spawn'
         })

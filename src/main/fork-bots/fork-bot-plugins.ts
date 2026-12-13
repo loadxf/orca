@@ -3,6 +3,7 @@
 // which outranks the account-wide choice both ways and also stops a switched-off plugin's hooks and
 // MCP servers (plan 18 trial 1, Claude Code 2.1.332). Codex 0.172 acts only on all plugins on or off
 // for a chat (a per-thread `features.plugins`), so a Codex-powered bot gets one switch.
+import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { ForkClaudePlugin } from '../../shared/fork-bots/fork-bots-settings-types'
@@ -131,6 +132,19 @@ export async function listClaudePlugins(
 }
 
 type ClaudeSettingsOverlay = { settings?: string | Record<string, unknown> }
+
+/** Short deterministic key of a Claude launch's `enabledPlugins` overlay, stored in a relayed launch's keep note. */
+export function forkClaudePluginsKey(options: ClaudeSettingsOverlay | undefined): string {
+  const overlay =
+    typeof options?.settings === 'object' && options.settings !== null ? options.settings : null
+  const entries = Object.entries(booleans(overlay?.enabledPlugins)).sort(([a], [b]) =>
+    a < b ? -1 : a > b ? 1 : 0
+  )
+  if (entries.length === 0) {
+    return 'none'
+  }
+  return createHash('sha256').update(JSON.stringify(entries)).digest('hex').slice(0, 16)
+}
 
 /** A Claude launch's options with its bot's plugin choices laid over the session's settings: a bot's
  *  chat, or an agent its chat started. */
