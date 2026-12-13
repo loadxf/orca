@@ -86,7 +86,8 @@ export const ConnectorBotPostRequestSchema = z.object({
   turnFor: ConnectorTurnForSchema.optional()
 })
 
-// Orca's mascots, by the id a bot's picture names; the connector holds each one's image.
+// The retired mascot set, by the id a bot's picture named; the connector holds each one's image. Orcas
+// with the F01-F15 mascots send only `upload`s (the host draws the icon), so these come from older ones.
 export const CONNECTOR_BOT_MASCOT_IDS = [
   'A1',
   'B1',

@@ -68,5 +68,5 @@ export const BOT_MASCOT_RIM_URLS: Record<BotMascotId, string> = {
   F15: F15Rim
 }
 
-/** A mascot as a picture draws it: on `color`, or the default sky blue when null. */
+/** A mascot as a picture draws it: on `color`, or the mascot's own swatch when null. */
 export type BotMascotPicture = { id: BotMascotId; color: string | null }

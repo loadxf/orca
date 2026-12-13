@@ -23,8 +23,8 @@ export function slackConfigTokenKind(text: string): 'refresh' | 'access' | null 
   return value.startsWith(SLACK_CONFIG_REFRESH_TOKEN_PREFIX) ? 'refresh' : null
 }
 
-// PUT `${bots}/<bot id>/avatar`: an upload's PNG (base64) and the version naming it. A mascot goes as a window's
-// drawing of it; the cloud's own mascot ids name only the retired set.
+// PUT `${bots}/<bot id>/avatar`: an upload's PNG (base64) and the version naming it. A mascot goes as the
+// host's drawing of it; the cloud's own mascot ids name only the retired set.
 export type ConnectorBotAvatarRequest = { v: 1; kind: 'upload'; version: string; png: string }
 
 export const ConnectorSlackGrantResponse = lazyZodSchema(() =>

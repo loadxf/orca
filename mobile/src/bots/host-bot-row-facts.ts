@@ -19,7 +19,7 @@ import type { botGroupStatusOf } from '../../../src/shared/bots/bot-group-status
 import type { botFoldLiveStatus } from '../../../src/shared/bots/bot-sidebar-workspaces'
 
 export type MobileBotAvatarSource =
-  /** `color` is its tile's, drawn behind the transparent picture; absent, the mascots' own sky blue. */
+  /** `color` is its tile's, drawn behind the transparent picture; absent, the mascot's own swatch. */
   | { kind: 'mascot'; id: BotMascotId; color?: string }
   /** A picture in hand, such as one just picked. */
   | { kind: 'image'; uri: string }

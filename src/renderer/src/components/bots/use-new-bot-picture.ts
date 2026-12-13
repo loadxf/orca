@@ -11,6 +11,8 @@ import { BOT_MASCOT_IDS, botMascotIdFrom, mascotAvatar } from '../../../../share
 import type { Bot } from '../../../../shared/bot-types'
 import { botErrorMessage } from './bot-presentation'
 import type { BotMascotPicture } from './bot-mascots'
+import { pictureTintFor } from './avatar-picture-tint'
+import { botMascotTile, DEFAULT_BOT_AVATAR_COLOR } from '../../../../shared/bots/bot-avatar-color'
 import {
   generatedPictureDescription,
   keepSavedPictureDescription
@@ -29,6 +31,19 @@ function firstMascot(chosen: string | undefined): BotPictureValue {
   }
 }
 
+/** The New bot dialog's band: a mascot's tile color, or an upload's background read when it was taken in;
+ *  null for an upload whose edge is transparent. */
+export function newBotPictureBand(
+  picture: Pick<NewBotPicture, 'shownUpload' | 'mascot'>
+): string | null {
+  if (picture.shownUpload) {
+    return pictureTintFor(picture.shownUpload)
+  }
+  return picture.mascot
+    ? botMascotTile(picture.mascot.id, picture.mascot.color)
+    : DEFAULT_BOT_AVATAR_COLOR
+}
+
 /** An uploaded picture, placed just after the mascot it was chosen from. */
 type NewBotUpload = { png: string; after: number }
 
@@ -42,7 +57,7 @@ export type NewBotPicture = {
   /** A picture taken by paste, drop or upload: it replaces the custom one in place, or lands beside the
    *  mascot shown. */
   placeUpload: (png: string) => void
-  /** The mascot's tile color; null is its own sky blue. */
+  /** The mascot's tile color; null is the mascot's own swatch. */
   color: string | null
   /** Absent when the host can't store a color. */
   onColorChange?: (color: string | null) => void

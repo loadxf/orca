@@ -1,8 +1,8 @@
 // A bot's picture becomes its Slack app's icon, and the picture the cloud's own pages show (GitHub's
 // choose page): the cloud gets the picture of each bot with a Slack app or a GitHub link whenever it
-// differs from the one last sent, and sets the icon itself. A mascot goes as the PNG a window drew of
-// its look (today's art on its tile color). Until one is drawn nothing goes: the cloud knows only the
-// retired mascots' ids, so the icon it shows stays until the drawing comes.
+// differs from the one last sent, and sets the icon itself. A mascot goes as the PNG the host draws of its
+// look (today's art on its tile color), never as a mascot id: the cloud knows only the retired mascots'
+// ids and art.
 import { createHash } from 'node:crypto'
 import { parseBotAvatar } from '../../shared/bot-avatar'
 import { type BotLookupIndex, createBotLookupIndex } from '../../shared/bots/bot-lookup-index'
@@ -101,7 +101,7 @@ export class BotAvatarSync {
     }
   }
 
-  /** A window drew the bot's icon for its look: what was sent without it goes again. */
+  /** An older window stored the bot's icon for its look: what was sent without it goes again. */
   iconStored(botId: string): void {
     this.icons.set(botId, (this.icons.get(botId) ?? 0) + 1)
     // A real step: a record whose save failed goes again too.
@@ -341,8 +341,9 @@ export class BotAvatarSync {
     this.pump()
   }
 
-  // The drawn icon for the mascot's look now, named by its bytes as an upload is; null when none is drawn
-  // yet. Kept per bot while its send is out; a missing one is kept until its look or icon changes.
+  // The icon for the mascot's look now, named by its bytes as an upload is: the one kept, else drawn by the
+  // host; null only when it can't be read or drawn. Kept per bot while its send is out; a missing one is kept
+  // until its look or icon changes.
   private async mascotIcon(bot: SyncedBot): Promise<{ version: string; png: string } | null> {
     const look = lookOf(bot)
     if (!look) {

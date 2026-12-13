@@ -8,7 +8,9 @@ import type { Bot } from '../../shared/bot-types'
 import { type ConnectorResult, SIGNED_OUT } from './connector-cloud-request'
 import { botSlackIconLook } from '../../shared/bots/bot-slack-icon'
 import { localBotHomeFilesystem } from '../bots/bot-home'
+import { makeTestBot } from '../../shared/bots/bot.test-fixture'
 import {
+  BotSlackIcons,
   readBotSlackIcon,
   readBotSlackIconShown,
   writeBotSlackIcon,
@@ -30,7 +32,7 @@ function chunk(type: string, data: Buffer): Buffer {
   return framed
 }
 
-// A real, blank square PNG: what a window's drawing is to the store; its size tells drawings apart.
+// A real, blank square PNG: a drawing as the store keeps it; its size tells drawings apart.
 function squarePng(size: number): Buffer {
   const header = Buffer.alloc(13)
   header.writeUInt32BE(size, 0)
@@ -61,7 +63,7 @@ function shownIn(folder: string): { shownRecords: BotSlackIconShownRecords } {
   }
 }
 
-it('sends a drawn icon only for the look the bot has now, and nothing before it is drawn', async () => {
+it('sends a drawn icon only for the look the bot has now, and nothing while none can be read', async () => {
   home = await mkdtemp(join(tmpdir(), 'bot-slack-icon-'))
   const folder = home
   let bot: Pick<Bot, 'id' | 'folderWorkspaceId' | 'avatar' | 'avatarColor' | 'slack' | 'github'> = {
@@ -102,7 +104,7 @@ it('sends a drawn icon only for the look the bot has now, and nothing before it 
       })
     })
   let sync = start()
-  // Nothing goes until a window draws the look, as the cloud's own art is only the retired mascots'.
+  // Nothing goes until the look's icon reads, as the cloud's own art is only the retired mascots'.
   const undrawn = async (): Promise<void> => {
     const before = reads
     const count = sent.length
@@ -136,6 +138,49 @@ it('sends a drawn icon only for the look the bot has now, and nothing before it 
   await undrawn()
   await drawn(540)
   expect(sent).toEqual(sent.map(() => expect.objectContaining({ kind: 'upload' })))
+})
+
+it("sends a mascot's first icon drawn by the host itself, with no window open", async () => {
+  home = await mkdtemp(join(tmpdir(), 'bot-slack-icon-'))
+  const folder = home
+  const bot = makeTestBot({
+    id: 'bot-1',
+    avatar: 'mascot:F09',
+    avatarColor: null,
+    slack: { appId: 'A1', teamId: 'T1' }
+  })
+  const icons = new BotSlackIcons({
+    filesystem: localBotHomeFilesystem,
+    root: () => folder,
+    bot: () => bot,
+    enabled: () => true,
+    serialize: (work) => work()
+  })
+  const sent: unknown[] = []
+  const sync = new BotAvatarSync({
+    bots: {
+      enabled: () => true,
+      list: () => [bot],
+      readAvatarImage: async () => null,
+      slackIcons: icons
+    },
+    cloud: () => ({
+      knownAccount: () => 'acct-1',
+      call: async <T extends z.ZodType>(
+        _path: string,
+        body: unknown,
+        schema: T
+      ): Promise<ConnectorResult<z.infer<T>>> => {
+        sent.push(body)
+        return { ok: true, value: schema.parse(undefined) }
+      }
+    })
+  })
+  sync.changed()
+  await vi.waitFor(() => expect(sent).toHaveLength(1), { timeout: 5000 })
+  const kept = await readBotSlackIcon(localBotHomeFilesystem, folder, bot)
+  expect(kept?.look).toBe('v3-F09-ffedd5')
+  expect(sent[0]).toMatchObject({ v: 1, kind: 'upload', png: kept!.png.toString('base64') })
 })
 
 it('reads an icon cut short by a crash as none, so it is drawn again', async () => {

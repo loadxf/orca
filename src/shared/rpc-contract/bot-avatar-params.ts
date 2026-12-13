@@ -37,7 +37,8 @@ export const BotAvatarRead = lazyZodSchema(() =>
   })
 )
 
-/** Whether a window should draw the bot's Slack icon for `look` (bots.avatar.slackIcon.wanted). */
+/** Whether a window should draw the bot's Slack icon for `look` (bots.avatar.slackIcon.wanted): kept
+ *  for older windows; this version's host draws its own and always answers no. */
 export const BotSlackIconWanted = lazyZodSchema(() =>
   z.object({
     botId: requiredString('Missing bot id'),

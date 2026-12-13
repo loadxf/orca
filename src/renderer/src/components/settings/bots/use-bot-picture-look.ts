@@ -15,7 +15,7 @@ export function useBotPictureLook(
   bot: Bot,
   update: (updates: BotUpdateParams['updates']) => Promise<Bot | null>
 ): {
-  /** The mascot's tile color shown; null is its own sky blue. */
+  /** The mascot's tile color shown; null is the mascot's own swatch. */
   color: string | null
   pickColor: (color: string | null) => void
   /** Saves a pick still waiting on its pause (Settings closing). */

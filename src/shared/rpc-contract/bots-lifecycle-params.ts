@@ -54,7 +54,7 @@ export const BotCreate = lazyZodSchema(() =>
     permissionMode: z.enum(AGENT_CHAT_PERMISSION_MODES).optional(),
     /** Absent, the bot gets a random mascot. */
     avatar: SettableBotAvatar.optional(),
-    /** Absent, the mascot's own sky blue. */
+    /** Absent, the mascot's own swatch. */
     avatarColor: BotAvatarColorSchema.optional(),
     /** A retired outfit an older client still sends: kept as stored, never drawn. */
     avatarOutfit: BotStoredOutfitSchema.optional(),
@@ -134,7 +134,7 @@ export const BotUpdate = lazyZodSchema(() =>
         /** The mascot revision visible when its color or outfit was picked. */
         lookAtEpoch: z.uuid().optional(),
         lookAtRevision: z.number().int().nonnegative().optional(),
-        /** null puts back the mascot's own sky blue. */
+        /** null puts back the mascot's own swatch. */
         avatarColor: BotAvatarColorSchema.nullable().optional(),
         /** As on create; null clears a retired outfit. */
         avatarOutfit: BotStoredOutfitSchema.nullable().optional(),

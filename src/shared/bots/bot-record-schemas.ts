@@ -154,7 +154,7 @@ export const BotSchema = lazyZodSchema(() =>
     agent: z.enum(BOT_AGENTS),
     /** Read with a retired mascot's id replaced by its stand-in's, so the next save stores the new one. */
     avatar: z.string().nullable().transform(normalizeBotAvatar),
-    /** The mascot's tile color; absent or null, its own sky blue. Older hosts drop it. */
+    /** The mascot's tile color; absent or null, the mascot's own swatch. Older hosts drop it. */
     avatarColor: BotAvatarColorSchema.nullable().optional().catch(undefined),
     /** What the mascot wore before outfits were retired; kept as stored, never drawn. */
     avatarOutfit: BotStoredOutfitSchema.nullable().optional().catch(undefined),

@@ -4,22 +4,27 @@ import { ColorPicker } from '@/components/ui/color-picker'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
-import {
-  BOT_AVATAR_COLORS,
-  DEFAULT_BOT_AVATAR_COLOR
-} from '../../../../shared/bots/bot-avatar-color'
+import type { BotMascotId } from '../../../../shared/bot-avatar'
+import { BOT_AVATAR_COLORS, BOT_MASCOT_SWATCHES } from '../../../../shared/bots/bot-avatar-color'
 
-/** The mascot's tile color: the swatches, then any color. */
+const SWATCH_CLASS =
+  'size-4 cursor-pointer rounded-full border border-black/10 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:border-white/15'
+const PICKED_CLASS = 'ring-2 ring-foreground ring-offset-2 ring-offset-popover'
+
+/** The mascot's tile color: its own swatch (no color saved), the palette, then any color. */
 function BotPictureColors({
+  mascot,
   color,
   onChange
 }: {
+  mascot: BotMascotId
   color: string | null
   onChange: (color: string | null) => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const current = color ?? DEFAULT_BOT_AVATAR_COLOR
-  const isCustom = !BOT_AVATAR_COLORS.some((swatch) => swatch === current)
+  const own = BOT_MASCOT_SWATCHES[mascot]
+  const current = color ?? own
+  const isCustom = color !== null && !BOT_AVATAR_COLORS.some((swatch) => swatch === color)
   const names: Record<(typeof BOT_AVATAR_COLORS)[number], string> = {
     '#b3dbf4': t('bots.new.colorSky', 'Sky'),
     '#ffffff': t('bots.new.colorWhite', 'White'),
@@ -39,25 +44,33 @@ function BotPictureColors({
       aria-label={t('bots.new.pictureColor', 'Background color')}
       className="contents"
     >
+      <button
+        type="button"
+        aria-label={t('bots.new.colorMascot', 'Mascot color')}
+        aria-pressed={color === null}
+        style={{ backgroundColor: own }}
+        onClick={() => onChange(null)}
+        className={cn(SWATCH_CLASS, color === null && PICKED_CLASS)}
+      />
       {BOT_AVATAR_COLORS.map((swatch) => (
         <button
           key={swatch}
           type="button"
           aria-label={names[swatch]}
-          aria-pressed={swatch === current}
+          aria-pressed={swatch === color}
           style={{ backgroundColor: swatch }}
-          onClick={() => onChange(swatch === DEFAULT_BOT_AVATAR_COLOR ? null : swatch)}
-          className={cn(
-            'size-4 cursor-pointer rounded-full border border-black/10 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:border-white/15',
-            swatch === current && 'ring-2 ring-foreground ring-offset-2 ring-offset-popover'
-          )}
+          onClick={() => onChange(swatch)}
+          className={cn(SWATCH_CLASS, swatch === color && PICKED_CLASS)}
         />
       ))}
       {isCustom ? (
         <span
           aria-hidden
           style={{ backgroundColor: current }}
-          className="size-4 rounded-full border border-black/10 ring-2 ring-foreground ring-offset-2 ring-offset-popover dark:border-white/15"
+          className={cn(
+            'size-4 rounded-full border border-black/10 dark:border-white/15',
+            PICKED_CLASS
+          )}
         />
       ) : null}
       <Tooltip>
@@ -88,15 +101,17 @@ function BotPictureColors({
 
 /** The mascot's look under the carousel: its tile color. */
 export function BotPictureLook({
+  mascot,
   color,
   onColorChange
 }: {
+  mascot: BotMascotId
   color: string | null
   onColorChange: (color: string | null) => void
 }): React.JSX.Element {
   return (
     <div className="mt-2 flex flex-wrap items-center justify-center gap-1">
-      <BotPictureColors color={color} onChange={onColorChange} />
+      <BotPictureColors mascot={mascot} color={color} onChange={onColorChange} />
     </div>
   )
 }

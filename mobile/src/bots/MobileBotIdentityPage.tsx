@@ -10,10 +10,7 @@ import {
   parseBotAvatar,
   type BotMascotId
 } from '../../../src/shared/bot-avatar'
-import {
-  BOT_AVATAR_COLORS,
-  DEFAULT_BOT_AVATAR_COLOR
-} from '../../../src/shared/bots/bot-avatar-color'
+import { BOT_AVATAR_COLORS } from '../../../src/shared/bots/bot-avatar-color'
 import { BOT_NAME_MAX_LENGTH } from '../../../src/shared/bot-types'
 import type { BotUpdateParams } from '../../../src/shared/rpc-contract/bots-params'
 import { TextField } from '../components/composer-input/TextField'
@@ -135,10 +132,11 @@ export function MobileBotIdentityPage(props: {
 
   const gap = spacing.sm
   const tile = width > 0 ? Math.floor((width - gap * (COLUMNS - 1)) / COLUMNS) : 0
-  const current = color ?? DEFAULT_BOT_AVATAR_COLOR
-  const swatches: readonly string[] = BOT_AVATAR_COLORS.some((swatch) => swatch === current)
-    ? BOT_AVATAR_COLORS
-    : [...BOT_AVATAR_COLORS, current]
+  // The mascot's own swatch first, saved as no color; then the palette, and a saved color outside it.
+  const swatches: readonly (string | null)[] =
+    color === null || BOT_AVATAR_COLORS.some((swatch) => swatch === color)
+      ? [null, ...BOT_AVATAR_COLORS]
+      : [null, ...BOT_AVATAR_COLORS, color]
   const locked = props.disabled || busy
   const colorNames: Record<string, string> = {
     '#b3dbf4': t('bots.picture.colorSky', 'Sky'),
@@ -214,11 +212,15 @@ export function MobileBotIdentityPage(props: {
           : shown === 'color' && mascot
             ? swatches.map((swatch) => (
                 <Tile
-                  key={swatch}
-                  label={colorNames[swatch] ?? swatch}
-                  checked={swatch === current}
+                  key={swatch ?? 'mascot'}
+                  label={
+                    swatch === null
+                      ? t('bots.picture.colorMascot', 'Mascot color')
+                      : (colorNames[swatch] ?? swatch)
+                  }
+                  checked={swatch === color}
                   disabled={locked}
-                  onPress={() => setColor(swatch === DEFAULT_BOT_AVATAR_COLOR ? null : swatch)}
+                  onPress={() => setColor(swatch)}
                   avatar={look(mascot, swatch)}
                   size={tile}
                 />

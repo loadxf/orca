@@ -302,7 +302,11 @@ export function BotPicturePicker({
         <BotPictureRowFold open={!generating}>
           {onColorChange ? (
             <BotPictureRowFold open={pictureTakesLook(value, custom)}>
-              <BotPictureLook color={color} onColorChange={onColorChange} />
+              <BotPictureLook
+                mascot={BOT_MASCOT_IDS[mascotIndex] ?? BOT_MASCOT_IDS[0]}
+                color={color}
+                onColorChange={onColorChange}
+              />
             </BotPictureRowFold>
           ) : null}
           {uploadLine}

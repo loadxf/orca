@@ -3,10 +3,7 @@ import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import type { MobileBotAvatarSource } from './host-bot-row-facts'
 import { useBotAvatarUpload } from './bot-avatar-uploads'
 import { mobileBotMascotAsset, mobileBotMascotRimAsset } from './mobile-bot-mascot-assets'
-import {
-  DEFAULT_BOT_AVATAR_COLOR,
-  isDarkBotAvatarColor
-} from '../../../src/shared/bots/bot-avatar-color'
+import { botMascotTile, isDarkBotAvatarColor } from '../../../src/shared/bots/bot-avatar-color'
 
 /** A bot at the top of a page (create, identity, import, share); an inline one, beside rows, takes 48. */
 export const BOT_HERO_FACE = 72
@@ -45,7 +42,7 @@ export function MobileBotAvatar({
     )
   }
   // The mascot pictures are transparent: their tile color goes behind, and on a dark one the light rim.
-  const color = avatar.color ?? DEFAULT_BOT_AVATAR_COLOR
+  const color = botMascotTile(avatar.id, avatar.color)
   // A bundled picture keeps its own pixel size unless told otherwise.
   const layer = { width: size, height: size }
   return (

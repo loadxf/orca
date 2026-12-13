@@ -64,8 +64,8 @@ export const BOTS_ITEM_COMMENT_SKIPPED_RUNTIME_CAPABILITY = 'bots.item-comment-s
 // update refuses the field, so clients offer the colors only where this is advertised.
 export const BOTS_AVATAR_COLOR_RUNTIME_CAPABILITY = 'bots.avatar-color.v1' as const
 
-// Host keeps a window's drawing of a mascot's look as the bot's Slack icon (bots.avatar.slackIcon.wanted, .upload);
-// an older host sends Slack the plain mascot, so a window draws one only where this is advertised.
+// Host sends Slack a drawing of a mascot's look, tile color included: this version's host draws it itself,
+// an older one kept a window's (bots.avatar.slackIcon.wanted, .upload). A host without it sends the plain mascot.
 export const BOTS_SLACK_ICON_RUNTIME_CAPABILITY = 'bots.slack-icon.v1' as const
 
 // Host takes chat image attachments on group room posts (bots.groups.send `images`, store `@path`s in text)

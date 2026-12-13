@@ -1,11 +1,16 @@
 import { defineFixture } from '../../component-fixtures/component-fixture'
-import { BOT_MASCOT_IDS } from '../../../../shared/bot-avatar'
+import { BOT_MASCOT_IDS, WILLY_DEFAULT_AVATAR_VERSION } from '../../../../shared/bot-avatar'
 import { cn } from '@/lib/class-names'
 import { BotAvatarTile } from './BotAvatar'
+import { bundledBotUploadSrc } from './bot-avatar-image'
 
-// Every mascot at the sizes rows and chats draw it, cropped as each surface does, on a light and a dark tile.
+// Every mascot at the sizes rows and chats draw it, cropped as each surface does: on its own swatch, a
+// chosen light tile, either side of the rim's luminance boundary (0.18), and Ink. Willy's bundled picture last.
 const TILES = [
-  { label: 'Default', color: null },
+  { label: 'Swatch', color: null },
+  { label: 'Pink', color: '#f4c4cf' },
+  { label: '#767676', color: '#767676' },
+  { label: '#757575', color: '#757575' },
   { label: 'Ink', color: '#1f2126' }
 ] as const
 const CROPS = [
@@ -36,6 +41,18 @@ function MascotSizes(): React.JSX.Element {
           </div>
         ))
       )}
+      <div className="flex items-center gap-2">
+        <span className="w-28 shrink-0">Willy</span>
+        {CROPS.map((crop) => (
+          <BotAvatarTile
+            key={crop.label}
+            src={bundledBotUploadSrc(WILLY_DEFAULT_AVATAR_VERSION) ?? null}
+            mascot={null}
+            fallback="W"
+            className={cn(crop.className)}
+          />
+        ))}
+      </div>
     </div>
   )
 }

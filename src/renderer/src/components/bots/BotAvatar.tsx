@@ -5,10 +5,7 @@ import { bundledBotUploadSrc, useBotAvatarLook } from './bot-avatar-image'
 import type { BotOnHost } from '@/lib/bot-hosts'
 import { botFallback } from '../../../../shared/bots/bot-avatar-fallback'
 import { parseBotAvatar } from '../../../../shared/bot-avatar'
-import {
-  DEFAULT_BOT_AVATAR_COLOR,
-  isDarkBotAvatarColor
-} from '../../../../shared/bots/bot-avatar-color'
+import { botMascotTile, isDarkBotAvatarColor } from '../../../../shared/bots/bot-avatar-color'
 import { BOT_MASCOT_RIM_URLS, BOT_MASCOT_URLS, type BotMascotPicture } from './bot-mascots'
 import { useBotPictureGenerating } from './avatar-generation-requests'
 
@@ -77,7 +74,7 @@ export function BotAvatarTile({
   /** A new picture is being made: a light veil with a spinner, the current face still showing. */
   generating?: boolean
 }): React.JSX.Element {
-  const tile = mascot ? (mascot.color ?? DEFAULT_BOT_AVATAR_COLOR) : null
+  const tile = mascot ? botMascotTile(mascot.id, mascot.color) : null
   return (
     <span
       aria-hidden
