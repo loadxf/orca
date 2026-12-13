@@ -1,7 +1,7 @@
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
 import { cn } from '@/lib/class-names'
 import type { Bot } from '../../../../shared/bot-types'
-import { useBotAvatarLook } from './bot-avatar-image'
+import { bundledBotUploadSrc, useBotAvatarLook } from './bot-avatar-image'
 import type { BotOnHost } from '@/lib/bot-hosts'
 import { botFallback } from '../../../../shared/bots/bot-avatar-fallback'
 import { parseBotAvatar } from '../../../../shared/bot-avatar'
@@ -37,8 +37,7 @@ export function BotAvatar({
   )
 }
 
-/** A bot on another computer, by the avatar its mail carried: its mascot or emoji, else its initial
- *  (an upload stays on that computer). */
+/** A bot on another computer, using the picture its mail carried when the art is bundled here. */
 export function CarriedBotAvatar({
   name,
   avatar,
@@ -49,9 +48,10 @@ export function CarriedBotAvatar({
   className?: string
 }): React.JSX.Element {
   const parsed = parseBotAvatar(avatar)
+  const bundled = parsed?.kind === 'upload' ? bundledBotUploadSrc(parsed.version) : undefined
   return (
     <BotAvatarTile
-      src={parsed?.kind === 'mascot' ? BOT_MASCOT_URLS[parsed.id] : null}
+      src={parsed?.kind === 'mascot' ? BOT_MASCOT_URLS[parsed.id] : (bundled ?? null)}
       fallback={botFallback({ name, avatar })}
       className={className}
     />

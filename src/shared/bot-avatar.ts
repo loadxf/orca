@@ -39,6 +39,8 @@ export const PICKABLE_BOT_MASCOT_IDS = BOT_MASCOT_IDS.filter(
 
 /** An upload, stored as this file in the bot's home. */
 export const BOT_AVATAR_FILE = 'avatar.png'
+/** SHA-256 prefix of the bundled Willy PNG, using the same identity as a saved upload. */
+export const WILLY_DEFAULT_AVATAR_VERSION = '10ed1efd17bc91c8'
 /** Uploads are cropped square to this size: Slack's app icons take 512 to 2000 px. */
 export const BOT_AVATAR_SIZE = 512
 export const MAX_BOT_AVATAR_SIZE = 2000

@@ -7,7 +7,9 @@ import type { Store } from '../persistence/loading-store/store'
 import { BOT_AVATAR_FILE, mascotAvatar } from '../../shared/bot-avatar'
 import { RuntimeProjectGroupController } from '../runtime/repositories/runtime-project-group-controller'
 import { BotController } from './bot-controller'
-import { botsRootFolder, localBotHomeFilesystem } from './bot-home'
+import { botsRootFolder, localBotHomeFilesystem, writeBotHome } from './bot-home'
+import { ForkStore } from '../fork-store/fork-store'
+import { giveAssistantDefaultPicture } from '../fork-assistant/assistant-default-picture'
 
 /** A PNG header for a square image; `salt` changes the bytes without changing the size. */
 function squarePng(size: number, salt = 0): Uint8Array {
@@ -72,6 +74,35 @@ describe('BotController', () => {
   })
 
   describe('avatar revision', () => {
+    it('recovers a committed Willy avatar migration when the profile save was interrupted', async () => {
+      const bot = await bots.create({ name: 'Willy', avatar: mascotAvatar('R3') })
+      const old = {
+        ...bot,
+        avatar: 'upload:acb9f6c7f5a03548',
+        avatarRevision: 1,
+        generatedOverMascot: 'mascot:R3'
+      }
+      await writeBotHome(localBotHomeFilesystem, join(botsRoot(), 'willy'), old)
+      store.saveBot(old)
+      const fork = ForkStore.inMemory()
+      fork.write('assistant', 'default-picture', { botId: bot.id, givenAt: 1 })
+      const png = readFileSync('resources/bot-avatars/willy-fas-03.png')
+      const host = { bots, readDefaultPicture: async () => png }
+
+      const failSave = vi.spyOn(store, 'saveBot').mockImplementationOnce(() => {
+        throw new Error('interrupted')
+      })
+      await expect(giveAssistantDefaultPicture(host, fork, old)).rejects.toThrow('interrupted')
+      failSave.mockRestore()
+
+      const recovered = await giveAssistantDefaultPicture(host, fork, old)
+      expect(recovered.avatar).toBe('upload:10ed1efd17bc91c8')
+      expect(recovered.avatarRevision).toBe(2)
+      expect(bots.list().find((entry) => entry.id === bot.id)?.avatar).toBe(recovered.avatar)
+      expect(await bots.readAvatarImage(bot.id)).toEqual(png)
+      expect((await giveAssistantDefaultPicture(host, fork, recovered)).avatarRevision).toBe(2)
+    })
+
     it('bumps on every picture, color or outfit write, the same value again included, and not on a rename', async () => {
       const bot = await bots.create({ name: 'Reviewer', avatar: mascotAvatar('A1') })
       expect(bot.avatarRevision).toBeUndefined()

@@ -1,6 +1,6 @@
 // Where Orca has its window: make the assistant now if bots are on, and again whenever bots turn on.
 import { readFile } from 'node:fs/promises'
-import assistantPicturePath from '../../../resources/bot-avatars/assistant-orca.png?asset'
+import assistantPicturePath from '../../../resources/bot-avatars/willy-fas-03.png?asset'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import type { Store } from '../persistence/loading-store/store'
 import { getActiveForkStore } from '../fork-store/fork-store'

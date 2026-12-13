@@ -43,6 +43,7 @@ function botsHost(): AssistantHost & { made: Bot[] } {
         return bot
       },
       endFirstRun: async () => {},
+      generationRevision: async () => ({ revision: 0 }),
       setAvatarImage: async (id) => made.find((entry) => entry.id === id) ?? made[0]
     },
     newBotAgent: async () => 'codex',
