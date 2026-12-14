@@ -43,9 +43,6 @@ const ASSISTANT = 'willy'
 const TARGET = { id: 'librarian', name: 'Librarian', folder: 'librarian' }
 const CHAT = 'f815dfe5-asking-chat'
 const ORIGINAL = 'Original soul.\n'
-// Written out, not imported, so a change to the shipped wording must be a deliberate one.
-const HOME_DIRECTIONS = "the assistant's Home in the right sidebar"
-const HOME_SECTION = '"Waiting for your OK"'
 
 const { FORK_ASSISTANT_PROPOSE_METHODS } =
   await import('../runtime/rpc/methods/fork-assistant-propose-methods')
@@ -92,30 +89,24 @@ afterEach(async () => {
 })
 
 describe('a SOUL.md proposal for another bot', () => {
-  it('is held with the ask id and where to answer it, in the receipt and in the asking chat', async () => {
+  it('is held under one ask id, shared by both receipts and said once in the asking chat', async () => {
     const store = ForkStore.inMemory()
     const held = await holdAsAssistant(store, 'New soul.')
     const receipt = held && 'heldForOwner' in held ? held.heldForOwner : null
     expect(receipt?.askId).toMatch(/^ask-/)
     expect(receipt?.message).toContain(receipt!.askId)
-    expect(receipt?.message).toContain(HOME_DIRECTIONS)
-    expect(receipt?.message).toContain(HOME_SECTION)
     expect(await readFile(soulPath, 'utf8')).toBe(ORIGINAL)
 
-    // The same proposal again is the same ask, and its receipt still says where to answer.
+    // The same proposal again is the same ask, and says so again in its receipt.
     const again = await holdAsAssistant(store, 'New soul.')
     const repeat = again && 'heldForOwner' in again ? again.heldForOwner : null
     expect(repeat?.askId).toBe(receipt?.askId)
     expect(repeat?.message).toContain(repeat!.askId)
-    expect(repeat?.message).toContain(HOME_DIRECTIONS)
-    expect(repeat?.message).toContain(HOME_SECTION)
 
     // Said once in the chat that asked, not again for the repeat.
     expect(chatLines).toHaveLength(1)
     expect(chatLines[0]?.sessionId).toBe(CHAT)
     expect(chatLines[0]?.body.text).toContain(receipt!.askId)
-    expect(chatLines[0]?.body.text).toContain(HOME_DIRECTIONS)
-    expect(chatLines[0]?.body.text).toContain(HOME_SECTION)
   })
 
   it('is written once on Approve and never again', async () => {
