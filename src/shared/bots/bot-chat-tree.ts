@@ -58,6 +58,8 @@ export type BotChatTreeChat = {
   tab?: boolean
   /** A thread the bot started on its own that the owner has not opened yet. */
   unseen?: boolean
+  /** A side chat nobody has written in yet, listed only while its tab is open. Absent from older hosts. */
+  empty?: true
   /** A terminal-only automation run, listed as a chat of its own: opening it reveals its terminal. */
   run?: { automationId: string; runId: string; worktreeId?: string; paneKey?: string }
   /** Line 2: the last thing said. */
@@ -106,6 +108,28 @@ function orderRank(chat: BotChatTreeChat): number {
 /** Chats waiting on the owner, then replying, then newest; closed last. Home Chat is not pinned. */
 export function orderBotChats(chats: readonly BotChatTreeChat[]): BotChatTreeChat[] {
   return [...chats].sort((a, b) => orderRank(a) - orderRank(b) || b.lastActiveAt - a.lastActiveAt)
+}
+
+/** The chat a bot's row opens: its most recently active open chat with something in it, as Recents
+ *  ranks them; null when it has none, so the row lands on its Home Chat. A group room's session is
+ *  the room's, and a terminal-only run has no chat. */
+export function latestBotChatId(chats: readonly BotChatTreeChat[]): string | null {
+  let latest: BotChatTreeChat | null = null
+  for (const chat of chats) {
+    if (
+      chat.closed ||
+      chat.empty ||
+      chat.run ||
+      !chat.chatId ||
+      isBotGroupMemberSession(chat.chatId)
+    ) {
+      continue
+    }
+    if (!latest || chat.lastActiveAt > latest.lastActiveAt) {
+      latest = chat
+    }
+  }
+  return latest?.chatId ?? null
 }
 
 /** Something in it runs, replies or waits on the owner. */

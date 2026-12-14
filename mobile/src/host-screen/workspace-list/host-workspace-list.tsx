@@ -31,7 +31,7 @@ import { useRepoLookById } from '../catalog/host-repo-looks'
 import { HostProjectsSectionHeader, HostSectionHeader } from './host-section-header'
 import { PROJECTS_SECTION_GROUP_KEY } from '../../../../src/shared/sidebar-list/sections/group-keys'
 import { useSlowPendingKeys } from './use-slow-pending-keys'
-import { useHostBotNewChat } from './use-host-bot-new-chat'
+import { useHostBotRowChat } from './use-host-bot-row-chat'
 import { useHostBotOptions } from './use-host-bot-options'
 import { useHostFoldAll } from './use-host-fold-all'
 import { FoldAllButton } from '../../components/list/FoldAllButton'
@@ -156,7 +156,7 @@ export function HostWorkspaceList({
   const toggleCollapsed = folds.toggle
   const { setActionTarget } = state
   const { openWorktreeSession, setWorktreeUnread, togglePin } = actions
-  const startBotChat = useHostBotNewChat(controller)
+  const openBotChat = useHostBotRowChat(controller)
   const { open: openBotOptions, sheet: botOptionsSheet } = useHostBotOptions(controller)
   const canCreate = connState === 'connected' && !isReadOnly
   const { pinnedIds } = state
@@ -265,7 +265,7 @@ export function HostWorkspaceList({
               unsavedName={unsavedRename(renameDrafts, hostId, item)}
               pairedHostId={hostId ?? null}
               client={controller.client}
-              onBotNewChat={startBotChat}
+              onBotOpen={openBotChat}
               onBotOptions={openBotOptions}
               // worktree.set resolves git worktrees only, so a folder workspace offers no swipe.
               {...(swipeable(item, view)
@@ -300,7 +300,7 @@ export function HostWorkspaceList({
       toggleWorktreeLineage,
       offline,
       controller.client,
-      startBotChat,
+      openBotChat,
       openBotOptions
     ]
   )

@@ -31,7 +31,7 @@ import {
   useBotLatestChatCondition,
   useBotUnreadChatCount
 } from '../fork-bots/use-bot-unread-chat-count'
-import { startBotRowChat } from '../fork-bots/start-bot-row-chat'
+import { openBotRowChat } from '../fork-bots/open-bot-row-chat'
 import { ChatConditionBadge } from '../fork-bots/ChatConditionBadge'
 import { AssistantNameTag } from '../fork-assistant/AssistantNameTag'
 
@@ -95,7 +95,7 @@ export function BotRow({
   // Opening never unfolds; only the chevron folds. A double-click's second click renames, a held key repeats.
   const open = (event: { detail: number; repeat?: boolean }): void => {
     if (!(event.detail > 1 || event.repeat) && openBotFromSidebar(bot, onOpen) && !offline) {
-      startBotRowChat(bot)
+      openBotRowChat(bot)
     }
   }
   return (
