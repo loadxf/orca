@@ -70,6 +70,11 @@ export type StructuredAgentSessionDeliveryLoopDeps = {
     body: AgentJournalMessageItem | null | undefined
   ) => void
   observesProviderInput?: (sessionId: string) => boolean
+  prepareProviderInput?: (
+    sessionId: string,
+    next: AgentJournalSubmission,
+    body: AgentJournalMessageItem
+  ) => Promise<void>
   currentWork: (sessionId: string) => Promise<StructuredAgentSessionObservedWork | null>
   readWork: (sessionId: string) => JournalWorkReader
   /** Publish row-free changes in current work. */

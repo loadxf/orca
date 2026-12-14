@@ -17,7 +17,7 @@ import {
 import { AgentSessionRecoveryCapsule } from '../../../../runtime/agent-session/records/agent-session-recovery-capsule'
 import { StructuredAgentSessionHost } from '../structured-agent-session-host'
 
-import type { StructuredAgentSessionHostDeps } from '../structured-agent-session-host-types'
+import type { StructuredAgentSessionHostDeps as HostDeps } from '../structured-agent-session-host-types'
 import {
   HOST_TEST_NOW as NOW,
   HOST_TEST_SESSION as DEFAULT_SESSION,
@@ -45,17 +45,17 @@ export async function createQueuedMessageTestRig(
   options: QueuedRigProviderOptions & {
     sessionId?: string
     legacyInputs?: true
-    idleSweep?: StructuredAgentSessionHostDeps['idleSweep']
+    idleSweep?: HostDeps['idleSweep']
     now?: () => number
     /** Teardown records its restart offers, which `restartOffers` lists. */
     recoveryCapsule?: true
     location?: AgentSessionExecutionLocation
     /** Defaults to indeterminate. */
-    probeOwner?: StructuredAgentSessionHostDeps['probeOwner']
-    onRequestFailure?: StructuredAgentSessionHostDeps['onRequestFailure']
-    usageLimitAutoContinue?: StructuredAgentSessionHostDeps['usageLimitAutoContinue']
+    probeOwner?: HostDeps['probeOwner']
+    onRequestFailure?: HostDeps['onRequestFailure']
+    usageLimitAutoContinue?: HostDeps['usageLimitAutoContinue']
     /** Other host hooks a case sets, such as its turn context or queued-message gates. */
-    hostDeps?: Partial<StructuredAgentSessionHostDeps>
+    hostDeps?: Partial<HostDeps> | ((store: HostDeps['store']) => Partial<HostDeps>)
     attach?: Parameters<typeof hostTestAttachParams>[1]
   } = {}
 ) {
@@ -80,7 +80,7 @@ export async function createQueuedMessageTestRig(
       usageLimitAutoContinue: options.usageLimitAutoContinue,
       ...(options.probeOwner ? { probeOwner: options.probeOwner } : {}),
       ...(options.idleSweep ? { idleSweep: options.idleSweep } : {}),
-      ...options.hostDeps,
+      ...(typeof options.hostDeps === 'function' ? options.hostDeps(store) : options.hostDeps),
       ...(options.recoveryCapsule ? { recoveryCapsule: new AgentSessionRecoveryCapsule(root) } : {})
     })
   let host = makeHost()

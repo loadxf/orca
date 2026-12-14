@@ -15,8 +15,6 @@ import { botSessionInstructions } from '../bots/bot-session-instructions'
 import { botLaunchedTurnRules, withBotRulesUpdate } from '../bots/bot-turn-rules-update'
 import { mintAgentSessionOperationId } from '../runtime/orchestration/mailbox/structured-pointer/structured-pointer-operation-id'
 import { forkCallerTokens } from '../fork-bots/fork-caller-tokens'
-import { registerAssistantAskHandlers } from '../ipc/fork-bots/assistant-ask-handlers'
-import type { IpcHandleListener } from '../ipc/lazy-ipc-handle-group'
 import {
   mintStructuredWorkerHandle,
   mintStructuredWorkerPaneKey,
@@ -49,6 +47,7 @@ import {
   db,
   profile,
   call,
+  assistantAskIpc,
   sendMessage,
   turn
 } from './assistant-owner-chat-rpc.test-fixture'
@@ -93,22 +92,6 @@ function startProjectWorker(session: string, worktree: string, acting = session)
     undefined,
     acting
   )
-}
-
-function assistantAskIpc() {
-  const handlers = new Map<string, IpcHandleListener>()
-  registerAssistantAskHandlers({ handle: (key, handler) => handlers.set(key, handler) }, runtime)
-  return (key: string, main: boolean, params: unknown) => {
-    const mainFrame = {}
-    const handler = handlers.get(`forkBots:${key}`)
-    if (!handler) {
-      throw new Error(`Missing handler: ${key}`)
-    }
-    const frames = { sender: { mainFrame }, senderFrame: main ? mainFrame : {} }
-    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: these handlers only compare sender and main frame identity.
-    const event = frames as Parameters<IpcHandleListener>[0]
-    return handler(event, params)
-  }
 }
 
 describe('the assistant in a verified owner turn', () => {

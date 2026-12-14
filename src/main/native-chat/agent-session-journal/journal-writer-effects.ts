@@ -73,6 +73,7 @@ export type JournalReceiptRowBinding = {
   kinds?: readonly JournalRow['kind'][]
   answer: 'journal-row' | 'prompt-answer' | CommandReceiptResult
   absent?: CommandReceiptResult
+  ownerInputFingerprint?: string
 }
 
 export type JournalWriterEffectResult =
@@ -184,6 +185,13 @@ function boundReceipt(
               ? row.promptAnswer
               : promptRowAnswer('v' in row ? row : undefined)
           )
-        : { kind: 'journal-row', epoch: row.epoch, sequence: row.seq }
+        : {
+            kind: 'journal-row',
+            epoch: row.epoch,
+            sequence: row.seq,
+            ...(binding.ownerInputFingerprint
+              ? { ownerInputFingerprint: binding.ownerInputFingerprint }
+              : {})
+          }
   }
 }

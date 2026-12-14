@@ -104,11 +104,8 @@ export async function acquireAcpStructuredSession(input: {
       early.push(deliver)
     }
   }
-  const { connect, processLaunch, shared, relayed, spawning } = await relayAcpStructuredLaunch(
-    input,
-    launch,
-    closedBeforeSpawn
-  )
+  const { connect, processLaunch, shared, relayed, spawning, confirmSpawn } =
+    await relayAcpStructuredLaunch(input, launch, closedBeforeSpawn)
   const sharedTools = shared.take(relayed?.reattached === true)
   const launchPermission = await keptAcpLaunchPermission(spec, relayed, launch, run)
   // Cancellation owns no connection yet: the relayed agent goes as a tracked one would.
@@ -237,6 +234,7 @@ export async function acquireAcpStructuredSession(input: {
   }
   await identity.onSpawned(pid)
   const process = await identity.read(pid)
+  confirmSpawn(connection, process.spawnToken)
   const child: childState.AcpStructuredChild = {
     events,
     sessionId,

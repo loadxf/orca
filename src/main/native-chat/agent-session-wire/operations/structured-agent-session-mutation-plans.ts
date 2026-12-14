@@ -98,18 +98,21 @@ export type MutationCommandReceipt<TValue> = {
   unwritten?: (value: TValue, ctx: AgentSessionTurnContext) => CommandReceiptResult | null
 }
 
-function submissionOrDraftReceipt<TValue>(clientMessageId: string): MutationCommandReceipt<TValue> {
+function submissionOrDraftReceipt<TValue>(
+  clientMessageId: string,
+  ownerInputFingerprint?: string
+): MutationCommandReceipt<TValue> {
+  const owner = ownerInputFingerprint ? { ownerInputFingerprint } : {}
+  const draft = { kind: 'queued-draft' as const, messageId: clientMessageId, ...owner }
   return {
     binding: {
       at: 'last',
       kinds: ['submission'],
       answer: 'journal-row',
-      absent: { kind: 'queued-draft', messageId: clientMessageId }
+      absent: draft,
+      ...owner
     },
-    result: (row) =>
-      row
-        ? journalRowReceiptResult(row, 'submission')
-        : { kind: 'queued-draft', messageId: clientMessageId }
+    result: (row) => (row ? { ...journalRowReceiptResult(row, 'submission'), ...owner } : draft)
   }
 }
 
@@ -128,6 +131,7 @@ export function sendPlan(
   params: StructuredAgentSessionSendMutation & {
     retryUnknown?: true
     userSend?: true
+    assistantOwnerSend?: true
     /** Host-sent personal text; userSend always implies this. */
     personsMessage?: true
     beforeRun?: () => void | Promise<void>
@@ -139,7 +143,12 @@ export function sendPlan(
     method: 'agentSession.send',
     operationIdScope: 'global',
     conversationWrite: true,
-    commandReceipt: submissionOrDraftReceipt(clientMessageId),
+    commandReceipt: submissionOrDraftReceipt(
+      clientMessageId,
+      params.assistantOwnerSend
+        ? agentSessionSendBodyFingerprint(params.envelope.sessionId, params.body)
+        : undefined
+    ),
     // Control fields affect operation identity; submission echo matching hashes only the body.
     fields: agentSessionSendFields(params),
     recoverUnknownFromDurableState: true,

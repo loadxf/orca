@@ -165,7 +165,31 @@ export function appendAgentSessionProviderHandleLink(
   chain: AgentSessionProviderHandleChain,
   link: AgentSessionProviderHandleLink
 ): AgentSessionProviderHandleLink[] {
-  return appendLink(chain, link, false)
+  const head = agentSessionProviderHandleChainHead(chain)
+  if (
+    !head ||
+    !isAgentSessionProviderHandleLink(link) ||
+    link.origin !== 'resumed' ||
+    link.mintedAtFence <= head.mintedAtFence
+  ) {
+    return appendLink(chain, link, false)
+  }
+  // Keep the latest fence proof for identical consecutive resumes without losing lineage edges.
+  let end = chain.length
+  for (let index = chain.length - 1; index >= 0; index -= 1) {
+    const prior = chain[index]!
+    if (
+      prior.origin !== 'resumed' ||
+      !agentSessionProviderHandlesEqual(prior.handle, link.handle)
+    ) {
+      break
+    }
+    if (prior.linkId === link.linkId) {
+      throw new Error('agent_session_provider_handle_invalid')
+    }
+    end -= 1
+  }
+  return appendLink(end === chain.length ? chain : chain.slice(0, end), link, false)
 }
 
 /** `supersededHead`: the replacement already took the place of a creation no longer in `chain`. */

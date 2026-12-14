@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto'
+import { registerAssistantAskHandlers } from '../ipc/fork-bots/assistant-ask-handlers'
+import type { IpcHandleListener } from '../ipc/lazy-ipc-handle-group'
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -235,4 +237,20 @@ export function call(
         ? { caller }
         : undefined
   )
+}
+
+export function assistantAskIpc() {
+  const handlers = new Map<string, IpcHandleListener>()
+  registerAssistantAskHandlers({ handle: (key, handler) => handlers.set(key, handler) }, runtime)
+  return (key: string, main: boolean, params: unknown) => {
+    const mainFrame = {}
+    const handler = handlers.get(`forkBots:${key}`)
+    if (!handler) {
+      throw new Error(`Missing handler: ${key}`)
+    }
+    const frames = { sender: { mainFrame }, senderFrame: main ? mainFrame : {} }
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: these handlers only compare sender and main frame identity.
+    const event = frames as Parameters<IpcHandleListener>[0]
+    return handler(event, params)
+  }
 }

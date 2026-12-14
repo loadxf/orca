@@ -22,7 +22,7 @@ export type AssistantHandover = { workspaceId: string; instanceId: string; folde
 type Send = { fingerprint: string; handover?: AssistantHandover }
 type ActiveInput = Send & { operationId: string; fence: number; spawnToken: string }
 type SendStore = Pick<AgentSessionRecordStore, 'requireWritableRecord'>
-type SessionStore = SendStore & Pick<AgentSessionRecordStore, 'getRecord'>
+type SessionStore = SendStore & Pick<AgentSessionRecordStore, 'getRecord' | 'readCommandReceipt'>
 
 const sends = new WeakMap<SendStore, BoundedMap<string, Send>>()
 const providerInputs = new WeakMap<SessionStore, BoundedMap<string, ActiveInput>>()
@@ -32,9 +32,14 @@ const usedProviders = new WeakSet<
 
 export function assistantProviderInputHooks(
   store: SessionStore
-): Pick<StructuredAgentSessionDeliveryLoopDeps, 'observesProviderInput' | 'recordProviderInput'> {
+): Pick<
+  StructuredAgentSessionDeliveryLoopDeps,
+  'observesProviderInput' | 'recordProviderInput' | 'prepareProviderInput'
+> {
   return {
     observesProviderInput: (sessionId) => forkCallerTokens.hasProviderLaunch(sessionId),
+    prepareProviderInput: (sessionId, next, body) =>
+      rememberReceiptedOwnerInput(store, sessionId, next, body),
     recordProviderInput: (sessionId, child, next, body) =>
       noteAssistantProviderInput(store, sessionId, child, next, body)
   }
@@ -44,7 +49,7 @@ function sendKey(sessionId: string, operationId: string): string {
   return `${sessionId}:${operationId}`
 }
 
-/** Only the authenticated send and the native handover handler register incoming work. */
+/** Remember a send whose authority was verified by a receipt or the native handover handler. */
 export function noteAssistantSend(
   store: SendStore,
   sessionId: string,
@@ -63,12 +68,14 @@ export function noteAssistantSend(
   })
 }
 
-/** Claude launches with its own environment. On Windows, Codex has a dedicated app-server. */
+/** Windows Codex has a dedicated app-server. ACP also has to confirm an actual Antigravity spawn. */
 function isolatesAssistantProvider(record: AgentSessionRecord): boolean {
   return (
     record.location.executionHostId === LOCAL_EXECUTION_HOST_ID &&
     !record.location.wslDistro &&
-    (record.provider === 'claude' || (record.provider === 'codex' && process.platform === 'win32'))
+    (record.provider === 'claude' ||
+      record.provider === 'antigravity' ||
+      (process.platform === 'win32' && record.provider === 'codex'))
   )
 }
 
@@ -85,9 +92,59 @@ export function usesAssistantProviderCredentials(record: AgentSessionRecord): bo
   )
 }
 
+export function isolatesAssistantAcpLaunch(record: AgentSessionRecord): boolean {
+  return record.provider === 'antigravity' && usesAssistantProviderCredentials(record)
+}
+
 export function bindAssistantProviderLaunch(record: AgentSessionRecord, spawnToken: string): void {
   if (record.lease.reservedSpawnToken === spawnToken && usesAssistantProviderCredentials(record)) {
-    forkCallerTokens.bindProviderLaunch(record.sessionId, record.lease.runtimeFence, spawnToken)
+    forkCallerTokens.bindProviderLaunch(
+      record.sessionId,
+      record.lease.runtimeFence,
+      spawnToken,
+      record.provider === 'antigravity'
+    )
+  }
+}
+
+function ownerTypedInput(body: AgentJournalMessageItem, operationId: string): boolean {
+  return (
+    body.role === 'user' &&
+    !body.command &&
+    typedInOrcaByOwner({ body, itemId: agentJournalSubmissionKey(operationId) }, () => true)
+  )
+}
+
+/** Send receipts commit with their journal write; the current body must still match that send. */
+async function rememberReceiptedOwnerInput(
+  store: SessionStore,
+  sessionId: string,
+  submission: AgentJournalSubmission,
+  body: AgentJournalMessageItem
+): Promise<void> {
+  const operationId = submission.queuedMessageId ?? submission.clientMessageId
+  if (
+    sends.get(store)?.peek(sendKey(sessionId, operationId)) ||
+    !ownerTypedInput(body, operationId)
+  ) {
+    return
+  }
+  const read = await store.readCommandReceipt({ kind: 'global' }, operationId).catch(() => null)
+  const receipt = read?.verdict === 'readable' ? read.receipt : undefined
+  if (
+    receipt?.status !== 'accepted' ||
+    receipt.sessionId !== sessionId ||
+    receipt.method !== 'agentSession.send'
+  ) {
+    return
+  }
+  const { result } = receipt
+  if (
+    (result.kind === 'journal-row' || result.kind === 'queued-draft') &&
+    result.ownerInputFingerprint === submission.payloadFingerprint &&
+    result.ownerInputFingerprint === agentSessionSendBodyFingerprint(sessionId, body)
+  ) {
+    noteAssistantSend(store, sessionId, operationId, body)
   }
 }
 
@@ -111,25 +168,28 @@ function recordedSend(
   return (
     send.handover
       ? body.origin === 'took-over' && !body.from && !body.automationRun && !body.memorySource
-      : typedInOrcaByOwner(
-          { body, itemId: agentJournalSubmissionKey(submission.clientMessageId) },
-          () => true
-        )
+      : ownerTypedInput(body, submission.clientMessageId)
   )
     ? send
     : undefined
 }
 
-export function assistantInputNeedsNewProvider(
+export async function assistantInputNeedsNewProvider(
   store: SessionStore,
   record: AgentSessionRecord,
   child: StructuredAgentSessionProviderChild,
   submission: AgentJournalSubmission,
   body: AgentJournalMessageItem
-): boolean {
+): Promise<boolean> {
+  if (
+    child.startedFor === submission.clientMessageId ||
+    !usesAssistantProviderCredentials(record) ||
+    assistantChatTainted(record.sessionId)
+  ) {
+    return false
+  }
+  await rememberReceiptedOwnerInput(store, record.sessionId, submission, body)
   return (
-    child.startedFor !== submission.clientMessageId &&
-    isolatesAssistantProvider(record) &&
     recordedSend(store, record.sessionId, submission, body) !== undefined &&
     !assistantChatTainted(record.sessionId)
   )
@@ -173,7 +233,6 @@ export function noteAssistantProviderInput(
     providerInputs.set(store, inputs)
   }
   inputs.set(sessionId, { ...send, operationId, fence, spawnToken })
-  sends.get(store)?.delete(sendKey(sessionId, submission.queuedMessageId ?? operationId))
 }
 
 export function assistantProviderInput(

@@ -45,6 +45,9 @@ export function createFreshInputAdmission(
       const retained = await deps.retainedWork?.(sessionId, next.clientMessageId)
       const observed = deps.observesProviderInput?.(sessionId)
       const input = observed ? await readInput() : null
+      if (input?.kind === 'message') {
+        await deps.prepareProviderInput?.(sessionId, next, input)
+      }
       await validate(signal)
       if (observed) {
         deps.recordProviderInput?.(sessionId, getBinding(), next, undefined)

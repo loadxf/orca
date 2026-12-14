@@ -12,7 +12,11 @@ import { journalSubmission, PERSON_SEND } from '../bots/bot-journal-submission.t
 import { forkCallerTokens } from '../fork-bots/fork-caller-tokens'
 import type { StructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-host'
 import { runningTurnItems } from '../runtime/rpc/methods/orchestration/federation/sending-bot-turn.test-fixture'
-import { bindAssistantProviderLaunch, noteAssistantProviderInput } from './assistant-owner-input'
+import {
+  bindAssistantProviderLaunch,
+  noteAssistantProviderInput,
+  noteAssistantSend
+} from './assistant-owner-input'
 
 export function assistantOwnerRpcHostFixture(input: {
   sessionId: string
@@ -40,6 +44,7 @@ export function assistantOwnerRpcHostFixture(input: {
       store: {
         getConversation: readRecord,
         getRecord: (id: string) => records.get(id) ?? null,
+        readCommandReceipt: async () => ({ verdict: 'absent' as const }),
         listConversations: () => allRecords().map(agentSessionConversationView),
         listRecords: allRecords,
         requireWritableRecord: (id: string) => {
@@ -71,6 +76,9 @@ export function assistantOwnerRpcHostFixture(input: {
         dispatchState: 'accepted'
       })
       submissions.set(sessionId, submission)
+      if (params.assistantOwnerSend) {
+        noteAssistantSend(host.deps.store, sessionId, clientOperationId, params.body)
+      }
       const opened = records.get(sessionId)
       if (opened && (sessionId !== willySessionId || turn.newProvider)) {
         const runtimeFence = opened.lease.runtimeFence + 1

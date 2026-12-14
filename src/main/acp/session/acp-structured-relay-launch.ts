@@ -13,6 +13,9 @@ import {
 import { acpSharedToolLaunch } from './acp-shared-tool-launch'
 import type { AcpStructuredSessionAdapterDeps } from './acp-structured-session-adapter-deps'
 import type { StructuredAgentSessionAcquireInput } from '../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
+import { FORK_CALLER_TOKEN_ENV } from '../../../shared/fork-bots/fork-caller-token-env'
+import { forkCallerTokens } from '../../fork-bots/fork-caller-tokens'
+import type { AcpStructuredConnection } from '../process/acp-structured-connection'
 
 export async function relayAcpStructuredLaunch(
   input: {
@@ -66,7 +69,24 @@ export async function relayAcpStructuredLaunch(
       relayed?.reattached && spec.launchAccount
         ? { ...ready, keptAccount: acpKeptLaunchAccount(relayed.child.attachResult?.launchNote) }
         : ready
-    return { connect, processLaunch, shared, relayed, spawning, discardTemp }
+    const confirmSpawn = (connection: AcpStructuredConnection, spawnToken: string) => {
+      // Reattaching keeps the former process's environment; a shared tool process strips it.
+      if (
+        spec.agent === 'antigravity' &&
+        launch.appBoundGrants &&
+        !spec.sharedToolProcess &&
+        !relayed &&
+        !connection.kept
+      ) {
+        forkCallerTokens.confirmProviderSpawn(
+          sessionId,
+          input.acquire.fence,
+          spawnToken,
+          processLaunch.env[FORK_CALLER_TOKEN_ENV]
+        )
+      }
+    }
+    return { connect, processLaunch, shared, relayed, spawning, discardTemp, confirmSpawn }
   } catch (error) {
     discardTemp()
     throw error

@@ -14,6 +14,7 @@ import {
   type StructuredAgentSessionChildWorkReads
 } from '../termination/structured-agent-session-idle-sweep'
 import type { StructuredAgentSessionLogger } from '../host/structured-agent-session-logger'
+import type { AgentSessionIdleConfirmation } from '../providers/structured-agent-session-adapter'
 import type { AgentChatPermissionChoice } from '../../../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import {
   agentSessionAccountHomesEqual,
@@ -119,7 +120,8 @@ export async function retireOutgrownStructuredAgentSessionChild(
     requiresInputIsolation?: (
       next: AgentJournalSubmission,
       body: AgentJournalMessageItem
-    ) => boolean
+    ) => Promise<boolean>
+    confirmIdle?: () => Promise<AgentSessionIdleConfirmation> | undefined
     requiresModelTransitionRestart?: (next: AgentJournalSubmission) => boolean
     permissionRequiresAcquisition?: (mode: AgentChatPermissionChoice) => boolean
     /** `onlyIf` is decided at the instant the child would be marked closing. */
@@ -185,7 +187,7 @@ export async function retireOutgrownStructuredAgentSessionChild(
     !child.close &&
     deps.next &&
     facts.nextMessage &&
-    deps.requiresInputIsolation?.(deps.next, facts.nextMessage)
+    (await deps.requiresInputIsolation?.(deps.next, facts.nextMessage))
   const reason =
     child.phase !== 'starting' && !child.close && facts.signedOut
       ? 'signed-out'
@@ -208,27 +210,36 @@ export async function retireOutgrownStructuredAgentSessionChild(
               : (await launchedWithOtherTools(session.child, deps.launchToolsChanged))
                 ? 'tools'
                 : null
-  if (
-    reason === null ||
-    structuredAgentSessionChildHasOpenWork(deps.work, await deps.work.currentWork()) ||
+  if (reason === null) {
+    return
+  }
+  const work = await deps.work.currentWork()
+  const owesWork = () =>
+    structuredAgentSessionChildHasOpenWork(deps.work, work) ||
     owesWakeUp(facts.newestTurnCompletedAt, deps.work.childWork())
-  ) {
+  if (owesWork()) {
+    return
+  }
+  if (reason === 'input-isolation') {
+    if (!work || ((await deps.confirmIdle?.()) ?? 'idle') !== 'idle') {
+      return
+    }
+    await stopOutgrown(
+      sessionId,
+      deps,
+      () =>
+        session.child === child &&
+        !child.close &&
+        sameJournalCursor(cursor, journal.cursor()) &&
+        sameJournalCursor(physical, journal.physicalCursor()) &&
+        revision === session.operationalRevision &&
+        !owesWork()
+    )
     return
   }
   // Says why, so an agent replaced instead of changed live can be traced.
   deps.logger.warn('replacing an outgrown agent', { scope: 'outgrown-child', sessionId, reason })
-  await stopOutgrown(
-    sessionId,
-    deps,
-    reason === 'input-isolation'
-      ? () =>
-          session.child === child &&
-          !child.close &&
-          sameJournalCursor(cursor, journal.cursor()) &&
-          sameJournalCursor(physical, journal.physicalCursor()) &&
-          revision === session.operationalRevision
-      : undefined
-  )
+  await stopOutgrown(sessionId, deps)
 }
 
 function stopOutgrown(

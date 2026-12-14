@@ -5,6 +5,8 @@ import { noteAcpDeferredPermissionActivity } from '../options/acp-deferred-permi
 import type { AcpStructuredSession } from '../session/acp-structured-session-contract'
 import type { AcpStructuredSessionAdapterDeps } from '../session/acp-structured-session-adapter-deps'
 import { asReattachHistory } from '../history/acp-reattach-history'
+import { forkCallerTokens } from '../../fork-bots/fork-caller-tokens'
+import { taintChat } from '../../fork-assistant/assistant-always-allow'
 
 const STREAMING_UPDATES = new Set<SessionUpdate['sessionUpdate']>([
   'agent_message_chunk',
@@ -19,6 +21,16 @@ export function reportAcpReadySessionUpdate(
   update: SessionUpdate,
   onEvent: AcpStructuredSessionAdapterDeps['onEvent']
 ): void {
+  if (
+    session.spec.agent === 'antigravity' &&
+    forkCallerTokens.hasProviderLaunch(session.sessionId) &&
+    ((update.sessionUpdate === 'tool_call' && update.kind === 'fetch') ||
+      (update.sessionUpdate === 'tool_call_update' &&
+        update.kind === 'fetch' &&
+        update.status === 'completed'))
+  ) {
+    taintChat(session.sessionId)
+  }
   if (update.sessionUpdate === 'usage_update' || reportsAcpOptions(update)) {
     noteAcpDeferredPermissionActivity(session, 'settled')
   } else if (STREAMING_UPDATES.has(update.sessionUpdate)) {

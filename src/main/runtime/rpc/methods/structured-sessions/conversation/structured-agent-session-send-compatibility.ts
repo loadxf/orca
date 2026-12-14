@@ -16,7 +16,6 @@ import { typedByOf } from '../../../callers/rpc-caller-typed-by'
 import { isOwnerRpcCaller } from '../../../../../fork-pairing/owner-caller'
 import { assistantBotId } from '../../../../../fork-assistant/assistant-mark'
 import { forkBotOfSession } from '../../../../../fork-bots/fork-session-bot'
-import { noteAssistantSend } from '../../../../../fork-assistant/assistant-owner-input'
 
 /** Older clients wait past acceptance until handoff/rejection because they cannot show later failure.
  * Command-queued replies avoid request timeout; clients predating pending replies still wait for provider response. */
@@ -30,18 +29,16 @@ export async function sendStructuredAgentSessionForClient(
   const host = requireStructuredSessionHost(context, params.envelope.sessionId)
   // Person provenance lets undelivered text recover as an ordinary queued card.
   const typedBy = typedByOf(context)
-  const { sessionId, clientOperationId } = params.envelope
-  const body = { ...params.body, ...(typedBy ? { typedBy } : {}) }
-  if (!context.plugin && isOwnerRpcCaller(context.caller)) {
-    const bot = forkBotOfSession(sessionId)
-    if (bot && !bot.agent && bot.botId === assistantBotId()) {
-      noteAssistantSend(host.deps.store, sessionId, clientOperationId, body)
-    }
-  }
+  const { sessionId } = params.envelope
+  const body = { ...params.body, typedBy }
+  const bot =
+    !context.plugin && isOwnerRpcCaller(context.caller) ? forkBotOfSession(sessionId) : null
+  const assistantOwnerSend = !!bot && !bot.agent && bot.botId === assistantBotId()
   const result = await host.send(structuredCallerFor(context), {
     ...params,
     body,
     userSend: true,
+    assistantOwnerSend: assistantOwnerSend ? true : undefined,
     queuedImageCards: readsQueuedImageCards(context)
   })
   recordMobileChatSend(context.clientKind, host.sessionAgent(params.envelope.sessionId), result)

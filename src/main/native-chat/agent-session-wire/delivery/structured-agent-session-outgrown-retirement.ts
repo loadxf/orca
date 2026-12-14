@@ -43,14 +43,21 @@ export function createStructuredAgentSessionOutgrownRetirement(input: {
     const session = (await input.readStopping(sessionId)) ? undefined : sessions.get(sessionId)
     await retireOutgrownStructuredAgentSessionChild(sessionId, session, {
       next,
-      requiresInputIsolation: (submission, body) => {
+      requiresInputIsolation: async (submission, body) => {
         const record = deps.store.getRecord(sessionId)
         return (
           !!record &&
           !!session?.child &&
-          assistantInputNeedsNewProvider(deps.store, record, session.child, submission, body)
+          (await assistantInputNeedsNewProvider(
+            deps.store,
+            record,
+            session.child,
+            submission,
+            body
+          ))
         )
       },
+      confirmIdle: () => deps.adapter.confirmIdle?.(sessionId),
       requiresModelTransitionRestart: (submission) =>
         session?.child?.phase === 'ready' &&
         deps.adapter.requiresModelTransitionRestart?.({

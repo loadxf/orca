@@ -21,7 +21,10 @@ const PROVIDER_TOKEN_PREFIX = 'orca-provider.'
 class ForkCallerTokens {
   private readonly grants = new Map<string, ForkCallerGrant>()
   private readonly tokenOfSession = new Map<string, string>()
-  private readonly providerLaunches = new Map<string, { fence: number; spawnToken: string }>()
+  private readonly providerLaunches = new Map<
+    string,
+    { fence: number; spawnToken: string; spawned: boolean }
+  >()
   private readonly replacedLegacyTokens = new Set<string>()
 
   /** The session's token, minted once per run; minting again for the same session returns it. */
@@ -47,7 +50,12 @@ class ForkCallerTokens {
     )
   }
 
-  bindProviderLaunch(sessionId: string, fence: number, spawnToken: string): void {
+  bindProviderLaunch(
+    sessionId: string,
+    fence: number,
+    spawnToken: string,
+    awaitsSpawn = false
+  ): void {
     const current = this.providerLaunches.get(sessionId)
     if (current?.fence === fence && current.spawnToken === spawnToken) {
       return
@@ -60,13 +68,30 @@ class ForkCallerTokens {
       }
       this.revokeSession(sessionId)
       this.mint({ ...grant, launchFence: fence })
-      this.providerLaunches.set(sessionId, { fence, spawnToken })
+      this.providerLaunches.set(sessionId, { fence, spawnToken, spawned: !awaitsSpawn })
+    }
+  }
+
+  confirmProviderSpawn(
+    sessionId: string,
+    fence: number,
+    spawnToken: string,
+    token: string | undefined
+  ): void {
+    const launch = this.providerLaunches.get(sessionId)
+    if (
+      launch?.fence === fence &&
+      launch.spawnToken === spawnToken &&
+      token &&
+      token === this.tokenOfSession.get(sessionId)
+    ) {
+      launch.spawned = true
     }
   }
 
   provesProviderLaunch(sessionId: string, fence: number, spawnToken: string): boolean {
     const launch = this.providerLaunches.get(sessionId)
-    return launch?.fence === fence && launch.spawnToken === spawnToken
+    return launch?.spawned === true && launch.fence === fence && launch.spawnToken === spawnToken
   }
 
   hasProviderLaunch(sessionId: string): boolean {

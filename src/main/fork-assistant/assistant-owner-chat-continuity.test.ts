@@ -20,7 +20,7 @@ import { defineStreamingMethod, type RpcResponse } from '../runtime/rpc/core'
 import { RpcDispatcher } from '../runtime/rpc/dispatcher'
 import { DESKTOP_RPC_CALLER } from '../runtime/rpc/callers/rpc-caller-identity'
 import { taintChat } from './assistant-always-allow'
-import { waitingAsks } from './assistant-ask-store'
+import { claimAsk, queueAsk, waitingAsks } from './assistant-ask-store'
 import {
   WILLY,
   WILLY_ID,
@@ -110,6 +110,32 @@ it('keeps tainted, outside, unverified and mismatched callers away from the crea
   })
   expect(cards).toEqual([])
   expect(waitingAsks(store)).toEqual([])
+})
+
+it('expires a legacy create-offer ask without replaying it or hiding valid approvals', () => {
+  const old = queueAsk(
+    {
+      method: 'bots.createOffer',
+      kind: 'ask',
+      summary: 'Legacy card',
+      params: {},
+      chatSessionId: WILLY
+    },
+    store
+  )
+  const valid = queueAsk(
+    {
+      method: 'bots.update',
+      kind: 'ask',
+      summary: 'Change permissions',
+      params: {},
+      chatSessionId: WILLY
+    },
+    store
+  )
+  expect(claimAsk(old.ask.id, 'approve', store)).toBeNull()
+  expect(waitingAsks(store).map((ask) => ask.id)).toEqual([valid.ask.id])
+  expect(claimAsk(valid.ask.id, 'decline', store)?.status).toBe('declined')
 })
 
 it('refuses an approval-only operation on a streaming route before the handler can run', async () => {
