@@ -7,6 +7,7 @@ import type { RpcContext } from '../runtime/rpc/core'
 import { ASK_FIRST_COMMANDS, type AskFirstKind } from './ask-first-commands'
 import { assistantBotId } from './assistant-mark'
 import { fromAssistant } from './assistant-not-coding'
+import { assistantOwnerUsesSharedRoute } from './assistant-owner-turn'
 import { alwaysAllows, taintChat } from './assistant-always-allow'
 import { recordActivity } from './assistant-activity'
 import { ownerCall, type AskCall } from './assistant-owner-call'
@@ -167,6 +168,9 @@ export async function holdForOwner(
         ? named
         : request.orchestrationCompatibilityEvidence?.agentSessionId
   noteOutsideReads(request, chatSessionId, context, assistant)
+  if (assistantOwnerUsesSharedRoute(context)) {
+    return null
+  }
   const rule = askFirstRule(request.method)
   if (!rule) {
     return null

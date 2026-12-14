@@ -7,6 +7,7 @@ import { isOwnerRpcCaller } from '../fork-pairing/owner-caller'
 import type { RpcContext } from '../runtime/rpc/core'
 import { assistantBotId } from './assistant-mark'
 import { classifyCommand } from './command-classification'
+import { assistantOwnerUsesSharedRoute } from './assistant-owner-turn'
 
 export const ASSISTANT_NOT_DELETABLE =
   'assistant_not_deletable: the assistant is part of Orca and can’t be deleted. Pause it instead.'
@@ -84,6 +85,9 @@ export function assertAssistantSettingsCaller(
   }
   if (method === 'bots.delete') {
     throw new Error(ASSISTANT_NOT_DELETABLE)
+  }
+  if (assistantOwnerUsesSharedRoute(context)) {
+    return
   }
   if (!GUARDED_KINDS.has(classifyCommand(method).kind) || isOwnerRpcCaller(context.caller)) {
     return

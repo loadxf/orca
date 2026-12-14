@@ -188,9 +188,10 @@ export function botRulesSections(agent: BotAgent): { tools: string; rules: strin
 }
 
 /** The Tools and Rules a running chat holds, as one block: what the update sends and its key hashes. */
-export function botRulesBlock(agent: BotAgent): string {
+export function botRulesBlock(agent: BotAgent, botId: string): string {
   const { tools, rules } = botRulesSections(agent)
-  return `${tools}\n\n${rules}`
+  const assistant = assistantRulesSection(botId, BOT_ORCA_CLI)
+  return [tools, rules, ...(assistant ? [assistant] : [])].join('\n\n')
 }
 
 export type BotHomeFiles = { soul: string | null; memory: string | null; user?: string | null }

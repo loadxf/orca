@@ -53,7 +53,7 @@ export async function botSessionInstructions(
       // Unlinking leaves an empty list, so a bot without one never had linked skills to replace.
       neverLinked = bot.skillProjects === undefined
       context.launched(record.sessionId, bot.id, launchDirectory, files, startsFresh(record), {
-        block: botRulesBlock(agent),
+        block: botRulesBlock(agent, bot.id),
         name: bot.name,
         delivered: rulesDelivered(record),
         recorded: record.instructionsKey ?? null,

@@ -1,6 +1,5 @@
-// The assistant's workers (owner, Dec 06): chats in its own home that it coordinates, never a new
-// workspace, another workspace, a terminal, another agent's pane or a paired server. Checked before
-// routing on the flags, and again where the start has resolved its workspace and mode.
+// Outside a verified owner turn, the assistant starts worker chats only in its home.
+// Check the flags before routing, then check the resolved workspace and launch mode.
 import type { Bot } from '../../shared/bot-types'
 import type { AgentLaunchMode } from '../../shared/agent-launch/contracts/agent-launch-intent'
 import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
@@ -14,6 +13,7 @@ import {
 } from '../runtime/orchestration/addressing/orchestration-caller-identity'
 import { OrchestrationError } from '../runtime/orchestration/orchestration-error'
 import { assistantBotId } from './assistant-mark'
+import { assistantOwnerTurn } from './assistant-owner-turn'
 
 export const ASSISTANT_WORKER_HOME_ONLY =
   'assistant_worker_home_only: the assistant starts worker chats only in its own home: orca orchestration worker-start --agent <agent> --spec "..." --keep-open, without --worktree, --terminal or --on. Hand project work to the bot that works on the project: orca orchestration send --to bot:<name> --type handoff.'
@@ -45,7 +45,7 @@ export function assistantStarting(
   bots: () => readonly Bot[]
 ): string | null {
   const assistantId = assistantBotId()
-  if (!assistantId || forkCaller?.kind === 'owner') {
+  if (!assistantId || forkCaller?.kind === 'owner' || assistantOwnerTurn(forkCaller)) {
     return null
   }
   const sessionId = sessionCallerOf(callerSession)?.sessionId

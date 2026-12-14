@@ -8,6 +8,7 @@ export const FORK_CALLER_TOKEN_PARAM = 'forkCallerToken'
  * phone, needs none.
  */
 export const FORK_GATED_RPC_METHODS: ReadonlySet<string> = new Set([
+  'bots.createOffer',
   'bots.memory.forget',
   'bots.memory.edit',
   'bots.memory.history',

@@ -25,8 +25,8 @@ export type { AlwaysAllowSettings }
 const isAlwaysAllowKind = (kind: string): kind is AlwaysAllowKind =>
   ALWAYS_ALLOW_KINDS.some((allowed) => allowed === kind)
 
-/** Commands whose kind could be allowed but are never: a bot's agent rules (plan 5.3). */
-const NEVER = new Set(['bots.fork.setBotAgentRules'])
+/** A bot's agent rules and permission prompts need explicit human consent. */
+const NEVER = new Set(['bots.fork.setBotAgentRules', 'agentSession.respondToApproval'])
 
 function activeStore(): ForkStore | null {
   try {

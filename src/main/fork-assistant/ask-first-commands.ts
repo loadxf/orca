@@ -150,7 +150,6 @@ export const ASK_FIRST_COMMANDS: Readonly<Record<string, AskFirstCommand>> = {
   'agentSession.respondToApproval': { kind: 'change-bot', when: 'for another bot’s chat or agent' },
   'agentSession.respondToQuestion': { kind: 'change-bot', when: 'for another bot’s chat or agent' },
   'bots.import.done': bot,
-  'bots.takeOver': bot,
   'bots.share.prepare': bot,
   'bots.share.stop': bot,
   'files.write': { kind: 'change-bot', when: 'inside another bot’s home' },

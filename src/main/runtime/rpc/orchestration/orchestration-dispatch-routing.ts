@@ -1,5 +1,7 @@
 import { isDurableMutation } from '../../../../shared/orchestration/orchestration-rpc-contract'
 import { ORCHESTRATION_REPLAY_ONLY_CONTRACT_VERSION } from '../../../../shared/orchestration/orchestration-runtime-capabilities'
+import { forkCallerOf } from '../../../fork-bots/fork-caller'
+import { assertForkWorkerStartFenceable } from '../../../fork-bots/fork-fenceable-agents'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import type { OrchestrationEntryCaller } from '../../orchestration/addressing/orchestration-caller-identity'
 import type { RpcContext, RpcMethod, RpcRequest } from '../core'
@@ -57,6 +59,19 @@ export class OrchestrationDispatchRouting {
     const access = method.orchestrationAccess
     if (!access || access.kind === 'localOnly' || context.orchestrationCaller?.kind === 'peer') {
       return { handled: false }
+    }
+    // A paired host can start the worker before the local worker method runs.
+    if (
+      method.name === 'orchestration.workerStart' &&
+      typeof params === 'object' &&
+      params !== null &&
+      'on' in params &&
+      params.on
+    ) {
+      assertForkWorkerStartFenceable(forkCallerOf(context), context.orchestrationCaller, {
+        remote: true,
+        mode: 'terminal'
+      })
     }
     const { routeRemoteOwnedCall } =
       await import('../../orchestration/federation/remote-owned/remote-owned-route')

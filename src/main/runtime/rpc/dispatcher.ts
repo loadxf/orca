@@ -161,17 +161,18 @@ export class RpcDispatcher {
       reply
     )
     try {
+      const guarded = guardedRpcCallContext(
+        this.runtime,
+        request,
+        options,
+        this.pinnedCallerScope,
+        caller,
+        params
+      )
       const result = await method.handler(
         params,
         // Fork: streams pass the same central guards as unary calls (fork caller, assistant rules).
-        guardedRpcCallContext(
-          this.runtime,
-          request,
-          options,
-          this.pinnedCallerScope,
-          caller,
-          params
-        ),
+        guarded instanceof Promise ? await guarded : guarded,
         emit
       )
       recordRuntimeFeatureInteraction(
@@ -213,7 +214,8 @@ export class RpcDispatcher {
     options: RpcDispatchStreamingOptions | undefined
   ): Promise<unknown> {
     const { runtime, pinnedCallerScope: scope } = this
-    const context = guardedRpcCallContext(runtime, request, options, scope, caller, params)
+    const guarded = guardedRpcCallContext(runtime, request, options, scope, caller, params)
+    const context = guarded instanceof Promise ? await guarded : guarded
     const held = await holdForOwner(request, context, runtimeAskAnnouncer(runtime))
     if (held) {
       return 'ranForOwner' in held ? held.ranForOwner : held

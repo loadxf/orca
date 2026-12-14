@@ -15,7 +15,14 @@ import {
   assertNotFromOutsideChat,
   outsideChatCandidates
 } from '../../fork-assistant/assistant-chat-kind'
-import { assertAssistantNotCoding } from '../../fork-assistant/assistant-not-coding'
+import {
+  assertAssistantNotCoding,
+  checksAssistantCodingRole
+} from '../../fork-assistant/assistant-not-coding'
+import {
+  resolveAssistantOwnerTurn,
+  ownerTurnRoute
+} from '../../fork-assistant/assistant-owner-turn'
 import { assertMayReadAssistant } from '../../fork-assistant/assistant-read-guard'
 import { assertMayTypeIntoAssistantChat } from '../../fork-assistant/assistant-chat-inbox'
 import { assertAssistantActsAsItself } from '../../fork-assistant/assistant-acts-as'
@@ -37,8 +44,10 @@ export function rpcCallContext(
   return context
 }
 
-/** A unary call's context, refused before any routing when a bot's look-around or tidy-up run may not make it. */
-export function guardedRpcCallContext(...args: Parameters<typeof rpcCallContext>): RpcContext {
+/** Admit a call before routing and preserve synchronous admission when no journal proof is needed. */
+export function guardedRpcCallContext(
+  ...args: Parameters<typeof rpcCallContext>
+): RpcContext | Promise<RpcContext> {
   const context = rpcCallContext(...args)
   const [runtime, request, , , , params] = args
   assertLookAroundMayCall(runtime, request, context.pairedDeviceId, params)
@@ -50,11 +59,9 @@ export function guardedRpcCallContext(...args: Parameters<typeof rpcCallContext>
   // Before the ask-first hold below, so an agent's call is refused, never queued for approval.
   assertAssistantOwnSettingsCaller(request.method, context)
   assertAssistantActsAsItself(request, context)
-  assertAssistantSettingsCaller(request.method, request.params, context)
   assertNotFromOutsideChat(outsideChatCandidates(request, context), (id) =>
     runtime.bots.list().some((bot) => bot.chatSessionId === id)
   )
-  assertAssistantNotCoding(request, context)
   assertMayReadAssistant(request, context)
   assertMayTypeIntoAssistantChat(request, context)
   assertNotTypingIntoWorker(
@@ -66,5 +73,17 @@ export function guardedRpcCallContext(...args: Parameters<typeof rpcCallContext>
       resolveStructuredWorkerIdentityForSession(sessionId, runtime.getExistingOrchestrationDb()) !==
       null
   )
+  if (checksAssistantCodingRole(request.method) || ownerTurnRoute(request.method)) {
+    const proof = resolveAssistantOwnerTurn(request, context, params)
+    if (proof) {
+      return proof.then(() => applyAssistantRole(request, context))
+    }
+  }
+  return applyAssistantRole(request, context)
+}
+
+function applyAssistantRole(request: RpcRequest, context: RpcContext): RpcContext {
+  assertAssistantSettingsCaller(request.method, request.params, context)
+  assertAssistantNotCoding(request, context)
   return context
 }
