@@ -276,7 +276,8 @@ export function MobileBotNeedsYouGroup({
   onOpenAsk,
   ownerOf,
   client,
-  onSkipFailed
+  onSkipFailed,
+  focusedItem = null
 }: {
   botName: string
   /** Approvals and questions first; access requests and the connectors' row last. */
@@ -292,6 +293,8 @@ export function MobileBotNeedsYouGroup({
   /** The host's client, which a chat's Skip saves through. */
   client: RpcClient | null
   onSkipFailed: (message: string) => void
+  /** An item a link brings into view: it shows past the fold. */
+  focusedItem?: string | null
 }) {
   const t = useMobileTranslation()
   const [folded, setFolded] = useState(false)
@@ -308,7 +311,11 @@ export function MobileBotNeedsYouGroup({
   if (rows.length === 0) {
     return null
   }
-  const fold = needsYouFold(rows, { expanded, focusedKey: null, showAll: disabled })
+  const fold = needsYouFold(rows, {
+    expanded,
+    focusedKey: focusedItem ? `item:${focusedItem}` : null,
+    showAll: disabled
+  })
   const shown = new Set(fold.visible)
   return (
     <>

@@ -21,8 +21,8 @@ export type MobileSessionItemLink = {
   access: { requestId: string; reviewed: () => void } | null
   /** The route asks to open its bot's Settings, until `opened`. */
   botSettings: { opened: () => void } | null
-  /** The route asks to open its bot's Items, until `opened`. */
-  botItems: { opened: () => void } | null
+  /** The route asks to open its bot's Items, on `item`'s card when it names one, until `opened`. */
+  botItems: (MobileSessionBotItemsTarget & { opened: () => void }) | null
   /** A list's long-press asks a chat for its options sheet or its status, until `opened`. */
   chatPanel: (MobileSessionChatPanelTarget & { opened: () => void }) | null
   /** The same ask from this page's own tab list, which needs no route. */
@@ -75,19 +75,28 @@ export function isMobileSessionBotSettingsTarget(value: string | undefined): boo
   }
 }
 
-// A bot's long-press Items opens its home on the Items tab through the same param.
-const BotItemsTarget = z.object({ botPanel: z.literal('items') })
+// A bot's long-press Items opens its home on the Items tab through the same param; Needs me names the
+// item whose card it brings into view.
+const BotItemsTarget = z.object({
+  botPanel: z.literal('items'),
+  item: z.string().min(1).max(CONNECTOR_PROMPT_LIMITS.maxOpaqueIdLength).optional()
+})
 
-export function mobileSessionBotItemsTarget(): string {
-  return JSON.stringify({ botPanel: 'items' })
+export type MobileSessionBotItemsTarget = { item: string | null }
+
+export function mobileSessionBotItemsTarget(item?: string): string {
+  return JSON.stringify(item ? { botPanel: 'items', item } : { botPanel: 'items' })
 }
 
-/** Whether a route asks to open its bot's Items. */
-export function isMobileSessionBotItemsTarget(value: string | undefined): boolean {
+/** The Items a route asks to open its bot on; null for anything else. */
+export function parseMobileSessionBotItemsTarget(
+  value: string | undefined
+): MobileSessionBotItemsTarget | null {
   try {
-    return BotItemsTarget.safeParse(JSON.parse(value ?? 'null')).success
+    const parsed = BotItemsTarget.safeParse(JSON.parse(value ?? 'null'))
+    return parsed.success ? { item: parsed.data.item ?? null } : null
   } catch {
-    return false
+    return null
   }
 }
 
@@ -121,7 +130,7 @@ export function isMobileSessionBotPanelTarget(value: string | undefined): boolea
   return (
     parseMobileSessionAccessTarget(value) !== null ||
     isMobileSessionBotSettingsTarget(value) ||
-    isMobileSessionBotItemsTarget(value) ||
+    parseMobileSessionBotItemsTarget(value) !== null ||
     parseMobileSessionChatPanelTarget(value) !== null
   )
 }

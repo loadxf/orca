@@ -1,6 +1,8 @@
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../src/shared/execution-host/execution-host'
 import type { AgentListRowHandlers } from '../../agents/MobileAgentListRows'
 import type { HostCatalogEntry } from '../../host-catalog/host-profile'
+import { botHomeWorktreeId } from '../../bots/host-bots-read'
+import { mobileSessionBotItemsTarget } from '../../session/mobile-session-item-target'
 import { useOpenMobileSession } from '../../session/use-open-mobile-session'
 import type { HomeBotRow } from '../bots/home-bot-rows'
 import { MobileHomeProjectsPage } from '../pages/MobileHomeProjectsPage'
@@ -38,6 +40,16 @@ export function MobileHomeMenuPageContent(props: {
 }) {
   const { data, onBack } = props
   const openMobileSession = useOpenMobileSession()
+  // A bot's Items, on one Needs you item's card when named; Back returns here.
+  const openItems = (row: Extract<HomeBotRow, { kind: 'bot' }>, item?: string) =>
+    openMobileSession({
+      hostId: row.pairedHostId,
+      worktreeId: botHomeWorktreeId(row.bot),
+      name: row.bot.name,
+      standalone: true,
+      botItem: mobileSessionBotItemsTarget(item),
+      ...(row.executionHost === LOCAL_EXECUTION_HOST_ID ? {} : { executionHost: row.executionHost })
+    })
   switch (props.page) {
     case 'needs-me':
       return (
@@ -45,11 +57,14 @@ export function MobileHomeMenuPageContent(props: {
           data={data}
           handlers={props.agentHandlers}
           bottomInset={props.pageBottom}
-          // A bot here waits on the owner: open the chat that waits, else a new chat, never its Home
-          // Chat; items and access requests wait in the Items panel every chat with it has.
+          // A bot here waits on the owner: open the chat that waits, else its Items when an item waits
+          // (access requests wait there too), else as its row opens anywhere.
+          onOpenItem={openItems}
           onOpenBot={(row) => {
             const waiting = botWaitingChat(data, row)
-            if (!waiting) {
+            if (!waiting && row.kind === 'bot' && (row.itemsNeedingYou ?? 0) > 0) {
+              openItems(row)
+            } else if (!waiting) {
               props.onOpenBot(row)
             } else if (row.executionHost === LOCAL_EXECUTION_HOST_ID) {
               props.agentHandlers.onOpen(waiting)

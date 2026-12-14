@@ -3,7 +3,7 @@
 // Closed open; Planned, Snoozed and Stale folded; a group with no rows not shown), five rows then Show N more. Long-press opens a row's actions;
 // Select there starts multi-select, where taps check rows and a floating bar moves them all at once.
 import { useMemo, useState, type ReactNode } from 'react'
-import { Text, View } from 'react-native'
+import { Text, View, type HostInstance } from 'react-native'
 import { Inbox } from 'lucide-react-native'
 import {
   BOT_ITEM_GROUP_IDS,
@@ -67,7 +67,8 @@ export function MobileBotItemsTab({
   client,
   hostKey,
   hostId,
-  showToast
+  showToast,
+  focus
 }: {
   bot: PhoneBot
   items: PhoneBotItems
@@ -95,6 +96,8 @@ export function MobileBotItemsTab({
   hostKey: string
   hostId: string
   showToast: (message: string) => void
+  /** A Needs you item to bring into view: its card stays shown past the fold, and `reveal` gets it once drawn. */
+  focus: { uid: string; reveal: (card: HostInstance) => void } | null
 }) {
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
@@ -220,11 +223,23 @@ export function MobileBotItemsTab({
           items={groups.needs_you}
           now={now}
           disabled={disabled}
+          focusedItem={focus?.uid ?? null}
           renderItem={(item) =>
             selecting ? (
               row(item, id)
             ) : (
-              <View key={item.uid}>
+              <View
+                key={item.uid}
+                ref={
+                  item.uid === focus?.uid
+                    ? (card) => {
+                        if (card) {
+                          focus.reveal(card)
+                        }
+                      }
+                    : undefined
+                }
+              >
                 {row(item, id)}
                 <MobileBotItemNeedsYouCard
                   host={{ client, hostKey, hostId, hostName, online: !disabled, showToast }}

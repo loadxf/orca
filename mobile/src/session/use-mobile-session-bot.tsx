@@ -88,7 +88,7 @@ export function useMobileSessionBot(
   }
   if (botItems && itemsOnPhone) {
     botItems.opened()
-    setBotPanel({ tab: 'items' })
+    setBotPanel(botItems.item ? { tab: 'items', focus: botItems.item } : { tab: 'items' })
   }
   // An item question's push opens its page once the bot is read.
   const paneRequest = useSessionRouteRequest('paneKey')

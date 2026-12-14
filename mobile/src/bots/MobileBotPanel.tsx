@@ -2,8 +2,8 @@
 // Tabs Items · Chats · Files, Items first; the gear pushes the bot's settings and an item opens as a page
 // with its comment box docked. Its own toast sits over the sheet, just above the home indicator, or just
 // above the comment box on an item's page.
-import { useEffect, useState, type ReactNode } from 'react'
-import { ScrollView, View } from 'react-native'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { ScrollView, View, type HostInstance, type ScrollViewInstance } from 'react-native'
 import {
   BOT_ITEM_NO_FILTER,
   botItemStaleDays,
@@ -49,7 +49,8 @@ import { useMobileBotChatDelete } from './MobileBotChatDelete'
 type PanelPage = 'settings' | `item:${string}` | `automation:${string}`
 
 export type BotPanelOpen =
-  | { tab: 'items' }
+  /** `focus`: the Needs you item whose card it scrolls to. */
+  | { tab: 'items'; focus?: string }
   | { item: string }
   | { access: string }
   /** Settings, on one of its pages, or on its list. */
@@ -127,6 +128,29 @@ export function MobileBotPanel(props: {
     }
   }
   const { open: openPage, forget } = pager
+  // Needs me's item: its card is scrolled into view once per open, when it first draws.
+  const focus = props.open && 'tab' in props.open ? (props.open.focus ?? null) : null
+  const scrollRef = useRef<ScrollViewInstance>(null)
+  const contentRef = useRef<HostInstance>(null)
+  const revealedFor = useRef<BotPanelOpen | null>(null)
+  const revealFocus = useCallback(
+    (card: HostInstance) => {
+      if (revealedFor.current === props.open) {
+        return
+      }
+      revealedFor.current = props.open
+      // A frame later, so the rows above it have their heights.
+      requestAnimationFrame(() => {
+        const content = contentRef.current
+        if (content) {
+          card.measureLayout(content, (_x, y) =>
+            scrollRef.current?.scrollTo({ y: Math.max(0, y - spacing.lg), animated: false })
+          )
+        }
+      })
+    },
+    [props.open]
+  )
   useEffect(() => {
     if (props.open && 'item' in props.open) {
       openPage(`item:${props.open.item}`)
@@ -228,39 +252,43 @@ export function MobileBotPanel(props: {
   if (tab === 'items') {
     body = (
       <ScrollView
+        ref={scrollRef}
         style={styles.scroll}
         contentContainerStyle={
           selectedItems.length > 0 ? styles.scrollSelecting : styles.scrollContent
         }
         showsVerticalScrollIndicator={false}
       >
-        <MobileBotItemsTab
-          bot={bot}
-          items={items}
-          filter={filter}
-          onClearFilter={() => changeFilter(BOT_ITEM_NO_FILTER)}
-          staleDays={staleDays}
-          seenEventId={seenAtOpen ?? items.read?.seenEventId ?? 'e0'}
-          now={now}
-          online={props.online}
-          hostName={props.hostName}
-          selected={selected}
-          onSelected={setSelected}
-          onOpen={walk.open}
-          setSheet={setSheet}
-          after={after}
-          asks={asks}
-          askOpeners={{
-            chat: props.treeActions.openChat,
-            worker: openWorker,
-            access: review,
-            connector: showSettings
-          }}
-          client={props.client}
-          hostKey={props.hostKey}
-          hostId={props.hostId}
-          showToast={showToast}
-        />
+        <View ref={contentRef}>
+          <MobileBotItemsTab
+            bot={bot}
+            items={items}
+            filter={filter}
+            onClearFilter={() => changeFilter(BOT_ITEM_NO_FILTER)}
+            staleDays={staleDays}
+            seenEventId={seenAtOpen ?? items.read?.seenEventId ?? 'e0'}
+            now={now}
+            online={props.online}
+            hostName={props.hostName}
+            selected={selected}
+            onSelected={setSelected}
+            onOpen={walk.open}
+            setSheet={setSheet}
+            after={after}
+            asks={asks}
+            askOpeners={{
+              chat: props.treeActions.openChat,
+              worker: openWorker,
+              access: review,
+              connector: showSettings
+            }}
+            client={props.client}
+            hostKey={props.hostKey}
+            hostId={props.hostId}
+            showToast={showToast}
+            focus={focus ? { uid: focus, reveal: revealFocus } : null}
+          />
+        </View>
       </ScrollView>
     )
   } else if (tab === 'chats') {
