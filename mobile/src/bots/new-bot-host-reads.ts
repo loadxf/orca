@@ -6,6 +6,8 @@ import {
   type BotOfferReadEntry
 } from '../../../src/shared/bots/bot-offer-agent-read-cache'
 import { BOT_AGENTS, BOT_NEW_AGENT_PRIORITY, type BotAgent } from '../../../src/shared/bot-types'
+import { BOT_OFFER_AGENT } from '../../../src/shared/bots/bot-proposal'
+import type { BotCreateParams } from '../../../src/shared/rpc-contract/bots-params'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import { bindDeferredRpcOperation, defineRpcOperation } from '../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../transport/rpc/rpc-operation-result-reader'
@@ -54,6 +56,31 @@ export type NewBotAgentChoices = {
   /** Why each agent the host can't run as it is now can't (one among `agents` it would only
    *  install first included): its New bot reason, `off` when turned off. Older hosts don't say. */
   unavailable?: Partial<Record<BotAgent, string>>
+}
+
+export function canRunBotOffer(answer: NewBotAgentChoices): boolean {
+  return (
+    !answer.failed &&
+    answer.agents.includes(BOT_OFFER_AGENT) &&
+    answer.unavailable?.[BOT_OFFER_AGENT] === undefined
+  )
+}
+
+export function newBotFormAgents(
+  picked: BotAgent | undefined,
+  seed: Pick<BotCreateParams, 'agent' | 'fromOffer'> | undefined,
+  answer: NewBotAgentChoices | null
+) {
+  if (seed?.fromOffer) {
+    return {
+      agent: BOT_OFFER_AGENT,
+      choices: answer ? (canRunBotOffer(answer) ? [BOT_OFFER_AGENT] : []) : null
+    }
+  }
+  const choices = answer?.agents ?? null
+  const wanted = picked ?? seed?.agent
+  const kept = wanted && (!choices?.length || choices.includes(wanted)) ? wanted : undefined
+  return { agent: kept ?? answer?.defaultAgent ?? choices?.[0] ?? 'claude', choices }
 }
 
 /** The agents the host's own New bot offers there. A host that can't say (an older build, a failed

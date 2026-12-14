@@ -265,7 +265,13 @@ export function useBotCreateHost(
   const [listing, setListing] = useState(false)
   // A server unpaired while the dialog is open leaves the first listed computer picked.
   const host =
-    hosts.find((entry) => entry.hostId === hostId && entry.blocked !== 'needs-server') ?? hosts[0]
+    hosts.find((entry) => entry.hostId === hostId && entry.blocked !== 'needs-server') ??
+    hosts[0] ??
+    ({
+      hostId: initialHostId,
+      label: t('bots.new.selectedComputer', 'Selected computer'),
+      blocked: 'offline'
+    } satisfies BotCreateHost)
   const asked = hosts
     .filter((entry) => !entry.blocked && (listing || entry.hostId === host.hostId))
     .flatMap((entry) => (entry.environmentId ? [entry.environmentId] : []))

@@ -2,8 +2,11 @@
 // created until the owner presses Create bot on it.
 import { randomUUID } from 'node:crypto'
 import { parseBotAvatar, randomMascotAvatar } from '../../../../shared/bot-avatar'
-import { botCreateOfferBody } from '../../../../shared/bots/bot-proposal'
-import { tuiAgentDisplayName } from '../../../../shared/agent-launch/catalog/tui-agent-display-names'
+import {
+  BOT_OFFER_AGENT,
+  BOT_OFFER_AGENT_REQUIRED,
+  botCreateOfferBody
+} from '../../../../shared/bots/bot-proposal'
 import { BotCreateOfferRequest } from '../../../../shared/rpc-contract/bots-params'
 import { botOfSession } from '../../../bots/bot-session-tabs'
 import { LOOK_AROUND_REFUSAL } from '../../../bots/bot-look-around-policy'
@@ -24,6 +27,9 @@ export const BOT_CREATE_OFFER_METHOD = defineMethod({
     }
     if (runtime.lookAround.botOfLook(callerSessionId)) {
       throw new InvalidArgumentError(LOOK_AROUND_REFUSAL)
+    }
+    if (proposal.agent !== undefined && proposal.agent !== BOT_OFFER_AGENT) {
+      throw new InvalidArgumentError(BOT_OFFER_AGENT_REQUIRED)
     }
     const wanted = proposal.name.toLowerCase()
     if (runtime.bots.list().some((entry) => entry.name.toLowerCase() === wanted)) {
@@ -49,7 +55,11 @@ export const BOT_CREATE_OFFER_METHOD = defineMethod({
           {
             botId: bot.id,
             offerId,
-            proposal: { ...proposal, ...(mascot?.kind === 'mascot' ? { mascot: mascot.id } : {}) },
+            proposal: {
+              ...proposal,
+              agent: BOT_OFFER_AGENT,
+              ...(mascot?.kind === 'mascot' ? { mascot: mascot.id } : {})
+            },
             offeredAt
           },
           bot.name
@@ -58,10 +68,9 @@ export const BOT_CREATE_OFFER_METHOD = defineMethod({
       },
       offeredAt
     )
-    const on = proposal.agent ? ` on ${tuiAgentDisplayName(proposal.agent) ?? proposal.agent}` : ''
     return {
       offered: true,
-      message: `Your owner now sees a card proposing ${proposal.name}${on}. Nothing is created until they press Create bot; if they create it, it starts with this purpose in its SOUL.md${proposal.worktrees?.length ? ' and takes over those workspaces' : ''}.`
+      message: `Your owner now sees a card proposing ${proposal.name} on Claude Code with No bots memory sharing. If they create it, it starts with this purpose in its SOUL.md${proposal.worktrees?.length ? ' and takes over those workspaces' : ''}.`
     }
   }
 })

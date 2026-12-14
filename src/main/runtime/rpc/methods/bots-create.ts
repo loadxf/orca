@@ -9,8 +9,7 @@ import { createBotFromShare } from '../../../bots/sharing/bot-share-create'
 import { botTemplateCreation, createBotFromTemplate } from '../../../bots/bot-template-create'
 import { botShareCreateDeps } from './bots-share-create-deps'
 import { defineMethod, InvalidArgumentError } from '../core'
-import { startBotWithNoSharing } from '../../../fork-bots/fork-memory-sharing'
-import { forkSettingsOf } from './fork-bots-settings-methods'
+import { notifyForkBotsChanged } from '../../../fork-bots/fork-bots-changed'
 
 export const BOT_CREATE_METHOD = defineMethod({
   name: 'bots.create',
@@ -27,6 +26,9 @@ export const BOT_CREATE_METHOD = defineMethod({
       context,
       'A bot can’t create a bot. Propose one with `orca bot create --offer`; your owner creates it from the card.'
     )
+    if (fromShare && fromOffer) {
+      throw new InvalidArgumentError('A shared link and a bot offer must be accepted separately.')
+    }
     let bot
     if (fromShare) {
       bot = await createBotFromShare(botShareCreateDeps(runtime), { ...params, fromShare })
@@ -52,7 +54,7 @@ export const BOT_CREATE_METHOD = defineMethod({
         return { bot: made.bot }
       }
       bot = made.bot!
-      startBotWithNoSharing(forkSettingsOf(runtime).store, bot.id)
+      notifyForkBotsChanged()
     } else if (fromTemplate) {
       bot = await createBotFromTemplate(botShareCreateDeps(runtime), { ...params, fromTemplate })
     } else {

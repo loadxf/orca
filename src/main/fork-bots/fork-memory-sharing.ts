@@ -228,9 +228,10 @@ export function setBotMemorySharing(
 
 /** Plan 5.2: a bot a bot proposed starts on "no bots", so a bot cannot reach memory it may not read
  *  by having a new bot made with the default. Only the owner opens it later. */
-export function startBotWithNoSharing(store: ForkStore, botId: string): void {
+export async function startBotWithNoSharing(store: ForkStore, botId: string): Promise<void> {
   writeBotMemorySharing(store, botId, { mode: 'none', bots: [], projects: [] })
-  notifyForkBotsChanged()
+  // A bot must never be discoverable without its restriction, even after an interrupted creation.
+  await store.flush()
 }
 
 /** The project's memory shortcut (plan 6.2), owner-only: it writes each assigned bot's own setting. */

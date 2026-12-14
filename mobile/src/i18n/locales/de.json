@@ -951,7 +951,6 @@
         "waitingOn": "Wartet auf Genehmigung auf {{computer}}"
       },
       "offer": {
-        "unknownAgent": "{{bot}} verwendet einen Agenten, den diese App nicht kennt. Über „Bearbeiten“ einen auswählen.",
         "takesOverOne": "Übernimmt 1 Arbeitsbereich",
         "takesOverMany": "Übernimmt {{count}} Arbeitsbereiche",
         "created": "Erstellt",

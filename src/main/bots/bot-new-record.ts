@@ -3,8 +3,11 @@ import { randomUUID } from 'node:crypto'
 import { randomMascotAvatar } from '../../shared/bot-avatar'
 import type { Bot } from '../../shared/bot-types'
 import type { BotImportedFrom } from '../../shared/bots/bot-import'
+import { BOT_OFFER_AGENT } from '../../shared/bots/bot-proposal'
 import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
 import type { BotCreateParams } from '../../shared/rpc-contract/bots-params'
+import { startBotWithNoSharing } from '../fork-bots/fork-memory-sharing'
+import { getActiveForkStore } from '../fork-store/fork-store'
 import { InvalidArgumentError } from '../runtime/rpc/core'
 
 /** What a new bot keeps of the import it was made by; the reply itself goes in its home. */
@@ -15,18 +18,22 @@ function importedFrom({
   return { ...from, ...(reply?.trim() ? { reply: true } : {}) }
 }
 
-export function newBotRecord(
+export async function prepareNewBotRecord(
   input: BotCreateParams,
   now: number
-): Omit<Bot, 'folder' | 'folderWorkspaceId'> {
-  const agent = input.agent ?? 'claude'
-  if (input.fromOffer && agent !== 'claude') {
-    throw new InvalidArgumentError(
-      'Bots created from an offer start with No bots memory sharing. Choose Claude Code to create this bot.'
-    )
+): Promise<Omit<Bot, 'folder' | 'folderWorkspaceId'>> {
+  const agent = input.agent ?? BOT_OFFER_AGENT
+  const id = randomUUID()
+  if (input.fromOffer) {
+    if (agent !== BOT_OFFER_AGENT) {
+      throw new InvalidArgumentError(
+        'Bots created from an offer start with No bots memory sharing. Choose Claude Code to create this bot.'
+      )
+    }
+    await startBotWithNoSharing(getActiveForkStore(), id)
   }
   return {
-    id: randomUUID(),
+    id,
     name: input.name,
     hostId: LOCAL_EXECUTION_HOST_ID,
     agent,

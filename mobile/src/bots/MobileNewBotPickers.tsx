@@ -6,8 +6,8 @@ import { ActionSheetModal } from '../components/sheets/ActionSheetModal'
 import { HostKindIcon } from '../components/icons/HostKindIcon'
 import { ListGroup, ListRow } from '../components/list/ListGroup'
 import { HostUpdateNotice } from '../host-update-notice/HostUpdateNotice'
-import { SettingsNote } from '../settings/settings-screen-frame'
 import { MobileAgentIcon } from '../components/icons/MobileAgentIcon'
+import { SettingsNote } from '../settings/settings-screen-frame'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { radii, spacing } from '../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
@@ -23,6 +23,7 @@ import { botAgentLabel } from './mobile-bot-sheet-copy'
 import { MobileBotAvatar } from './MobileBotAvatar'
 import { botComputerUpdateTarget, type NewBotComputer } from './new-bot-computers'
 import {
+  canRunBotOffer,
   readNewBotAgentChoices,
   readSignedInEmail,
   type NewBotAgentChoices
@@ -147,12 +148,22 @@ export function NewBotAgentRow(props: {
 /** The one thing true of the chosen computer that stops or changes the bot, under its rows. */
 export function newBotComputerNote(
   t: ReturnType<typeof useMobileTranslation>,
-  facts: { host: string; reachable: boolean; otherAccount: string | null; noAgents: boolean }
+  facts: {
+    host: string
+    reachable: boolean
+    otherAccount: string | null
+    noAgents: boolean
+    offer?: boolean
+  }
 ): string | null {
   if (!facts.reachable) {
-    return t('bots.new.cantReach', 'Can’t reach {{host}}. Pick another computer.', {
-      host: facts.host
-    })
+    return facts.offer
+      ? t('bots.new.offerCantReach', 'Reconnect to {{host}} to create this bot from the offer.', {
+          host: facts.host
+        })
+      : t('bots.new.cantReach', 'Can’t reach {{host}}. Pick another computer.', {
+          host: facts.host
+        })
   }
   if (facts.noAgents) {
     return t('bots.new.noChatAgents', 'No chat agents available on {{host}}.', { host: facts.host })
@@ -282,74 +293,35 @@ export function isOlderHostPurposeRefusal(error: unknown, purpose: string): bool
   )
 }
 
-/** The agent a card asked for, which the computer only offers to install first: not picked at first. */
-export function askedNotRunnable(
-  seed: NewBotSeed | undefined,
-  agent: BotAgent,
-  answer: NewBotAgentChoices | null
-): boolean {
-  return Boolean(
-    seed?.askedBy && seed.agent === agent && answer?.unavailable?.[agent] !== undefined
+export function NewBotOfferAgentNote({ answer }: { answer: NewBotAgentChoices | null }) {
+  const t = useMobileTranslation()
+  return (
+    <SettingsNote>
+      {answer?.failed
+        ? t(
+            'bots.new.offerClaudeCheckFailed',
+            'Couldn’t check Claude Code on this computer. Reopen Edit to try again.'
+          )
+        : answer && !canRunBotOffer(answer)
+          ? t(
+              'bots.new.offerClaudeUnavailable',
+              'Install or enable Claude Code on this computer to create this bot.'
+            )
+          : t(
+              'bots.new.offerClaudeRequired',
+              'This offer uses Claude Code and starts with No bots memory sharing.'
+            )}
+    </SettingsNote>
   )
-}
-
-/** The owner's pick, else the seed's agent, while the computer offers it; until it answers, kept. A
- *  card's asked-for agent the computer would only install first isn't picked for the owner. */
-export function keptAgent(
-  picked: BotAgent | undefined,
-  seed: NewBotSeed | undefined,
-  answer: NewBotAgentChoices | null
-): BotAgent | undefined {
-  const wanted = picked ?? seed?.agent
-  const choices = answer?.agents
-  if (!wanted || !choices?.length) {
-    return wanted
-  }
-  return choices.includes(wanted) && (picked || !askedNotRunnable(seed, wanted, answer))
-    ? wanted
-    : undefined
 }
 
 export type NewBotSeed = {
   proposal: BotProposal
-  /** The card's asked-for agent, else the proposer's; absent when this build doesn't know it. */
+  /** The agent the seed starts on, when supplied. */
   agent?: BotAgent
-  /** The proposer, when its card asked for `agent`. */
-  askedBy?: string
   fromOffer?: { botId: string; offerId: string }
   /** Its first turn is the hand-over, sent once the workspace moved. */
   takingOver?: true
   /** "Proposed by …" under the title. */
   origin: string
-}
-
-/** Under Agent, until the owner picks one (`picked`): the agent a bot's card asked for (`askedBy`), and when
- *  the computer `on` can't run it, so the form shows the computer's own. */
-export function NewBotAskedAgentNote(props: {
-  seed: NewBotSeed | undefined
-  picked: BotAgent | undefined
-  answer: NewBotAgentChoices | null
-  on: string | undefined
-}) {
-  const t = useMobileTranslation()
-  const { seed, answer } = props
-  if (!seed?.askedBy || !seed.agent || props.picked || !answer?.agents.length) {
-    return null
-  }
-  const values = {
-    bot: seed.askedBy,
-    agent: botAgentLabel(seed.agent),
-    computer: props.on || t('bots.link.computer', 'your computer')
-  }
-  return (
-    <SettingsNote>
-      {answer.agents.includes(seed.agent) && !askedNotRunnable(seed, seed.agent, answer)
-        ? t('bots.new.agentAsked', '{{bot}} asked for {{agent}}.', values)
-        : t(
-            'bots.new.agentAskedUnavailableOn',
-            '{{bot}} asked for {{agent}}, which {{computer}} can’t run.',
-            values
-          )}
-    </SettingsNote>
-  )
 }

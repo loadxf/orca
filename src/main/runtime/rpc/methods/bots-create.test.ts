@@ -1,11 +1,15 @@
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
+import type { AgentJournalItemBody } from '../../../../shared/agent-session/journal/agent-session-journal-types'
+import { botCreateOfferOf } from '../../../../shared/bots/bot-proposal'
 import type { BotCreateParams } from '../../../../shared/rpc-contract/bots-params'
 import { assertForkBotChatLaunchFenceable } from '../../../fork-bots/fork-fenceable-agents'
 import { readBotMemorySharing, setBotMemorySharing } from '../../../fork-bots/fork-memory-sharing'
 import {
+  ForkStore,
+  forkStoreFile,
   flushActiveForkStore,
   getActiveForkStore,
   loadActiveForkStore
@@ -19,6 +23,35 @@ import {
 import { OrcaRuntimeService } from '../../orca-runtime'
 import { RpcDispatcher } from '../dispatcher'
 import { BOT_CREATE_METHOD } from './bots-create'
+import { BOT_CREATE_OFFER_METHOD } from './bots-create-offer'
+import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
+
+const journal = vi.hoisted((): { workspaceId: string; cards: AgentJournalItemBody[] } => ({
+  workspaceId: '',
+  cards: []
+}))
+
+vi.mock(
+  '../../../native-chat/agent-session-wire/host/structured-agent-session-registry',
+  async (actual) => ({
+    ...(await actual<object>()),
+    getStructuredAgentSessionHost: () =>
+      journal.workspaceId
+        ? {
+            deps: {
+              store: { getConversation: () => ({ location: { workspaceId: journal.workspaceId } }) }
+            },
+            captureAgentStartDestination: async () => ({}),
+            appendAgentStart: async (
+              _destination: unknown,
+              { body }: { body: AgentJournalItemBody }
+            ) => {
+              journal.cards.push(body)
+            }
+          }
+        : null
+  })
+)
 
 it('rejects an unfenceable offer before accepting it, while direct creation respects the selected agent', async () => {
   testState.dir = await mkdtemp(join(tmpdir(), 'orca-bot-offer-'))
@@ -41,12 +74,34 @@ it('rejects an unfenceable offer before accepting it, while direct creation resp
         { caller: { kind: 'desktop' } }
       )
 
-    for (const agent of ['codex', 'antigravity'] as const) {
+    for (const agent of ['codex', 'antigravity', 'claude'] as const) {
       expect(await create({ name: agent, agent })).toMatchObject({
         ok: true,
         result: { bot: { agent } }
       })
     }
+    for (const proposing of store.getBots()) {
+      journal.workspaceId = folderWorkspaceKey(proposing.folderWorkspaceId)
+      const propose = (agent?: 'codex' | 'antigravity') =>
+        BOT_CREATE_OFFER_METHOD.handler(
+          { callerSessionId: 'session-1', name: 'Offered', purpose: 'Review work.', agent },
+          { runtime, caller: { kind: 'desktop' } }
+        )
+      const before = journal.cards.length
+      await expect(propose('codex')).rejects.toThrow('Bot offers require Claude Code')
+      await expect(propose('antigravity')).rejects.toThrow('Bot offers require Claude Code')
+      expect(journal.cards).toHaveLength(before)
+      await expect(propose()).resolves.toMatchObject({
+        offered: true,
+        message: expect.stringContaining('on Claude Code')
+      })
+      expect(journal.cards[before]).toHaveProperty('botCreateOfferWithAgent')
+      expect(botCreateOfferOf(journal.cards[before])).toMatchObject({
+        botId: proposing.id,
+        proposal: { agent: 'claude' }
+      })
+    }
+    journal.workspaceId = ''
     const [proposer] = store.getBots()
     expect(proposer.agent).toBe('codex')
     const owner = { botId: proposer.id, agent: false }
@@ -68,22 +123,52 @@ it('rejects an unfenceable offer before accepting it, while direct creation resp
         error: { code: 'invalid_argument' }
       })
     }
-    expect(store.getBots().map(({ name }) => name)).toEqual(['codex', 'antigravity'])
-    expect(store.getFolderWorkspaces()).toHaveLength(2)
+    expect(
+      await create({
+        name: 'Offered',
+        fromOffer,
+        fromShare: { reviewId: '4cdc749b-ef6c-405c-9079-66b804a778d3', toolIds: [] }
+      })
+    ).toMatchObject({
+      ok: false,
+      error: { code: 'invalid_argument' }
+    })
+    const failedWrite = vi
+      .spyOn(fork, 'flush')
+      .mockRejectedValueOnce(new Error('test policy write failure'))
+    try {
+      expect(await create({ name: 'Offered', fromOffer, agent: 'claude' })).toMatchObject({
+        ok: false
+      })
+    } finally {
+      failedWrite.mockRestore()
+    }
+    expect(store.getBots().map(({ name }) => name)).toEqual(['codex', 'antigravity', 'claude'])
+    expect(store.getBots()[0].acceptedOffers).toBeUndefined()
+    expect(store.getFolderWorkspaces()).toHaveLength(3)
 
     expect(await create({ name: 'Offered', fromOffer, agent: 'claude' })).toMatchObject({
       ok: true,
       result: { bot: { agent: 'claude' } }
     })
     const offered = store.getBots().find(({ name }) => name === 'Offered')!
-    expect(readBotMemorySharing(fork, offered.id).mode).toBe('none')
+    expect(readBotMemorySharing(await ForkStore.load(forkStoreFile('test')), offered.id).mode).toBe(
+      'none'
+    )
     expect(() =>
       assertForkBotChatLaunchFenceable({ botId: offered.id, agent: false }, 'claude', false)
     ).not.toThrow()
+    setBotMemorySharing(
+      fork,
+      store,
+      { kind: 'owner' },
+      { botId: offered.id, mode: 'all', bots: [], projects: [] }
+    )
     expect(await create({ name: 'Offered', fromOffer, agent: 'codex' })).toMatchObject({
       ok: true,
       result: { bot: { id: offered.id, agent: 'claude' } }
     })
+    expect(readBotMemorySharing(fork, offered.id).mode).toBe('all')
     expect(
       await create({ name: 'Defaulted', fromOffer: { ...fromOffer, offerId: 'default' } })
     ).toMatchObject({

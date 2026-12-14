@@ -11,8 +11,7 @@ import { createBot, openBotHomeTabById, useBots } from '@/lib/bot-catalog'
 import { botHostHas } from '@/lib/bot-host-status'
 import { BOTS_TEMPLATES_RUNTIME_CAPABILITY } from '../../../../shared/bot-runtime-capabilities'
 import { BotAvatar, BotAvatarTile } from '../bots/BotAvatar'
-import { botErrorMessage } from '../bots/bot-presentation'
-import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
+import { botAgentLabel, botErrorMessage } from '../bots/bot-presentation'
 import { AgentIcon } from '../agent/icons/AgentIcon'
 import { StateIndicatorTooltip } from '../agent/status/StateIndicatorTooltip'
 import { chatUnavailableLabel } from '../agent/launch-menu/agent-menu-row-presentation'
@@ -23,6 +22,7 @@ const LazyNewBotDialog = lazy(() =>
 )
 import type { Bot } from '../../../../shared/bot-types'
 import {
+  BOT_OFFER_AGENT,
   botCreateOfferState,
   proposalCreateParams,
   type BotCreateOffer,
@@ -105,11 +105,11 @@ const PIECES: Record<keyof typeof COPY, (t: Translate, values?: BotCardCopyValue
   takesOver: (t) => t('components.native-chat.botCreateOffer.takesOver', COPY.takesOver),
   template: (t) => t('components.native-chat.botCreateOffer.template', COPY.template),
   runsOn: (t, values) => t('components.native-chat.botCreateOffer.runsOn', COPY.runsOn, values),
-  runsOnLike: (t, values) =>
-    t('components.native-chat.botCreateOffer.runsOnLike', COPY.runsOnLike, values),
   asksFor: (t, values) => t('components.native-chat.botCreateOffer.asksFor', COPY.asksFor, values),
   agentUnavailable: (t, values) =>
-    t('components.native-chat.botCreateOffer.agentUnavailable', COPY.agentUnavailable, values)
+    t('components.native-chat.botCreateOffer.claudeUnavailable', COPY.agentUnavailable, values),
+  agentIncompatible: (t, values) =>
+    t('components.native-chat.botCreateOffer.agentIncompatible', COPY.agentIncompatible, values)
 }
 function sayWith(t: Translate): BotCreateOfferSay {
   return (id, values) => PIECES[id](t, values)
@@ -181,9 +181,7 @@ function OfferCard({ offer, proposer, bots, messageId, state }: OfferCardProps):
     BOT_CREATE_CARD_DISCLOSURE
   )
   const toggle = useRef<HTMLButtonElement>(null)
-  // Only an open card that asks for an agent reads whether the proposer's computer can run it.
-  const asked =
-    proposal.agent && (state.kind === 'open' || state.kind === 'nameTaken') ? proposal.agent : null
+  const asked = state.kind === 'open' || state.kind === 'nameTaken' ? BOT_OFFER_AGENT : null
   const { check: availability, recheck } = useBotOfferAgentCheck(proposer.hostId, asked)
   const check: BotOfferAgentCheck =
     availability.kind !== 'unavailable'
@@ -207,8 +205,7 @@ function OfferCard({ offer, proposer, bots, messageId, state }: OfferCardProps):
   const view = botCreateOfferView(offer, state, created, taken, say, (text) =>
     botTemplateText(text, t)
   )
-  const agent =
-    view.open === null ? null : botCreateOfferAgent(proposal, proposer, check, getAgentLabel, say)
+  const agent = view.open === null ? null : botCreateOfferAgent(proposal, check, botAgentLabel, say)
   const Chevron = open ? ChevronUp : ChevronDown
   const openCreatedBot = (): void => {
     if (created) {
@@ -217,11 +214,13 @@ function OfferCard({ offer, proposer, bots, messageId, state }: OfferCardProps):
   }
 
   const create = (): void => {
+    if (agent?.create !== 'ready') {
+      return
+    }
     setCreating(true)
-    // The agent the card asks for, else the one its proposer runs on, which the owner already uses.
     void createBot(
       proposer.hostId,
-      proposalCreateParams(proposal, proposal.agent ?? proposer.agent, {
+      proposalCreateParams(proposal, agent.agent, {
         templatePackages: botHostHas(proposer.hostId, BOTS_TEMPLATES_RUNTIME_CAPABILITY),
         fromOffer
       })
@@ -312,7 +311,7 @@ function OfferCard({ offer, proposer, bots, messageId, state }: OfferCardProps):
                 <Button
                   type="button"
                   size="sm"
-                  disabled={creating || (agent !== null && agent.create !== 'ready')}
+                  disabled={creating || agent?.create !== 'ready'}
                   onClick={create}
                 >
                   {say('create')}
@@ -354,8 +353,6 @@ function OfferCard({ offer, proposer, bots, messageId, state }: OfferCardProps):
             proposal={proposal}
             fromOffer={fromOffer}
             offerHostId={proposer.hostId}
-            initialAgent={proposal.agent}
-            agentAskedBy={proposal.agent ? proposer.name : undefined}
             origin={botCreateOfferOrigin(proposal, proposer.name, say, (text) =>
               botTemplateText(text, t)
             )}

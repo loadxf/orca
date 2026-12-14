@@ -1,10 +1,39 @@
 import { expect, it } from 'vitest'
 import { createFakeRpcClient } from '../mobile-web-shell/test-support/bridge-host-test-fakes'
 import {
+  canRunBotOffer,
   forgetOfferAgentChoices,
+  newBotFormAgents,
   readNewBotAgentChoices,
   readOfferAgentChoices
 } from './new-bot-host-reads'
+
+it.each([
+  { agents: ['codex', 'antigravity'], defaultAgent: 'codex', expected: false },
+  { agents: ['claude', 'codex'], defaultAgent: 'claude', expected: true },
+  { agents: ['claude', 'codex'], defaultAgent: 'codex', expected: true },
+  { agents: ['claude', 'antigravity'], defaultAgent: 'antigravity', expected: true },
+  { agents: ['claude', 'antigravity'], unavailable: { claude: 'off' }, expected: false }
+])(
+  'checks offer readiness against the host’s Claude Code availability %#',
+  async ({ expected, ...result }) => {
+    const client = createFakeRpcClient()
+    const read = readOfferAgentChoices(client)
+    client.requests[0]?.resolve({ id: 'rpc-1', ok: true, result })
+    const answer = await read
+    expect(canRunBotOffer(answer)).toBe(expected)
+    expect(
+      newBotFormAgents(
+        undefined,
+        { agent: 'codex', fromOffer: { botId: 'bot', offerId: 'offer' } },
+        answer
+      )
+    ).toEqual({
+      agent: 'claude',
+      choices: expected ? ['claude'] : []
+    })
+  }
+)
 
 it("reads the host's New bot default agent", async () => {
   const client = createFakeRpcClient()

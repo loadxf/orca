@@ -373,7 +373,6 @@
         "waitingOn": "{{computer}}에서 승인 대기 중"
       },
       "offer": {
-        "unknownAgent": "{{bot}}의 에이전트를 인식할 수 없습니다. “편집”에서 선택하세요.",
         "takesOverOne": "워크스페이스 1개 인수 예정",
         "takesOverMany": "워크스페이스 {{count}}개 인수 예정",
         "created": "생성됨",

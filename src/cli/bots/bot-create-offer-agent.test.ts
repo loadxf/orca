@@ -5,7 +5,7 @@ import type { RuntimeRequestSelection } from '../../shared/remote-runtime/rpc/ru
 import { BOT_CREATE_HANDLERS } from './bot-create'
 
 /** `orca bot create --offer --agent …` against a host advertising `capabilities`; what it sent, if anything. */
-async function offerOn(capabilities: string[], agent: string) {
+async function offerOn(capabilities: string[], agent?: string) {
   const sent: unknown[] = []
   const call = async (
     _method: string,
@@ -21,7 +21,7 @@ async function offerOn(capabilities: string[], agent: string) {
       ['offer', true],
       ['name', 'Design critic'],
       ['purpose', 'Reviews designs.'],
-      ['agent', agent]
+      ...(agent ? [['agent', agent] as const] : [])
     ]),
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: an offer without --worktree uses only client.call.
     client: { call } as never,
@@ -46,24 +46,24 @@ afterEach(() => {
 })
 
 describe('orca bot create --offer --agent', () => {
-  it('sends the agent to a host that keeps it on the card', async () => {
-    const { sent, failure } = await offerOn([BOTS_CREATE_OFFER_AGENT_RUNTIME_CAPABILITY], 'claude')
+  it.each([undefined, 'claude'])('pins the agent to Claude Code with --agent %s', async (agent) => {
+    const { sent, failure } = await offerOn([BOTS_CREATE_OFFER_AGENT_RUNTIME_CAPABILITY], agent)
     expect(failure).toBeNull()
     expect(sent).toEqual([expect.objectContaining({ agent: 'claude', name: 'Design critic' })])
   })
 
-  it('sends nothing to an older host, which would drop the agent and make the card on the caller’s', async () => {
-    const { sent, failure } = await offerOn([], 'claude')
+  it('sends nothing to an older host that would drop the default agent', async () => {
+    const { sent, failure } = await offerOn([])
     expect(sent).toEqual([])
     expect(failure).toMatchObject({ code: 'incompatible_runtime' })
   })
 
-  it('refuses an agent that is not a bot agent before asking the host', async () => {
-    const { sent, failure } = await offerOn([BOTS_CREATE_OFFER_AGENT_RUNTIME_CAPABILITY], 'gpt')
+  it.each(['codex', 'antigravity', 'gpt'])('refuses %s before asking the host', async (agent) => {
+    const { sent, failure } = await offerOn([BOTS_CREATE_OFFER_AGENT_RUNTIME_CAPABILITY], agent)
     expect(sent).toEqual([])
     expect(failure).toMatchObject({
       code: 'invalid_argument',
-      message: expect.stringMatching(/^--agent is one of: claude, codex/)
+      message: expect.stringContaining('require Claude Code')
     })
   })
 })

@@ -225,9 +225,9 @@ describe('memory sharing', () => {
     expect(forkMayReadBot(store, host, bot('bot-c'), 'bot-b')).toBe(false)
   })
 
-  it('a bot created by a bot starts with no sharing', () => {
+  it('a bot created by a bot starts with no sharing', async () => {
     const store = ForkStore.inMemory()
-    startBotWithNoSharing(store, 'bot-c')
+    await startBotWithNoSharing(store, 'bot-c')
     expect(readBotMemorySharing(store, 'bot-c').mode).toBe('none')
     for (const reader of ['bot-a', 'bot-b']) {
       expect(forkMayReadBot(store, host, bot(reader), 'bot-c')).toBe(false)

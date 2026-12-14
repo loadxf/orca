@@ -25,7 +25,6 @@ const offer = (agent?: 'claude' | 'grok') => ({
 })
 const say = (id: keyof typeof BOT_CREATE_OFFER_COPY, values?: Record<string, unknown>) =>
   BOT_CREATE_OFFER_COPY[id].replace(/\{\{(\w+)\}\}/g, (_, key: string) => String(values?.[key]))
-const proposer = { name: 'Builder', agent: 'codex' }
 const label = (agent: string) => agent.toUpperCase()
 
 describe('a card that names its agent', () => {
@@ -34,11 +33,11 @@ describe('a card that names its agent', () => {
     // A released build reads `botCreateOffer` only; it would drop the agent and make a Codex bot.
     expect('botCreateOffer' in body).toBe(false)
     expect(body.text).toBe(
-      'Builder suggests a new bot, Design critic: Reviews designs. It would run on Claude. Create it from New bot in Orca.'
+      'Builder suggests a new bot, Design critic: Reviews designs. It would run on Claude. Open this chat in an updated Orca client to review the offer.'
     )
     const read = botCreateOfferOf(stored(body))
     expect(read?.proposal.agent).toBe('claude')
-    const runs = botCreateOfferAgent(read!.proposal, proposer, { kind: 'ready' }, label, say)
+    const runs = botCreateOfferAgent(read!.proposal, { kind: 'ready' }, label, say)
     expect(
       proposalCreateParams(read!.proposal, runs!.agent, { templatePackages: true }).agent
     ).toBe('claude')
@@ -47,17 +46,15 @@ describe('a card that names its agent', () => {
   it('is never swapped for another agent when the computer can’t run it', () => {
     const runs = botCreateOfferAgent(
       offer('grok').proposal,
-      proposer,
       { kind: 'unavailable', reason: 'Not installed' },
       label,
       say
     )
     expect(runs).toMatchObject({ agent: 'grok', create: 'unavailable', label: 'Asks for GROK' })
-    expect(runs?.warning).toBe('Asks for GROK · Not installed. Edit to pick an agent.')
-    expect(
-      botCreateOfferAgent(offer('grok').proposal, proposer, { kind: 'checking' }, label, say)
-        ?.create
-    ).toBe('checking')
+    expect(runs.warning).toContain('Edit to use Claude Code')
+    expect(botCreateOfferAgent(offer('grok').proposal, { kind: 'ready' }, label, say).create).toBe(
+      'unavailable'
+    )
   })
 
   it('is refused by the host when it names no bot agent', () => {
@@ -77,21 +74,19 @@ describe('a card that names its agent', () => {
 })
 
 describe('a card that names no agent', () => {
-  it('keeps the key and text every build reads, and makes the bot on its proposer’s agent', () => {
+  it('reads old cards and offers Claude Code only when the host can run it', () => {
     const body = botCreateOfferBody(offer(), 'Builder')
     expect(Object.keys(body)).toContain('botCreateOffer')
-    expect(body.text).toBe(
-      'Builder suggests a new bot, Design critic: Reviews designs. Create it from New bot in Orca.'
-    )
     const read = botCreateOfferOf(stored(body))
-    expect(botCreateOfferAgent(read!.proposal, proposer, { kind: 'checking' }, label, say)).toEqual(
-      {
-        agent: 'codex',
-        requested: false,
-        create: 'ready',
-        label: 'Runs on CODEX, like Builder',
-        warning: null
-      }
-    )
+    for (const check of [
+      { kind: 'checking' },
+      { kind: 'unavailable', reason: 'Not installed' },
+      { kind: 'ready' }
+    ] as const) {
+      expect(botCreateOfferAgent(read!.proposal, check, label, say)).toMatchObject({
+        agent: 'claude',
+        create: check.kind
+      })
+    }
   })
 })

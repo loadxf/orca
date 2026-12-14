@@ -9,6 +9,7 @@ import type {
   NewTabAgentMenuModel
 } from '../agent/launch-menu/new-tab-agent-menu-model'
 import { botAgentChoices, readyBotDefaultAgent } from '../../../../shared/bots/bot-agent-choices'
+import { BOT_OFFER_AGENT } from '../../../../shared/bots/bot-proposal'
 import { useWslHostDistro } from '@/components/wsl-host-mark/WslHostMark'
 
 export type BotAgentMenu = {
@@ -63,6 +64,18 @@ export function useBotAgentChoices(
 }
 
 /** New bot's menu: on a WSL host, whose install chats offer agents only Windows has, only installed agents. */
-export function useNewBotAgentMenu(hostId: ExecutionHostId, open: boolean): BotAgentMenu {
-  return useBotAgentMenu(hostId, open, undefined, useWslHostDistro(hostId) !== null)
+export function useNewBotAgentMenu(
+  hostId: ExecutionHostId,
+  open: boolean,
+  offer = false
+): BotAgentMenu {
+  const wsl = useWslHostDistro(hostId)
+  const menu = useBotAgentMenu(hostId, open, undefined, offer || wsl !== null)
+  return offer
+    ? {
+        ...menu,
+        defaultAgent: BOT_OFFER_AGENT,
+        choices: menu.choices.filter((agent) => agent === BOT_OFFER_AGENT)
+      }
+    : menu
 }

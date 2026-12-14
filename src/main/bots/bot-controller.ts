@@ -34,7 +34,7 @@ import {
   writeBotAvatarImage
 } from './bot-avatar-revision'
 import { makeBotsHome } from './bot-home-workspace'
-import { newBotRecord } from './bot-new-record'
+import { prepareNewBotRecord } from './bot-new-record'
 import type { FolderWorkspace } from '../../shared/folder-workspaces/folder-workspace-types'
 
 /** Where a new bot came from, kept on its record. */
@@ -176,7 +176,7 @@ export class BotController {
     origin: BotOrigin = {}
   ): Promise<Bot> {
     const name = freeBotName(store.getBots(), input.name)
-    const draft = { ...newBotRecord({ ...input, name }, Date.now()), ...origin }
+    const draft = { ...(await prepareNewBotRecord({ ...input, name }, Date.now())), ...origin }
     const bot: Bot = {
       ...draft,
       ...(await makeBotsHome(

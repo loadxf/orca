@@ -947,7 +947,6 @@
         "waitingOn": "正在等待 {{computer}} 上的核准"
       },
       "offer": {
-        "unknownAgent": "此 App 不認得 {{bot}} 執行的代理程式。請點選「編輯」來選擇一個。",
         "takesOverOne": "接手 1 個工作區",
         "takesOverMany": "接手 {{count}} 個工作區",
         "created": "已建立",

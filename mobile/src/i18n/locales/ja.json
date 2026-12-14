@@ -947,7 +947,6 @@
         "waitingOn": "{{computer}} での承認を待っています"
       },
       "offer": {
-        "unknownAgent": "{{bot}} は、このアプリが認識できない Agent を使用しています。「編集」から選択してください。",
         "takesOverOne": "1 件のワークスペースを引き継ぎます",
         "takesOverMany": "{{count}} 件のワークスペースを引き継ぎます",
         "created": "作成済み",

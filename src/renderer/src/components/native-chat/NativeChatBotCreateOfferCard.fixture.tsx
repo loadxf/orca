@@ -1,7 +1,8 @@
 import { defineFixture } from '../../component-fixtures/component-fixture'
 import { stubBots } from '../../component-fixtures/fixture-bots'
-import type { Bot } from '../../../../shared/bot-types'
+import type { Bot, BotAgent } from '../../../../shared/bot-types'
 import type { BotCreateOffer } from '../../../../shared/bots/bot-proposal'
+import { BotCreate } from '../../../../shared/rpc-contract/bots-params'
 import { NewBotDialog } from '../bots/NewBotDialog'
 import { NativeChatBotCreateOfferCard } from './NativeChatBotCreateOfferCard'
 
@@ -26,7 +27,7 @@ function makeBot(id: string, name: string, createdAt: number, avatar: string | n
   }
 }
 
-const atlas = makeBot('atlas', 'Atlas', 1)
+const atlas: Bot = { ...makeBot('atlas', 'Atlas', 1), agent: 'codex' }
 
 const cutter: BotCreateOffer = {
   botId: atlas.id,
@@ -62,8 +63,8 @@ const scout: BotCreateOffer = {
   proposal: { name: 'Scout', purpose: 'Reads new papers on retrieval.', mascot: 'F06' }
 }
 
-function stub(bots: Bot[]): () => void {
-  return () => stubBots(bots)
+function stub(bots: Bot[], agents: BotAgent[] = ['claude', 'codex']): () => void {
+  return () => stubBots(bots, undefined, { results: { 'bots.agentChoices': { agents } } })
 }
 
 function Cards({ offers }: { offers: BotCreateOffer[] }): React.JSX.Element {
@@ -90,6 +91,54 @@ export const offer = defineFixture({
   width: 640,
   setup: stub([atlas]),
   render: () => <Cards offers={[cutter, ledger]} />
+})
+
+export const claudeUnavailable = defineFixture({
+  width: 640,
+  setup: stub([atlas], ['codex', 'antigravity']),
+  render: () => <Cards offers={[ledger]} />
+})
+
+export const staleOffer = defineFixture({
+  width: 640,
+  setup: stub([atlas]),
+  render: () => <Cards offers={[{ ...ledger, proposal: { ...ledger.proposal, agent: 'codex' } }]} />
+})
+
+let createRequest: unknown
+
+export const oneClick = defineFixture({
+  width: 640,
+  setup: () => {
+    createRequest = undefined
+    stubBots([atlas], undefined, {
+      results: {
+        'bots.agentChoices': { agents: ['claude', 'codex'], defaultAgent: 'codex' },
+        'bots.create': { bot: makeBot('ledger', 'Ledger', 2) }
+      },
+      record: ({ method, params }) => {
+        if (method === 'bots.create') {
+          createRequest = params
+        }
+      }
+    })
+  },
+  render: () => <Cards offers={[ledger]} />,
+  interact: async (frame) => {
+    const create = [...frame.querySelectorAll('button')].find(
+      (button) => button.textContent?.trim() === 'Create bot'
+    )
+    create?.click()
+    await new Promise(requestAnimationFrame)
+    const params = BotCreate.parse(createRequest)
+    if (
+      params.agent !== 'claude' ||
+      params.fromOffer?.offerId !== ledger.offerId ||
+      params.fromOffer.botId !== atlas.id
+    ) {
+      throw new Error('Accepting the card must send Claude Code and the original offer identity')
+    }
+  }
 })
 
 export const offerOpen = defineFixture({

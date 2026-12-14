@@ -22941,9 +22941,9 @@
         "willPropose": "Will propose",
         "details": "Details of {{name}}",
         "runsOn": "Runs on {{agent}}",
-        "runsOnLike": "Runs on {{agent}}, like {{bot}}",
         "asksFor": "Asks for {{agent}}",
-        "agentUnavailable": "Asks for {{agent}} · {{reason}}. Edit to pick an agent.",
+        "claudeUnavailable": "{{agent}} · {{reason}}. Review Claude Code in Edit.",
+        "agentIncompatible": "This offer asks for {{agent}}. Edit to use Claude Code and keep memory sharing restricted.",
         "agentOff": "Off in Agent settings"
       },
       "usage": {
@@ -28263,8 +28263,9 @@
       "hostSleeping": "Sleeping · wakes when used",
       "wslWaking": "Waking {{distro}}…",
       "hostWaking": "Waking…",
-      "agentAsked": "{{bot}} asked for {{agent}}.",
-      "agentAskedUnavailable": "{{bot}} asked for {{agent}}, which this computer can’t run."
+      "selectedComputer": "Selected computer",
+      "offerClaudeUnavailable": "Install or enable Claude Code on this computer to create this bot.",
+      "offerClaudeRequired": "This offer uses Claude Code and starts with No bots memory sharing."
     },
     "section": {
       "scrollLeft": "Scroll left · {{amount}} hidden",

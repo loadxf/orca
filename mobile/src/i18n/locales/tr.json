@@ -1012,7 +1012,6 @@
         "waitingOn": "{{computer}} üzerinde onay bekleniyor"
       },
       "offer": {
-        "unknownAgent": "{{bot}}, bu uygulamanın tanımadığı bir ajanı çalıştırıyor. Ajan seçmek için düzenleyin.",
         "takesOverOne": "1 çalışma alanını devralır",
         "takesOverMany": "{{count}} çalışma alanını devralır",
         "created": "Oluşturuldu",

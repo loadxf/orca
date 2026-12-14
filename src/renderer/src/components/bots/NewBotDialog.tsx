@@ -37,8 +37,11 @@ import {
   type ExecutionHostId
 } from '../../../../shared/execution-host/execution-host'
 import { useBotAgentSetup } from './use-bot-agent-setup'
-import { botAgentChoices } from '../../../../shared/bots/bot-agent-choices'
-import { proposalCreateParams, type BotProposal } from '../../../../shared/bots/bot-proposal'
+import {
+  BOT_OFFER_AGENT,
+  proposalCreateParams,
+  type BotProposal
+} from '../../../../shared/bots/bot-proposal'
 import { BOTS_TEMPLATES_RUNTIME_CAPABILITY } from '../../../../shared/bot-runtime-capabilities'
 import { useBotHostHas } from '@/lib/bot-host-status'
 import { botTemplate, type BotTemplateSkill } from '../../../../shared/bots/bot-templates'
@@ -76,7 +79,6 @@ export function NewBotDialog({
   initialName,
   initialPurpose,
   initialAgent,
-  agentAskedBy,
   takingOver,
   proposal,
   fromOffer,
@@ -97,9 +99,6 @@ export function NewBotDialog({
   initialPurpose?: string
   /** The agent picked at first, when this computer has it. */
   initialAgent?: BotAgent
-  /** The bot whose card asked for `initialAgent`: a hint under Agent says so, and says when this
-   *  computer can't run it, until the owner picks one. */
-  agentAskedBy?: string
   /** Made in Hand to bot: `onCreated` sends its first turn, once the workspace moved, even when its
    *  page could not open. */
   takingOver?: true
@@ -116,8 +115,7 @@ export function NewBotDialog({
   onImport?: () => void
   /** The computers it may go on; every one by default. */
   hosts?: readonly ExecutionHostId[]
-  /** The computer of the bot that proposed it (`fromOffer`): picked first. Made on another computer,
-   *  it is a plain new bot, since that bot and the workspaces it named aren't there. */
+  /** The computer that holds the offer and its acceptance record. */
   offerHostId?: ExecutionHostId
   /** Made from a reviewed link, said in place of the description: its picture first, Ask picked first,
    *  and Back returns to the review.
@@ -136,14 +134,21 @@ export function NewBotDialog({
   const [draft, setDraft] = useState(() => draftOf(proposal, initialPurpose))
   const shown = shownDraft(proposal, draft, t)
   const keepDraft = (next: typeof draft): void => setDraft(canonicalDraft(proposal, next, t))
-  const hostChoice = useBotCreateHost(open, hosts, offerHostId)
+  const offerHost = fromOffer ? (offerHostId ?? LOCAL_EXECUTION_HOST_ID) : undefined
+  const allowedHosts = offerHost ? [offerHost] : hosts
+  const hostChoice = useBotCreateHost(open, allowedHosts, offerHost)
   const { hostId, blocked, label } = hostChoice.host
   const hostBots = useHostBots(hostId)
   const name = typedName ?? (fromShare ? freeBotName(fromShare.review.bot.name, hostBots) : '')
-  const menu = useNewBotAgentMenu(hostId, open)
+  const menu = useNewBotAgentMenu(hostId, open, Boolean(fromOffer))
   // A bot from someone else's link starts on Ask, whatever the owner's chats do.
-  const runnable = agentAskedBy ? botAgentChoices(menu.model, undefined, true) : undefined
-  const agentSetup = useBotAgentSetup(menu, hostId, initialAgent, fromShare && 'ask', runnable)
+  const agentSetup = useBotAgentSetup(
+    menu,
+    hostId,
+    fromOffer ? BOT_OFFER_AGENT : initialAgent,
+    fromShare && 'ask',
+    fromOffer ? menu.choices : undefined
+  )
   const [creating, setCreating] = useState(false)
   const createInFlight = useRef(false)
   const [submitted, setSubmitted] = useState(false)
@@ -220,22 +225,17 @@ export function NewBotDialog({
           createNewBotFromShare(fromShare, hostId, { name: trimmedName, setup, intent }, picture)
         )
       } else {
-        const offerHere = hostId === (offerHostId ?? LOCAL_EXECUTION_HOST_ID)
         bot = await follow(
           createBot(hostId, {
             ...(made
-              ? proposalCreateParams(
-                  offerHere ? made : { ...made, worktrees: undefined },
-                  agentSetup.setup.agent,
-                  {
-                    templatePackages,
-                    skills: [...kept],
-                    templateNameShown: template ? botTemplateWord(template, 'name', t) : undefined,
-                    fromOffer: offerHere ? fromOffer : undefined
-                  }
-                )
+              ? proposalCreateParams(made, agentSetup.setup.agent, {
+                  templatePackages,
+                  skills: [...kept],
+                  templateNameShown: template ? botTemplateWord(template, 'name', t) : undefined
+                })
               : { name: trimmedName }),
             ...agentSetup.setup,
+            ...(fromOffer ? { fromOffer } : {}),
             avatar: picture.avatar,
             avatarColor: picture.avatarColor,
             ...(takingOver ? { takingOver } : {})
@@ -381,16 +381,13 @@ export function NewBotDialog({
               choices={menu.choices}
               onSetupChange={agentSetup.setSetup}
               keptPermission={agentSetup.intent}
-              chatDefault={agentSetup.chatDefault}
-              onAddHost={hosts ? undefined : setAddHostMode}
+              chatDefault={fromOffer ? undefined : agentSetup.chatDefault}
+              onAddHost={allowedHosts ? undefined : setAddHostMode}
               onManageHosts={handleManageHosts}
               showSubmitFeedback={submitted}
-              agentAsked={
-                agentAskedBy && initialAgent && agentSetup.initial
-                  ? { by: agentAskedBy, agent: initialAgent, on: agentSetup.initial }
-                  : undefined
-              }
+              offer={Boolean(fromOffer)}
             />
+
             {template ? <NewBotTakesOver worktrees={proposal?.worktrees} /> : null}
             {template ? (
               <NewBotTemplateParts
@@ -423,7 +420,7 @@ export function NewBotDialog({
             }
             shareSource={fromShare}
             creating={creating}
-            hostBusy={hostChoice.busy}
+            hostBusy={hostChoice.busy || Boolean(fromOffer && (blocked || !menu.choices.length))}
           />
         </form>
       </DialogContent>

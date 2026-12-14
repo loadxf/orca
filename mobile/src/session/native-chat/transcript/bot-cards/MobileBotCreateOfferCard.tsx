@@ -15,6 +15,7 @@ import {
 } from '../../../../../../src/shared/bots/bot-create-offer-view'
 import { botTemplateText } from '../../../../../../src/shared/bots/bot-template-text'
 import {
+  BOT_OFFER_AGENT,
   botCreateOfferState,
   proposalCreateParams,
   type BotCreateOffer
@@ -44,12 +45,12 @@ import {
 import { useMobileColors } from '../../../../theme/use-mobile-color-scheme'
 import { useNewBotAgentChoices } from '../../../../bots/MobileNewBotPickers'
 import {
+  canRunBotOffer,
   forgetOfferAgentChoices,
   readOfferAgentChoices,
   type NewBotAgentChoices
 } from '../../../../bots/new-bot-host-reads'
 import type { Translate } from '../../../../i18n/mobile-i18n'
-import type { BotAgent } from '../../../../../../src/shared/bot-types'
 import { botAgentLabel } from '../../../../bots/mobile-bot-sheet-copy'
 import { MobileAgentIcon } from '../../../../components/icons/MobileAgentIcon'
 
@@ -58,19 +59,15 @@ const NO_BOTS: readonly PhoneBot[] = []
 /** Whether `host` can run the agent a card asks for, from its New bot answer; a failed read is
  *  never able, and the host's own reason is said in the phone's words. */
 function offerAgentCheck(
-  asked: BotAgent | undefined,
   choices: NewBotAgentChoices | null,
   t: Translate,
   computer: string
 ): BotOfferAgentCheck {
-  if (!asked) {
-    return { kind: 'ready' }
-  }
   if (!choices) {
     return { kind: 'checking' }
   }
-  const said = choices.unavailable?.[asked]
-  if (!choices.failed && choices.agents.includes(asked) && said === undefined) {
+  const said = choices.unavailable?.[BOT_OFFER_AGENT]
+  if (canRunBotOffer(choices)) {
     return { kind: 'ready' }
   }
   const reason =
@@ -146,8 +143,6 @@ export function MobileBotCreateOfferCard({
   const state = proposer ? botCreateOfferState(offer, proposer, bots) : null
   const created = state?.kind === 'created' ? bots.find((bot) => bot.id === state.botId) : undefined
   const taken = useTakenOver(client, created?.folderWorkspaceId, offer.proposal.worktrees)
-  // Only an open card that asks for an agent asks the computer whether it can run it.
-  const asked = offer.proposal.agent
   // Tapping a card that can't run its agent asks again (an agent installed, a computer back since).
   const [askedAgain, setAskedAgain] = useState(0)
   const read = useMemo(
@@ -155,7 +150,7 @@ export function MobileBotCreateOfferCard({
     [askedAgain]
   )
   const choices = useNewBotAgentChoices(
-    asked && (state?.kind === 'open' || state?.kind === 'nameTaken') ? client : null,
+    state?.kind === 'open' || state?.kind === 'nameTaken' ? client : null,
     read
   )
   if (!proposer || !state || !host) {
@@ -168,23 +163,13 @@ export function MobileBotCreateOfferCard({
     botTemplateText(text, t)
   )
   const fromOffer = { botId: proposer.id, offerId: offer.offerId }
-  // The agent the card asks for, never swapped for another, else its proposer's. A proposer's agent
-  // this build doesn't know isn't made directly; Edit picks one.
   const runs = view.open
-    ? botCreateOfferAgent(
-        proposal,
-        proposer,
-        offerAgentCheck(asked, choices, t, host.hostLabel),
-        botAgentLabel,
-        say
-      )
+    ? botCreateOfferAgent(proposal, offerAgentCheck(choices, t, host.hostLabel), botAgentLabel, say)
     : null
   const agent = runs?.create === 'ready' ? runs.agent : null
   const edit = () =>
     host.editOffer({
       proposal,
-      ...(runs ? { agent: runs.agent } : {}),
-      ...(asked ? { askedBy: proposer.name } : {}),
       fromOffer,
       origin: botCreateOfferOrigin(proposal, proposer.name, say, (text) =>
         botTemplateText(text, t)
@@ -291,15 +276,6 @@ export function MobileBotCreateOfferCard({
             </MobileBotCardMeta>
           </View>
         </View>
-      ) : null}
-      {view.open && view.open.actions !== 'rename' && !runs ? (
-        <MobileBotCardMeta fontScale={fontScale} lines={2}>
-          {t(
-            'chat.botCards.offer.unknownAgent',
-            '{{bot}} runs an agent this app doesn’t know. Edit to pick one.',
-            { bot: proposer.name }
-          )}
-        </MobileBotCardMeta>
       ) : null}
       {error ? (
         <Text style={[styles.error, scaledType(typography.metaSize, fontScale)]}>{error}</Text>

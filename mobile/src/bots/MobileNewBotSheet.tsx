@@ -27,6 +27,7 @@ import { useBotImportSources } from './bot-import-host-reads'
 import { botImportNudge } from '../../../src/shared/bots/bot-import'
 import { BOT_NAME_MAX_LENGTH, type BotAgent } from '../../../src/shared/bot-types'
 import { botCreate } from './bot-sheet-operations'
+import { newBotFormAgents } from './new-bot-host-reads'
 import type { ListedBot, PhoneBot } from './host-bots-operations'
 import { mobileBotAvatarSource } from './host-bot-row-facts'
 import type { NewBotComputer } from './new-bot-computers'
@@ -34,8 +35,7 @@ import { groupFieldStylesSheet } from '../components/composer-input/composer-inp
 import {
   newBotComputerNote,
   NewBotAgentRow,
-  NewBotAskedAgentNote,
-  keptAgent,
+  NewBotOfferAgentNote,
   type NewBotSeed,
   NewBotAgentSheet,
   NewBotComputerSheet,
@@ -127,13 +127,10 @@ function NewBotForm(props: NewBotSheetProps) {
   const computer = listed ?? (computerId === lastChosen?.id ? lastChosen : undefined)
   const client = listed && listed.refusal === undefined ? props.clientFor(listed.id) : null
   const answer = useNewBotAgentChoices(client)
-  const choices = answer?.agents ?? null
+  const fromOffer = seed?.fromOffer
+  const { choices, agent } = newBotFormAgents(picked, seed, answer)
   const importRead = useBotImportSources(seed ? null : client)
   const nudge = importRead.status === 'ready' ? botImportNudge(importRead.sources) : null
-  // The kept agent moves to the computer's default (else by rank) when it lacks it, as does none
-  // kept; until it answers, the kept one shows.
-  const kept = keptAgent(picked, seed, answer)
-  const agent = kept ?? answer?.defaultAgent ?? choices?.[0] ?? 'claude'
   const otherAccount = useOtherOrcaAccount(
     computer?.hostId.startsWith('runtime:') ? client : null,
     computer ? props.pairedClientFor(computer.id) : null
@@ -167,13 +164,11 @@ function NewBotForm(props: NewBotSheetProps) {
                 ...(made.purpose.trim()
                   ? proposalCreateParams({ ...made, name: trimmed }, agent, {
                       templatePackages: computer?.templatePackages === true,
-                      templateNameShown: template
-                        ? botTemplateWord(template, 'name', t)
-                        : undefined,
-                      ...(seed?.fromOffer ? { fromOffer: seed.fromOffer } : {})
+                      templateNameShown: template ? botTemplateWord(template, 'name', t) : undefined
                     })
                   : { name: trimmed, agent }),
                 avatar,
+                ...(fromOffer ? { fromOffer } : {}),
                 ...(seed?.takingOver ? { takingOver: true as const } : {})
               }
         )
@@ -230,7 +225,8 @@ function NewBotForm(props: NewBotSheetProps) {
     host: computer?.label ?? '',
     reachable: client !== null,
     otherAccount,
-    noAgents: choices?.length === 0
+    noAgents: !fromOffer && choices?.length === 0,
+    offer: Boolean(fromOffer)
   })
   const pickerNote = note ? <SettingsNote>{note}</SettingsNote> : null
 
@@ -367,7 +363,7 @@ function NewBotForm(props: NewBotSheetProps) {
           {pickerRows}
         </ListGroup>
         {pickerNote}
-        <NewBotAskedAgentNote seed={seed} picked={picked} answer={answer} on={computer?.label} />
+        {fromOffer ? <NewBotOfferAgentNote answer={answer} /> : null}
         {proposal?.value.worktrees?.length ? (
           <SettingsNote>
             {t('bots.new.takesOverList', 'Takes over {{names}}. Their agents keep running.', {

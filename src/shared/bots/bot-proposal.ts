@@ -21,6 +21,9 @@ import { HANDED_WORKSPACES_MAX, HandedWorkspaceSchema } from './bot-made-for-wor
 const line = (max: number) => z.string().trim().min(1).max(max)
 
 export const BOT_PURPOSE_MAX_LENGTH = 1000
+export const BOT_OFFER_AGENT = 'claude'
+export const BOT_OFFER_AGENT_REQUIRED =
+  'Bot offers require Claude Code because new bots start with No bots memory sharing. Leave out --agent or use --agent claude.'
 // Hosts before the 1,000 limit refuse more with a schema error naming this one.
 const OLDER_HOST_PURPOSE_MAX_LENGTH = 200
 
@@ -60,7 +63,7 @@ export const BotProposalSchema = lazyZodSchema(() =>
     mascot: z.string().transform(botMascotIdFrom).pipe(z.enum(BOT_MASCOT_IDS)).optional(),
     /** Workspaces it is made for: its first turn offers to take them over. */
     worktrees: z.array(HandedWorkspaceSchema).max(HANDED_WORKSPACES_MAX).optional(),
-    /** The agent a bot's card asks for (`--agent`); absent, the card makes it on its proposer's. */
+    /** The agent a bot's card asks for (`--agent`); older cards without one use Claude Code. */
     agent: z.enum(BOT_AGENTS).optional()
   })
 )
@@ -212,8 +215,9 @@ export function botCreateOfferText(offer: BotCreateOffer, botName: string): stri
   const takes = worktrees?.length
     ? ` It would take over ${worktrees.map((entry) => entry.name).join(', ')}.`
     : ''
-  const runs = agent ? ` It would run on ${tuiAgentDisplayName(agent) ?? agent}.` : ''
-  return `${botName} suggests a new bot, ${name}: ${purpose}${takes}${runs} Create it from New bot in Orca.`
+  const provider = agent ?? BOT_OFFER_AGENT
+  const runs = ` It would run on ${tuiAgentDisplayName(provider) ?? provider}.`
+  return `${botName} suggests a new bot, ${name}: ${purpose}${takes}${runs} Open this chat in an updated Orca client to review the offer.`
 }
 
 /** A card that names its agent goes under its own key: a build before it reads only `botCreateOffer`,

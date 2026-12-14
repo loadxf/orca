@@ -1,7 +1,6 @@
 import { createContext, useContext } from 'react'
 import type { ExecutionHostId } from '../../../../../../src/shared/execution-host/execution-host'
 import type { RpcClient } from '../../../../transport/rpc/rpc-client-contract'
-import type { BotAgent } from '../../../../../../src/shared/bot-types'
 import type { BotProposal } from '../../../../../../src/shared/bots/bot-proposal'
 import type { BotCardChatBot } from './mobile-bot-card-chat-open'
 
@@ -27,10 +26,6 @@ export type MobileBotCardHost = {
 
 export type MobileBotCardOfferEdit = {
   proposal: BotProposal
-  /** The agent the card asks for, else the proposer's; absent when that is one this build doesn't know. */
-  agent?: BotAgent
-  /** The proposer, when its card asked for `agent`. */
-  askedBy?: string
   fromOffer: { botId: string; offerId: string }
   origin: string
   templatePackages: boolean

@@ -992,7 +992,6 @@
         "waitingOn": "Aguardando aprovação em {{computer}}"
       },
       "offer": {
-        "unknownAgent": "{{bot}} executa um agente que este app não reconhece. Edite para escolher um.",
         "takesOverOne": "Assume 1 espaço de trabalho",
         "takesOverMany": "Assume {{count}} espaços de trabalho",
         "created": "Criado",

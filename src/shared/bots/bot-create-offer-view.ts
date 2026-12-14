@@ -1,11 +1,16 @@
 // What a bot's create offer card shows: its title and line, the note and buttons while it's open, and
 // Open once the bot exists. Each platform draws it and passes its translations.
-import { isBotAgent, type Bot, type BotAgent } from '../bot-types'
+import type { Bot, BotAgent } from '../bot-types'
 import type { BotCardSay } from '../native-chat/bot-cards/bot-card-copy'
 import { folderWorkspaceKey, workspaceKeyOfRow } from '../workspace/identity/workspace-scope'
 import type { WorkspaceKey } from '../workspace/identity/workspace-scope'
 import { botTemplate } from './bot-templates'
-import type { BotCreateOffer, BotProposal, botCreateOfferState } from './bot-proposal'
+import {
+  BOT_OFFER_AGENT,
+  type BotCreateOffer,
+  type BotProposal,
+  type botCreateOfferState
+} from './bot-proposal'
 
 type BotCreateOfferState = ReturnType<typeof botCreateOfferState>
 
@@ -39,9 +44,10 @@ export const BOT_CREATE_OFFER_COPY = {
   takesOver: 'Takes over',
   template: 'Template',
   runsOn: 'Runs on {{agent}}',
-  runsOnLike: 'Runs on {{agent}}, like {{bot}}',
   asksFor: 'Asks for {{agent}}',
-  agentUnavailable: 'Asks for {{agent}} · {{reason}}. Edit to pick an agent.'
+  agentUnavailable: '{{agent}} · {{reason}}. Review Claude Code in Edit.',
+  agentIncompatible:
+    'This offer asks for {{agent}}. Edit to use Claude Code and keep memory sharing restricted.'
 } as const
 
 export type BotCreateOfferSay = BotCardSay<keyof typeof BOT_CREATE_OFFER_COPY>
@@ -205,8 +211,6 @@ export type BotOfferAgentCheck =
 
 export type BotCreateOfferAgent = {
   agent: BotAgent
-  /** The card named it; absent, it is the proposer's own, as every card was before cards named one. */
-  requested: boolean
   /** What Create bot does: makes it on `agent`, waits for the check, or is off (Edit picks one). */
   create: 'ready' | 'checking' | 'unavailable'
   /** The icon's spoken name and tooltip. */
@@ -215,41 +219,30 @@ export type BotCreateOfferAgent = {
   warning: string | null
 }
 
-/** The agent an open card makes its bot on: the one it asks for, which is never swapped for another,
- *  else its proposer's. Null when the proposer's is one this build doesn't know. Only a requested
- *  agent is checked, so an older card creates exactly as it always has. */
+/** An incompatible saved offer needs an owner's review in Edit before its agent can change. */
 export function botCreateOfferAgent(
   proposal: Pick<BotProposal, 'agent'>,
-  proposer: { name: string; agent: string },
   check: BotOfferAgentCheck,
   agentName: (agent: BotAgent) => string,
   say: BotCreateOfferSay
-): BotCreateOfferAgent | null {
-  if (proposal.agent) {
-    const agent = proposal.agent
-    const name = agentName(agent)
+): BotCreateOfferAgent {
+  const agent = proposal.agent ?? BOT_OFFER_AGENT
+  const name = agentName(agent)
+  if (agent !== BOT_OFFER_AGENT) {
     return {
       agent,
-      requested: true,
-      create: check.kind,
-      label:
-        check.kind === 'unavailable'
-          ? say('asksFor', { agent: name })
-          : say('runsOn', { agent: name }),
-      warning:
-        check.kind === 'unavailable'
-          ? say('agentUnavailable', { agent: name, reason: check.reason })
-          : null
+      create: 'unavailable',
+      label: say('asksFor', { agent: name }),
+      warning: say('agentIncompatible', { agent: name })
     }
   }
-  if (!isBotAgent(proposer.agent)) {
-    return null
-  }
   return {
-    agent: proposer.agent,
-    requested: false,
-    create: 'ready',
-    label: say('runsOnLike', { agent: agentName(proposer.agent), bot: proposer.name }),
-    warning: null
+    agent,
+    create: check.kind,
+    label: say('runsOn', { agent: name }),
+    warning:
+      check.kind === 'unavailable'
+        ? say('agentUnavailable', { agent: name, reason: check.reason })
+        : null
   }
 }
