@@ -59,13 +59,13 @@ it('publishes one creation card through RPC in an existing Home Chat and keeps c
   const printed: unknown = JSON.parse(cards[0] ?? 'null')
   expect(printed).toMatchObject({
     kind: 'status',
-    botCreateOffer: {
+    botCreateOfferWithAgent: {
       botId: WILLY_ID,
       offerId: expect.any(String),
-      proposal: { name: 'Local reviewer', purpose: 'Review local changes' }
+      proposal: { name: 'Local reviewer', purpose: 'Review local changes', agent: 'claude' }
     }
   })
-  const offer = BotCreateOfferSchema.parse(JSON.parse(cards[0] ?? 'null').botCreateOffer)
+  const offer = BotCreateOfferSchema.parse(JSON.parse(cards[0] ?? 'null').botCreateOfferWithAgent)
   await expect(
     call(
       'bots.create',
