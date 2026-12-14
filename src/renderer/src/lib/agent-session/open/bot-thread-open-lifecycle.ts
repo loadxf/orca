@@ -14,11 +14,20 @@ let pending:
     }
   | undefined
 
+let navigations = 0
+
 /** A newer navigation in this window takes precedence over a pending external bot thread link. */
 export function cancelPendingBotThreadOpen(): void {
+  navigations += 1
   const previous = pending
   pending = undefined
   previous?.controller.abort()
+}
+
+/** How many navigations in this window (a tab picked, a chat or bot opened) have cancelled pending
+ *  opens. It only grows, so an open still waiting on its host sees a newer one in the same workspace. */
+export function windowNavigationRevision(): number {
+  return navigations
 }
 
 let started = 0

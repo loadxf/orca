@@ -41,6 +41,21 @@ describe('latestBotChatId', () => {
     expect(latestBotChatId(chats)).toBe('real')
   })
 
+  it('passes over an older host’s unmarked blank tab, yet a newer host’s written chat with no last line wins', () => {
+    // An older host lists a blank chat only while its tab is open, with no mark and nothing said.
+    const older = [
+      chat('real', 100, { preview: 'hi', tab: true }),
+      chat('blank', 900, { tab: true })
+    ]
+    expect(latestBotChatId(older)).toBe('real')
+    expect(latestBotChatId([chat('blank', 900, { tab: true })])).toBeNull()
+    const newer = [
+      chat('real', 100, { empty: false, preview: 'hi' }),
+      chat('image-only', 900, { empty: false, tab: true })
+    ]
+    expect(latestBotChatId(newer)).toBe('image-only')
+  })
+
   it('has none for a bot with no chat history, so its row lands on Home', () => {
     expect(latestBotChatId([])).toBeNull()
     expect(latestBotChatId([chat('', 0, { origin: 'home' })])).toBeNull()

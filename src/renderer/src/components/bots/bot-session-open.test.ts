@@ -396,6 +396,25 @@ describe('startAndOpenBotChat', () => {
     expect(mocks.state.activeWorkspaceKey).toBe('folder:other')
   })
 
+  it('leaves a tab the user picked in the same workspace while the host answered', async () => {
+    let started = (_sessionId: string): void => {}
+    startAndOpenBotChat(
+      serverBot,
+      () =>
+        new Promise<string>((resolve) => {
+          started = resolve
+        }),
+      vi.fn()
+    )
+    // What the tab strip, tab shortcuts and chat rows call as the user picks something else.
+    cancelPendingBotThreadOpen()
+    started('chat-1')
+    await vi.waitFor(() => expect(mocks.listeners.size).toBe(0))
+    await Promise.resolve()
+    expect(mocks.admit).not.toHaveBeenCalled()
+    expect(mocks.activate).not.toHaveBeenCalled()
+  })
+
   it('leaves a pending workspace the user picked while the host started the chat in front', async () => {
     let started = (_sessionId: string): void => {}
     startAndOpenBotChat(
