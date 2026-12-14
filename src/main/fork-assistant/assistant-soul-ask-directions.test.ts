@@ -14,7 +14,7 @@ import {
 } from '../runtime/rpc/callers/rpc-caller-identity'
 import type { AgentJournalPlainStatusItem } from '../../shared/agent-session/journal/agent-session-journal-types'
 import { holdForOwner } from './assistant-ask-hold'
-import { ASK_ANSWER_PLACE, claimAsk, queueAsk, readAsks } from './assistant-ask-store'
+import { claimAsk, queueAsk, readAsks } from './assistant-ask-store'
 import { runApprovedAsk } from './assistant-ask-run'
 import { runtimeAskAnnouncer } from './assistant-ask-announce'
 import type * as AssistantActivity from './assistant-activity'
@@ -43,6 +43,9 @@ const ASSISTANT = 'willy'
 const TARGET = { id: 'librarian', name: 'Librarian', folder: 'librarian' }
 const CHAT = 'f815dfe5-asking-chat'
 const ORIGINAL = 'Original soul.\n'
+// Written out, not imported, so a change to the shipped wording must be a deliberate one.
+const HOME_DIRECTIONS = "the assistant's Home in the right sidebar"
+const HOME_SECTION = '"Waiting for your OK"'
 
 const { FORK_ASSISTANT_PROPOSE_METHODS } =
   await import('../runtime/rpc/methods/fork-assistant-propose-methods')
@@ -95,7 +98,8 @@ describe('a SOUL.md proposal for another bot', () => {
     const receipt = held && 'heldForOwner' in held ? held.heldForOwner : null
     expect(receipt?.askId).toMatch(/^ask-/)
     expect(receipt?.message).toContain(receipt!.askId)
-    expect(receipt?.message).toContain(ASK_ANSWER_PLACE)
+    expect(receipt?.message).toContain(HOME_DIRECTIONS)
+    expect(receipt?.message).toContain(HOME_SECTION)
     expect(await readFile(soulPath, 'utf8')).toBe(ORIGINAL)
 
     // The same proposal again is the same ask, and its receipt still says where to answer.
@@ -103,13 +107,15 @@ describe('a SOUL.md proposal for another bot', () => {
     const repeat = again && 'heldForOwner' in again ? again.heldForOwner : null
     expect(repeat?.askId).toBe(receipt?.askId)
     expect(repeat?.message).toContain(repeat!.askId)
-    expect(repeat?.message).toContain(ASK_ANSWER_PLACE)
+    expect(repeat?.message).toContain(HOME_DIRECTIONS)
+    expect(repeat?.message).toContain(HOME_SECTION)
 
     // Said once in the chat that asked, not again for the repeat.
     expect(chatLines).toHaveLength(1)
     expect(chatLines[0]?.sessionId).toBe(CHAT)
     expect(chatLines[0]?.body.text).toContain(receipt!.askId)
-    expect(chatLines[0]?.body.text).toContain(ASK_ANSWER_PLACE)
+    expect(chatLines[0]?.body.text).toContain(HOME_DIRECTIONS)
+    expect(chatLines[0]?.body.text).toContain(HOME_SECTION)
   })
 
   it('is written once on Approve and never again', async () => {
