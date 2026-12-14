@@ -5,6 +5,7 @@ import type { Bot } from '../../shared/bot-types'
 import type { BotImportedFrom } from '../../shared/bots/bot-import'
 import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
 import type { BotCreateParams } from '../../shared/rpc-contract/bots-params'
+import { InvalidArgumentError } from '../runtime/rpc/core'
 
 /** What a new bot keeps of the import it was made by; the reply itself goes in its home. */
 function importedFrom({
@@ -18,11 +19,17 @@ export function newBotRecord(
   input: BotCreateParams,
   now: number
 ): Omit<Bot, 'folder' | 'folderWorkspaceId'> {
+  const agent = input.agent ?? 'claude'
+  if (input.fromOffer && agent !== 'claude') {
+    throw new InvalidArgumentError(
+      'Bots created from an offer start with No bots memory sharing. Choose Claude Code to create this bot.'
+    )
+  }
   return {
     id: randomUUID(),
     name: input.name,
     hostId: LOCAL_EXECUTION_HOST_ID,
-    agent: input.agent ?? 'claude',
+    agent,
     ...(input.launch ? { launch: input.launch } : {}),
     ...(input.permissionMode ? { permissionMode: input.permissionMode } : {}),
     avatar: input.avatar === undefined ? randomMascotAvatar(null) : input.avatar,
