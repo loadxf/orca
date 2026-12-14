@@ -1,206 +1,232 @@
-import { randomUUID } from 'node:crypto'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { AgentJournalMessageItem } from '../../shared/agent-session/journal/agent-session-journal-types'
-import { testOrcaSessionId } from '../../shared/agent-session/identity/orca-session-address-test-fixture'
+import { describe, expect, it, vi } from 'vitest'
+import { resolveProjectExecutionRuntime } from '../../shared/execution-host/project-execution-runtime'
 import {
-  ORCHESTRATION_CONTRACT_VERSION,
-  ORCHESTRATION_REMOTE_OWNED_WORKERS_RUNTIME_CAPABILITY
-} from '../../shared/orchestration/orchestration-runtime-capabilities'
-import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
+  agentSessionLeaseFixture,
+  agentSessionRecordFixture
+} from '../../shared/agent-session/lifecycle/records/agent-session-record.test-fixture'
+import { ORCHESTRATION_REMOTE_OWNED_WORKERS_RUNTIME_CAPABILITY } from '../../shared/orchestration/orchestration-runtime-capabilities'
+import {
+  folderWorkspaceKey,
+  worktreeWorkspaceKey
+} from '../../shared/workspace/identity/workspace-scope'
 import { launchAutomationTerminalAgent } from '../automations/launch/automation-terminal-launch'
 import { createAutomationLaunchGate } from '../automations/launch/automation-launch-gate'
-import { journalSubmission, PERSON_SEND } from '../bots/bot-journal-submission.test-fixture'
+import { botSessionInstructions } from '../bots/bot-session-instructions'
+import { botLaunchedTurnRules, withBotRulesUpdate } from '../bots/bot-turn-rules-update'
+import { mintAgentSessionOperationId } from '../runtime/orchestration/mailbox/structured-pointer/structured-pointer-operation-id'
 import { forkCallerTokens } from '../fork-bots/fork-caller-tokens'
-import { installForkSessionBots } from '../fork-bots/fork-session-bot'
-import { applyWindowOwnerRule } from '../fork-pairing/owner-rule'
-import { ForkStore } from '../fork-store/fork-store'
-import type * as ForkStoreModule from '../fork-store/fork-store'
-import { setStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
-import { closeTestStores, createStore, testState } from '../persistence/persistence-test-harness'
+import { registerAssistantAskHandlers } from '../ipc/fork-bots/assistant-ask-handlers'
+import type { IpcHandleListener } from '../ipc/lazy-ipc-handle-group'
+import {
+  mintStructuredWorkerHandle,
+  mintStructuredWorkerPaneKey,
+  structuredWorkerIdentities,
+  structuredWorkerProcessIncarnation
+} from '../runtime/orchestration/terminal-authority/structured-sessions/structured-worker-identity'
+import { testState } from '../persistence/persistence-test-harness'
 import { OrchestrationError } from '../runtime/orchestration/orchestration-error'
+import { DESKTOP_RPC_CALLER } from '../runtime/rpc/callers/rpc-caller-identity'
+import { writeAlwaysAllow } from './assistant-always-allow'
+import { waitingAsks } from './assistant-ask-store'
 import {
-  DESKTOP_RPC_CALLER,
-  type RpcCallerIdentity
-} from '../runtime/rpc/callers/rpc-caller-identity'
-import { RpcDispatcher } from '../runtime/rpc/dispatcher'
-import { AGENT_LAUNCH_METHODS } from '../runtime/rpc/methods/agent-launch/agent-launch'
-import { AUTOMATION_METHODS } from '../runtime/rpc/methods/automations/automations'
-import { BOT_RPC_METHODS } from '../runtime/rpc/methods/bot-rpc-methods'
-import { STRUCTURED_AGENT_SESSION_METHODS } from '../runtime/rpc/methods/structured-sessions/structured-agent-session'
-import { ORCHESTRATION_METHODS } from '../runtime/rpc/methods/orchestration/orchestration'
-import { createOrchestrationRpcHarness } from '../runtime/rpc/methods/orchestration/rpc-test-harness'
-import {
-  botChat,
-  runningTurnItems
-} from '../runtime/rpc/methods/orchestration/federation/sending-bot-turn.test-fixture'
-import { REPO_METHODS } from '../runtime/rpc/methods/projects/repo'
-import { TERMINAL_SEND_METHODS } from '../runtime/rpc/methods/terminal/terminal-send-method'
-import { WORKTREE_METHODS } from '../runtime/rpc/methods/workspaces/worktree'
-import { recordAssistantChatKind } from './assistant-chat-kind'
-import { writeAssistantLimits } from './assistant-limits'
-import { markAssistant } from './assistant-mark'
+  WILLY,
+  FOREMAN,
+  OUTSIDE,
+  WORKER,
+  ASSIGNED,
+  SIBLING,
+  WILLY_ID,
+  FOREMAN_ID,
+  willy,
+  foreman,
+  bots,
+  ownerMessage,
+  store,
+  records,
+  cards,
+  tokens,
+  runtime,
+  db,
+  profile,
+  call,
+  turn
+} from './assistant-owner-chat-rpc.test-fixture'
 
-const WILLY = testOrcaSessionId('willy-owner-chat')
-const FOREMAN = testOrcaSessionId('foreman-owner-chat')
-const OUTSIDE = testOrcaSessionId('willy-outside-chat')
-const WILLY_ID = 'willy'
-const FOREMAN_ID = 'foreman'
-const willy = { ...botChat('Willy', WILLY).bot, id: WILLY_ID }
-const other = botChat('Foreman', FOREMAN)
-const foreman = { ...other.bot, id: FOREMAN_ID, folderWorkspaceId: 'foreman-home' }
-const bots = [willy, foreman]
-const records = new Map<string, typeof other.record>([
-  [WILLY, botChat('Willy', WILLY).record],
-  [OUTSIDE, botChat('Willy', OUTSIDE).record],
-  [
-    FOREMAN,
-    {
-      ...other.record,
-      location: {
-        ...other.record.location,
-        workspaceId: folderWorkspaceKey(foreman.folderWorkspaceId)
-      }
+function stageLocalWorkerPlacement() {
+  vi.spyOn(runtime, 'createTerminal').mockRejectedValue(
+    new Error('fixture forbids terminal launches')
+  )
+  vi.spyOn(runtime, 'launchAgentTerminal').mockRejectedValue(
+    new Error('fixture forbids agent processes')
+  )
+  vi.spyOn(runtime, 'showManagedTerminalWorkspace').mockImplementation(async (selector) => {
+    const id = selector.replace(/^id:/, '')
+    if (id !== ASSIGNED && id !== SIBLING) {
+      throw new Error('selector_not_found')
     }
-  ]
-])
-const ownerMessage: AgentJournalMessageItem = {
-  kind: 'message',
-  role: 'user',
-  typedBy: { by: 'host' },
-  blocks: [{ type: 'text', text: 'Please set up the local project and its check.' }]
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: placement reads these catalog facts.
+    return { id, instanceId: id, repoId: 'project', path: testState.dir, hostId: 'local' } as never
+  })
+  vi.spyOn(runtime, 'getStructuredAgentSessionCreateSupport').mockResolvedValue({ supported: true })
+  vi.spyOn(runtime, 'detectProjectLaunchContext').mockResolvedValue({
+    agents: ['claude'],
+    workspaceKind: 'git-worktree',
+    executionContext: {
+      kind: 'host',
+      projectRuntime: resolveProjectExecutionRuntime({
+        appPlatform: process.platform,
+        projectId: 'project'
+      })
+    }
+  })
+  return vi
+    .spyOn(runtime, 'resolveStructuredAgentSessionCreateIntent')
+    .mockRejectedValue(new Error('fixture stops before structured worker process creation'))
 }
 
-const h = createOrchestrationRpcHarness()
-let dispatcher: RpcDispatcher
-let store: ForkStore
-let opener: AgentJournalMessageItem
-let steered: AgentJournalMessageItem | undefined
-let cards: string[]
-let tokens: Map<string, string>
-let runtime: ReturnType<typeof h.setup>['runtime']
-let profile: ReturnType<typeof createStore>
-
-vi.mock('../fork-store/fork-store', async (load) => ({
-  ...(await load<typeof ForkStoreModule>()),
-  getActiveForkStore: () => store,
-  getActiveForkStoreFor: () => store
-}))
-
-beforeEach(() => {
-  store = ForkStore.inMemory()
-  markAssistant(store, WILLY_ID)
-  writeAssistantLimits({ level: 'off' }, store)
-  recordAssistantChatKind(WILLY, WILLY_ID, 'yours', store)
-  recordAssistantChatKind(OUTSIDE, WILLY_ID, 'outside', store)
-  applyWindowOwnerRule((id) => id === 'owners-phone')
-  opener = ownerMessage
-  steered = undefined
-  cards = []
-  tokens = new Map<string, string>()
-  for (const [sessionId, botId] of [
-    [WILLY, WILLY_ID],
-    [OUTSIDE, WILLY_ID],
-    [FOREMAN, FOREMAN_ID]
-  ] as const) {
-    tokens.set(sessionId, forkCallerTokens.mint({ botId, sessionId, agent: false }))
-  }
-  testState.dir = mkdtempSync(join(tmpdir(), 'orca-owner-chat-rpc-'))
-  profile = createStore()
-  runtime = h.setup(true, profile).runtime
-  vi.spyOn(runtime.bots, 'enabled').mockReturnValue(true)
-  vi.spyOn(runtime.bots, 'list').mockReturnValue(bots)
-  vi.spyOn(runtime.bots, 'assertEnabled').mockImplementation(() => {})
-  vi.spyOn(runtime, 'ensureStructuredAgentSessionHost').mockResolvedValue(undefined)
-  vi.spyOn(profile, 'getBots').mockReturnValue(bots)
-  const readRecord = (id: string) => records.get(id) ?? null
-  const allRecords = () => [...records.values()]
-  installForkSessionBots({ bots: () => bots, db: () => null })
-  const host = {
-    deps: { store: { getConversation: readRecord, listConversations: allRecords } },
-    captureAgentStartDestination: async (id: string) => readRecord(id),
-    appendAgentStart: async (_destination: unknown, message: { body: string }) => {
-      cards.push(JSON.stringify(message.body))
-    },
-    journalReads: async () => ({
-      operationWindow: async () => {
-        const items = runningTurnItems(opener)
-        if (steered) {
-          items.push({
-            itemId: 'steer',
-            revision: 1,
-            sequence: 3,
-            observedAt: 3,
-            body: steered,
-            turnScope: { kind: 'turn', turnItemId: 't1' }
-          })
-        }
-        return {
-          complete: true,
-          snapshot: {
-            items,
-            submissions: [
-              journalSubmission({
-                clientMessageId: 'send',
-                providerItemId: 'u1',
-                ...PERSON_SEND
-              })
-            ]
-          }
-        }
-      }
-    })
-  }
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the selected RPCs use the fixture's session records, journal and card delivery methods only.
-  const testHost = host as unknown as NonNullable<
-    Parameters<typeof setStructuredAgentSessionHost>[0]
-  >
-  setStructuredAgentSessionHost(testHost)
-  dispatcher = new RpcDispatcher({
-    runtime,
-    methods: [
-      ...AGENT_LAUNCH_METHODS,
-      ...AUTOMATION_METHODS,
-      ...BOT_RPC_METHODS,
-      ...ORCHESTRATION_METHODS,
-      ...REPO_METHODS,
-      ...STRUCTURED_AGENT_SESSION_METHODS,
-      ...TERMINAL_SEND_METHODS,
-      ...WORKTREE_METHODS
-    ]
-  })
-})
-
-afterEach(async () => {
-  for (const sessionId of tokens.keys()) {
-    forkCallerTokens.revokeSession(sessionId)
-  }
-  setStructuredAgentSessionHost(null)
-  applyWindowOwnerRule(null)
-  h.cleanup()
-  await closeTestStores()
-  rmSync(testState.dir, { recursive: true, force: true })
-  vi.restoreAllMocks()
-})
-
-function call(method: string, params: unknown, sessionId?: string, caller?: RpcCallerIdentity) {
-  return dispatcher.dispatch(
-    {
-      id: randomUUID(),
-      authToken: 'test',
-      method,
-      params,
-      orchestrationContractVersion: ORCHESTRATION_CONTRACT_VERSION,
-      orchestrationRequestId: randomUUID(),
-      ...(sessionId ? { forkCallerToken: tokens.get(sessionId) } : {})
-    },
-    caller ? { caller } : undefined
+function startProjectWorker(session: string, worktree: string, acting = session) {
+  return call(
+    'orchestration.workerStart',
+    { spec: 'Review this project', worktree, agent: 'claude', timeoutMs: 1000 },
+    session,
+    undefined,
+    acting
   )
 }
 
+function assistantAskIpc() {
+  const handlers = new Map<string, IpcHandleListener>()
+  registerAssistantAskHandlers({ handle: (key, handler) => handlers.set(key, handler) }, runtime)
+  return (key: string, main: boolean, params: unknown) => {
+    const mainFrame = {}
+    const handler = handlers.get(`forkBots:${key}`)
+    if (!handler) {
+      throw new Error(`Missing handler: ${key}`)
+    }
+    const frames = { sender: { mainFrame }, senderFrame: main ? mainFrame : {} }
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: these handlers only compare sender and main frame identity.
+    const event = frames as Parameters<IpcHandleListener>[0]
+    return handler(event, params)
+  }
+}
+
 describe('the assistant in a verified owner turn', () => {
+  it('queues an explicit ask for its own permissions even with Always Allow enabled', async () => {
+    const invoke = assistantAskIpc()
+    expect(invoke('writeAlwaysAllow', true, { 'change-bot': { on: true, only: [] } })).toEqual({
+      ok: true
+    })
+    const update = vi.spyOn(runtime.bots, 'update').mockImplementation(async (id, fields) => {
+      if (typeof fields === 'function') {
+        throw new Error('Expected the approved patch')
+      }
+      return { ...willy, id, permissionMode: fields.permissionMode ?? undefined }
+    })
+    const propose = (updates: unknown) => call('bots.update', { botId: WILLY_ID, updates }, WILLY)
+    await expect(propose({ permissionMode: 'ask' })).resolves.toMatchObject({
+      ok: true,
+      result: { heldForOwner: { askId: expect.any(String) } }
+    })
+    const [permissions] = waitingAsks(store)
+    expect(permissions).toBeDefined()
+    const id = permissions?.id
+    await expect(invoke('approveAsk', false, { id })).resolves.toMatchObject({ ok: false })
+    expect(update).not.toHaveBeenCalled()
+    await expect(invoke('approveAsk', true, { id })).resolves.toEqual({ ok: true })
+    expect(update).toHaveBeenCalledExactlyOnceWith(WILLY_ID, { permissionMode: 'ask' })
+    await expect(invoke('approveAsk', true, { id })).resolves.toMatchObject({ ok: false })
+
+    await expect(
+      propose({ name: 'Decline this patch', permissionMode: 'auto' })
+    ).resolves.toMatchObject({
+      ok: true,
+      result: { heldForOwner: { askId: expect.any(String) } }
+    })
+    const [pending] = waitingAsks(store)
+    expect(invoke('declineAsk', true, { id: pending?.id })).toEqual({ ok: true })
+    await expect(invoke('approveAsk', true, { id: pending?.id })).resolves.toMatchObject({
+      ok: false
+    })
+    expect(update).toHaveBeenCalledTimes(1)
+    for (const patch of [{ members: [] }, { addMembers: [] }, { slackMirror: false }]) {
+      await expect(propose(patch)).resolves.toMatchObject({
+        ok: true,
+        result: { heldForOwner: { askId: expect.any(String) } }
+      })
+    }
+    expect(update).toHaveBeenCalledTimes(1)
+  })
+
+  it('holds durable shared commands after the owner chat reads outside content', async () => {
+    const add = vi.spyOn(runtime, 'addRepo').mockResolvedValue({
+      id: 'outside-project',
+      kind: 'folder',
+      path: testState.dir,
+      displayName: 'Project',
+      badgeColor: '',
+      addedAt: 1
+    })
+    const items = { list: async () => ({ items: [], counts: {} }) }
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the isolated item listing handler only calls list on its store.
+    vi.spyOn(runtime.botItems, 'store').mockReturnValue(items as never)
+    vi.spyOn(runtime.botItems, 'views').mockResolvedValue([])
+    await expect(call('bots.items.list', { botId: WILLY_ID }, WILLY)).resolves.toMatchObject({
+      ok: true,
+      result: { items: [] }
+    })
+    await expect(
+      call('repo.add', { path: 'local-project', kind: 'folder' }, WILLY)
+    ).resolves.toMatchObject({
+      ok: true,
+      result: { heldForOwner: { askId: expect.any(String) } }
+    })
+    expect(add).not.toHaveBeenCalled()
+    writeAlwaysAllow({ schedule: { on: true, only: [] } }, store)
+    profile.addRepo({
+      id: 'taint-repo',
+      path: testState.dir,
+      displayName: 'Project',
+      badgeColor: '',
+      addedAt: 1
+    })
+    await expect(
+      call(
+        'automation.create',
+        {
+          name: 'Outside input startup',
+          prompt: 'Inspect the tree',
+          agentId: 'claude',
+          repo: 'id:taint-repo',
+          workspaceMode: 'new_per_run',
+          rrule: '0 9 * * *',
+          dtstart: 1,
+          timezone: 'UTC'
+        },
+        WILLY
+      )
+    ).resolves.toMatchObject({
+      ok: true,
+      result: { heldForOwner: { askId: expect.any(String) } }
+    })
+    expect(profile.listAutomations()).toEqual([])
+  })
+
+  it('asks once for a durable request from an older chat and gives no coding override to a card answer', async () => {
+    const add = vi.spyOn(runtime, 'addRepo')
+    turn.prior = true
+    const params = { path: 'local-project', kind: 'folder' }
+    await expect(call('repo.add', params, WILLY)).resolves.toMatchObject({
+      ok: true,
+      result: { heldForOwner: { askId: expect.any(String) } }
+    })
+    turn.opener = { ...ownerMessage, origin: 'card-answer' }
+    await expect(call('repo.add', params, WILLY)).resolves.toMatchObject({
+      ok: false,
+      error: { message: /assistant_not_coding/ }
+    })
+    expect(add).not.toHaveBeenCalled()
+  })
+
   it('shows the same proposal card as Foreman and keeps actual bot creation with the owner', async () => {
     for (const session of [WILLY, FOREMAN]) {
       const proposal = {
@@ -213,12 +239,14 @@ describe('the assistant in a verified owner turn', () => {
         ok: true,
         result: { offered: true }
       })
-      expect(await call('bots.create', { name: 'New bot' }, session)).toMatchObject({
-        ok: false,
-        error: { message: /owner creates it/ }
-      })
+      const create = await call('bots.create', { name: 'New bot' }, session)
+      expect(create).toMatchObject(
+        session === WILLY
+          ? { ok: true, result: { heldForOwner: { askId: expect.any(String) } } }
+          : { ok: false, error: { message: /owner creates it/ } }
+      )
     }
-    expect(cards).toHaveLength(2)
+    expect(cards.filter((card) => card.includes('Specialist'))).toHaveLength(2)
     expect(
       await call('bots.create', { name: 'New bot' }, WILLY, {
         kind: 'paired-device',
@@ -257,7 +285,7 @@ describe('the assistant in a verified owner turn', () => {
       ok: true,
       result: { bot: { name: 'New bot' } }
     })
-    expect(cards).toHaveLength(2)
+    expect(cards.filter((card) => card.includes('Specialist'))).toHaveLength(2)
   })
 
   it('edits ordinary bot configuration but still needs a human to change permissions or memory sharing', async () => {
@@ -276,28 +304,32 @@ describe('the assistant in a verified owner turn', () => {
         ok: true,
         result: { bot: { id: botId, name: 'Updated' } }
       })
-      expect(
-        await call('bots.update', { botId, updates: { permissionMode: 'ask' } }, session)
-      ).toMatchObject({
-        ok: false,
-        error: { message: /Only your owner changes/ }
-      })
-      expect(
-        await call('bots.fork.setBotMemoryAgents', { botId, on: true }, session)
-      ).toMatchObject({
-        ok: false,
-        error: { message: /fork_owner_only/ }
-      })
-      expect(
-        await call(
-          'bots.fork.setBotProject',
-          { botId, projectId: 'project', assigned: true },
-          session
-        )
-      ).toMatchObject({
-        ok: false,
-        error: { message: /fork_owner_only/ }
-      })
+      const permission = await call(
+        'bots.update',
+        { botId, updates: { permissionMode: 'ask' } },
+        session
+      )
+      const memory = await call('bots.fork.setBotMemoryAgents', { botId, on: true }, session)
+      const project = await call(
+        'bots.fork.setBotProject',
+        { botId, projectId: 'project', assigned: true },
+        session
+      )
+      if (session === WILLY) {
+        for (const proposed of [permission, memory, project]) {
+          expect(proposed, JSON.stringify(proposed)).toMatchObject({
+            ok: true,
+            result: { heldForOwner: { askId: expect.any(String) } }
+          })
+        }
+      } else {
+        expect(permission).toMatchObject({
+          ok: false,
+          error: { message: /Only your owner changes/ }
+        })
+        expect(memory).toMatchObject({ ok: false, error: { message: /fork_owner_only/ } })
+        expect(project).toMatchObject({ ok: false, error: { message: /fork_owner_only/ } })
+      }
     }
   })
 
@@ -325,20 +357,41 @@ describe('the assistant in a verified owner turn', () => {
       ok: false,
       error: { message: /assistant_outside_chat/ }
     })
-    opener = { ...ownerMessage, typedBy: { by: 'device', deviceId: 'unmarked' } }
+    turn.opener = { ...ownerMessage, typedBy: { by: 'device', deviceId: 'unmarked' } }
     expect(await call('repo.add', params, WILLY)).toMatchObject({
       ok: false,
       error: { message: /assistant_not_coding/ }
     })
-    opener = { ...ownerMessage, typedBy: { by: 'device', deviceId: 'owners-phone' } }
+    turn.opener = { ...ownerMessage, typedBy: { by: 'device', deviceId: 'owners-phone' } }
     expect(await call('repo.add', params, WILLY)).toMatchObject({
       ok: true,
       result: { repo: { id: 'registered' } }
     })
-    steered = { ...ownerMessage, origin: 'connector' }
+    turn.steered = { ...ownerMessage, origin: 'connector' }
     expect(await call('repo.add', params, WILLY)).toMatchObject({
       ok: false,
       error: { message: /assistant_not_coding/ }
+    })
+  })
+
+  it('uses shared project setup locally and asks explicitly before using a remote host', async () => {
+    vi.spyOn(runtime, 'setupProjectExistingFolder').mockRejectedValue(
+      new Error('fixture reached local project setup')
+    )
+    const params = { projectId: 'project', path: testState.dir, kind: 'folder' }
+    for (const session of [WILLY, FOREMAN]) {
+      await expect(
+        call('projectHostSetup.setupExistingFolder', { ...params, hostId: 'local' }, session)
+      ).resolves.toMatchObject({
+        ok: false,
+        error: { message: 'fixture reached local project setup' }
+      })
+    }
+    await expect(
+      call('projectHostSetup.setupExistingFolder', { ...params, hostId: 'ssh:fixture' }, WILLY)
+    ).resolves.toMatchObject({
+      ok: true,
+      result: { heldForOwner: { askId: expect.any(String) } }
     })
   })
 
@@ -387,10 +440,17 @@ describe('the assistant in a verified owner turn', () => {
         ok: true,
         result: { automation: { id: saved.id, enabled: false } }
       })
+      const eventText = { agentId: 'codex', prompt: 'Untrusted event text' }
       await expect(
         launchAutomationTerminalAgent(runtime, {
           automation: saved,
-          run: { id: `run-${name}`, title: name, scheduledFor: 1, trigger: 'scheduled' },
+          run: {
+            id: `run-${name}`,
+            title: name,
+            scheduledFor: 1,
+            trigger: 'scheduled',
+            ...eventText
+          },
           target: { ok: true, cwd: repo.path, repo },
           runs: [],
           gate: createAutomationLaunchGate(() => true)
@@ -402,7 +462,7 @@ describe('the assistant in a verified owner turn', () => {
       { agent: 'claude', prompt: 'Inspect the working tree' }
     ])
     // An automation turn in the Home Chat still has the Home Chat token.
-    opener = { ...ownerMessage, typedBy: undefined, origin: 'connector' }
+    turn.opener = { ...ownerMessage, typedBy: undefined, origin: 'connector' }
     await expect(
       call('automation.create', { ...requested, name: 'Injected schedule' }, WILLY)
     ).resolves.toMatchObject({
@@ -480,6 +540,207 @@ describe('the assistant in a verified owner turn', () => {
       ok: false,
       error: { message: /assistant_not_deletable/ }
     })
+  })
+
+  it('uses the real session caller and project placement for Willy and Foreman', async () => {
+    const launch = stageLocalWorkerPlacement()
+    for (const session of [WILLY, FOREMAN]) {
+      const response = await startProjectWorker(session, `id:${ASSIGNED}`)
+      expect(launch, JSON.stringify(response)).toHaveBeenLastCalledWith(
+        expect.objectContaining({ worktree: `id:${ASSIGNED}` })
+      )
+    }
+    expect(launch).toHaveBeenCalledTimes(2)
+    await expect(startProjectWorker(WILLY, `id:${ASSIGNED}`, FOREMAN)).resolves.toMatchObject({
+      ok: false,
+      error: { message: /assistant_worker_home_only/ }
+    })
+    await expect(startProjectWorker(OUTSIDE, `id:${ASSIGNED}`)).resolves.toMatchObject({
+      ok: false,
+      error: { message: /assistant_outside_chat/ }
+    })
+    expect(launch).toHaveBeenCalledTimes(2)
+  })
+
+  it('replays one owner-approved takeover and limits its kickoff to the real handed workspace', async () => {
+    const launch = stageLocalWorkerPlacement()
+    const old = records.get(WILLY)!
+    records.set(WILLY, {
+      ...old,
+      lease: {
+        ...old.lease,
+        claimStatus: 'released',
+        runtimeFence: 1,
+        ownerProcess: null,
+        reservedSpawnToken: null,
+        handoffStage: null
+      }
+    })
+    profile.setWorkspaceLineage({
+      childWorkspaceKey: worktreeWorkspaceKey(ASSIGNED),
+      childInstanceId: ASSIGNED,
+      parentWorkspaceKey: folderWorkspaceKey(willy.folderWorkspaceId),
+      parentInstanceId: willy.folderWorkspaceId,
+      origin: 'manual',
+      capture: { source: 'manual-action', confidence: 'explicit' },
+      createdAt: 1
+    })
+    const request = {
+      botId: WILLY_ID,
+      chat: 'home',
+      takeOver: { workspace: { id: ASSIGNED, name: 'Project' }, agents: [], goal: 'Review changes' }
+    }
+    await expect(call('bots.takeOver', request, WILLY)).resolves.toMatchObject({
+      ok: true,
+      result: { heldForOwner: { askId: expect.any(String) } }
+    })
+    expect(turn.opener.origin).toBeUndefined()
+    await expect(
+      assistantAskIpc()('approveAsk', true, { id: waitingAsks(store)[0]?.id })
+    ).resolves.toEqual({ ok: true })
+    expect(turn.opener).toMatchObject({ origin: 'took-over', tookOver: { goal: 'Review changes' } })
+    const response = await startProjectWorker(WILLY, `id:${ASSIGNED}`)
+    expect(launch, JSON.stringify(response)).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ worktree: `id:${ASSIGNED}` })
+    )
+    await expect(startProjectWorker(WILLY, `id:${SIBLING}`)).resolves.toMatchObject({
+      ok: false,
+      error: { message: /assistant_worker_home_only/ }
+    })
+    profile.setWorkspaceLineage({
+      childWorkspaceKey: worktreeWorkspaceKey(ASSIGNED),
+      childInstanceId: ASSIGNED,
+      parentWorkspaceKey: folderWorkspaceKey(foreman.folderWorkspaceId),
+      parentInstanceId: foreman.folderWorkspaceId,
+      origin: 'manual',
+      capture: { source: 'manual-action', confidence: 'explicit' },
+      createdAt: 2
+    })
+    await expect(startProjectWorker(WILLY, `id:${ASSIGNED}`)).resolves.toMatchObject({
+      ok: false,
+      error: { message: /assistant_worker_home_only/ }
+    })
+    await expect(
+      call('repo.add', { path: testState.dir, kind: 'folder' }, WILLY)
+    ).resolves.toMatchObject({
+      ok: false,
+      error: { message: /assistant_not_coding/ }
+    })
+    expect(launch).toHaveBeenCalledTimes(1)
+  })
+
+  it('uses the live Dispatch and the real worker caller token for helpers in the assigned project', async () => {
+    const launch = stageLocalWorkerPlacement()
+    const run = db.createRun({
+      objective: 'Project review',
+      coordinatorHandle: null,
+      coordinatorPaneKey: null,
+      coordinatorOrcaSessionId: WILLY
+    })
+    const task = db.createTask({ runId: run.id, spec: 'Review existing workspace' })
+    const { dispatch } = db.createStartingWorkerDispatch({
+      creator: { kind: 'session', orcaSessionId: WILLY },
+      maxDepth: 3,
+      taskId: task.id,
+      startOptions: {},
+      chatLineage: true
+    })
+    const handle = mintStructuredWorkerHandle()
+    const paneKey = mintStructuredWorkerPaneKey(WORKER)
+    const processIncarnation = structuredWorkerProcessIncarnation(WORKER)
+    db.prepareStartingWorkerAuthority({
+      dispatchId: dispatch.id,
+      handle,
+      paneKey,
+      processIncarnation,
+      worktreeId: ASSIGNED,
+      hostScope: JSON.stringify({ kind: 'local', hostId: 'local' }),
+      effects: [],
+      setupState: 'succeeded',
+      terminalOwnership: 'created'
+    })
+    db.markWorkerDispatchReady(dispatch.id)
+    const record = agentSessionRecordFixture(agentSessionLeaseFixture({ sessionId: WORKER }))
+    records.set(WORKER, { ...record, location: { ...record.location, workspaceId: ASSIGNED } })
+    forkCallerTokens.noteDispatch(dispatch.id, WILLY, {
+      kind: 'bot',
+      botId: WILLY_ID,
+      sessionId: WILLY,
+      agent: false
+    })
+    forkCallerTokens.mintForDispatchWorker(dispatch.id, WORKER)
+    tokens.set(WORKER, Object.values(forkCallerTokens.envFor(WORKER))[0]!)
+    try {
+      const response = await startProjectWorker(WORKER, 'current')
+      expect(launch, JSON.stringify(response)).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ worktree: `id:${ASSIGNED}` })
+      )
+      await expect(startProjectWorker(WORKER, `id:${SIBLING}`)).resolves.toMatchObject({
+        ok: false,
+        error: { message: /assistant_worker_home_only/ }
+      })
+      await expect(startProjectWorker(WORKER, `id:${ASSIGNED}`, WILLY)).resolves.toMatchObject({
+        ok: false,
+        error: { message: /assistant_worker_home_only/ }
+      })
+      expect(launch).toHaveBeenCalledTimes(1)
+    } finally {
+      structuredWorkerIdentities.forget(handle)
+    }
+  })
+
+  it('keeps an agent permission question out of Always Allow and refreshes Willy’s installed rules', async () => {
+    writeAlwaysAllow(
+      { 'change-bot': { on: true, only: [] }, 'shared-work': { on: true, only: [] } },
+      store
+    )
+    await expect(
+      call(
+        'agentSession.respondToApproval',
+        {
+          envelope: {
+            sessionId: FOREMAN,
+            clientOperationId: mintAgentSessionOperationId(1_800_000_000_000),
+            expectedRuntimeFence: 7,
+            payloadFingerprint: '0'.repeat(64)
+          },
+          itemId: 'agent-approval',
+          expectedRevision: 1,
+          optionId: 'allow'
+        },
+        WILLY
+      )
+    ).resolves.toMatchObject({ ok: true, result: { heldForOwner: { askId: expect.any(String) } } })
+
+    for (const bot of bots) {
+      const record = records.get(bot.chatSessionId!)!
+      const launched = vi.fn<Parameters<typeof botSessionInstructions>[0]['launched']>()
+      await botSessionInstructions(
+        { launched, linkedSkillsLaunched: () => {} },
+        bots,
+        {
+          ...record,
+          providerHandleChain: ['resumed-context'],
+          instructionsEachStart: false,
+          instructionsKey: 'previous-rules'
+        },
+        testState.dir,
+        null,
+        { readText: async () => null }
+      )
+      const launch = launched.mock.calls[0]?.[5]
+      expect(launch).toBeDefined()
+      const update = withBotRulesUpdate(
+        botLaunchedTurnRules(launch!),
+        'previous-rules',
+        null,
+        () => {}
+      )
+      expect(update?.text).toContain('[Orca rules update.')
+      expect(update?.text?.includes("your owner's first message in a fresh chat")).toBe(
+        bot.id === WILLY_ID
+      )
+    }
   })
 
   it('protects restricted bot memory before a paired host can start its worker', async () => {

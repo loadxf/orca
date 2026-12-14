@@ -5,7 +5,7 @@ import type {
   AgentJournalSubmission
 } from '../../shared/agent-session/journal/agent-session-journal-types'
 import { isRunningAgentJournalTurn } from '../../shared/agent-session/lifecycle/records/agent-session-turn-record'
-import { requireStructuredHost } from '../bots/bot-chat-session'
+import { requireStructuredHost } from '../bots/bot-structured-host'
 import { isRootTurnRecord, turnMessages } from '../bots/bot-turn-messages'
 import { createChatOrcaSessionIdResolver } from '../runtime/orchestration/addressing/session-lineage/canonical-orca-session-id'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
@@ -39,7 +39,13 @@ export async function readRunningTurn(
   runtime: OrcaRuntimeService,
   sessionId: string
 ): Promise<RunningChatTurn | null> {
-  const host = await requireStructuredHost(runtime)
+  return readHostedRunningTurn(await requireStructuredHost(runtime), sessionId)
+}
+
+export async function readHostedRunningTurn(
+  host: Pick<Awaited<ReturnType<typeof requireStructuredHost>>, 'journalReads'>,
+  sessionId: string
+): Promise<RunningChatTurn | null> {
   const { snapshot, complete } = await (
     await host.journalReads(sessionId)
   ).operationWindow({ latestTurns: 2, turnShape: true })

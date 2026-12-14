@@ -14,6 +14,7 @@ import {
 import { OrchestrationError } from '../runtime/orchestration/orchestration-error'
 import { assistantBotId } from './assistant-mark'
 import { assistantOwnerTurn } from './assistant-owner-turn'
+import { assistantTaskWorkspace } from './assistant-task-workspace'
 
 export const ASSISTANT_WORKER_HOME_ONLY =
   'assistant_worker_home_only: the assistant starts worker chats only in its own home: orca orchestration worker-start --agent <agent> --spec "..." --keep-open, without --worktree, --terminal or --on. Hand project work to the bot that works on the project: orca orchestration send --to bot:<name> --type handoff.'
@@ -54,6 +55,10 @@ export function assistantStarting(
     (typeof sessionId === 'string' && forkBotOfSession(sessionId)?.botId === assistantId)
   if (!isAssistant) {
     return null
+  }
+  const taskWorkspace = assistantTaskWorkspace(forkCaller)
+  if (taskWorkspace !== undefined) {
+    return taskWorkspace.id
   }
   const assistant = bots().find((bot) => bot.id === assistantId)
   return assistant ? folderWorkspaceKey(assistant.folderWorkspaceId) : ''

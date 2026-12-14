@@ -7,8 +7,9 @@ import type { RpcContext } from '../runtime/rpc/core'
 import { ASK_FIRST_COMMANDS, type AskFirstKind } from './ask-first-commands'
 import { assistantBotId } from './assistant-mark'
 import { fromAssistant } from './assistant-not-coding'
-import { assistantOwnerUsesSharedRoute } from './assistant-owner-turn'
-import { alwaysAllows, taintChat } from './assistant-always-allow'
+import { assistantOwnerNeedsApproval, assistantOwnerUsesSharedRoute } from './assistant-owner-turn'
+import { requiresExplicitBotApproval } from './assistant-explicit-approval'
+import { alwaysAllows } from './assistant-always-allow'
 import { recordActivity } from './assistant-activity'
 import { ownerCall, type AskCall } from './assistant-owner-call'
 import { heldMessage, queueAsk } from './assistant-ask-store'
@@ -19,7 +20,6 @@ import { ZodObject } from 'zod'
 import { RPC_PARAMS_BY_METHOD } from '../../shared/rpc-contract/rpc-params-catalog.generated'
 import { SPENDING_ASK_RULES } from './assistant-ask-spending'
 import { OUTSIDE_ASK_RULES } from './assistant-outside-turns'
-import { readsOutsideNotes } from './assistant-outside-note-reads'
 
 /** What a rule may read about the call: who made it, on which host. */
 export type HoldContext = Pick<RpcContext, 'caller'> &
@@ -107,26 +107,6 @@ function botNamesOf(params: unknown, context: HoldContext): string[] {
   return bot ? [bot.name] : []
 }
 
-/** Reading what an outside chat wrote (its notes, the tasks it made) turns "always allow" off in
- *  that chat for a while (plan 5.3). */
-function noteOutsideReads(
-  request: { method: string; params?: unknown },
-  chatSessionId: string | undefined,
-  context: HoldContext,
-  assistant: string
-): void {
-  if (!chatSessionId) {
-    return
-  }
-  const home = context.runtime?.bots.list().find((bot) => bot.id === assistant) ?? null
-  if (
-    readsOutsideNotes(request.method, request.params, home) ||
-    request.method.startsWith('bots.items.')
-  ) {
-    taintChat(chatSessionId)
-  }
-}
-
 /** Runs an always-allowed call as the owner would, says so on the activity list, and returns its result. */
 async function runAllowed(
   runtime: NonNullable<HoldContext['runtime']>,
@@ -167,15 +147,20 @@ export async function holdForOwner(
       : typeof named === 'string'
         ? named
         : request.orchestrationCompatibilityEvidence?.agentSessionId
-  noteOutsideReads(request, chatSessionId, context, assistant)
   if (assistantOwnerUsesSharedRoute(context)) {
     return null
   }
   const rule = askFirstRule(request.method)
+  const explicit =
+    assistantOwnerNeedsApproval(context) ||
+    requiresExplicitBotApproval(request.method, request.params)
   if (!rule) {
+    if (explicit) {
+      throw new Error('This action needs approval in the Orca window.')
+    }
     return null
   }
-  if (rule.applies && !(await rule.applies(request.params, context))) {
+  if (!explicit && rule.applies && !(await rule.applies(request.params, context))) {
     return null
   }
   const params = namingCallerBot(
@@ -197,7 +182,7 @@ export async function holdForOwner(
   }
   // A chat named only by claim may add a hold but never lift one.
   const proven = caller.kind === 'bot' && caller.botId === assistant
-  if (proven && context.runtime && !rule.run && allowed(call)) {
+  if (!explicit && proven && context.runtime && !rule.run && allowed(call)) {
     return {
       ranForOwner: await runAllowed(context.runtime, request.method, storedParams(params), summary)
     }

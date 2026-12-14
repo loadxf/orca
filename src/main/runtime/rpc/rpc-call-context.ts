@@ -8,7 +8,7 @@ import {
 } from './dispatch/dispatcher-stream-options'
 import { assertLookAroundMayCall } from './look-around-rpc-guard'
 import { assertTeamAllowsBrowserRpc } from '../../browser/browser-team-policy'
-import { resolveForkCaller, setForkCaller } from '../../fork-bots/fork-caller'
+import { forkCallerOf, resolveForkCaller, setForkCaller } from '../../fork-bots/fork-caller'
 import { assertAssistantSettingsCaller } from '../../fork-assistant/assistant-settings-guard'
 import { assertAssistantOwnSettingsCaller } from '../../fork-assistant/assistant-own-settings-gate'
 import {
@@ -28,6 +28,8 @@ import { assertMayTypeIntoAssistantChat } from '../../fork-assistant/assistant-c
 import { assertAssistantActsAsItself } from '../../fork-assistant/assistant-acts-as'
 import { assertNotTypingIntoWorker } from '../orchestration/workers/worker-chat-read-only'
 import { resolveStructuredWorkerIdentityForSession } from '../orchestration/terminal-authority/structured-sessions/structured-worker-authority'
+import { noteAssistantOutsideRead } from '../../fork-assistant/assistant-outside-note-reads'
+import { assistantBotId } from '../../fork-assistant/assistant-mark'
 
 /** A call's context. Handlers see the scope admission checked, which a pinned dispatcher sets for every call. */
 export function rpcCallContext(
@@ -59,9 +61,37 @@ export function guardedRpcCallContext(
   // Before the ask-first hold below, so an agent's call is refused, never queued for approval.
   assertAssistantOwnSettingsCaller(request.method, context)
   assertAssistantActsAsItself(request, context)
+  const caller = forkCallerOf(context)
+  const candidate =
+    caller.kind === 'bot' &&
+    (ownerTurnRoute(request.method) ||
+      checksAssistantCodingRole(request.method, request.params, caller.botId)) &&
+    caller.botId === assistantBotId()
+  if (!candidate) {
+    assertAssistantSettingsCaller(request.method, request.params, context)
+  }
   assertNotFromOutsideChat(outsideChatCandidates(request, context), (id) =>
     runtime.bots.list().some((bot) => bot.chatSessionId === id)
   )
+  noteAssistantOutsideRead(request, context)
+  if (candidate) {
+    const proof = resolveAssistantOwnerTurn(request, context, params)
+    if (proof) {
+      return proof.then(() => finishAssistantGuards(request, context, true))
+    }
+  }
+  return finishAssistantGuards(request, context, candidate)
+}
+
+function finishAssistantGuards(
+  request: RpcRequest,
+  context: RpcContext,
+  candidate: boolean
+): RpcContext {
+  if (candidate) {
+    assertAssistantSettingsCaller(request.method, request.params, context)
+  }
+  assertAssistantNotCoding(request, context)
   assertMayReadAssistant(request, context)
   assertMayTypeIntoAssistantChat(request, context)
   assertNotTypingIntoWorker(
@@ -70,20 +100,10 @@ export function guardedRpcCallContext(
     // Only a database already there: a profile that never ran orchestration has no workers, and a
     // person's send must not create one.
     (sessionId) =>
-      resolveStructuredWorkerIdentityForSession(sessionId, runtime.getExistingOrchestrationDb()) !==
-      null
+      resolveStructuredWorkerIdentityForSession(
+        sessionId,
+        context.runtime.getExistingOrchestrationDb()
+      ) !== null
   )
-  if (checksAssistantCodingRole(request.method) || ownerTurnRoute(request.method)) {
-    const proof = resolveAssistantOwnerTurn(request, context, params)
-    if (proof) {
-      return proof.then(() => applyAssistantRole(request, context))
-    }
-  }
-  return applyAssistantRole(request, context)
-}
-
-function applyAssistantRole(request: RpcRequest, context: RpcContext): RpcContext {
-  assertAssistantSettingsCaller(request.method, request.params, context)
-  assertAssistantNotCoding(request, context)
   return context
 }

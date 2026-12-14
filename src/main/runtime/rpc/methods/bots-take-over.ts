@@ -3,20 +3,24 @@
 // A turn the chat refuses is an error, so the owner's client puts the workspace back and can retry.
 import { OWNER_ACTS_FOR } from '../../../../shared/bots/bot-acts-for'
 import { botTakeOverKickoff, type BotTakeOver } from '../../../../shared/bots/bot-take-over'
-import { tookOverLabel, type TookOverNotice } from '../../../../shared/native-chat/took-over-notice'
+import { tookOverLabel } from '../../../../shared/native-chat/took-over-notice'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
 import { BOT_HANDED_PAIRED_WORKSPACES_MAX, type Bot } from '../../../../shared/bot-types'
 import { BotTakeOverParams } from '../../../../shared/rpc-contract/bots-params'
 import {
   closeBotSession,
   requireStructuredHost,
   runtimeBotChats,
-  startBotSession
+  startBotSession,
+  type BotChatSender
 } from '../../../bots/bot-chat-session'
 import { chatThatTookIt } from '../../../bots/bot-automation-sessions'
 import { forgetPairedReads } from '../../../bots/bot-paired-handed-agents'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import { ownerOnly } from './bots-caller-gates'
 import { defineMethod, InvalidArgumentError } from '../core'
+import { isAssistantBot } from '../../../fork-assistant/assistant-mark'
+import { isHandedToAssistant } from '../../../fork-assistant/assistant-task-workspace'
 
 export const BOT_TAKE_OVER_METHOD = defineMethod({
   name: 'bots.takeOver',
@@ -32,8 +36,13 @@ export const BOT_TAKE_OVER_METHOD = defineMethod({
     }
     const chats = runtimeBotChats(runtime)
     const text = botTakeOverKickoff(takeOver)
-    const tookOver = (home: boolean): { kind: 'took-over'; tookOver: TookOverNotice } => ({
+    const assistantWorkspace =
+      isAssistantBot(botId) && !takeOver.workspace.environment
+        ? await localAssistantHandover(runtime, bot, takeOver)
+        : undefined
+    const tookOver = (home: boolean): BotChatSender => ({
       kind: 'took-over',
+      ...(assistantWorkspace && takeOver.goal ? { assistantWorkspace } : {}),
       tookOver: {
         workspace: takeOver.workspace.name,
         ...(takeOver.goal ? { goal: takeOver.goal } : {}),
@@ -78,6 +87,30 @@ export const BOT_TAKE_OVER_METHOD = defineMethod({
     return { sessionId }
   }
 })
+
+async function localAssistantHandover(
+  runtime: OrcaRuntimeService,
+  bot: Bot,
+  takeOver: BotTakeOver
+): Promise<{ workspaceId: string; instanceId: string; folderId: string }> {
+  const worktree = await runtime.showManagedTerminalWorkspace(
+    `id:${takeOver.workspace.id}`,
+    LOCAL_EXECUTION_HOST_ID
+  )
+  if (
+    !worktree.instanceId ||
+    !(await isHandedToAssistant(runtime, worktree.id, worktree.instanceId, bot.folderWorkspaceId))
+  ) {
+    throw new InvalidArgumentError(
+      'Move the workspace under this bot in Orca before handing it over.'
+    )
+  }
+  return {
+    workspaceId: worktree.id,
+    instanceId: worktree.instanceId,
+    folderId: bot.folderWorkspaceId
+  }
+}
 
 /** A paired computer's workspace keeps its link to the bot in that computer's store; the bot keeps
  *  where to ask, so its Activity can show the agents there. */

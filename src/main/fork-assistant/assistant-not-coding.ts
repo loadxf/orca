@@ -6,7 +6,7 @@ import type { RpcContext } from '../runtime/rpc/core'
 import { assistantBotId } from './assistant-mark'
 import { ASSISTANT_WORKER_HOME_ONLY, startsWorkerElsewhere } from './assistant-worker-fence'
 import { namedSessions, TYPES_INTO_CHAT } from './assistant-chat-inbox'
-import { assistantOwnerTurn } from './assistant-owner-turn'
+import { assistantOwnerNeedsApproval, assistantOwnerTurn } from './assistant-owner-turn'
 
 export const ASSISTANT_NOT_CODING =
   'assistant_not_coding: this action needs a verified turn started by your owner in Orca. Start a worker chat in your home or hand project work to Foreman or the bot that handles it.'
@@ -61,13 +61,24 @@ function startsCodingAgent(method: string, params: unknown): boolean {
   return false
 }
 
-export function checksAssistantCodingRole(method: string): boolean {
+function typesIntoAnother(method: string, params: unknown, assistantId: string): boolean {
+  const named = TYPES_INTO_CHAT.has(method) ? namedSessions(params) : []
+  return (
+    (method === 'agent.send' && !isAssistantSession(field(params, 'id'), assistantId)) ||
+    named === 'every' ||
+    named.some((sessionId) => !isAssistantSession(sessionId, assistantId))
+  )
+}
+
+export function checksAssistantCodingRole(
+  method: string,
+  params: unknown,
+  assistantId: string
+): boolean {
   return (
     REFUSED.has(method) ||
-    TYPES_INTO_CHAT.has(method) ||
-    method === 'agent.send' ||
     method === 'orchestration.workerStart' ||
-    method === 'orchestration.send'
+    typesIntoAnother(method, params, assistantId)
   )
 }
 
@@ -106,16 +117,19 @@ export function assertAssistantNotCoding(
     return
   }
   const { method, params } = request
-  if (assistantOwnerTurn(forkCallerOf(context)) || !fromAssistant(request, context, assistantId)) {
+  if (
+    assistantOwnerTurn(forkCallerOf(context)) ||
+    assistantOwnerNeedsApproval(context) ||
+    !fromAssistant(request, context, assistantId)
+  ) {
     return
   }
   // Every command that types into a chat or steers it: the assistant's own chats only.
-  const named = TYPES_INTO_CHAT.has(method) ? namedSessions(params) : []
-  const typesIntoAnother =
-    (method === 'agent.send' && !isAssistantSession(field(params, 'id'), assistantId)) ||
-    named === 'every' ||
-    named.some((sessionId) => !isAssistantSession(sessionId, assistantId))
-  if (REFUSED.has(method) || typesIntoAnother || startsCodingAgent(method, params)) {
+  if (
+    REFUSED.has(method) ||
+    typesIntoAnother(method, params, assistantId) ||
+    startsCodingAgent(method, params)
+  ) {
     throw new Error(ASSISTANT_NOT_CODING)
   }
   // Before routing, since --on sends the start to a paired server.
