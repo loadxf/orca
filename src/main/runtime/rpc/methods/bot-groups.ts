@@ -11,7 +11,8 @@ import {
 } from '../../../../shared/bots/bot-group'
 import { runtimeBotGroups } from '../../../bots/bot-group-runtime'
 import { defineMethod, type RpcContext } from '../core'
-import { forkProjectRoomEdit } from '../../../fork-bots/fork-project-room-guard'
+import { forkProjectRoomDelete } from '../../../fork-bots/fork-project-room-guard'
+import { forkProjectRoomUpdate } from '../../../fork-bots/fork-project-room-update'
 import { pairedDeviceCountsAsOwner } from '../../../fork-pairing/owner-caller'
 
 /** Rooms are run by their human owner, on the desktop or a paired device (where Orca has its window,
@@ -67,8 +68,8 @@ export const BOT_GROUP_METHODS = [
     handler: async (params, context) => {
       assertBotGroupOwner(context)
       assertRemoteRosterCaller(context, params.remoteBots)
-      forkProjectRoomEdit(context.runtime, { kind: 'update', ...params })
-      return { group: await runtimeBotGroups(context.runtime).update(params) }
+      const projectRoom = await forkProjectRoomUpdate(context, params)
+      return { group: projectRoom ?? (await runtimeBotGroups(context.runtime).update(params)) }
     }
   }),
   defineMethod({
@@ -153,7 +154,7 @@ export const BOT_GROUP_METHODS = [
     params: BotGroupDelete,
     handler: async (params, context) => {
       assertBotGroupOwner(context)
-      forkProjectRoomEdit(context.runtime, { kind: 'delete', groupId: params.groupId })
+      forkProjectRoomDelete(context.runtime, params.groupId)
       await runtimeBotGroups(context.runtime).delete(params.groupId)
       return { deleted: true }
     }

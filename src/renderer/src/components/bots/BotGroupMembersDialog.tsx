@@ -42,27 +42,32 @@ import {
 import { useBotGroupDelete } from './use-bot-group-delete'
 import { toast } from 'sonner'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
-import { useIsForkProjectRoom } from '../fork-bots/use-fork-project-rooms'
-import { ForkProjectRoomMembersNote } from '../fork-bots/ForkProjectRoomMembersNote'
+import { useForkProjectRoomName } from '../fork-bots/use-fork-project-room-name'
 
 type MembersDialogProps = { group?: BotGroup; onClose: () => void }
 
-/** A project's room (fork) has no member controls of its own: its project's settings set them. */
+/** A project's room (fork) takes bots from here as additions to its project; its project's settings
+ *  remove them. `projectName` is the project's name when the group is its room. */
 export function BotGroupMembersDialog(props: MembersDialogProps): React.JSX.Element {
-  const projectRoom = useIsForkProjectRoom(props.group?.id)
-  return props.group && projectRoom ? (
-    <ForkProjectRoomMembersNote group={props.group} onClose={props.onClose} />
-  ) : (
-    <GroupMembersDialog {...props} />
-  )
+  const projectName = useForkProjectRoomName(props.group?.id)
+  return <GroupMembersDialog {...props} projectName={projectName} />
 }
 
-function GroupMembersDialog({ group, onClose }: MembersDialogProps): React.JSX.Element {
+function GroupMembersDialog({
+  group,
+  onClose,
+  projectName
+}: MembersDialogProps & { projectName: string | null }): React.JSX.Element {
   const t = useTranslate()
   const listedBots = useBots()
+  const projectRoom = projectName !== null
   // A room on this computer can also hold bots on paired computers; a paired server's room holds
-  // only that server's bots. A paired web window's bots all live on its one server.
-  const canMix = !isPairedWebClientWindow() && (!group || group.hostId === LOCAL_EXECUTION_HOST_ID)
+  // only that server's bots. A paired web window's bots all live on its one server. A project's
+  // room holds this computer's bots only.
+  const canMix =
+    !projectRoom &&
+    !isPairedWebClientWindow() &&
+    (!group || group.hostId === LOCAL_EXECUTION_HOST_ID)
   // In a room here, a remote member whose computer isn't listed now still shows, so it can be
   // removed. Elsewhere (another computer's room, a paired web window) the remote roster isn't shown.
   const allBots = useMemo(
@@ -119,6 +124,9 @@ function GroupMembersDialog({ group, onClose }: MembersDialogProps): React.JSX.E
   const someElsewhere = shownBots.some(elsewhere)
   const toggle = (bot: Bot) => {
     const key = botRefKey(bot)
+    if (projectRoom && savedKeys.includes(key)) {
+      return
+    }
     const on = selected.includes(key)
     setSelected(on ? selected.filter((x) => x !== key) : [...selected, key])
     setPopped(on ? null : key)
@@ -133,7 +141,7 @@ function GroupMembersDialog({ group, onClose }: MembersDialogProps): React.JSX.E
         purpose={purposes.get(key) ?? null}
         on={!unavailable && selected.includes(key)}
         pop={!unavailable && popped === key}
-        disabled={saving || unavailable}
+        disabled={saving || unavailable || (projectRoom && savedKeys.includes(key))}
         describedBy={unavailable ? 'bot-group-same-computer' : undefined}
         showHost={group !== undefined && manyHosts}
         hostLabel={hostLabel}
@@ -142,6 +150,7 @@ function GroupMembersDialog({ group, onClose }: MembersDialogProps): React.JSX.E
       />
     )
   }
+  const addedCount = projectRoom ? selected.filter((key) => !savedKeys.includes(key)).length : 0
   const save = async () => {
     if (saving || missing || unchanged) {
       return
@@ -222,7 +231,13 @@ function GroupMembersDialog({ group, onClose }: MembersDialogProps): React.JSX.E
           </DialogTitle>
           {group ? (
             <DialogDescription>
-              {t('bots.groups.dialogDescription', 'Bots in a group share one room.')}
+              {projectRoom
+                ? t(
+                    'fork.bots.projectRoom.membersNote',
+                    "This is {{project}}'s room. A bot you add here is added to the whole project, as in Project Settings, under Bots. Remove bots or change who answers there.",
+                    { project: projectName }
+                  )
+                : t('bots.groups.dialogDescription', 'Bots in a group share one room.')}
             </DialogDescription>
           ) : null}
         </DialogHeader>
@@ -327,6 +342,20 @@ function GroupMembersDialog({ group, onClose }: MembersDialogProps): React.JSX.E
             )}
           </p>
         ) : null}
+        {addedCount > 0 ? (
+          <p role="status" className="text-xs text-muted-foreground">
+            {t(
+              'fork.bots.projectRoom.addsToProject',
+              'This adds {{count}} bots to {{project}} for the whole project, not only this room.',
+              {
+                count: addedCount,
+                project: projectName,
+                defaultValue_one:
+                  'This adds {{count}} bot to {{project}} for the whole project, not only this room.'
+              }
+            )}
+          </p>
+        ) : null}
         {error ? (
           <p role="alert" className="text-sm text-destructive">
             {error}
@@ -337,7 +366,7 @@ function GroupMembersDialog({ group, onClose }: MembersDialogProps): React.JSX.E
             group ? 'items-center' : 'shrink-0 flex-row flex-wrap items-center justify-end'
           }
         >
-          {group ? (
+          {group && !projectRoom ? (
             <Button
               variant="ghost-destructive"
               size="sm"

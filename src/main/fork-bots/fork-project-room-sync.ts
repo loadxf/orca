@@ -123,6 +123,13 @@ async function syncProjectRooms(groups: BotGroupRuntime): Promise<void> {
 }
 
 let stopWatching: (() => void) | null = null
+let passUntilIdle: (() => Promise<void>) | null = null
+
+/** Resolves once every room is in step with the settings as they are now, so a caller that has just
+ *  changed a project's bots can read the room's new members. */
+export async function settleProjectRooms(): Promise<void> {
+  await passUntilIdle?.()
+}
 
 /** Brings every room in step now and after each change to the fork's bots settings. Changes that land
  *  while a pass runs are taken by one more pass after it. */
@@ -160,6 +167,12 @@ export function startForkProjectRooms(groups: BotGroupRuntime, isCurrent: () => 
     if (now !== null && now !== projectsSeen) {
       projectsSeen = now
       run()
+    }
+  }
+  passUntilIdle = async () => {
+    run()
+    while (running) {
+      await running
     }
   }
   stopWatching?.()
