@@ -1,4 +1,5 @@
 import { claudeBotSessionOptions } from './claude-bot-session-options'
+import { usesAssistantProviderCredentials as assistantAppBound } from '../../../fork-assistant/assistant-owner-input'
 import { withSessionMcpToolsEnv } from '../../../mcp-servers/session-mcp-tools'
 import type { ClaudeAccountRecipe } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-acquired-account'
 import { prepareClaudeLaunchAccount, withClaudeLaunchAccountPin } from './claude-launch-account'
@@ -316,8 +317,8 @@ export function claudeStructuredLaunchPart(
         cliFlag: async (flag, ...budget) =>
           deps.cliFlags ? deps.cliFlags.check(flag, probeLaunch, ...budget) : 'unknown',
         continuesChain,
-        // A token this app's tool relay issued for this run ends with it, so the agent does too.
-        ...(delivered.appBound ? { appBoundGrants: true as const } : {}),
+        // A token issued for this app ends with it, so the agent does too.
+        appBoundGrants: delivered.appBound || assistantAppBound(basis.record) || undefined,
         ...(sources.configuredProgram ? { configuredProgram: sources.configuredProgram } : {}),
         ...(fork && head && !continuesChain
           ? { forkedFromKey: agentSessionProviderHandleKey(head) }

@@ -145,4 +145,49 @@ describe('fork caller tokens on gated commands', () => {
     expect(forkCallerOf({ caller: LOCAL_CLI_RPC_CALLER })).toEqual({ kind: 'unknown' })
     expect(forkCallerOf({ caller: DESKTOP_RPC_CALLER })).toEqual({ kind: 'owner' })
   })
+
+  it('refuses retired assistant credentials on ordinary local CLI methods and preserves other callers', () => {
+    const sessionId = 'assistant-provider-chat'
+    const grant = { sessionId, botId: 'assistant', agent: false }
+    const legacy = forkCallerTokens.mint(grant)
+    const ordinary = forkCallerTokens.mint({
+      sessionId: 'ordinary-provider-chat',
+      botId: 'other',
+      agent: false
+    })
+    forkCallerTokens.bindProviderLaunch(sessionId, 1, 'first-reservation')
+    const first = forkCallerTokens.envFor(sessionId).ORCA_FORK_CALLER_TOKEN
+    forkCallerTokens.bindProviderLaunch(sessionId, 2, 'next-reservation')
+    const next = forkCallerTokens.envFor(sessionId).ORCA_FORK_CALLER_TOKEN
+    try {
+      for (const stale of [legacy, first]) {
+        expect(() => resolveForkCaller('repo.add', {}, LOCAL_CLI_RPC_CALLER, stale)).toThrow(
+          FORK_CALLER_TOKEN_REQUIRED
+        )
+      }
+      expect(resolveForkCaller('repo.add', {}, LOCAL_CLI_RPC_CALLER, next)).toEqual({
+        kind: 'bot',
+        ...grant,
+        launchFence: 2
+      })
+      expect(resolveForkCaller('status.get', {}, LOCAL_CLI_RPC_CALLER, ordinary)).toMatchObject({
+        kind: 'bot',
+        botId: 'other'
+      })
+      expect(
+        resolveForkCaller('status.get', {}, LOCAL_CLI_RPC_CALLER, 'another-runtime-token')
+      ).toEqual({ kind: 'unknown' })
+      expect(
+        resolveForkCaller(
+          'status.get',
+          {},
+          { kind: 'paired-device', deviceId: 'peer', agent: true },
+          first
+        )
+      ).toEqual({ kind: 'unknown' })
+    } finally {
+      forkCallerTokens.revokeSession(sessionId)
+      forkCallerTokens.revokeSession('ordinary-provider-chat')
+    }
+  })
 })

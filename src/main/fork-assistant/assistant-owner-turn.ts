@@ -2,7 +2,6 @@ import { personSendsOf, typedInOrcaByOwner } from '../bots/bot-typed-in-orca'
 import { readHostedRunningTurn } from '../fork-bots/fork-chat-running-turn'
 import { forkCallerOf, type ForkCaller } from '../fork-bots/fork-caller'
 import { forkBotOfSession } from '../fork-bots/fork-session-bot'
-import { isContinuedChat } from '../fork-bots/fork-chat-continuation'
 import { sessionCallerOf } from '../runtime/orchestration/addressing/orchestration-caller-identity'
 import { createChatOrcaSessionIdResolver } from '../runtime/orchestration/addressing/session-lineage/canonical-orca-session-id'
 import type { RpcContext, RpcRequest } from '../runtime/rpc/core'
@@ -10,19 +9,17 @@ import { assistantBotId } from './assistant-mark'
 import { assistantChatTainted } from './assistant-always-allow'
 import { requiresExplicitBotApproval } from './assistant-explicit-approval'
 import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
-import {
-  assignedAssistantWorkspace,
-  initialAssistantSend,
-  setAssistantTaskWorkspace
-} from './assistant-task-workspace'
+import { assignedAssistantWorkspace, setAssistantTaskWorkspace } from './assistant-task-workspace'
+import { assistantProviderInput, assistantProviderInputCurrent } from './assistant-owner-input'
 import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
 
-type OwnerAdmission = 'shared-route' | 'owner-turn' | 'approval-only'
+type OwnerAdmission =
+  | { kind: 'approval-only' }
+  | { kind: 'shared-route' | 'owner-turn'; current: () => boolean }
 const ownerAdmission = new WeakMap<ForkCaller, OwnerAdmission>()
 
 // The shared handlers still receive the real bot caller, including on routes that require a person.
 const BOT_ROUTES: ReadonlySet<string> = new Set([
-  'bots.createOffer',
   'bots.avatar.upload',
   'bots.avatar.slackIcon.upload',
   'bots.fork.continueWithModel',
@@ -66,8 +63,9 @@ export function assistantOwnerTurn(caller: ForkCaller | undefined): boolean {
   const admission = caller && ownerAdmission.get(caller)
   return (
     caller?.kind === 'bot' &&
-    (admission === 'shared-route' || admission === 'owner-turn') &&
-    !assistantChatTainted(caller.sessionId)
+    admission !== undefined &&
+    admission.kind !== 'approval-only' &&
+    admission.current()
   )
 }
 
@@ -84,14 +82,15 @@ export function ownerTurnRoute(method: string): boolean {
 
 export function assistantOwnerUsesSharedRoute(context: Pick<RpcContext, 'caller'>): boolean {
   const caller = forkCallerOf(context)
-  return ownerAdmission.get(caller) === 'shared-route' && assistantOwnerTurn(caller)
+  return ownerAdmission.get(caller)?.kind === 'shared-route' && assistantOwnerTurn(caller)
 }
 
 export function assistantOwnerNeedsApproval(context: Pick<RpcContext, 'caller'>): boolean {
   const caller = forkCallerOf(context)
   const admission = ownerAdmission.get(caller)
   return (
-    admission === 'approval-only' || (admission === 'shared-route' && !assistantOwnerTurn(caller))
+    admission?.kind === 'approval-only' ||
+    (admission?.kind === 'shared-route' && !assistantOwnerTurn(caller))
   )
 }
 
@@ -184,48 +183,39 @@ export function resolveAssistantOwnerTurn(
   const explicit = requiresExplicitBotApproval(request.method, parsedParams)
   const mayAsk = explicit || shared || PROJECT_APPROVAL_ROUTES.has(request.method)
   const alreadyTainted = assistantChatTainted(caller.sessionId)
-  // A session key is also held by its previous turns' processes.
   return readHostedRunningTurn(host, caller.sessionId)
     .catch(() => null)
     .then((turn) => {
       if (!turn?.messages.length) {
         return
       }
-      const record = host.deps.store.getConversation(caller.sessionId)
-      const providerHistory = record?.providerHandleChain
-      const initial = initialAssistantSend(host, caller.sessionId, turn.messages, turn.submissions)
-      const fresh =
-        initial &&
-        turn.firstOfSession &&
-        chatId === caller.sessionId &&
-        record &&
-        record.location.executionHostId === LOCAL_EXECUTION_HOST_ID &&
-        !record.location.wslDistro &&
-        !record.forkedFrom &&
-        !isContinuedChat(caller.sessionId) &&
-        !record.providerContextBoundary &&
-        providerHistory &&
-        providerHistory.length <= 1 &&
-        providerHistory.every((link) => link.origin === 'created' && !link.replaces) &&
-        !alreadyTainted &&
-        !assistantChatTainted(caller.sessionId)
-      if (workerStart && fresh && initial.handover) {
-        setAssistantTaskWorkspace(caller, {
-          id: initial.handover.workspaceId,
-          handover: initial.handover
-        })
+      const store = host.deps.store
+      const bound =
+        !alreadyTainted && named.every((id) => typeof id !== 'string' || id === caller.sessionId)
+          ? assistantProviderInput(store, caller, turn.messages, turn.submissions)
+          : undefined
+      if (bound) {
+        const current = () => assistantProviderInputCurrent(caller.sessionId, store, bound)
+        if (bound.handover) {
+          if (workerStart) {
+            setAssistantTaskWorkspace(caller, {
+              id: bound.handover.workspaceId,
+              handover: bound.handover,
+              stillAuthorized: current
+            })
+          }
+          return
+        }
+        if (!explicit && (!PROJECT_APPROVAL_ROUTES.has(request.method) || shared)) {
+          ownerAdmission.set(caller, { kind: shared ? 'shared-route' : 'owner-turn', current })
+          return
+        }
+        ownerAdmission.set(caller, { kind: 'approval-only' })
         return
       }
       const sends = personSendsOf(turn.submissions)
-      if (!turn.messages.every((item) => typedInOrcaByOwner(item, sends))) {
-        return
+      if (mayAsk && turn.messages.every((item) => typedInOrcaByOwner(item, sends))) {
+        ownerAdmission.set(caller, { kind: 'approval-only' })
       }
-      if (explicit || !fresh || (PROJECT_APPROVAL_ROUTES.has(request.method) && !shared)) {
-        if (mayAsk) {
-          ownerAdmission.set(caller, 'approval-only')
-        }
-        return
-      }
-      ownerAdmission.set(caller, shared ? 'shared-route' : 'owner-turn')
     })
 }

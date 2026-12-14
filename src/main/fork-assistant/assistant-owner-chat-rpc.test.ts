@@ -49,6 +49,7 @@ import {
   db,
   profile,
   call,
+  sendMessage,
   turn
 } from './assistant-owner-chat-rpc.test-fixture'
 
@@ -211,9 +212,13 @@ describe('the assistant in a verified owner turn', () => {
     expect(profile.listAutomations()).toEqual([])
   })
 
-  it('asks once for a durable request from an older chat and gives no coding override to a card answer', async () => {
+  it('asks for a durable request if the old provider could not be replaced and denies a card answer', async () => {
     const add = vi.spyOn(runtime, 'addRepo')
     turn.prior = true
+    turn.newProvider = false
+    await expect(
+      call('agentSession.send', sendMessage(WILLY), undefined, DESKTOP_RPC_CALLER)
+    ).resolves.toMatchObject({ ok: true, result: { ok: true } })
     const params = { path: 'local-project', kind: 'folder' }
     await expect(call('repo.add', params, WILLY)).resolves.toMatchObject({
       ok: true,
@@ -564,18 +569,7 @@ describe('the assistant in a verified owner turn', () => {
 
   it('replays one owner-approved takeover and limits its kickoff to the real handed workspace', async () => {
     const launch = stageLocalWorkerPlacement()
-    const old = records.get(WILLY)!
-    records.set(WILLY, {
-      ...old,
-      lease: {
-        ...old.lease,
-        claimStatus: 'released',
-        runtimeFence: 1,
-        ownerProcess: null,
-        reservedSpawnToken: null,
-        handoffStage: null
-      }
-    })
+    turn.prior = true
     profile.setWorkspaceLineage({
       childWorkspaceKey: worktreeWorkspaceKey(ASSIGNED),
       childInstanceId: ASSIGNED,
@@ -590,14 +584,29 @@ describe('the assistant in a verified owner turn', () => {
       chat: 'home',
       takeOver: { workspace: { id: ASSIGNED, name: 'Project' }, agents: [], goal: 'Review changes' }
     }
-    await expect(call('bots.takeOver', request, WILLY)).resolves.toMatchObject({
+    const declinedRequest = {
+      ...request,
+      takeOver: { ...request.takeOver, goal: 'Decline this goal' }
+    }
+    await expect(call('bots.takeOver', declinedRequest, WILLY)).resolves.toMatchObject({
       ok: true,
       result: { heldForOwner: { askId: expect.any(String) } }
     })
     expect(turn.opener.origin).toBeUndefined()
-    await expect(
-      assistantAskIpc()('approveAsk', true, { id: waitingAsks(store)[0]?.id })
-    ).resolves.toEqual({ ok: true })
+    const [declined] = waitingAsks(store)
+    const invoke = assistantAskIpc()
+    expect(invoke('declineAsk', true, { id: declined?.id })).toEqual({ ok: true })
+    await expect(invoke('approveAsk', true, { id: declined?.id })).resolves.toMatchObject({
+      ok: false
+    })
+    expect(turn.opener.origin).toBeUndefined()
+    await expect(call('bots.takeOver', request, WILLY)).resolves.toMatchObject({
+      ok: true,
+      result: { heldForOwner: { askId: expect.any(String) } }
+    })
+    await expect(invoke('approveAsk', true, { id: waitingAsks(store)[0]?.id })).resolves.toEqual({
+      ok: true
+    })
     expect(turn.opener).toMatchObject({ origin: 'took-over', tookOver: { goal: 'Review changes' } })
     const response = await startProjectWorker(WILLY, `id:${ASSIGNED}`)
     expect(launch, JSON.stringify(response)).toHaveBeenCalledExactlyOnceWith(
@@ -737,9 +746,9 @@ describe('the assistant in a verified owner turn', () => {
         () => {}
       )
       expect(update?.text).toContain('[Orca rules update.')
-      expect(update?.text?.includes("your owner's first message in a fresh chat")).toBe(
-        bot.id === WILLY_ID
-      )
+      expect(
+        update?.text?.includes('your tools are running for a request your owner sent in this chat')
+      ).toBe(bot.id === WILLY_ID)
     }
   })
 

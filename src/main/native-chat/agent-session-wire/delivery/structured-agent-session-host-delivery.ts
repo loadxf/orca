@@ -1,6 +1,7 @@
 import { selectableStructuredSubmission } from './structured-agent-session-input-selection'
 // Open conversations with queued sends always need delivery; opening also wakes leftover recovery.
 
+import { assistantProviderInputHooks } from '../../../fork-assistant/assistant-owner-input'
 import { isQueuedAgentJournalSubmission } from '../../../../shared/agent-session/requests/agent-session-queued-submission'
 import { hostStructuredAgentSessionCurrentWork } from '../observations/structured-agent-session-host-current-work'
 import { readHostStructuredAgentSessionWork } from '../observations/structured-agent-session-read-work'
@@ -157,6 +158,7 @@ export function createStructuredAgentSessionConversationDelivery(input: {
       ),
     logger: deps.logger,
     record: (sessionId) => deps.store.getRecord(sessionId),
+    ...assistantProviderInputHooks(deps.store),
     holdClosedInput: async (sessionId, id, fence, cause) => {
       const session = sessions.get(sessionId)
       if (

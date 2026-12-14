@@ -44,10 +44,8 @@ import { botStartOptions } from './bot-start-options'
 import { BotSessionRefusedError } from './bot-session-refused-error'
 import { showBotSessionTab } from './bot-session-tab-show'
 import { supportedStructuredSeedOptions } from '../runtime/agent-session/installation/structured-agent-runtime-metadata'
-import {
-  noteInitialBotHandover,
-  type BotHandoverSender
-} from '../fork-assistant/assistant-task-workspace'
+import type { BotHandoverSender } from '../fork-assistant/assistant-task-workspace'
+import { noteAssistantSend } from '../fork-assistant/assistant-owner-input'
 
 export type BotChatHost = StructuredAgentTurnHost &
   BotHomeHost &
@@ -160,7 +158,9 @@ export function botChatSessions(deps: BotChatDependencies) {
     const body = { ...botMessageBody(text, run), ...sender }
     const operationId = run?.messageId ?? mintAgentSessionOperationId(Date.now())
     assertBotRunWanted(run)
-    noteInitialBotHandover(host, sessionId, operationId, from)
+    if (typeof from === 'object' && from.kind === 'took-over' && from.assistantWorkspace) {
+      noteAssistantSend(host.deps.store, sessionId, operationId, body, from.assistantWorkspace)
+    }
     const outcome = await sendAgentTurn({
       kind: 'structured-session',
       host: turnHost,

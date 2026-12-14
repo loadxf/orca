@@ -24,6 +24,7 @@ import { resolveOrcadFeatureRequirement, rpcMethodFeatureWait } from './startup/
 import { LazyRpcMethodLoader, type LazyRpcMethodGroup } from './lazy-rpc-method-group'
 import { holdForOwner } from '../../fork-assistant/assistant-ask-hold'
 import { runtimeAskAnnouncer } from '../../fork-assistant/assistant-ask-announce'
+import { assistantOwnerNeedsApproval } from '../../fork-assistant/assistant-owner-turn'
 
 export type DispatcherOptions = {
   runtime: OrcaRuntimeService
@@ -169,12 +170,11 @@ export class RpcDispatcher {
         caller,
         params
       )
-      const result = await method.handler(
-        params,
-        // Fork: streams pass the same central guards as unary calls (fork caller, assistant rules).
-        guarded instanceof Promise ? await guarded : guarded,
-        emit
-      )
+      const context = guarded instanceof Promise ? await guarded : guarded
+      if (assistantOwnerNeedsApproval(context)) {
+        throw new Error('This action needs approval in the Orca window.')
+      }
+      const result = await method.handler(params, context, emit)
       recordRuntimeFeatureInteraction(
         this.runtime,
         request.method,

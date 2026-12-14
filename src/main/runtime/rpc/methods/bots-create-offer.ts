@@ -12,6 +12,8 @@ import { forkCallerOf } from '../../../fork-bots/fork-caller'
 import { createChatOrcaSessionIdResolver } from '../../orchestration/addressing/session-lineage/canonical-orca-session-id'
 import { getStructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { defineMethod, InvalidArgumentError } from '../core'
+import { isAssistantBot } from '../../../fork-assistant/assistant-mark'
+import { assistantChatTainted } from '../../../fork-assistant/assistant-always-allow'
 
 export const BOT_CREATE_OFFER_METHOD = defineMethod({
   name: 'bots.createOffer',
@@ -47,6 +49,11 @@ export const BOT_CREATE_OFFER_METHOD = defineMethod({
     const destination = await host?.captureAgentStartDestination(callerSessionId)
     if (!host || !destination) {
       throw new InvalidArgumentError('Run this from your chat in Orca.')
+    }
+    if (isAssistantBot(bot.id) && assistantChatTainted(caller.sessionId)) {
+      throw new InvalidArgumentError(
+        'This chat read outside content. Use a trusted chat to propose a bot.'
+      )
     }
     const mascot = parseBotAvatar(randomMascotAvatar(null))
     const offeredAt = Date.now()

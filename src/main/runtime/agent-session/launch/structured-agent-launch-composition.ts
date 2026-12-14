@@ -19,6 +19,7 @@ import {
   type PrepareNativeChatVisuals
 } from '../../../native-chat/conversation-files/native-chat-visuals-delivery'
 import { resolveAgentSessionLaunchDirectory } from './agent-session-launch-directory'
+import { bindAssistantProviderLaunch } from '../../../fork-assistant/assistant-owner-input'
 import type { AgentSessionRecordStore } from '../records/agent-session-record-store'
 import type { StructuredAgentAdapterContext } from '../installation/structured-agent-runtime-registration-types'
 import {
@@ -282,7 +283,8 @@ export function composeStructuredLaunch<L>(
   return async ({ identity, spawnToken, permissionMode }) => {
     const { launch, cwd, env, inheritedEnvToDelete, cliRuntimeCommand, commandEnv } =
       await composedPart(definition, sources, part, identity, permissionMode)
-    admittedRecord(definition, sources.store, identity.sessionId)
+    const record = admittedRecord(definition, sources.store, identity.sessionId)
+    bindAssistantProviderLaunch(record, spawnToken)
     const child = sealStructuredSessionChild({
       sessionId: identity.sessionId,
       spawnToken,

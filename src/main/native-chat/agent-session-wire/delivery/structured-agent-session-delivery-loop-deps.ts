@@ -1,5 +1,8 @@
 import { waitForPromiseWithSignal } from '../../../../shared/concurrency/abort-signal-reason'
-import type { AgentJournalSubmission } from '../../../../shared/agent-session/journal/agent-session-journal-types'
+import type {
+  AgentJournalMessageItem,
+  AgentJournalSubmission
+} from '../../../../shared/agent-session/journal/agent-session-journal-types'
 import type { UnsentSendHold } from '../../agent-session-journal/queued-messages/journal-unsent-send-hold'
 import type { AgentChatPermissionChoice } from '../../../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import type { StructuredAgentSessionStartFlights } from '../startup/structured-agent-session-start-flight'
@@ -19,6 +22,7 @@ import type { StructuredAgentSessionStartClaim } from '../startup/structured-age
 import type { StructuredAgentSessionStartReadiness } from '../startup/structured-agent-session-start-readiness'
 import type {
   StructuredAgentSessionHostSession,
+  StructuredAgentSessionProviderChild,
   StructuredAgentSessionProviderChildIdentity
 } from '../host/structured-agent-session-host-types'
 
@@ -59,6 +63,13 @@ export type StructuredAgentSessionDeliveryLoopDeps = {
   failureTextContext: (sessionId: string) => Promise<AgentSessionFailureWordsContext>
   logger: StructuredAgentSessionLogger
   record: (sessionId: string) => AgentSessionRecord | null
+  recordProviderInput?: (
+    sessionId: string,
+    child: StructuredAgentSessionProviderChild,
+    next: AgentJournalSubmission,
+    body: AgentJournalMessageItem | null | undefined
+  ) => void
+  observesProviderInput?: (sessionId: string) => boolean
   currentWork: (sessionId: string) => Promise<StructuredAgentSessionObservedWork | null>
   readWork: (sessionId: string) => JournalWorkReader
   /** Publish row-free changes in current work. */

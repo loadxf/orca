@@ -119,7 +119,6 @@ export const ASK_FIRST_COMMANDS: Readonly<Record<string, AskFirstCommand>> = {
 
   // Changing another bot, or making one. Souls and skills are files in its home.
   'bots.create': bot,
-  'bots.createOffer': bot,
   'bots.takeOver': bot,
   'bots.update': { kind: 'change-bot', when: ANOTHER_BOT },
   'bots.avatar.upload': bot,

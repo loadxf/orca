@@ -9,14 +9,14 @@ import {
   FORK_CALLER_TOKEN_PARAM,
   FORK_GATED_RPC_METHODS
 } from '../../shared/fork-bots/fork-gated-methods'
-import { forkCallerTokens } from './fork-caller-tokens'
+import { forkCallerTokens, type ForkCallerGrant } from './fork-caller-tokens'
 import { isOwnerRpcCaller } from '../fork-pairing/owner-caller'
 import { FORK_OWNER_ONLY } from './fork-owner-only'
 import type { RpcContext } from '../runtime/rpc/core'
 
 export type ForkCaller =
   | { kind: 'owner' }
-  | { kind: 'bot'; botId: string; sessionId: string; agent: boolean }
+  | ({ kind: 'bot' } & ForkCallerGrant)
   /** An agent's call to a command that is not gated: nothing is proven about it. */
   | { kind: 'unknown' }
 
@@ -52,13 +52,15 @@ export function resolveForkCaller(
     }
     return { kind: 'unknown' }
   }
-  const grant = forkCallerTokens.resolve(
-    typeof envelopeToken === 'string' ? envelopeToken : tokenParam(rawParams)
-  )
+  const token = typeof envelopeToken === 'string' ? envelopeToken : tokenParam(rawParams)
+  const grant = forkCallerTokens.resolve(token)
   if (grant) {
     return { kind: 'bot', ...grant }
   }
-  if (FORK_GATED_RPC_METHODS.has(method)) {
+  if (
+    FORK_GATED_RPC_METHODS.has(method) ||
+    (caller?.kind === 'local-cli' && forkCallerTokens.isProviderCredential(token))
+  ) {
     throw new Error(
       `${FORK_CALLER_TOKEN_REQUIRED}: ${method} needs the calling bot chat's caller token; run it from the bot's chat, or use the app.`
     )

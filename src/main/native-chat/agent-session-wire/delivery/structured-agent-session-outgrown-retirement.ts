@@ -1,6 +1,7 @@
 // Replace a chat's agent the chat outgrew: before a send's handover, or after an account switch.
 
 import type { AgentJournalSubmission } from '../../../../shared/agent-session/journal/agent-session-journal-types'
+import { assistantInputNeedsNewProvider } from '../../../fork-assistant/assistant-owner-input'
 import type { StructuredAgentSessionClientDelivery } from '../publication/subscribers/structured-agent-session-client-delivery'
 import type {
   StructuredAgentSessionHostDeps,
@@ -42,6 +43,14 @@ export function createStructuredAgentSessionOutgrownRetirement(input: {
     const session = (await input.readStopping(sessionId)) ? undefined : sessions.get(sessionId)
     await retireOutgrownStructuredAgentSessionChild(sessionId, session, {
       next,
+      requiresInputIsolation: (submission, body) => {
+        const record = deps.store.getRecord(sessionId)
+        return (
+          !!record &&
+          !!session?.child &&
+          assistantInputNeedsNewProvider(deps.store, record, session.child, submission, body)
+        )
+      },
       requiresModelTransitionRestart: (submission) =>
         session?.child?.phase === 'ready' &&
         deps.adapter.requiresModelTransitionRestart?.({

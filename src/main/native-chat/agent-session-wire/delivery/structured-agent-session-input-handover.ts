@@ -2,6 +2,7 @@ import { createFreshInputAdmission } from './structured-agent-session-fresh-inpu
 import { StructuredAgentSessionInputNotAdmitted } from './structured-agent-session-input-admission'
 import { waitForPromiseWithSignal } from '../../../../shared/concurrency/abort-signal-reason'
 import type { AgentJournalSubmission } from '../../../../shared/agent-session/journal/agent-session-journal-types'
+import { agentJournalSubmissionKey } from '../../../../shared/agent-session/journal/agent-session-journal-item-key'
 import { agentSessionFailureFact } from '../../../../shared/agent-session/failures/agent-session-failure'
 import { continuingStructuredAgentSessionInput } from './structured-agent-session-handing-over'
 import type { StructuredAgentSessionDeliveryLoopDeps } from './structured-agent-session-delivery-loop-deps'
@@ -89,7 +90,8 @@ export async function beginStructuredAgentSessionInputHandover(
         next,
         () => binding,
         validate,
-        toolsRefresh
+        toolsRefresh,
+        () => session.journal.reads.itemBody(agentJournalSubmissionKey(next.clientMessageId))
       ),
       continueInput: async (signal, rebind, reason = 'auto') => {
         const failed = (

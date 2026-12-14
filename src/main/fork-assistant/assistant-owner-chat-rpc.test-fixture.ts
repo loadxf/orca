@@ -4,8 +4,11 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, expect, vi } from 'vitest'
 import type { AgentJournalMessageItem } from '../../shared/agent-session/journal/agent-session-journal-types'
+import {
+  AGENT_SESSION_ACCEPTED_SEND_RUNTIME_CAPABILITY,
+  STRUCTURED_AGENT_SESSION_RUNTIME_CAPABILITY
+} from '../../shared/agent-session/capabilities/agent-session-runtime-capabilities'
 import { testOrcaSessionId } from '../../shared/agent-session/identity/orca-session-address-test-fixture'
-import { agentSessionConversationView } from '../../shared/agent-session/lifecycle/leases/agent-session-conversation-view'
 import {
   agentSessionLeaseFixture,
   agentSessionRecordFixture
@@ -13,7 +16,6 @@ import {
 import { structuredAgentSessionMessageSendMutation } from '../../shared/agent-session/requests/structured-agent-session-send-mutation'
 import { ORCHESTRATION_CONTRACT_VERSION } from '../../shared/orchestration/orchestration-runtime-capabilities'
 import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
-import { journalSubmission, PERSON_SEND } from '../bots/bot-journal-submission.test-fixture'
 import { forkCallerTokens } from '../fork-bots/fork-caller-tokens'
 import { installForkSessionBots } from '../fork-bots/fork-session-bot'
 import { applyWindowOwnerRule } from '../fork-pairing/owner-rule'
@@ -25,7 +27,6 @@ import {
 } from '../fork-store/fork-store'
 import { initOrcaProfilePaths } from '../orca-profiles/profile-storage-paths'
 import { setStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
-import type { StructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-host'
 import { closeTestStores, createStore, testState } from '../persistence/persistence-test-harness'
 import {
   DESKTOP_RPC_CALLER,
@@ -38,16 +39,14 @@ import { BOT_RPC_METHODS } from '../runtime/rpc/methods/bot-rpc-methods'
 import { STRUCTURED_AGENT_SESSION_METHODS } from '../runtime/rpc/methods/structured-sessions/structured-agent-session'
 import { ORCHESTRATION_METHODS } from '../runtime/rpc/methods/orchestration/orchestration'
 import { createOrchestrationRpcHarness } from '../runtime/rpc/methods/orchestration/rpc-test-harness'
-import {
-  botChat,
-  runningTurnItems
-} from '../runtime/rpc/methods/orchestration/federation/sending-bot-turn.test-fixture'
+import { botChat } from '../runtime/rpc/methods/orchestration/federation/sending-bot-turn.test-fixture'
 import { REPO_METHODS } from '../runtime/rpc/methods/projects/repo'
 import { TERMINAL_SEND_METHODS } from '../runtime/rpc/methods/terminal/terminal-send-method'
 import { WORKTREE_METHODS } from '../runtime/rpc/methods/workspaces/worktree'
 import { recordAssistantChatKind } from './assistant-chat-kind'
 import { writeAssistantLimits } from './assistant-limits'
 import { markAssistant } from './assistant-mark'
+import { assistantOwnerRpcHostFixture } from './assistant-owner-chat-host.test-fixture'
 
 export const WILLY = testOrcaSessionId('willy-owner-chat')
 export const FOREMAN = testOrcaSessionId('foreman-owner-chat')
@@ -75,8 +74,8 @@ export const turn: {
   opener: AgentJournalMessageItem
   steered?: AgentJournalMessageItem
   prior: boolean
-} = { opener: ownerMessage, prior: false }
-let submissions: Map<string, ReturnType<typeof journalSubmission>>
+  newProvider: boolean
+} = { opener: ownerMessage, prior: false, newProvider: true }
 export let records: Map<string, ReturnType<typeof agentSessionRecordFixture>>
 export let cards: string[]
 export let tokens: Map<string, string>
@@ -99,7 +98,7 @@ beforeEach(async () => {
   turn.opener = ownerMessage
   turn.steered = undefined
   turn.prior = false
-  submissions = new Map()
+  turn.newProvider = true
   records = new Map(
     (
       [
@@ -153,89 +152,10 @@ beforeEach(async () => {
   vi.spyOn(runtime.bots, 'assertEnabled').mockImplementation(() => {})
   vi.spyOn(runtime, 'ensureStructuredAgentSessionHost').mockResolvedValue(undefined)
   vi.spyOn(profile, 'getBots').mockReturnValue(bots)
-  const readRecord = (id: string) => {
-    const record = records.get(id)
-    return record ? agentSessionConversationView(record) : null
-  }
-  const allRecords = () => [...records.values()]
   installForkSessionBots({ bots: () => bots, db: () => runtime.getExistingOrchestrationDb() })
-  const host = {
-    deps: {
-      adapter: {},
-      store: {
-        getConversation: readRecord,
-        getRecord: (id: string) => records.get(id) ?? null,
-        listConversations: () => allRecords().map(agentSessionConversationView),
-        listRecords: allRecords,
-        requireWritableRecord: (id: string) => records.get(id)
-      }
-    },
-    reads: { childLaunchPermissionMode: () => undefined },
-    sessionAgent: () => 'claude',
-    publishBackgroundTasks: async () => {},
-    isSessionTabVisible: () => true,
-    waitForSendSettlement: async () => undefined,
-    send: async (_caller: unknown, params: Parameters<StructuredAgentSessionHost['send']>[1]) => {
-      const { sessionId, clientOperationId } = params.envelope
-      if (sessionId === WILLY) {
-        turn.opener = params.body
-      }
-      const submission = journalSubmission({
-        clientMessageId: clientOperationId,
-        providerItemId: sessionId === WILLY ? 'u1' : 'different-opener',
-        ...(params.userSend ? PERSON_SEND : {}),
-        dispatchState: 'accepted'
-      })
-      submissions.set(sessionId, submission)
-      const opened = records.get(sessionId)
-      if (opened) {
-        records.set(sessionId, { ...opened, lease: agentSessionLeaseFixture({ sessionId }) })
-      }
-      return { ok: true, value: { clientMessageId: clientOperationId, submission } }
-    },
-    captureAgentStartDestination: async (id: string) => readRecord(id),
-    appendAgentStart: async (_destination: unknown, message: { body: string }) => {
-      cards.push(JSON.stringify(message.body))
-    },
-    journalReads: async (id: string) => ({
-      operationWindow: async () => {
-        const items =
-          id === WILLY
-            ? runningTurnItems(turn.opener)
-            : runningTurnItems({ ...ownerMessage, origin: 'connector', typedBy: undefined })
-        if (id === WILLY && turn.prior) {
-          const previous = items.find((item) => item.body.kind === 'turn')
-          if (previous) {
-            items.unshift({ ...previous, itemId: 'prior-turn', sequence: 0 })
-          }
-        }
-        if (id === WILLY && turn.steered) {
-          items.push({
-            itemId: 'steer',
-            revision: 1,
-            sequence: 3,
-            observedAt: 3,
-            body: turn.steered,
-            turnScope: { kind: 'turn', turnItemId: 't1' }
-          })
-        }
-        return {
-          complete: true,
-          snapshot: {
-            items,
-            submissions: [...submissions.entries()].flatMap(([session, submission]) =>
-              session === id ? [submission] : []
-            )
-          }
-        }
-      }
-    })
-  }
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the selected RPCs use the fixture's session records, journal and card delivery methods only.
-  const testHost = host as unknown as NonNullable<
-    Parameters<typeof setStructuredAgentSessionHost>[0]
-  >
-  setStructuredAgentSessionHost(testHost)
+  setStructuredAgentSessionHost(
+    assistantOwnerRpcHostFixture({ sessionId: WILLY, records, cards, tokens, turn, ownerMessage })
+  )
   dispatcher = new RpcDispatcher({
     runtime,
     methods: [
@@ -268,11 +188,17 @@ afterEach(async () => {
   vi.restoreAllMocks()
 })
 
-function sendMessage(sessionId: string) {
+export function sendMessage(
+  sessionId: string,
+  queued = false,
+  fence = records.get(sessionId)?.lease.runtimeFence ?? 1,
+  operationId: string = randomUUID()
+) {
   return structuredAgentSessionMessageSendMutation({
     sessionId,
-    clientOperationId: randomUUID(),
-    expectedRuntimeFence: 1,
+    clientOperationId: operationId,
+    expectedRuntimeFence: fence,
+    ...(queued ? { delivery: 'queue-if-active' } : {}),
     body: { kind: 'message', role: 'user', blocks: ownerMessage.blocks }
   })
 }
@@ -282,7 +208,8 @@ export function call(
   params: unknown,
   sessionId?: string,
   caller?: RpcCallerIdentity,
-  acting?: string
+  acting?: string,
+  originalToken = sessionId ? tokens.get(sessionId) : undefined
 ) {
   return dispatcher.dispatch(
     {
@@ -292,9 +219,20 @@ export function call(
       params,
       orchestrationContractVersion: ORCHESTRATION_CONTRACT_VERSION,
       orchestrationRequestId: randomUUID(),
-      ...(sessionId ? { forkCallerToken: tokens.get(sessionId) } : {}),
+      ...(originalToken ? { forkCallerToken: originalToken } : {}),
       ...(acting ? { orchestrationCompatibilityEvidence: { agentSessionId: acting } } : {})
     },
-    caller ? { caller } : undefined
+    caller?.kind === 'paired-device'
+      ? {
+          caller,
+          clientKind: 'mobile',
+          clientCapabilities: [
+            STRUCTURED_AGENT_SESSION_RUNTIME_CAPABILITY,
+            AGENT_SESSION_ACCEPTED_SEND_RUNTIME_CAPABILITY
+          ]
+        }
+      : caller
+        ? { caller }
+        : undefined
   )
 }

@@ -1,5 +1,8 @@
 import { waitForPromiseWithSignal } from '../../../../shared/concurrency/abort-signal-reason'
-import type { AgentJournalSubmission } from '../../../../shared/agent-session/journal/agent-session-journal-types'
+import type {
+  AgentJournalItemBody,
+  AgentJournalSubmission
+} from '../../../../shared/agent-session/journal/agent-session-journal-types'
 import type {
   LaunchToolsRefresh,
   StructuredAgentSessionDeliveryLoopDeps
@@ -16,7 +19,8 @@ export function createFreshInputAdmission(
   next: AgentJournalSubmission,
   getBinding: () => StructuredAgentSessionProviderChild,
   validate: (signal?: AbortSignal) => Promise<void>,
-  toolsRefresh: () => Promise<LaunchToolsRefresh>
+  toolsRefresh: () => Promise<LaunchToolsRefresh>,
+  readInput: () => Promise<AgentJournalItemBody | null>
 ): StructuredAgentSessionAdmitHostInput {
   return async (enqueue, signal, prepare, kind = 'fresh') => {
     let admission: StructuredAgentSessionInputAdmission | undefined
@@ -39,8 +43,21 @@ export function createFreshInputAdmission(
         return { kind: 'acquire' as const, reason: 'tools' as const }
       }
       const retained = await deps.retainedWork?.(sessionId, next.clientMessageId)
+      const observed = deps.observesProviderInput?.(sessionId)
+      const input = observed ? await readInput() : null
       await validate(signal)
+      if (observed) {
+        deps.recordProviderInput?.(sessionId, getBinding(), next, undefined)
+      }
       admission = enqueue(mode ?? 'own', retained === true, body)
+      if (observed && admission.kind === 'sent') {
+        deps.recordProviderInput?.(
+          sessionId,
+          getBinding(),
+          next,
+          input?.kind === 'message' ? input : null
+        )
+      }
       return admission
     })
     try {

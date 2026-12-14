@@ -116,6 +116,10 @@ export async function retireOutgrownStructuredAgentSessionChild(
     launchToolsChanged?: () => Promise<boolean>
     /** The send about to be handed over; a new model pick may need the requested approval mode. */
     next?: AgentJournalSubmission
+    requiresInputIsolation?: (
+      next: AgentJournalSubmission,
+      body: AgentJournalMessageItem
+    ) => boolean
     requiresModelTransitionRestart?: (next: AgentJournalSubmission) => boolean
     permissionRequiresAcquisition?: (mode: AgentChatPermissionChoice) => boolean
     /** `onlyIf` is decided at the instant the child would be marked closing. */
@@ -172,26 +176,38 @@ export async function retireOutgrownStructuredAgentSessionChild(
     fence: child.fence,
     ...(deps.next ? { nextClientMessageId: deps.next.clientMessageId } : {})
   })
+  const { journal } = session
+  const cursor = journal.cursor()
+  const physical = journal.physicalCursor()
+  const revision = session.operationalRevision
+  const isolateInput =
+    child.phase === 'ready' &&
+    !child.close &&
+    deps.next &&
+    facts.nextMessage &&
+    deps.requiresInputIsolation?.(deps.next, facts.nextMessage)
   const reason =
     child.phase !== 'starting' && !child.close && facts.signedOut
       ? 'signed-out'
-      : picksNewLaunchModel(facts.nextMessage, deps.next, deps.requiresModelTransitionRestart)
-        ? 'model'
-        : (await launchedWithOtherPermissionMode(
-              session.child,
-              deps.launchPermission,
-              deps.permissionRequiresAcquisition
-            ))
-          ? 'permission-mode'
-          : (await launchedUnderOtherAccount(
+      : isolateInput
+        ? 'input-isolation'
+        : picksNewLaunchModel(facts.nextMessage, deps.next, deps.requiresModelTransitionRestart)
+          ? 'model'
+          : (await launchedWithOtherPermissionMode(
                 session.child,
-                deps.launchAccountHome,
-                deps.launchAccountKey
+                deps.launchPermission,
+                deps.permissionRequiresAcquisition
               ))
-            ? 'account'
-            : (await launchedWithOtherTools(session.child, deps.launchToolsChanged))
-              ? 'tools'
-              : null
+            ? 'permission-mode'
+            : (await launchedUnderOtherAccount(
+                  session.child,
+                  deps.launchAccountHome,
+                  deps.launchAccountKey
+                ))
+              ? 'account'
+              : (await launchedWithOtherTools(session.child, deps.launchToolsChanged))
+                ? 'tools'
+                : null
   if (
     reason === null ||
     structuredAgentSessionChildHasOpenWork(deps.work, await deps.work.currentWork()) ||
@@ -201,7 +217,18 @@ export async function retireOutgrownStructuredAgentSessionChild(
   }
   // Says why, so an agent replaced instead of changed live can be traced.
   deps.logger.warn('replacing an outgrown agent', { scope: 'outgrown-child', sessionId, reason })
-  await stopOutgrown(sessionId, deps)
+  await stopOutgrown(
+    sessionId,
+    deps,
+    reason === 'input-isolation'
+      ? () =>
+          session.child === child &&
+          !child.close &&
+          sameJournalCursor(cursor, journal.cursor()) &&
+          sameJournalCursor(physical, journal.physicalCursor()) &&
+          revision === session.operationalRevision
+      : undefined
+  )
 }
 
 function stopOutgrown(
