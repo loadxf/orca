@@ -34,7 +34,6 @@ import {
 import type { BotController } from './bot-controller'
 import { closeReplacedBotChat, dropReplacedChatMail } from './bot-chat-replacement'
 import { carryQueuedMessages, type QueuedCarryHost } from './bot-chat-queued-carry'
-import type { TookOverNotice } from '../../shared/native-chat/took-over-notice'
 import {
   assertBotRunWanted,
   botMessageBody,
@@ -45,6 +44,8 @@ import { botStartOptions } from './bot-start-options'
 import { BotSessionRefusedError } from './bot-session-refused-error'
 import { showBotSessionTab } from './bot-session-tab-show'
 import { supportedStructuredSeedOptions } from '../runtime/agent-session/installation/structured-agent-runtime-metadata'
+import type { BotHandoverSender } from '../fork-assistant/assistant-task-workspace'
+import { noteAssistantSend } from '../fork-assistant/assistant-owner-input'
 
 export type BotChatHost = StructuredAgentTurnHost &
   BotHomeHost &
@@ -73,11 +74,7 @@ export type BotChatDependencies = {
 }
 
 /** Who a bot chat's message is from: absent, a person; else another agent, or one of Orca's own turns. */
-export type BotChatSender =
-  | AgentMessageSource
-  | 'bot-created'
-  | 'card-answer'
-  | { kind: 'took-over'; tookOver: TookOverNotice }
+export type BotChatSender = AgentMessageSource | 'bot-created' | 'card-answer' | BotHandoverSender
 
 type Delivered = { sessionId: string; outcome: StructuredSessionTurnOutcome; fingerprint: string }
 
@@ -161,6 +158,9 @@ export function botChatSessions(deps: BotChatDependencies) {
     const body = { ...botMessageBody(text, run), ...sender }
     const operationId = run?.messageId ?? mintAgentSessionOperationId(Date.now())
     assertBotRunWanted(run)
+    if (typeof from === 'object' && from.kind === 'took-over' && from.assistantWorkspace) {
+      noteAssistantSend(host.deps.store, sessionId, operationId, body, from.assistantWorkspace)
+    }
     const outcome = await sendAgentTurn({
       kind: 'structured-session',
       host: turnHost,

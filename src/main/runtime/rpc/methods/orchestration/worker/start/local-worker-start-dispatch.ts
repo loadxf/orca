@@ -58,7 +58,7 @@ export function createLocalWorkerStartDispatch(
     launchReceipt: OrchestrationWorkerLaunchReceipt
   }
 ) {
-  // Fork: before any effect, the assistant's worker is a chat in its own home.
+  // Before any effect, an assistant start outside a verified owner turn stays in its home.
   assertAssistantWorkerPlacement(
     assistantStarting(forkCaller, callerSession, () => runtime.bots.list()),
     {

@@ -74,6 +74,8 @@ export function sendStructuredAgentSessionTurn(
     selection?: Readonly<Record<string, string>>
     /** Client send RPCs set origin=client for recovery; host mail/continuations/launch sends omit it. */
     userSend?: true
+    /** The host recognized the desktop or marked paired owner of the assistant chat. */
+    assistantOwnerSend?: true
     /** Host-origin personal text, including launch prompts; other agents carry from instead. */
     personsMessage?: true
     beforeRun?: () => void | Promise<void>

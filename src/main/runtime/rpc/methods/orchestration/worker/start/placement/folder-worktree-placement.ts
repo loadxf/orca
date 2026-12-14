@@ -3,6 +3,12 @@ import type { OrcaRuntimeService } from '../../../../../../orca-runtime'
 import { OrchestrationError } from '../../../../../../orchestration/orchestration-error'
 import { assertForkBotHomeStartAt } from '../../../../../../../fork-bots/fork-bot-home-files'
 import type { ForkCaller } from '../../../../../../../fork-bots/fork-caller'
+import {
+  assistantTaskWorkspace,
+  isHandedToAssistant
+} from '../../../../../../../fork-assistant/assistant-task-workspace'
+import { ASSISTANT_WORKER_HOME_ONLY } from '../../../../../../../fork-assistant/assistant-worker-fence'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../../../../../shared/execution-host/execution-host'
 
 export async function assertOrchestrationWorktreeCreationSupported(args: {
   runtime: OrcaRuntimeService
@@ -27,7 +33,20 @@ export async function resolveExistingWorkerWorkspace(
   forkCaller?: ForkCaller
 ): Promise<Awaited<ReturnType<OrcaRuntimeService['showManagedTerminalWorkspace']>> | undefined> {
   if (!creationTarget) {
-    const workspace = await runtime.showManagedTerminalWorkspace(existingWorktree)
+    const scoped = assistantTaskWorkspace(forkCaller)
+    const workspace = scoped
+      ? await runtime.showManagedTerminalWorkspace(existingWorktree, LOCAL_EXECUTION_HOST_ID)
+      : await runtime.showManagedTerminalWorkspace(existingWorktree)
+    const handover = scoped?.handover
+    if (
+      handover &&
+      (workspace.instanceId !== handover.instanceId ||
+        !(await isHandedToAssistant(runtime, workspace.id, handover.instanceId, handover.folderId)))
+    ) {
+      throw new OrchestrationError('forbidden', ASSISTANT_WORKER_HOME_ONLY, {
+        effectsApplied: false
+      })
+    }
     if (forkCaller) {
       assertForkBotHomeStartAt({ caller: undefined, runtime }, workspace.path, forkCaller)
     }

@@ -3,6 +3,39 @@
 import { botHomeFolder } from '../bots/bot-home'
 import type { Bot } from '../../shared/bot-types'
 import { selectorValue } from './assistant-read-guard'
+import { taintChat } from './assistant-always-allow'
+import { assistantBotId } from './assistant-mark'
+import { fromAssistant } from './assistant-not-coding'
+import { forkCallerOf } from '../fork-bots/fork-caller'
+import type { RpcContext, RpcRequest } from '../runtime/rpc/core'
+
+export function noteAssistantOutsideRead(request: RpcRequest, context: RpcContext): void {
+  const items = request.method.startsWith('bots.items.')
+  if (!items && request.method !== 'files.search' && !request.method.startsWith('files.read')) {
+    return
+  }
+  const assistant = assistantBotId()
+  if (!assistant || !fromAssistant(request, context, assistant)) {
+    return
+  }
+  const caller = forkCallerOf(context)
+  const chat =
+    caller.kind === 'bot'
+      ? caller.sessionId
+      : (named(request.params, 'callerSessionId') ??
+        request.orchestrationCompatibilityEvidence?.agentSessionId)
+  if (
+    chat &&
+    (items ||
+      readsOutsideNotes(
+        request.method,
+        request.params,
+        context.runtime.bots.list().find((bot) => bot.id === assistant) ?? null
+      ))
+  ) {
+    taintChat(chat)
+  }
+}
 
 const OUTSIDE_NOTES = /(^|\/)notes\/outside(\.md)?(\/|$)/
 

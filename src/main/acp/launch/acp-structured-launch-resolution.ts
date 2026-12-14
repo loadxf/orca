@@ -52,6 +52,7 @@ import type { AcpInstructionsLaunch } from './acp-instructions'
 import { acpInstructionsWithVisuals, visualsByInstructions } from './acp-visuals-instructions'
 import { withAcpToolFreeFolder } from '../session/acp-tool-free-run'
 import { withoutCallerIdentity } from '../../runtime/agent-session/environment/structured-session-child-env'
+import { isolatesAssistantAcpLaunch } from '../../fork-assistant/assistant-owner-input'
 
 /** The environment a launch's process gets; see `AcpLaunchSpec.sharedToolProcess`. */
 export function acpProcessEnvironment(
@@ -248,7 +249,9 @@ export function acpStructuredLaunchPart(
         })) ?? [])
     // An agent that ignores a session's servers gets none of the host list's; a bot's own are noted off.
     const also = ownServers.map((one) => one.name)
-    const named = { env, cwd, also, hostOff: !!spec.botToolsOff, relays: acpSpecRelays(spec) }
+    const isolated = !spec.sharedToolProcess && isolatesAssistantAcpLaunch(record)
+    const relays = !isolated && acpSpecRelays(spec)
+    const named = { env, cwd, also, hostOff: !!spec.botToolsOff, relays }
     const tools = await deliverHostMcpServersBesideConfig(basis, spec.agent, named)
     // Why a bot's tools are off for this agent; its chat starts without them and is told so.
     const toolsOff = tools.servers.length > 0 ? spec.botToolsOff : undefined
@@ -304,7 +307,7 @@ export function acpStructuredLaunchPart(
         ...(mcpServers.length > 0 ? { mcpServers } : {}),
         ...(toolsKey ? { toolsKey } : {}),
         // A token this app's tool relay issued for this run ends with it, so the agent does too.
-        ...(tools.appBound ? { appBoundGrants: true as const } : {}),
+        ...(tools.appBound || isolated ? { appBoundGrants: true as const } : {}),
         ...(model ? { launchModel: model } : {}),
         ...(launchedVersion ? { version: launchedVersion } : {}),
         ...(movedHome ? { launchedAccountHome: movedHome } : {}),

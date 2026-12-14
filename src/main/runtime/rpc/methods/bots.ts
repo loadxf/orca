@@ -54,14 +54,12 @@ import { refuseUnsavedFolderDrafts } from '../../repositories/folder-workspace-d
 import { isOwnerRpcCaller } from '../../../fork-pairing/owner-caller'
 import { isAssistantOutsideChat } from '../../../fork-assistant/assistant-chat-kind'
 import { showBotChatToCaller } from '../../../bots/bot-chat-caller-tab'
+import { humanBotUpdate } from '../../../fork-assistant/assistant-explicit-approval'
 
 async function updateBot(params: BotUpdateParams, context: RpcContext) {
-  if (params.updates.slackMirror !== undefined) {
-    ownerOnly(context, 'Only the owner can change what posts to Slack')
-  }
-  const { members, addMembers: added, permissionMode } = params.updates
-  if (members !== undefined || added !== undefined || permissionMode !== undefined) {
-    ownerOnly(context, 'Only your owner changes your Who can ask or permissions, in Orca.')
+  const human = humanBotUpdate(params.updates)
+  if (human) {
+    ownerOnly(context, human)
   }
   assertForkBotAgentFenceable(params.botId, params.updates.agent)
   const bot = await context.runtime.bots.update(params.botId, params.updates)

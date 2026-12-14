@@ -10,7 +10,7 @@ export type AskCall = (
   params: unknown
 ) => Promise<{ ok: true; result?: unknown } | { ok: false; message: string }>
 
-let dispatcher: RpcDispatcher | null = null
+const dispatchers = new WeakMap<OrcaRuntimeService, Promise<RpcDispatcher>>()
 
 /** Loaded on first use: the dispatcher loads the hold step, which loads this. */
 async function ownDispatcher(runtime: OrcaRuntimeService): Promise<RpcDispatcher> {
@@ -25,8 +25,17 @@ async function ownDispatcher(runtime: OrcaRuntimeService): Promise<RpcDispatcher
  *  CLI would say (a chat is named only by its own session, never by `--from`). */
 export function ownerCall(runtime: OrcaRuntimeService, asChat?: string): AskCall {
   return async (method, params) => {
-    dispatcher ??= await ownDispatcher(runtime)
-    const response = await dispatcher.dispatch(
+    let dispatcher = dispatchers.get(runtime)
+    if (!dispatcher) {
+      dispatcher = ownDispatcher(runtime).catch((error: unknown) => {
+        dispatchers.delete(runtime)
+        throw error
+      })
+      dispatchers.set(runtime, dispatcher)
+    }
+    const response = await (
+      await dispatcher
+    ).dispatch(
       {
         id: randomUUID(),
         authToken: 'assistant-ask',

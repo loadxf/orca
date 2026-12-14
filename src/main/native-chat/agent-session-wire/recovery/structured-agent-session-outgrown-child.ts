@@ -14,6 +14,7 @@ import {
   type StructuredAgentSessionChildWorkReads
 } from '../termination/structured-agent-session-idle-sweep'
 import type { StructuredAgentSessionLogger } from '../host/structured-agent-session-logger'
+import type { AgentSessionIdleConfirmation } from '../providers/structured-agent-session-adapter'
 import type { AgentChatPermissionChoice } from '../../../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import {
   agentSessionAccountHomesEqual,
@@ -116,6 +117,11 @@ export async function retireOutgrownStructuredAgentSessionChild(
     launchToolsChanged?: () => Promise<boolean>
     /** The send about to be handed over; a new model pick may need the requested approval mode. */
     next?: AgentJournalSubmission
+    requiresInputIsolation?: (
+      next: AgentJournalSubmission,
+      body: AgentJournalMessageItem
+    ) => Promise<boolean>
+    confirmIdle?: () => Promise<AgentSessionIdleConfirmation> | undefined
     requiresModelTransitionRestart?: (next: AgentJournalSubmission) => boolean
     permissionRequiresAcquisition?: (mode: AgentChatPermissionChoice) => boolean
     /** `onlyIf` is decided at the instant the child would be marked closing. */
@@ -172,31 +178,63 @@ export async function retireOutgrownStructuredAgentSessionChild(
     fence: child.fence,
     ...(deps.next ? { nextClientMessageId: deps.next.clientMessageId } : {})
   })
+  const { journal } = session
+  const cursor = journal.cursor()
+  const physical = journal.physicalCursor()
+  const revision = session.operationalRevision
+  const isolateInput =
+    child.phase === 'ready' &&
+    !child.close &&
+    deps.next &&
+    facts.nextMessage &&
+    (await deps.requiresInputIsolation?.(deps.next, facts.nextMessage))
   const reason =
     child.phase !== 'starting' && !child.close && facts.signedOut
       ? 'signed-out'
-      : picksNewLaunchModel(facts.nextMessage, deps.next, deps.requiresModelTransitionRestart)
-        ? 'model'
-        : (await launchedWithOtherPermissionMode(
-              session.child,
-              deps.launchPermission,
-              deps.permissionRequiresAcquisition
-            ))
-          ? 'permission-mode'
-          : (await launchedUnderOtherAccount(
+      : isolateInput
+        ? 'input-isolation'
+        : picksNewLaunchModel(facts.nextMessage, deps.next, deps.requiresModelTransitionRestart)
+          ? 'model'
+          : (await launchedWithOtherPermissionMode(
                 session.child,
-                deps.launchAccountHome,
-                deps.launchAccountKey
+                deps.launchPermission,
+                deps.permissionRequiresAcquisition
               ))
-            ? 'account'
-            : (await launchedWithOtherTools(session.child, deps.launchToolsChanged))
-              ? 'tools'
-              : null
-  if (
-    reason === null ||
-    structuredAgentSessionChildHasOpenWork(deps.work, await deps.work.currentWork()) ||
+            ? 'permission-mode'
+            : (await launchedUnderOtherAccount(
+                  session.child,
+                  deps.launchAccountHome,
+                  deps.launchAccountKey
+                ))
+              ? 'account'
+              : (await launchedWithOtherTools(session.child, deps.launchToolsChanged))
+                ? 'tools'
+                : null
+  if (reason === null) {
+    return
+  }
+  const work = await deps.work.currentWork()
+  const owesWork = () =>
+    structuredAgentSessionChildHasOpenWork(deps.work, work) ||
     owesWakeUp(facts.newestTurnCompletedAt, deps.work.childWork())
-  ) {
+  if (owesWork()) {
+    return
+  }
+  if (reason === 'input-isolation') {
+    if (!work || ((await deps.confirmIdle?.()) ?? 'idle') !== 'idle') {
+      return
+    }
+    await stopOutgrown(
+      sessionId,
+      deps,
+      () =>
+        session.child === child &&
+        !child.close &&
+        sameJournalCursor(cursor, journal.cursor()) &&
+        sameJournalCursor(physical, journal.physicalCursor()) &&
+        revision === session.operationalRevision &&
+        !owesWork()
+    )
     return
   }
   // Says why, so an agent replaced instead of changed live can be traced.

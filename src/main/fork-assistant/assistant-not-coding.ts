@@ -1,6 +1,4 @@
-// Plan 3.4: the assistant is not a coding agent. Orca refuses it workspaces, agents and workers outside
-// its home, typing into another agent's terminal or chat, and schedules that start a coding agent. Its
-// worker chats in its home are fenced in assistant-worker-fence.ts. Its shell is not covered: a role, not a wall.
+// Unverified assistant calls and background turns keep the assistant's workspace and start limits.
 import { forkCallerOf } from '../fork-bots/fork-caller'
 import { forkBotOfSession } from '../fork-bots/fork-session-bot'
 import { isOwnerRpcCaller } from '../fork-pairing/owner-caller'
@@ -8,9 +6,10 @@ import type { RpcContext } from '../runtime/rpc/core'
 import { assistantBotId } from './assistant-mark'
 import { ASSISTANT_WORKER_HOME_ONLY, startsWorkerElsewhere } from './assistant-worker-fence'
 import { namedSessions, TYPES_INTO_CHAT } from './assistant-chat-inbox'
+import { assistantOwnerNeedsApproval, assistantOwnerTurn } from './assistant-owner-turn'
 
 export const ASSISTANT_NOT_CODING =
-  'assistant_not_coding: the assistant doesn\u2019t make workspaces or projects, launch agents, dispatch tasks or type into other agents. Start a worker chat in its home with orca orchestration worker-start --keep-open, or hand code work to the bot that works on the project: orca orchestration send --to bot:<name> --type handoff.'
+  'assistant_not_coding: this action needs a verified turn started by your owner in Orca. Start a worker chat in your home or hand project work to Foreman or the bot that handles it.'
 
 const REFUSED: ReadonlySet<string> = new Set([
   'worktree.create',
@@ -62,6 +61,27 @@ function startsCodingAgent(method: string, params: unknown): boolean {
   return false
 }
 
+function typesIntoAnother(method: string, params: unknown, assistantId: string): boolean {
+  const named = TYPES_INTO_CHAT.has(method) ? namedSessions(params) : []
+  return (
+    (method === 'agent.send' && !isAssistantSession(field(params, 'id'), assistantId)) ||
+    named === 'every' ||
+    named.some((sessionId) => !isAssistantSession(sessionId, assistantId))
+  )
+}
+
+export function checksAssistantCodingRole(
+  method: string,
+  params: unknown,
+  assistantId: string
+): boolean {
+  return (
+    REFUSED.has(method) ||
+    method === 'orchestration.workerStart' ||
+    typesIntoAnother(method, params, assistantId)
+  )
+}
+
 function isAssistantSession(sessionId: unknown, assistantId: string): boolean {
   return typeof sessionId === 'string' && forkBotOfSession(sessionId)?.botId === assistantId
 }
@@ -97,20 +117,19 @@ export function assertAssistantNotCoding(
     return
   }
   const { method, params } = request
-  // Handing the assistant a workspace is refused whoever asks.
-  if (method === 'bots.takeOver' && field(params, 'botId') === assistantId) {
-    throw new Error(ASSISTANT_NOT_CODING)
-  }
-  if (!fromAssistant(request, context, assistantId)) {
+  if (
+    assistantOwnerTurn(forkCallerOf(context)) ||
+    assistantOwnerNeedsApproval(context) ||
+    !fromAssistant(request, context, assistantId)
+  ) {
     return
   }
   // Every command that types into a chat or steers it: the assistant's own chats only.
-  const named = TYPES_INTO_CHAT.has(method) ? namedSessions(params) : []
-  const typesIntoAnother =
-    (method === 'agent.send' && !isAssistantSession(field(params, 'id'), assistantId)) ||
-    named === 'every' ||
-    named.some((sessionId) => !isAssistantSession(sessionId, assistantId))
-  if (REFUSED.has(method) || typesIntoAnother || startsCodingAgent(method, params)) {
+  if (
+    REFUSED.has(method) ||
+    typesIntoAnother(method, params, assistantId) ||
+    startsCodingAgent(method, params)
+  ) {
     throw new Error(ASSISTANT_NOT_CODING)
   }
   // Before routing, since --on sends the start to a paired server.

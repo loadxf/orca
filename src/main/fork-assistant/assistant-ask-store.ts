@@ -97,7 +97,7 @@ export function waitingAsks(
     if (ask.status !== 'waiting') {
       continue
     }
-    if (now - ask.createdAt >= ASSISTANT_ASK_STALE_MS) {
+    if (ask.method === 'bots.createOffer' || now - ask.createdAt >= ASSISTANT_ASK_STALE_MS) {
       store.write(ASK, ask.id, { ...ask, status: 'stale' })
     } else {
       waiting.push(ask)
@@ -114,7 +114,12 @@ export function claimAsk(
   now = Date.now()
 ): AssistantAsk | null {
   const ask = store.read(ASK, id)
-  if (!isAsk(ask) || ask.status !== 'waiting' || now - ask.createdAt >= ASSISTANT_ASK_STALE_MS) {
+  if (
+    !isAsk(ask) ||
+    ask.status !== 'waiting' ||
+    ask.method === 'bots.createOffer' ||
+    now - ask.createdAt >= ASSISTANT_ASK_STALE_MS
+  ) {
     return null
   }
   const status: AssistantAskStatus = answer === 'approve' ? 'running' : 'declined'

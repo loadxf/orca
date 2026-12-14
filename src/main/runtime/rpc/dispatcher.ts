@@ -24,6 +24,7 @@ import { resolveOrcadFeatureRequirement, rpcMethodFeatureWait } from './startup/
 import { LazyRpcMethodLoader, type LazyRpcMethodGroup } from './lazy-rpc-method-group'
 import { holdForOwner } from '../../fork-assistant/assistant-ask-hold'
 import { runtimeAskAnnouncer } from '../../fork-assistant/assistant-ask-announce'
+import { assistantOwnerNeedsApproval } from '../../fork-assistant/assistant-owner-turn'
 
 export type DispatcherOptions = {
   runtime: OrcaRuntimeService
@@ -161,19 +162,19 @@ export class RpcDispatcher {
       reply
     )
     try {
-      const result = await method.handler(
-        params,
-        // Fork: streams pass the same central guards as unary calls (fork caller, assistant rules).
-        guardedRpcCallContext(
-          this.runtime,
-          request,
-          options,
-          this.pinnedCallerScope,
-          caller,
-          params
-        ),
-        emit
+      const guarded = guardedRpcCallContext(
+        this.runtime,
+        request,
+        options,
+        this.pinnedCallerScope,
+        caller,
+        params
       )
+      const context = guarded instanceof Promise ? await guarded : guarded
+      if (assistantOwnerNeedsApproval(context)) {
+        throw new Error('This action needs approval in the Orca window.')
+      }
+      const result = await method.handler(params, context, emit)
       recordRuntimeFeatureInteraction(
         this.runtime,
         request.method,
@@ -213,7 +214,8 @@ export class RpcDispatcher {
     options: RpcDispatchStreamingOptions | undefined
   ): Promise<unknown> {
     const { runtime, pinnedCallerScope: scope } = this
-    const context = guardedRpcCallContext(runtime, request, options, scope, caller, params)
+    const guarded = guardedRpcCallContext(runtime, request, options, scope, caller, params)
+    const context = guarded instanceof Promise ? await guarded : guarded
     const held = await holdForOwner(request, context, runtimeAskAnnouncer(runtime))
     if (held) {
       return 'ranForOwner' in held ? held.ranForOwner : held

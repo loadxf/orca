@@ -125,7 +125,6 @@ describe('the assistant is not a coding agent', () => {
     }
     // Naming no chat means every chat.
     expect(call(assistant, 'agentSession.restartContinue', {})).toThrow(ASSISTANT_NOT_CODING)
-    expect(call(builder, 'bots.takeOver', { botId: 'assistant' })).toThrow(ASSISTANT_NOT_CODING)
   })
 
   it('leaves other bots alone', () => {

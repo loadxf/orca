@@ -6,6 +6,7 @@
 // a chat that just read what an outside chat wrote.
 import type { AlwaysAllowSettings } from '../../shared/fork-assistant/assistant-asks'
 import { getActiveForkStore, type ForkStore } from '../fork-store/fork-store'
+import { createChatOrcaSessionIdResolver } from '../runtime/orchestration/addressing/session-lineage/canonical-orca-session-id'
 
 const ALWAYS = 'assistant.alwaysAllow'
 const TAINT = 'assistant.taint'
@@ -25,8 +26,8 @@ export type { AlwaysAllowSettings }
 const isAlwaysAllowKind = (kind: string): kind is AlwaysAllowKind =>
   ALWAYS_ALLOW_KINDS.some((allowed) => allowed === kind)
 
-/** Commands whose kind could be allowed but are never: a bot's agent rules (plan 5.3). */
-const NEVER = new Set(['bots.fork.setBotAgentRules'])
+/** A bot's agent rules and permission prompts need explicit human consent. */
+const NEVER = new Set(['bots.fork.setBotAgentRules', 'agentSession.respondToApproval'])
 
 function activeStore(): ForkStore | null {
   try {
@@ -69,12 +70,22 @@ export function taintChat(
   store: ForkStore | null = activeStore(),
   now = Date.now()
 ): void {
-  store?.write(TAINT, sessionId, now)
+  store?.write(TAINT, createChatOrcaSessionIdResolver()(sessionId), now)
 }
 
-function tainted(sessionId: string | null, store: ForkStore | null, now: number): boolean {
-  const at = sessionId ? store?.read(TAINT, sessionId) : undefined
-  return typeof at === 'number' && now - at < TAINT_MS
+export function assistantChatTainted(
+  sessionId: string | null,
+  store: ForkStore | null = activeStore(),
+  now = Date.now()
+): boolean {
+  if (sessionId && !store) {
+    return true
+  }
+  const root = sessionId ? createChatOrcaSessionIdResolver()(sessionId) : null
+  const at = root ? store?.read(TAINT, root) : undefined
+  // A prior build stored this observation under the raw successor ID.
+  const prior = sessionId && sessionId !== root ? store?.read(TAINT, sessionId) : undefined
+  return [at, prior].some((value) => typeof value === 'number' && now - value < TAINT_MS)
 }
 
 const EMAIL = /[^\s<>"',;:()]+@[^\s<>"',;:()]+\.[a-z]{2,}/gi
@@ -93,7 +104,7 @@ export function alwaysAllows(
   store: ForkStore | null = activeStore(),
   now = Date.now()
 ): boolean {
-  if (NEVER.has(call.method) || tainted(call.chatSessionId, store, now)) {
+  if (NEVER.has(call.method) || assistantChatTainted(call.chatSessionId, store, now)) {
     return false
   }
   const setting = isAlwaysAllowKind(call.kind) ? readAlwaysAllow(store)[call.kind] : undefined

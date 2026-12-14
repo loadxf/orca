@@ -11,18 +11,29 @@ import { BotCreateOfferRequest } from '../../../../shared/rpc-contract/bots-para
 import { botOfSession } from '../../../bots/bot-session-tabs'
 import { LOOK_AROUND_REFUSAL } from '../../../bots/bot-look-around-policy'
 import { refuseBotGroupRoomCard } from '../../../bots/bot-group-session-access'
+import { forkCallerOf } from '../../../fork-bots/fork-caller'
+import { createChatOrcaSessionIdResolver } from '../../orchestration/addressing/session-lineage/canonical-orca-session-id'
 import { getStructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { defineMethod, InvalidArgumentError } from '../core'
+import { isAssistantBot } from '../../../fork-assistant/assistant-mark'
+import { assistantChatTainted } from '../../../fork-assistant/assistant-always-allow'
 
 export const BOT_CREATE_OFFER_METHOD = defineMethod({
   name: 'bots.createOffer',
   permission: 'workspace',
   params: BotCreateOfferRequest,
-  handler: async ({ callerSessionId, ...proposal }, { runtime, pairedDeviceId }) => {
+  handler: async ({ callerSessionId, ...proposal }, context) => {
+    const { runtime, pairedDeviceId } = context
     runtime.bots.assertEnabled()
-    // A session id names a chat only on its own host.
+    const caller = forkCallerOf(context)
+    const chatOf = createChatOrcaSessionIdResolver()
     const bot = pairedDeviceId === undefined ? botOfSession(runtime.bots, callerSessionId) : null
-    if (!bot) {
+    if (
+      caller.kind !== 'bot' ||
+      caller.agent ||
+      bot?.id !== caller.botId ||
+      chatOf(caller.sessionId) !== chatOf(callerSessionId)
+    ) {
       throw new InvalidArgumentError("Run this from a bot's chat.")
     }
     if (runtime.lookAround.botOfLook(callerSessionId)) {
@@ -44,6 +55,11 @@ export const BOT_CREATE_OFFER_METHOD = defineMethod({
     const destination = await host?.captureAgentStartDestination(callerSessionId)
     if (!host || !destination) {
       throw new InvalidArgumentError('Run this from your chat in Orca.')
+    }
+    if (isAssistantBot(bot.id) && assistantChatTainted(caller.sessionId)) {
+      throw new InvalidArgumentError(
+        'This chat read outside content. Use a trusted chat to propose a bot.'
+      )
     }
     const mascot = parseBotAvatar(randomMascotAvatar(null))
     const offeredAt = Date.now()
