@@ -70,7 +70,7 @@ export function newBotFormAgents(
   picked: BotAgent | undefined,
   seed: Pick<BotCreateParams, 'agent' | 'fromOffer'> | undefined,
   answer: NewBotAgentChoices | null
-) {
+): { agent: BotAgent; choices: readonly BotAgent[] | null } {
   if (seed?.fromOffer) {
     return {
       agent: BOT_OFFER_AGENT,
