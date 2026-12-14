@@ -1,5 +1,5 @@
 import { AtSign, Users } from 'lucide-react-native'
-import { botFailureMessage } from './bot-failure-message'
+import { botGroupRefusalText } from './bot-group-refusal'
 import { MobileBotAvatar } from './MobileBotAvatar'
 import { mobileBotAvatarSource } from './host-bot-row-facts'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
@@ -45,7 +45,9 @@ export function MobileBotGroupRepliesSheet({
       apply({ kind: 'group', group: botGroupRoom(result.group, threadId) })
       onClose()
     } catch (error) {
-      onError(botFailureMessage(error) ?? String(error))
+      // Closed first, so the refusal is read in the room and not behind this sheet.
+      onClose()
+      onError(botGroupRefusalText(error, t))
     }
   }
   return (

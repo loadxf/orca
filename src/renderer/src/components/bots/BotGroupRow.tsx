@@ -109,14 +109,17 @@ export function BotGroupRow({
           {t('bots.groups.manageMembersMenu', 'Manage members…')}
         </ContextMenuItem>
       }
+      // A project's room goes when its project has no bots, not by hand.
       menuFooter={
-        <>
-          <ContextMenuSeparator />
-          <ContextMenuItem variant="destructive" onSelect={onDelete}>
-            <Trash2 className="size-3.5" />
-            {t('bots.groups.deleteGroupMenu', 'Delete group…')}
-          </ContextMenuItem>
-        </>
+        group.projectRoom ? undefined : (
+          <>
+            <ContextMenuSeparator />
+            <ContextMenuItem variant="destructive" onSelect={onDelete}>
+              <Trash2 className="size-3.5" />
+              {t('bots.groups.deleteGroupMenu', 'Delete group…')}
+            </ContextMenuItem>
+          </>
+        )
       }
     />
   )

@@ -43,18 +43,18 @@ export function readAssignedBots(
   return readProjectBotIds(store, projectId).filter((id) => live.has(id))
 }
 
-export function setProjectBots(
+/** The assignment `args` asks for, checked as the host checks every write of it: the owner, the cap,
+ *  this computer's project and bots. Writes nothing. */
+function checkedProjectBots(
   store: ForkStore,
   host: ForkBotsHost,
   caller: ForkCaller,
   args: { projectId: string; botIds: readonly string[] }
-): void {
+): string[] {
   assertForkOwner(caller, "a project's assigned bots")
   const botIds = [...new Set(args.botIds)]
   if (botIds.length === 0) {
-    store.delete(PROJECT_BOTS_KIND, args.projectId)
-    notifyForkBotsChanged()
-    return
+    return botIds
   }
   if (botIds.length > MAX_PROJECT_BOTS) {
     throw new Error(`${PROJECT_BOTS_FULL}: a project holds at most ${MAX_PROJECT_BOTS} bots.`)
@@ -66,8 +66,58 @@ export function setProjectBots(
   if (!botIds.every((id) => live.has(id))) {
     throw new Error(`${BOT_NOT_ON_THIS_COMPUTER}: only this computer's bots can be assigned.`)
   }
+  return botIds
+}
+
+export function setProjectBots(
+  store: ForkStore,
+  host: ForkBotsHost,
+  caller: ForkCaller,
+  args: { projectId: string; botIds: readonly string[] }
+): void {
+  const botIds = checkedProjectBots(store, host, caller, args)
+  if (botIds.length === 0) {
+    store.delete(PROJECT_BOTS_KIND, args.projectId)
+    notifyForkBotsChanged()
+    return
+  }
   store.write(PROJECT_BOTS_KIND, args.projectId, { botIds }, args.projectId)
   notifyForkBotsChanged()
+}
+
+/** What adding `botIds` to the project's assignment as it is now would change, checked as a write of it
+ *  is. `toAdd` is empty when they are all assigned already. */
+export function planProjectBotsAdd(
+  store: ForkStore,
+  host: ForkBotsHost,
+  caller: ForkCaller,
+  args: { projectId: string; botIds: readonly string[] }
+): { assigned: string[]; toAdd: string[] } {
+  const assigned = readAssignedBots(store, host, args.projectId)
+  const toAdd = [...new Set(args.botIds)].filter((id) => !assigned.includes(id))
+  checkedProjectBots(store, host, caller, {
+    projectId: args.projectId,
+    botIds: [...assigned, ...toAdd]
+  })
+  return { assigned, toAdd }
+}
+
+/** Adds bots to the assignment the host holds now, not to a list a client saw: an overlapping change to
+ *  another bot is kept. Writes nothing when they are all assigned already. */
+export function addProjectBots(
+  store: ForkStore,
+  host: ForkBotsHost,
+  caller: ForkCaller,
+  args: { projectId: string; botIds: readonly string[] }
+): string[] {
+  const { assigned, toAdd } = planProjectBotsAdd(store, host, caller, args)
+  if (toAdd.length > 0) {
+    setProjectBots(store, host, caller, {
+      projectId: args.projectId,
+      botIds: [...assigned, ...toAdd]
+    })
+  }
+  return toAdd
 }
 
 /** The projects the bot is assigned to, among those whose bots work here. */

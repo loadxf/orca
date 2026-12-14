@@ -33,6 +33,19 @@ export function botGroupUnchanged(
   )
 }
 
+/** A project's room takes additions only: the members it already has stay, and each pick beyond them
+ *  joins its project. The project holds at most `max` bots, so a pick that would pass it is not offered. */
+export function projectRoomPick(
+  saved: readonly string[],
+  picked: readonly string[],
+  max: number
+): { added: string[]; full: boolean } {
+  return {
+    added: picked.filter((id) => !saved.includes(id)),
+    full: botGroupPickOrder(saved, picked).length >= max
+  }
+}
+
 export type BotGroupNameSuggestion =
   | { key: 'suggestTwo'; values: { a: string; b: string } }
   | { key: 'suggestThree'; values: { a: string; b: string; c: string } }

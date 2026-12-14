@@ -107,7 +107,8 @@ export function useMobileBotGroupEditor(controller: HostScreenController): Mobil
               edit(actions)
             }
           },
-          onDelete: actions && client ? () => setDeleting(actions) : null
+          // A project's room goes when its bots do, not by hand, as on the desktop.
+          onDelete: actions && client && !actions.projectRoom ? () => setDeleting(actions) : null
         })}
       />
       {client && hostId ? (

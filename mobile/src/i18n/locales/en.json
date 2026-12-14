@@ -6271,7 +6271,15 @@
       "starting": "Starting…",
       "peerReadReplyFrom": "{{reader}} read the reply from {{peer}}",
       "stopValue": "Stop {{value0}}",
-      "peerNeedsNewerOrca": "Adding its bots to a group needs a newer version."
+      "peerNeedsNewerOrca": "Adding its bots to a group needs a newer version.",
+      "projectRoomAdds": "Bots you add here are added to {{project}} for the whole project, not only this room. Remove bots or change who answers in Project Settings.",
+      "projectRoomNote": "This is the room for {{project}}. Add bots here to add them to the whole project. Remove bots or change who answers in Project Settings.",
+      "projectRoomFull": "A project holds at most {{count}} bots.",
+      "thisProject": "this project",
+      "inProject": "In project",
+      "inProjectLabel": "{{name}}, already in the project. Remove it in Project Settings, under Bots.",
+      "repliesProjectRoom": "Replies: {{value0}}. Set in Project Settings, under Bots.",
+      "saveFailed": "Couldn’t save. Try again."
     },
     "templates": {
       "title": "Bot templates",

@@ -28,9 +28,3 @@ const read = (): readonly ForkProjectRoom[] => rooms
 export function useForkProjectRooms(): readonly ForkProjectRoom[] {
   return useSyncExternalStore(subscribe, read, read)
 }
-
-/** Whether this group is a project's room, whose members and answering bot follow the project. */
-export function useIsForkProjectRoom(groupId: string | undefined): boolean {
-  const all = useForkProjectRooms()
-  return groupId !== undefined && all.some((room) => room.groupId === groupId)
-}

@@ -13,6 +13,7 @@ import { runtimeBotGroups } from '../../../bots/bot-group-runtime'
 import { defineMethod, type RpcContext } from '../core'
 import { forkProjectRoomDelete } from '../../../fork-bots/fork-project-room-guard'
 import { forkProjectRoomUpdate } from '../../../fork-bots/fork-project-room-update'
+import { withProjectRooms } from '../../../fork-bots/fork-project-room-listing'
 import { pairedDeviceCountsAsOwner } from '../../../fork-pairing/owner-caller'
 
 /** Rooms are run by their human owner, on the desktop or a paired device (where Orca has its window,
@@ -48,7 +49,9 @@ export const BOT_GROUP_METHODS = [
     permission: 'workspace',
     params: null,
     handler: (_params, { runtime }) => ({
-      groups: runtime.bots.enabled() ? runtimeBotGroups(runtime).store.listing() : []
+      groups: runtime.bots.enabled()
+        ? withProjectRooms(runtime, runtimeBotGroups(runtime).store.listing())
+        : []
     })
   }),
   defineMethod({

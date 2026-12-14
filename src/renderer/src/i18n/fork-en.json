@@ -13,7 +13,11 @@
       },
       "projectRoom": {
         "rowLabel": "{{name}}, the project room",
-        "membersNote": "This is {{project}}'s room. A bot you add here is added to the whole project, as in Project Settings, under Bots. Remove bots or change who answers there.",
+        "membersNote": "This is the room for {{project}}. A bot you add here is added to the whole project, as in Project Settings, under Bots. Remove bots or change who answers there.",
+        "thisProject": "this project",
+        "inProject": "In project",
+        "inProjectWhy": "Already in the project. Remove it in Project Settings, under Bots.",
+        "full": "A project holds at most {{count}} bots.",
         "addsToProject_one": "This adds {{count}} bot to {{project}} for the whole project, not only this room.",
         "addsToProject_other": "This adds {{count}} bots to {{project}} for the whole project, not only this room."
       },

@@ -1,7 +1,11 @@
 // Edits to a project's room from the group chat's member picker (plan 7). The room's members follow the
-// project, so adding a bot here is adding it to the project: the same owner-only write Project
-// Settings › Bots makes, after which the room catches up. Nothing removes a member or changes who
+// project, so adding a bot here is adding it to the project: the owner-only write Project Settings ›
+// Bots makes, applied to the assignment the host holds now. Nothing removes a member or changes who
 // answers; those stay with the project's settings. A rename goes through as for any group.
+//
+// The picker's draft is judged against the revision it was made from: a room that changed since is
+// refused, so a bot removed in Settings is never put back by an older draft. A success means the
+// assignment is on disk and the room holds the bots; anything less is said as what did happen.
 import type { z } from 'zod'
 import type { BotGroup, BotGroupUpdate } from '../../shared/bots/bot-group'
 import { BotFailureError } from '../../shared/bots/bot-failure-copy'
@@ -10,14 +14,21 @@ import type { RpcContext } from '../runtime/rpc/core'
 import { forkCallerOf } from './fork-caller'
 import { forkSettingsIfReady } from './fork-handover'
 import { PROJECT_ROOM_FOLLOWS_SETTINGS } from './fork-project-room-guard'
-import { readAssignedBots, setProjectBots } from './fork-project-bots'
-import { settleProjectRooms } from './fork-project-room-sync'
-import { readProjectRooms } from './fork-project-rooms'
+import { addProjectBots, planProjectBotsAdd, readAssignedBots } from './fork-project-bots'
+import { syncProjectRoomNow } from './fork-project-room-sync'
+import { withProjectRooms } from './fork-project-room-listing'
+import { projectRoomOf } from './fork-project-rooms'
 
 export const PROJECT_ROOM_OTHER_COMPUTER =
   "A project's bots work on this computer only: bots on other computers cannot join it. Nothing was added."
-export const PROJECT_ROOM_NOT_CAUGHT_UP =
-  'The bots were added to the project, but its room has not caught up yet. Reopen the room in a moment.'
+
+const errorText = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error)
+
+/** What did happen before the step that failed, so the person is never told less than the truth. */
+function partial(renamed: string | null, text: string): Error {
+  return new Error(renamed ? `The room was renamed to “${renamed}”, but ${text}` : text)
+}
 
 /** The update of a project's room, or null when the group is not one and the caller updates it as
  *  usual. Refuses what would remove a bot or change who answers. */
@@ -26,12 +37,11 @@ export async function forkProjectRoomUpdate(
   params: z.infer<typeof BotGroupUpdate>
 ): Promise<BotGroup | null> {
   const settings = forkSettingsIfReady(context.runtime)
-  const room = settings
-    ? readProjectRooms(settings.store).find((entry) => entry.groupId === params.groupId)
-    : undefined
+  const room = settings ? projectRoomOf(settings.store, params.groupId) : null
   if (!settings || !room) {
     return null
   }
+  const { store, catalog } = settings
   const groups = runtimeBotGroups(context.runtime)
   const group = groups.store.get(params.groupId)
   if (group.revision !== params.revision) {
@@ -49,20 +59,50 @@ export async function forkProjectRoomUpdate(
     throw new Error(PROJECT_ROOM_FOLLOWS_SETTINGS)
   }
   const added = [...picked].filter((id) => !members.has(id))
+  const caller = forkCallerOf(context)
+  // Everything the add can be refused for is found before anything changes.
   if (added.length > 0) {
-    // One write, so a refusal (not the owner, a full project, a bot that is not here) adds none.
-    setProjectBots(settings.store, settings.catalog, forkCallerOf(context), {
-      projectId: room.projectId,
-      botIds: [...readAssignedBots(settings.store, settings.catalog, room.projectId), ...added]
-    })
-    await settleProjectRooms()
+    planProjectBotsAdd(store, catalog, caller, { projectId: room.projectId, botIds: added })
   }
-  const current = groups.store.get(params.groupId)
-  if (added.some((id) => !current.members.some((member) => member.botId === id))) {
-    throw new Error(PROJECT_ROOM_NOT_CAUGHT_UP)
+  let renamed: string | null = null
+  if (params.name !== undefined && params.name !== group.name) {
+    // At the revision the person saw: a rename made meanwhile is refused, not overwritten.
+    await groups.update({ groupId: group.id, revision: group.revision, name: params.name })
+    renamed = params.name
   }
-  if (params.name !== undefined && params.name !== current.name) {
-    return groups.update({ groupId: current.id, revision: current.revision, name: params.name })
+  if (added.length > 0) {
+    try {
+      addProjectBots(store, catalog, caller, { projectId: room.projectId, botIds: added })
+      await store.flush()
+    } catch (error) {
+      throw partial(
+        renamed,
+        `the bots could not be saved to the project (${errorText(error)}). Check Project Settings, under Bots, before trying again.`
+      )
+    }
+    try {
+      await syncProjectRoomNow(groups, room.projectId)
+    } catch (error) {
+      throw partial(
+        renamed,
+        `the bots are in the project but the room could not be updated (${errorText(error)}). Try again to finish the room.`
+      )
+    }
+    const assigned = readAssignedBots(store, catalog, room.projectId)
+    const lost = added.filter((id) => !assigned.includes(id))
+    if (lost.length > 0) {
+      throw partial(
+        renamed,
+        'the project’s bots were changed again in Project Settings, so not every bot you picked is in the project now.'
+      )
+    }
+    const now = groups.store.get(group.id)
+    if (added.some((id) => !now.members.some((member) => member.botId === id))) {
+      throw partial(
+        renamed,
+        'the bots are in the project but the room has not taken them yet. Try again to finish the room.'
+      )
+    }
   }
-  return current
+  return withProjectRooms(context.runtime, [groups.store.get(group.id)])[0]
 }

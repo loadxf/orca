@@ -293,10 +293,17 @@ export function MobileBotGroupRoom({
                     value0: audience
                   })}
                   warning={false}
-                  accessibleName={t('bots.groups.repliesValue', 'Replies: {{value0}}', {
-                    value0: audience
-                  })}
-                  disabled={!group || !connected}
+                  accessibleName={
+                    group?.projectRoom
+                      ? t(
+                          'bots.groups.repliesProjectRoom',
+                          'Replies: {{value0}}. Set in Project Settings, under Bots.',
+                          { value0: audience }
+                        )
+                      : t('bots.groups.repliesValue', 'Replies: {{value0}}', { value0: audience })
+                  }
+                  // A project's room answers as its project's settings say.
+                  disabled={!group || !connected || group.projectRoom !== undefined}
                   onPress={() => {
                     setMenu('replies')
                     // The tap kept the field focused, so the sheet closes the keyboard itself.
@@ -350,7 +357,8 @@ export function MobileBotGroupRoom({
             onPress: () => void startThread()
           },
           onManageMembers: () => setMenu('members'),
-          onDelete: group && connected ? () => setMenu('delete') : null
+          // A project's room goes when its project has no bots, not by hand.
+          onDelete: group && connected && !group.projectRoom ? () => setMenu('delete') : null
         })}
         onClose={() => setMenu(null)}
       />
