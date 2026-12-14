@@ -5,6 +5,7 @@ import { expect, it, vi } from 'vitest'
 import type { AgentJournalItemBody } from '../../../../shared/agent-session/journal/agent-session-journal-types'
 import { botCreateOfferOf } from '../../../../shared/bots/bot-proposal'
 import type { BotCreateParams } from '../../../../shared/rpc-contract/bots-params'
+import { setForkCaller } from '../../../fork-bots/fork-caller'
 import { assertForkBotChatLaunchFenceable } from '../../../fork-bots/fork-fenceable-agents'
 import { readBotMemorySharing, setBotMemorySharing } from '../../../fork-bots/fork-memory-sharing'
 import {
@@ -21,6 +22,7 @@ import {
   testState
 } from '../../../persistence/persistence-test-harness'
 import { OrcaRuntimeService } from '../../orca-runtime'
+import { LOCAL_CLI_RPC_CALLER } from '../callers/rpc-caller-identity'
 import { RpcDispatcher } from '../dispatcher'
 import { BOT_CREATE_METHOD } from './bots-create'
 import { BOT_CREATE_OFFER_METHOD } from './bots-create-offer'
@@ -39,7 +41,10 @@ vi.mock(
       journal.workspaceId
         ? {
             deps: {
-              store: { getConversation: () => ({ location: { workspaceId: journal.workspaceId } }) }
+              store: {
+                getConversation: () => ({ location: { workspaceId: journal.workspaceId } }),
+                listConversations: () => []
+              }
             },
             captureAgentStartDestination: async () => ({}),
             appendAgentStart: async (
@@ -82,10 +87,13 @@ it('rejects an unfenceable offer before accepting it, while direct creation resp
     }
     for (const proposing of store.getBots()) {
       journal.workspaceId = folderWorkspaceKey(proposing.folderWorkspaceId)
+      const sessionId = 'session-1'
+      const context = { runtime, caller: LOCAL_CLI_RPC_CALLER }
+      setForkCaller(context, { kind: 'bot', botId: proposing.id, sessionId, agent: false })
       const propose = (agent?: 'codex' | 'antigravity') =>
         BOT_CREATE_OFFER_METHOD.handler(
-          { callerSessionId: 'session-1', name: 'Offered', purpose: 'Review work.', agent },
-          { runtime, caller: { kind: 'desktop' } }
+          { callerSessionId: sessionId, name: 'Offered', purpose: 'Review work.', agent },
+          context
         )
       const before = journal.cards.length
       await expect(propose('codex')).rejects.toThrow('Bot offers require Claude Code')
