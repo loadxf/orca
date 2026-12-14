@@ -26,9 +26,20 @@ export function assertPhoneIsOwner(
   }
 }
 
+// The owner's item panel, which every server refuses to anything but the owner (botItemOwnerActor):
+// a windowless one would take an unmarked phone's read or answer as the owner's.
+const BOT_ITEM_OWNER_METHODS: ReadonlySet<string> = new Set([
+  'bots.items.owner.list',
+  'bots.items.owner.show',
+  'bots.items.owner.status',
+  'bots.items.owner.snooze',
+  'bots.items.owner.opened',
+  'bots.items.owner.comment'
+])
+
 /** Why this computer won't relay a phone's owner-only command to a server; null when it may. */
 export function phoneRelayOwnerRefusal(method: string, deviceId: string): string | null {
-  if (!FORK_GATED_RPC_METHODS.has(method)) {
+  if (!FORK_GATED_RPC_METHODS.has(method) && !BOT_ITEM_OWNER_METHODS.has(method)) {
     return null
   }
   return isOwnerRpcCaller({ kind: 'paired-device', deviceId })

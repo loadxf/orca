@@ -47,16 +47,15 @@ export function MobileHomeNeedsMePage(props: {
   // The page holds the options, so a bot leaving the list doesn't drop them mid-pick.
   const options = useHomeBotOptions()
   const now = useNow(60_000)
-  const needsMe = useNeedsMeItems(data, true)
+  const items = useNeedsMeItems(data, true)
   // A bot whose only waits are the items listed below shows through them, not as a row of its own.
   const bots = useMemo(() => {
-    const listed = new Set(needsMe.items.map((entry) => entry.row.key))
+    const listed = new Set(items.map((entry) => entry.row.key))
     return data.bots.rows.filter(
       (row) =>
         row.needsYou > (row.kind === 'bot' && listed.has(row.key) ? (row.itemsNeedingYou ?? 0) : 0)
     )
-  }, [data.bots.rows, needsMe.items])
-  const items = needsMe.items
+  }, [data.bots.rows, items])
   // A bot's own chats and its workers wait under its row.
   const { agentsNeedingYou, bots: botRows, worktreeInfo } = data
   const chats = useMemo(

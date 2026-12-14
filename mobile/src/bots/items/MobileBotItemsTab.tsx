@@ -96,8 +96,9 @@ export function MobileBotItemsTab({
   hostKey: string
   hostId: string
   showToast: (message: string) => void
-  /** A Needs you item to bring into view: its card stays shown past the fold, and `reveal` gets it once drawn. */
-  focus: { uid: string; reveal: (card: HostInstance) => void } | null
+  /** A Needs you item to bring into view: its card stays shown past the fold, and `reveal` gets it
+   *  while drawn, null once gone. */
+  focus: { uid: string; reveal: (card: HostInstance | null) => void } | null
 }) {
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
@@ -228,18 +229,7 @@ export function MobileBotItemsTab({
             selecting ? (
               row(item, id)
             ) : (
-              <View
-                key={item.uid}
-                ref={
-                  item.uid === focus?.uid
-                    ? (card) => {
-                        if (card) {
-                          focus.reveal(card)
-                        }
-                      }
-                    : undefined
-                }
-              >
+              <View key={item.uid} ref={item.uid === focus?.uid ? focus.reveal : undefined}>
                 {row(item, id)}
                 <MobileBotItemNeedsYouCard
                   host={{ client, hostKey, hostId, hostName, online: !disabled, showToast }}

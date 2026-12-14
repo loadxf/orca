@@ -55,6 +55,16 @@ describe('phoneRelayOwnerRefusal', () => {
     expect(phoneRelayOwnerRefusal('bots.fork.setBotAgentRules', 'marked-phone')).toBeNull()
   })
 
+  it("refuses relaying the owner's items, read or answered, for an unmarked phone", () => {
+    expect(phoneRelayOwnerRefusal('bots.items.owner.list', 'other-phone')).toMatch(
+      /^fork_owner_only:/
+    )
+    expect(phoneRelayOwnerRefusal('bots.items.owner.comment', 'other-phone')).toMatch(
+      /^fork_owner_only:/
+    )
+    expect(phoneRelayOwnerRefusal('bots.items.owner.list', 'marked-phone')).toBeNull()
+  })
+
   it('relays every other command as before', () => {
     expect(phoneRelayOwnerRefusal('bots.list', 'other-phone')).toBeNull()
   })

@@ -2,8 +2,8 @@
 // Tabs Items · Chats · Files, Items first; the gear pushes the bot's settings and an item opens as a page
 // with its comment box docked. Its own toast sits over the sheet, just above the home indicator, or just
 // above the comment box on an item's page.
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { ScrollView, View, type HostInstance, type ScrollViewInstance } from 'react-native'
+import { useEffect, useState, type ReactNode } from 'react'
+import { ScrollView, View } from 'react-native'
 import {
   BOT_ITEM_NO_FILTER,
   botItemStaleDays,
@@ -45,6 +45,7 @@ import { openBotItemWorker } from './items/bot-item-worker-open'
 import { useBotAccessDecisionSheet } from './MobileBotAccessDecision'
 import { useBotPanelAutomations } from './use-bot-panel-automations'
 import { useMobileBotChatDelete } from './MobileBotChatDelete'
+import { useFocusedItemReveal } from './items/use-focused-item-reveal'
 
 type PanelPage = 'settings' | `item:${string}` | `automation:${string}`
 
@@ -128,29 +129,9 @@ export function MobileBotPanel(props: {
     }
   }
   const { open: openPage, forget } = pager
-  // Needs me's item: its card is scrolled into view once per open, when it first draws.
+  // Needs me's item: its card is scrolled into view, and kept there while the list above it loads.
   const focus = props.open && 'tab' in props.open ? (props.open.focus ?? null) : null
-  const scrollRef = useRef<ScrollViewInstance>(null)
-  const contentRef = useRef<HostInstance>(null)
-  const revealedFor = useRef<BotPanelOpen | null>(null)
-  const revealFocus = useCallback(
-    (card: HostInstance) => {
-      if (revealedFor.current === props.open) {
-        return
-      }
-      revealedFor.current = props.open
-      // A frame later, so the rows above it have their heights.
-      requestAnimationFrame(() => {
-        const content = contentRef.current
-        if (content) {
-          card.measureLayout(content, (_x, y) =>
-            scrollRef.current?.scrollTo({ y: Math.max(0, y - spacing.lg), animated: false })
-          )
-        }
-      })
-    },
-    [props.open]
-  )
+  const focused = useFocusedItemReveal(focus ? props.open : null)
   useEffect(() => {
     if (props.open && 'item' in props.open) {
       openPage(`item:${props.open.item}`)
@@ -252,14 +233,15 @@ export function MobileBotPanel(props: {
   if (tab === 'items') {
     body = (
       <ScrollView
-        ref={scrollRef}
+        ref={focused.scrollRef}
+        {...focused.scrollProps}
         style={styles.scroll}
         contentContainerStyle={
           selectedItems.length > 0 ? styles.scrollSelecting : styles.scrollContent
         }
         showsVerticalScrollIndicator={false}
       >
-        <View ref={contentRef}>
+        <View ref={focused.contentRef}>
           <MobileBotItemsTab
             bot={bot}
             items={items}
@@ -286,7 +268,7 @@ export function MobileBotPanel(props: {
             hostKey={props.hostKey}
             hostId={props.hostId}
             showToast={showToast}
-            focus={focus ? { uid: focus, reveal: revealFocus } : null}
+            focus={focus ? { uid: focus, reveal: focused.reveal } : null}
           />
         </View>
       </ScrollView>

@@ -11,14 +11,8 @@ type ItemBot = Extract<HomeBotRow, { kind: 'bot' }>
 /** One item that waits on the owner, with the bot row it opens through. */
 export type NeedsMeItem = { row: ItemBot; item: BotItem }
 
-export type NeedsMeItems = {
-  /** Newest activity first. */
-  items: readonly NeedsMeItem[]
-  /** Bot rows whose items couldn't be read: they stay listed as bots. */
-  unread: ReadonlySet<string>
-}
-
-const NONE: NeedsMeItems = { items: [], unread: new Set() }
+/** Each bot's last read, by row key: its Needs you items, or null when they couldn't be read. */
+const NO_READS: ReadonlyMap<string, readonly BotItem[] | null> = new Map()
 
 /** The bots whose list counts Needs you items, read through their own computer while `showing`. */
 function itemBots(rows: readonly HomeBotRow[]): ItemBot[] {
@@ -28,60 +22,76 @@ function itemBots(rows: readonly HomeBotRow[]): ItemBot[] {
 }
 
 /** Each Needs you item of every bot that has one, as its Items tab groups them (stale and snoozed
- *  ones are not), read again when a bot's count changes or the page shows. */
+ *  ones are not), newest activity first. A bot's items are read again whenever its computer's bots
+ *  are (an item changing there reads them), or its count changes, and each bot shows its answer as it
+ *  comes; a bot whose read failed is left out, so it stays listed as a bot, and tries again then. */
 export function useNeedsMeItems(
-  data: Pick<MobileHomeData, 'bots' | 'allClients' | 'hostStates'>,
+  data: Pick<MobileHomeData, 'bots' | 'botsByHost' | 'allClients' | 'hostStates'>,
   showing: boolean
-): NeedsMeItems {
+): readonly NeedsMeItem[] {
   const bots = useMemo(() => itemBots(data.bots.rows), [data.bots.rows])
-  // Rows and clients change identity every poll; a read is due only when which bots wait, or how
-  // many items, changes, and takes the latest of them.
-  const due = bots.map((row) => `${row.key}\u0000${row.itemsNeedingYou}`).join('\n')
-  const latest = useRef({ bots, allClients: data.allClients, hostStates: data.hostStates })
-  latest.current = { bots, allClients: data.allClients, hostStates: data.hostStates }
-  const [read, setRead] = useState<NeedsMeItems | null>(null)
+  const { allClients, hostStates, botsByHost } = data
+  // Rows and clients change identity on every redraw; a read is due when the bot's computer read its
+  // bots again (its time), its count changes, or its computer connects.
+  const dueByBot = new Map(
+    bots.map((row) => [
+      row.key,
+      [
+        row.itemsNeedingYou,
+        botsByHost[row.pairedHostId]?.readAt ?? 0,
+        hostStates[row.pairedHostId] === 'connected'
+      ].join('\u0000')
+    ])
+  )
+  const due = [...dueByBot].map((entry) => entry.join('\u0000')).join('\n')
+  const latest = useRef({ bots, allClients, hostStates, dueByBot })
+  latest.current = { bots, allClients, hostStates, dueByBot }
+  const [reads, setReads] = useState(NO_READS)
+  // What each bot was last asked at; a hidden page asks again when shown.
+  const asked = useRef(new Map<string, string>())
   useEffect(() => {
-    if (!showing || due === '') {
+    if (!showing) {
+      asked.current.clear()
       return
     }
-    let current = true
-    const { bots: asked, allClients, hostStates } = latest.current
-    void Promise.all(
-      asked.map(async (row) => {
-        const paired =
-          hostStates[row.pairedHostId] === 'connected'
-            ? allClients.find((entry) => entry.hostId === row.pairedHostId)?.client
-            : undefined
-        if (!paired) {
-          return { row, items: null }
-        }
-        const answer = await readBotItems(botPlaceClient(paired, row), row.bot.id)
-        return { row, items: answer.kind === 'read' ? answer.value.items : null }
-      })
-    ).then((answers) => {
-      if (!current) {
-        return
+    const { bots: rows, allClients: clients, hostStates: states, dueByBot: dues } = latest.current
+    for (const row of rows) {
+      const rowDue = dues.get(row.key) ?? ''
+      if (asked.current.get(row.key) === rowDue) {
+        continue
       }
-      const unread = new Set<string>()
-      const items: NeedsMeItem[] = []
-      for (const { row, items: read } of answers) {
-        if (read === null) {
-          unread.add(row.key)
-          continue
+      asked.current.set(row.key, rowDue)
+      const paired =
+        states[row.pairedHostId] === 'connected'
+          ? clients.find((entry) => entry.hostId === row.pairedHostId)?.client
+          : undefined
+      const settle = (items: readonly BotItem[] | null) => {
+        // A later ask of this bot, or the page hiding, makes this answer stale.
+        if (asked.current.get(row.key) === rowDue) {
+          setReads((current) => new Map(current).set(row.key, items))
+        }
+      }
+      if (!paired) {
+        settle(null)
+        continue
+      }
+      void readBotItems(botPlaceClient(paired, row), row.bot.id).then((answer) => {
+        if (answer.kind !== 'read') {
+          settle(null)
+          return
         }
         const staleDays = botItemStaleDays(row.bot.itemsStale)
-        for (const item of read) {
-          if (botItemGroupOf(item, staleDays, Date.now()) === 'needs_you') {
-            items.push({ row, item })
-          }
-        }
-      }
-      items.sort((a, b) => b.item.lastActivityAt - a.item.lastActivityAt)
-      setRead({ items, unread })
-    })
-    return () => {
-      current = false
+        settle(
+          answer.value.items.filter(
+            (item) => botItemGroupOf(item, staleDays, Date.now()) === 'needs_you'
+          )
+        )
+      })
     }
   }, [due, showing])
-  return due === '' ? NONE : (read ?? NONE)
+  return useMemo(() => {
+    // Only bots listed now, each with its row now: a bot gone from the list takes its items with it.
+    const items = bots.flatMap((row) => (reads.get(row.key) ?? []).map((item) => ({ row, item })))
+    return items.sort((a, b) => b.item.lastActivityAt - a.item.lastActivityAt)
+  }, [bots, reads])
 }
