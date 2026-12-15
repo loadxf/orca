@@ -205,8 +205,9 @@ export async function actAsBot(
   const refused = intoThread
     ? connectorPostAttempts.attempted(chatPaneKey(sessionId), args.postId, target?.key.externalId)
     : () => {}
-  const postAccount = intoThread ? cloud.signedInAccount() : null
   const refreshReview = intoThread && isAssistantOutsideChat(sessionId)
+  const postAccount =
+    refreshReview && args.postId && target?.answerDeliveryId ? cloud.signedInAccount() : null
   if (refreshReview) {
     notifyForkBotsChanged()
   }
