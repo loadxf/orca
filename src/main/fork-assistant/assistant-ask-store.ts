@@ -262,13 +262,7 @@ export function markAskChecked(
   store: ForkStore
 ): boolean {
   const ask = store.read(ASK, id)
-  if (
-    !isAsk(ask) ||
-    !ask.origin ||
-    ask.status !== 'interrupted' ||
-    ask.fingerprint !== version ||
-    !matches(ask)
-  ) {
+  if (!isAsk(ask) || ask.status !== 'interrupted' || ask.fingerprint !== version || !matches(ask)) {
     return false
   }
   const outcome = 'The owner checked the original destination. A later action needs a new review.'

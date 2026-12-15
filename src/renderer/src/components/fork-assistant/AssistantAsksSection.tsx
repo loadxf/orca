@@ -62,7 +62,7 @@ export function AssistantAskReview({
           {`${ask.method}\n${JSON.stringify(ask.params, null, 2)}`}
         </pre>
       </details>
-      {ask.status === 'interrupted' && ask.origin ? (
+      {ask.status === 'interrupted' ? (
         <div className="space-y-2">
           <p className="text-xs text-muted-foreground">
             {t(

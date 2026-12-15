@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import { claimAsk, finishAsk, queueAsk, readAsks } from './assistant-ask-store'
 import { onForkBotsChanged } from '../fork-bots/fork-bots-changed'
+import { getActiveForkStore, loadActiveForkStore } from '../fork-store/fork-store'
 import {
   assistantAskIpc,
   FOREMAN,
@@ -43,9 +44,12 @@ it('scopes identical asks and keeps unbound legacy drafts from sending', async (
   expect(invoke('declineAsk', true, { id: home.id, scope: scopeFor(OUTSIDE) })).toMatchObject({
     ok: false
   })
-  expect(invoke('declineAsk', true, { id: outside.id, scope: scopeFor(OUTSIDE) })).toEqual({
-    ok: true
-  })
+  const decline = { id: outside.id, scope: scopeFor(OUTSIDE), version: outside.fingerprint }
+  expect(invoke('declineAsk', true, { ...decline, version: 'stale' })).toMatchObject({ ok: false })
+  expect(await invoke('listAsks', true, decline.scope)).toMatchObject([
+    { id: outside.id, status: 'waiting' }
+  ])
+  expect(invoke('declineAsk', true, decline)).toEqual({ ok: true })
   expect(await invoke('listAsks', true, scopeFor(FOREMAN))).toEqual([])
   const legacy = queueAsk(
     {
@@ -124,3 +128,77 @@ it('marks only the exact interrupted request checked from the trusted owner scop
   expect(await invoke('listAsks', true, scope)).toEqual([])
   expect(readAsks(store).find(({ id }) => id === other.id)?.status).toBe('stale')
 })
+
+it.each(['test.send', 'assistant.outsideReply'])(
+  'recovers an originless %s interruption after restart only in the assistant Home scope',
+  async (method) => {
+    const invoke = assistantAskIpc()
+    const request = {
+      method,
+      kind: 'send-outside',
+      summary: 'Review the pickup note',
+      params: { destination: 'dispatch' },
+      chatSessionId: OUTSIDE
+    }
+    const legacy = queueAsk(request, store).ask
+    const sibling = queueAsk(
+      { ...request, origin: { hostId: 'local', botId: WILLY_ID, sessionId: OUTSIDE } },
+      store
+    ).ask
+    const scope = { hostId: 'local', botId: WILLY_ID }
+    const check = { id: legacy.id, version: legacy.fingerprint, scope }
+    expect(claimAsk(legacy.id, 'approve', store)?.status).toBe('running')
+    expect(await invoke('markAskChecked', true, check)).toMatchObject({ ok: false })
+    await store.flush()
+    await loadActiveForkStore('assistant-owner-rpc-fixture')
+    const reopened = getActiveForkStore()
+    expect(reopened).not.toBe(store)
+    expect(await invoke('listAsks', true, scope)).toContainEqual(
+      expect.objectContaining({ id: legacy.id, status: 'interrupted' })
+    )
+    expect(await invoke('listAsks', true, { hostId: 'local', sessionId: OUTSIDE })).toMatchObject([
+      { id: sibling.id, status: 'waiting' }
+    ])
+    for (const wrongScope of [
+      { hostId: 'local', sessionId: OUTSIDE },
+      { hostId: 'local', sessionId: WILLY },
+      { hostId: 'local', botId: FOREMAN_ID },
+      { hostId: 'peer', botId: WILLY_ID }
+    ]) {
+      expect(await invoke('listAsks', true, wrongScope)).not.toEqual(
+        expect.arrayContaining([expect.objectContaining({ id: legacy.id })])
+      )
+      expect(await invoke('markAskChecked', true, { ...check, scope: wrongScope })).toMatchObject({
+        ok: false
+      })
+    }
+    for (const invalid of [
+      { ...check, id: sibling.id },
+      { ...check, version: 'stale' }
+    ]) {
+      expect(await invoke('markAskChecked', true, invalid)).toMatchObject({ ok: false })
+    }
+    expect(await invoke('markAskChecked', false, check)).toMatchObject({ ok: false })
+    expect(await invoke('markAskChecked', true, check, false)).toMatchObject({ ok: false })
+    expect(await invoke('markAskChecked', true, check)).toEqual({ ok: true })
+    expect(await invoke('markAskChecked', true, check)).toMatchObject({ ok: false })
+    await loadActiveForkStore('assistant-owner-rpc-fixture')
+    const checked = getActiveForkStore()
+    expect(readAsks(checked)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: legacy.id, status: 'checked' }),
+        expect.objectContaining({ id: sibling.id, status: 'stale' })
+      ])
+    )
+    expect(readAsks(checked).find(({ id }) => id === legacy.id)?.origin).toBeUndefined()
+    expect(claimAsk(sibling.id, 'approve', checked)).toBeNull()
+    const fresh = queueAsk(request, checked)
+    expect(fresh).toMatchObject({ repeat: null, ask: { status: 'waiting' } })
+    const freshReview = { id: fresh.ask.id, version: fresh.ask.fingerprint, scope }
+    if (method === 'assistant.outsideReply') {
+      expect(await invoke('approveAsk', true, freshReview)).toMatchObject({ ok: false })
+    }
+    expect(invoke('declineAsk', true, freshReview)).toEqual({ ok: true })
+    await checked.flush()
+  }
+)
