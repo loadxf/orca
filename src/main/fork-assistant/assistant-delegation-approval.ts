@@ -11,9 +11,10 @@ import { getActiveForkStore } from '../fork-store/fork-store'
 import type { RpcContext } from '../runtime/rpc/core'
 import { assertWillyAuthorityCurrent, willyAuthority } from './willy-owner-authority'
 import { willyDelegation } from './willy-delegation'
-import { askFingerprint, finishAsk, heldMessage, queueAsk } from './assistant-ask-store'
+import { askFingerprint, heldMessage, queueAsk } from './assistant-ask-store'
 import { runtimeAskAnnouncer } from './assistant-ask-announce'
 import { soulRequestHash } from './assistant-soul-approval'
+import { runProtectedApproval } from './assistant-protected-approval'
 
 const ControlReview = lazyZodSchema(() =>
   z.strictObject({
@@ -96,41 +97,38 @@ export async function recordDelegationControlDecline(ask: AssistantAsk): Promise
   }
 }
 
-export async function applyApprovedDelegationControl(ask: AssistantAsk): Promise<string> {
+export function applyApprovedDelegationControl(ask: AssistantAsk): Promise<string> {
   const store = getActiveForkStore()
   const { change, version, ...source } = ControlReview.parse(ask.params)
   const ledger = willyDelegation()
-  const eventId = randomUUID()
-  const event = {
-    ...source,
-    at: Date.now(),
-    command: 'bots.fork.applyDelegationControl',
-    ownerDecision: 'approved',
-    actorKind: 'bot',
-    grantId: change.action === 'revoke' ? change.grantId : null
-  }
-  store.write('assistant.ownerAction', eventId, { ...event, result: 'started' })
-  await store.flush()
-  let done = false
-  try {
-    if (ledger && ledger.policyVersion() === version) {
+  return runProtectedApproval(
+    store,
+    ask,
+    {
+      ...source,
+      at: Date.now(),
+      command: 'bots.fork.applyDelegationControl',
+      ownerDecision: 'approved',
+      actorKind: 'bot',
+      grantId: change.action === 'revoke' ? change.grantId : null
+    },
+    {
+      applied: 'Your owner approved the requested delegation control change.',
+      stale:
+        'The delegation policy or grant changed before approval. Orca did not apply the proposal.'
+    },
+    async () => {
+      if (!ledger || ledger.policyVersion() !== version) {
+        return false
+      }
       if (change.action === 'revoke') {
-        done =
+        return (
           ledger.list().some(({ id }) => id === change.grantId) &&
           (await ledger.revokeByOwner(change.grantId))
-      } else {
-        await ledger.setEnabled(change.enabled)
-        done = ledger.enabled() === change.enabled
+        )
       }
+      await ledger.setEnabled(change.enabled)
+      return ledger.enabled() === change.enabled
     }
-  } catch {
-    done = false
-  }
-  const message = done
-    ? 'Your owner approved the requested delegation control change.'
-    : 'The delegation policy or grant changed before approval. Orca did not apply the proposal.'
-  store.write('assistant.ownerAction', eventId, { ...event, result: done ? 'succeeded' : 'failed' })
-  finishAsk(ask.id, done ? 'done' : 'failed', message, store)
-  await store.flush()
-  return message
+  )
 }

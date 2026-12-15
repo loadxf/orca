@@ -15,7 +15,8 @@ import { getActiveForkStore } from '../fork-store/fork-store'
 import { readRegularFileVersion } from '../filesystem/scoped-atomic-file-replacement'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { runtimeAskAnnouncer } from './assistant-ask-announce'
-import { askFingerprint, finishAsk, heldMessage, queueAsk } from './assistant-ask-store'
+import { askFingerprint, heldMessage, queueAsk } from './assistant-ask-store'
+import { runProtectedApproval } from './assistant-protected-approval'
 
 export const SOUL_PROPOSAL_METHOD = 'bots.fork.proposeSoul'
 
@@ -104,31 +105,29 @@ export async function recordSoulDecline(ask: AssistantAsk): Promise<void> {
   }
 }
 
-export async function applyApprovedSoul(
-  runtime: OrcaRuntimeService,
-  ask: AssistantAsk
-): Promise<string> {
+export function applyApprovedSoul(runtime: OrcaRuntimeService, ask: AssistantAsk): Promise<string> {
   const store = getActiveForkStore()
   const draft = SoulReview.parse(ask.params)
-  const id = randomUUID()
-  const event = {
-    at: Date.now(),
-    command: 'bots.fork.applyApprovedSoul',
-    ownerDecision: 'approved',
-    ...draft.origin,
-    actorSessionId: draft.origin.actorSessionId ?? undefined
-  }
-  let status: 'done' | 'failed' = 'failed'
-  let message = 'SOUL.md changed before approval. Review a fresh draft.'
-  try {
-    store.write('assistant.ownerAction', id, { ...event, result: 'started' })
-    await store.flush()
-    const bot = runtime.bots.list().find(({ id: botId }) => botId === draft.botId)
-    if (!bot || (await canonicalBotHome(bot)) !== draft.home) {
-      throw new Error('The approved bot home changed.')
-    }
-    if (
-      await saveApprovedBotSoul({
+  return runProtectedApproval(
+    store,
+    ask,
+    {
+      at: Date.now(),
+      command: 'bots.fork.applyApprovedSoul',
+      ownerDecision: 'approved',
+      ...draft.origin,
+      actorSessionId: draft.origin.actorSessionId ?? undefined
+    },
+    {
+      applied: 'Your owner approved the reviewed SOUL.md and Orca saved that version.',
+      stale: 'SOUL.md changed before approval. Review a fresh draft.'
+    },
+    async () => {
+      const bot = runtime.bots.list().find(({ id: botId }) => botId === draft.botId)
+      if (!bot || (await canonicalBotHome(bot)) !== draft.home) {
+        return false
+      }
+      return saveApprovedBotSoul({
         bot,
         home: draft.home,
         text: draft.soul,
@@ -144,18 +143,6 @@ export async function applyApprovedSoul(
           }
         }
       })
-    ) {
-      status = 'done'
-      message = 'Your owner approved the reviewed SOUL.md and Orca saved that version.'
     }
-  } catch {
-    message = 'Orca could not safely save the approved SOUL.md. Review a fresh draft.'
-  }
-  store.write('assistant.ownerAction', id, {
-    ...event,
-    result: status === 'done' ? 'succeeded' : 'failed'
-  })
-  finishAsk(ask.id, status, message, store)
-  await store.flush()
-  return message
+  )
 }

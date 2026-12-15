@@ -14,6 +14,8 @@ const ASK = 'assistant.ask'
 const activeClaims = new WeakMap<ForkStore, Set<string>>()
 export const ASK_CHECK_OUTCOME =
   'Orca could not confirm whether this request took effect. Check the original destination before taking another action.'
+export const ASK_NOT_SAVED =
+  'Orca could not save the approval. Nothing was sent or run. Review the request again.'
 const ASK_ALREADY_RUNNING = 'An equivalent request is in progress.'
 
 function stable(value: unknown): string {

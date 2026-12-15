@@ -35,34 +35,26 @@ import { registerBotSoulEditor } from './bot-soul-editor'
 import { registerWillyDelegationSettings } from './willy-delegation-settings'
 import {
   applyApprovedSoul,
-  matchesSoulReview,
   recordSoulDecline,
   SOUL_PROPOSAL_METHOD
 } from '../../fork-assistant/assistant-soul-approval'
 import { DELEGATION_CONTROL_PROPOSAL } from '../../../shared/fork-assistant/delegation-control-approval'
 import {
   applyApprovedDelegationControl,
-  matchesDelegationControlReview,
   recordDelegationControlDecline
 } from '../../fork-assistant/assistant-delegation-approval'
 import { OUTSIDE_DRAFT_RECOVERY } from '../../fork-assistant/assistant-draft-mail'
-import { assistantAskReviews, unboundOutsideDraft } from '../../fork-assistant/assistant-ask-review'
+import {
+  assistantAskReviews,
+  matchesAssistantAskVersion,
+  unboundOutsideDraft
+} from '../../fork-assistant/assistant-ask-review'
 import { forkBotOfSession } from '../../fork-bots/fork-session-bot'
 import { readAgentSessionRecordStore } from '../../runtime/orchestration/addressing/session-lineage/structured-session-lineage'
 
 type Answer = AssistantAskAnswer
 
 const fromMainFrame = (event: IpcMainInvokeEvent) => event.senderFrame === event.sender.mainFrame
-const EXACT_REVIEWS = {
-  [SOUL_PROPOSAL_METHOD]: matchesSoulReview,
-  [DELEGATION_CONTROL_PROPOSAL]: matchesDelegationControlReview
-}
-
-function exactReview(method: string) {
-  return method === SOUL_PROPOSAL_METHOD || method === DELEGATION_CONTROL_PROPOSAL
-    ? EXACT_REVIEWS[method]
-    : undefined
-}
 const fromOwnerWindow = (event: IpcMainInvokeEvent) =>
   fromMainFrame(event) && isTrustedUIRenderer(event.sender)
 
@@ -109,12 +101,7 @@ export function registerAssistantAskHandlers(
     'forkBots:listAsks',
     async (event: IpcMainInvokeEvent, scope: unknown): Promise<AssistantAsk[]> => {
       const matches = runtime && fromOwnerWindow(event) ? askScope(runtime, scope) : null
-      return runtime && matches
-        ? assistantAskReviews(runtime, (ask) => {
-            const exact = exactReview(ask.method)
-            return matches(ask) && (!exact || exact(ask, ask.fingerprint))
-          })
-        : []
+      return runtime && matches ? assistantAskReviews(runtime, matches) : []
     }
   )
   ipc.handle('forkBots:listActivity', (event: IpcMainInvokeEvent) =>
@@ -219,16 +206,17 @@ export function registerAssistantAskHandlers(
     }
     const matches = askScope(runtime, args.scope)
     const version = 'version' in args ? args.version : undefined
-    const matchesVersion = (row: AssistantAsk) => {
-      const exact = exactReview(row.method)
-      return version === row.fingerprint && (!exact || exact(row, version))
-    }
     if (choice === 'check') {
       const store = getActiveForkStore()
       if (
         !matches ||
         typeof version !== 'string' ||
-        !markAskChecked(id, version, (row) => matches(row) && matchesVersion(row), store)
+        !markAskChecked(
+          id,
+          version,
+          (row) => matches(row) && matchesAssistantAskVersion(row, version),
+          store
+        )
       ) {
         return { ok: false, message: 'This interrupted request is no longer available here.' }
       }
@@ -260,7 +248,9 @@ export function registerAssistantAskHandlers(
         undefined,
         undefined,
         (row) =>
-          matches(row) && ((choice === 'decline' && version === undefined) || matchesVersion(row))
+          matches(row) &&
+          ((choice === 'decline' && version === undefined) ||
+            matchesAssistantAskVersion(row, version))
       )
     if (!ask) {
       return { ok: false, message: 'This request is no longer available here.' }

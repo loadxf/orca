@@ -6,6 +6,8 @@ Within an admitted group, verified local Willy can use the eligible call without
 
 The [dispatcher](../src/main/runtime/rpc/rpc-call-context.ts) and [audit](../src/main/fork-assistant/willy-owner-authority.ts) carry the real actor and root request. The [effect guard](../src/main/fork-assistant/willy-effect-context.ts) rechecks authority at integrated write and network boundaries. A handler result does not establish the eventual outcome of a detached job. Revocation cannot undo an effect the provider has already received.
 
+Verified authority starts in [Willy's Home, a personal chat, or a verified local item comment](willy-owner-authority.md). A bot-mail tab can recover ordinary tools and the scoped reply to its original sender. Its mail context confers no authority or grants. The authenticated owner-phone cue is a read-only boolean for actionable desktop reviews and excludes protected rows whose exact proposal the desktop cannot show.
+
 ## Baseline commands
 
 ### Registered external handler (82)

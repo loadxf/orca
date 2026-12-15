@@ -1,5 +1,8 @@
 import { expect, it, vi } from 'vitest'
-import { ASSISTANT_ASK_STALE_MS } from '../../shared/fork-assistant/assistant-asks'
+import {
+  ASSISTANT_ASK_STALE_MS,
+  type AssistantAskOrigin
+} from '../../shared/fork-assistant/assistant-asks'
 import { markYourDevice } from '../fork-pairing/your-device-marks'
 import { applyWindowOwnerRule } from '../fork-pairing/owner-rule'
 import { claimAsk, finishAsk, queueAsk } from './assistant-ask-store'
@@ -7,6 +10,35 @@ import { assistantAskIpc, OUTSIDE, store, WILLY_ID } from './assistant-owner-cha
 import { openPhoneReviewFixture } from './assistant-phone-review.test-fixture'
 
 const origin = { hostId: 'local' as const, botId: WILLY_ID, sessionId: OUTSIDE }
+
+it('lights the owner phone cue only for waiting reviews the desktop can show', async () => {
+  const { read } = openPhoneReviewFixture()
+  const invoke = assistantAskIpc()
+  const scope = { hostId: 'local', botId: WILLY_ID }
+  const add = (method: string, params: unknown, askOrigin?: AssistantAskOrigin) =>
+    queueAsk(
+      { method, kind: 'edit', summary: method, params, chatSessionId: OUTSIDE, origin: askOrigin },
+      store
+    ).ask
+
+  add('bots.fork.proposeSoul', { botId: WILLY_ID, soul: 'Legacy draft', reason: 'Review' })
+  add(
+    'bots.fork.proposeDelegationControl',
+    { change: { action: 'setEnabled', enabled: true } },
+    origin
+  )
+  expect(await invoke('listAsks', true, scope)).toEqual([])
+  expect(await read()).toMatchObject({ ok: true, result: false })
+
+  const valid = add('test.review', { request: 'Ordinary review' }, origin)
+  expect(await invoke('listAsks', true, scope)).toMatchObject([{ id: valid.id }])
+  expect(await read()).toMatchObject({ ok: true, result: true })
+  expect(invoke('declineAsk', true, { id: valid.id, version: valid.fingerprint, scope })).toEqual({
+    ok: true
+  })
+  expect(await invoke('listAsks', true, scope)).toEqual([])
+  expect(await read()).toMatchObject({ ok: true, result: false })
+})
 
 it('returns only one bit to the directly paired owner phone and refuses other credentials', async () => {
   queueAsk(

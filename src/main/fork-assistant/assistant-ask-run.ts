@@ -3,7 +3,7 @@
 // acted on; the assistant can ask again.
 import type { AssistantAsk } from '../../shared/fork-assistant/assistant-asks'
 import { askFirstRule } from './assistant-ask-hold'
-import { ASK_CHECK_OUTCOME, finishAsk } from './assistant-ask-store'
+import { ASK_CHECK_OUTCOME, ASK_NOT_SAVED, finishAsk } from './assistant-ask-store'
 import type { AskCall } from './assistant-owner-call'
 import { getActiveForkStore, type ForkStore } from '../fork-store/fork-store'
 import { SOUL_PROPOSAL_METHOD } from './assistant-soul-approval'
@@ -24,10 +24,8 @@ export async function runApprovedAsk(
     // A restarted host must know that this effect could have started.
     await store.flush()
   } catch {
-    const line =
-      'Orca could not save the approval. Nothing was sent or run. Review the request again.'
-    finishAsk(ask.id, 'waiting', line, store, false)
-    return line
+    finishAsk(ask.id, 'waiting', ASK_NOT_SAVED, store, false)
+    return ASK_NOT_SAVED
   }
   const rule = askFirstRule(ask.method)
   let changed: string | null | undefined

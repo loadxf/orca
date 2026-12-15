@@ -1,12 +1,25 @@
 import type { AssistantAsk } from '../../shared/fork-assistant/assistant-asks'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { reviewAsks } from './assistant-ask-store'
+import { matchesSoulReview, SOUL_PROPOSAL_METHOD } from './assistant-soul-approval'
+import { matchesDelegationControlReview } from './assistant-delegation-approval'
+import { DELEGATION_CONTROL_PROPOSAL } from '../../shared/fork-assistant/delegation-control-approval'
 import { OUTSIDE_CONNECTOR_REPLY_SENT, connectorDraftProcess } from './assistant-draft-connector'
 import {
   checkOutsideReply,
   OUTSIDE_DRAFT_RECOVERY,
   OUTSIDE_REPLY_ALREADY_SENT
 } from './assistant-draft-mail'
+
+export function matchesAssistantAskVersion(ask: AssistantAsk, version: unknown): boolean {
+  if (ask.method === SOUL_PROPOSAL_METHOD) {
+    return matchesSoulReview(ask, version)
+  }
+  if (ask.method === DELEGATION_CONTROL_PROPOSAL) {
+    return matchesDelegationControlReview(ask, version)
+  }
+  return version === ask.fingerprint
+}
 
 export function unboundOutsideDraft(ask: AssistantAsk): boolean {
   if (ask.method !== 'assistant.outsideReply') {
@@ -31,10 +44,12 @@ export async function assistantAskReviews(
   matches: (ask: AssistantAsk) => boolean,
   audience: 'owner' | 'briefing' = 'owner'
 ): Promise<AssistantAsk[]> {
+  const eligible = (ask: AssistantAsk) =>
+    matches(ask) && matchesAssistantAskVersion(ask, ask.fingerprint)
   const refusals = new Map(
     await Promise.all(
       reviewAsks()
-        .filter(matches)
+        .filter(eligible)
         .map(async (ask) => {
           let refusal: string | null = null
           if (ask.status !== 'waiting') {
@@ -53,7 +68,7 @@ export async function assistantAskReviews(
   )
   // A claim or another verified reply can arrive while the journal checks are in flight.
   return reviewAsks()
-    .filter(matches)
+    .filter(eligible)
     .flatMap((ask) => {
       if (!refusals.has(ask.id)) {
         return []

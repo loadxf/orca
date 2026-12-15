@@ -1,6 +1,8 @@
 # Willy's verified local requests
 
-Willy can use ordinary Orca operations while answering a request entered in his own chat in the local Orca window. A fresh local comment on one of Willy's items can also start a verified turn. An item comment with attachments, added skills, or an outside conversation answer does not confer authority. The authenticated socket, active input and isolated provider process must agree on the request.
+For an action that needs Willy's verified authority or a task grant, type a fresh, standalone text request in **Home** or a personal Willy chat in the local Orca window. You can also post a fresh local text comment on one of Willy's items. Attachments, added skills, bare confirmations, phone messages and outside conversation answers do not confer verified authority. Orca binds the request to its active provider turn.
+
+In a reply-only tab opened by another bot's mail, a fresh desktop request can restore ordinary tools and let Willy answer the original sender. After an outside read, send a new standalone desktop request to start a fresh provider context. The tab's mail excerpt remains context for the reply, and the tab cannot grant Willy authority or issue a task grant. After Orca restarts, resend any verified request whose turn had not started. If an effect may already have run, check its destination before requesting it again.
 
 For a supported operation, use its existing Orca command with normal arguments. The same request covers the ordinary local settings, repository, workspace, scheduling, memory and publishing operations listed in [the operation inventory](willy-owner-authority-gates.md). The host runs the operation using its existing resource and account checks and records Willy as the actor. When settings also carry launch trust, credentials, another host's routing, a new permission or approval of an owner input, use the corresponding trusted product flow.
 

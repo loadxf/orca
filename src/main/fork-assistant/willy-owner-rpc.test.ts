@@ -1,4 +1,4 @@
-import { beforeEach, expect, it, vi } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -29,38 +29,33 @@ import { HELD_BOT_RULES } from '../bots/bot-turn-rules.test-fixture'
 import { loadActiveForkStore } from '../fork-store/fork-store'
 import { assistantChatTainted, taintChat } from './assistant-always-allow'
 import { applyWindowOwnerRule } from '../fork-pairing/owner-rule'
-import { forkCallerTokens } from '../fork-bots/fork-caller-tokens'
 import { readRegularFileVersion } from '../filesystem/scoped-atomic-file-replacement'
 import { structuredAgentSessionMessageSendMutation } from '../../shared/agent-session/requests/structured-agent-session-send-mutation'
-import { installForkSessionBots } from '../fork-bots/fork-session-bot'
 import { DESKTOP_RPC_CALLER } from '../runtime/rpc/callers/rpc-caller-identity'
-import { markAssistant } from './assistant-mark'
 import { readWillyAudit } from './willy-owner-authority'
 import { WILLY_BOT_ID } from './willy-owner-identity'
 import { openPhoneReviewFixture } from './assistant-phone-review.test-fixture'
 import {
   WILLY,
   FOREMAN,
-  foreman,
-  willy,
   runtime,
   db,
   profile,
   store,
   call,
-  tokens,
   sendMessage,
   assistantAskIpc,
   ownerMessage,
   turn
 } from './assistant-owner-chat-rpc.test-fixture'
 
-const assistant = { ...willy, id: WILLY_BOT_ID }
-const recipient = {
-  ...foreman,
-  folder: 'fixture-foreman',
-  id: 'c6dd104d-0453-41b5-bca3-6b187e401e68'
-}
+import {
+  assistant,
+  recipient,
+  botCall,
+  sendFromWindow
+} from './willy-owner-rpc-identity.test-fixture'
+
 const limits = {
   level: 'off',
   quietFrom: 23,
@@ -68,38 +63,6 @@ const limits = {
   messagesPerDay: 0,
   routineRunsPerDay: 0,
   reviewRunsPerDay: 0
-}
-
-beforeEach(() => {
-  markAssistant(store, WILLY_BOT_ID)
-  const bots = [assistant, recipient]
-  vi.mocked(runtime.bots.list).mockReturnValue(bots)
-  installForkSessionBots({ bots: () => bots, db: () => runtime.getExistingOrchestrationDb() })
-  forkCallerTokens.revokeSession(WILLY)
-  tokens.set(WILLY, forkCallerTokens.mint({ botId: WILLY_BOT_ID, sessionId: WILLY, agent: false }))
-  forkCallerTokens.revokeSession(FOREMAN)
-  tokens.set(
-    FOREMAN,
-    forkCallerTokens.mint({ botId: recipient.id, sessionId: FOREMAN, agent: false })
-  )
-})
-
-async function sendFromWindow(verified: boolean) {
-  expect(
-    await call(
-      'agentSession.send',
-      sendMessage(WILLY),
-      undefined,
-      DESKTOP_RPC_CALLER,
-      undefined,
-      undefined,
-      verified ? 'window' : undefined
-    )
-  ).toMatchObject({ ok: true, result: { ok: true } })
-}
-
-function botCall(method: string, params: unknown, session = WILLY) {
-  return call(method, params, session, undefined, undefined, undefined, 'socket')
 }
 
 it('pins legacy and approved SOUL across launch, a running turn and a store reload', async () => {
