@@ -1,5 +1,5 @@
 import {
-  BellDot,
+  Bell,
   Bot,
   CalendarClock,
   FileText,
@@ -52,7 +52,7 @@ export function MobileHomeMenuRows(props: {
   return (
     <View>
       <MenuRow
-        icon={BellDot}
+        icon={Bell}
         title={t('home.menu.needsMe', 'Needs me')}
         badge={counts.needsMe}
         desktopReviewPending={props.desktopReviewPending}
@@ -161,11 +161,13 @@ function MenuRow(props: {
       onPress={props.onPress}
       style={({ pressed }) => [styles.row, (pressed || props.selected) && styles.rowPressed]}
     >
-      <Icon size={22} strokeWidth={1.75} color={colors.textPrimary} />
+      <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Icon size={22} strokeWidth={1.75} color={colors.textPrimary} />
+        {props.desktopReviewPending ? <View style={styles.desktopReviewDot} /> : null}
+      </View>
       <Text style={styles.title} numberOfLines={1}>
         {props.title}
       </Text>
-      {props.desktopReviewPending ? <View style={styles.desktopReviewDot} /> : null}
       {badge > 0 ? (
         <View style={styles.badge}>
           <Text style={styles.badgeText}>{badge}</Text>
@@ -192,10 +194,13 @@ const stylesSheet = themedStyleSheet((colors) => ({
   title: { ...type.field, flex: 1, color: colors.textPrimary },
   value: { ...type.rowValue, color: colors.textMuted, flexShrink: 1 },
   desktopReviewDot: {
-    width: 6,
-    height: 6,
+    position: 'absolute',
+    top: -spacing.xs,
+    end: -spacing.xs,
+    width: spacing.sm,
+    height: spacing.sm,
     borderRadius: radii.pill,
-    backgroundColor: colors.agentQuestion
+    backgroundColor: colors.agentQuestionText
   },
   badge: {
     minWidth: 22,

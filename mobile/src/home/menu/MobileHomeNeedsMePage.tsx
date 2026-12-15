@@ -7,6 +7,7 @@ import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { useResponsiveLayout } from '../../layout/responsive-layout'
 import { spacing } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
+import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import type { HomeBotRow } from '../bots/home-bot-rows'
 import { MobileHomeBotRows } from '../bots/MobileHomeBotRow'
 import { useHomeBotOptions } from '../bots/use-home-bot-options'
@@ -74,10 +75,10 @@ export function MobileHomeNeedsMePage(props: {
           {bots.length === 0 && chats.length === 0 && !data.desktopReviewPending ? (
             <MobileHomePageEmpty
               icon={BellDot}
-              title={t('home.needsMe.emptyTitle', 'Nothing needs you')}
+              title={t('home.needsMe.emptyTitle', 'No requests available on this phone')}
               message={t(
                 'home.needsMe.emptyBody',
-                'When a bot asks something or a chat waits on you, it shows here.'
+                'This list includes bot requests and chats waiting for your input.'
               )}
             />
           ) : null}
@@ -86,7 +87,7 @@ export function MobileHomeNeedsMePage(props: {
               <MobileHomeSectionHeading
                 title={t('home.menu.bots', 'Bots')}
                 count={bots.length}
-                first
+                first={!data.desktopReviewPending}
               />
               <View style={list.group}>
                 <MobileHomeBotRows
@@ -103,7 +104,7 @@ export function MobileHomeNeedsMePage(props: {
               <MobileHomeSectionHeading
                 title={t('home.menu.chats', 'Chats')}
                 count={otherChats.length + approvalCount}
-                first={bots.length === 0}
+                first={bots.length === 0 && !data.desktopReviewPending}
               />
               <View style={list.group}>
                 {chats.map((chat) => {
@@ -148,13 +149,14 @@ function HomeApprovalRow({
   onOpen: () => void
 }): React.JSX.Element {
   const t = useMobileTranslation()
+  const colors = useMobileColors()
   const [review, setReview] = useState(false)
   return (
     <>
       <ListRow
         title={title}
         subtitle={t('bots.needs.permission', 'Permission needed')}
-        leading={<Shield size={16} />}
+        leading={<Shield size={16} color={colors.textSecondary} />}
         expanded={review}
         onPress={() => setReview((open) => !open)}
       />

@@ -90,6 +90,53 @@ it('keeps one ephemeral cue while any current host still needs desktop review', 
   expect(indicator.pending()).toBe(false)
 })
 
+it('clears a denied cue and requires a fresh read before showing it again', async () => {
+  vi.useFakeTimers()
+  const entry = host()
+  const { client, connect } = entry
+  const indicator = view([entry])
+  const tick = async (ms: number) => {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ms)
+    })
+  }
+  const denied = {
+    id: 'denied',
+    ok: false,
+    error: { code: 'invalid_argument', message: 'Denied' }
+  } as const
+
+  await act(async () => client.requests[0].resolve(rpcSuccess('allowed', true)))
+  expect(indicator.pending()).toBe(true)
+  await tick(5_000)
+  await act(async () => client.requests[1].resolve(denied))
+  expect(indicator.pending()).toBe(false)
+  await tick(59_999)
+  expect(client.requests).toHaveLength(2)
+  await tick(1)
+  await act(async () => client.requests[2].resolve(rpcSuccess('newly marked', true)))
+  expect(indicator.pending()).toBe(true)
+  await tick(5_000)
+  await act(async () => client.requests[3].resolve(denied))
+  expect(indicator.pending()).toBe(false)
+
+  act(() => {
+    app.listeners.forEach((listener) => listener('background'))
+    app.listeners.forEach((listener) => listener('active'))
+  })
+  const resumed = client.requests[4]
+  act(() => connect('reconnecting'))
+  act(() => connect('connected'))
+  await act(async () => {
+    client.requests[5].resolve(rpcSuccess('current', false))
+    resumed.resolve(rpcSuccess('retired', true))
+  })
+  expect(indicator.pending()).toBe(false)
+  await tick(5_000)
+  await act(async () => client.requests[6].resolve(rpcSuccess('confirmed', true)))
+  expect(indicator.pending()).toBe(true)
+})
+
 it('ignores displaced reads and rechecks on a new connection and foreground resume', async () => {
   vi.useFakeTimers()
   const a = host()

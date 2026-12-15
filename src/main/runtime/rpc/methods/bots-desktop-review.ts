@@ -43,7 +43,7 @@ export const BOT_DESKTOP_REVIEW_PENDING_METHOD = defineMethod({
             : legacyBot !== null && bots.has(legacyBot))
         )
       },
-      'briefing'
+      'owner'
     )
     // A draft read can outlast revocation or a profile change.
     assertOwnerPhone(context)

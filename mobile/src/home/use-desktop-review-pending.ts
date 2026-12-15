@@ -17,6 +17,7 @@ const desktopReviewRead = bindDeferredRpcOperation(
 )
 
 const REVIEW_REFRESH_MS = 5_000
+const REVIEW_DENIED_REFRESH_MS = 60_000
 const REVIEW_READ_TIMEOUT_MS = 3_000
 
 function connectionEpoch(client: RpcClient): string | null {
@@ -33,7 +34,7 @@ export function observeDesktopReview(client: RpcClient, publish: (epoch: string 
   let timer: ReturnType<typeof setTimeout> | undefined
   const poll = async (epoch: string, signal: AbortSignal) => {
     let pending = false
-    let unsupported = false
+    let refreshMs: number | null = REVIEW_REFRESH_MS
     try {
       const reply = await desktopReviewRead.request(client, undefined, {
         signal,
@@ -42,8 +43,10 @@ export function observeDesktopReview(client: RpcClient, publish: (epoch: string 
       })
       if (reply.ok) {
         pending = desktopReviewRead.interpret(reply)
-      } else {
-        unsupported = isMobileMethodUnavailableError(reply.error.code, reply.error.message)
+      } else if (reply.error.code === 'invalid_argument') {
+        refreshMs = REVIEW_DENIED_REFRESH_MS
+      } else if (isMobileMethodUnavailableError(reply.error.code, reply.error.message)) {
+        refreshMs = null
       }
     } catch {
       // Lack of a current positive read is not an approval signal.
@@ -53,8 +56,8 @@ export function observeDesktopReview(client: RpcClient, publish: (epoch: string 
       return
     }
     publish(pending ? epoch : null)
-    if (!unsupported) {
-      timer = setTimeout(() => void poll(epoch, signal), REVIEW_REFRESH_MS)
+    if (refreshMs !== null) {
+      timer = setTimeout(() => void poll(epoch, signal), refreshMs)
     }
   }
   const cancel = () => {

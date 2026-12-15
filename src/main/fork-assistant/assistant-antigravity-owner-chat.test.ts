@@ -331,6 +331,8 @@ it('publishes an outside draft and rejects it after a direct reply from the veri
     const invoke = assistantAskIpc()
     const scope = { hostId: 'local', sessionId: OUTSIDE }
     expect(await invoke('listAsks', true, scope)).toMatchObject([{ id: draft.id }])
+    const phone = openPhoneReviewFixture()
+    expect(await phone.read()).toMatchObject({ ok: true, result: true })
     const owner = await chat.opened(
       1,
       await chat.send(DESKTOP_RPC_CALLER, false, false, 'Reply that pickup was rescheduled.')
@@ -349,7 +351,14 @@ it('publishes an outside draft and rejects it after a direct reply from the veri
     respond(owner.child, 1, 'BEGIN REPLY\nA second reply was never requested.\nEND REPLY')
     owner.finish()
     await marker.promise
+    expect(waitingAsks(store)).toMatchObject([{ id: draft.id }])
+    const launch = vi.mocked(runtime.ensureStructuredAgentSessionHost)
+    launch.mockClear()
+    setStructuredAgentSessionHost(null)
     expect(await invoke('listAsks', true, scope)).toEqual([])
+    expect(await phone.read()).toMatchObject({ ok: true, result: false })
+    expect(launch).not.toHaveBeenCalled()
+    setStructuredAgentSessionHost(chat.rig.host)
     await expect(
       invoke('approveAsk', true, { id: draft.id, version: draft.fingerprint, scope })
     ).resolves.toMatchObject({ ok: false })
@@ -456,7 +465,7 @@ it('sends the exact fenced draft once and tells the next owner turn it was sent'
     expect(await invoke('listAsks', true, homeScope)).toMatchObject([{ id: draft.id }])
     const briefing = await assistantAskReviews(runtime, (ask) => ask.id === draft.id, 'briefing')
     expect(briefing[0]?.approvalUnavailable).toBeDefined()
-    expect(await phone.read()).toMatchObject({ ok: true, result: false })
+    expect(await phone.read()).toMatchObject({ ok: true, result: true })
     expect(launch).not.toHaveBeenCalled()
     await expect(
       invoke('approveAsk', true, { ...request, scope: homeScope })
