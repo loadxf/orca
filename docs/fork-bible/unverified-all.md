@@ -1,6 +1,6 @@
 # Unverified items (all sections)
 
-Collected mechanically from each section file's `## Unverified` part, unedited. The master list of gaps in the whole bible is in the entry document, section "Unverified".
+Collected mechanically from each section file's `## Unverified` part, unedited. The whole-bible list is in the entry document, section 8.
 
 ## [01: Fork foundation (fork catalog, commit-id check, fork store)](01-foundation-fork-store.md)
 
@@ -36,6 +36,8 @@ Collected mechanically from each section file's `## Unverified` part, unedited. 
 
 ## [06. The assistant asks first: policy, holds and hardening](06-assistant-asks-safety.md)
 
+- F16-F22: the claim that no tests were added comes from each commit's `--stat`; whether later tests cover those paths was not checked. The 280-420 px layout check in F18 is quoted from the commit message, not repeated. Which lint finding each F22 change cleared is inferred from the rules in `config/`, not from a gate log.
+
 - No dedicated test file for `fork-assistant-propose-methods.ts` or `assistant-provider-check.ts` was found; coverage of them by other tests was not checked.
 - `assistant-ask-schedule.test.ts` (added in `e6834d2f48c`) is absent on `main`; its merge into `assistant-ask-another-bot.test.ts` is inferred from the files list (`MR` status), not confirmed by diff.
 - Per-commit file stats were not read (partial-clone blob fetch timed out); commit-to-file attribution relies on commit messages and the current code.
@@ -44,6 +46,7 @@ Collected mechanically from each section file's `## Unverified` part, unedited. 
 
 - Contents of the test files were not read line by line; test coverage claims are from file names and commit stats.
 - The UI internals of `AssistantLimits.tsx` and `AssistantRoutines.tsx` beyond the catalog keys and exported components were not read.
+- Section 22 gotcha about a single `zod` instance is reasoning from `instanceof`, not a tested failure. Which exact lint finding each `970bf477885` change cleared is inferred from the rules in `config/`, not from a gate log.
 - The assistant design plan referenced as "Plan N.N" in comments was not found in `docs/`.
 
 ## [08. Desktop and shared chat/bot UX (Dec 3-6)](08-desktop-chat-ux.md)
@@ -55,6 +58,10 @@ Collected mechanically from each section file's `## Unverified` part, unedited. 
   `GoogleAccountsChoice.tsx`); its defining module was not traced.
 
 ## [09. Mobile app](09-mobile-app.md)
+
+- The task brief attributed suggested replies to `03536431957` / `e2f7d99fb1e` / `633637ad771`. `git log` on `main` shows the `suggested-replies/*` files, `ComputerChatSection.tsx` and `mobile-structured-subscribe-asks.ts` come from `3f9a7b6d5d4` and `643ced5a836` instead, so §23 cites those.
+- PR numbers for §16-§25 were taken from area 08's summary (PR #19, #20), not checked with `gh`.
+- `adeb26c56e8` is an upstream author's commit (PR #54977) that is not an ancestor of the pinned `upstream/main`. How it reached `main` (cherry-pick or later upstream merge) was not checked.
 
 - Behaviour on a real iPhone Duo, iPhone or tablet. The PRs state that these were not device-tested (Android emulator only).
 - The handlers for the `bots.fork.set*` settings methods and `ui.setWorkspaceNotificationMuted` were not read here. Only their allowlist entries were checked; the handlers are documented in other areas.
@@ -87,7 +94,7 @@ Collected mechanically from each section file's `## Unverified` part, unedited. 
 
 ## [14. Willy owner authority (owner-chat parity with bots)](14-willy-owner-authority.md)
 
-- The exact value of `TAINT_MS` and the full `ASK_FIRST_COMMANDS` rule for `bots.takeOver`: not read.
+- The full `ASK_FIRST_COMMANDS` rule for `bots.takeOver`: not read.
 - Whether any older reader of `commandReceiptResultSchema` (a strict object) exists that would reject the new `ownerInputFingerprint` field.
 - The detailed renderer changes in `NewBotDialog.tsx`, `BotRunsOnPicker.tsx` and `bot-create-hosts.ts`, and the mobile sheet and picker diffs. They are summarised from the stat and the props removed in the card, not line-read.
 - Why each change was made, beyond code comments and test names: none of these commits has a PR or a commit body.
@@ -98,16 +105,17 @@ Collected mechanically from each section file's `## Unverified` part, unedited. 
 - Whether `tray-dev-badge.ts` has a unit test was not checked.
 - None of the listed verify commands were run.
 - The reason for the blue background, the node-gyp Makefile fix, the iOS audio reset and the `48a1eb4eaf3` test changes is not recorded beyond the commit subjects.
+- The config table's commit column comes from `git log e3dcf67900e..main -- <path>`; per-commit diffs of `408e92013ad`, `0a46cc106ae`, `a592d9bf56b` and `9b159ad661e` for the baseline files were not read one by one, only the net diff.
 
 ## [16. In flight: work not in `main`](16-in-flight-not-in-main.md)
 
-- The intent of each unmerged branch comes from commit subjects, bodies, `--stat` output and the branch doc `docs/willy-owner-authority.md`. Hunks were not read line by line.
-- What the uncommitted work in `111-willy-owner-authority` and `114-chat-owner-turn` is for. Only file names and sizes were read.
-- Which commit fixed the Windows Codex config warning, and whether the slop-killer CI check exists anywhere outside this repository.
-- Whether "stuck tool-less bot chats" maps to any 114 commit.
+- Hunks were read line by line only for `d9680a9b334` (`bot-structured-session-wiring.ts`, `structured-agent-session-launch-permission.ts`, `rpc-call-context.ts`). Every other branch summary comes from commit messages, `--stat` and branch docs.
+- What the uncommitted work in `111-willy-owner-authority`, `114-chat-owner-turn` and `upstream-sync-20261213` is for. Only clean or dirty state was recorded.
+- Whether every hunk of `stash@{0}` actually landed in PR #15.
+- The slop-killer CI check "not found" result carries over from the earlier inventory. The `-G'slop_scan|slop_ast'` re-check across all refs had not finished when this was written. Whether the check exists outside this repository was not checked.
+- Commit totals on the sync branch (5302 commits, 3437 checkpoints, 50 applied) come from its ledger and were not recomputed at the snapshot.
 
 ## [17. Merges and upstream sync](17-merges-and-upstream-sync.md)
 
-- Whether `agent.send` and `agent.wait` being ungated by `assertForkReadsChat` was intended. The merge message says they "sit beside the gated agent.read". It does not say whether they need a gate.
 - What the retained fork behaviour is for each skipped checkpoint on `sync/upstream-20261213`, apart from what is quoted above. The 98k-line ledger was read only at its head and in the `CP0028` commit.
 

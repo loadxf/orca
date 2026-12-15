@@ -11,7 +11,7 @@ This area holds the fork's changes that are not product features. They fall into
 - mobile web bundle budget ratchets
 - a Gitleaks ignore file
 
-Several commits here are product features that were filed here only because they touched the mobile web budget or packaging. Each one is listed once in the "Commits filed here but owned elsewhere" section and points to its owning area.
+A closing table lists every file under `config/` the fork changed (ratchet baselines, build, localization and mobile-web scripts, patches), with the commit for each.
 
 There is also a section on Orca Blue identity, which answers what is actually different from stock. Short answer: only the artwork and the mobile TestFlight bundle id. The desktop app name, appId, data directory, update feed and signing are all unchanged from upstream.
 
@@ -30,7 +30,7 @@ Compared against `git show e3dcf67900e:<path>` for `config/electron-builder.conf
 | Data dir / userData | `user-data-path.ts` has no diff since `e3dcf67900e` | same | **UNCHANGED**: fork and stock share the same profile folders. Fork data lives in an extra `orca-fork.json` per profile (area 01, F03). |
 | Update channel / feed | Builder config's dev-channel repos (`orca-hourly`, `orca-adhoc`) and release info have no diff. `src/main/updater` changes are only ShipIt leftover recovery and its test (another area) | same | **UNCHANGED**: a packaged fork build would check stock's feed. |
 | Signing | Mac team `ORCA_MAC_TEAM_ID` and SignPath Windows signing (`publisherName: 'SignPath Foundation'`) have no diff | same | **UNCHANGED** |
-| Side-by-side install with stock | Same appId, productName and userData | | **Not supported.** The two installs would collide. |
+| Side-by-side install with stock | Same appId, productName and userData | | **Not supported for default packaged desktop installs**: the two would collide on install and profile. Dev builds are isolated (`configure-process.ts:225-232` sets userData to `ORCA_DEV_USER_DATA_PATH` or `orca-dev`), and a launch with Electron's `--user-data-dir` also gets its own profile. The iOS TestFlight app `com.loadxf.orca.mobile` installs beside stock `com.stably.orca.mobile`; only the `orca://` scheme overlaps. Desktop auto-update still points at stock's feed (`electron-builder.config.cjs` `publish` = GitHub `stablyai/orca`; `updater-setup.ts:218-219` feed `https://github.com/stablyai/orca/releases/latest/download`), so an installed fork build will offer to update to stock Orca. |
 | Builder config diff | Only adds `botSlackIconArtResource` (`resources/bot-slack-icons` to `bot-slack-icons`) to `commonExtraResources` and `'!resources/bot-slack-icons/**'` to `files` | | Bots area, not identity |
 | Desktop icons | Orca Pixel artwork, blue `#0d62ff` background (see the next section) | Stock whale on gray/black | **CHANGED** |
 | App icon choices | `APP_ICON_OPTIONS` is still `classic`, `watercolor`, `blue`; default `classic` | same ids | Ids unchanged, artwork redrawn. "Blue Orca" is an upstream option, not a fork addition. |
@@ -132,9 +132,9 @@ It also patches node-gyp so that it works with tar 8 and with pnpm store paths t
 
 **What**: `config/scripts/diagnostics/runtime-watchers/watcher-backend-parity.mjs` runs one scenario of file operations through both the Node watcher child and the Rust `orca-sidecar`. Both go through Orca's watcher protocol with production ignore options, and the script prints the events side by side. It fails only when Rust has no event for a path Node reports.
 
-**Why**: It checks R1 (security-review watcher work) before relying on the Rust backend. On Windows it found no missing paths, only differences in event kind.
+**Why**: The commit message records only what the script does and its Windows result: no missing paths; six steps differ only in event kind (Node adds an update after a create; Rust says create where Node says update on `.git` files) or in Rust also reporting a moved-in folder's contents. Why the comparison was wanted: Reason not recorded.
 
-**How**: The diagnostic is a single script with no `package.json` entry. Run it with `node config/scripts/diagnostics/runtime-watchers/watcher-backend-parity.mjs`.
+**How**: The diagnostic is a single script with no `package.json` entry. Its scenario covers create, change, delete, folders, temp-file saves, ignored folders, a folder moved in and a shallow `.git` watch. Kind differences and extra Rust events are listed but pass. Run it with `node config/scripts/diagnostics/runtime-watchers/watcher-backend-parity.mjs`.
 
 **Tests**: The script is itself the test.
 
@@ -158,14 +158,16 @@ It also patches node-gyp so that it works with tar 8 and with pnpm store paths t
 | `a04bcf68dc2` | `tests/e2e/golden-journeys/golden-fresh-profile-terminal.spec.ts` scopes Skip to the "Skip onboarding?" dialog | Upstream #53875's Bots card "Skip" matched first |
 | `550dbf3e030`, `219ff15845c` | `agent-terminal-presence.test.ts` uses a fixed status timestamp | Clears the test-no-wall-clock finding inherited from upstream #53451. `219ff15845c` is a cherry-pick of `550dbf3e030` |
 | `acfb76e83fc` | `mobile/rpc-foundation/goldens/browser-pointer-click-fallback.json` re-keyed with the canonical golden writer | Upstream #48757 hand-edited values without re-hashing |
-| `c8b8b48bf7c` | `WorkerDockFailureStrip.tsx` resets the Retry continuation only on another attempt's failure | Intermittent StrictMode failure in `NativeChatStructuredSessionStatus.stop-check.test.tsx` (cherry-pick of `04d33229d13`) |
+| `c8b8b48bf7c` | Product code: `src/renderer/src/components/native-chat/tools/tasks/dock/WorkerDockFailureStrip.tsx`, in the `useLayoutEffect` that claims focus on mount, now clears `continues.current` only when `continues.current !== failure.attempt` (was: always). See the paragraph below the table | Intermittent StrictMode failure in `NativeChatStructuredSessionStatus.stop-check.test.tsx` (cherry-pick of `04d33229d13`) |
 | `09be95310ec` | `assistant-review-excerpts.test.ts` helper type allows a `reasoning` role | Vitest passed it but typecheck refused it |
-| `48a1eb4eaf3` | `merged-directory-link.test.ts`, `loopback-callback.test.ts` and `shipit-leftover-recovery.test.ts` made deterministic | Subject only: "make pre-sync test gates deterministic" |
+| `48a1eb4eaf3` | `src/main/filesystem/merged-directory-link.test.ts` loads the real `node:fs/promises` once in `beforeAll` instead of in each `afterEach`/test; `loopback-callback.test.ts` replaces a sleep-loop port check with `expect.poll` and waits for the server's own response via `node:diagnostics_channel`; `shipit-leftover-recovery.test.ts` races two `prepareShipItStaging` runs through a `raceTwoProcesses` helper that holds each critical section until the rival enters or settles | Subject only: "make pre-sync test gates deterministic". Which runs failed: Reason not recorded |
 | `50ddd4a950e` | New `.gitleaksignore` with two fingerprints `408e92013ad...:cloud/apps/relay/src/...test.ts:generic-api-key:<line>` | Relay test fixtures were verified as not secrets. Cloud Verify (`.github/workflows/cloud-verify.yml`) runs Gitleaks over the full history |
 
-**Tests**: These commits change test files only. Run the named specs.
+`c8b8b48bf7c` in detail: the worker dock's failure line keeps a ref `continues` naming the attempt whose Retry was pressed, so the retried attempt's next failure line can reclaim focus. Under React StrictMode the mount layout effect is replayed; when that replay flushed after the line's own Retry was pressed, the unconditional reset dropped the continuation and focus was parked with no attempt. The guard keeps the continuation when it already names this line's attempt and still resets when the line takes another attempt's failure, the only non-replay case where the effect re-runs. Replay it against upstream's `WorkerDockFailureStrip.tsx` (an upstream file); it is a one-line guard and has no fork dependency.
 
-**Removals / upstream behaviour altered**: `c8b8b48bf7c` changes when `WorkerDockFailureStrip` resets its continuation. That is a product change filed here; it belongs with the native-chat area.
+**Tests**: Most of these commits change test files only. Three do not: `c8b8b48bf7c` changes product code (`WorkerDockFailureStrip.tsx`; covered by `NativeChatStructuredSessionStatus.stop-check.test.tsx`), `50ddd4a950e` adds the repo config file `.gitleaksignore` (exercised by Cloud Verify's Gitleaks step), and `acfb76e83fc` rewrites a recorded golden data fixture (`mobile/rpc-foundation/goldens/browser-pointer-click-fallback.json`; read by the strict golden reader in the mobile RPC foundation tests). Run the named specs.
+
+**Removals / upstream behaviour altered**: `c8b8b48bf7c` changes when upstream's `WorkerDockFailureStrip` resets its Retry continuation (see above). The others change no product behaviour.
 
 **Gotchas**: Keep `.gitleaksignore` entries exact (commit, path, rule, line). They are not secrets.
 
@@ -314,21 +316,34 @@ It also patches node-gyp so that it works with tar 8 and with pnpm store paths t
 
 ---
 
-## Commits filed here but owned elsewhere
+## Config files the fork changed
 
-These touched files in this area's list (mostly the mobile web budget or packaging), but they are product features. They are documented by their owning areas: mobile/phone, bots, Claude relay, and tooling.
+From `git diff e3dcf67900e main --stat -- config/`. Commits are the fork commits since the fork point that touch each path (`git log e3dcf67900e..main -- <path>`); several belong to other areas.
 
-| Commit | Subject (short) | Owning area |
+| Path | What changed | Commits |
 |---|---|---|
-| `679315f33d9` | Fork commit-id check defaults to the upstream branch | Area 01, F02 |
-| `cd33f5c11a0` | Workspace drawer agent rows match the lists | Mobile |
-| `1e890f7554f` | Mock condition badge icons in the bot chat rows test | Mobile / bots |
-| `5947defbca1` | Start a chat from the menu's New chat (`bots.session.start`) | Mobile / bots |
-| `8322182ab96` | A chat's status shows as its icon alone | Bots (desktop and mobile) |
-| `a038db99b92` | Home lists main chats only; durable worker flag on agent rows | Mobile / orchestration |
-| `def910903f2` | A bot entry always starts a new chat; long-press options | Bots / mobile |
-| `db9efe7bf23` | Provider icons and model search in Switch provider | Mobile / bots |
-| `bdfd3c616fe` | Restart a kept agent when its bot plugin switches change | Claude relay / bots |
+| `config/main-blocking-helper-baseline.txt` | Ratchet counts lowered or re-pointed: entries removed for `server-opencode-binder.ts`, `opencode-acp-connection.ts`, `lazy-account-and-diagnostic-ipc-handlers.ts`; counts reduced for `diagnostics.ts` (22 to 5), `computer.ts` (15 to 7), `register-core-handlers.ts`, `cursor-auth.ts`, `opencode-go-api-key-source.ts`, `structured-agent-runtime-registrations.ts`, `foreign-sqlite-reader-spawn.ts` | `408e92013ad`, `0a46cc106ae`, `a592d9bf56b` |
+| `config/main-blocking-sqlite-baseline.txt` | `browser-cookie-firefox-import.ts` 5 to 1 | `408e92013ad` |
+| `config/main-sync-fs-baseline.txt` | Counts reduced for `browser-client-download-relay.ts`, `browser-cookie-firefox-import.ts`, `atomic-file-publication.ts`; entries removed for `browser-client-upload-staging.ts`, `foreign-sqlite-reader-spawn.ts`, `ipc/diagnostics.ts` | `9b159ad661e`, `408e92013ad`, `0a46cc106ae` |
+| `config/audit-tools/pnpm-lock.yaml` | cross-spawn re-resolved (Feature 1) | `9c7e79ed1dd` |
+| `config/electron-builder.config.cjs` | `botSlackIconArtResource` extra resource and `files` exclusion (identity table above) | `31097d1ea13` |
+| `config/patches/node-gyp@12.4.0.patch` | New patch: tar 8 header extraction and Makefile `=` fix (Feature 1) | `d4eed927cd6`, `5d7816d203e` |
+| `config/patches/ws@8.23.1.patch` | Renamed from `ws@8.22.0.patch`, content unchanged (Feature 1) | `670de24c092` |
+| `config/scripts/build/mobile-web-app/verify-mobile-web-app-bundle.mjs` | Eager budget raised in dated steps; mascot on-demand check (Feature 8) | `943aa88e3a6`, `64fc8962adc`, `8e03bc84d6f`, `d0f7aac79d9`, `9d48fef984f` (merged by `2b8a795787c`) |
+| `config/scripts/build/mobile-web-app/mobile-web-app-chunk-grouping.mjs` | `MERGED_SHARED_CHUNK_MAX_BYTES` 18 to 19 KiB (Feature 8) | `943aa88e3a6` |
+| `config/scripts/build/mobile-web-app/mobile-web-app-page-styles.mjs` | Adds `MOBILE_WEB_APP_WORKING_MOTION_STYLE` (CSS keyframes for working indicators) | `25e5bb76341` |
+| `config/scripts/build/mobile-web-app/build-mobile-web-app-bundle.mjs` | Injects `MOBILE_WEB_APP_WORKING_MOTION_STYLE` into the page `<head>` | `25e5bb76341` |
+| `config/scripts/build/mobile-web-app/mobile-web-page-routes.mjs` | Adds optional grant `headerRail` and the `pageBarRail` grant (`PAGE_BAR_RAIL_GRANT`) on every route, for the iPhone Duo side column | `9313da986b7`, `b366be2ab3d` |
+| `config/scripts/diagnostics/runtime-watchers/watcher-backend-parity.mjs` | New watcher parity diagnostic (Feature 3) | `8ebffc7924f` |
+| `config/scripts/git/fork-commit-ids/check-fork-commit-ids.mjs` | New fork commit-id check; later defaults to the upstream branch (area 01, F02 and F02a) | `8add302bbfe`, `679315f33d9` |
+| `config/scripts/locale-catalog/locale-ko-key-overrides.json` | Removes three Korean overrides for source-control integration card strings whose English changed | `976f0d47c9d` |
+| `config/scripts/localization/catalog-validation/fork-english-catalog.mjs` | New: loads the fork-owned English catalog (area 01, F01) | `74a0a479f71` |
+| `config/scripts/localization/catalog-validation/localization-surfaces.mjs` | `forkEnglishCatalog: true` so fork English counts as part of `en.json` | `74a0a479f71`, `6ff8c322748` (upstream merge) |
+| `config/scripts/localization/catalog-validation/verify-localization-catalog.mjs` | For surfaces with `forkEnglishCatalog`, checks keys against `en.json` merged with the fork catalog (`mergeForkEnglishCatalog`); missing fork keys (`isForkKey`) are added to the fork catalog file, not to `en.json` (area 01, F01) | `74a0a479f71` |
+| `config/scripts/localization/source-extraction/verify-localization-extraction.mjs` | Extraction check accepts keys from the fork catalog (area 01, F01) | `74a0a479f71` |
+| `config/scripts/orcad-distribution/server-artifact/pack-orcad-server-artifact.mjs` | Awaits `tar.create` for tar 8 (Feature 1) | `9c7e79ed1dd` |
+| `config/scripts/orcad-distribution/server-bundle/build-orcad.mjs` | Copies `resources/bot-slack-icons` into the orcad bundle | `31097d1ea13` |
+| `config/scripts/workflow/source-routing/pr-package-test-paths.mjs` | Adds `resources/bot-slack-icons/` to the PR package-test path list | `31097d1ea13` |
 
 ---
 
@@ -356,7 +371,7 @@ cd mobile && pnpm test && pnpm typecheck
 
 ## Coverage
 
-42 of 42 commits from areas file 15 referenced (checked by script).
+32 of 32 commits from areas file 15 referenced (checked by script: each SHA in `areas/15.commits.txt` grepped in this file).
 
 ## Unverified
 
@@ -364,3 +379,4 @@ cd mobile && pnpm test && pnpm typecheck
 - Whether `tray-dev-badge.ts` has a unit test was not checked.
 - None of the listed verify commands were run.
 - The reason for the blue background, the node-gyp Makefile fix, the iOS audio reset and the `48a1eb4eaf3` test changes is not recorded beyond the commit subjects.
+- The config table's commit column comes from `git log e3dcf67900e..main -- <path>`; per-commit diffs of `408e92013ad`, `0a46cc106ae`, `a592d9bf56b` and `9b159ad661e` for the baseline files were not read one by one, only the net diff.

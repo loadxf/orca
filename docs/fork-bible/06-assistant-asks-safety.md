@@ -420,7 +420,9 @@ IPC `forkBots:checkProvider`, `forkBots:lastProviderCheck`; UI `AssistantProvide
 
 ---
 
-## F15. Remaining hardening fixes
+## F15. Remaining hardening fixes: summary
+
+Each row below is described in full in F16-F22, in replay order. The table is an index only.
 
 | Fix | What changed | Files | Commit |
 |---|---|---|---|
@@ -434,11 +436,147 @@ IPC `forkBots:checkProvider`, `forkBots:lastProviderCheck`; UI `AssistantProvide
 
 ---
 
+## F16. Show the owner the whole call an ask will run [fix]
+
+**What**: An ask's one-line summary still shortens long text, but a cut is now marked `… (cut)`. Each ask card in the assistant's panel has a "Show exactly what runs" toggle that opens the exact method name and the full stored params (pretty-printed JSON) that approval will run; it reads "Hide details" while open.
+
+**Why**: Commit `2c1de7a5352`: summaries cut params at 200-300 characters with no mark, "while approval runs the full stored params". The owner could approve something they had not fully seen.
+
+**How**:
+- `src/shared/fork-assistant/assistant-asks.ts`: new `clipForOwner(text: string, limit: number): string`, returns `text` unchanged when within `limit`, else `text.slice(0, limit) + '… (cut)'`.
+- Every summary builder that used `.slice(0, N)` now calls `clipForOwner` with the same limit: `assistant-ask-google.ts` (doc comment rule, 200), `assistant-ask-kinds.ts` `paramsLine` (300) and the Slack rule in `OWN_RULES` (200), `assistant-ask-spending.ts` payment-page summary (200), `assistant-outside-turns.ts` `actOnOutsideForm` reply and hand-off summaries (300), `assistant-tool-hold.ts` `toolSummary` (300).
+- `src/renderer/src/components/fork-assistant/AssistantAsksSection.tsx`: state `opened: string | null` (one open card at a time). When `opened === ask.id` a `<pre>` (scrollable, `max-h-60`, `whitespace-pre-wrap break-all`) shows `` `${ask.method}\n${JSON.stringify(ask.params, null, 2)}` ``. The toggle is a `Button` with `aria-expanded`. The card already receives `method` and `params` on `AssistantAsk`; no IPC change.
+- `src/renderer/src/i18n/fork-en.json`: keys `fork.assistant.asks.showCall` ("Show exactly what runs") and `fork.assistant.asks.hideCall` ("Hide details").
+
+**Tests**: None added by this commit.
+
+**Commits**: `2c1de7a5352`. Layout of the toggle reworked by `9fa012ebeac` (F18).
+
+**Removals / upstream behaviour altered**: None (fork-only files, plus fork catalog keys).
+
+**Gotchas**: Any new ask rule's `summary` must use `clipForOwner`, not `.slice`, or the cut is silent again.
+
+---
+
+## F17. Each ask card keeps its own busy state [fix]
+
+**What**: Pressing Approve or Decline disables only that card's buttons until its answer returns; other waiting cards stay pressable, and one answer finishing does not re-enable a card whose answer is still running.
+
+**Why**: Commit `eb9506121d0`: "All ask cards shared one busy slot, so answering a second ask while the first ran re-enabled the first, and the first answer ending freed the second's buttons."
+
+**How**: `AssistantAsksSection.tsx`: `busy` changed from `useState<string | null>` to `useState<ReadonlySet<string>>(new Set())`. `answer(ask, approve)` adds `ask.id` with a functional update before `sendAnswer`, and removes only `ask.id` in the `.then`, then calls `reload()`. Buttons use `disabled={busy.has(ask.id)}`.
+
+**Tests**: None added.
+
+**Commits**: `eb9506121d0`.
+
+**Removals / upstream behaviour altered**: None.
+
+**Gotchas**: Keep the functional `setBusy((current) => ...)` form; reading `busy` from the closure reintroduces the race.
+
+---
+
+## F18. Every ask card control stays inside the card in a narrow panel [fix]
+
+**What**: In a narrow right panel the ask id and the "Show exactly what runs" link share a row that wraps; Approve and Decline sit on their own right-aligned row below, so they are never pushed out of the card, and the id never breaks mid-word.
+
+**Why**: Commit `9fa012ebeac`: the toggle sat in one row with the id and the answers, so "below about 388px of panel width it pushed Approve, then Decline, out of the card, and the id wrapped". The commit records a manual check at 280, 300, 340 and 420 px with real ask ids.
+
+**How**: `AssistantAsksSection.tsx`: the single `flex items-center gap-1.5` row split into two. Row 1: `mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5`, holding `<span className="whitespace-nowrap ...">{ask.id}</span>` and the toggle `Button` changed to `size="inlineText" variant="link"` (was `size="sm" variant="ghost" className="mr-auto"`). Row 2: `mt-1.5 flex items-center justify-end gap-1.5` with Decline and Approve.
+
+**Tests**: None; manual width check only (see Why).
+
+**Commits**: `9fa012ebeac` (reworks the row added by `2c1de7a5352`).
+
+**Removals / upstream behaviour altered**: None.
+
+**Gotchas**: Depends on the `Button` component having the `inlineText` size and `link` variant at `main`; if replaying on an older upstream, check `src/renderer/src/components/ui/button` first.
+
+---
+
+## F19. The window hears when an approved ask failed to run [fix]
+
+**What**: When the owner approves an ask and the approved command then fails, the Approve call answers with the failure, and the ask card shows it, instead of reporting success while the failure went only to the chat.
+
+**Why**: Commit `e4952c51e8c`: `forkBots:approveAsk` "answered `{ok: true}` whenever the ask was claimed, even when the approved command then failed".
+
+**How**: `src/main/ipc/fork-bots/assistant-ask-handlers.ts`, in the `forkBots:approveAsk` handler inside `registerAssistantAskHandlers`: after `runApprovedAsk` produces `line`, `noteAskInChat(ask, line)` and `notifyForkBotsChanged()`, it re-reads the store (`readAsks()` from `assistant-ask-store`, newly imported) and returns `{ ok: false, message: line }` if that ask's `status === 'failed'`, else `{ ok: true }`. Shape is the existing `AssistantAskAnswer = { ok: true } | { ok: false; message: string }`.
+
+**Tests**: None added.
+
+**Commits**: `e4952c51e8c`.
+
+**Removals / upstream behaviour altered**: None.
+
+**Gotchas**: The status is read after the run, so `runApprovedAsk` must have written `failed` to the store before returning.
+
+---
+
+## F20. An unreadable fork store fails the assistant, not Orca's start [fix]
+
+**What**: If the fork store is corrupt or not loaded at startup, the assistant fails to start (logged) and Orca carries on starting, instead of exiting.
+
+**Why**: Commit `2c877b525a4`: `startAssistant` "read the fork store synchronously, so a corrupt or unloaded store threw out of the runtime launch and Orca exited at startup".
+
+**How**:
+- `src/main/fork-assistant/assistant-startup.ts` `startAssistant(runtime, store)`: inside its `ensure` closure, `void ensureAssistant(host, getActiveForkStore())` became `void Promise.resolve().then(() => ensureAssistant(host, getActiveForkStore())).then(...)`, so a throw from `getActiveForkStore()` becomes a rejected promise handled by the existing chain.
+- Upstream hook point `src/main/startup/runtime-startup/main-process-runtime-launch.ts` `launchDesktopMode`: the fork's `startAssistant(state.core.runtime, state.store)` call (under `!isOrcadSidecarLaunch()`) is wrapped in `try/catch` that logs `'[assistant] could not start the assistant'`.
+
+**Tests**: None added.
+
+**Commits**: `2c877b525a4`.
+
+**Removals / upstream behaviour altered**: `main-process-runtime-launch.ts` is upstream; the fork's call site there gains the guard.
+
+**Gotchas**: Upstream conflict hot spot (startup launch file). Keep the guard when rebasing the fork's `startAssistant` line.
+
+---
+
+## F21. The read guard sees who is calling, so the assistant reads its own chat [fix]
+
+**What**: The assistant may subscribe to (`agentSession.subscribe`) and otherwise read its own chat over RPC; before, every call looked unproven to the read guard and the assistant was refused its own chat.
+
+**Why**: Commit `23a330501d0`: the guard "was handed a fresh `{ caller, runtime }` object, which lacks the caller judgment the dispatcher stores on the call's context".
+
+**How**: One line in `src/main/runtime/rpc/rpc-call-context.ts` `guardedRpcCallContext`: `assertMayReadAssistant(request, { caller: context.caller, runtime })` became `assertMayReadAssistant(request, context)`, matching how `assertAssistantNotCoding` and `assertMayTypeIntoAssistantChat` already got the real context. The caller judgment is stored on the context object under a private symbol key (`FORK_CALLER`, set by `setForkCaller` in `src/main/fork-bots/fork-caller.ts`); a spread copy keeps it, but a hand-built `{ caller, runtime }` object does not. `assertMayReadAssistant` lives in `src/main/fork-assistant/assistant-read-guard.ts` and is unchanged.
+
+**Tests**: None added by this commit; `assistant-read-guard.test.ts` covers the guard itself.
+
+**Commits**: `23a330501d0`.
+
+**Removals / upstream behaviour altered**: `rpc-call-context.ts` is an upstream file carrying the fork's guard calls; this changes only the fork line.
+
+**Gotchas**: Pass fork guards the call's context (or a spread of it), never an object assembled field by field.
+
+---
+
+## F22. Satisfy the changed-code gate on this branch's fixes [fix]
+
+**What**: No behaviour change. Code and tests added on this branch were reshaped so the repo's changed-code quality gate passes.
+
+**Why**: The gate is `config/scripts/preflight/changed-checks/check-changed-code-quality.mjs` (`pnpm check:code-quality:changed`; run in CI by `.github/workflows/pr.yml` step `changed-code-quality` against the PR base). It runs several oxlint scans (`OXLINT_SCANS`: code quality, JS plugins incl. `config/oxlint-anti-slop.json`, casting via `config/oxlint-code-quality-casting.json`, type-aware, React Doctor, design system) plus ast-grep, and fails on findings that touch added lines. Two rules applied here: `anti-slop/no-reflect-get` (error in `config/oxlint-anti-slop.json`), and `typescript/consistent-type-assertions`, whose suppression must read `// oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: <why>` (`findCastingDirectivesMissingSafety`). Why these particular rules exist: Reason not recorded.
+
+**How** (commit `c6a74bf3957`):
+- `src/main/fork-assistant/assistant-routines.ts` `mayRun`: `Reflect.get(mark, 'failedAt')` replaced by `'failedAt' in mark ? mark.failedAt : null`.
+- `assistant-ask-another-bot.test.ts`, `assistant-ask-spending.test.ts`, `assistant-ask-tokenless.test.ts`: the fake `runtime` objects are cast `as never` once with a `SAFETY:` suppression comment naming what the rule under test reads (`showAutomation`, `browserEval`, `bots.list`); `caller: {} as never` replaced by the real `LOCAL_CLI_RPC_CALLER` from `src/main/runtime/rpc/callers/rpc-caller-identity`.
+
+**Tests**: The three test files above (unchanged assertions).
+
+**Commits**: `c6a74bf3957`.
+
+**Removals / upstream behaviour altered**: None.
+
+**Gotchas**: The gate only checks added lines, so these issues appear only when the lines are touched; replaying the earlier fork commits verbatim will trip it until this commit is applied.
+
+---
+
 ## Coverage
 
-38 of 38 commits from areas file 06 referenced (checked by script grep of each 11-char SHA).
+38 of 38 commits from areas file 06 referenced (checked by script grep of each 11-char SHA). Each of the seven fixes once listed only in the F15 table (`2c1de7a5352`, `eb9506121d0`, `9fa012ebeac`, `e4952c51e8c`, `2c877b525a4`, `23a330501d0`, `c6a74bf3957`) now has its own subsection, F16-F22, with a **What** paragraph.
 
 ## Unverified
+
+- F16-F22: the claim that no tests were added comes from each commit's `--stat`; whether later tests cover those paths was not checked. The 280-420 px layout check in F18 is quoted from the commit message, not repeated. Which lint finding each F22 change cleared is inferred from the rules in `config/`, not from a gate log.
 
 - No dedicated test file for `fork-assistant-propose-methods.ts` or `assistant-provider-check.ts` was found; coverage of them by other tests was not checked.
 - `assistant-ask-schedule.test.ts` (added in `e6834d2f48c`) is absent on `main`; its merge into `assistant-ask-another-bot.test.ts` is inferred from the files list (`MR` status), not confirmed by diff.

@@ -27,9 +27,9 @@ Total 1885 paths; 5 not matched to a non-merge commit (assigned to 17).
 | M | `config/scripts/build/mobile-web-app/mobile-web-app-chunk-grouping.mjs` | [15](15-build-ci-packaging-ratchets.md) |
 | M | `config/scripts/build/mobile-web-app/mobile-web-app-page-styles.mjs` | [08](08-desktop-chat-ux.md) |
 | M | `config/scripts/build/mobile-web-app/mobile-web-page-routes.mjs` | [09](09-mobile-app.md) |
-| M | `config/scripts/build/mobile-web-app/verify-mobile-web-app-bundle.mjs` | [12](12-mascots-avatars.md), [13](13-needs-you-cards.md), [15](15-build-ci-packaging-ratchets.md) |
+| M | `config/scripts/build/mobile-web-app/verify-mobile-web-app-bundle.mjs` | [09](09-mobile-app.md), [12](12-mascots-avatars.md), [13](13-needs-you-cards.md), [15](15-build-ci-packaging-ratchets.md) |
 | A | `config/scripts/diagnostics/runtime-watchers/watcher-backend-parity.mjs` | [15](15-build-ci-packaging-ratchets.md) |
-| A | `config/scripts/git/fork-commit-ids/check-fork-commit-ids.mjs` | [01](01-foundation-fork-store.md), [15](15-build-ci-packaging-ratchets.md) |
+| A | `config/scripts/git/fork-commit-ids/check-fork-commit-ids.mjs` | [01](01-foundation-fork-store.md) |
 | M | `config/scripts/locale-catalog/locale-ko-key-overrides.json` | [11](11-audit-and-security-fixes.md) |
 | A | `config/scripts/localization/catalog-validation/fork-english-catalog.mjs` | [01](01-foundation-fork-store.md) |
 | M | `config/scripts/localization/catalog-validation/localization-surfaces.mjs` | [01](01-foundation-fork-store.md) |
@@ -139,9 +139,9 @@ Total 1885 paths; 5 not matched to a non-merge commit (assigned to 17).
 | M | `mobile/src/accounts/usage/usage-selectors.ts` | [10](10-usage-artifacts-worker-chats.md) |
 | A | `mobile/src/accounts/usage/usage-window-rows.ts` | [10](10-usage-artifacts-worker-chats.md) |
 | A | `mobile/src/accounts/use-account-rename.tsx` | [09](09-mobile-app.md) |
-| M | `mobile/src/agents/MobileAgentListRows.tsx` | [02](02-bots-sidebar-chats.md), [08](08-desktop-chat-ux.md), [09](09-mobile-app.md), [11](11-audit-and-security-fixes.md), [15](15-build-ci-packaging-ratchets.md) |
+| M | `mobile/src/agents/MobileAgentListRows.tsx` | [02](02-bots-sidebar-chats.md), [08](08-desktop-chat-ux.md), [09](09-mobile-app.md), [12](12-mascots-avatars.md) |
 | M | `mobile/src/agents/agent-list-model.ts` | [09](09-mobile-app.md) |
-| M | `mobile/src/agents/agent-list-preferences.ts` | [09](09-mobile-app.md), [15](15-build-ci-packaging-ratchets.md) |
+| M | `mobile/src/agents/agent-list-preferences.ts` | [09](09-mobile-app.md) |
 | M | `mobile/src/agents/agent-list-rows.ts` | [08](08-desktop-chat-ux.md) |
 | A | `mobile/src/agents/agent-row-chat-condition.ts` | [08](08-desktop-chat-ux.md) |
 | A | `mobile/src/agents/presentation/ThreadLeadingMark.tsx` | [09](09-mobile-app.md) |
@@ -150,8 +150,8 @@ Total 1885 paths; 5 not matched to a non-merge commit (assigned to 17).
 | M | `mobile/src/app-update/app-update-runtime.ts` | [15](15-build-ci-packaging-ratchets.md) |
 | M | `mobile/src/automations/MobileAutomationsScreen.tsx` | [09](09-mobile-app.md) |
 | A | `mobile/src/bots/BotSearchMatches.tsx` | [09](09-mobile-app.md) |
-| M | `mobile/src/bots/MobileBotAvatar.tsx` | [11](11-audit-and-security-fixes.md), [12](12-mascots-avatars.md) |
-| M | `mobile/src/bots/MobileBotChatRows.test.tsx` | [08](08-desktop-chat-ux.md), [10](10-usage-artifacts-worker-chats.md), [15](15-build-ci-packaging-ratchets.md) |
+| M | `mobile/src/bots/MobileBotAvatar.tsx` | [12](12-mascots-avatars.md) |
+| M | `mobile/src/bots/MobileBotChatRows.test.tsx` | [08](08-desktop-chat-ux.md), [09](09-mobile-app.md), [10](10-usage-artifacts-worker-chats.md) |
 | M | `mobile/src/bots/MobileBotChatRows.tsx` | [08](08-desktop-chat-ux.md), [09](09-mobile-app.md) |
 | M | `mobile/src/bots/MobileBotGroupItems.tsx` | [13](13-needs-you-cards.md) |
 | M | `mobile/src/bots/MobileBotGroupRoom.tsx` | [13](13-needs-you-cards.md) |
@@ -159,11 +159,11 @@ Total 1885 paths; 5 not matched to a non-merge commit (assigned to 17).
 | M | `mobile/src/bots/MobileBotGroupTurns.tsx` | [08](08-desktop-chat-ux.md), [12](12-mascots-avatars.md) |
 | M | `mobile/src/bots/MobileBotHomeRow.tsx` | [08](08-desktop-chat-ux.md), [09](09-mobile-app.md) |
 | M | `mobile/src/bots/MobileBotIdentityPage.tsx` | [12](12-mascots-avatars.md) |
-| A | `mobile/src/bots/MobileBotOptionsSheet.tsx` | [15](15-build-ci-packaging-ratchets.md) |
+| A | `mobile/src/bots/MobileBotOptionsSheet.tsx` | [02](02-bots-sidebar-chats.md) |
 | M | `mobile/src/bots/MobileBotPanel.tsx` | [09](09-mobile-app.md), [13](13-needs-you-cards.md) |
 | M | `mobile/src/bots/MobileBotSettingsRoot.tsx` | [08](08-desktop-chat-ux.md), [09](09-mobile-app.md) |
 | M | `mobile/src/bots/MobileBotSettingsTab.tsx` | [08](08-desktop-chat-ux.md), [09](09-mobile-app.md), [12](12-mascots-avatars.md) |
-| M | `mobile/src/bots/MobileBotWorkerRow.tsx` | [15](15-build-ci-packaging-ratchets.md) |
+| M | `mobile/src/bots/MobileBotWorkerRow.tsx` | [08](08-desktop-chat-ux.md) |
 | M | `mobile/src/bots/MobileBotsSectionHeader.tsx` | [09](09-mobile-app.md), [15](15-build-ci-packaging-ratchets.md) |
 | M | `mobile/src/bots/MobileNewBotPickers.tsx` | [14](14-willy-owner-authority.md) |
 | M | `mobile/src/bots/MobileNewBotSheet.tsx` | [12](12-mascots-avatars.md), [14](14-willy-owner-authority.md) |
@@ -176,7 +176,7 @@ Total 1885 paths; 5 not matched to a non-merge commit (assigned to 17).
 | A | `mobile/src/bots/assistant-settings/assistant-settings-operations.ts` | [08](08-desktop-chat-ux.md) |
 | A | `mobile/src/bots/assistant-settings/use-mobile-assistant-settings.tsx` | [08](08-desktop-chat-ux.md) |
 | M | `mobile/src/bots/bot-item-open.ts` | [13](13-needs-you-cards.md) |
-| A | `mobile/src/bots/bridged-bot-edits.ts` | [11](11-audit-and-security-fixes.md) |
+| A | `mobile/src/bots/bridged-bot-edits.ts` | [12](12-mascots-avatars.md) |
 | A | `mobile/src/bots/fork-settings/MobileForkBotMemorySharingPage.tsx` | [09](09-mobile-app.md) |
 | A | `mobile/src/bots/fork-settings/MobileForkBotProjectsPages.tsx` | [09](09-mobile-app.md) |
 | A | `mobile/src/bots/fork-settings/MobileForkBotSwitchPages.tsx` | [09](09-mobile-app.md) |
@@ -190,10 +190,10 @@ Total 1885 paths; 5 not matched to a non-merge commit (assigned to 17).
 | M | `mobile/src/bots/host-bot-listing.ts` | [09](09-mobile-app.md) |
 | M | `mobile/src/bots/host-bot-row-facts.ts` | [09](09-mobile-app.md), [12](12-mascots-avatars.md) |
 | M | `mobile/src/bots/host-bot-sections.ts` | [09](09-mobile-app.md) |
-| M | `mobile/src/bots/host-bot-store.ts` | [11](11-audit-and-security-fixes.md) |
+| M | `mobile/src/bots/host-bot-store.ts` | [12](12-mascots-avatars.md) |
 | M | `mobile/src/bots/host-bot-worker-lines.ts` | [09](09-mobile-app.md) |
 | M | `mobile/src/bots/host-bots-operations.ts` | [12](12-mascots-avatars.md) |
-| M | `mobile/src/bots/host-bots-read.ts` | [08](08-desktop-chat-ux.md), [09](09-mobile-app.md), [11](11-audit-and-security-fixes.md), [12](12-mascots-avatars.md), [15](15-build-ci-packaging-ratchets.md) |
+| M | `mobile/src/bots/host-bots-read.ts` | [02](02-bots-sidebar-chats.md), [08](08-desktop-chat-ux.md), [09](09-mobile-app.md), [12](12-mascots-avatars.md) |
 | M | `mobile/src/bots/items/MobileBotItemAskCard.tsx` | [13](13-needs-you-cards.md) |
 | A | `mobile/src/bots/items/MobileBotItemNeedsYouCard.tsx` | [13](13-needs-you-cards.md) |
 | M | `mobile/src/bots/items/MobileBotItemPage.tsx` | [12](12-mascots-avatars.md), [13](13-needs-you-cards.md) |
@@ -204,8 +204,8 @@ Total 1885 paths; 5 not matched to a non-merge commit (assigned to 17).
 | A | `mobile/src/bots/mobile-bot-row-condition.test.ts` | [08](08-desktop-chat-ux.md), [09](09-mobile-app.md) |
 | A | `mobile/src/bots/mobile-bot-row-condition.ts` | [08](08-desktop-chat-ux.md), [09](09-mobile-app.md) |
 | M | `mobile/src/bots/new-bot-host-reads.test.ts` | [14](14-willy-owner-authority.md) |
-| M | `mobile/src/bots/new-bot-host-reads.ts` | [09](09-mobile-app.md), [14](14-willy-owner-authority.md) |
-| A | `mobile/src/bots/newest-listed-bot.test.ts` | [09](09-mobile-app.md), [11](11-audit-and-security-fixes.md) |
+| M | `mobile/src/bots/new-bot-host-reads.ts` | [14](14-willy-owner-authority.md) |
+| A | `mobile/src/bots/newest-listed-bot.test.ts` | [12](12-mascots-avatars.md) |
 | R (mobile/src/bots/phone-bot-outfit.test.ts -> ) | `mobile/src/bots/phone-bot-legacy-mascot.test.ts` | [12](12-mascots-avatars.md) |
 | M | `mobile/src/bots/sharing/MobileBotShareCreate.tsx` | [12](12-mascots-avatars.md) |
 | M | `mobile/src/bots/sharing/bot-share-receive-operations.ts` | [12](12-mascots-avatars.md) |
@@ -219,22 +219,22 @@ Total 1885 paths; 5 not matched to a non-merge commit (assigned to 17).
 | M | `mobile/src/bots/use-mobile-bot-group-dictation.tsx` | [09](09-mobile-app.md) |
 | M | `mobile/src/bots/use-mobile-bots-list-parts.tsx` | [08](08-desktop-chat-ux.md), [09](09-mobile-app.md) |
 | M | `mobile/src/bots/use-open-bot-home.ts` | [09](09-mobile-app.md) |
-| A | `mobile/src/bots/use-start-bot-chat.ts` | [15](15-build-ci-packaging-ratchets.md) |
-| M | `mobile/src/components/bottom-drawer/BottomDrawer.tsx` | [15](15-build-ci-packaging-ratchets.md) |
+| A | `mobile/src/bots/use-start-bot-chat.ts` | [02](02-bots-sidebar-chats.md), [09](09-mobile-app.md) |
+| M | `mobile/src/components/bottom-drawer/BottomDrawer.tsx` | [09](09-mobile-app.md) |
 | M | `mobile/src/components/bottom-drawer/bottom-drawer-modal-host.tsx` | [08](08-desktop-chat-ux.md) |
-| M | `mobile/src/components/bottom-drawer/mounted-bottom-drawer.tsx` | [15](15-build-ci-packaging-ratchets.md) |
-| M | `mobile/src/components/controls/MobileSegmentedControl.tsx` | [08](08-desktop-chat-ux.md), [15](15-build-ci-packaging-ratchets.md) |
+| M | `mobile/src/components/bottom-drawer/mounted-bottom-drawer.tsx` | [09](09-mobile-app.md) |
+| M | `mobile/src/components/controls/MobileSegmentedControl.tsx` | [08](08-desktop-chat-ux.md), [09](09-mobile-app.md) |
 | M | `mobile/src/components/feedback/LoadingSpinner.tsx` | [08](08-desktop-chat-ux.md) |
 | M | `mobile/src/components/icons/OrcaLogo.tsx` | [15](15-build-ci-packaging-ratchets.md) |
 | A | `mobile/src/components/list/FoldAllButton.tsx` | [09](09-mobile-app.md) |
 | M | `mobile/src/components/list/ListGroup.tsx` | [09](09-mobile-app.md), [15](15-build-ci-packaging-ratchets.md) |
 | M | `mobile/src/components/list/ListRow.tsx` | [08](08-desktop-chat-ux.md) |
 | A | `mobile/src/components/list/SectionIconButton.tsx` | [09](09-mobile-app.md) |
-| A | `mobile/src/components/list/long-press-accessibility.ts` | [15](15-build-ci-packaging-ratchets.md) |
+| A | `mobile/src/components/list/long-press-accessibility.ts` | [02](02-bots-sidebar-chats.md) |
 | M | `mobile/src/components/list/section-header-styles.ts` | [09](09-mobile-app.md), [15](15-build-ci-packaging-ratchets.md) |
 | M | `mobile/src/components/motion/use-working-motion.web.ts` | [08](08-desktop-chat-ux.md) |
-| M | `mobile/src/components/nav-bar/BottomSearchBar.tsx` | [15](15-build-ci-packaging-ratchets.md) |
-| M | `mobile/src/components/nav-bar/NavBar.tsx` | [09](09-mobile-app.md), [15](15-build-ci-packaging-ratchets.md) |
+| M | `mobile/src/components/nav-bar/BottomSearchBar.tsx` | [09](09-mobile-app.md) |
+| M | `mobile/src/components/nav-bar/NavBar.tsx` | [09](09-mobile-app.md) |
 | M | `mobile/src/components/nav-bar/NavBarButton.tsx` | [09](09-mobile-app.md) |
 | M | `mobile/src/components/nav-bar/PageTitle.tsx` | [09](09-mobile-app.md) |
 | M | `mobile/src/components/nav-bar/PullDownMenu.tsx` | [09](09-mobile-app.md) |
@@ -251,16 +251,16 @@ Total 1885 paths; 5 not matched to a non-merge commit (assigned to 17).
 | M | `mobile/src/files/explorer/MobileFileExplorerPanel.tsx` | [09](09-mobile-app.md) |
 | M | `mobile/src/files/preview/use-mobile-file-preview-back.ts` | [09](09-mobile-app.md) |
 | M | `mobile/src/files/session-documents/use-mobile-session-markdown-actions.ts` | [09](09-mobile-app.md) |
-| A | `mobile/src/fork-bots/MobileChatConditionBadge.tsx` | [08](08-desktop-chat-ux.md), [09](09-mobile-app.md), [15](15-build-ci-packaging-ratchets.md) |
+| A | `mobile/src/fork-bots/MobileChatConditionBadge.tsx` | [08](08-desktop-chat-ux.md), [09](09-mobile-app.md) |
 | A | `mobile/src/fork-bots/MobileChatProjectFooter.tsx` | [08](08-desktop-chat-ux.md), [10](10-usage-artifacts-worker-chats.md) |
-| A | `mobile/src/fork-bots/MobileChatSessionActionsSheet.tsx` | [08](08-desktop-chat-ux.md), [09](09-mobile-app.md), [15](15-build-ci-packaging-ratchets.md) |
-| A | `mobile/src/fork-bots/MobileForkChatActionBodies.tsx` | [08](08-desktop-chat-ux.md), [09](09-mobile-app.md), [15](15-build-ci-packaging-ratchets.md) |
-| A | `mobile/src/fork-bots/MobileSwitchProviderBody.tsx` | [15](15-build-ci-packaging-ratchets.md) |
+| A | `mobile/src/fork-bots/MobileChatSessionActionsSheet.tsx` | [08](08-desktop-chat-ux.md), [09](09-mobile-app.md) |
+| A | `mobile/src/fork-bots/MobileForkChatActionBodies.tsx` | [08](08-desktop-chat-ux.md), [09](09-mobile-app.md) |
+| A | `mobile/src/fork-bots/MobileSwitchProviderBody.tsx` | [09](09-mobile-app.md) |
 | A | `mobile/src/fork-bots/MobileUnreadCountBubble.tsx` | [09](09-mobile-app.md) |
 | A | `mobile/src/fork-bots/MobileWorkerChatNote.tsx` | [10](10-usage-artifacts-worker-chats.md) |
 | A | `mobile/src/fork-bots/fork-chat-menu-actions.ts` | [08](08-desktop-chat-ux.md), [09](09-mobile-app.md) |
 | A | `mobile/src/fork-bots/fork-chat-status-prompt.ts` | [08](08-desktop-chat-ux.md) |
-| A | `mobile/src/fork-bots/mobile-fork-chat-actions.ts` | [08](08-desktop-chat-ux.md), [09](09-mobile-app.md), [12](12-mascots-avatars.md), [15](15-build-ci-packaging-ratchets.md) |
+| A | `mobile/src/fork-bots/mobile-fork-chat-actions.ts` | [08](08-desktop-chat-ux.md), [09](09-mobile-app.md), [12](12-mascots-avatars.md) |
 | A | `mobile/src/fork-bots/mobile-fork-chat-context.tsx` | [08](08-desktop-chat-ux.md), [10](10-usage-artifacts-worker-chats.md) |
 | A | `mobile/src/fork-bots/mobile-switch-providers.ts` | [08](08-desktop-chat-ux.md), [09](09-mobile-app.md) |
 | A | `mobile/src/fork-bots/use-chat-options-sheet.tsx` | [08](08-desktop-chat-ux.md) |
@@ -270,31 +270,31 @@ Total 1885 paths; 5 not matched to a non-merge commit (assigned to 17).
 | D | `mobile/src/home/MobileHomeBots.tsx` | [09](09-mobile-app.md) |
 | M | `mobile/src/home/MobileHomeEmptyState.tsx` | [09](09-mobile-app.md) |
 | M | `mobile/src/home/MobileHomeHostList.tsx` | [09](09-mobile-app.md) |
-| M | `mobile/src/home/MobileHomeScreen.tsx` | [08](08-desktop-chat-ux.md), [09](09-mobile-app.md), [10](10-usage-artifacts-worker-chats.md), [15](15-build-ci-packaging-ratchets.md) |
-| M | `mobile/src/home/MobileHomeSectionHeading.tsx` | [15](15-build-ci-packaging-ratchets.md) |
+| M | `mobile/src/home/MobileHomeScreen.tsx` | [08](08-desktop-chat-ux.md), [09](09-mobile-app.md), [10](10-usage-artifacts-worker-chats.md) |
+| M | `mobile/src/home/MobileHomeSectionHeading.tsx` | [09](09-mobile-app.md) |
 | D | `mobile/src/home/MobileHomeTasksSection.tsx` | [09](09-mobile-app.md) |
-| M | `mobile/src/home/bots/MobileHomeBotRow.tsx` | [09](09-mobile-app.md), [11](11-audit-and-security-fixes.md), [15](15-build-ci-packaging-ratchets.md) |
-| A | `mobile/src/home/bots/MobileHomeFrozenAssistant.tsx` | [08](08-desktop-chat-ux.md), [15](15-build-ci-packaging-ratchets.md) |
+| M | `mobile/src/home/bots/MobileHomeBotRow.tsx` | [02](02-bots-sidebar-chats.md), [09](09-mobile-app.md), [12](12-mascots-avatars.md) |
+| A | `mobile/src/home/bots/MobileHomeFrozenAssistant.tsx` | [02](02-bots-sidebar-chats.md), [08](08-desktop-chat-ux.md) |
 | A | `mobile/src/home/bots/bot-chat-workspaces.ts` | [09](09-mobile-app.md) |
 | M | `mobile/src/home/bots/home-bot-row-views.ts` | [08](08-desktop-chat-ux.md), [09](09-mobile-app.md) |
 | M | `mobile/src/home/bots/home-bot-rows.ts` | [09](09-mobile-app.md) |
-| M | `mobile/src/home/bots/home-bots-query.ts` | [11](11-audit-and-security-fixes.md) |
-| A | `mobile/src/home/bots/use-home-bot-open.ts` | [15](15-build-ci-packaging-ratchets.md) |
-| A | `mobile/src/home/bots/use-home-bot-options.tsx` | [08](08-desktop-chat-ux.md), [15](15-build-ci-packaging-ratchets.md) |
-| A | `mobile/src/home/bots/use-start-home-bot-chat.ts` | [15](15-build-ci-packaging-ratchets.md) |
+| M | `mobile/src/home/bots/home-bots-query.ts` | [12](12-mascots-avatars.md) |
+| A | `mobile/src/home/bots/use-home-bot-open.ts` | [02](02-bots-sidebar-chats.md), [09](09-mobile-app.md) |
+| A | `mobile/src/home/bots/use-home-bot-options.tsx` | [02](02-bots-sidebar-chats.md), [08](08-desktop-chat-ux.md) |
+| A | `mobile/src/home/bots/use-start-home-bot-chat.ts` | [09](09-mobile-app.md) |
 | M | `mobile/src/home/home-list-styles.ts` | [08](08-desktop-chat-ux.md) |
 | A | `mobile/src/home/home-motion.ts` | [09](09-mobile-app.md) |
 | A | `mobile/src/home/menu/MobileHomeChatsPage.tsx` | [08](08-desktop-chat-ux.md), [09](09-mobile-app.md) |
 | A | `mobile/src/home/menu/MobileHomeComputersPage.tsx` | [09](09-mobile-app.md) |
 | A | `mobile/src/home/menu/MobileHomeMenu.tsx` | [08](08-desktop-chat-ux.md), [09](09-mobile-app.md) |
-| A | `mobile/src/home/menu/MobileHomeMenuBar.tsx` | [09](09-mobile-app.md), [15](15-build-ci-packaging-ratchets.md) |
+| A | `mobile/src/home/menu/MobileHomeMenuBar.tsx` | [09](09-mobile-app.md) |
 | A | `mobile/src/home/menu/MobileHomeMenuPage.tsx` | [09](09-mobile-app.md) |
-| A | `mobile/src/home/menu/MobileHomeMenuPageContent.tsx` | [09](09-mobile-app.md), [15](15-build-ci-packaging-ratchets.md) |
+| A | `mobile/src/home/menu/MobileHomeMenuPageContent.tsx` | [02](02-bots-sidebar-chats.md), [09](09-mobile-app.md) |
 | A | `mobile/src/home/menu/MobileHomeMenuRail.tsx` | [09](09-mobile-app.md) |
 | A | `mobile/src/home/menu/MobileHomeMenuRows.tsx` | [09](09-mobile-app.md) |
-| A | `mobile/src/home/menu/MobileHomeMenuSearchResults.tsx` | [08](08-desktop-chat-ux.md), [09](09-mobile-app.md), [11](11-audit-and-security-fixes.md) |
-| A | `mobile/src/home/menu/MobileHomeNeedsMePage.tsx` | [09](09-mobile-app.md), [15](15-build-ci-packaging-ratchets.md) |
-| A | `mobile/src/home/menu/MobileHomeRecentChats.tsx` | [08](08-desktop-chat-ux.md), [09](09-mobile-app.md), [11](11-audit-and-security-fixes.md) |
+| A | `mobile/src/home/menu/MobileHomeMenuSearchResults.tsx` | [08](08-desktop-chat-ux.md), [09](09-mobile-app.md), [12](12-mascots-avatars.md) |
+| A | `mobile/src/home/menu/MobileHomeNeedsMePage.tsx` | [02](02-bots-sidebar-chats.md), [09](09-mobile-app.md) |
+| A | `mobile/src/home/menu/MobileHomeRecentChats.tsx` | [08](08-desktop-chat-ux.md), [09](09-mobile-app.md), [12](12-mascots-avatars.md) |
 | A | `mobile/src/home/menu/MobileMenuBotsPanel.tsx` | [09](09-mobile-app.md) |
 | A | `mobile/src/home/menu/MobileMenuDrawer.tsx` | [08](08-desktop-chat-ux.md), [09](09-mobile-app.md) |
 | A | `mobile/src/home/menu/artifacts/MobileHomeArtifactsPage.tsx` | [09](09-mobile-app.md), [10](10-usage-artifacts-worker-chats.md) |
@@ -304,25 +304,25 @@ Total 1885 paths; 5 not matched to a non-merge commit (assigned to 17).
 | A | `mobile/src/home/menu/home-panes.ts` | [09](09-mobile-app.md) |
 | A | `mobile/src/home/menu/last-chat-store.ts` | [09](09-mobile-app.md) |
 | A | `mobile/src/home/menu/menu-drawer-panel.ts` | [09](09-mobile-app.md) |
-| A | `mobile/src/home/menu/menu-list-styles.ts` | [08](08-desktop-chat-ux.md), [09](09-mobile-app.md), [11](11-audit-and-security-fixes.md) |
-| A | `mobile/src/home/menu/needs-me.ts` | [09](09-mobile-app.md), [15](15-build-ci-packaging-ratchets.md) |
-| A | `mobile/src/home/menu/recent-chats.test.ts` | [15](15-build-ci-packaging-ratchets.md) |
-| A | `mobile/src/home/menu/recent-chats.ts` | [08](08-desktop-chat-ux.md), [09](09-mobile-app.md), [15](15-build-ci-packaging-ratchets.md) |
+| A | `mobile/src/home/menu/menu-list-styles.ts` | [08](08-desktop-chat-ux.md), [09](09-mobile-app.md), [12](12-mascots-avatars.md) |
+| A | `mobile/src/home/menu/needs-me.ts` | [09](09-mobile-app.md) |
+| A | `mobile/src/home/menu/recent-chats.test.ts` | [09](09-mobile-app.md) |
+| A | `mobile/src/home/menu/recent-chats.ts` | [08](08-desktop-chat-ux.md), [09](09-mobile-app.md) |
 | A | `mobile/src/home/menu/use-home-menu-search.ts` | [09](09-mobile-app.md) |
 | A | `mobile/src/home/menu/use-home-tasks-open.tsx` | [09](09-mobile-app.md) |
 | A | `mobile/src/home/menu/use-menu-drawer-option-sheets.tsx` | [08](08-desktop-chat-ux.md) |
-| A | `mobile/src/home/new-chat/MobileNewChatPanel.tsx` | [09](09-mobile-app.md), [11](11-audit-and-security-fixes.md), [15](15-build-ci-packaging-ratchets.md) |
-| A | `mobile/src/home/new-chat/use-new-chat.ts` | [09](09-mobile-app.md), [15](15-build-ci-packaging-ratchets.md) |
+| A | `mobile/src/home/new-chat/MobileNewChatPanel.tsx` | [09](09-mobile-app.md), [12](12-mascots-avatars.md) |
+| A | `mobile/src/home/new-chat/use-new-chat.ts` | [09](09-mobile-app.md) |
 | R (mobile/src/home/tabs/MobileHomeAutomationRows.tsx -> ) | `mobile/src/home/pages/MobileHomeAutomationRows.tsx` | [09](09-mobile-app.md) |
 | R (mobile/src/home/tabs/MobileHomeBotsBottomBar.tsx -> ) | `mobile/src/home/pages/MobileHomeBotsBottomBar.tsx` | [09](09-mobile-app.md) |
-| R (mobile/src/home/tabs/MobileHomeBotsTab.tsx -> ) | `mobile/src/home/pages/MobileHomeBotsPage.tsx` | [08](08-desktop-chat-ux.md), [09](09-mobile-app.md), [15](15-build-ci-packaging-ratchets.md) |
-| A | `mobile/src/home/pages/MobileHomeBotsUpdateRows.tsx` | [15](15-build-ci-packaging-ratchets.md) |
+| R (mobile/src/home/tabs/MobileHomeBotsTab.tsx -> ) | `mobile/src/home/pages/MobileHomeBotsPage.tsx` | [02](02-bots-sidebar-chats.md), [08](08-desktop-chat-ux.md), [09](09-mobile-app.md) |
+| A | `mobile/src/home/pages/MobileHomeBotsUpdateRows.tsx` | [02](02-bots-sidebar-chats.md) |
 | R (mobile/src/home/tabs/MobileHomeFab.tsx -> ) | `mobile/src/home/pages/MobileHomeFab.tsx` | [09](09-mobile-app.md) |
 | R (mobile/src/home/tabs/MobileHomeTabComputer.tsx -> ) | `mobile/src/home/pages/MobileHomePageComputer.tsx` | [09](09-mobile-app.md) |
 | R (mobile/src/home/tabs/MobileHomeTabEmpty.tsx -> ) | `mobile/src/home/pages/MobileHomePageEmpty.tsx` | [09](09-mobile-app.md) |
 | R (mobile/src/home/tabs/MobileHomeTabHeader.tsx -> ) | `mobile/src/home/pages/MobileHomePageHeader.tsx` | [09](09-mobile-app.md) |
 | R (mobile/src/home/tabs/MobileHomeAgentsBottomBar.tsx -> ) | `mobile/src/home/pages/MobileHomeProjectsBottomBar.tsx` | [09](09-mobile-app.md) |
-| R (mobile/src/home/tabs/MobileHomeAgentsTab.tsx -> ) | `mobile/src/home/pages/MobileHomeProjectsPage.tsx` | [09](09-mobile-app.md), [15](15-build-ci-packaging-ratchets.md) |
+| R (mobile/src/home/tabs/MobileHomeAgentsTab.tsx -> ) | `mobile/src/home/pages/MobileHomeProjectsPage.tsx` | [09](09-mobile-app.md) |
 | R (mobile/src/home/tabs/MobileHomeAutomationsTab.tsx -> ) | `mobile/src/home/pages/MobileHomeScheduledPage.tsx` | [09](09-mobile-app.md) |
 | A | `mobile/src/home/pages/MobileHomeUsageMeter.tsx` | [09](09-mobile-app.md) |
 | R (mobile/src/home/tabs/MobileHomeUsageTab.tsx -> ) | `mobile/src/home/pages/MobileHomeUsageView.tsx` | [09](09-mobile-app.md), [10](10-usage-artifacts-worker-chats.md) |
@@ -330,7 +330,7 @@ Total 1885 paths; 5 not matched to a non-merge commit (assigned to 17).
 | A | `mobile/src/home/pages/home-usage-cards.test.ts` | [09](09-mobile-app.md) |
 | R (mobile/src/home/tabs/home-usage-cards.ts -> ) | `mobile/src/home/pages/home-usage-cards.ts` | [09](09-mobile-app.md), [10](10-usage-artifacts-worker-chats.md) |
 | R (mobile/src/home/tabs/mobile-home-usage-styles.ts -> ) | `mobile/src/home/pages/mobile-home-usage-styles.ts` | [09](09-mobile-app.md) |
-| A | `mobile/src/home/pages/use-project-list-collapsed.ts` | [09](09-mobile-app.md), [15](15-build-ci-packaging-ratchets.md) |
+| A | `mobile/src/home/pages/use-project-list-collapsed.ts` | [09](09-mobile-app.md) |
 | D | `mobile/src/home/tabs/MobileHomeFeedTab.tsx` | [09](09-mobile-app.md) |
 | D | `mobile/src/home/tabs/MobileHomeTabBar.tsx` | [09](09-mobile-app.md) |
 | D | `mobile/src/home/tabs/home-tab-icons.tsx` | [09](09-mobile-app.md) |
@@ -343,26 +343,26 @@ Total 1885 paths; 5 not matched to a non-merge commit (assigned to 17).
 | M | `mobile/src/home/use-mobile-home-host-connections.ts` | [09](09-mobile-app.md) |
 | M | `mobile/src/host-list-action-sheet-actions.ts` | [09](09-mobile-app.md) |
 | M | `mobile/src/host-screen/host-screen-header.tsx` | [09](09-mobile-app.md) |
-| M | `mobile/src/host-screen/host-screen-overlays.tsx` | [08](08-desktop-chat-ux.md), [09](09-mobile-app.md), [15](15-build-ci-packaging-ratchets.md) |
+| M | `mobile/src/host-screen/host-screen-overlays.tsx` | [08](08-desktop-chat-ux.md), [09](09-mobile-app.md) |
 | M | `mobile/src/host-screen/host-screen-secondary-styles.ts` | [09](09-mobile-app.md) |
 | A | `mobile/src/host-screen/use-computer-settings-grant.ts` | [09](09-mobile-app.md) |
 | A | `mobile/src/host-screen/use-computer-settings-grant.web.ts` | [09](09-mobile-app.md) |
 | M | `mobile/src/host-screen/use-host-screen-controller.ts` | [09](09-mobile-app.md) |
 | M | `mobile/src/host-screen/use-host-screen-state.ts` | [09](09-mobile-app.md) |
 | M | `mobile/src/host-screen/view-settings/use-host-view-settings.ts` | [09](09-mobile-app.md) |
-| M | `mobile/src/host-screen/workspace-actions/use-host-worktree-actions.ts` | [15](15-build-ci-packaging-ratchets.md) |
+| M | `mobile/src/host-screen/workspace-actions/use-host-worktree-actions.ts` | [02](02-bots-sidebar-chats.md) |
 | M | `mobile/src/host-screen/workspace-actions/use-workspace-notification-mutes.ts` | [09](09-mobile-app.md) |
 | M | `mobile/src/host-screen/workspace-actions/use-workspace-row-menu-actions.ts` | [09](09-mobile-app.md) |
 | A | `mobile/src/host-screen/workspace-list/host-projects-section.ts` | [09](09-mobile-app.md) |
 | M | `mobile/src/host-screen/workspace-list/host-section-header.tsx` | [09](09-mobile-app.md) |
-| M | `mobile/src/host-screen/workspace-list/host-workspace-list.tsx` | [09](09-mobile-app.md), [15](15-build-ci-packaging-ratchets.md) |
-| A | `mobile/src/host-screen/workspace-list/use-host-bot-new-chat.ts` | [15](15-build-ci-packaging-ratchets.md) |
-| A | `mobile/src/host-screen/workspace-list/use-host-bot-options.tsx` | [15](15-build-ci-packaging-ratchets.md) |
+| M | `mobile/src/host-screen/workspace-list/host-workspace-list.tsx` | [02](02-bots-sidebar-chats.md), [09](09-mobile-app.md) |
+| A | `mobile/src/host-screen/workspace-list/use-host-bot-new-chat.ts` | [09](09-mobile-app.md) |
+| A | `mobile/src/host-screen/workspace-list/use-host-bot-options.tsx` | [02](02-bots-sidebar-chats.md) |
 | A | `mobile/src/host-screen/workspace-list/use-host-fold-all.ts` | [09](09-mobile-app.md) |
 | M | `mobile/src/host-screen/workspace-list/use-host-list-sections.ts` | [09](09-mobile-app.md) |
 | M | `mobile/src/i18n/en-runtime-required.json` | [09](09-mobile-app.md), [14](14-willy-owner-authority.md) |
 | M | `mobile/src/i18n/locales/de.json` | [09](09-mobile-app.md), [12](12-mascots-avatars.md), [14](14-willy-owner-authority.md) |
-| M | `mobile/src/i18n/locales/en.json` | [08](08-desktop-chat-ux.md), [09](09-mobile-app.md), [10](10-usage-artifacts-worker-chats.md), [12](12-mascots-avatars.md), [13](13-needs-you-cards.md), [14](14-willy-owner-authority.md), [15](15-build-ci-packaging-ratchets.md) |
+| M | `mobile/src/i18n/locales/en.json` | [08](08-desktop-chat-ux.md), [09](09-mobile-app.md), [10](10-usage-artifacts-worker-chats.md), [12](12-mascots-avatars.md), [13](13-needs-you-cards.md), [14](14-willy-owner-authority.md) |
 | M | `mobile/src/i18n/locales/es.json` | [09](09-mobile-app.md), [12](12-mascots-avatars.md), [14](14-willy-owner-authority.md) |
 | M | `mobile/src/i18n/locales/fr.json` | [09](09-mobile-app.md), [12](12-mascots-avatars.md), [14](14-willy-owner-authority.md) |
 | M | `mobile/src/i18n/locales/ja.json` | [09](09-mobile-app.md), [12](12-mascots-avatars.md), [14](14-willy-owner-authority.md) |
@@ -393,11 +393,11 @@ Total 1885 paths; 5 not matched to a non-merge commit (assigned to 17).
 | A | `mobile/src/mobile-web-shell/header-rail/MobilePageBarRail.tsx` | [09](09-mobile-app.md) |
 | A | `mobile/src/mobile-web-shell/header-rail/page-bar-rail-icons.ts` | [09](09-mobile-app.md), [15](15-build-ci-packaging-ratchets.md) |
 | A | `mobile/src/mobile-web-shell/header-rail/use-shell-header-rail.tsx` | [09](09-mobile-app.md) |
-| A | `mobile/src/mobile-web-shell/host-bridge/bridge-host-bot-edits.test.ts` | [11](11-audit-and-security-fixes.md) |
+| A | `mobile/src/mobile-web-shell/host-bridge/bridge-host-bot-edits.test.ts` | [12](12-mascots-avatars.md) |
 | M | `mobile/src/mobile-web-shell/host-bridge/bridge-host-contract.ts` | [09](09-mobile-app.md) |
 | A | `mobile/src/mobile-web-shell/host-bridge/bridge-host-rail-claims.ts` | [09](09-mobile-app.md) |
-| M | `mobile/src/mobile-web-shell/host-bridge/bridge-host-requests.ts` | [11](11-audit-and-security-fixes.md) |
-| M | `mobile/src/mobile-web-shell/host-bridge/bridge-host.ts` | [09](09-mobile-app.md), [11](11-audit-and-security-fixes.md) |
+| M | `mobile/src/mobile-web-shell/host-bridge/bridge-host-requests.ts` | [12](12-mascots-avatars.md) |
+| M | `mobile/src/mobile-web-shell/host-bridge/bridge-host.ts` | [09](09-mobile-app.md), [12](12-mascots-avatars.md) |
 | M | `mobile/src/mobile-web-shell/host-bridge/bridge-page-readers.ts` | [09](09-mobile-app.md) |
 | M | `mobile/src/mobile-web-shell/host-streams/bridge-host-notify.ts` | [09](09-mobile-app.md) |
 | A | `mobile/src/mobile-web-shell/native-capabilities/use-shell-native-verbs.ts` | [09](09-mobile-app.md) |
@@ -422,7 +422,7 @@ Total 1885 paths; 5 not matched to a non-merge commit (assigned to 17).
 | D | `mobile/src/session/SessionDockColumn.tsx` | [09](09-mobile-app.md) |
 | A | `mobile/src/session/dock-close-as-back.ts` | [09](09-mobile-app.md) |
 | A | `mobile/src/session/lazy-session-panel-content.ts` | [09](09-mobile-app.md) |
-| M | `mobile/src/session/mobile-session-item-target.ts` | [08](08-desktop-chat-ux.md), [09](09-mobile-app.md), [15](15-build-ci-packaging-ratchets.md) |
+| M | `mobile/src/session/mobile-session-item-target.ts` | [02](02-bots-sidebar-chats.md), [08](08-desktop-chat-ux.md), [09](09-mobile-app.md) |
 | A | `mobile/src/session/native-chat/MobileNativeChatChainedOverlay.tsx` | [08](08-desktop-chat-ux.md) |
 | M | `mobile/src/session/native-chat/MobileNativeChatView.tsx` | [08](08-desktop-chat-ux.md), [10](10-usage-artifacts-worker-chats.md) |
 | M | `mobile/src/session/native-chat/MobileSessionBotIdentity.tsx` | [08](08-desktop-chat-ux.md) |
@@ -441,7 +441,7 @@ Total 1885 paths; 5 not matched to a non-merge commit (assigned to 17).
 | A | `mobile/src/session/native-chat/composer/suggested-replies/MobileSuggestedReplyHint.tsx` | [08](08-desktop-chat-ux.md) |
 | A | `mobile/src/session/native-chat/composer/suggested-replies/mobile-suggested-reply-store.ts` | [08](08-desktop-chat-ux.md) |
 | A | `mobile/src/session/native-chat/composer/suggested-replies/use-mobile-suggested-reply-prefill.ts` | [08](08-desktop-chat-ux.md) |
-| M | `mobile/src/session/native-chat/input/session-options/MobileNativeChatSessionOptionPickers.tsx` | [08](08-desktop-chat-ux.md), [15](15-build-ci-packaging-ratchets.md) |
+| M | `mobile/src/session/native-chat/input/session-options/MobileNativeChatSessionOptionPickers.tsx` | [08](08-desktop-chat-ux.md), [09](09-mobile-app.md) |
 | A | `mobile/src/session/native-chat/input/session-options/mobile-native-chat-session-option-home-row.tsx` | [08](08-desktop-chat-ux.md) |
 | M | `mobile/src/session/native-chat/input/session-options/use-mobile-native-chat-picker-presentation.ts` | [08](08-desktop-chat-ux.md) |
 | M | `mobile/src/session/native-chat/mobile-native-chat-controller-contract.ts` | [08](08-desktop-chat-ux.md) |
@@ -466,11 +466,11 @@ Total 1885 paths; 5 not matched to a non-merge commit (assigned to 17).
 | M | `mobile/src/session/session-panel-host.ts` | [09](09-mobile-app.md) |
 | A | `mobile/src/session/session-tab-count.ts` | [09](09-mobile-app.md) |
 | D | `mobile/src/session/tabs/MobileSessionOtherWorkspaces.tsx` | [09](09-mobile-app.md) |
-| M | `mobile/src/session/tabs/MobileSessionSidebar.tsx` | [08](08-desktop-chat-ux.md), [09](09-mobile-app.md), [15](15-build-ci-packaging-ratchets.md) |
+| M | `mobile/src/session/tabs/MobileSessionSidebar.tsx` | [08](08-desktop-chat-ux.md), [09](09-mobile-app.md) |
 | M | `mobile/src/session/tabs/MobileSessionSidebarPlaces.tsx` | [09](09-mobile-app.md) |
-| M | `mobile/src/session/tabs/MobileSessionSidebarRow.tsx` | [08](08-desktop-chat-ux.md), [15](15-build-ci-packaging-ratchets.md) |
+| M | `mobile/src/session/tabs/MobileSessionSidebarRow.tsx` | [08](08-desktop-chat-ux.md), [09](09-mobile-app.md) |
 | M | `mobile/src/session/tabs/MobileSessionSidebarStage.tsx` | [09](09-mobile-app.md) |
-| M | `mobile/src/session/tabs/MobileSessionSidebarTabs.tsx` | [08](08-desktop-chat-ux.md), [09](09-mobile-app.md), [15](15-build-ci-packaging-ratchets.md) |
+| M | `mobile/src/session/tabs/MobileSessionSidebarTabs.tsx` | [08](08-desktop-chat-ux.md), [09](09-mobile-app.md) |
 | M | `mobile/src/session/tabs/MobileSessionTabsButton.tsx` | [09](09-mobile-app.md) |
 | M | `mobile/src/session/tabs/mobile-session-last-tabs.ts` | [08](08-desktop-chat-ux.md) |
 | D | `mobile/src/session/tabs/mobile-session-other-workspaces.ts` | [09](09-mobile-app.md) |
@@ -484,10 +484,10 @@ Total 1885 paths; 5 not matched to a non-merge commit (assigned to 17).
 | A | `mobile/src/session/use-menu-drawer-grant.ts` | [09](09-mobile-app.md) |
 | A | `mobile/src/session/use-menu-drawer-grant.web.ts` | [09](09-mobile-app.md) |
 | D | `mobile/src/session/use-mobile-dock-resize.ts` | [09](09-mobile-app.md) |
-| M | `mobile/src/session/use-mobile-session-bot.tsx` | [09](09-mobile-app.md), [15](15-build-ci-packaging-ratchets.md) |
-| M | `mobile/src/session/use-mobile-session-controller.ts` | [08](08-desktop-chat-ux.md), [09](09-mobile-app.md), [15](15-build-ci-packaging-ratchets.md) |
+| M | `mobile/src/session/use-mobile-session-bot.tsx` | [02](02-bots-sidebar-chats.md), [09](09-mobile-app.md) |
+| M | `mobile/src/session/use-mobile-session-controller.ts` | [02](02-bots-sidebar-chats.md), [08](08-desktop-chat-ux.md), [09](09-mobile-app.md) |
 | M | `mobile/src/session/use-mobile-session-foundation.ts` | [09](09-mobile-app.md) |
-| M | `mobile/src/session/use-mobile-session-item-link.ts` | [08](08-desktop-chat-ux.md), [09](09-mobile-app.md), [15](15-build-ci-packaging-ratchets.md) |
+| M | `mobile/src/session/use-mobile-session-item-link.ts` | [02](02-bots-sidebar-chats.md), [08](08-desktop-chat-ux.md), [09](09-mobile-app.md) |
 | M | `mobile/src/session/use-mobile-session-panel-route-actions.tsx` | [09](09-mobile-app.md) |
 | M | `mobile/src/session/use-mobile-structured-session-opening.ts` | [09](09-mobile-app.md), [10](10-usage-artifacts-worker-chats.md) |
 | A | `mobile/src/session/use-session-header-rail.ts` | [09](09-mobile-app.md) |
@@ -532,9 +532,9 @@ Total 1885 paths; 5 not matched to a non-merge commit (assigned to 17).
 | M | `mobile/src/worktree/agent-lineage/presentation/WorktreeAgentList.tsx` | [08](08-desktop-chat-ux.md), [09](09-mobile-app.md) |
 | M | `mobile/src/worktree/agent-lineage/presentation/WorktreeAgentRow.tsx` | [08](08-desktop-chat-ux.md), [09](09-mobile-app.md) |
 | M | `mobile/src/worktree/agent-lineage/presentation/WorktreeAgentSummary.tsx` | [09](09-mobile-app.md) |
-| M | `mobile/src/worktree/catalog/home-host-worktree-fetch.ts` | [11](11-audit-and-security-fixes.md) |
-| M | `mobile/src/worktree/catalog/home-worktree-info.ts` | [08](08-desktop-chat-ux.md), [11](11-audit-and-security-fixes.md) |
-| M | `mobile/src/worktree/row-presentation/WorktreeListRow.tsx` | [08](08-desktop-chat-ux.md), [09](09-mobile-app.md), [15](15-build-ci-packaging-ratchets.md) |
+| M | `mobile/src/worktree/catalog/home-host-worktree-fetch.ts` | [12](12-mascots-avatars.md) |
+| M | `mobile/src/worktree/catalog/home-worktree-info.ts` | [08](08-desktop-chat-ux.md), [12](12-mascots-avatars.md) |
+| M | `mobile/src/worktree/row-presentation/WorktreeListRow.tsx` | [02](02-bots-sidebar-chats.md), [08](08-desktop-chat-ux.md), [09](09-mobile-app.md) |
 | M | `mobile/src/worktree/row-presentation/worktree-list-row-styles.ts` | [08](08-desktop-chat-ux.md), [09](09-mobile-app.md) |
 | M | `mobile/src/worktree/workspace-list/workspace-list-types.ts` | [09](09-mobile-app.md) |
 | M | `mobile/web-entry/index.tsx` | [08](08-desktop-chat-ux.md) |
@@ -710,10 +710,10 @@ Total 1885 paths; 5 not matched to a non-merge commit (assigned to 17).
 | M | `src/main/browser/desktop-browser-bridge/desktop-browser-bridge-host-files.ts` | [11](11-audit-and-security-fixes.md) |
 | M | `src/main/browser/network/tunnels/browser-network-tunnel-destination-policy.test.ts` | [11](11-audit-and-security-fixes.md) |
 | M | `src/main/browser/network/tunnels/browser-network-tunnel-destination-policy.ts` | [11](11-audit-and-security-fixes.md) |
-| M | `src/main/claude/child-process/claude-agent-sdk-process-spawn.ts` | [11](11-audit-and-security-fixes.md), [15](15-build-ci-packaging-ratchets.md) |
+| M | `src/main/claude/child-process/claude-agent-sdk-process-spawn.ts` | [04](04-bots-agent-config-memory-fencing.md), [11](11-audit-and-security-fixes.md) |
 | M | `src/main/claude/relay/claude-kept-agent-connection.ts` | [11](11-audit-and-security-fixes.md) |
-| A | `src/main/claude/relay/claude-kept-plugins.test.ts` | [15](15-build-ci-packaging-ratchets.md) |
-| M | `src/main/claude/relay/claude-relay-kept-mode.ts` | [11](11-audit-and-security-fixes.md), [15](15-build-ci-packaging-ratchets.md) |
+| A | `src/main/claude/relay/claude-kept-plugins.test.ts` | [04](04-bots-agent-config-memory-fencing.md) |
+| M | `src/main/claude/relay/claude-relay-kept-mode.ts` | [04](04-bots-agent-config-memory-fencing.md), [11](11-audit-and-security-fixes.md) |
 | M | `src/main/claude/structured/claude-structured-session-adapter.ts` | [08](08-desktop-chat-ux.md) |
 | M | `src/main/claude/structured/claude-structured-session-state.ts` | [08](08-desktop-chat-ux.md) |
 | M | `src/main/claude/structured/launch/claude-bot-session-options.ts` | [04](04-bots-agent-config-memory-fencing.md), [06](06-assistant-asks-safety.md) |
@@ -858,7 +858,7 @@ Total 1885 paths; 5 not matched to a non-merge commit (assigned to 17).
 | A | `src/main/fork-bots/fork-bot-agent-rules.ts` | [04](04-bots-agent-config-memory-fencing.md) |
 | A | `src/main/fork-bots/fork-bot-home-files.test.ts` | [04](04-bots-agent-config-memory-fencing.md), [11](11-audit-and-security-fixes.md) |
 | A | `src/main/fork-bots/fork-bot-home-files.ts` | [04](04-bots-agent-config-memory-fencing.md), [11](11-audit-and-security-fixes.md) |
-| A | `src/main/fork-bots/fork-bot-plugins.ts` | [04](04-bots-agent-config-memory-fencing.md), [15](15-build-ci-packaging-ratchets.md) |
+| A | `src/main/fork-bots/fork-bot-plugins.ts` | [04](04-bots-agent-config-memory-fencing.md) |
 | A | `src/main/fork-bots/fork-bot-skill-switches.ts` | [04](04-bots-agent-config-memory-fencing.md) |
 | A | `src/main/fork-bots/fork-bot-tools.ts` | [03](03-bots-callers-projects-handover.md), [04](04-bots-agent-config-memory-fencing.md) |
 | A | `src/main/fork-bots/fork-bots-changed.ts` | [03](03-bots-callers-projects-handover.md) |
@@ -1062,11 +1062,11 @@ Total 1885 paths; 5 not matched to a non-merge commit (assigned to 17).
 | M | `src/main/runtime/mobile-desktop-relay/relayed-phone-frames.test.ts` | [11](11-audit-and-security-fixes.md) |
 | M | `src/main/runtime/mobile-desktop-relay/relayed-phone-frames.ts` | [11](11-audit-and-security-fixes.md) |
 | A | `src/main/runtime/mobile-desktop-relay/relayed-phone-identity-rewrite.ts` | [11](11-audit-and-security-fixes.md) |
-| M | `src/main/runtime/orchestration/db/worker-terminal/worker-terminal-resource-store.ts` | [15](15-build-ci-packaging-ratchets.md) |
+| M | `src/main/runtime/orchestration/db/worker-terminal/worker-terminal-resource-store.ts` | [09](09-mobile-app.md) |
 | M | `src/main/runtime/orchestration/federation/peer-mail/peer-mail-sender-snapshot.ts` | [12](12-mascots-avatars.md) |
 | M | `src/main/runtime/orchestration/terminal-authority/structured-sessions/structured-worker-custody.ts` | [08](08-desktop-chat-ux.md) |
-| A | `src/main/runtime/orchestration/terminal-authority/structured-sessions/structured-worker-identity-read.test.ts` | [15](15-build-ci-packaging-ratchets.md) |
-| A | `src/main/runtime/orchestration/terminal-authority/structured-sessions/structured-worker-identity-read.ts` | [15](15-build-ci-packaging-ratchets.md) |
+| A | `src/main/runtime/orchestration/terminal-authority/structured-sessions/structured-worker-identity-read.test.ts` | [09](09-mobile-app.md) |
+| A | `src/main/runtime/orchestration/terminal-authority/structured-sessions/structured-worker-identity-read.ts` | [09](09-mobile-app.md) |
 | M | `src/main/runtime/orchestration/turn-delivery/send-agent-turn.ts` | [08](08-desktop-chat-ux.md) |
 | A | `src/main/runtime/orchestration/workers/worker-chat-read-only.test.ts` | [10](10-usage-artifacts-worker-chats.md) |
 | A | `src/main/runtime/orchestration/workers/worker-chat-read-only.ts` | [10](10-usage-artifacts-worker-chats.md) |
@@ -1121,7 +1121,7 @@ Total 1885 paths; 5 not matched to a non-merge commit (assigned to 17).
 | M | `src/main/runtime/rpc/methods/orchestration/messaging/bot-request-send.ts` | [03](03-bots-callers-projects-handover.md) |
 | M | `src/main/runtime/rpc/methods/orchestration/messaging/bot-status-note.test.ts` | [02](02-bots-sidebar-chats.md) |
 | M | `src/main/runtime/rpc/methods/orchestration/structured-workers/orchestration-structured-worker-session.ts` | [03](03-bots-callers-projects-handover.md) |
-| M | `src/main/runtime/rpc/methods/orchestration/worker/session-worker-projection.ts` | [15](15-build-ci-packaging-ratchets.md) |
+| M | `src/main/runtime/rpc/methods/orchestration/worker/session-worker-projection.ts` | [09](09-mobile-app.md) |
 | M | `src/main/runtime/rpc/methods/orchestration/worker/start/local-worker-start-dispatch.ts` | [03](03-bots-callers-projects-handover.md), [10](10-usage-artifacts-worker-chats.md), [14](14-willy-owner-authority.md) |
 | M | `src/main/runtime/rpc/methods/orchestration/worker/start/local-worker-start.ts` | [03](03-bots-callers-projects-handover.md), [04](04-bots-agent-config-memory-fencing.md) |
 | M | `src/main/runtime/rpc/methods/orchestration/worker/start/placement/folder-worktree-placement.ts` | [04](04-bots-agent-config-memory-fencing.md), [14](14-willy-owner-authority.md) |
@@ -1159,9 +1159,9 @@ Total 1885 paths; 5 not matched to a non-merge commit (assigned to 17).
 | M | `src/main/runtime/session-tabs/publication/session-tabs-change-publication.ts` | [10](10-usage-artifacts-worker-chats.md) |
 | M | `src/main/runtime/terminal/query/pty-terminal-summary.ts` | [05](05-pairing-and-assistant-core.md) |
 | M | `src/main/runtime/workspaces/catalog/runtime-workspace-change-events.ts` | [03](03-bots-callers-projects-handover.md) |
-| M | `src/main/runtime/workspaces/process-listing/runtime-worktree-agent-rows.ts` | [15](15-build-ci-packaging-ratchets.md) |
-| A | `src/main/runtime/workspaces/process-listing/runtime-worktree-worker-record.ts` | [15](15-build-ci-packaging-ratchets.md) |
-| M | `src/main/runtime/workspaces/process-listing/workspace-process-listing.ts` | [04](04-bots-agent-config-memory-fencing.md), [08](08-desktop-chat-ux.md), [15](15-build-ci-packaging-ratchets.md) |
+| M | `src/main/runtime/workspaces/process-listing/runtime-worktree-agent-rows.ts` | [09](09-mobile-app.md) |
+| A | `src/main/runtime/workspaces/process-listing/runtime-worktree-worker-record.ts` | [09](09-mobile-app.md) |
+| M | `src/main/runtime/workspaces/process-listing/workspace-process-listing.ts` | [04](04-bots-agent-config-memory-fencing.md), [08](08-desktop-chat-ux.md), [09](09-mobile-app.md) |
 | M | `src/main/source-control/forge-provider.ts` | [11](11-audit-and-security-fixes.md) |
 | M | `src/main/source-control/hosted-review-creation-provider.ts` | [11](11-audit-and-security-fixes.md) |
 | A | `src/main/ssh/config/ssh-g-config-resolution.test.ts` | [11](11-audit-and-security-fixes.md) |
@@ -1219,16 +1219,16 @@ Total 1885 paths; 5 not matched to a non-merge commit (assigned to 17).
 | M | `src/renderer/src/components/bots/BotChatRowControls.tsx` | [08](08-desktop-chat-ux.md) |
 | M | `src/renderer/src/components/bots/BotChatRowMenu.tsx` | [02](02-bots-sidebar-chats.md), [08](08-desktop-chat-ux.md) |
 | M | `src/renderer/src/components/bots/BotChatTreeGroup.tsx` | [04](04-bots-agent-config-memory-fencing.md), [08](08-desktop-chat-ux.md) |
-| M | `src/renderer/src/components/bots/BotChatTreeWorkerRow.tsx` | [04](04-bots-agent-config-memory-fencing.md), [15](15-build-ci-packaging-ratchets.md) |
+| M | `src/renderer/src/components/bots/BotChatTreeWorkerRow.tsx` | [04](04-bots-agent-config-memory-fencing.md), [08](08-desktop-chat-ux.md) |
 | M | `src/renderer/src/components/bots/BotChatsPanel.tsx` | [04](04-bots-agent-config-memory-fencing.md) |
 | M | `src/renderer/src/components/bots/BotCollapsedPreview.fixture.tsx` | [12](12-mascots-avatars.md) |
-| M | `src/renderer/src/components/bots/BotCollapsedPreview.tsx` | [15](15-build-ci-packaging-ratchets.md) |
+| M | `src/renderer/src/components/bots/BotCollapsedPreview.tsx` | [02](02-bots-sidebar-chats.md) |
 | M | `src/renderer/src/components/bots/BotFirstScreen.tsx` | [12](12-mascots-avatars.md) |
 | M | `src/renderer/src/components/bots/BotGroupFaceCluster.tsx` | [12](12-mascots-avatars.md) |
 | M | `src/renderer/src/components/bots/BotGroupMemberRow.tsx` | [08](08-desktop-chat-ux.md) |
 | M | `src/renderer/src/components/bots/BotGroupMembersDialog.fixture.tsx` | [12](12-mascots-avatars.md) |
 | M | `src/renderer/src/components/bots/BotGroupMembersDialog.tsx` | [03](03-bots-callers-projects-handover.md) |
-| M | `src/renderer/src/components/bots/BotGroupPanelHeader.tsx` | [15](15-build-ci-packaging-ratchets.md) |
+| M | `src/renderer/src/components/bots/BotGroupPanelHeader.tsx` | [02](02-bots-sidebar-chats.md) |
 | M | `src/renderer/src/components/bots/BotGroupRemoteAsk.fixture.tsx` | [12](12-mascots-avatars.md) |
 | M | `src/renderer/src/components/bots/BotGroupRemoteAsk.test.tsx` | [12](12-mascots-avatars.md) |
 | M | `src/renderer/src/components/bots/BotGroupRemoteAsk.tsx` | [12](12-mascots-avatars.md) |
@@ -1282,12 +1282,12 @@ Total 1885 paths; 5 not matched to a non-merge commit (assigned to 17).
 | M | `src/renderer/src/components/bots/bot-new-chat-search-options.ts` | [02](02-bots-sidebar-chats.md) |
 | D | `src/renderer/src/components/bots/bot-outfit-art.test.ts` | [12](12-mascots-avatars.md) |
 | D | `src/renderer/src/components/bots/bot-outfit-art.ts` | [12](12-mascots-avatars.md) |
-| M | `src/renderer/src/components/bots/bot-palette-open-focus.ts` | [15](15-build-ci-packaging-ratchets.md) |
-| M | `src/renderer/src/components/bots/bot-palette-source.tsx` | [15](15-build-ci-packaging-ratchets.md) |
+| M | `src/renderer/src/components/bots/bot-palette-open-focus.ts` | [02](02-bots-sidebar-chats.md) |
+| M | `src/renderer/src/components/bots/bot-palette-source.tsx` | [02](02-bots-sidebar-chats.md) |
 | M | `src/renderer/src/components/bots/bot-picture-face-order.ts` | [12](12-mascots-avatars.md) |
 | M | `src/renderer/src/components/bots/bot-picture-ops.ts` | [12](12-mascots-avatars.md) |
 | M | `src/renderer/src/components/bots/bot-preview-indicators.tsx` | [08](08-desktop-chat-ux.md) |
-| M | `src/renderer/src/components/bots/bot-session-open.ts` | [15](15-build-ci-packaging-ratchets.md) |
+| M | `src/renderer/src/components/bots/bot-session-open.ts` | [02](02-bots-sidebar-chats.md) |
 | M | `src/renderer/src/components/bots/bot-sidebar-entry-fixture.tsx` | [12](12-mascots-avatars.md) |
 | M | `src/renderer/src/components/bots/bot-sidebar-virtual-scroll.ts` | [08](08-desktop-chat-ux.md) |
 | D | `src/renderer/src/components/bots/bot-slack-icon-raster.ts` | [12](12-mascots-avatars.md) |
@@ -1348,7 +1348,7 @@ Total 1885 paths; 5 not matched to a non-merge commit (assigned to 17).
 | A | `src/renderer/src/components/fork-assistant/assistant-sidebar-order.ts` | [05](05-pairing-and-assistant-core.md) |
 | A | `src/renderer/src/components/fork-assistant/use-is-assistant.ts` | [05](05-pairing-and-assistant-core.md) |
 | A | `src/renderer/src/components/fork-bots/BotChatProjectMenuItems.tsx` | [02](02-bots-sidebar-chats.md) |
-| A | `src/renderer/src/components/fork-bots/ChatConditionBadge.tsx` | [08](08-desktop-chat-ux.md), [15](15-build-ci-packaging-ratchets.md) |
+| A | `src/renderer/src/components/fork-bots/ChatConditionBadge.tsx` | [08](08-desktop-chat-ux.md) |
 | A | `src/renderer/src/components/fork-bots/ChatSessionActionsMenu.tsx` | [08](08-desktop-chat-ux.md) |
 | A | `src/renderer/src/components/fork-bots/FinalizeChatMenuItem.tsx` | [08](08-desktop-chat-ux.md), [10](10-usage-artifacts-worker-chats.md) |
 | A | `src/renderer/src/components/fork-bots/ForkBesideAgentPanel.tsx` | [04](04-bots-agent-config-memory-fencing.md) |
@@ -1392,7 +1392,7 @@ Total 1885 paths; 5 not matched to a non-merge commit (assigned to 17).
 | A | `src/renderer/src/components/fork-bots/fork-hand-off-policy.ts` | [02](02-bots-sidebar-chats.md) |
 | A | `src/renderer/src/components/fork-bots/fork-project-chats-row.ts` | [02](02-bots-sidebar-chats.md), [03](03-bots-callers-projects-handover.md) |
 | A | `src/renderer/src/components/fork-bots/show-agent-beside-chat.ts` | [04](04-bots-agent-config-memory-fencing.md) |
-| A | `src/renderer/src/components/fork-bots/start-bot-row-chat.ts` | [02](02-bots-sidebar-chats.md), [05](05-pairing-and-assistant-core.md), [15](15-build-ci-packaging-ratchets.md) |
+| A | `src/renderer/src/components/fork-bots/start-bot-row-chat.ts` | [02](02-bots-sidebar-chats.md), [05](05-pairing-and-assistant-core.md) |
 | A | `src/renderer/src/components/fork-bots/use-bot-chat-projects.ts` | [02](02-bots-sidebar-chats.md) |
 | A | `src/renderer/src/components/fork-bots/use-bot-fold-defaults.ts` | [02](02-bots-sidebar-chats.md) |
 | A | `src/renderer/src/components/fork-bots/use-bot-unread-chat-count.ts` | [02](02-bots-sidebar-chats.md), [08](08-desktop-chat-ux.md) |
@@ -1883,7 +1883,7 @@ Total 1885 paths; 5 not matched to a non-merge commit (assigned to 17).
 | M | `src/shared/terminal/input/image-path-paste.ts` | [11](11-audit-and-security-fixes.md) |
 | M | `src/shared/text-generation/text-task-prompt-openings.ts` | [08](08-desktop-chat-ux.md) |
 | M | `src/shared/ui-chrome/ui-chrome-types.ts` | [10](10-usage-artifacts-worker-chats.md) |
-| M | `src/shared/worktree/catalog/runtime-worktree-contracts.ts` | [15](15-build-ci-packaging-ratchets.md) |
+| M | `src/shared/worktree/catalog/runtime-worktree-contracts.ts` | [09](09-mobile-app.md) |
 | M | `src/shared/wsl-move/wsl-move-ui-dispositions.ts` | [10](10-usage-artifacts-worker-chats.md) |
 | M | `tests/e2e/golden-journeys/golden-fresh-profile-terminal.spec.ts` | [15](15-build-ci-packaging-ratchets.md) |
 | M | `tests/e2e/workspaces/sidebar/card-title-rename.spec.ts` | [15](15-build-ci-packaging-ratchets.md) |

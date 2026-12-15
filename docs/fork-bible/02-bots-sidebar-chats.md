@@ -248,6 +248,28 @@ Item ids in commit subjects: B01-B13 and B17-B19. Most of this work landed throu
 
 **Gotchas**: Start the chat only after the page switch, so the switch is not treated as the user navigating away.
 
+### 11a. Every bot entry starts a new chat, the assistant's too (desktop half of `def910903f2`)
+
+**What**: After `93555921165` the sidebar row started a new chat, but `44997869256` (A10, area 05) made the assistant's (Willy's) row open its ongoing Home chat instead, and the other desktop bot entry points still opened the bot's Home tab. `def910903f2` makes every desktop bot entry start a new blank chat: the sidebar row for every bot including the assistant, a face in the collapsed Bots preview, a bot row in the command palette (Cmd+K), and a member in a bot group's header menu. The phone half of the commit (Needs me opens a new chat; long-press bot options sheet with New chat, Open Home Chat, Items, Settings, Mute, Pause) is documented in area 09.
+
+**Why**: From the commit message: the sidebar assistant row, collapsed preview, command palette, group member list and phone Needs me row "start a new chat instead of the Home Chat". The source comment in `start-bot-row-chat.ts` gives it as "the owner's rule: every bot row opens a blank chat". The Home chat stays reachable through the bot's page and the phone's options sheet.
+
+**How**:
+- `src/renderer/src/components/fork-bots/start-bot-row-chat.ts` `startBotRowChat(bot)`: removes the `ongoing` branch (`currentForkBotsSettings()?.assistantBotId === bot.id` choosing `openBotChat(bot)`) and the `openBotChat` / `currentForkBotsSettings` imports. It always calls `startAndOpenBotChat(bot, () => startBotSession(bot, { agent: bot.agent }), onError)`.
+- `src/renderer/src/components/bots/bot-session-open.ts` `startAndOpenBotChat(bot, start, onError, onOpened?)`: new optional fourth callback, called with the session id only when `openBotChatTab` reports the tab opened (not when a newer move abandoned the open).
+- `src/renderer/src/components/bots/BotCollapsedPreview.tsx` `openChat`: replaces `openBotHomeTab(bot)` with `openBotFromSidebar(bot, onOpenBot)` (exported from `BotRow.tsx`) followed by `startBotRowChat(bot)` unless `readBotHostState(bot.hostId) === 'offline'`, matching the row. Drops the `toast`, `openBotHomeTab` and `botErrorMessage` imports.
+- `src/renderer/src/components/bots/BotGroupPanelHeader.tsx` `MemberRow`: the `DropdownMenuItem` `onSelect` calls `startBotRowChat(bot)` instead of `openBotHomeTab(bot)`.
+- `src/renderer/src/components/bots/bot-palette-source.tsx` `botRow(...).onSelect`: calls `startAndOpenBotChat(bot, () => startBotSession(bot, { agent: bot.agent }), toastError, onOpened)`; `onOpened` checks the palette generation, then calls `requestOpenedChatFocus(structuredAgentSessionTabId(sessionId))` and `revealBotSidebarRowAfterOpen(...)` with the new chat's tab. The fallback to the workspace's active tab is gone, so `activeTabOf` is deleted from `bot-palette-open-focus.ts`.
+- Unchanged: the ordering from A10 (`withAssistantFirst`, `withOngoingChatFirst` in `fork-assistant/assistant-sidebar-order.ts`) still puts the assistant first and its open Home chat first under it.
+
+**Tests**: No test was added for the new-chat action on desktop or phone. The nearest test for this flow is `mobile/src/home/menu/recent-chats.test.ts` ("lists main chats only, never a worker, live, orphaned or matched by a search"), which checks that the phone's Recents list shows main chats only, so the new chats these entries start appear there and their workers do not. That file was added by `a038db99b92` (the commit just before, which first made phone bot rows start a new chat), not by `def910903f2`; it does not test the start-chat action itself.
+
+**Commits**: `def910903f2` (desktop files above; mobile files in area 09). It reverses the "opens its ongoing chat" half of `44997869256` (area 05, §10).
+
+**Removals / upstream behaviour altered**: Upstream's collapsed preview, command palette and group member menu opened the bot's Home tab (`openBotHomeTab`); they now start a new chat. The fork's own A10 click behaviour for the assistant is removed. `activeTabOf` is deleted.
+
+**Gotchas**: Replay after A10 (`44997869256`) or skip A10's `start-bot-row-chat.ts` branch entirely. `bot-palette-source.tsx`, `BotCollapsedPreview.tsx` and `BotGroupPanelHeader.tsx` are upstream files. Keep the offline check in the collapsed preview: an offline host's bot opens its page but cannot start a chat.
+
 ---
 
 ## 12. Requests from other bots open a new chat; "New Home Chat" removed [B19]
@@ -274,7 +296,7 @@ Item ids in commit subjects: B01-B13 and B17-B19. Most of this work landed throu
 
 ## Coverage
 
-22 of 22 commits from areas file 02 referenced.
+22 of 22 commits from areas file 02 referenced. Also documents the desktop half of `def910903f2` (filed in areas file 15; §11a).
 
 ## Unverified
 

@@ -28,6 +28,8 @@ Collected mechanically from the "Removals / upstream behaviour altered" part of 
 
 - **11. Clicking a bot opens a new chat [B18]**: Upstream opened the bot's page (its Home) without starting a chat.
 
+- **11. Clicking a bot opens a new chat [B18]**: Upstream's collapsed preview, command palette and group member menu opened the bot's Home tab (`openBotHomeTab`); they now start a new chat. The fork's own A10 click behaviour for the assistant is removed. `activeTabOf` is deleted.
+
 - **12. Requests from other bots open a new chat; "New Home Chat" removed [B19]**: The upstream default (no `--chat` goes to Home) changed for bot-to-bot handoffs and questions. The upstream "New Home Chat" menu item was removed.
 
 ## [03. Bot callers, project settings, hierarchy and handovers](03-bots-callers-projects-handover.md)
@@ -48,6 +50,8 @@ Collected mechanically from the "Removals / upstream behaviour altered" part of 
 ## [04. Bots: agent config, memory sharing and fencing](04-bots-agent-config-memory-fencing.md)
 
 - **2. Per-skill switches and agent skills [B34, B35]**: Upstream linked every skill of a linked project; now switched-off skills are excluded.
+
+- **3. Plugin switches: Claude per plugin, Codex all-or-nothing; agents inherit [B36, B37, B38]**: The keep note format of upstream's relay (`claudeRelayKeepFor`) gains a fourth word, and upstream's outgrown check (`claudeKeptLaunchOutgrown`) gains a reason to start a fresh agent. Kept agents with no bot overlay behave as before (`'none'` matches a legacy note).
 
 - **4. Memory writes: a bot writes only its own memory [B39]**: Upstream let any caller edit any bot's memory; now refused unless owner or own bot.
 
@@ -79,9 +83,7 @@ Collected mechanically from the "Removals / upstream behaviour altered" part of 
 
 - **9. Each assistant chat is `yours` or `outside` from the start (A09)**: `startBotSession` gains a parameter; non-assistant bots are unaffected.
 
-- **10. Sidebar: first in the Bots list, opens its ongoing chat (A10)**: Sort order changes for one row.
-
-- **11. The assistant's own rules in its preamble (A11)**: For the assistant only, upstream's generic worker rule in the preamble is replaced.
+- **10. Sidebar: first in the Bots list; its ongoing chat first under it (A10)**: Sort order changes for one row and its ongoing chat. No click behaviour differs from other bots on `main`.
 
 - **12. Not a coding agent; the caller token on every call (A12 and the token refactor)**: The hand-kept token-param list in `fork-gated-methods.ts` is gone. The CLI envelope grows a field.
 
@@ -102,6 +104,10 @@ Collected mechanically from the "Removals / upstream behaviour altered" part of 
 - **F10. Activity list with undo [A32]**: `BotActivityPanel.tsx` (upstream file) gains the two assistant sections.
 
 - **F13. Another agent for the tool-less parts [A35]**: `bot-chat-session.ts` (upstream) gains one line.
+
+- **F20. An unreadable fork store fails the assistant, not Orca's start [fix]**: `main-process-runtime-launch.ts` is upstream; the fork's call site there gains the guard.
+
+- **F21. The read guard sees who is calling, so the assistant reads its own chat [fix]**: `rpc-call-context.ts` is an upstream file carrying the fork's guard calls; this changes only the fork line.
 
 ## [07. Assistant: reading every bot, the nightly review, routines and skills](07-assistant-review-routines.md)
 
@@ -182,6 +188,20 @@ Collected mechanically from the "Removals / upstream behaviour altered" part of 
 
 - **14. Alerts show immediately while the app is open**: Upstream subscribed to desktop notifications only while Home was mounted, and it showed socket alerts only when push was unavailable.
 
+- **16. The assistant's own settings, editable from the owner's phone**: The read-only list from `a390a81d871` (§3) becomes navigable rows.
+
+- **17. Home lists main chats only; bot rows start a new chat; Projects groups fold**: A bot tap no longer opens its Home Chat (in Recents and lists). Workers no longer appear as their own rows in Recents.
+
+- **18. Bot long-press options; every bot entry starts a new chat**: Needs me's bot row no longer opens the Home Chat.
+
+- **20. Switch provider: provider icon tabs, virtualized model search, full-height sheets**: `BottomDrawer` is an upstream component, and the full-height option is new on it.
+
+- **21. Empty top bars collapse; bottom search bar keyboard**: Upstream `NavBar` always kept its full height.
+
+- **24. Chat options on long-press, animated status, and Copy / Edit / Retry on the phone**: `use-finalize-chat-sheet.tsx` (fork file from §7) is deleted. The status chip leaves the composer row.
+
+- **25. UI density on the phone**: Upstream list styles used fixed paddings. They now go through `dense` / `denseRow`.
+
 ## [10. Usage, artifacts and worker chats](10-usage-artifacts-worker-chats.md)
 
 - **1. Upstream Antigravity and mobile-usage PRs carried as cherry-picks**: Relative to the fork point, the opt-in setting `antigravityUsageEnabled` and its disclaimer UI are removed, but that matches later upstream. No fork-specific change.
@@ -195,6 +215,8 @@ Collected mechanically from the "Removals / upstream behaviour altered" part of 
 - **8. Worker chats get no composer**: Upstream shows a composer in every chat; the fork hides it for workers.
 
 - **9. Host-enforced read-only worker chats; background runs hidden**: People can no longer type into worker chats via RPC. Upstream `orchestration.workerAutoClose` reply gains fields (older clients ignore them). Upstream `rowRetired` ordering changed.
+
+- **9a. Durable `worker` flag on worktree agent rows (host half of `a038db99b92`)**: Upstream's `projectSessionWorker` re-registered a released structured worker on read (`rehydrate`); it no longer does. The `worktree.ps` row shape gains an optional field.
 
 - **11. Willy starts worker chats in its home; fenced commands; new bot chats open on the phone**: Upstream `session-tabs-change-publication` deliver call is now awaited (bounded) for caller-created tabs.
 
@@ -273,7 +295,7 @@ Collected mechanically from the "Removals / upstream behaviour altered" part of 
 
 - **Feature 2: Perf benchmarks and startup budget [P1, P3, P4]**: The computer-use sidecar no longer lives for the whole app session.
 
-- **Feature 4: Test-gate determinism and CI fixes**: `c8b8b48bf7c` changes when `WorkerDockFailureStrip` resets its continuation. That is a product change filed here; it belongs with the native-chat area.
+- **Feature 4: Test-gate determinism and CI fixes**: `c8b8b48bf7c` changes when upstream's `WorkerDockFailureStrip` resets its Retry continuation (see above). The others change no product behaviour.
 
 - **Feature 5: Orca Pixel artwork and blue icon background**: Stock artwork is removed everywhere. The gray Icon Composer gradient is replaced with solid blue.
 

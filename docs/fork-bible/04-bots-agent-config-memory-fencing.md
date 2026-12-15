@@ -79,6 +79,26 @@ Fork-store kinds added: `bot-agent-rules`, `bot-skills-off`, `bot-claude-plugins
 
 **Gotchas**: Order in `claude-bot-session-options.ts` matters: plugins first, fence last (fence records the final `permissions` object).
 
+### 3a. Kept Claude relay agents restart when the bot's plugin switches change
+
+**What**: A Claude agent that the relay daemon keeps running in the background (so a chat can reattach to it after the app restarts or the view closes) is no longer reused when its bot's plugin switches changed since it launched. On reattach, if the launch's `enabledPlugins` overlay differs from the one the kept agent started with, a fresh agent is owed instead of reattaching to the old one, so a plugin the owner just switched off cannot keep running its hooks and MCP servers in a kept agent.
+
+**Why**: From the commit message: "The relay keep note records a key of the launch's enabledPlugins overlay; a reattach whose key differs owes a fresh agent instead of reusing one started with other plugins." Without it, the switches in feature 3 took effect only for agents launched after the change.
+
+**How**:
+- `src/main/fork-bots/fork-bot-plugins.ts`: new `forkClaudePluginsKey(options)`. It takes `options.settings` only when it is an object (a settings path string gives no overlay), reads its `enabledPlugins` through the file's `booleans` helper, sorts the entries by plugin id, and returns the first 16 hex characters of a SHA-256 over `JSON.stringify(entries)`. No entries returns the literal `'none'`. Sorting makes the key independent of insertion order.
+- `src/main/claude/relay/claude-relay-kept-mode.ts`: adds the note word `PLUGINS_NOTE = 'plugins='` beside the existing `own-settings`, `tools=` and `fence=` words. `claudeRelayKeepFor(args, toolsKey?, fenceKey?, pluginsKey?)` gains the fourth parameter and appends `plugins=<key>` to the keep spec's space-separated `note`. New `claudeKeptPluginsOutgrown(child, currentKey)`: finds the `plugins=` word in the kept child's note; if there is none (a note written before this change) the agent is outgrown only when the current key is not `'none'`; otherwise it is outgrown when the stored key differs. `claudeKeptLaunchOutgrown(child, launch, appBound?)` now accepts `launch.settings` as well as `launch.mcpServers`, computes `forkClaudePluginsKey(launch)`, and ORs `claudeKeptPluginsOutgrown` into `owed` next to `appBound` and `claudeKeptToolsOutgrown`.
+- `src/main/claude/child-process/claude-agent-sdk-process-spawn.ts` (`createClaudeCodeProcessSpawn`): at relayed launch it computes `pluginsKey = forkClaudePluginsKey(launch?.options)` after the tools and fence keys and passes it as the fourth argument of `claudeRelayKeepFor`, so the note is written when the daemon keeps the agent.
+- Reattach side (unchanged call site): `src/main/claude/relay/claude-kept-agent-connection.ts` already calls `claudeKeptLaunchOutgrown(child, launch.options, appBound)`; because `launch.options` carries the bot's overlay from `withForkClaudePlugins`, it now sees the plugin key with no edit there.
+
+**Tests**: `src/main/claude/relay/claude-kept-plugins.test.ts` (new): "keys bot enabledPlugins in the daemon relay keep note and retires kept agents after a plugin toggle", and "produces order-independent plugin keys and handles legacy notes without a plugins key".
+
+**Commits**: `bdfd3c616fe`.
+
+**Removals / upstream behaviour altered**: The keep note format of upstream's relay (`claudeRelayKeepFor`) gains a fourth word, and upstream's outgrown check (`claudeKeptLaunchOutgrown`) gains a reason to start a fresh agent. Kept agents with no bot overlay behave as before (`'none'` matches a legacy note).
+
+**Gotchas**: Apply after feature 3 (needs `withForkClaudePlugins` and `booleans`) and after feature 7's `fence=` note word, since both edit the same `words` list and spawn call. `claude-relay-kept-mode.ts` and `claude-agent-sdk-process-spawn.ts` are upstream files; re-check the extra parameter after upstream changes the keep spec.
+
 ---
 
 ## 4. Memory writes: a bot writes only its own memory [B39]
@@ -296,7 +316,7 @@ Fork-store kinds added: `bot-agent-rules`, `bot-skills-off`, `bot-claude-plugins
 
 ## Coverage
 
-51 of 51 commits from areas file 04 referenced (checked with a grep script over this file).
+51 of 51 commits from areas file 04 referenced (checked with a grep script over this file). Also documents `bdfd3c616fe` (filed in areas file 15; feature 3a).
 
 ## Unverified
 

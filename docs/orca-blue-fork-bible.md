@@ -1,8 +1,8 @@
 # Orca Blue fork bible
 
-Entry point. Orca Blue is our fork (`B:/orca`, GitHub `loadxf/orca`) of stock Orca (`stablyai/orca`). This document and the files under `docs/fork-bible/` record every change the fork carries, why it was made and how, in enough detail to re-apply the set to a fresh upstream Orca. The set is about 5,500 lines, so it is split by area; this file is the index, the replay guide and the proof of coverage.
+Entry point. Orca Blue is our fork (`B:/orca`, GitHub `loadxf/orca`) of stock Orca (`stablyai/orca`). This document and the files under `docs/fork-bible/` record every change the fork carries, why it was made and how, in enough detail to re-apply the set to a fresh upstream Orca. The set is about 11,500 lines including the appendices (about 8,900 excluding the copied protection map and the generated appendices), so it is split by area; this file is the index, the replay guide and the proof of coverage.
 
-Snapshot: local `main` at `223b48c0bf4` (2026-12-13), upstream `upstream/main` at `e8593440b9c` (2026-12-15). Everything described as shipped is on local `main`. Local `main` is ahead of GitHub `loadxf/orca` `main` (`50ddd4a950e`, 2026-12-13) by the five merges of 2026-12-13 listed in section 17 (avatars/needs-you cards/native-avatar, owner-chat parity); those 2026-12-13 changes are local-only until pushed. Work on other branches is not shipped and is described only in [16](fork-bible/16-in-flight-not-in-main.md).
+Snapshot: local `main` at `223b48c0bf4` (2026-12-13), upstream `upstream/main` at `e8593440b9c` (2026-12-15). Everything described as shipped is on local `main`. Local `main` is ahead of GitHub `loadxf/orca` `main` (`50ddd4a950e`, 2026-12-13) by 23 commits: the five merges of 2026-12-13 listed in section 17 and what they brought (mascots, Needs you cards, native-avatar compatibility, owner-chat parity with bot memory fencing); those changes are local-only until pushed. Work on other branches is not shipped and is described only in [16](fork-bible/16-in-flight-not-in-main.md).
 
 ## 1. Summary
 
@@ -22,52 +22,87 @@ What Orca Blue is, in one paragraph: stock Orca plus (a) **Bots**: bot chats fil
 
 ### Identity: what "Orca Blue" is and is not
 
-Verified in [15](fork-bible/15-build-ci-packaging-ratchets.md): the fork **did not** change the app identity. `appId` (`com.stablyai.orca`), `productName` (`Orca`), the user-data folder, the update feed, code signing, the URL protocol and the mobile app name and Android package are all unchanged from upstream. Consequence: a fork install and a stock install share an app identity and data folders, so they cannot sit side by side. What differs is the artwork (Orca Pixel on blue `#0d62ff`), the Expo owner/project, and a TestFlight-only iOS bundle id `com.loadxf.orca.mobile`. To make a fresh Orca "Orca Blue" you apply the artwork, mobile config and everything below; nothing renames the app.
+Verified in [15](fork-bible/15-build-ci-packaging-ratchets.md): the fork **did not** change the app identity. `appId` (`com.stablyai.orca`), `productName` (`Orca`), the user-data folder, code signing, the URL protocol and the mobile app name and Android package are all unchanged from upstream.
+
+- **Side by side:** default packaged desktop installs of the fork and of stock Orca collide (same app identity, same data folders), so they cannot be installed together. Dev builds and runs with an isolated user-data path are separate. The iOS TestFlight app `com.loadxf.orca.mobile` installs beside stock `com.stably.orca.mobile`; only the `orca://` URL scheme overlaps.
+- **Auto-update:** desktop auto-update still points at stock Orca's feed (GitHub `stablyai/orca` releases). An installed fork build will offer to update to stock Orca. Nothing in the fork changes the update channel.
+- **What differs:** the artwork (Orca Pixel on blue `#0d62ff`), the Expo owner/project, and the TestFlight-only iOS bundle id.
+
+To make a fresh Orca "Orca Blue" you apply the artwork, mobile config and everything below; nothing renames the app.
 
 ## 2. Replay guide
 
-There are two ways to replay. The faithful one: cherry-pick the 413 non-merge commits in the order of Appendix A (it is chronological and already encodes every dependency); apply the fork's resolutions for `6ff8c322748` (section 17) when you meet the upstream tree that already contains `e3dcf67900e`. The feature-level one: follow the area files in this order, because later areas edit the files earlier areas create.
+### 2.1 Baselines and the order that works (dry-run proven)
+
+The fork's commits were written in two bases. Appendix A order assumes this, so do not cherry-pick all 413 onto `e3dcf67900e`:
+
+1. Start at upstream `f0d1fa861ee` (fork point, 2026-11-29). Cherry-pick the first 100 non-merge commits (Appendix A rows 1-100, ending at `dda17b8c097` `[B50]`; these are the commits dated 2026-11-30 and the `[F01]`..`[B50]` items).
+2. Merge upstream `e3dcf67900e` (2026-12-01; 512 commits). Resolve with the table in [17](fork-bible/17-merges-and-upstream-sync.md): 13 conflicted files take the merge `6ff8c322748` resolution; 9 further files carry hand edits that git does not conflict on (listed in 17). Result tree must equal `6ff8c322748`.
+3. Cherry-pick the remaining 313 non-merge commits in Appendix A order, with these rules: the five upstream-authored cherry-picks (`0f5d1295f19`, `ae306c9ff0c`, `b9ad9cdd578`, `adeb26c56e8`, `c64464fa39e`) ARE needed on this base (none of their upstream originals is an ancestor of `e3dcf67900e`); on a base that already contains them (any newer upstream) skip them. Duplicate/revert groups: apply one copy of each pair (`cf4ad569a9c`/`eac0bec3c42`, `219ff15845c`/`550dbf3e030`) and expect the second to be empty; for the iPhone Duo top-edge fix (`3aadd51b0b3`, revert `7fee2e94ca2`, identical `8b3297e61ed`) the net state is the patch applied ONCE, so omit the revert `7fee2e94ca2`. Disable `rerere` or clear `rr-cache` first. After replay, rewrite the commit-SHA pin in `.gitleaksignore` (it names `408e92013ad`, the audit commit's SHA) to the new SHA of that commit, or Gitleaks fails.
+4. Only then merge newer upstream. Upstream `e8593440b9c` is 6,004 commits ahead of `e3dcf67900e`. Use the sync branch's ledger and [Appendix C](fork-bible/appendix-c-fork-protection-map.md) as the conflict map (see 2.3).
+
+Replaying the feature areas by hand instead (no cherry-picks) works in this order, because later areas edit files earlier areas create:
 
 | Step | Area | Needs | Verify (run after the step) |
 |---|---|---|---|
-| 0 | [15](fork-bible/15-build-ci-packaging-ratchets.md) dependency overrides, ws/tar patches, `pnpm-workspace.yaml`, bench scripts, artwork | none | `pnpm install`, `pnpm audit`, `pnpm typecheck` |
-| 1 | [01](fork-bible/01-foundation-fork-store.md) fork English catalog, commit-id check, fork store | 0 | `pnpm check:fork-commits` (fork branches only), fork-store and catalog tests |
-| 2 | [03](fork-bible/03-bots-callers-projects-handover.md) first part: caller tokens and grants (B14-B16), shared change signal (B20) | 1 | caller-token and gated-method tests |
-| 3 | [02](fork-bible/02-bots-sidebar-chats.md) sidebar/chat behaviours (B01-B13, B17-B19); `a3b8966415d` only after B20/B21 | 1, 2 | sidebar tree tests, `bots.*` group tests |
-| 4 | [03](fork-bible/03-bots-callers-projects-handover.md) rest: computers, project settings, Join card, hierarchy, handovers, room | 2, 3 | project/handover/room tests |
-| 5 | [04](fork-bible/04-bots-agent-config-memory-fencing.md) rules, skills, plugins, memory sharing, file fence, model switch | 2, 4 | fence, memory and continue-with-model tests |
-| 6 | [05](fork-bible/05-pairing-and-assistant-core.md) pairing, assistant core | 1-5 | owner-rule, assistant catalog and ask-store tests |
-| 7 | [06](fork-bible/06-assistant-asks-safety.md), then [07](fork-bible/07-assistant-review-routines.md) | 6 | ask-classification, always-allow, review and routine tests |
-| 8 | [10](fork-bible/10-usage-artifacts-worker-chats.md) usage, artifacts, worker chats (skip the five upstream cherry-picks if the base already has them) | 5 | usage, artifact and worker-chat tests |
-| 9 | [08](fork-bible/08-desktop-chat-ux.md) desktop chat UX (split the multi-feature commit `bff026dadf7`) | 5-7, 10 | renderer tests for chat actions and sidebar |
-| 10 | [09](fork-bible/09-mobile-app.md) mobile app; needs the desktop RPCs from steps 2-9 | 2-9 | `cd mobile && pnpm test && pnpm typecheck`, `pnpm build:mobile-web` |
-| 11 | [12](fork-bible/12-mascots-avatars.md) mascots, then [13](fork-bible/13-needs-you-cards.md) Needs you cards (raises the phone bundle cap) | 8-10 | mascot, Slack-icon and card tests; bundle verifier |
-| 12 | [14](fork-bible/14-willy-owner-authority.md) Willy owner authority and bot offers | 6, 7, 11 | bot-offer and owner-turn tests, merged RPC test |
-| 13 | [11](fork-bible/11-audit-and-security-fixes.md) audit fixes and 2026-12-13 security fixes; last, because it touches files from every earlier step | all | full `pnpm typecheck && pnpm test` |
+| 0 | [15](fork-bible/15-build-ci-packaging-ratchets.md) dependency overrides, ws/tar patches, `pnpm-workspace.yaml`, bench scripts, artwork, config baselines | none | `pnpm install`, `pnpm audit`, `pnpm typecheck` |
+| 1 | [01](fork-bible/01-foundation-fork-store.md) fork English catalog, commit-id check, fork store | 0 | catalog and fork-store tests; `pnpm check:fork-commits` (fork branches only) |
+| 2 | [02](fork-bible/02-bots-sidebar-chats.md) first part: B01-B04 (chat condition, filing under a project; `bot-chat-projects.ts`, `bot-chat-project-handlers.ts` are created by B02 `3cf6670122c`) | 1 | sidebar tree tests |
+| 3 | [03](fork-bible/03-bots-callers-projects-handover.md) caller tokens and grants (B14-B16), shared change signal B20 `d2716d85e48` (edits the B02 files, so it must follow step 2) | 2 | caller-token and gated-method tests |
+| 4 | [02](fork-bible/02-bots-sidebar-chats.md) remainder (B05-B13, B17-B19; `a3b8966415d` only after B20/B21) | 2, 3 | sidebar tests, `bots.*` group tests |
+| 5 | [03](fork-bible/03-bots-callers-projects-handover.md) rest: computers, project settings, Join card, hierarchy, handovers, room | 3, 4 | project/handover/room tests |
+| 6 | [04](fork-bible/04-bots-agent-config-memory-fencing.md) rules, skills, plugins, memory sharing, file fence, model switch | 3, 5 | fence, memory, continue-with-model tests |
+| 7 | [05](fork-bible/05-pairing-and-assistant-core.md) pairing, assistant core | 1-6 | owner-rule, assistant catalog, ask-store tests |
+| 8 | [06](fork-bible/06-assistant-asks-safety.md), then [07](fork-bible/07-assistant-review-routines.md) | 7 | ask-classification, always-allow, review, routine tests |
+| 9 | [08](fork-bible/08-desktop-chat-ux.md) desktop chat UX (split the multi-feature commit `bff026dadf7`) | 6-8 | renderer tests for chat actions and sidebar |
+| 10 | [10](fork-bible/10-usage-artifacts-worker-chats.md) usage, artifacts, worker chats (section 3 needs step 9; section 11 `6cf66411866` needs step 7) | 7, 9 | usage, artifact, worker-chat tests |
+| 11 | [09](fork-bible/09-mobile-app.md) mobile app; needs the desktop RPCs from steps 2-10 and the bundle-cap commits `943aa88e3a6`, `64fc8962adc`, `8e03bc84d6f` | 2-10 | `cd mobile && pnpm test && pnpm typecheck`, then `pnpm build:mobile-web` (fails before the caps are applied) |
+| 12 | [12](fork-bible/12-mascots-avatars.md) mascots, then [13](fork-bible/13-needs-you-cards.md) Needs you cards (raises the cap again) | 9-11 | mascot, Slack-icon, card tests; bundle verifier |
+| 13 | [14](fork-bible/14-willy-owner-authority.md) Willy owner authority and bot offers | 7, 8, 12 | bot-offer and owner-turn tests, merged RPC test |
+| 14 | [11](fork-bible/11-audit-and-security-fixes.md) audit and 2026-12-13 security fixes; last, it touches files from every earlier step | all | full `pnpm typecheck && pnpm test` |
 
-Conflict hot spots with upstream (each area file lists its own; these recur): `bot-structured-session-wiring.ts`, `bot-chat-session.ts`, `bot-preamble.ts`, `agent-launch.ts` (at its line cap, put new checks in `agent-launch-surfaces.ts`), `dispatcher.ts`, `bots-caller-gates.ts`, `BotSettingsRoot.tsx`, the sidebar row models and `StructuredAgentSessionPaneOverlayLayer.tsx`, the usage-limit card files, `service-standalone-usage-fetch.ts` (the fork deleted upstream's `service-muse-usage-fetch.ts`), and the mobile web bundle config. The unmerged `sync/upstream-20261213` branch already worked through 28 upstream checkpoints; its ledger classifies upstream commits by overlap and is the best map of future conflicts.
+Conflict hot spots with upstream (each area file lists its own; these recur): `workspace-process-listing.ts` (re-indentation conflicts three times in the dry run), `bot-structured-session-wiring.ts`, `bot-chat-session.ts`, `bot-preamble.ts`, `agent-launch.ts` (at its line cap; put new checks in `agent-launch-surfaces.ts`), `dispatcher.ts`, `bots-caller-gates.ts`, `BotSettingsRoot.tsx`, the sidebar row models, `StructuredAgentSessionPaneOverlayLayer.tsx`, the usage-limit card files (upstream deleted `NativeChatUsageLimitRow.tsx`), `service-standalone-usage-fetch.ts` (the fork deleted upstream's `service-muse-usage-fetch.ts`), and the mobile web bundle config.
 
 Standing rules the fork added that every replay step must respect: every new RPC method must be classified by the assistant ask-first table (a catalog test fails otherwise, intentionally); every new read path that returns chat or memory content must call the memory-sharing asserts; every fork method in the `bots.` group must keep that prefix so the lazy loader finds it.
+
+### 2.2 Dry-run result (cherry-pick replay, 2026-12-15)
+
+Run in throwaway detached worktrees outside the Orca workspaces (since removed; no branches created; `B:/orca` status unchanged). No installs or builds.
+
+| Run | Base | Commits | Result |
+|---|---|---|---|
+| A (as first specified) | `e3dcf67900e` | Appendix A in order | 51 applied cleanly, 11 after mechanical conflict fixes, stopped at commit 63 `10553f30fd9` `[B48]` (non-mechanical: needs upstream #53104's usage-limit layout; on `main` it works only because merge `6ff8c322748` hand-edited `NativeChatUsageLimitCard.tsx` and the context file). 16 minutes. 11 conflicts, all from replaying pre-merge fork commits onto the post-merge base |
+| B (the guide in 2.1) | `f0d1fa861ee` | rows 1-100 | 100 of 100 applied with no conflict; resulting tree equals the tree of `dda17b8c097` exactly |
+| B2 | B + `git merge e3dcf67900e` | the merge | 13 conflicted files and 9 hand-edit files, resolved by taking the `6ff8c322748` version of those 22 paths; the resulting tree object equals `6ff8c322748`'s (`b6610e3dd9eb`) |
+| B3 | B2 | rows 101-413 (313 commits) | 0 conflicts: 310 applied, 3 empty duplicates skipped (`8b3297e61ed`, `cf4ad569a9c`, `219ff15845c`). The final tree differs from local `main` (`223b48c0bf4`) in 2 files only (`OrcaReservedRegionsModule.swift`, `OrcaWindowControlsInsetSubscriber.swift`), because Appendix A order applies the Duo revert `7fee2e94ca2` after the duplicate was skipped; omitting the revert (or checking those two files out from `main`) makes the tree identical to `main`'s (checked: the leftover diff equals the revert's inverse) |
+
+Run A conflicts, for the record (all fork commits written against the pre-merge base): `f2deb52a909` (`WorktreeContextMenuPopup.tsx`: kept upstream's delete-shortcut import, dropped the hand-to-bot import), `246baf5fdf9` (`bot-sidebar-older-chats-claims.test.ts`), `5cd9c169723` (`MobileAgentListRows.tsx`: combined the stale guard with `readDoneIsQuiet`), `c8317bdc594` (`bot-preamble.ts` import), `50002b783d4` (`journal-storage-bot-schema.ts` field), `b98e1391e8f` (`bot-request-send.ts` `args.from` plus `chain.projectId`), `bb68a5ffe95` (`bot-status-note.test.ts`), `8a306f86c65`, `b7ebc855c83`, `b5487ccdb30` (`workspace-process-listing.ts` re-indent), `e6c9ef55982` (`agent-conversation-methods.ts`, `ai-vault.ts`), then the hard stop at `10553f30fd9`. Run B/B2 show that replaying on the correct base removes all of them; the 22 merge-resolution paths are the only hand work.
+
+Not proven: that the replayed tree builds or passes tests (no install/build was run), and replay onto any base newer than `e3dcf67900e`.
+
+### 2.3 Upstream sync ledger and protection map
+
+The unmerged branch `sync/upstream-20261213` (tip `e1e64860c9b` at the section 16 snapshot) holds `docs/upstream-sync/2026-12-13/ledger.md` (every upstream commit classified GREEN/YELLOW/RED against fork hunks, 5,302 commits to `907a322ad9f`) and `docs/upstream-sync/2026-12-13/fork-protection-map.md`. The map is copied verbatim into [Appendix C](fork-bible/appendix-c-fork-protection-map.md) so it survives if that branch is removed. The ledger (about 98k lines) is not copied; it lives only on that branch.
 
 ## 3. Area files
 
 | File | Area | Commits |
 |---|---|---|
-| [01](fork-bible/01-foundation-fork-store.md) | Fork English catalog, commit-id check, per-profile fork store | 8 |
-| [02](fork-bible/02-bots-sidebar-chats.md) | Bots sidebar and chats | 22 |
+| [01](fork-bible/01-foundation-fork-store.md) | Fork English catalog, commit-id check, per-profile fork store | 9 |
+| [02](fork-bible/02-bots-sidebar-chats.md) | Bots sidebar and chats | 23 |
 | [03](fork-bible/03-bots-callers-projects-handover.md) | Caller tokens, projects, hierarchy, handover, project room | 41 |
-| [04](fork-bible/04-bots-agent-config-memory-fencing.md) | Agent rules, skills, plugins, memory sharing, file fence, model switch | 51 |
+| [04](fork-bible/04-bots-agent-config-memory-fencing.md) | Agent rules, skills, plugins, memory sharing, file fence, model switch | 52 |
 | [05](fork-bible/05-pairing-and-assistant-core.md) | Pairing owner rule, assistant core | 36 |
 | [06](fork-bible/06-assistant-asks-safety.md) | Assistant ask-first safety | 38 |
 | [07](fork-bible/07-assistant-review-routines.md) | Assistant review, routines, search | 36 |
-| [08](fork-bible/08-desktop-chat-ux.md) | Desktop chat UX | 35 |
-| [09](fork-bible/09-mobile-app.md) | Mobile app | 47 |
+| [08](fork-bible/08-desktop-chat-ux.md) | Desktop chat UX | 36 |
+| [09](fork-bible/09-mobile-app.md) | Mobile app | 53 |
 | [10](fork-bible/10-usage-artifacts-worker-chats.md) | Usage, artifacts, worker chats, upstream cherry-picks | 20 |
 | [11](fork-bible/11-audit-and-security-fixes.md) | 54-bug audit and security fixes | 9 |
 | [12](fork-bible/12-mascots-avatars.md) | Mascots and avatars | 15 |
 | [13](fork-bible/13-needs-you-cards.md) | Needs you cards | 4 |
 | [14](fork-bible/14-willy-owner-authority.md) | Willy owner authority, bot offers | 9 |
-| [15](fork-bible/15-build-ci-packaging-ratchets.md) | Build, packaging, CI, ratchets, identity | 42 |
+| [15](fork-bible/15-build-ci-packaging-ratchets.md) | Build, packaging, CI, ratchets, identity | 32 |
 | [16](fork-bible/16-in-flight-not-in-main.md) | In flight / not in main | 0 (not shipped) |
 | [17](fork-bible/17-merges-and-upstream-sync.md) | Merges and upstream sync | 35 merges |
 
@@ -79,17 +114,20 @@ Collected in [removals-and-behaviour-changes.md](fork-bible/removals-and-behavio
 
 ## 5. Build, packaging, CI and test ratchets
 
-See [15](fork-bible/15-build-ci-packaging-ratchets.md): `ws` 8.23.1 and `tar` 8.0.2 overrides with patches (`config/patches/ws@8.23.1.patch`, `node-gyp@12.4.0.patch`), `cross-spawn`, the `check:fork-commits` and `bench:startup:budget` / `bench:terminal` scripts, `config/electron-builder.config.cjs` (adds the `bot-slack-icons` extra resource), main-process baselines (`config/main-*-baseline.txt`), the mobile web bundle caps (raised by 12 KiB, 13,000,704 to 13,012,992 bytes, for Needs you cards: [13](fork-bible/13-needs-you-cards.md)), Expo/EAS TestFlight profile (`mobile/eas.json`), `.gitleaksignore` entries for two relay test fixtures, and the pre-sync test gates. The "advisory slop-killer CI check" named in the tracker was not found in any ref ([16](fork-bible/16-in-flight-not-in-main.md)).
+See [15](fork-bible/15-build-ci-packaging-ratchets.md): `ws` 8.23.1 and `tar` 8.0.2 overrides with patches (`config/patches/ws@8.23.1.patch`, `node-gyp@12.4.0.patch`), `cross-spawn`, the `check:fork-commits` and `bench:startup:budget` / `bench:terminal` scripts, `config/electron-builder.config.cjs` (adds the `bot-slack-icons` extra resource), main-process baselines (`config/main-*-baseline.txt`), the mobile web bundle caps (raised by 12 KiB, 13,000,704 to 13,012,992 bytes, for Needs you cards: [13](fork-bible/13-needs-you-cards.md)), Expo/EAS TestFlight profile (`mobile/eas.json`), `.gitleaksignore` entries for two relay test fixtures, and the pre-sync test gates. The `config/main-*-baseline.txt` ratchets, build scripts and patches the fork touched are tabulated in section 15. The "advisory slop-killer CI check" named in the tracker was not found in any ref ([16](fork-bible/16-in-flight-not-in-main.md)).
 
 ## 6. In flight / not in main
 
-[16-in-flight-not-in-main.md](fork-bible/16-in-flight-not-in-main.md): per branch, purpose, commits ahead/behind, stacking, uncommitted-only work, and which tracker titles map to which branch. Summary: 15 of the local branches named in the tracker are already merged into `main`; unmerged work is `108-chat-tab-close`, `111-willy-owner-authority`, the `114-*` stack, `fix-chat-row-overlap`, `local-orca-task-workspace`, `project-room-add-bots` and its review branches, `review-navigation-94`, `soul-approval-card-89`/`review-soul-approval-90`, `willy-get-status-sweeps`, and `sync/upstream-20261213`. Three worktrees hold uncommitted changes that exist nowhere else (`111-willy-owner-authority`, `114-chat-owner-turn`, `upstream-sync-20261213`).
+[16-in-flight-not-in-main.md](fork-bible/16-in-flight-not-in-main.md) is one frozen snapshot (2026-12-15 10:18:54 UTC) with each branch's tip SHA and ahead/behind counts, stacking, purpose, worktree clean/dirty flags, `stash@{0}` and the tracker-title mapping. Branches under active work (`111-willy-owner-authority`, the `114-*` stack, `willy-get-status-sweeps`, `sync/upstream-20261213`) keep moving after the snapshot; re-run the commands in that file for current state. Section 16 also records that the "stuck tool-less bot chats" fix exists on `114-chat-owner-turn`, and that `fix-win-codex-config-warning` is an empty, never-used branch (no Windows Codex config fix exists in the repo).
 
 ## 7. Appendices
 
 - [Appendix A: every non-upstream commit](fork-bible/appendix-a-commits.md): 413 non-merge rows plus 35 merges, each mapped to its section.
 - [Appendix B: every changed file](fork-bible/appendix-b-files.md): 1,885 paths with status and section(s).
+- [Appendix C: fork protection map](fork-bible/appendix-c-fork-protection-map.md) (copied from the sync branch).
 - [Unverified items, all sections](fork-bible/unverified-all.md).
+- [Removals and behaviour changes](fork-bible/removals-and-behaviour-changes.md).
+- Coverage scripts: [check-coverage.sh](fork-bible/check-coverage.sh) and [check-prose-coverage.py](fork-bible/check-prose-coverage.py).
 
 ### Coverage proof (reproducible)
 
@@ -101,32 +139,20 @@ git log --merges    --format=%h main ^upstream/main | wc -l      # 35
 git diff --name-status -M upstream/main...main | wc -l           # 1885
 ```
 
-Checks run (script reproduced below; every loop printed nothing, meaning no gaps):
+One script runs all checks: `bash docs/fork-bible/check-coverage.sh` from the repo root (exit 0 only if everything passes). It checks that every non-merge SHA and every merge SHA is in Appendix A, every changed path is in Appendix B, every non-merge SHA is cited in a section file, and (via `check-prose-coverage.py`) that every non-merge commit is described in prose in its owning numbered section: its SHA sits in a `##` feature section (not Coverage/Unverified) that has a `**What**` paragraph and more than 500 characters of non-table text excluding the Commits line. The owning section is the one Appendix A names for the commit.
 
-```
-# each non-merge SHA present in Appendix A         -> 0 missing of 413
-git log --no-merges --format=%h main ^upstream/main | while read h; do grep -q "`$h" docs/fork-bible/appendix-a-commits.md || echo MISSING $h; done
-# each merge SHA present in Appendix A              -> 0 missing of 35
-git log --merges --format=%h main ^upstream/main | while read h; do grep -q "`$h" docs/fork-bible/appendix-a-commits.md || echo MISSING $h; done
-# each changed path present in Appendix B           -> 0 missing of 1885
-git diff --name-status -M upstream/main...main | awk -F'\t' '{print $NF}' | while IFS= read -r p; do grep -qF "`$p`" docs/fork-bible/appendix-b-files.md || echo MISSING "$p"; done
-# each non-merge SHA cited in at least one section file 01-17 -> 0 uncited of 413
-cat docs/fork-bible/[0-9][0-9]-*.md > /tmp/all.txt; git log --no-merges --format=%h main ^upstream/main | while read h; do grep -q "$h" /tmp/all.txt || echo UNCITED $h; done
-```
-
-Result: 413 of 413 non-merge commits, 35 of 35 merges, 1,885 of 1,885 paths covered. Each area writer also confirmed with a script that every SHA of its list appears in its file (see each file's `## Coverage`). Five paths changed only by merge resolutions (no non-merge commit touches them) are assigned to 17, which explains them: `src/main/bots/bot-mail-chat.performance.test.ts`, `src/main/startup/main-process-ready.ts`, the two `native-chat/usage` files, `src/shared/bots/bot-sidebar-tree.test.ts`.
+Result at the final commit: 413 of 413 non-merge commits, 35 of 35 merges, 1,885 of 1,885 paths, 0 uncited, 413 of 413 described in prose; exit 0 (see the report for the transcript). Five paths changed only by merge resolution (no non-merge commit touches them) are assigned to 17: `src/main/bots/bot-mail-chat.performance.test.ts`, `src/main/startup/main-process-ready.ts`, the two `native-chat/usage` files, `src/shared/bots/bot-sidebar-tree.test.ts`. `mobile/src/home/menu/recent-chats.test.ts` is owned by [09](fork-bible/09-mobile-app.md): it was added by `a038db99b92` (phone Recents lists main chats only), not by `def910903f2`.
 
 ## 8. Unverified (whole bible)
 
 Per-section lists are in [unverified-all.md](fork-bible/unverified-all.md). Gaps that affect replay:
 
-- Nothing was executed: no test, typecheck, build or replay was run to confirm the bible reproduces the product. Statements about tests come from file names, commit stats and reading the code.
-- Design documents the code cites as "Plan x.y" / "Decision n" are not in the repo (in `docs/` or elsewhere I could reach); "Why" entries rest on commit messages, code comments and PRs #1-#20, and say "Reason not recorded" where nothing exists. PR numbers were looked up only for merges (section 17).
-- The 54-bug audit has no recorded list; [11](fork-bible/11-audit-and-security-fixes.md) derives 59 rows from the diff, and they cannot be matched one-to-one to the audit's 54 items.
+- The cherry-pick replay was proven at the tree level (section 2.2); no install, typecheck, build or test run was done on the replayed tree. Statements about tests come from file names, commit stats and reading the code.
+- Design documents the code cites as "Plan x.y" / "Decision n" are not in the repo; "Why" entries rest on commit messages, code comments and PRs #1-#20, and say "Reason not recorded" where nothing exists.
+- The 54-bug audit has no recorded list; [11](fork-bible/11-audit-and-security-fixes.md) derives 59 rows from the diff and cannot match them one-to-one to the audit's 54 items.
 - Mascot source art and the FAS-03 picture are binary assets with no recorded source; image sizes come from commit messages.
 - Mobile work was tested only on an Android emulator per the PRs; no real iPhone, Duo or tablet test is recorded.
-- It is not recorded whether `agent.send`/`agent.wait` being ungated by `assertForkReadsChat` after the `6ff8c322748` merge was intended.
-- Tracker titles not found: the advisory slop-killer CI check (`slop_scan.py --changed`, `slop_ast.py --changed`), a commit named for the Windows Codex config warning (the branch is merged, no commit names it), and "stuck tool-less bot chats" (only the inline-approval part exists, on the 114 branches).
-- Uncommitted work in three other worktrees was counted, not read.
-- The sync ledger on `sync/upstream-20261213` (about 98k lines) was read only at its head.
+- Tracker title not found anywhere in the repo: the advisory slop-killer CI check (`slop_scan.py --changed`, `slop_ast.py --changed`); the all-refs re-search in the 16 snapshot was cut short.
+- Uncommitted work in other worktrees is flagged clean/dirty only, not read; the sync ledger (about 98k lines) was read only at its head.
+- Section 16 is a point-in-time snapshot; unmerged branches have moved since.
 - Several area files note individual functions, constants or test bodies they did not read in full.

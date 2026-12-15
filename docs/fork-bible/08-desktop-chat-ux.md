@@ -66,6 +66,45 @@ Animation and placement: section 17. Child work: section 12.
 **Gotchas**: `worktree-card-compact-agent-row.tsx` is touched by six commits in this area and by upstream
 often; rebase it carefully. Keep the precedence order in `classifyBotChatCondition`; tests pin it.
 
+### 1a. Chat status shown as its icon alone (desktop half of `8322182ab96`)
+
+**What**: Done, Working, Resolve and Needs You show as their icons only (green check, spinning dashed
+ring, red alert circle, orange triangle); the word is the tooltip and what a screen reader announces.
+Worker rows in the bot chat tree that printed "Needs you" beside the same icon drop the visible word too
+and show the elapsed time instead. The Resolve button later got its word back (see below). The phone
+half of the commit (`mobile/src/fork-bots/MobileChatConditionBadge.tsx`,
+`mobile/src/bots/MobileBotWorkerRow.tsx`, `mobile/src/agents/MobileAgentListRows.tsx`) is documented in
+area 09.
+
+**Why**: From the commit message: the statuses "show as their icons ... on desktop and mobile, with the
+word kept as the tooltip and what a screen reader says. Rows that printed 'Needs you' or 'Failed' beside
+the same icon drop the word too." Why icons alone were preferred: Reason not recorded.
+
+**How**:
+- `src/renderer/src/components/fork-bots/ChatConditionBadge.tsx` `ChatConditionBadge`: drops the
+  visible `<span>{label}</span>` and the `textClass`/`gap-1 whitespace-nowrap` text styling; icons grow
+  one step (`sm`: `size-4`, `xs`: `size-3.5`). The status `<span>` gets `role="img"`,
+  `aria-label={label}` and `title={label}`. The Resolve `<button>` gets
+  `aria-label` = `fork.chatCondition.resolveAction` ("Resolve: ask the chat to fix it") beside its
+  existing `title`, and its hover changes from `hover:underline` to `hover:opacity-80`. Labels still
+  come from `fork.chatCondition.{done,resolve,working,needsYou}`; no catalog keys added.
+- `src/renderer/src/components/bots/BotChatTreeWorkerRow.tsx` `Meta`: for `worker.state ===
+  'needs-you'` it renders `<span className="sr-only">` with `bots.chats.needsYou` plus `<Elapsed>`,
+  instead of the visible orange text.
+- Final shape on `main`: `0fc50c6241a` (same day, later) restores a visible word inside the Resolve
+  button only ("its word says what a click does"), and the status span's classes now read
+  `inline-flex shrink-0 items-center gap-1 leading-none` (gap restored for the button's icon and word).
+  Non-button statuses remain icon-only.
+
+**Tests**: None added; `chat-condition-status.test.ts` covers the classification, not the rendering.
+
+**Commits**: `8322182ab96`; partly reversed for the Resolve button by `0fc50c6241a`.
+
+**Removals / upstream behaviour altered**: None upstream; changes the fork's own badge from §1.
+
+**Gotchas**: Apply after §1 and before `0fc50c6241a` and `25e5bb76341` (§17), which edit the same
+component. Any new caller that relied on the badge's visible text for layout width now gets an icon only.
+
 ## 2. Willy as the default assistant name and the "Assistant" label
 
 **What**: The personal assistant is created as "Willy". In every bot list (sidebar, pickers, group
@@ -585,7 +624,7 @@ task page and right sidebar, with `[data-density-fixed]` / sticky headers exempt
 
 ## Coverage
 
-35 of 35 commits from areas file 08 referenced (checked by grepping each SHA in this file).
+35 of 35 commits from areas file 08 referenced (checked by grepping each SHA in this file). Also documents the desktop half of `8322182ab96` (filed in areas file 15; §1a).
 
 ## Unverified
 

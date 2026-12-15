@@ -69,6 +69,26 @@ Replay order: F01, then F02, then F03 (store, then its fixes), then the quit/ret
 **Gotchas**:
 - Many commits on `main` have no id: upstream cherry-picks, and later fork commits such as `56b1ca6d6fd`, `5d7510473d9` and most area-15 commits. Run on `main`, the check fails. It is a convention aid, not a gate.
 
+### F02a: The check defaults to the upstream branch, not `main` (`679315f33d9`)
+
+**What**: With no `--base` and no `ORCA_FORK_BASE`, the check now compares `HEAD` with the upstream branch the fork follows instead of `main`. If no upstream ref can be found it prints how to add one and exits 2 instead of passing silently.
+
+**Why**: From the commit message: "With `--base=main` as the default, running the check on `main` compared main with itself, checked zero commits and always passed." The message also records that the check "stays out of CI".
+
+**How** (all in `config/scripts/git/fork-commit-ids/check-fork-commit-ids.mjs`):
+- New private helpers `refExists(ref)` (`git rev-parse --verify --quiet <ref>^{commit}`, false on error) and `remoteUrl(remote)` (`git remote get-url`, empty string on error), and the constant `UPSTREAM_REPO = /stablyai\/orca(\.git)?$/i`.
+- New export `upstreamBase()`: lists `git remote`, tries a remote named `upstream` first, then any remote whose name or URL matches `UPSTREAM_REPO`; for each it returns the first existing `refs/remotes/<remote>/main` or `.../master`, else `null`.
+- `parseArgs(argv)`: the default base changes from `process.env.ORCA_FORK_BASE ?? 'main'` to `?? null`, then `options.base ??= upstreamBase()`. A still-null base throws an error naming the fix (`git remote add upstream https://github.com/stablyai/orca.git && git fetch upstream`, or `--base=<the upstream commit the fork follows>`). The unknown-option message now says "default: the upstream branch".
+- `main(argv)`: wraps `parseArgs` in `try`/`catch`, prints the message to stderr and returns 2, so argument and missing-upstream errors are exit 2, distinct from the exit 1 for bad commit ids.
+
+**Tests**: None. Check by hand: run `pnpm check:fork-commits` in a clone with and without an `upstream` remote.
+
+**Commits**: `679315f33d9` (fixes `8add302bbfe`).
+
+**Removals / upstream behaviour altered**: None upstream (the script is fork-only). The fork's own default `main` is removed.
+
+**Gotchas**: A partial or stale `upstream` fetch moves the merge base and changes which commits are checked. On `main` it now reports real problems (see the F02 gotcha), which is the intended result.
+
 ---
 
 ## F03: Fork-owned data store per profile
@@ -189,7 +209,7 @@ pnpm typecheck
 
 ## Coverage
 
-8 of 8 commits from areas file 01 referenced: `74a0a479f71`, `8add302bbfe`, `a4e9ae62898`, `a02c918957f`, `b0042f082ed`, `368a3ea7453`, `56b1ca6d6fd`, `5d7510473d9`.
+8 of 8 commits from areas file 01 referenced: `74a0a479f71`, `8add302bbfe`, `a4e9ae62898`, `a02c918957f`, `b0042f082ed`, `368a3ea7453`, `56b1ca6d6fd`, `5d7510473d9`. Also documents `679315f33d9` (filed in areas file 15; F02a).
 
 ## Unverified
 

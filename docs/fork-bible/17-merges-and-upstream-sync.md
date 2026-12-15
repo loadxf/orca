@@ -42,7 +42,7 @@ Its commit message states the intent:
 
 - The "Continue with another model" button moves to the new dock card.
 - The agent-settings wrap follows the new structured-host call shape.
-- Upstream's `agent.send` and `agent.wait` sit beside the gated `agent.read`.
+- Upstream's `agent.send` and `agent.wait` sit beside the gated `agent.read` (ungated at merge time; `agent.send` was gated later, see the table).
 - Three upstream tests are adjusted: B19, B08 and B48.
 - Two upstream files reached their 300-line cap, so the fork's lines in them moved.
 
@@ -53,8 +53,8 @@ The remerge-diff confirms all of this. Resolutions by file ("ours" = fork `dda17
 | `mobile/src/agents/MobileAgentListRows.tsx` | content | Combined both. Keeps upstream's `row.stale && props.staleStateEmpty ? null : ...` guard but uses the fork's `GLYPH_STATUS[readDoneIsQuiet(row)]` in place of `GLYPH_STATUS[row.dotState]`. |
 | `src/main/bots/bot-preamble.ts` | content | Kept both imports: the fork's `forkBotTools` and upstream's `botBackgroundCompletionStartsTurn`. |
 | `src/main/native-chat/agent-session-journal/journal-storage-bot-schema.ts` | content | Kept both fields in `storedBotStatusNotes`: the fork's `forkProjectJoin` and upstream's `botCreateOfferWithAgent`. |
-| `src/main/runtime/rpc/methods/agent-conversations/agent-conversation-methods.ts` | content | Kept the fork's gated `agent.read` handler (`resolveAgentConversation`, then `assertForkReadsChat`, then `readAgentConversation`). Added upstream's new `agent.send` and `agent.wait` methods with their imports. **`agent.send` and `agent.wait` are not gated by `assertForkReadsChat`.** |
-| `src/main/runtime/rpc/methods/agent-launch/agent-launch.ts` | content | Took upstream's side, which drops the fork's local `HostLaunchContext` type. Hand edit: the import becomes `{ agentLaunchSurfaceFactory, assertForkAgentLaunchFenceable } from './agent-launch-surfaces'` because of the line cap. |
+| `src/main/runtime/rpc/methods/agent-conversations/agent-conversation-methods.ts` | content | Kept the fork's gated `agent.read` handler (`resolveAgentConversation`, then `assertForkReadsChat`, then `readAgentConversation`). Added upstream's new `agent.send` and `agent.wait` methods with their imports. **At merge time neither had a fork gate.** Later state on `main`: `agent.send` is gated by `assertForkMaySendToChat` since `75eb8be4ec5` (area 03 section 10; `agent-conversation-methods.ts:71-73`); `agent.wait` stays ungated at the method level (it calls `waitForAgentSend`) and is intentionally listed in `NO_BOT_DATA_READS` (`assistant-read-catalog.ts:134`). |
+| `src/main/runtime/rpc/methods/agent-launch/agent-launch.ts` | content | Took upstream's side, which drops the fork's local `HostLaunchContext` type. Hand edit: the import becomes `{ agentLaunchSurfaceFactory, assertForkAgentLaunchFenceable } from './agent-launch-surfaces'` because of the line cap. The guard was renamed later: on `main` the import is `assertForkAgentLaunchAllowed` (`agent-launch.ts:37`). |
 | `src/main/runtime/rpc/methods/agent-launch/agent-launch-surfaces.ts` | none (hand edit) | Added a re-export of `assertForkAgentLaunchFenceable` from `fork-bots/fork-fenceable-agents`, with a comment about the cap. |
 | `src/main/runtime/rpc/methods/history/ai-vault.ts` | content | Hand-written: `assertForkAppRead(context, 'Search across chat history')` placed in upstream's new handler shape. |
 | `src/main/runtime/rpc/methods/orchestration/messaging/bot-request-send.ts` | content | Hand-written union of both call shapes: `admitInNewChat(runtime, target, record, args.from, params.subject, chain.projectId, {...})`. Upstream added `args.from`; the fork added `chain.projectId`. |
@@ -64,7 +64,7 @@ The remerge-diff confirms all of this. Resolutions by file ("ours" = fork `dda17
 | `src/main/startup/main-process-ready.ts` | none (hand edit) | Added `loadActiveForkStore(state.activeOrcaProfile?.profile.id)` right after the ready foundation, by dynamic import of `../fork-store/fork-store`. This is the same behaviour, moved because of the line cap. |
 | `src/main/fork-bots/fork-continue-with-model.ts` | none (hand edit) | Import path fix: `botMessageBody` now comes from `../bots/bot-run-message-body`. |
 | `src/main/bots/bot-mail-chat.performance.test.ts` | none (hand edit) | Upstream test "Control 3" changed so a provider mismatch keeps the Home (`toBe(HOME)`), per plan 5.7 / B48. |
-| `src/renderer/src/components/fork-bots/ForkProjectChatsVirtualRow.tsx` | none (hand edit) | `formatShortTimeAgo` import moved from `@/lib/time-format/short-time-ago` to `shared/time-format/short-time-ago`, following upstream's move. |
+| `src/renderer/src/components/fork-bots/ForkProjectChatsVirtualRow.tsx` | none (hand edit) | `formatShortTimeAgo` import moved from `@/lib/time-format/short-time-ago` to `../../../../shared/time-format/short-time-ago`, following upstream's move. |
 | `src/renderer/src/components/native-chat/usage/NativeChatUsageLimitRow.tsx` | modify/delete | **Deleted**, which follows upstream. The fork's edits to the row are dropped. |
 | `src/renderer/src/components/native-chat/usage/NativeChatUsageLimitActions.tsx` | content | Took upstream's structure: the `UsageLimitActions` type and context moved to `native-chat-usage-limit-actions-context.ts`. Hand edit: the `continueWithModel` element now renders only when `hasUsageLimitStop && pane.isVisible && epoch && directory && pane.target.kind === 'local'`, and the memo dependencies match. |
 | `src/renderer/src/components/native-chat/usage/native-chat-usage-limit-actions-context.ts` | none (hand edit) | Added the optional field `continueWithModel?: ReactNode` to the actions type. |
@@ -189,5 +189,4 @@ A future upstream sync will meet these again as upstream commits. Expect them to
 
 ## Unverified
 
-- Whether `agent.send` and `agent.wait` being ungated by `assertForkReadsChat` was intended. The merge message says they "sit beside the gated agent.read". It does not say whether they need a gate.
 - What the retained fork behaviour is for each skipped checkpoint on `sync/upstream-20261213`, apart from what is quoted above. The 98k-line ledger was read only at its head and in the `CP0028` commit.

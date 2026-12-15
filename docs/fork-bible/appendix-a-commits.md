@@ -242,7 +242,7 @@ Matched: 413 non-merge commits (one row each below) and merges listed in the sec
 | 227 | `d6f6af13291` | 2026-12-02 | fix(bots): project bot toggles send live bots, build on each other, and resync on failure | [03](03-bots-callers-projects-handover.md) |
 | 228 | `e4952c51e8c` | 2026-12-02 | fix(assistant): the window hears when an approved ask failed to run | [06](06-assistant-asks-safety.md) |
 | 229 | `eb9506121d0` | 2026-12-02 | fix(assistant): each ask card keeps its own busy state | [06](06-assistant-asks-safety.md) |
-| 230 | `679315f33d9` | 2026-12-02 | fix(tooling): the fork commit-id check defaults to the upstream branch, not main | [15](15-build-ci-packaging-ratchets.md) |
+| 230 | `679315f33d9` | 2026-12-02 | fix(tooling): the fork commit-id check defaults to the upstream branch, not main | [01](01-foundation-fork-store.md) |
 | 231 | `c6a74bf3957` | 2026-12-02 | fix(assistant): satisfy the changed-code gate on this branch's fixes | [06](06-assistant-asks-safety.md) |
 | 232 | `66f0452219c` | 2026-12-02 | feat(mobile): replace app icons and logo with Orca Pixel artwork | [15](15-build-ci-packaging-ratchets.md) |
 | 233 | `49dadfd993b` | 2026-12-02 | fix(bots): refuse every start in another bot's home, not only agent launch | [04](04-bots-agent-config-memory-fencing.md) |
@@ -292,9 +292,9 @@ Matched: 413 non-merge commits (one row each below) and merges listed in the sec
 | 277 | `862cd201fd4` | 2026-12-03 | feat(mobile): divide Bots from Projects and fold every project from one Projects header | [09](09-mobile-app.md) |
 | 278 | `a390a81d871` | 2026-12-03 | feat(mobile): open Willy's settings with a Personal assistant block | [09](09-mobile-app.md) |
 | 279 | `81050bf0eaf` | 2026-12-03 | feat(mobile): give every thread row its own status, Finish, unread dot and unread count | [09](09-mobile-app.md) |
-| 280 | `cd33f5c11a0` | 2026-12-03 | feat(mobile): match the workspace drawer's agent rows to the lists | [15](15-build-ci-packaging-ratchets.md) |
+| 280 | `cd33f5c11a0` | 2026-12-03 | feat(mobile): match the workspace drawer's agent rows to the lists | [09](09-mobile-app.md) |
 | 281 | `6f5d0a90d27` | 2026-12-03 | feat(mobile): lead thread long-press sheets with the chat's actions; hand off only to bots | [09](09-mobile-app.md) |
-| 282 | `1e890f7554f` | 2026-12-03 | test(mobile): mock the condition badge icons in the bot chat rows test | [15](15-build-ci-packaging-ratchets.md) |
+| 282 | `1e890f7554f` | 2026-12-03 | test(mobile): mock the condition badge icons in the bot chat rows test | [09](09-mobile-app.md) |
 | 283 | `123d491d1ac` | 2026-12-03 | fix(fork-bots): sign the in-place model switch with its payload fingerprint | [08](08-desktop-chat-ux.md) |
 | 284 | `e113d6a58b7` | 2026-12-03 | fix(fork-bots): show Done on a quiet bot with no chat to read from | [08](08-desktop-chat-ux.md) |
 | 285 | `f5a1d0afcf0` | 2026-12-03 | fix(mobile): list each provider's live models in Switch provider | [09](09-mobile-app.md) |
@@ -311,7 +311,7 @@ Matched: 413 non-merge commits (one row each below) and merges listed in the sec
 | 296 | `25dff57c807` | 2026-12-04 | feat(artifacts): let a paired phone list the desktop's artifacts | [10](10-usage-artifacts-worker-chats.md) |
 | 297 | `98c59287ac2` | 2026-12-04 | feat(mobile): move Usage into Settings | [10](10-usage-artifacts-worker-chats.md) |
 | 298 | `2334704ca10` | 2026-12-04 | feat(mobile): open on a Claude-style menu instead of Home's tabs | [09](09-mobile-app.md) |
-| 299 | `5947defbca1` | 2026-12-04 | feat(mobile): start a chat from the menu's New chat | [15](15-build-ci-packaging-ratchets.md) |
+| 299 | `5947defbca1` | 2026-12-04 | feat(mobile): start a chat from the menu's New chat | [09](09-mobile-app.md) |
 | 300 | `e5f6778eab5` | 2026-12-04 | feat(mobile): open the menu from a chat's top left | [09](09-mobile-app.md) |
 | 301 | `441d22c3550` | 2026-12-04 | refactor(mobile): name Home's pages for what they are now | [09](09-mobile-app.md) |
 | 302 | `37081a07d32` | 2026-12-04 | refactor(mobile): move Home's computer actions into their own hook | [09](09-mobile-app.md) |
@@ -331,7 +331,7 @@ Matched: 413 non-merge commits (one row each below) and merges listed in the sec
 | 316 | `bfb8ffa8672` | 2026-12-05 | feat(mobile): lay Home out in two panes on an open foldable or wide screen | [09](09-mobile-app.md) |
 | 317 | `9a2e0f0a978` | 2026-12-05 | fix(mobile): keep the menu drawer clear of side insets and the fold | [09](09-mobile-app.md) |
 | 318 | `63b62c5073b` | 2026-12-05 | feat(mobile): lay the menu out as Apple and Claude do on the iPhone Duo | [09](09-mobile-app.md) |
-| 319 | `8322182ab96` | 2026-12-05 | feat(fork-bots): show a chat's status as its icon alone | [15](15-build-ci-packaging-ratchets.md) |
+| 319 | `8322182ab96` | 2026-12-05 | feat(fork-bots): show a chat's status as its icon alone | [08](08-desktop-chat-ux.md) |
 | 320 | `1e32417f938` | 2026-12-05 | feat(fork-bots): move Finish off chat rows and call it Finalize Chat | [08](08-desktop-chat-ux.md) |
 | 321 | `0a0a1bc2fc9` | 2026-12-05 | feat(bots): keep the assistant frozen at the top of the bots list | [08](08-desktop-chat-ux.md) |
 | 322 | `39f6c5740f9` | 2026-12-05 | chore(fork-bots): drop the Finish pill's tooltip string | [08](08-desktop-chat-ux.md) |
@@ -344,7 +344,7 @@ Matched: 413 non-merge commits (one row each below) and merges listed in the sec
 | 329 | `b366be2ab3d` | 2026-12-05 | fix(mobile): Duo side-column buttons for chats and Home pages | [09](09-mobile-app.md) |
 | 330 | `fb9433b91ad` | 2026-12-05 | feat: link a worker chat's note to the chat that started it | [10](10-usage-artifacts-worker-chats.md) |
 | 331 | `786e9dad920` | 2026-12-05 | feat(mobile): workspace chat list with Main, beside chats on wide screens | [09](09-mobile-app.md) |
-| 332 | `a038db99b92` | 2026-12-05 | feat(mobile): Home lists main chats only; bot rows start a new chat | [15](15-build-ci-packaging-ratchets.md) |
+| 332 | `a038db99b92` | 2026-12-05 | feat(mobile): Home lists main chats only; bot rows start a new chat | [09](09-mobile-app.md) |
 | 333 | `ead92ecf08d` | 2026-12-05 | fix: Finalize Chat as an Orca message; Switch provider tabs, faster | [08](08-desktop-chat-ux.md) |
 | 334 | `ed6567022f0` | 2026-12-05 | feat: list claude.ai pages chats published on the Artifacts page | [10](10-usage-artifacts-worker-chats.md) |
 | 335 | `4586b42da2a` | 2026-12-05 | feat: DeepSeek balance in usage | [10](10-usage-artifacts-worker-chats.md) |
@@ -353,8 +353,8 @@ Matched: 413 non-merge commits (one row each below) and merges listed in the sec
 | 338 | `9313da986b7` | 2026-12-06 | fix(mobile): top-bar buttons in the Duo side column on every screen | [09](09-mobile-app.md) |
 | 339 | `c08076c3163` | 2026-12-06 | fix(mobile): new bot chats land reliably; workspace pane beside chats | [09](09-mobile-app.md) |
 | 340 | `d9ca4d61c70` | 2026-12-06 | feat(mobile): collapse or expand all project groups | [09](09-mobile-app.md) |
-| 341 | `def910903f2` | 2026-12-06 | feat: a bot entry always starts a new chat; bot options on long-press | [15](15-build-ci-packaging-ratchets.md) |
-| 342 | `db9efe7bf23` | 2026-12-06 | feat(mobile): provider icons and model search in Switch provider | [15](15-build-ci-packaging-ratchets.md) |
+| 341 | `def910903f2` | 2026-12-06 | feat: a bot entry always starts a new chat; bot options on long-press | [02](02-bots-sidebar-chats.md) |
+| 342 | `db9efe7bf23` | 2026-12-06 | feat(mobile): provider icons and model search in Switch provider | [09](09-mobile-app.md) |
 | 343 | `1581bca6a9f` | 2026-12-06 | feat(mobile): open a computer settings from its page and row | [09](09-mobile-app.md) |
 | 344 | `bd1734a1fc8` | 2026-12-06 | feat: change the assistant own settings from the owner phone | [08](08-desktop-chat-ux.md) |
 | 345 | `03536431957` | 2026-12-06 | fix: a main chat stays working while its workers run; Recents status | [08](08-desktop-chat-ux.md) |
@@ -382,7 +382,7 @@ Matched: 413 non-merge commits (one row each below) and merges listed in the sec
 | 367 | `4edcfec3fc8` | 2026-12-06 | feat: provider switch keeps the chat; copy, edit and retry on messages | [08](08-desktop-chat-ux.md) |
 | 368 | `194f96e74a4` | 2026-12-06 | feat: Compact / Normal / Comfortable density on desktop and mobile | [08](08-desktop-chat-ux.md) |
 | 369 | `8d718f8278e` | 2026-12-06 | fix(mobile): alerts show immediately while the app is open | [09](09-mobile-app.md) |
-| 370 | `8e03bc84d6f` | 2026-12-06 | fix(mobile): empty top bars collapse to a gap; raise the phone web budget | [15](15-build-ci-packaging-ratchets.md) |
+| 370 | `8e03bc84d6f` | 2026-12-06 | fix(mobile): empty top bars collapse to a gap; raise the phone web budget | [09](09-mobile-app.md) |
 | 371 | `a7e8ecb216d` | 2026-12-06 | fix: keep Edit and Retry inside React Compiler's rules | [08](08-desktop-chat-ux.md) |
 | 372 | `8956ba1f300` | 2026-12-06 | fix: row menus load the Switch and Handoff dialogs on pick | [08](08-desktop-chat-ux.md) |
 | 373 | `408e92013ad` | 2026-12-12 | fix: resolve 54 confirmed bugs from full-codebase audit | [11](11-audit-and-security-fixes.md) |
@@ -397,7 +397,7 @@ Matched: 413 non-merge commits (one row each below) and merges listed in the sec
 | 382 | `976f0d47c9d` | 2026-12-13 | fix(source-control): send forge credentials only to allowed API base URLs (R7a, R7b, R7c) | [11](11-audit-and-security-fixes.md) |
 | 383 | `9b159ad661e` | 2026-12-13 | fix(browser): stage file transfers only in owned, non-symlink directories | [11](11-audit-and-security-fixes.md) |
 | 384 | `38676a950de` | 2026-12-13 | fix(fork-bots): canonical bot-home containment for assistant read guards | [11](11-audit-and-security-fixes.md) |
-| 385 | `bdfd3c616fe` | 2026-12-13 | fix(claude): restart a kept agent when its bot plugin switches change | [15](15-build-ci-packaging-ratchets.md) |
+| 385 | `bdfd3c616fe` | 2026-12-13 | fix(claude): restart a kept agent when its bot plugin switches change | [04](04-bots-agent-config-memory-fencing.md) |
 | 386 | `ddebda54d5f` | 2026-12-13 | fix(ai-vault-search): close the writer connection on failed open and retirement | [11](11-audit-and-security-fixes.md) |
 | 387 | `27c4c939410` | 2026-12-13 | fix(ai-vault): quote cmd resume lines so cmd cannot reparse them | [11](11-audit-and-security-fixes.md) |
 | 388 | `621b07f107f` | 2026-12-13 | fix(agent-hooks): reject non-origin-form hook URLs and never hang a request | [11](11-audit-and-security-fixes.md) |

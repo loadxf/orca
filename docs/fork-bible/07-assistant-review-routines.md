@@ -1,8 +1,8 @@
 # 07. Assistant: reading every bot, the nightly review, routines and skills
 
-This area gives the assistant (the owner's personal bot, created in area 06) its reach and its unasked work. The assistant's own chats read every bot's memory and chats and may search chat history and bot memory; it keeps a profile of its owner in `USER.md`. A set of owner-only limits (message level, quiet hours, daily caps) bounds everything it does unprompted. A nightly review reads every bot chat's finished turns, sorts them by whose words they are, and writes memory, profile lines, per-bot findings and proposed changes to other bots, with provenance rules that stop a stranger's or another bot's words from teaching it about the owner. Routines (morning brief, end-of-day summary, inbox triage, meeting prep) are gathered by Orca and written by a tool-free run; a follow-up routine is an ordinary schedule with tools; new routines are announced. "Learn this" turns a session into a skill, and a curator archives skills unused for 60 days. The later fix commits (from PR #13, "Fix the Bots and Assistant defects from the full scan and its review") harden provenance (Gmail SENT, organizer email, mail target), undo, local-day accounting, review markers and run time limits. Most new code lives in `src/main/fork-assistant/`; the upstream hook points are few and listed per feature.
+This area gives the assistant (the owner's personal bot, created in area 05) its reach and its unasked work. The assistant's own chats read every bot's memory and chats and may search chat history and bot memory; it keeps a profile of its owner in `USER.md`. A set of owner-only limits (message level, quiet hours, daily caps) bounds everything it does unprompted. A nightly review reads every bot chat's finished turns, sorts them by whose words they are, and writes memory, profile lines, per-bot findings and proposed changes to other bots, with provenance rules that stop a stranger's or another bot's words from teaching it about the owner. Routines (morning brief, end-of-day summary, inbox triage, meeting prep) are gathered by Orca and written by a tool-free run; a follow-up routine is an ordinary schedule with tools; new routines are announced. "Learn this" turns a session into a skill, and a curator archives skills unused for 60 days. The later fix commits (from PR #13, "Fix the Bots and Assistant defects from the full scan and its review") harden provenance (Gmail SENT, organizer email, mail target), undo, local-day accounting, review markers and run time limits. Most new code lives in `src/main/fork-assistant/`; the upstream hook points are few and listed per feature.
 
-Prerequisites from other areas: the fork store (`getActiveForkStore`, area 01), bot homes and memory sharing (`forkMayReadBot`, `readBotMemorySharing`, area 04), and the assistant's identity, asks, activity list, outside chats, tool-free agent and provider check (`assistantBotId`, `isAssistantBot`, `queueAsk`, `recordActivity`, `isAssistantOutsideChat`, `watchAssistantOutsideTurns`, `checkAssistantProvider`, area 06). Apply this area after those.
+Prerequisites from other areas: the fork store (`getActiveForkStore`, area 01), bot homes and memory sharing (`forkMayReadBot`, `readBotMemorySharing`, area 04), the assistant's identity, ask store, outside chats and tool-free agent (`assistantBotId`, `isAssistantBot`, `queueAsk`, `isAssistantOutsideChat`, area 05), and its activity list, outside-turn watcher and provider check (`recordActivity`, `watchAssistantOutsideTurns`, `checkAssistantProvider`, area 06). Apply this area after those.
 
 Plan references in code comments ("Plan 7.4", "Plan 9.2", "decision A3", "P12") point to the assistant design plan. That plan is not in `docs/`; the comments and commit messages are the record used here.
 
@@ -33,7 +33,7 @@ Plan references in code comments ("Plan 7.4", "Plan 9.2", "decision A3", "P12") 
 
 ## 2. Search across chats with the assistant [A37]
 
-**What**: When the assistant exists and the owner never set "search across chat history" (`aiVaultSearch` undefined in settings), Orca switches it on. The `aiVault.search` RPC, previously the owner's (app's) only, also accepts calls from the assistant's own chats (not its agents, not other bots).
+**What**: When the assistant exists and the owner never set "search across chat history" (`aiVaultSearch` undefined in settings), Orca switches it on. The `aiVault.searchSessions` RPC, previously the owner's (app's) only, also accepts calls from the assistant's own chats (not its agents, not other bots).
 
 **Why**: Commit message and `assistant-search.ts` header: the assistant reads every bot's chats (A36), so it may search them.
 
@@ -402,8 +402,50 @@ Plan references in code comments ("Plan 7.4", "Plan 9.2", "decision A3", "P12") 
 | Commit | Fix |
 | --- | --- |
 | `17286434d12` | Web client: `window.api.forkBots` is an always-truthy fallback proxy that answers `undefined`, so `?.` did not short-circuit. `AssistantAlwaysAllow.tsx`, `AssistantLearnThis.tsx`, `AssistantLimits.tsx`, `AssistantRoutines.tsx` treat `undefined` as nothing saved / "use the Orca window" (catalog key added). |
-| `12f98b7639b` | `assistant-tool-hold.ts` exports `TOOL_PASS = 'assistant.toolPass'`; `pruneAssistantRecords` drops passes older than `TOOL_PASS_MS` (30 min). Known limit: the approval note still goes to the Home chat. Test: `assistant-record-pruning.test.ts`. |
-| `970bf477885` | Changed-code gate: `assistant-tool-hold.ts` `metaArgsOf` reads the named call without a cast; `assistant-ask-hold.ts` `takesBotId` uses `schema instanceof ZodObject && 'botId' in schema.shape` instead of `Reflect.get`. |
+| `12f98b7639b` | Nightly prune drops unused tool passes; full description in section 21. |
+| `970bf477885` | Changed-code gate fixes; full description in section 22. |
+
+---
+
+## 21. The nightly prune drops approved tool calls never made again
+
+**What**: When the owner approves a held relay tool call, the assistant gets a one-time pass valid for 30 minutes. Passes the assistant never used no longer stay in the fork store for good: the nightly record prune deletes any pass older than its window.
+
+**Why**: Commit `12f98b7639b`: "a pass the assistant never used stayed in the fork store for good". The same message records a known limit left as is: the approval note still goes to the Home chat, because the relay does not learn which chat made the call.
+
+**How**:
+- `src/main/fork-assistant/assistant-tool-hold.ts`: the private constant `PASS` became exported `TOOL_PASS = 'assistant.toolPass'` (fork-store record kind; key = `askFingerprint(RELAY_TOOL_CALL, params)`, value = approval time in ms). `TOOL_PASS_MS = 30 * 60_000` was already exported. Written by the `RELAY_TOOL_CALL` rule's `run` in `TOOL_ASK_RULES`.
+- `src/main/fork-assistant/assistant-record-pruning.ts` `pruneAssistantRecords(store, liveSessions, now, ...)`: adds `store.prune(TOOL_PASS, ({ value }) => typeof value === 'number' && now - value < TOOL_PASS_MS)` (keeps only fresh numeric passes); the header comment lists the new record kind.
+- Final shape on `main`: the pass check in `assistant-tool-hold.ts` was later renamed `takePass` -> `hasFreshPass` (deletes stale passes, and `answerHeldToolCall` deletes used ones for whole batches) by `408e92013ad` (area-wide audit fix, not in this area's list); the prune line is unchanged.
+
+**Tests**: `src/main/fork-assistant/assistant-record-pruning.test.ts` writes a `fresh` pass (`NOW - 60_000`) and an `expired` one (`NOW - DAY`) and expects only `fresh` to remain.
+
+**Commits**: `12f98b7639b`.
+
+**Removals / upstream behaviour altered**: None.
+
+**Gotchas**: `pruneAssistantRecords` (area 01, `56b1ca6d6fd`) and the relay tool hold (area 06, F1) must exist first. Importing from `assistant-tool-hold.ts` into the pruning module adds a dependency edge; watch for `import/no-cycle` if the tool hold ever imports pruning.
+
+---
+
+## 22. Satisfy the changed-code gate on the review fixes
+
+**What**: No behaviour change. Two functions written in this area's review fixes were reshaped so the changed-code quality gate passes.
+
+**Why**: The gate is `config/scripts/preflight/changed-checks/check-changed-code-quality.mjs` (`pnpm check:code-quality:changed`; CI step `changed-code-quality` in `.github/workflows/pr.yml`). It runs the oxlint scans in `OXLINT_SCANS` (including the anti-slop JS plugins and `config/oxlint-code-quality-casting.json`) plus ast-grep and fails on findings that touch added lines. Rules met here: `anti-slop/no-reflect-get` (error in `config/oxlint-anti-slop.json`) and `typescript/consistent-type-assertions` (no `as` casts without a `SAFETY:` suppression). Why those rules exist: Reason not recorded.
+
+**How** (commit `970bf477885`):
+- `src/main/fork-assistant/assistant-ask-hold.ts` `takesBotId(method)`: was `Reflect.get(schema, 'shape')` plus object checks; now imports `ZodObject` from `zod` and returns `schema instanceof ZodObject && 'botId' in schema.shape`, where `schema` is looked up in `RPC_PARAMS_BY_METHOD` (`src/shared/rpc-contract/rpc-params-catalog.generated`).
+- `src/main/fork-assistant/assistant-tool-hold.ts` `metaArgsOf`: the named call was found with `entries.find(...)` and read as `named[1] as string`; it became a `flatMap` yielding `{ key, name }` so no cast is needed.
+- Final shape on `main`: `takesBotId` is as above. `metaArgsOf` was later rewritten by `408e92013ad` (it now collects names into a `string[]` and sets `opaque`); the cast-free form survives, the `flatMap` does not.
+
+**Tests**: None added; existing hold tests unchanged.
+
+**Commits**: `970bf477885`.
+
+**Removals / upstream behaviour altered**: None.
+
+**Gotchas**: `zod`'s `ZodObject` import must be the same `zod` instance the generated catalog uses, or `instanceof` is false and every command looks as if it takes no `botId`.
 
 ---
 
@@ -414,16 +456,17 @@ Plan references in code comments ("Plan 7.4", "Plan 9.2", "decision A3", "P12") 
 3. Features 6-11 in order (queue, excerpts, stage 1 with `runPrompt` and the tick hook, findings, stage 2, provider check).
 4. Features 12-14 (routines need `runPrompt` and `assistant-tick.ts`).
 5. Features 15-17.
-6. Fix commits 18-20; `pruneAssistantRecords` (area 01, `56b1ca6d6fd`) must exist before `12f98b7639b`.
+6. Fix commits 18-22; `pruneAssistantRecords` (area 01, `56b1ca6d6fd`) must exist before `12f98b7639b`.
 
 Upstream hot spots touched: `bot-look-around-runtime.ts` (tick), `bot-structured-session-wiring.ts`, `bot-preamble.ts`, `bot-automation-launch.ts`, `bot-automation-sessions.ts`, `bot-memory-tidy-up-runtime.ts`, `history/ai-vault.ts`, `cli/specs/project.ts`, `cli/dispatch/handler-group-manifest.ts`, `cli/bots/bot-handler-groups.ts`, `BotActivityPanel.tsx`, `BotSettingsRoot.tsx`, the three Google trigger files.
 
 ## Coverage
 
-36 of 36 commits from areas file 07 referenced (checked by grepping each SHA in `07.commits.txt` against this file).
+36 of 36 commits from areas file 07 referenced (checked by grepping each SHA in `07.commits.txt` against this file). `12f98b7639b` and `970bf477885`, once only rows in the section 20 table, now have their own sections 21 and 22 with a **What** paragraph.
 
 ## Unverified
 
 - Contents of the test files were not read line by line; test coverage claims are from file names and commit stats.
 - The UI internals of `AssistantLimits.tsx` and `AssistantRoutines.tsx` beyond the catalog keys and exported components were not read.
+- Section 22 gotcha about a single `zod` instance is reasoning from `instanceof`, not a tested failure. Which exact lint finding each `970bf477885` change cleared is inferred from the rules in `config/`, not from a gate log.
 - The assistant design plan referenced as "Plan N.N" in comments was not found in `docs/`.

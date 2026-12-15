@@ -197,6 +197,30 @@ Replay order: §1 (upstream cherry-picks; or skip them if the base already conta
 
 **Gotchas**: Keep the DB lookup on `getExistingOrchestrationDb()`; `getOrchestrationDb()` would create one on a person's send. Any new upstream method that sends words into a chat must be added to `SENDS_WORDS`.
 
+## 9a. Durable `worker` flag on worktree agent rows (host half of `a038db99b92`)
+
+**What**: Each agent row the host returns from `worktree.ps` now carries `worker: true` when the orchestration record says that row is a worker, even after the Dispatch that started it has aged out of the live orchestration projection and `parentPaneKey` is gone. Clients use it to keep workers out of "main chat" lists. The phone side of the same commit (Home Recents, All chats and menu search list main chats only; bot rows start a new chat; Projects groups collapse) is documented in area 09, not here.
+
+**Why**: From the commit message: "Recents, All chats and menu search leave out workers, using a durable worker flag the host now sets on agent rows (read-only lookups; owned worker terminals only)." Code comments add that the reads must be read-only because "a listing must never register a released worker again", and that a user's own terminal handed a Dispatch, or a new process in a settled worker's pane, is not a worker.
+
+**How**:
+- Contract: `src/shared/worktree/catalog/runtime-worktree-contracts.ts`, type `RuntimeWorktreeAgentRow`, gains optional `worker?: true` after `parentPaneKey`. Old hosts omit it, so clients must treat absence as "not known to be a worker".
+- New read-only identity lookup: `src/main/runtime/orchestration/terminal-authority/structured-sessions/structured-worker-identity-read.ts` exports `readStructuredWorkerIdentityForSession(sessionId, db)`. It mirrors upstream's `resolveStructuredWorkerIdentityForSession` but never registers: it checks `structuredWorkerIdentities.getBySessionId(sessionId)`, then the canonical root (`canonicalOrcaSessionId` when `isOrcaSessionId`), then the durable row via `db.getWorkerTerminalResourceByProcessIncarnation(structuredWorkerProcessIncarnation(root))`, converted with `structuredWorkerIdentityFromRow` without adding it to the registry.
+- New store query: `src/main/runtime/orchestration/db/worker-terminal/worker-terminal-resource-store.ts` adds `getWorkerTerminalResourceByPaneKey(paneKey)` (newest row on the pane by `updated_at`, because the pane key follows a terminal across a handle remint), listed in `WorkerTerminalResourceStoreMethods` and attached in `attachWorkerTerminalResourceStore`.
+- New reader: `src/main/runtime/workspaces/process-listing/runtime-worktree-worker-record.ts` exports type `WorkerRecords` (`chat(sessionId)`, `terminal(source)`) and `workerRecordReader(db)`. `chat` returns `readStructuredWorkerIdentityForSession(...) !== null`. `terminal` returns false unless the DB exists and `hasAnyDispatchContexts()`; it looks up the resource by `terminalHandle`, else by `paneKey`, and accepts it only when `isWorkerOwnedTerminal`: `ownership_state === 'owned'`, not `released`, not `retained` with `retained_reason === 'identity_unproven'`, and (when the row has a `ptyId`) `process_incarnation` starts with `${ptyId}:`. Both lookups swallow errors and return false.
+- Row builder: `src/main/runtime/workspaces/process-listing/runtime-worktree-agent-rows.ts` `attachRuntimeWorktreeAgentRows` takes a new optional arg `workerRecords`; private `isRecordedWorker(source, records)` uses `records.terminal` for terminal rows and `records.chat` for structured rows (session id from `structuredAgentSessionIdFromTabId(source.tabId)` or `source.orcaSessionId`). The row gets `worker: true` when a live orchestration entry exists or `isRecordedWorker` is true.
+- Hook into upstream listing: `src/main/runtime/workspaces/process-listing/workspace-process-listing.ts` (`OrcaRuntimeWithGetWorktreePs`) passes `workerRecords: workerRecordReader(this.getExistingOrchestrationDb())`, so a listing never creates an orchestration DB.
+- Polled projection made read-only too: `src/main/runtime/rpc/methods/orchestration/worker/session-worker-projection.ts` `projectSessionWorker` replaces `structuredWorkerIdentities.rehydrate(resource)` with `structuredWorkerIdentityFromRow(resource)`, so polling a released worker no longer re-registers it.
+- Later reuse: `readStructuredWorkerIdentityForSession` is also called from `worker-keep-open.ts` and `session-lifecycle/projection/mobile-session-chat-roles.ts` (commits `fb9433b91ad`, `786e9dad920`, other areas).
+
+**Tests**: `src/main/runtime/orchestration/terminal-authority/structured-sessions/structured-worker-identity-read.test.ts` ("reads a released worker from its durable row without registering it again"). The flag's client use is tested by `mobile/src/home/menu/recent-chats.test.ts` (area 09). No unit test for `workerRecordReader` or `isRecordedWorker`.
+
+**Commits**: `a038db99b92` (host files above; mobile files in area 09).
+
+**Removals / upstream behaviour altered**: Upstream's `projectSessionWorker` re-registered a released structured worker on read (`rehydrate`); it no longer does. The `worktree.ps` row shape gains an optional field.
+
+**Gotchas**: Apply after §9 (the worker record and `getExistingOrchestrationDb` usage). Never switch the listing to `getOrchestrationDb()` or `rehydrate`: listings are polled and would create a DB or resurrect released workers. `runtime-worktree-agent-rows.ts` and `workspace-process-listing.ts` are upstream files that change often.
+
 ## 10. Link a worker chat's note to the chat that started it; Finalize Chat test settling
 
 **What**: The worker note offers "Open the chat that started it", the first non-worker chat or terminal agent up the dispatch chain.
@@ -252,7 +276,7 @@ Replay order: §1 (upstream cherry-picks; or skip them if the base already conta
 
 ## Coverage
 
-20 of 20 commits from areas file 10 referenced (checked by grepping each SHA in this file).
+20 of 20 commits from areas file 10 referenced (checked by grepping each SHA in this file). Also documents the host half of `a038db99b92` (filed in areas file 15; §9a).
 
 ## Unverified
 

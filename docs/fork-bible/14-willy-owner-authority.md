@@ -15,7 +15,7 @@ The follow-up branch `loadxf/111-willy-owner-authority` is not merged into `main
 | `ForkCaller` | Resolved caller: `{kind:'owner'}`, `{kind:'bot'} & ForkCallerGrant` (`botId`, `sessionId`, `agent`, optional `launchFence`), or `{kind:'unknown'}` | `src/main/fork-bots/fork-caller.ts` (`resolveForkCaller`, `forkCallerOf`, `setForkCaller`) |
 | Owner-typed message | Journal message with `typedBy.by === 'host'`, or `typedBy.by === 'device'` where `isYourDevice(deviceId)` holds. It must have no `from`, `origin`, `asker`, `memorySource` or `automationRun`, must not be agent-stamped, and must match a person submission. | `typedInOrcaByOwner`, `typedInOrcaByPerson` in `src/main/bots/bot-typed-in-orca.ts`; `isYourDevice` in `src/main/fork-pairing/owner-rule.ts` |
 | Owner send receipt | The `agentSession.send` command receipt. When the sender is the host owner (`isOwnerRpcCaller`, not a plugin) and the chat is Willy's own, it carries `ownerInputFingerprint = agentSessionSendBodyFingerprint(sessionId, body)`. | `command-receipt-schema.ts` (`journal-row` and `queued-draft` variants), `journal-writer-effects.ts` (`JournalReceiptRowBinding.ownerInputFingerprint`), `structured-agent-session-mutation-plans.ts` (`sendPlan`, `submissionOrDraftReceipt`) |
-| Taint | Willy's chat read outside content: outside notes, `bots.items.*`, `files.search`/`files.read*` results that hit outside notes, or an Antigravity `fetch` tool call. Stored with a timestamp under fork-store key `assistant.taint`, keyed by the canonical chat id. It expires after `TAINT_MS`. | `taintChat`, `assistantChatTainted` in `assistant-always-allow.ts`; `noteAssistantOutsideRead` in `assistant-outside-note-reads.ts` |
+| Taint | Willy's chat read outside content: outside notes, `bots.items.*`, `files.search`/`files.read*` results that hit outside notes, or an Antigravity `fetch` tool call. Stored with a timestamp under fork-store key `assistant.taint`, keyed by the canonical chat id. It expires after `TAINT_MS` (`30 * 60_000`, 30 minutes; `assistant-always-allow.ts:14`). | `taintChat`, `assistantChatTainted` in `assistant-always-allow.ts`; `noteAssistantOutsideRead` in `assistant-outside-note-reads.ts` |
 
 ### What proves a verified owner turn
 
@@ -196,7 +196,7 @@ Always human-only, whatever the turn (`assistant-explicit-approval.ts`):
 
 ## Unverified
 
-- The exact value of `TAINT_MS` and the full `ASK_FIRST_COMMANDS` rule for `bots.takeOver`: not read.
+- The full `ASK_FIRST_COMMANDS` rule for `bots.takeOver`: not read.
 - Whether any older reader of `commandReceiptResultSchema` (a strict object) exists that would reject the new `ownerInputFingerprint` field.
 - The detailed renderer changes in `NewBotDialog.tsx`, `BotRunsOnPicker.tsx` and `bot-create-hosts.ts`, and the mobile sheet and picker diffs. They are summarised from the stat and the props removed in the card, not line-read.
 - Why each change was made, beyond code comments and test names: none of these commits has a PR or a commit body.

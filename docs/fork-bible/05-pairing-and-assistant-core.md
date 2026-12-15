@@ -4,7 +4,7 @@ This area makes "who is the owner" strict on a desktop host with a window, then 
 
 Sources for "why": commit bodies, code comments that cite "Decision 33/35/36/40" and "Plan N.N" (the design document those numbers refer to is not in the repo), and PR #4 ("Add the Assistant, approvals, and review workflows"), whose body gives only a summary.
 
-Replay order: A01, A02, A03 (then 7a0753e2281 and its follow-ups), A04, A05, A06, A07, A08, A09, A10, A11, A12, the refactors (a2cdd2f4a04, c5c054e667f, cc26afcd08e, d765fa8127c, 036be21d41f), A13, A14, A15, A18, A19, A20, A21, then the fixes 38a129ff717 and e93f8f4dad1. This needs the fork store (`src/main/fork-store/fork-store.ts`, area 01) and the fork caller / caller tokens (`src/main/fork-bots/fork-caller.ts`, `fork-caller-tokens.ts`, area 04) to exist first.
+Replay order: A01, A02, A03 (then 7a0753e2281 and its follow-ups), A04, A05, A06, A07, A08, A09, A10, A11, A12, the refactors (a2cdd2f4a04, c5c054e667f, cc26afcd08e, d765fa8127c, 036be21d41f), A13, A14, A15, A18, A19, A20, A21, then the fixes 38a129ff717 and e93f8f4dad1. This needs the fork store (`src/main/fork-store/fork-store.ts`, area 01) and the fork caller / caller tokens (`src/main/fork-bots/fork-caller.ts`, `fork-caller-tokens.ts`, area 03) to exist first.
 
 ---
 
@@ -207,19 +207,21 @@ Replay order: A01, A02, A03 (then 7a0753e2281 and its follow-ups), A04, A05, A06
 
 ---
 
-## 10. Sidebar: first in the Bots list, opens its ongoing chat (A10)
+## 10. Sidebar: first in the Bots list; its ongoing chat first under it (A10)
 
-**What**: The assistant's row leads the Bots list in every sort; clicking it opens its Home chat instead of a new chat; that chat is first under it in the sidebar and Chats panel.
+**What** (on `main` now): The assistant's row leads the Bots list in every sort, and its open Home (ongoing) chat is listed first under it in the sidebar and Chats panel. Clicking the assistant's row starts a new blank chat, like every other bot.
 
-**Why**: Plan 3.2 (file comment).
+**History**: As first shipped in `44997869256`, A10 also changed the click: the assistant was first in the list and clicking its row opened its ongoing Home chat instead of a new chat (`start-bot-row-chat.ts` chose `openBotChat(bot)` when `currentForkBotsSettings()?.assistantBotId === bot.id`). `def910903f2` reversed that: `startBotRowChat` now always starts a fresh chat for every bot entry including the assistant, and the same rule was applied to the collapsed preview, the command palette, the group header's member menu and the phone's Needs me row (which opens a new blank chat). See area 02 §11a for the desktop details and area 09 for the phone. Only the ordering half of A10 (`withAssistantFirst`, `withOngoingChatFirst`) remains.
 
-**How**: `src/renderer/src/components/fork-assistant/assistant-sidebar-order.ts`: `withAssistantFirst(entries, assistantId)`, `withOngoingChatFirst(chats, isAssistant)` (chat with `origin === 'home'` and not closed). Applied in upstream `components/bots/use-bot-sidebar-arrangement.ts`, `use-bot-chat-tree.ts`, `BotSidebarChats.tsx`; `components/fork-bots/start-bot-row-chat.ts` opens the Home chat for the assistant; `use-fork-bots-settings.ts` exposes `assistantBotId`. e93f8f4dad1 makes `use-fork-bots-settings.ts` reach `window.api?.forkBots` optionally so the sidebar renders without the desktop bridge.
+**Why**: Ordering: plan 3.2 (file comment in `assistant-sidebar-order.ts`). The reversal: the owner's rule that every bot row opens a blank chat (comment in `start-bot-row-chat.ts`, commit message of `def910903f2`).
+
+**How**: `src/renderer/src/components/fork-assistant/assistant-sidebar-order.ts`: `withAssistantFirst(entries, assistantId)`, `withOngoingChatFirst(chats, isAssistant)` (chat with `origin === 'home'` and not closed). Applied in upstream `components/bots/use-bot-sidebar-arrangement.ts`, `use-bot-chat-tree.ts`, `BotSidebarChats.tsx`; `use-fork-bots-settings.ts` exposes `assistantBotId`. `44997869256` also edited `components/fork-bots/start-bot-row-chat.ts` to open the Home chat for the assistant; that edit is removed by `def910903f2`, so a replayer can skip it. e93f8f4dad1 makes `use-fork-bots-settings.ts` reach `window.api?.forkBots` optionally so the sidebar renders without the desktop bridge.
 
 **Tests**: The upstream `SidebarBotsEmptyState` test broke before e93f8f4dad1.
 
-**Commits**: `44997869256`, `e93f8f4dad1` (optional bridge access).
+**Commits**: `44997869256`, `e93f8f4dad1` (optional bridge access). Click behaviour superseded by `def910903f2` (area 02 §11a).
 
-**Removals / upstream behaviour altered**: Sort order changes for one row.
+**Removals / upstream behaviour altered**: Sort order changes for one row and its ongoing chat. No click behaviour differs from other bots on `main`.
 
 **Gotchas**: The sidebar hooks are upstream hot spots.
 
@@ -231,13 +233,13 @@ Replay order: A01, A02, A03 (then 7a0753e2281 and its follow-ups), A04, A05, A06
 
 **Why**: Commit body.
 
-**How**: `src/main/fork-assistant/assistant-rules.ts`: `assistantRulesSection(botId, orcaCli)` returns null for non-assistant bots. Upstream `src/main/bots/bot-preamble.ts` calls it and, for the assistant, drops the generic start-a-worker rule. The text on `main` was rewritten by later items (Foreman handoff, worker-start in its home, USER.md via `assistantUserSection`).
+**How**: `src/main/fork-assistant/assistant-rules.ts`: `assistantRulesSection(botId, orcaCli)` returns null for non-assistant bots. Upstream `src/main/bots/bot-preamble.ts` calls it and, for the assistant, inserts the section before `## Tools` in `buildBotPreamble` (and, on `main`, appends it after Rules in `botRulesBlock`). Upstream's `## Rules` section, including the generic start-a-worker rule, is left intact; the assistant's section tells it to hand code work to the project's bot instead (the commit message's "instead of the generic start-a-worker rule" describes the guidance, not a code removal). The text on `main` was rewritten by later items (Foreman handoff, worker-start in its home, USER.md via `assistantUserSection`).
 
 **Tests**: None specific in this commit.
 
 **Commits**: `d8afdcb54b2`.
 
-**Removals / upstream behaviour altered**: For the assistant only, upstream's generic worker rule in the preamble is replaced.
+**Removals / upstream behaviour altered**: None removed. For the assistant only, an extra "You are the assistant" section is added to the preamble; upstream's Rules, including the generic worker rule, stay.
 
 **Gotchas**: `bot-preamble.ts` is shared with many fork items.
 
@@ -400,7 +402,7 @@ Replay order: A01, A02, A03 (then 7a0753e2281 and its follow-ups), A04, A05, A06
 
 ## Coverage
 
-36 of 36 commits from areas file 05 referenced (checked by script).
+36 of 36 commits from areas file 05 referenced (checked by script). `def910903f2` (area 02 §11a) is cited in §10 as superseding the A10 click behaviour.
 
 ## Unverified
 
