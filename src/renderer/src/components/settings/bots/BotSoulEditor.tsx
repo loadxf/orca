@@ -91,10 +91,9 @@ export function BotSoulEditor({
       }
     } catch {
       setSaveError(true)
-    } finally {
-      await refresh()
-      setSaving(false)
     }
+    await refresh()
+    setSaving(false)
   }
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">

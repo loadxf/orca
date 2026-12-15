@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { soulDescription } from '../../../../shared/bot-soul'
 import { botTemplateText } from '../../../../shared/bots/bot-template-text'
 import { useTranslate } from '@/i18n/use-translate'
@@ -9,6 +9,7 @@ import { useStableBotHome } from '../settings/bots/use-bot-home-file'
 export function useBotSoulDescription(listedHome: BotHome | null): string | null {
   const t = useTranslate()
   const [description, setDescription] = useState<string | null>(null)
+  const latest = useRef(0)
   const home = useStableBotHome(listedHome)
   const offline = useBotHostOffline(listedHome?.bot.hostId ?? 'local')
   useEffect(() => {
@@ -16,17 +17,16 @@ export function useBotSoulDescription(listedHome: BotHome | null): string | null
     if (!home || offline) {
       return
     }
-    let latest = 0
     const read = () => {
-      const ticket = ++latest
+      const ticket = ++latest.current
       void readBotSoul(home).then(
         ({ approved }) => {
-          if (ticket === latest) {
+          if (ticket === latest.current) {
             setDescription(approved?.text ? soulDescription(approved.text) : null)
           }
         },
         () => {
-          if (ticket === latest) {
+          if (ticket === latest.current) {
             setDescription(null)
           }
         }
@@ -36,7 +36,7 @@ export function useBotSoulDescription(listedHome: BotHome | null): string | null
     window.addEventListener('focus', read)
     read()
     return () => {
-      latest += 1
+      latest.current += 1
       stop()
       window.removeEventListener('focus', read)
     }

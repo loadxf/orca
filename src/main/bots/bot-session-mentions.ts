@@ -92,13 +92,12 @@ export function createBotSessionMentions(deps: {
     return botMentionContext([
       ...(await Promise.all(
         named.map(async ({ bot, chatId }) => {
-          const [soul, chat] = await Promise.all([
-            approvedBotSoul(bot.id)?.text ?? null,
-            // Decision 35: no bot reads the assistant's chats, a named one included.
+          const soul = approvedBotSoul(bot.id)?.text ?? null
+          // Decision 35: no bot reads the assistant's chats, a named one included.
+          const chat =
             chatId === null || isAssistantBot(bot.id)
               ? undefined
-              : readChats(bot).then((rows) => checkedChat(rows, chatId))
-          ])
+              : checkedChat(await readChats(bot), chatId)
           return {
             id: bot.id,
             name: bot.name,

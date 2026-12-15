@@ -17,8 +17,11 @@ import { isPathInsideOrEqual } from '../../shared/file-access/cross-platform-pat
 import { botHomeFolder, localBotHomeFilesystem } from '../bots/bot-home'
 import {
   approvedSoulRevision,
+  canonicalBotHome,
   establishApprovedBotSouls,
-  registerSeededBotSoul
+  registerSeededBotSoul,
+  saveApprovedBotSoul,
+  soulRequestHash
 } from '../bots/bot-approved-soul'
 import { readBotPreamble } from '../bots/bot-preamble'
 import { createBotTurnContext } from '../bots/bot-turn-context'
@@ -26,7 +29,6 @@ import { HELD_BOT_RULES } from '../bots/bot-turn-rules.test-fixture'
 import { loadActiveForkStore } from '../fork-store/fork-store'
 import { assistantChatTainted, taintChat } from './assistant-always-allow'
 import { applyWindowOwnerRule } from '../fork-pairing/owner-rule'
-import { canonicalBotHome, saveApprovedBotSoul, soulRequestHash } from '../bots/bot-approved-soul'
 import { forkCallerTokens } from '../fork-bots/fork-caller-tokens'
 import { readRegularFileVersion } from '../filesystem/scoped-atomic-file-replacement'
 import { structuredAgentSessionMessageSendMutation } from '../../shared/agent-session/requests/structured-agent-session-send-mutation'
