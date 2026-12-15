@@ -13,10 +13,13 @@ export function prepareEmptyConversion(
   if (!session) {
     return null
   }
-  for (const table of ['journal_rows', 'queued_messages', 'journal_outcome_epochs']) {
-    if (source.prepare(`SELECT 1 FROM ${table} WHERE session_id=? LIMIT 1`).get(sessionId)) {
-      return null
-    }
+  const content = [
+    'SELECT 1 FROM journal_rows WHERE session_id=? LIMIT 1',
+    'SELECT 1 FROM queued_messages WHERE session_id=? LIMIT 1',
+    'SELECT 1 FROM journal_outcome_epochs WHERE session_id=? LIMIT 1'
+  ]
+  if (content.some((query) => source.prepare(query).get(sessionId))) {
+    return null
   }
   return {
     sessionId,

@@ -15,7 +15,7 @@ export type AssistantInputSend = {
   fingerprint: string
   handover?: AssistantHandover
   localOwner?: { requestId: string; expiresAt?: number }
-  legacyDeviceOwner?: true
+  legacyOwner?: true
   mail?: true
   grant?: WillyGrant
 }
@@ -47,7 +47,7 @@ export function noteAssistantSend(
     fingerprint: agentSessionSendBodyFingerprint(sessionId, body),
     handover,
     localOwner,
-    ...(body.typedBy?.by === 'device' ? { legacyDeviceOwner: true } : {})
+    ...(!localOwner && !handover && body.typedBy?.by !== 'agent' ? { legacyOwner: true } : {})
   })
 }
 
@@ -117,6 +117,12 @@ export async function rememberReceiptedOwnerInput(
     result.ownerInputFingerprint === submission.payloadFingerprint &&
     result.ownerInputFingerprint === agentSessionSendBodyFingerprint(sessionId, body)
   ) {
+    if (
+      result.localOwnerInput !== undefined &&
+      result.localOwnerInput !== ownerReceiptIncarnation
+    ) {
+      return
+    }
     const localOwner =
       result.localOwnerInput === ownerReceiptIncarnation && body.typedBy?.by === 'host'
         ? { requestId: `chat:${sessionId}:${operationId}` }

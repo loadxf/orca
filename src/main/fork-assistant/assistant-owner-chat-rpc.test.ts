@@ -12,6 +12,7 @@ import {
 import { launchAutomationTerminalAgent } from '../automations/launch/automation-terminal-launch'
 import { createAutomationLaunchGate } from '../automations/launch/automation-launch-gate'
 import { botSessionInstructions } from '../bots/bot-session-instructions'
+import { registerSeededBotSoul } from '../bots/bot-approved-soul'
 import { botLaunchedTurnRules, withBotRulesUpdate } from '../bots/bot-turn-rules-update'
 import { mintAgentSessionOperationId } from '../runtime/orchestration/mailbox/structured-pointer/structured-pointer-operation-id'
 import { forkCallerTokens } from '../fork-bots/fork-caller-tokens'
@@ -705,6 +706,7 @@ describe('the assistant in a verified owner turn', () => {
     ).resolves.toMatchObject({ ok: true, result: { heldForOwner: { askId: expect.any(String) } } })
 
     for (const bot of bots) {
+      await registerSeededBotSoul(bot.id, '')
       const record = records.get(bot.chatSessionId!)!
       const launched = vi.fn<Parameters<typeof botSessionInstructions>[0]['launched']>()
       await botSessionInstructions(

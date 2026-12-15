@@ -297,6 +297,8 @@ export function loadForkStore(
 
 let activeForkStore: ForkStore | null = null
 let activeForkStoreError: unknown = null
+let activeForkProfile: string | undefined
+let activeForkRetry: Promise<void> | undefined
 let followedProjectsSignature: string | null = null
 
 /**
@@ -304,14 +306,26 @@ let followedProjectsSignature: string | null = null
  * stop Orca starting; fork features then fail with its error instead.
  */
 export async function loadActiveForkStore(profileId: string): Promise<void> {
+  activeForkProfile = profileId
   try {
     activeForkStore = await loadForkStore(profileId)
+    activeForkStoreError = null
   } catch (error) {
+    activeForkStore = null
     activeForkStoreError = error
     console.error(
       '[fork-store] Could not read the fork store; fork features are unavailable.',
       error
     )
+  }
+}
+
+export async function retryActiveForkStore(): Promise<void> {
+  if (!activeForkStore && activeForkProfile) {
+    activeForkRetry ??= loadActiveForkStore(activeForkProfile).finally(() => {
+      activeForkRetry = undefined
+    })
+    await activeForkRetry
   }
 }
 

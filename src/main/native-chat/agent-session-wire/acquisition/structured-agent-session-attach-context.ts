@@ -67,6 +67,7 @@ export type StructuredAgentSessionAttachOptions = {
   startedFor?: string
   telemetryCallerKey?: string
   startupOptions?: Readonly<Record<string, string>>
+  isolatedOwnerTaint?: number
   /** A close, an admitted Stop or quit aborted this attach: its refusal is that abort's. */
   onAborted?: () => void
   /** The startup limit aborted this attach's acquire: it failed, nobody stopped it. */

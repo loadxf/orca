@@ -7,13 +7,17 @@ import { runSerializedLocalFileWrite } from './local-file-io/local-disk-write-pr
 
 export async function readRegularFileVersion(
   path: string
-): Promise<{ bytes: Buffer; mode: number } | null> {
+): Promise<{ bytes: Buffer; mode: number; identity: string | null } | null> {
   try {
-    const stats = await lstat(path)
+    const stats = await lstat(path, { bigint: true })
     if (!stats.isFile()) {
       throw new Error('The approved file is not a regular file.')
     }
-    return { bytes: await readFile(path), mode: stats.mode & 0o777 }
+    return {
+      bytes: await readFile(path),
+      mode: Number(stats.mode & 0o777n),
+      identity: stats.ino === 0n ? null : `${stats.dev}:${stats.ino}:${stats.birthtimeNs}`
+    }
   } catch (error) {
     if (isDefinitiveAbsence(error)) {
       return null
@@ -44,7 +48,11 @@ export function replaceScopedLocalFile(
   previous: Awaited<ReturnType<typeof readRegularFileVersion>>,
   text: string,
   checkParent: () => Promise<void>,
-  beforeEffect: () => void
+  beforeEffect: () => void,
+  publication?: {
+    stage: (identity: string | null) => Promise<void>
+    published: () => void
+  }
 ): Promise<boolean> {
   return runSerializedLocalFileWrite(
     path,
@@ -56,6 +64,9 @@ export function replaceScopedLocalFile(
       let published = false
       try {
         await writeTempFileDurable(staged, text, previous?.mode)
+        if (publication) {
+          await publication.stage((await readRegularFileVersion(staged))?.identity ?? null)
+        }
         if (previous) {
           // A volume that cannot publish without clobbering must not move the active version.
           await link(staged, probe)
@@ -82,6 +93,7 @@ export function replaceScopedLocalFile(
         beforeEffect()
         await link(staged, path)
         published = true
+        publication?.published()
         await syncDirectory(dirname(path))
         return true
       } catch (error) {

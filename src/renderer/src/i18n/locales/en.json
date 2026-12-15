@@ -31389,7 +31389,20 @@
     "soul": {
       "editor": {
         "localHostRequired": "Save the final SOUL in the Orca window on the computer that runs this bot."
-      }
+      },
+      "active": "Approved SOUL",
+      "empty": "The approved SOUL is empty.",
+      "unavailable": "Approved SOUL unavailable. Retry, or review and approve a version on the computer that runs this bot.",
+      "draftUnreadable": "Orca could not read the disk file. Check that SOUL.md is accessible UTF-8 text, then retry.",
+      "diskDraft": "Unapproved version on disk",
+      "draftInactive": "The disk version is inactive. Compare it with the approved text above before applying any changes.",
+      "noDiskFile": "SOUL.md is missing on disk.",
+      "finalDraft": "Final SOUL to approve",
+      "saveConflict": "SOUL was not saved. Retry the read and review the latest version before approving again.",
+      "approve": "Approve and save SOUL",
+      "discardReview": "Discard review",
+      "editApproved": "Edit approved text",
+      "reviewDisk": "Review disk version"
     }
   },
   "plugins": {
@@ -31874,6 +31887,12 @@
     "progressNote": {
       "earlierSuffix": "(earlier note)",
       "fromSuffix": "(note from {{clock}})"
+    }
+  },
+  "orcaAccount": {
+    "verifyNotice": {
+      "title": "Orca account verification",
+      "body": "Check that the provider page shows {{code}}. This check does not connect an account."
     }
   }
 }

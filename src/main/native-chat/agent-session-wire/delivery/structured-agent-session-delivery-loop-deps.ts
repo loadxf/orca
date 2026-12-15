@@ -1,6 +1,7 @@
 import { waitForPromiseWithSignal } from '../../../../shared/concurrency/abort-signal-reason'
 import type {
   AgentJournalMessageItem,
+  AgentJournalRenderItem,
   AgentJournalSubmission
 } from '../../../../shared/agent-session/journal/agent-session-journal-types'
 import type { UnsentSendHold } from '../../agent-session-journal/queued-messages/journal-unsent-send-hold'
@@ -71,6 +72,12 @@ export type StructuredAgentSessionDeliveryLoopDeps = {
     fresh?: boolean
   ) => void
   observesProviderInput?: (sessionId: string) => boolean
+  holdsForCleanProvider?: (
+    sessionId: string,
+    child: StructuredAgentSessionProviderChild,
+    next: AgentJournalSubmission,
+    readBody: () => Promise<AgentJournalRenderItem['body'] | null>
+  ) => Promise<boolean>
   prepareProviderInput?: (
     sessionId: string,
     next: AgentJournalSubmission,

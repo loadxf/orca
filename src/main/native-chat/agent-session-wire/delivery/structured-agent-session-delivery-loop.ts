@@ -22,6 +22,7 @@ import { waitsForCodexTurnOptions } from '../options/structured-agent-session-me
 import { sameProviderChild } from '../host/structured-agent-session-provider-child'
 import { DeliveryProgress } from './structured-agent-session-delivery-progress'
 import { selectableStructuredSubmission } from './structured-agent-session-input-selection'
+import { agentJournalSubmissionKey } from '../../../../shared/agent-session/journal/agent-session-journal-item-key'
 
 type Prepared =
   | 'stop'
@@ -46,6 +47,10 @@ export class StructuredAgentSessionDeliveryLoop {
 
   isRunning(sessionId: string): boolean {
     return this.running.has(sessionId)
+  }
+
+  acceptsWake(): boolean {
+    return !this.disposed
   }
 
   dispose(): void {
@@ -273,13 +278,16 @@ export class StructuredAgentSessionDeliveryLoop {
       }
     }
     if (
-      await waitsForCodexTurnOptions(
+      (await this.deps.holdsForCleanProvider?.(sessionId, awaitedChild, next, () =>
+        session.journal.reads.itemBody(agentJournalSubmissionKey(next.clientMessageId))
+      )) ||
+      (await waitsForCodexTurnOptions(
         this.deps.record(sessionId),
         session.journal,
         next,
         awaitedChild,
         this.deps.adapter
-      )
+      ))
     ) {
       return this.stop(sessionId)
     }

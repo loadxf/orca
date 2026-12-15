@@ -203,7 +203,7 @@ export async function readBotHomeFiles(
   botId?: string
 ): Promise<BotHomeFiles> {
   const [soul, memory, user] = await Promise.all([
-    readApprovedBotSoul(botId, () => fs.readText(join(folder, 'SOUL.md'))),
+    readApprovedBotSoul(botId),
     fs.readText(join(folder, 'MEMORY.md')),
     fs.readText(join(folder, 'USER.md'))
   ])

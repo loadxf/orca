@@ -29,14 +29,28 @@ export async function initializeMainProcessReady(
       if (approved) {
         await (
           await import('../bots/bot-approved-soul')
-        ).establishApprovedBotSouls(state.store?.getBots() ?? [], approved)
+        )
+          .establishApprovedBotSouls(state.store?.getBots() ?? [], approved)
+          .catch(() => {
+            console.warn('[bots] SOUL initialization could not be saved. Retry in Bot Settings.')
+          })
         const { willyDelegation } = await import('../fork-assistant/willy-delegation')
         willyDelegation()
-        await approved.flush()
+        await approved.flush().catch(() => {
+          console.warn('[bots] The delegation restart audit could not be saved.')
+        })
       }
     }
     await state.wslMoveStartupRewriteReady
     await initializeReadyRuntimeServices()
+    const runtime = state.core.runtime
+    if (runtime) {
+      setImmediate(() => {
+        void import('../runtime/rpc/methods/provider-reconciliation-notices')
+          .then(({ recoverProviderNoticesOnStartup }) => recoverProviderNoticesOnStartup(runtime))
+          .catch(() => console.warn('[bots] Could not schedule reconciliation notice recovery.'))
+      })
+    }
     // Window creation can proceed while translations and the native menu initialize.
     const i18nAndMenuReady = initializeMainProcessI18nAndMenu()
     state.mainProcessI18nReady = i18nAndMenuReady.catch(() => {})

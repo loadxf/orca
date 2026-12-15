@@ -47,6 +47,21 @@ export type AttachAttempt = {
   rewind: StructuredRewindRecoveryEvidence
 }
 
+export function releaseUncommittedAttach(
+  context: StructuredAgentSessionAttachContext,
+  sessionId: string,
+  attempt: AttachAttempt,
+  sink: DeferredStructuredAgentSessionEventSink
+): void {
+  if (!attempt.committed) {
+    attempt.catalogSource?.release?.()
+    sink.close()
+    if (attempt.startup) {
+      context.runtimeState.startupAttempts.abandon(sessionId, attempt.startup.attemptId)
+    }
+  }
+}
+
 /** The provider's word on a rewind in doubt for the child this attach bound, read outside the
  *  commits so no send waits behind it. */
 export function readBoundChildRewind(

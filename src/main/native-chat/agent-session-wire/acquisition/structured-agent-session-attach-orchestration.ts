@@ -7,6 +7,7 @@ import { prepareStructuredAgentSessionAttach } from './structured-agent-session-
 import {
   publishAttachedChild,
   readBoundChildRewind,
+  releaseUncommittedAttach,
   type AttachAttempt
 } from './structured-agent-session-attach-publish'
 import { agentSessionLeaseAdmitsWriter } from '../../../../shared/agent-session/lifecycle/leases/agent-session-lease-adjudication'
@@ -157,6 +158,7 @@ async function runAttachUnderAbort(
   const { fenceBefore, priorRecord, priorDeathEvidence, probe, launchDirectory } = prepared
   // Attempt sinks become session-owned only on successful attach; failures close their buffered writes.
   const attemptSink = context.runtimeState.mintEventSink(sessionId)
+  const mintSpawnToken = context.deps.mintSpawnToken ?? randomUUID
   const attempt: AttachAttempt = {
     candidate: null,
     committed: false,
@@ -200,8 +202,10 @@ async function runAttachUnderAbort(
       authority: {
         ...(launchDirectory ? { launchDirectory } : {}),
         // A kept agent's reattach records the token its process already carries.
-        spawnToken: () =>
-          keptProviderRelaySpawnToken(sessionId) ?? context.deps.mintSpawnToken?.() ?? randomUUID(),
+        spawnToken:
+          options.isolatedOwnerTaint === undefined
+            ? () => keptProviderRelaySpawnToken(sessionId) ?? mintSpawnToken()
+            : mintSpawnToken,
         claimKeyId: context.deps.claimKeyId,
         handoffOperationId: params.envelope.clientOperationId,
         probe,
@@ -215,6 +219,7 @@ async function runAttachUnderAbort(
       recordPhase,
       acquireSignal: lock.signal,
       lock,
+      isolatedOwnerTaint: options.isolatedOwnerTaint,
       ...(options.startupAttemptId ? { startupAttemptId: options.startupAttemptId } : {}),
       onStartupAttempt: (startup) => {
         const record = context.deps.store.getRecord(sessionId)
@@ -226,9 +231,8 @@ async function runAttachUnderAbort(
       },
       ...(options.startupOptions ? { startupOptions: options.startupOptions } : {}),
       launchPermissionMode: structuredAgentSessionAttachPermission(context, options, lock),
-      assertNoTerminalWriter: async (record) => {
-        await lock.wait(Promise.resolve(context.deps.assertNoTerminalWriter?.(record)))
-      },
+      assertNoTerminalWriter: (record) =>
+        lock.wait(Promise.resolve(context.deps.assertNoTerminalWriter?.(record))),
       ...(options.onAcquisitionFailed ? { onAcquisitionFailed: options.onAcquisitionFailed } : {}),
       openConversation: async (record) => {
         const conversation = await context.openConversation(record.sessionId, { acquisition: true })
@@ -305,12 +309,6 @@ async function runAttachUnderAbort(
     })
     return stampFailedCreateOwnerVerdict(context.deps.store, callerKey, params.envelope, attached)
   } finally {
-    if (!attempt.committed) {
-      attempt.catalogSource?.release?.()
-      attemptSink.close()
-      if (attempt.startup) {
-        context.runtimeState.startupAttempts.abandon(sessionId, attempt.startup.attemptId)
-      }
-    }
+    releaseUncommittedAttach(context, sessionId, attempt, attemptSink)
   }
 }

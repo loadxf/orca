@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { ownerReceiptIncarnation } from './owner-receipt-incarnation'
+import { noteCleanWillyLaunch, taintedOwnerOpening } from './willy-clean-provider-context'
 import type {
   AgentJournalMessageItem,
   AgentJournalSubmission
@@ -136,6 +137,15 @@ export function assistantOwnerRpcHostFixture(input: {
         const record = { ...opened, lease: { ...lease, ownerProcess } }
         records.set(sessionId, record)
         if (sessionId === willySessionId || fenced) {
+          const taint = await taintedOwnerOpening(
+            host.deps.store,
+            sessionId,
+            submission,
+            params.body
+          )
+          if (taint !== undefined) {
+            noteCleanWillyLaunch(sessionId, spawnToken, taint)
+          }
           bindAssistantProviderLaunch(record, spawnToken)
           tokens.set(sessionId, forkCallerTokens.envFor(sessionId)[FORK_CALLER_TOKEN_ENV])
           noteAssistantProviderInput(

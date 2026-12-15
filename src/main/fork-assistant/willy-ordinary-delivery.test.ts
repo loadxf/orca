@@ -2,6 +2,9 @@ import { createHash, randomUUID } from 'node:crypto'
 import { testState } from '../persistence/persistence-test-harness'
 import { expect, it, vi } from 'vitest'
 import { formatOrcaSessionAddress } from '../../shared/agent-session/identity/orca-session-address'
+import { activeProviderContext } from '../../shared/agent-session/conversation-context/agent-session-provider-context'
+import { isStandaloneWillyRequest } from './willy-clean-provider-context'
+import { assistantChatTaintTime } from './assistant-always-allow'
 import { RPC_PARAMS_BY_METHOD } from '../../shared/rpc-contract/rpc-params-catalog.generated'
 import { getMainHttpClient, setMainHttpClient } from '../network/http-client'
 import {
@@ -28,6 +31,49 @@ import { WILLY_ORDINARY_OPERATIONS } from './willy-ordinary-catalog'
 vi.mock('../claude/agent-view/agent-view-service', () => ({
   getClaudeAgentViewService: () => ({ reconcile: async () => {} })
 }))
+
+it('does not turn a bare confirmation into a new authority-bearing request', () => {
+  expect(isStandaloneWillyRequest([{ type: 'text', text: 'Yes, please go ahead.' }])).toBe(false)
+  expect(isStandaloneWillyRequest([{ type: 'text', text: 'Set the branch prefix to none.' }])).toBe(
+    true
+  )
+})
+
+it.skipIf(process.platform !== 'win32')(
+  'gives the next verified owner request a new provider context in the same tainted chat',
+  async () => {
+    const { rig, finishWillyTurn } = await scenario()
+    try {
+      const opened = await rig.workingSend()
+      const before = activeProviderContext(rig.store.requireWritableRecord(WILLY)).head?.handle
+        .nativeId
+      expect(before).toBeTruthy()
+      expect(await localCall('orchestration.check', { peek: true, unread: false })).toMatchObject({
+        ok: true
+      })
+      expect(Number.isFinite(assistantChatTaintTime(WILLY))).toBe(true)
+      await finishWillyTurn(opened)
+      const request = await ownerChat(rig)
+      const newer = rig.store.requireWritableRecord(WILLY)
+      expect(newer.sessionId).toBe(WILLY)
+      expect(activeProviderContext(newer).head?.handle.nativeId).not.toBe(before)
+      expect((await rig.submission(opened))?.dispatchState).toBe('accepted')
+      expect(await localCall('settings.update', { branchPrefix: 'none' })).toMatchObject({
+        ok: true,
+        result: { settings: { branchPrefix: 'none' } }
+      })
+      expect(readWillyAudit()).toContainEqual(
+        expect.objectContaining({
+          request: createHash('sha256').update(request).digest('hex'),
+          command: 'settings.update',
+          result: 'succeeded'
+        })
+      )
+    } finally {
+      await rig.dispose()
+    }
+  }
+)
 
 it.skipIf(process.platform !== 'win32')(
   'does not give a programmatic main-renderer send owner authority',

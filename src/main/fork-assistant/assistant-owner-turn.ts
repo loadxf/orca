@@ -253,10 +253,7 @@ export function resolveAssistantOwnerTurn(
               }
             })
           }
-          if (
-            !willyAuthority(caller, request.method) &&
-            !(bound.legacyDeviceOwner && !alreadyTainted)
-          ) {
+          if (!willyAuthority(caller, request.method) && !(bound.legacyOwner && !alreadyTainted)) {
             if (mayAsk) {
               ownerAdmission.set(caller, { kind: 'approval-only' })
             }

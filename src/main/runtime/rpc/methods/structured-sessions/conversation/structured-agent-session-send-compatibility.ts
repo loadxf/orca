@@ -20,6 +20,7 @@ import {
   isLocalOwnerWindow,
   WILLY_BOT_ID
 } from '../../../../../fork-assistant/willy-owner-identity'
+import { isStandaloneWillyRequest } from '../../../../../fork-assistant/willy-clean-provider-context'
 
 /** Older clients wait past acceptance until handoff/rejection because they cannot show later failure.
  * Command-queued replies avoid request timeout; clients predating pending replies still wait for provider response. */
@@ -38,20 +39,22 @@ export async function sendStructuredAgentSessionForClient(
   const bot =
     !context.plugin && isOwnerRpcCaller(context.caller) ? forkBotOfSession(sessionId) : null
   const assistantOwnerSend = !!bot && !bot.agent && bot.botId === assistantBotId()
+  const ownerComposer =
+    isLocalOwnerWindow(context) &&
+    context.localOwnerComposer === true &&
+    typedBy?.by === 'host' &&
+    !params.usageLimitContinuationOfTurnItemId
+  const richInput =
+    !!params.body.skills?.length || params.body.blocks.some(({ type }) => type !== 'text')
   const result = await host.send(structuredCallerFor(context), {
     ...params,
     body,
     userSend: true,
     assistantOwnerSend:
       assistantOwnerSend && bot.botId === WILLY_BOT_ID
-        ? isLocalOwnerWindow(context) &&
-          context.localOwnerComposer === true &&
-          typedBy?.by === 'host' &&
-          !params.body.skills?.length &&
-          params.body.blocks.every(({ type }) => type === 'text') &&
-          !params.usageLimitContinuationOfTurnItemId
+        ? ownerComposer && !richInput && isStandaloneWillyRequest(params.body.blocks)
           ? 'local-owner'
-          : typedBy?.by === 'device'
+          : typedBy?.by === 'device' || (ownerComposer && richInput)
             ? true
             : undefined
         : assistantOwnerSend

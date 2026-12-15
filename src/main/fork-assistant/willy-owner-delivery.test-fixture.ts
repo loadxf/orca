@@ -186,7 +186,23 @@ export async function scenario() {
       expect((await readHostedRunningTurn(rig.host, session))?.messages).toHaveLength(1)
     )
   }
-  return { rig, delivered }
+  const finishWillyTurn = async (turnId: string) => {
+    const threadId = rig.store.requireWritableRecord(WILLY).providerHandleChain.at(-1)!
+      .handle.nativeId
+    publishCodexTurnLifecycle({
+      sink: providers.get(WILLY)!,
+      primaryThreadId: threadId,
+      sessionId: WILLY,
+      threadId,
+      turnId,
+      userItemId: agentJournalSubmissionKey(turnId),
+      state: 'completed',
+      outcome: 'success',
+      completedAt: Date.now()
+    })
+    await eventually(async () => expect(await readHostedRunningTurn(rig.host, WILLY)).toBeNull())
+  }
+  return { rig, delivered, finishWillyTurn }
 }
 
 export async function comment() {
@@ -243,8 +259,11 @@ export async function ownerChat(rig: QueuedMessageTestRig, verified = true, comp
     ok: true,
     result: { ok: true }
   })
-  await eventually(async () =>
-    expect((await readHostedRunningTurn(rig.host, WILLY))?.messages).toHaveLength(1)
-  )
+  await eventually(async () => {
+    const running = await readHostedRunningTurn(rig.host, WILLY)
+    expect(running?.messages.map(({ itemId }) => itemId)).toEqual([
+      agentJournalSubmissionKey(message.envelope.clientOperationId)
+    ])
+  })
   return `chat:${WILLY}:${message.envelope.clientOperationId}`
 }

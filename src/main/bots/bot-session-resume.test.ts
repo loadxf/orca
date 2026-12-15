@@ -7,9 +7,9 @@ import { botSessionInstructions } from './bot-session-instructions'
 import { createBotTurnContext } from './bot-turn-context'
 import { TAKEN } from './bot-turn-rules.test-fixture'
 
+const { approved } = vi.hoisted(() => ({ approved: new Map<string, string>() }))
 vi.mock('./bot-approved-soul', () => ({
-  readApprovedBotSoul: (_id: string, readApprovedFixture: () => Promise<string | null>) =>
-    readApprovedFixture()
+  readApprovedBotSoul: async (id: string) => approved.get(id) ?? null
 }))
 
 const FOLDER = '/home/me/.orca/bots/scout'
@@ -21,6 +21,7 @@ const HELLO: AgentJournalMessageItem = {
 
 /** A bot chat whose agent resumes; a turn says whether it carried SOUL.md and what its row names. */
 function bot(soul: string, memory: string) {
+  approved.set('b1', soul)
   const files = new Map([
     [join(FOLDER, 'SOUL.md'), soul],
     [join(FOLDER, 'MEMORY.md'), memory]
@@ -53,6 +54,10 @@ function bot(soul: string, memory: string) {
   }
   return {
     write: (name: string, text: string) => files.set(join(FOLDER, name), text),
+    approve: (text: string) => {
+      approved.set('b1', text)
+      files.set(join(FOLDER, 'SOUL.md'), text)
+    },
     started: () => launch([]),
     resumed: () => launch([{ nativeId: 'c1' }]),
     /** `taken: false`: the agent died before it took the turn. */
@@ -80,7 +85,7 @@ it('a resumed agent is sent its files again, and the row names only a file that 
   expect(await chat.turn()).toEqual({ soulSent: true, named: [] })
 
   // Edited while the agent was stopped; a turn nobody took doesn't use the row up.
-  chat.write('SOUL.md', 'Be brief. And kind.')
+  chat.approve('Be brief. And kind.')
   await chat.resumed()
   expect(await chat.turn(false)).toEqual({ soulSent: true, named: ['soul'] })
   await chat.resumed()

@@ -10,6 +10,9 @@ import { terminalOwnerRefusalMessage } from '../../../../shared/agent-session/li
 import type { StructuredAgentSessionAttachContext } from '../acquisition/structured-agent-session-attach-context'
 import type { StructuredAgentSessionResumeOutcome } from './structured-agent-session-agent-start'
 import { hostCanStartRecord } from '../providers/structured-agent-session-provider-support'
+import { agentJournalSubmissionKey } from '../../../../shared/agent-session/journal/agent-session-journal-item-key'
+import { usesAssistantProviderCredentials } from '../../../fork-assistant/assistant-owner-input'
+import { taintedOwnerOpening } from '../../../fork-assistant/willy-clean-provider-context'
 import {
   structuredAgentSessionResumeOperationId,
   structuredAgentSessionResumeParams
@@ -25,6 +28,7 @@ export async function structuredAgentSessionStartParams(
       ok: true
       params: NonNullable<ReturnType<typeof structuredAgentSessionResumeParams>>
       startupOptions?: Readonly<Record<string, string>>
+      isolatedOwnerTaint?: number
     }
 > {
   let record
@@ -74,10 +78,17 @@ export async function structuredAgentSessionStartParams(
             'The session lease is not one this host may resume.'
           )
   }
-  const startupOptions = startedFor
-    ? (await context.sessions.get(sessionId)?.journal.reads.submission(startedFor))?.options
-    : undefined
-  return { ok: true, params, ...(startupOptions ? { startupOptions } : {}) }
+  const reads = context.sessions.get(sessionId)?.journal.reads
+  const submission = startedFor ? await reads?.submission(startedFor) : undefined
+  const input =
+    submission && usesAssistantProviderCredentials(record)
+      ? await reads?.itemBody(agentJournalSubmissionKey(submission.clientMessageId))
+      : undefined
+  const isolatedOwnerTaint =
+    submission && input?.kind === 'message'
+      ? await taintedOwnerOpening(context.deps.store, sessionId, submission, input)
+      : undefined
+  return { ok: true, params, startupOptions: submission?.options, isolatedOwnerTaint }
 }
 
 export function refusedStructuredAgentSessionStart<C extends AgentSessionWireRefusalCode>(

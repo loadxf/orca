@@ -1,4 +1,3 @@
-import { join } from 'node:path'
 import type { Bot } from '../../shared/bot-types'
 import type { AgentJournalMessageItem } from '../../shared/agent-session/journal/agent-session-journal-types'
 import type { BotChatRow } from '../../shared/bots/bot-chat-row'
@@ -11,11 +10,10 @@ import {
   type BotMentionChat
 } from '../../shared/bots/bot-mention-context'
 import { soulSpecialty } from '../../shared/bot-roster'
-import { botHomeFolder, localBotHomeFilesystem } from './bot-home'
 import { messageWords } from '../../shared/agent-session/lifecycle/stopping/agent-session-stopped-history'
 import type { KnownPairedBotRoster } from './paired-bot-rosters'
 import { isAssistantBot } from '../fork-assistant/assistant-mark'
-import { readApprovedBotSoul } from './bot-approved-soul'
+import { approvedBotSoul } from './bot-approved-soul'
 
 /** A picked chat as the host's own list has it: `--chat` only for one of the bot's chats that takes
  *  mail; any doubt (an unread list included) says it can't, and never falls back to the Home Chat. */
@@ -95,9 +93,7 @@ export function createBotSessionMentions(deps: {
       ...(await Promise.all(
         named.map(async ({ bot, chatId }) => {
           const [soul, chat] = await Promise.all([
-            readApprovedBotSoul(bot.id, () =>
-              localBotHomeFilesystem.readText(join(botHomeFolder(bot), 'SOUL.md'))
-            ),
+            approvedBotSoul(bot.id)?.text ?? null,
             // Decision 35: no bot reads the assistant's chats, a named one included.
             chatId === null || isAssistantBot(bot.id)
               ? undefined

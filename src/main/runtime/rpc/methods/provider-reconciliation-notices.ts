@@ -62,12 +62,12 @@ export function deliverProviderNotice(
 
 export function recoverProviderNotices(
   runtime: OrcaRuntimeService,
-  entries?: readonly { reconciliation?: ProviderAccountReconciliation }[]
+  entries?: readonly { reconciliation?: ProviderAccountReconciliation }[],
+  startup = false
 ): void {
   try {
     const store = loadedForkStore()
-    const db = runtime.getExistingOrchestrationDb()
-    if (!db || !store) {
+    if (!store) {
       return
     }
     if (store.read(OUTBOX, '@indexed') !== true) {
@@ -78,10 +78,15 @@ export function recoverProviderNotices(
       }
       store.write(OUTBOX, '@indexed', true)
     }
-    for (const { key, value } of store.list(OUTBOX)) {
-      if (key === '@indexed') {
-        continue
-      }
+    const pending = store.list(OUTBOX).filter(({ key }) => key !== '@indexed')
+    if (pending.length === 0) {
+      return
+    }
+    const db = startup ? runtime.getOrchestrationDb() : runtime.getExistingOrchestrationDb()
+    if (!db) {
+      return
+    }
+    for (const { key, value } of pending) {
       try {
         deliverProviderNotice(runtime, db, Notice.parse(value))
         store.delete(OUTBOX, key)
@@ -97,5 +102,5 @@ export function recoverProviderNotices(
 }
 
 export function recoverProviderNoticesOnStartup(runtime: OrcaRuntimeService): void {
-  recoverProviderNotices(runtime)
+  recoverProviderNotices(runtime, undefined, true)
 }

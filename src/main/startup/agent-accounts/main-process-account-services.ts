@@ -17,6 +17,7 @@ import { createDesktopOrcaAccountService } from '../desktop-orca-account-service
 import { installOrcaServerSignIn } from '../../orca-profiles/orca-server-sign-in-slot'
 import { installGoogleConnect } from '../../google/google-connect-slot'
 import { setBotToolSignInBrowser } from '../../bots/tool-oauth/bot-tool-sign-in-browser-slot'
+import { translateMain } from '../../i18n/main-i18n'
 
 export type DesktopAccountServiceDeps = {
   store: Store
@@ -69,8 +70,12 @@ export async function initializeMainProcessAccountServices(
       account: orcaAccount,
       showVerificationCode: (code) =>
         electronRuntimeDesktopSurface.showNotification({
-          title: 'Orca account verification',
-          body: `Check that the provider page shows ${code}. This check does not connect an account.`
+          title: translateMain('orcaAccount.verifyNotice.title', 'Orca account verification'),
+          body: translateMain(
+            'orcaAccount.verifyNotice.body',
+            'Check that the provider page shows {{code}}. This check does not connect an account.',
+            { code }
+          )
         })
     })
   })

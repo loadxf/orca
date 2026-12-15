@@ -138,12 +138,12 @@ it('recovers one redacted reconciliation notice after an unavailable mailbox', a
     ['succeeded', 'returned', expect.objectContaining({ account: 'unverified', flowId })]
   ])
   expect(reconciliationNotices()).toEqual([])
-  unavailable.mockRestore()
   await loadActiveForkStore('assistant-owner-rpc-fixture')
   recoverProviderNoticesOnStartup(runtime)
   recoverProviderNoticesOnStartup(runtime)
   expect(reconciliationNotices()).toEqual([expect.objectContaining({ type: 'status' })])
   expect(reconciliationNotices()[0].body).not.toContain('private-intended-account')
+  unavailable.mockRestore()
 })
 
 describe.skipIf(process.platform !== 'win32')(

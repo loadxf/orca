@@ -1,4 +1,5 @@
 import type { AgentSessionAccountHome } from '../../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
+import { cleanWillyLaunch } from '../../../../fork-assistant/willy-clean-provider-context'
 import { readTestJournalSnapshot } from '../../../agent-session-journal/journal-observation.test-support'
 import type { AgentMessageSource } from '../../../../../shared/agent-session/journal/agent-session-message-source'
 import { vi, type Mock } from 'vitest'
@@ -106,10 +107,13 @@ export function createQueuedRigProvider(
       events = sink
       const record = store.getRecord(identity.sessionId)
       const context = record ? activeProviderContext(record) : null
-      const resumes = options.restartable === true && context?.head != null
+      const isolated = cleanWillyLaunch(identity.sessionId, spawnToken) !== undefined
+      const resumes = options.restartable === true && context?.head != null && !isolated
       const thread = context?.pendingClear
         ? `${THREAD}-context-${record!.providerContextBoundary!.operationId}`
-        : (context?.head?.handle.nativeId ?? THREAD)
+        : isolated
+          ? `${THREAD}-isolated-${fence}`
+          : (context?.head?.handle.nativeId ?? THREAD)
       const accountHome = options.acquiredAccountHome?.()
       const accountKey = options.accountKey?.()
       return {

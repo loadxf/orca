@@ -49,6 +49,7 @@ import { isAssistantOutsideChat } from '../fork-assistant/assistant-chat-kind'
 import { isReviewRun } from '../fork-assistant/assistant-review-queue'
 import { assistantOutsidePreamble } from '../fork-assistant/assistant-outside-preamble'
 import { watchAssistantOutsideTurns } from '../fork-assistant/assistant-outside-turns'
+import { cleanWillyLaunch } from '../fork-assistant/willy-clean-provider-context'
 
 /** The agents that reload a watched skills folder mid-chat (checked on Claude 2.1.319, Codex 0.163). */
 const LIVE_SKILLS_PROVIDERS = new Set(['claude', 'codex'])
@@ -186,19 +187,17 @@ export function botStructuredSessionWiring(deps: {
       watchAssistantOutsideTurns() // Fork (A31, A41): read bots' finished turns from now on.
       // Fork (plan 6.3): an outside chat of the assistant gets no memory and no turn context.
       if (bot && isAssistantOutsideChat(record.sessionId, undefined, isHomeChat)) {
-        return assistantOutsidePreamble(
-          bot,
-          launchDirectory,
-          localBotHomeFilesystem,
-          record.sessionId
-        )
+        return assistantOutsidePreamble(bot, record.sessionId)
       }
       return botSessionInstructions(
         turnContext,
         bot ? [bot] : [],
         { ...record, instructionsEachStart: eachStart },
         launchDirectory,
-        linkedSkills
+        linkedSkills,
+        cleanWillyLaunch(record.sessionId, record.lease.reservedSpawnToken) === undefined
+          ? localBotHomeFilesystem
+          : { readText: async () => null }
       )
     },
     // The agent turned its roots down after launch: its next turn gets the list.

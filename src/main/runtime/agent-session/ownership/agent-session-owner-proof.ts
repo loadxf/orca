@@ -1,5 +1,7 @@
+import { isolatedOwnerContextBoundary } from './agent-session-isolated-context-boundary'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import type { AgentSessionProviderHandleLink } from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
+import { agentSessionProviderHandleRoot } from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle-encoding'
 import type {
   AgentSessionAccountHome,
   AgentSessionLaunchedAccount
@@ -61,6 +63,7 @@ export function createAgentSessionOwnerProof(
     fence: number
     link?: AgentSessionProviderHandleLink
     now: number
+    isolatedOwnerSpawn?: string
     leaseTtlMs?: number
     accountAcquisition?: { generation: string; recipe: ClaudeAccountRecipe }
     /** The account this runtime launched under, when the provider reports one. */
@@ -71,9 +74,10 @@ export function createAgentSessionOwnerProof(
     movedAccountHome?: AgentSessionAccountHome
   }): Promise<AgentSessionRecord> =>
     mutate(args.sessionId, (record) => {
+      const source = args.isolatedOwnerSpawn ? isolatedOwnerContext(record, args) : record
       const { launchedAccount: _previous, ...proved } = withAcquiredAgentSessionAccount(
         proveAgentSessionOwner({
-          record,
+          record: source,
           fence: args.fence,
           ...(args.link ? { link: args.link } : {}),
           now: args.now,
@@ -86,4 +90,39 @@ export function createAgentSessionOwnerProof(
       const launched = launchedAccount ? { ...proved, launchedAccount } : proved
       return withMovedAccountHome(launched, record, args.movedAccountHome)
     })
+}
+
+export function isolatedOwnerContext(
+  record: AgentSessionRecord,
+  args: {
+    isolatedOwnerSpawn?: string
+    fence: number
+    now: number
+    link?: AgentSessionProviderHandleLink
+  }
+): AgentSessionRecord {
+  const previous = record.providerHandleChain.at(-1)
+  const repeatsPrevious =
+    !!args.link &&
+    !!previous &&
+    agentSessionProviderHandleRoot(args.link.handle) ===
+      agentSessionProviderHandleRoot(previous.handle)
+  if (
+    record.lease.runtimeFence !== args.fence ||
+    record.lease.ownerProcess?.spawnToken !== args.isolatedOwnerSpawn ||
+    repeatsPrevious ||
+    (args.link && (args.link.origin !== 'created' || args.link.replaces || args.link.supersedesKey))
+  ) {
+    throw new Error('agent_session_provider_handle_invalid')
+  }
+  const { instructionsKey: _priorInstructions, rewind: _rewind, ...source } = record
+  return {
+    ...source,
+    providerHandleChain: [],
+    providerContextBoundary: isolatedOwnerContextBoundary(
+      args.isolatedOwnerSpawn!,
+      args.fence,
+      args.now
+    )
+  }
 }

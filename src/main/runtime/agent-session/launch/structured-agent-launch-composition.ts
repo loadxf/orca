@@ -13,15 +13,15 @@ import { isNativeLocalLocation } from '../../../../shared/execution-host/executi
 import type { StructuredAgentDefinition } from '../../../native-chat/agent-session-wire/providers/structured-agent-definition'
 import { agentDrivesSession } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-provider-support'
 import type { StructuredAgentCommandSettings } from '../../../native-chat/agent-launch/structured-agent-command-resolution'
-import {
-  createNativeChatVisualsDelivery,
-  type NativeChatVisualsLaunch,
-  type PrepareNativeChatVisuals
+import type {
+  NativeChatVisualsLaunch,
+  PrepareNativeChatVisuals
 } from '../../../native-chat/conversation-files/native-chat-visuals-delivery'
 import { resolveAgentSessionLaunchDirectory } from './agent-session-launch-directory'
 import { bindAssistantProviderLaunch } from '../../../fork-assistant/assistant-owner-input'
+import { cleanWillyLaunch } from '../../../fork-assistant/willy-clean-provider-context'
+import { isolatedOwnerContextBoundary } from '../ownership/agent-session-isolated-context-boundary'
 import type { AgentSessionRecordStore } from '../records/agent-session-record-store'
-import type { StructuredAgentAdapterContext } from '../installation/structured-agent-runtime-registration-types'
 import {
   sealStructuredSessionChild,
   STRUCTURED_CHILD_ENV_TO_DELETE
@@ -192,9 +192,23 @@ async function composedPart<L>(
   identity: AgentSessionJournalIdentity,
   permissionMode?: AgentChatPermissionChoice,
   /** A read of the launch (a conversation copy): no front, and the chat's own launch's pin stays. */
-  read = false
+  read = false,
+  isolatedOwnerContext?: string
 ): Promise<StructuredAgentLaunchPart<L> & { cwd: string }> {
-  const record = admittedRecord(definition, sources.store, identity.sessionId)
+  const admitted = admittedRecord(definition, sources.store, identity.sessionId)
+  const record = isolatedOwnerContext
+    ? {
+        ...admitted,
+        providerHandleChain: [],
+        rewind: undefined,
+        providerContextBoundary: isolatedOwnerContextBoundary(
+          isolatedOwnerContext,
+          admitted.lease.runtimeFence,
+          admitted.updatedAt
+        ),
+        forkedFrom: undefined
+      }
+    : admitted
   const launchEnv = once(() => sources.resolveAgentLaunchEnv?.(definition.agent) ?? {})
   const launchDirectory = once(() => resolveAgentSessionLaunchDirectory(sources, record))
   // The launch after one refused its daemon front gets its tools at the app's own address.
@@ -281,8 +295,17 @@ export function composeStructuredLaunch<L>(
   part: StructuredAgentLaunchPartResolver<L>
 ): StructuredAgentLaunchResolver<L> {
   return async ({ identity, spawnToken, permissionMode }) => {
+    const isolated = cleanWillyLaunch(identity.sessionId, spawnToken) !== undefined
     const { launch, cwd, env, inheritedEnvToDelete, cliRuntimeCommand, commandEnv } =
-      await composedPart(definition, sources, part, identity, permissionMode)
+      await composedPart(
+        definition,
+        sources,
+        part,
+        identity,
+        permissionMode,
+        false,
+        isolated ? spawnToken : undefined
+      )
     const record = admittedRecord(definition, sources.store, identity.sessionId)
     bindAssistantProviderLaunch(record, spawnToken)
     const child = sealStructuredSessionChild({
@@ -318,47 +341,5 @@ export function composeStructuredLaunchRead<L>(
     )
     admittedRecord(definition, sources.store, identity.sessionId)
     return { ...launch, cwd, env, envToDelete: [...inheritedEnvToDelete] }
-  }
-}
-
-/** The shared launch inputs of the runtime an agent's adapter is built in. */
-export function structuredAgentLaunchSources(
-  context: Pick<StructuredAgentAdapterContext, 'deps' | 'store' | 'environment'>
-): StructuredAgentLaunchSources {
-  const { deps } = context
-  return {
-    store: context.store,
-    resolveWorkspacePath: deps.resolveWorkspacePath,
-    resolveBaseEnvironment: context.environment.resolveBaseEnvironment,
-    resolveAgentEnvironment: context.environment.resolveAgentEnvironment,
-    refreshAfterMissingProgram: context.environment.refreshAfterMissingProgram,
-    ...(deps.resolveAgentLaunchEnv ? { resolveAgentLaunchEnv: deps.resolveAgentLaunchEnv } : {}),
-    ...(deps.resolveAgentCommandSettings
-      ? { resolveCommandSettings: deps.resolveAgentCommandSettings }
-      : {}),
-    ...(deps.resolveSessionInstructions
-      ? { resolveInstructions: deps.resolveSessionInstructions }
-      : {}),
-    ...(deps.readOnlySession ? { readOnlySession: deps.readOnlySession } : {}),
-    ...(deps.resolveSessionToolServers
-      ? { resolveToolServers: deps.resolveSessionToolServers }
-      : {}),
-    ...(deps.prepareSessionLaunch ? { prepareLaunch: deps.prepareSessionLaunch } : {}),
-    ...(deps.resolveSessionLinkedSkills
-      ? { resolveLinkedSkills: deps.resolveSessionLinkedSkills }
-      : {}),
-    ...(deps.reportSessionLinkedSkills
-      ? { reportLinkedSkills: deps.reportSessionLinkedSkills }
-      : {}),
-    // Wired by the real hosts only, so a test runtime never loads the bundled skill.
-    ...(deps.nativeChatVisuals
-      ? {
-          prepareVisuals: createNativeChatVisualsDelivery({
-            stateDirectory: deps.stateDirectory,
-            logger: deps.logger,
-            isEnabled: deps.nativeChatVisuals.isEnabled
-          })
-        }
-      : {})
   }
 }

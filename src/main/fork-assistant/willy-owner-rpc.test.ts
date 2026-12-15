@@ -26,8 +26,10 @@ import { HELD_BOT_RULES } from '../bots/bot-turn-rules.test-fixture'
 import { loadActiveForkStore } from '../fork-store/fork-store'
 import { assistantChatTainted, taintChat } from './assistant-always-allow'
 import { applyWindowOwnerRule } from '../fork-pairing/owner-rule'
-import { getDiskBaselineSignature } from '../../shared/file-write/disk-baseline-signature'
+import { canonicalBotHome, saveApprovedBotSoul, soulRequestHash } from '../bots/bot-approved-soul'
 import { forkCallerTokens } from '../fork-bots/fork-caller-tokens'
+import { readRegularFileVersion } from '../filesystem/scoped-atomic-file-replacement'
+import { structuredAgentSessionMessageSendMutation } from '../../shared/agent-session/requests/structured-agent-session-send-mutation'
 import { installForkSessionBots } from '../fork-bots/fork-session-bot'
 import { DESKTOP_RPC_CALLER } from '../runtime/rpc/callers/rpc-caller-identity'
 import { markAssistant } from './assistant-mark'
@@ -160,7 +162,8 @@ it('lets the trusted SOUL editor commit the submitted text and invalidates an ea
   const edit = {
     botId: assistant.id,
     content: 'Original\n',
-    diskPrecondition: { expectedSignature: getDiskBaselineSignature('Original\n') }
+    revision: approvedSoulRevision(assistant.id),
+    diskSignature: soulRequestHash('Original\n')
   }
   await expect(owner('saveSoul', false, edit)).rejects.toThrow('main Orca window')
   expect(await owner('saveSoul', true, edit)).toMatchObject({ ok: true })
@@ -168,6 +171,89 @@ it('lets the trusted SOUL editor commit the submitted text and invalidates an ea
     ok: false
   })
   expect(await readFile(join(folder, 'SOUL.md'), 'utf8')).toBe('Original\n')
+})
+
+it('presents the active SOUL separately from a disk draft and refuses stale reviewed revisions', async () => {
+  const folder = botHomeFolder(assistant)
+  const file = join(folder, 'SOUL.md')
+  expect(isPathInsideOrEqual(tmpdir(), folder)).toBe(true)
+  await mkdir(folder, { recursive: true })
+  await writeFile(file, 'Approved starter\n')
+  await establishApprovedBotSouls([assistant])
+  await writeFile(file, 'Unapproved edit\n')
+  const owner = assistantAskIpc()
+  await expect(owner('readSoul', false, assistant.id)).rejects.toThrow('main Orca window')
+  const revision = approvedSoulRevision(assistant.id)
+  const signature = soulRequestHash('Unapproved edit\n')
+  expect(await owner('readSoul', true, assistant.id)).toEqual({
+    approved: { text: 'Approved starter\n', revision },
+    disk: { text: 'Unapproved edit\n', signature },
+    storeAvailable: true
+  })
+  expect(
+    await owner('saveSoul', true, {
+      botId: assistant.id,
+      content: 'Unapproved edit\n',
+      revision: null,
+      diskSignature: signature
+    })
+  ).toMatchObject({ ok: false })
+  expect(
+    await owner('saveSoul', true, {
+      botId: assistant.id,
+      content: 'Reviewed final\n',
+      revision,
+      diskSignature: signature
+    })
+  ).toMatchObject({ ok: true })
+  expect(await owner('readSoul', true, assistant.id)).toMatchObject({
+    approved: { text: 'Reviewed final\n' },
+    disk: { text: 'Reviewed final\n' }
+  })
+})
+
+it('blocks a failed upgrade read until explicit review and retires an unpublished failed save', async () => {
+  const home = botHomeFolder(assistant)
+  const file = join(home, 'SOUL.md')
+  expect(isPathInsideOrEqual(tmpdir(), home)).toBe(true)
+  await mkdir(home, { recursive: true })
+  // Invalid UTF-8 is a readable fault, not a known empty SOUL.
+  await writeFile(file, Buffer.from([0xff]))
+  await establishApprovedBotSouls([assistant])
+  await expect(readBotPreamble(localBotHomeFilesystem, assistant, home)).rejects.toThrow(
+    'Approved SOUL is unavailable'
+  )
+  await writeFile(file, 'Review after read repair\n')
+  await establishApprovedBotSouls([assistant])
+  expect(approvedSoulRevision(assistant.id)).toBeNull()
+  const owner = assistantAskIpc()
+  expect(
+    await owner('saveSoul', true, {
+      botId: assistant.id,
+      content: 'Approved recovery\n',
+      revision: null,
+      diskSignature: soulRequestHash('Review after read repair\n')
+    })
+  ).toMatchObject({ ok: true })
+  await expect(
+    saveApprovedBotSoul({
+      bot: assistant,
+      home: await canonicalBotHome(assistant),
+      text: 'Unpublished\n',
+      expectedRevision: approvedSoulRevision(assistant.id),
+      matchesDisk: (bytes) => bytes?.toString() === 'Approved recovery\n',
+      assertStillRegistered: () => {
+        throw new Error('Synthetic prepublication conflict')
+      }
+    })
+  ).rejects.toThrow('Synthetic prepublication conflict')
+  await writeFile(file, 'Unpublished\n')
+  await loadActiveForkStore('assistant-owner-rpc-fixture')
+  await establishApprovedBotSouls([assistant])
+  expect(await owner('readSoul', true, assistant.id)).toMatchObject({
+    approved: { text: 'Approved recovery\n' },
+    disk: { text: 'Unpublished\n' }
+  })
 })
 
 it('does not adopt a first-launch draft and recovers only the exact interrupted approved write', async () => {
@@ -179,20 +265,27 @@ it('does not adopt a first-launch draft and recovers only the exact interrupted 
     await writeFile(join(home, 'SOUL.md'), 'Raw first-launch bytes\n')
   }
   await establishApprovedBotSouls([assistant, recipient])
-  expect(
-    await readBotPreamble(localBotHomeFilesystem, assistant, botHomeFolder(assistant))
-  ).not.toContain('Raw first-launch bytes')
+  await expect(
+    readBotPreamble(localBotHomeFilesystem, assistant, botHomeFolder(assistant))
+  ).rejects.toThrow('Approved SOUL is unavailable')
   for (const bot of [assistant, recipient]) {
     await registerSeededBotSoul(bot.id, 'Trusted starter\n')
     expect(await readBotPreamble(localBotHomeFilesystem, bot, botHomeFolder(bot))).toContain(
       'Trusted starter'
     )
+    const file = join(botHomeFolder(bot), 'SOUL.md')
+    if (bot.id === assistant.id) {
+      await writeFile(file, 'Justin reviewed this exact version\n')
+    }
     store.write('bots.approvedSoul', bot.id, {
       approved: { revision: approvedSoulRevision(bot.id), text: 'Trusted starter\n' },
-      pending: { revision: `approved-${bot.id}`, text: 'Justin reviewed this exact version\n' }
+      pending: {
+        revision: `approved-${bot.id}`,
+        text: 'Justin reviewed this exact version\n',
+        identity: (await readRegularFileVersion(file))?.identity
+      }
     })
   }
-  await writeFile(join(botHomeFolder(assistant), 'SOUL.md'), 'Justin reviewed this exact version\n')
   await store.flush()
   await loadActiveForkStore('assistant-owner-rpc-fixture')
   await establishApprovedBotSouls([assistant, recipient])
@@ -237,6 +330,47 @@ it('keeps the legacy shared route for a marked phone while withholding verified 
   expect(await botCall('repo.add', { path: tmpdir(), kind: 'folder' })).toMatchObject({
     ok: true,
     result: { repo: { id: 'fixture-phone' } }
+  })
+  expect(register).toHaveBeenCalledOnce()
+  expect(await botCall('bots.fork.setAssistantLimits', { limits })).toMatchObject({ ok: false })
+  expect(readWillyAudit()).toHaveLength(0)
+})
+
+it('keeps authenticated desktop input with a picked skill on the legacy shared route', async () => {
+  const register = vi.spyOn(runtime, 'addRepo').mockResolvedValue({
+    id: 'fixture-skilled-composer',
+    kind: 'folder',
+    path: tmpdir(),
+    displayName: 'Saved',
+    badgeColor: '',
+    addedAt: 1
+  })
+  const { clientOperationId, expectedRuntimeFence } = sendMessage(WILLY).envelope
+  const rich = structuredAgentSessionMessageSendMutation({
+    sessionId: WILLY,
+    clientOperationId,
+    expectedRuntimeFence: expectedRuntimeFence ?? 1,
+    body: {
+      kind: 'message',
+      role: 'user',
+      blocks: [{ type: 'text', text: 'Set up the local project using $fixture.' }],
+      skills: [{ name: 'fixture', path: join(tmpdir(), 'skills/fixture/SKILL.md') }]
+    }
+  })
+  expect(
+    await call(
+      'agentSession.send',
+      rich,
+      undefined,
+      DESKTOP_RPC_CALLER,
+      undefined,
+      undefined,
+      'window'
+    )
+  ).toMatchObject({ ok: true, result: { ok: true } })
+  expect(await botCall('repo.add', { path: tmpdir(), kind: 'folder' })).toMatchObject({
+    ok: true,
+    result: { repo: { id: 'fixture-skilled-composer' } }
   })
   expect(register).toHaveBeenCalledOnce()
   expect(await botCall('bots.fork.setAssistantLimits', { limits })).toMatchObject({ ok: false })

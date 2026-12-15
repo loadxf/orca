@@ -53,6 +53,7 @@ import { isOwnerRpcCaller } from '../../../fork-pairing/owner-caller'
 import { isAssistantOutsideChat } from '../../../fork-assistant/assistant-chat-kind'
 import { showBotChatToCaller } from '../../../bots/bot-chat-caller-tab'
 import { updateBot } from './bot-update'
+import { BOT_SOUL_STATUS_METHOD } from './bots-soul'
 
 /** New Home Chat: from Orca, a script, or the bot's own Home Chat, whatever started its turn. */
 async function newHomeChat(params: BotChatResetParams, context: RpcContext) {
@@ -69,6 +70,7 @@ async function newHomeChat(params: BotChatResetParams, context: RpcContext) {
 
 // Off, nothing creates a bot or opens its Chat; listing, editing and deleting stay.
 export const BOT_METHODS = [
+  BOT_SOUL_STATUS_METHOD,
   defineMethod({
     name: 'bots.list',
     permission: 'workspace',

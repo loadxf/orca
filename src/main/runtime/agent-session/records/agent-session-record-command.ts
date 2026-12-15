@@ -9,6 +9,7 @@ import type { AgentSessionRewindRecord } from '../../../../shared/agent-session/
 import { withEndedPooledRunPart } from '../../../../shared/agent-session/lifecycle/agent-session-run-placement'
 import type { AgentSessionLastTurn } from '../../../../shared/agent-session/lifecycle/records/agent-session-last-turn'
 import {
+  isolatedOwnerContext,
   launchedAgentSessionAccount,
   withMovedAccountHome,
   type createAgentSessionOwnerProof
@@ -148,7 +149,9 @@ export function applyAgentSessionRecordCommand(
       const { launchedAccount: _previous, ...proved } = withAcquiredAgentSessionAccount(
         proveAgentSessionOwner({
           ...command.args,
-          record,
+          record: command.args.isolatedOwnerSpawn
+            ? isolatedOwnerContext(record, command.args)
+            : record,
           leaseTtlMs: command.args.leaseTtlMs ?? command.leaseTtlMs
         }),
         command.args.accountAcquisition

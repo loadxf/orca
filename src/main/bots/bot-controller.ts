@@ -137,8 +137,8 @@ export class BotController {
     }
   }
 
-  roster(): Promise<BotRosterEntry[]> {
-    return approvedBotRoster(this.list(), this.deps.filesystem, this.deps.botsRoot())
+  async roster(): Promise<BotRosterEntry[]> {
+    return approvedBotRoster(this.list())
   }
 
   /** `origin`: made from a link (with its sharer's SOUL.md) or a built-in template; its first turn runs

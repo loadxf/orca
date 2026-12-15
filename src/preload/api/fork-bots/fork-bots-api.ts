@@ -12,10 +12,8 @@ import type {
   ProviderCheck
 } from '../../../shared/fork-assistant/assistant-asks'
 import type { WillyDelegationView } from '../../../shared/fork-assistant/willy-delegation-scope'
-import type {
-  FileWriteDiskPrecondition,
-  FileWriteResult
-} from '../../../shared/file-write/file-write-disk-precondition'
+import type { BotSoulView } from '../../../shared/bots/bot-soul-view'
+import type { FileWriteResult } from '../../../shared/file-write/file-write-disk-precondition'
 
 /** Fork-owned bots features: which project each bot chat is filed under. */
 export type ForkBotsApi = {
@@ -32,8 +30,10 @@ export type ForkBotsApi = {
   saveSoul: (args: {
     botId: string
     content: string
-    diskPrecondition: FileWriteDiskPrecondition
+    revision: string | null
+    diskSignature: string | null
   }) => Promise<FileWriteResult>
+  readSoul: (botId: string, retry?: boolean) => Promise<BotSoulView>
   /** What the assistant did without being asked (plan 5.6), newest first. */
   listActivity: () => Promise<AssistantActivity[]>
   willyDelegation: (update?: boolean | string) => Promise<WillyDelegationView | null>

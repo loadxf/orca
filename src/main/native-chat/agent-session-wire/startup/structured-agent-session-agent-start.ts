@@ -175,7 +175,7 @@ async function runStart(
   if (!eligible.ok) {
     return eligible
   }
-  const { params, startupOptions } = eligible
+  const { params, startupOptions, isolatedOwnerTaint } = eligible
   let attached: AgentSessionMutationResult<AgentSessionAttachResult>
   let acquisitionError: unknown
   let aborted = false
@@ -184,6 +184,7 @@ async function runStart(
   try {
     attached = await attachStructuredAgentSessionForStart(context, callerKey, params, {
       lock,
+      isolatedOwnerTaint,
       startupAttemptId: attemptId,
       ...(telemetryCallerKey ? { telemetryCallerKey } : {}),
       ...(startedFor === undefined ? {} : { startedFor }),

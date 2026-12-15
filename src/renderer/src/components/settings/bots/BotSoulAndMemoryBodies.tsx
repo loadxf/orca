@@ -7,8 +7,8 @@ import { useTranslate } from '@/i18n/use-translate'
 import { useBotHostLabel } from '../../bots/use-bot-host-label'
 import { BotMemoryPanel } from './BotMemoryPanel'
 import { BotSoulEditor } from './BotSoulEditor'
-import type { BotHome } from './bot-home-files'
-import { type BotHomeFile, useBotHomeFile } from './use-bot-home-file'
+import { botHomeKey, type BotHome } from './bot-home-files'
+import { type BotHomeFile, useBotHomeFile, useStableBotHome } from './use-bot-home-file'
 
 function BotHomeFileBody({
   home,
@@ -66,21 +66,12 @@ export function BotSoulBody({
   /** Under the editor, such as Open as file. */
   footer?: React.ReactNode
 }): React.ReactNode {
-  const t = useTranslate()
-  const soul = useBotHomeFile(home, 'SOUL.md')
+  const stable = useStableBotHome(home)
   return (
-    <BotHomeFileBody home={home} file={soul} name="SOUL.md">
-      {(file) => (
-        <>
-          <BotSoulEditor
-            file={file}
-            label={t('settings.bots.soul', 'Soul')}
-            onOpenAsFile={onOpenAsFile}
-          />
-          {footer}
-        </>
-      )}
-    </BotHomeFileBody>
+    <>
+      <BotSoulEditor key={botHomeKey(stable)} home={stable} onOpenAsFile={onOpenAsFile} />
+      {footer}
+    </>
   )
 }
 

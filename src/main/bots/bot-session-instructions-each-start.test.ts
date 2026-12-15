@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
 import { ACP_LAUNCH_SPECS } from '../acp/launch/acp-launch-registry'
 import { acpStructuredAgentDefinition } from '../acp/session/acp-structured-agent-definitions'
@@ -7,6 +7,8 @@ import { CODEX_STRUCTURED_AGENT } from '../codex/structured/launch/codex-structu
 import { PI_RPC_AGENT } from '../pi/rpc-agent-definition'
 import { botSessionInstructions } from './bot-session-instructions'
 import type { BotTurnContext } from './bot-turn-context'
+
+vi.mock('./bot-approved-soul', () => ({ readApprovedBotSoul: async () => 'Approved instructions' }))
 
 describe('standing instructions on every start', () => {
   it('is declared by each agent as its delivery behaves', () => {

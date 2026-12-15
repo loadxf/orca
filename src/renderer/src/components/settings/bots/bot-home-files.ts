@@ -1,6 +1,7 @@
 // Files in a bot's home folder, read and written on the computer that runs the bot.
 import { botTarget, type BotOnHost } from '@/lib/bot-hosts'
-import { translate } from '@/i18n/i18n'
+import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import type { BotSoulView } from '../../../../../shared/bots/bot-soul-view'
 import { readRuntimeFileContent } from '@/runtime/files/reads/runtime-file-read-client'
 import { readRuntimeDirectory } from '@/runtime/files/reads/runtime-directory-read'
 import { writeRuntimeFile } from '@/runtime/files/mutations/runtime-file-mutation-client'
@@ -47,6 +48,13 @@ export async function readBotHomeFile(home: BotHome, relativePath: string): Prom
   return read.content
 }
 
+export function readBotSoul(home: BotHome, retry = false): Promise<BotSoulView> {
+  const target = botTarget(home.bot)
+  return target.kind === 'local'
+    ? window.api.forkBots.readSoul(home.bot.id, retry)
+    : callRuntimeRpc<BotSoulView>(target, 'bots.soul.status', { botId: home.bot.id })
+}
+
 /** A save this window made to a file in a bot's home. */
 export type BotHomeFileSaved = { home: BotHome; relativePath: string; content: string }
 
@@ -66,28 +74,13 @@ export async function writeBotHomeFile(
   content: string,
   diskPrecondition: FileWriteDiskPrecondition
 ): Promise<FileWriteResult> {
-  if (relativePath === 'SOUL.md' && botTarget(home.bot).kind !== 'local') {
-    throw new Error(
-      translate(
-        'bots.soul.editor.localHostRequired',
-        'Save the final SOUL in the Orca window on the computer that runs this bot.'
-      )
-    )
-  }
-  const result =
-    relativePath === 'SOUL.md'
-      ? await window.api.forkBots.saveSoul({
-          botId: home.bot.id,
-          content,
-          diskPrecondition
-        })
-      : await writeRuntimeFile(
-          homeContext(home),
-          botHomePath(home, relativePath),
-          content,
-          undefined,
-          diskPrecondition
-        )
+  const result = await writeRuntimeFile(
+    homeContext(home),
+    botHomePath(home, relativePath),
+    content,
+    undefined,
+    diskPrecondition
+  )
   if (result.ok) {
     saveListeners.forEach((listener) => listener({ home, relativePath, content }))
   }

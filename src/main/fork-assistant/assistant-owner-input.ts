@@ -19,6 +19,7 @@ import { recordedAssistantChatKind } from './assistant-chat-kind'
 import { assistantBotId } from './assistant-mark'
 import { WILLY_BOT_ID } from './willy-owner-identity'
 import { willyDelegation } from './willy-delegation'
+import { cleanWillyLaunch } from './willy-clean-provider-context'
 
 import {
   consumeAssistantMailInput,
@@ -51,14 +52,31 @@ export function assistantProviderInputHooks(
   store: AssistantInputStore
 ): Pick<
   StructuredAgentSessionDeliveryLoopDeps,
-  'observesProviderInput' | 'recordProviderInput' | 'prepareProviderInput'
+  'observesProviderInput' | 'recordProviderInput' | 'prepareProviderInput' | 'holdsForCleanProvider'
 > {
   return {
     observesProviderInput: (sessionId) => forkCallerTokens.hasProviderLaunch(sessionId),
     prepareProviderInput: (sessionId, next, body) =>
       rememberReceiptedOwnerInput(store, sessionId, next, body),
     recordProviderInput: (sessionId, child, next, body, fresh = false) =>
-      noteAssistantProviderInput(store, sessionId, child, next, body, fresh)
+      noteAssistantProviderInput(store, sessionId, child, next, body, fresh),
+    holdsForCleanProvider: async (sessionId, child, next, readBody) => {
+      const taint = assistantChatTaintTime(sessionId)
+      const record = store.getRecord(sessionId)
+      if (
+        !Number.isFinite(taint) ||
+        !record ||
+        !usesAssistantProviderCredentials(record) ||
+        cleanWillyLaunch(sessionId, record.lease.ownerProcess?.spawnToken) === taint
+      ) {
+        return false
+      }
+      const body = await readBody()
+      return (
+        body?.kind === 'message' &&
+        (await assistantInputNeedsNewProvider(store, record, child, next, body))
+      )
+    }
   }
 }
 
@@ -156,9 +174,13 @@ export function noteAssistantProviderInput(
   const operationId = submission.clientMessageId
   const send =
     body && child.startedFor === operationId && recordedSend(store, sessionId, submission, body)
+  const taintAt = assistantChatTaintTime(sessionId)
   if (
     !send ||
     (!fresh && (send.localOwner || send.grant)) ||
+    (send.localOwner &&
+      Number.isFinite(taintAt) &&
+      cleanWillyLaunch(sessionId, spawnToken) !== taintAt) ||
     (!send.localOwner && assistantChatTainted(sessionId))
   ) {
     return
@@ -181,7 +203,7 @@ export function noteAssistantProviderInput(
     operationId,
     fence,
     spawnToken,
-    taintAt: assistantChatTaintTime(sessionId)
+    taintAt
   })
 }
 

@@ -278,19 +278,19 @@ export class ReaderSlot {
             id: 0,
             operation: { kind: 'close' }
           } satisfies JournalSqlReaderRequest)
-          if (
-            await withTimeout(
-              this.exited.promise.then(() => true),
-              2_000,
-              false
-            )
-          ) {
-            return
-          }
         } catch {
-          // The worker may have exited before receiving the close request.
+          await this.worker.terminate()
+          return
         }
-        await this.worker.terminate()
+        if (
+          !(await withTimeout(
+            this.exited.promise.then(() => true),
+            2_000,
+            false
+          ))
+        ) {
+          await this.worker.terminate()
+        }
       })
       .then(() => this.exited.promise))
   }

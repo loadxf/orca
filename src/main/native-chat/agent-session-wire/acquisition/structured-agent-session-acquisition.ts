@@ -22,6 +22,7 @@ import '../startup/structured-agent-session-startup-attempt'
 import { mintStructuredAgentSessionStartupAttempt } from '../startup/structured-agent-session-startup-attempt-mint'
 import { noteAgentProcessChat } from '../../../memory/agent-process-registry'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
+import { noteCleanWillyLaunch } from '../../../fork-assistant/willy-clean-provider-context'
 
 /** Runtime labels identify the holder, not process identity. */
 function sameOwnerProcess(
@@ -68,9 +69,14 @@ export async function acquireOwner(
     if (input.acquireSignal?.aborted) {
       throw new AgentSessionPreSpawnError(abortSignalReason(input.acquireSignal))
     }
+    const identity = journalIdentityFor(record, input.params)
+    if (input.isolatedOwnerTaint !== undefined) {
+      noteCleanWillyLaunch(record.sessionId, spawnToken, input.isolatedOwnerTaint)
+      identity.providerHandle = null
+    }
     const attempt = mintStructuredAgentSessionStartupAttempt({
       record,
-      identity: journalIdentityFor(record, input.params),
+      identity,
       // Retry the existing reservation instead of spawning a second child.
       spawnToken,
       ...(permissionMode ? { permissionMode } : {}),
@@ -119,6 +125,7 @@ export async function acquireOwner(
     const proved = await input.store.proveOwner({
       sessionId: record.sessionId,
       fence,
+      ...(input.isolatedOwnerTaint !== undefined ? { isolatedOwnerSpawn: spawnToken } : {}),
       ...(acquired.link ? { link: acquired.link } : {}),
       ...(acquired.accountHome ? { launchedAccountHome: acquired.accountHome } : {}),
       ...(launchedAccountId ? { launchedAccountId } : {}),
