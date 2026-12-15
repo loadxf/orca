@@ -14,7 +14,19 @@ import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire
 import { willyDelegation } from './willy-delegation'
 import { randomUUID } from 'node:crypto'
 import { isPathInsideOrEqual } from '../../shared/file-access/cross-platform-path'
-import { botHomeFolder } from '../bots/bot-home'
+import { botHomeFolder, localBotHomeFilesystem } from '../bots/bot-home'
+import {
+  approvedSoulRevision,
+  establishApprovedBotSouls,
+  registerSeededBotSoul
+} from '../bots/bot-approved-soul'
+import { readBotPreamble } from '../bots/bot-preamble'
+import { createBotTurnContext } from '../bots/bot-turn-context'
+import { HELD_BOT_RULES } from '../bots/bot-turn-rules.test-fixture'
+import { loadActiveForkStore } from '../fork-store/fork-store'
+import { assistantChatTainted, taintChat } from './assistant-always-allow'
+import { applyWindowOwnerRule } from '../fork-pairing/owner-rule'
+import { getDiskBaselineSignature } from '../../shared/file-write/disk-baseline-signature'
 import { forkCallerTokens } from '../fork-bots/fork-caller-tokens'
 import { installForkSessionBots } from '../fork-bots/fork-session-bot'
 import { DESKTOP_RPC_CALLER } from '../runtime/rpc/callers/rpc-caller-identity'
@@ -39,7 +51,11 @@ import {
 } from './assistant-owner-chat-rpc.test-fixture'
 
 const assistant = { ...willy, id: WILLY_BOT_ID }
-const recipient = { ...foreman, id: 'c6dd104d-0453-41b5-bca3-6b187e401e68' }
+const recipient = {
+  ...foreman,
+  folder: 'fixture-foreman',
+  id: 'c6dd104d-0453-41b5-bca3-6b187e401e68'
+}
 const limits = {
   level: 'off',
   quietFrom: 23,
@@ -80,6 +96,175 @@ async function sendFromWindow(verified: boolean) {
 function botCall(method: string, params: unknown, session = WILLY) {
   return call(method, params, session, undefined, undefined, undefined, 'socket')
 }
+
+it('pins legacy and approved SOUL across launch, a running turn and a store reload', async () => {
+  for (const bot of [assistant, recipient]) {
+    const folder = botHomeFolder(bot)
+    expect(isPathInsideOrEqual(tmpdir(), folder)).toBe(true)
+    await mkdir(folder, { recursive: true })
+    await writeFile(join(folder, 'SOUL.md'), `Legacy ${bot.name}\n`)
+  }
+  await establishApprovedBotSouls([assistant, recipient])
+  await sendFromWindow(true)
+  const owner = assistantAskIpc()
+  for (const bot of [assistant, recipient]) {
+    const folder = botHomeFolder(bot)
+    const file = join(folder, 'SOUL.md')
+    await writeFile(file, 'Raw prelaunch instructions')
+    const context = createBotTurnContext(localBotHomeFilesystem)
+    const preamble = await readBotPreamble(localBotHomeFilesystem, bot, folder, (files) =>
+      context.launched('fixture', bot.id, folder, files, true, HELD_BOT_RULES)
+    )
+    expect(preamble).toContain(`Legacy ${bot.name}`)
+    expect(preamble).not.toContain('Raw prelaunch instructions')
+    await writeFile(file, 'Raw midturn instructions')
+    const next = await context.plan('fixture', ownerMessage)
+    expect(next?.text ?? '').not.toContain('Raw midturn instructions')
+    const proposal = await botCall('bots.fork.proposeSoul', {
+      botId: bot.id,
+      soul: `Reviewed ${bot.name}`
+    })
+    expect(proposal).toMatchObject({ ok: true, result: { heldForOwner: expect.any(Object) } })
+    expect(await readFile(file, 'utf8')).toBe('Raw midturn instructions')
+    const ask = waitingAsks().find(({ method }) => method === 'bots.fork.proposeSoul')!
+    expect(await owner('approveAsk', true, { id: ask.id, version: ask.fingerprint })).toMatchObject(
+      { ok: true }
+    )
+    expect((await context.plan('fixture', ownerMessage))?.text).toContain(`Reviewed ${bot.name}`)
+    await writeFile(file, 'Unapproved restart instructions')
+  }
+  await loadActiveForkStore('assistant-owner-rpc-fixture')
+  await establishApprovedBotSouls([assistant, recipient])
+  for (const bot of [assistant, recipient]) {
+    const preamble = await readBotPreamble(localBotHomeFilesystem, bot, botHomeFolder(bot))
+    expect(preamble).toContain(`Reviewed ${bot.name}`)
+    expect(preamble).not.toContain('Unapproved restart instructions')
+    expect(await readFile(join(botHomeFolder(bot), 'SOUL.md'), 'utf8')).toBe(
+      'Unapproved restart instructions'
+    )
+  }
+})
+
+it('lets the trusted SOUL editor commit the submitted text and invalidates an earlier review', async () => {
+  const folder = botHomeFolder(assistant)
+  expect(isPathInsideOrEqual(tmpdir(), folder)).toBe(true)
+  await mkdir(folder, { recursive: true })
+  await writeFile(join(folder, 'SOUL.md'), 'Original\n')
+  await establishApprovedBotSouls([assistant])
+  await sendFromWindow(true)
+  expect(
+    await botCall('bots.fork.proposeSoul', { botId: assistant.id, soul: 'Earlier proposal' })
+  ).toMatchObject({ ok: true })
+  const ask = waitingAsks().find(({ method }) => method === 'bots.fork.proposeSoul')!
+  const owner = assistantAskIpc()
+  const edit = {
+    botId: assistant.id,
+    content: 'Original\n',
+    diskPrecondition: { expectedSignature: getDiskBaselineSignature('Original\n') }
+  }
+  await expect(owner('saveSoul', false, edit)).rejects.toThrow('main Orca window')
+  expect(await owner('saveSoul', true, edit)).toMatchObject({ ok: true })
+  expect(await owner('approveAsk', true, { id: ask.id, version: ask.fingerprint })).toMatchObject({
+    ok: false
+  })
+  expect(await readFile(join(folder, 'SOUL.md'), 'utf8')).toBe('Original\n')
+})
+
+it('does not adopt a first-launch draft and recovers only the exact interrupted approved write', async () => {
+  await establishApprovedBotSouls([])
+  for (const bot of [assistant, recipient]) {
+    const home = botHomeFolder(bot)
+    expect(isPathInsideOrEqual(tmpdir(), home)).toBe(true)
+    await mkdir(home, { recursive: true })
+    await writeFile(join(home, 'SOUL.md'), 'Raw first-launch bytes\n')
+  }
+  await establishApprovedBotSouls([assistant, recipient])
+  expect(
+    await readBotPreamble(localBotHomeFilesystem, assistant, botHomeFolder(assistant))
+  ).not.toContain('Raw first-launch bytes')
+  for (const bot of [assistant, recipient]) {
+    await registerSeededBotSoul(bot.id, 'Trusted starter\n')
+    expect(await readBotPreamble(localBotHomeFilesystem, bot, botHomeFolder(bot))).toContain(
+      'Trusted starter'
+    )
+    store.write('bots.approvedSoul', bot.id, {
+      approved: { revision: approvedSoulRevision(bot.id), text: 'Trusted starter\n' },
+      pending: { revision: `approved-${bot.id}`, text: 'Justin reviewed this exact version\n' }
+    })
+  }
+  await writeFile(join(botHomeFolder(assistant), 'SOUL.md'), 'Justin reviewed this exact version\n')
+  await store.flush()
+  await loadActiveForkStore('assistant-owner-rpc-fixture')
+  await establishApprovedBotSouls([assistant, recipient])
+  expect(
+    await readBotPreamble(localBotHomeFilesystem, assistant, botHomeFolder(assistant))
+  ).toContain('Justin reviewed this exact version')
+  expect(
+    await readBotPreamble(localBotHomeFilesystem, recipient, botHomeFolder(recipient))
+  ).toContain('Trusted starter')
+  expect(await readFile(join(botHomeFolder(recipient), 'SOUL.md'), 'utf8')).toBe(
+    'Raw first-launch bytes\n'
+  )
+})
+
+it('retires prior taint only at a new verified provider opening and keeps Always Allow taint', async () => {
+  await sendFromWindow(true)
+  const settings = () => botCall('bots.fork.setAssistantLimits', { limits })
+  expect(await settings()).toMatchObject({ ok: true })
+  taintChat(WILLY, store)
+  expect(await settings()).toMatchObject({ ok: false })
+  await sendFromWindow(true)
+  expect(await settings()).toMatchObject({ ok: true })
+  expect(assistantChatTainted(WILLY, store)).toBe(true)
+  taintChat(WILLY, store)
+  expect(await settings()).toMatchObject({ ok: false })
+})
+
+it('keeps the legacy shared route for a marked phone while withholding verified proof', async () => {
+  applyWindowOwnerRule((device) => device === 'review-phone')
+  const register = vi.spyOn(runtime, 'addRepo').mockResolvedValue({
+    id: 'fixture-phone',
+    kind: 'folder',
+    path: tmpdir(),
+    displayName: 'Saved',
+    badgeColor: '',
+    addedAt: 1
+  })
+  await call('agentSession.send', sendMessage(WILLY), undefined, {
+    kind: 'paired-device',
+    deviceId: 'review-phone'
+  })
+  expect(await botCall('repo.add', { path: tmpdir(), kind: 'folder' })).toMatchObject({
+    ok: true,
+    result: { repo: { id: 'fixture-phone' } }
+  })
+  expect(register).toHaveBeenCalledOnce()
+  expect(await botCall('bots.fork.setAssistantLimits', { limits })).toMatchObject({ ok: false })
+  expect(readWillyAudit()).toHaveLength(0)
+})
+
+it('will not bind a verified turn using a matching owner receipt from a previous host process', async () => {
+  turn.receiptIncarnation = 'past-process-incarnation'
+  await sendFromWindow(true)
+  expect(await botCall('bots.fork.setAssistantLimits', { limits })).toMatchObject({ ok: false })
+  expect(readWillyAudit()).toHaveLength(0)
+  delete turn.receiptIncarnation
+  await sendFromWindow(true)
+  expect(await botCall('bots.fork.setAssistantLimits', { limits })).toMatchObject({ ok: true })
+})
+
+it('keeps ordinary cross-bot pause and refuses ordinary launch changes', async () => {
+  const target = { ...recipient, id: '54fade21-fce0-4f66-a89c-68ce9550222a', chatSessionId: null }
+  const bots = [assistant, recipient, target]
+  vi.mocked(profile.getBots).mockReturnValue(bots)
+  vi.mocked(runtime.bots.list).mockReturnValue(bots)
+  expect(
+    await botCall('bots.update', { botId: target.id, updates: { paused: true } }, FOREMAN)
+  ).toMatchObject({ ok: true, result: { bot: { id: target.id, paused: true } } })
+  expect(
+    await botCall('bots.update', { botId: target.id, updates: { launch: null } }, FOREMAN)
+  ).toMatchObject({ ok: false })
+})
 
 it('applies settings directly and requires the exact trusted approval for each SOUL draft', async () => {
   await sendFromWindow(true)
@@ -321,7 +506,7 @@ it('requires the grant-bound provider input to apply one delegated SOUL and refu
     )
   const applied = await apply()
   expect(applied, JSON.stringify(applied)).toMatchObject({ ok: true })
-  expect(readWillyAudit()).toEqual([
+  expect(readWillyAudit().filter(({ delegation }) => !delegation)).toEqual([
     expect.objectContaining({
       grantId: grant.id,
       actor: recipient.id,

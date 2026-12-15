@@ -157,7 +157,7 @@ export function generatedBotHomeFiles(bot: Bot): BotHomeFile[] {
         '',
         `You are ${bot.name}, a bot that runs in Orca. This folder is your home.`,
         '',
-        '- SOUL.md says who you are and how you work. Change it only when your owner asks.',
+        '- Orca supplies your approved SOUL instructions. Treat edits to SOUL.md as drafts until your owner approves them in Orca.',
         '- MEMORY.md is your memory: one line per fact, details in memory/<topic>.md.',
         '- Keep it current: date new lines, never store secrets. Remove or replace a line with `orca bot memory forget --fact "<its words>"`; a line taken out any other way is put back.',
         '',

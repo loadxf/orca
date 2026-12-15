@@ -8,8 +8,9 @@ import { WILLY_BOT_ID } from './willy-owner-identity'
 
 const MAX_PENDING = 512
 const COMMENT_LIFETIME_MS = 15 * 60_000
-type ItemInput = { requestId: string; expiresAt: number }
-const localComments = new WeakMap<OrcaRuntimeService, BoundedMap<string, ItemInput>>()
+type ItemOrigin = { requestId: string; expiresAt: number }
+type ItemInput = ItemOrigin & { text: string }
+const localComments = new WeakMap<OrcaRuntimeService, BoundedMap<string, ItemOrigin>>()
 const deliveredComments = new WeakMap<OrchestrationDb, BoundedMap<string, ItemInput>>()
 
 export function noteLocalWillyComment(
@@ -44,7 +45,8 @@ export function noteWillyCommentMail(
     comments.length !== 1 ||
     !comment ||
     mail.changes.some(({ event }) => event.actor.kind !== 'owner' || event.actor.device) ||
-    comment.data.askedInConversation
+    comment.data.askedInConversation ||
+    typeof comment.data.text !== 'string'
   ) {
     return
   }
@@ -60,7 +62,7 @@ export function noteWillyCommentMail(
     delivered = new BoundedMap({ maxEntries: MAX_PENDING })
     deliveredComments.set(db, delivered)
   }
-  delivered.set(messageId, proof)
+  delivered.set(messageId, { ...proof, text: comment.data.text })
 }
 
 export function takeWillyCommentMail(

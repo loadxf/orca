@@ -123,6 +123,7 @@ export function useStructuredAgentSessionSends(args: {
         target,
         onCreated: request?.onCreated,
         text,
+        ...(request?.localOwnerComposer ? { localOwnerComposer: true } : {}),
         attachments,
         ...(request?.prepareAttachments ? { prepareAttachments: request.prepareAttachments } : {}),
         ...(request?.callerKeepsText ? { callerKeepsText: request.callerKeepsText } : {}),

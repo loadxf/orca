@@ -329,6 +329,10 @@ export function getActiveForkStore(): ForkStore {
   return activeForkStore
 }
 
+export function loadedForkStore(): ForkStore | null {
+  return activeForkStore ?? null
+}
+
 /** The active store, after following any project id change since the last call. */
 export function getActiveForkStoreFor(projects: readonly Project[]): ForkStore {
   const store = getActiveForkStore()

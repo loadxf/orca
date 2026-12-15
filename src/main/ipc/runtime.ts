@@ -126,6 +126,7 @@ export function registerRuntimeHandlers(runtime: OrcaRuntimeService): void {
       args: {
         method: string
         params?: unknown
+        localOwnerComposer?: true
         orchestration?: { contractVersion: number; requestId: string }
       }
     ): Promise<RuntimeRpcResponse<unknown>> => {
@@ -151,6 +152,11 @@ export function registerRuntimeHandlers(runtime: OrcaRuntimeService): void {
           clientId: 'desktop-renderer',
           caller: DESKTOP_RPC_CALLER,
           ...(isTrustedUIRenderer(event.sender) ? { localOwnerWindow: true } : {}),
+          ...(args.method === 'agentSession.send' &&
+          args.localOwnerComposer === true &&
+          isTrustedUIRenderer(event.sender)
+            ? { localOwnerComposer: true }
+            : {}),
           clientKind: 'runtime',
           connectionId: desktopSenders.connectionIdFor(event.sender),
           clientCapabilities: DESKTOP_RENDERER_RUNTIME_CLIENT_CAPABILITIES

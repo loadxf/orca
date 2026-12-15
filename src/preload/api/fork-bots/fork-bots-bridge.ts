@@ -8,6 +8,7 @@ export const forkBotsApi = {
   listAsks: () => ipcRenderer.invoke('forkBots:listAsks'),
   declineAsk: (args) => ipcRenderer.invoke('forkBots:declineAsk', args),
   approveAsk: (args) => ipcRenderer.invoke('forkBots:approveAsk', args),
+  saveSoul: (args) => ipcRenderer.invoke('forkBots:saveSoul', args),
   listActivity: () => ipcRenderer.invoke('forkBots:listActivity'),
   willyDelegation: (update) => ipcRenderer.invoke('forkBots:willyDelegation', update),
   undoActivity: (args) => ipcRenderer.invoke('forkBots:undoActivity', args),

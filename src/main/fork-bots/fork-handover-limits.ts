@@ -115,7 +115,10 @@ export function assertHandoverWithinLimits(
       `This request is already ${place.depth - 1} handovers deep, Orca's limit for one chain. ${stop}`
     )
   }
-  const limit = options?.verified ? MAX_VERIFIED_HANDOVERS_PER_REQUEST : MAX_HANDOVERS_PER_REQUEST
+  const limit =
+    options?.verified || place.rootKey?.startsWith('verified-owner:')
+      ? MAX_VERIFIED_HANDOVERS_PER_REQUEST
+      : MAX_HANDOVERS_PER_REQUEST
   if (place.rootKey !== null && handoversUnder(db, place.rootKey) >= limit) {
     throw new OrchestrationError(
       HANDOVER_BUDGET_LIMIT,

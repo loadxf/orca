@@ -12,6 +12,7 @@ import { type BotHomeFilesystem, localBotHomeFilesystem } from './bot-home'
 import { forkBotTools } from '../fork-bots/fork-bot-tools'
 import { botBackgroundCompletionStartsTurn } from './bot-background-completion-wakeup'
 import { assistantRulesSection, assistantUserSection } from '../fork-assistant/assistant-rules'
+import { readApprovedBotSoul } from './bot-approved-soul'
 
 // A login shell can put another install's `orca` first on PATH; ORCA_CLI_COMMAND names this session's.
 // Windows shells don't expand this form.
@@ -170,7 +171,7 @@ export function buildBotPreamble(input: {
     `You are ${input.name}, a bot that runs in Orca. Your home is the current folder.`,
     ...(assistantRules ? [assistantRules] : []),
     tools,
-    `## SOUL.md\n\n${input.soul?.trim() || '(empty)'}`,
+    `## SOUL.md\n\n${input.soul || '(empty)'}`,
     botNameLine(input.name),
     `## MEMORY.md\n\n${quotedBotMemory(input.memory)}`,
     ...(assistantRules ? [assistantUserSection(input.user ?? null)] : []),
@@ -198,10 +199,11 @@ export type BotHomeFiles = { soul: string | null; memory: string | null; user?: 
 
 export async function readBotHomeFiles(
   fs: Pick<BotHomeFilesystem, 'readText'>,
-  folder: string
+  folder: string,
+  botId?: string
 ): Promise<BotHomeFiles> {
   const [soul, memory, user] = await Promise.all([
-    fs.readText(join(folder, 'SOUL.md')),
+    readApprovedBotSoul(botId, () => fs.readText(join(folder, 'SOUL.md'))),
     fs.readText(join(folder, 'MEMORY.md')),
     fs.readText(join(folder, 'USER.md'))
   ])
@@ -215,7 +217,7 @@ export async function readBotPreamble(
   folder: string,
   onRead?: (files: BotHomeFiles) => void
 ): Promise<string> {
-  const files = await readBotHomeFiles(fs, folder)
+  const files = await readBotHomeFiles(fs, folder, bot.id)
   onRead?.(files)
   return buildBotPreamble({ name: bot.name, agent: bot.agent, id: bot.id, ...files })
 }

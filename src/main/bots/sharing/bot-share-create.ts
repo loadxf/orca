@@ -65,10 +65,12 @@ export async function createBotFromShare(
   const recipient = await deps.reviewed(fromShare.reviewId)
   const agent = params.agent ?? 'claude'
   const plan = recipientPlan(recipient, { agent, toolIds: fromShare.toolIds })
+  const files = recipientFiles(recipient, plan)
   const { source } = recipient
   const bot = await deps.bots.create(
     { ...lookForOlderClient(params, fromShare, recipient.bot), ...params, agent },
     {
+      reviewedSoul: files.find(({ to }) => to === 'SOUL.md')?.text,
       sharedFrom: {
         shareId: source.shareId,
         packageId: source.packageId,
@@ -82,7 +84,7 @@ export async function createBotFromShare(
     deps,
     bot,
     {
-      files: recipientFiles(recipient, plan),
+      files: files.filter(({ to }) => to !== 'SOUL.md'),
       tools: plan.tools,
       schedules: plan.schedules,
       setup: sharedSetup(source.publisher, plan)

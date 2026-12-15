@@ -67,7 +67,8 @@ export type StructuredAgentSessionDeliveryLoopDeps = {
     sessionId: string,
     child: StructuredAgentSessionProviderChild,
     next: AgentJournalSubmission,
-    body: AgentJournalMessageItem | null | undefined
+    body: AgentJournalMessageItem | null | undefined,
+    fresh?: boolean
   ) => void
   observesProviderInput?: (sessionId: string) => boolean
   prepareProviderInput?: (

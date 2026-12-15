@@ -80,6 +80,7 @@ export const turn: {
   steered?: AgentJournalMessageItem
   prior: boolean
   newProvider: boolean
+  receiptIncarnation?: string
 } = { opener: ownerMessage, prior: false, newProvider: true }
 export let records: Map<string, ReturnType<typeof agentSessionRecordFixture>>
 export let cards: string[]
@@ -104,6 +105,7 @@ beforeEach(async () => {
   turn.steered = undefined
   turn.prior = false
   turn.newProvider = true
+  delete turn.receiptIncarnation
   records = new Map(
     (
       [
@@ -242,7 +244,9 @@ export function call(
       : caller || ingress
         ? {
             caller,
-            ...(ingress === 'window' ? { localOwnerWindow: true as const } : {}),
+            ...(ingress === 'window'
+              ? { localOwnerWindow: true as const, localOwnerComposer: true as const }
+              : {}),
             ...(ingress === 'socket' ? { localAgentSocket: true as const } : {})
           }
         : undefined

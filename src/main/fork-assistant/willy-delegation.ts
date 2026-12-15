@@ -1,5 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { WillyDelegationScope } from '../../shared/fork-assistant/willy-delegation-scope'
+import {
+  WillyAuditEntry,
+  WillyDelegationScope
+} from '../../shared/fork-assistant/willy-delegation-scope'
 import { getActiveForkStore, type ForkStore } from '../fork-store/fork-store'
 import { WILLY_BOT_ID } from './willy-owner-identity'
 import { willyDelegatedAction } from './willy-delegated-action'
@@ -25,6 +28,33 @@ type Grant = {
 const SETTINGS = 'assistant.delegation'
 const LIFETIME_MS = 30 * 60_000
 const MAX_GRANTS = 256
+const AUDIT = 'assistant.ownerAction'
+
+function restartAudit(store: ForkStore, now: number): void {
+  const issued = new Map<string, typeof WillyAuditEntry._output>()
+  const ended = new Set<string>()
+  for (const { value } of store.list(AUDIT)) {
+    const row = WillyAuditEntry.safeParse(value).data
+    if (!row?.grantId || !row.delegation) {
+      continue
+    }
+    if (row.delegation.event === 'issued') {
+      issued.set(row.grantId, row)
+    } else if (row.delegation.event !== 'attached') {
+      ended.add(row.grantId)
+    }
+  }
+  for (const [id, row] of issued) {
+    if (!ended.has(id)) {
+      store.write(AUDIT, randomUUID(), {
+        ...row,
+        at: now,
+        command: 'delegation.restart',
+        delegation: { ...row.delegation, event: 'restart' }
+      })
+    }
+  }
+}
 
 export function willySubjectHash(subject: string): string {
   return createHash('sha256').update(subject).digest('hex')
@@ -33,6 +63,7 @@ export function willySubjectHash(subject: string): string {
 export class WillyDelegationLedger {
   private readonly grants = new Map<string, Grant>()
   private readonly revocations = new WeakMap<Grant, AbortController>()
+  private readonly expiryTimers = new WeakMap<Grant, ReturnType<typeof setTimeout>>()
   private switches = Promise.resolve()
   private switchRevision = 0
   private readonly instanceId = randomUUID()
@@ -43,6 +74,36 @@ export class WillyDelegationLedger {
     private readonly now = Date.now
   ) {
     this.available = this.store.read(SETTINGS, 'enabled') !== false
+    restartAudit(store, this.now())
+  }
+
+  private auditGrant(
+    grant: Grant,
+    event: 'issued' | 'attached' | 'revoked' | 'expired' | 'switch-off',
+    actor: 'owner' | typeof WILLY_BOT_ID = WILLY_BOT_ID
+  ) {
+    const receiver = grant.recipient
+    this.store.write(AUDIT, randomUUID(), {
+      at: this.now(),
+      request: willySubjectHash(grant.requestId),
+      actor,
+      command: `delegation.${event === 'switch-off' ? 'switchOff' : event}`,
+      grantId: grant.id,
+      result: 'succeeded',
+      delegation: {
+        event,
+        expiresAt: grant.expiresAt,
+        scopes: grant.scope.map((scope) =>
+          scope.action === 'business.effect' ? scope.method : scope.action
+        ),
+        recipientBotId: receiver.kind === 'handoff' ? receiver.botId : WILLY_BOT_ID,
+        sessionId:
+          grant.sessionId ?? (receiver.kind === 'handoff' ? receiver.sessionId : undefined),
+        ...(receiver.kind === 'worker'
+          ? { dispatchId: receiver.dispatchId, taskId: receiver.taskId }
+          : {})
+      }
+    })
   }
 
   enabled(): boolean {
@@ -58,12 +119,20 @@ export class WillyDelegationLedger {
     if (!enabled) {
       this.available = false
       for (const grant of this.grants.values()) {
-        this.revocations.get(grant)?.abort()
+        this.end(grant.id, 'switch-off', 'owner')
       }
-      this.grants.clear()
     }
     const persist = async () => {
       this.store.write(SETTINGS, 'enabled', enabled)
+      this.store.write(AUDIT, randomUUID(), {
+        at: this.now(),
+        request: willySubjectHash(this.policyVersion()),
+        actor: 'owner',
+        command: 'delegation.switch',
+        grantId: null,
+        result: 'succeeded',
+        delegation: { event: 'switch', enabled }
+      })
       await this.store.flush()
       if (revision === this.switchRevision) {
         this.available = enabled
@@ -107,6 +176,10 @@ export class WillyDelegationLedger {
     }
     this.grants.set(grant.id, grant)
     this.revocations.set(grant, new AbortController())
+    this.auditGrant(grant, 'issued')
+    const timer = setTimeout(() => this.end(grant.id, 'expired'), LIFETIME_MS)
+    timer.unref?.()
+    this.expiryTimers.set(grant, timer)
     return grant
   }
 
@@ -121,6 +194,7 @@ export class WillyDelegationLedger {
     grant.sessionId = sessionId
     const issued = grant.live
     grant.live = () => (issued?.() ?? true) && live()
+    this.auditGrant(grant, 'attached')
     return true
   }
 
@@ -158,12 +232,11 @@ export class WillyDelegationLedger {
   }
 
   current(grant: Grant): boolean {
-    return (
-      this.enabled() &&
-      this.grants.get(grant.id) === grant &&
-      this.now() < grant.expiresAt &&
-      (grant.live?.() ?? true)
-    )
+    if (this.now() >= grant.expiresAt) {
+      this.end(grant.id, 'expired')
+      return false
+    }
+    return this.enabled() && this.grants.get(grant.id) === grant && (grant.live?.() ?? true)
   }
 
   forRecipient(kind: Recipient['kind'], id: string): Grant | undefined {
@@ -183,11 +256,24 @@ export class WillyDelegationLedger {
   }
 
   revoke(id: string): boolean {
+    return this.end(id, 'revoked')
+  }
+
+  async revokeByOwner(id: string): Promise<boolean> {
+    const revoked = this.end(id, 'revoked', 'owner')
+    await this.store.flush()
+    return revoked
+  }
+
+  private end(id: string, event: 'revoked' | 'expired' | 'switch-off', actor?: 'owner'): boolean {
     const grant = this.grants.get(id)
     if (grant) {
+      this.grants.delete(id)
+      clearTimeout(this.expiryTimers.get(grant))
+      this.auditGrant(grant, event, actor)
       this.revocations.get(grant)?.abort()
     }
-    return this.grants.delete(id)
+    return !!grant
   }
 
   revocationSignal(grant: Grant): AbortSignal | undefined {

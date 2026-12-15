@@ -14,6 +14,7 @@ import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/h
 import { ensureRuntimeEnvironmentCompatible } from '../compatibility/runtime-compatibility-probe'
 
 type RuntimeRpcCallOptions = {
+  localOwnerComposer?: true
   timeoutMs?: number
   suppressFeatureInteraction?: boolean
   reuseRecentCompatibilityFailure?: boolean
@@ -89,7 +90,11 @@ export async function callRuntimeRpcResponse<TResult>(
   options.beforeSend?.()
   const response =
     target.kind === 'local'
-      ? await window.api.runtime.call({ method, params: nextParams })
+      ? await window.api.runtime.call({
+          method,
+          params: nextParams,
+          ...(options.localOwnerComposer === true ? { localOwnerComposer: true } : {})
+        })
       : await callRuntimeEnvironmentWithRevision({
           environmentId: target.environmentId,
           method,

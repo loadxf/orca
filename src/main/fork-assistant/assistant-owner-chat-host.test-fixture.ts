@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { ownerReceiptIncarnation } from './owner-receipt-incarnation'
 import type {
   AgentJournalMessageItem,
   AgentJournalSubmission
@@ -30,6 +31,7 @@ export function assistantOwnerRpcHostFixture(input: {
     opener: AgentJournalMessageItem
     prior: boolean
     newProvider: boolean
+    receiptIncarnation?: string
     steered?: AgentJournalMessageItem
   }
   ownerMessage: AgentJournalMessageItem
@@ -67,7 +69,7 @@ export function assistantOwnerRpcHostFixture(input: {
                     epoch: 'fixture',
                     sequence: 1,
                     ownerInputFingerprint: accepted.fingerprint,
-                    localOwnerInput: true
+                    localOwnerInput: turn.receiptIncarnation ?? ownerReceiptIncarnation
                   }
                 }
               }

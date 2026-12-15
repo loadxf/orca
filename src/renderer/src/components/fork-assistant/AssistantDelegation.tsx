@@ -65,6 +65,40 @@ export function AssistantDelegation(): React.JSX.Element | null {
                   {entry.actorSessionId && (
                     <code className="break-all">{entry.actorSessionId}</code>
                   )}
+                  {entry.delegation && (
+                    <div className="grid gap-1">
+                      {entry.delegation.recipientBotId && (
+                        <code className="break-all">{entry.delegation.recipientBotId}</code>
+                      )}
+                      {(entry.delegation.sessionId || entry.delegation.dispatchId) && (
+                        <code className="break-all">
+                          {[
+                            entry.delegation.sessionId,
+                            entry.delegation.dispatchId,
+                            entry.delegation.taskId
+                          ]
+                            .filter(Boolean)
+                            .join(' / ')}
+                        </code>
+                      )}
+                      {entry.delegation.scopes?.length ? (
+                        <span>{entry.delegation.scopes.join(', ')}</span>
+                      ) : null}
+                      {entry.delegation.expiresAt !== undefined && (
+                        <span>
+                          {t('fork.assistant.delegation.expiry', 'Expires')} ·{' '}
+                          {new Date(entry.delegation.expiresAt).toLocaleString(locale)}
+                        </span>
+                      )}
+                      {entry.delegation.enabled !== undefined && (
+                        <span>
+                          {entry.delegation.enabled
+                            ? t('fork.assistant.delegation.on', 'Enabled')
+                            : t('fork.assistant.delegation.off', 'Disabled')}
+                        </span>
+                      )}
+                    </div>
+                  )}
                   {entry.reconciliation && (
                     <div className="grid gap-1">
                       <span>

@@ -283,7 +283,10 @@
         "providerConnection": "Connection record",
         "nominatedAccountFingerprint": "Nominated account fingerprint",
         "lastKnownCredential": "Last observed credential state",
-        "unverifiedInstallationTarget": "The provider did not confirm the installation target."
+        "unverifiedInstallationTarget": "The provider did not confirm the installation target.",
+        "expiry": "Expires",
+        "on": "Enabled",
+        "off": "Disabled"
       }
     },
     "chatCondition": {

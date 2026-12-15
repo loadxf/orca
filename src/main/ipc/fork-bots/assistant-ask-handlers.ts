@@ -34,6 +34,7 @@ import { recoverProviderNotices } from '../../runtime/rpc/methods/provider-recon
 import { assistantBotId } from '../../fork-assistant/assistant-mark'
 import { WILLY_BOT_ID } from '../../fork-assistant/willy-owner-identity'
 import { isTrustedUIRenderer } from '../ui'
+import { registerBotSoulEditor } from './bot-soul-editor'
 import {
   applyApprovedSoul,
   matchesSoulReview,
@@ -71,6 +72,7 @@ export function registerAssistantAskHandlers(
   ipc: IpcHandleRegistrar,
   runtime: OrcaRuntimeService | undefined
 ): void {
+  registerBotSoulEditor(ipc, runtime)
   ipc.handle(
     'forkBots:willyDelegation',
     async (event: IpcMainInvokeEvent, update?: unknown): Promise<WillyDelegationView | null> => {
@@ -89,7 +91,7 @@ export function registerAssistantAskHandlers(
       if (typeof update === 'boolean') {
         await ledger.setEnabled(update)
       } else if (typeof update === 'string') {
-        ledger.revoke(update)
+        await ledger.revokeByOwner(update)
       } else if (update !== undefined) {
         throw new Error('Invalid delegation setting.')
       }

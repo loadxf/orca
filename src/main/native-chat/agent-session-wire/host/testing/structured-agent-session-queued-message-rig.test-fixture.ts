@@ -286,7 +286,7 @@ export async function createQueuedMessageTestRig(
   async function dispose(): Promise<void> {
     await host.flushAllStreamedEvents()
     await closeTestJournalHostDatabase(root)
-    await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
+    await eventually(() => rm(root, { recursive: true, force: true }))
   }
 
   return {

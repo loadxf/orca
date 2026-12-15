@@ -1,5 +1,6 @@
 import type { AgentSessionRecordAcceptance } from '../../../runtime/agent-session/records/agent-session-store-mutation'
 import type { JournalReceiptRowBinding } from '../../agent-session-journal/journal-writer-effects'
+import { ownerReceiptIncarnation } from '../../../fork-assistant/owner-receipt-incarnation'
 // Command receipts prove acceptance; other plans use ledger rows and journal replay.
 
 import { readNoChoiceOptionResult } from '../options/structured-agent-session-option-observation'
@@ -101,7 +102,7 @@ export type MutationCommandReceipt<TValue> = {
 function submissionOrDraftReceipt<TValue>(
   clientMessageId: string,
   ownerInputFingerprint?: string,
-  localOwnerInput?: true
+  localOwnerInput?: string
 ): MutationCommandReceipt<TValue> {
   const owner = ownerInputFingerprint
     ? { ownerInputFingerprint, ...(localOwnerInput ? { localOwnerInput } : {}) }
@@ -151,7 +152,7 @@ export function sendPlan(
       params.assistantOwnerSend
         ? agentSessionSendBodyFingerprint(params.envelope.sessionId, params.body)
         : undefined,
-      params.assistantOwnerSend === 'local-owner' ? true : undefined
+      params.assistantOwnerSend === 'local-owner' ? ownerReceiptIncarnation : undefined
     ),
     // Control fields affect operation identity; submission echo matching hashes only the body.
     fields: agentSessionSendFields(params),

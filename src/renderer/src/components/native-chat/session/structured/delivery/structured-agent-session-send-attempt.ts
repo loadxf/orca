@@ -156,7 +156,12 @@ export async function attemptStructuredAgentSessionSend(args: {
         ? await callStructuredAgentSession<SendAnswer>(target, 'agentSession.send', params, {
             skipCompatibilityCheck: true
           })
-        : await callStructuredAgentSession<SendAnswer>(target, 'agentSession.send', params)
+        : await callStructuredAgentSession<SendAnswer>(
+            target,
+            'agentSession.send',
+            params,
+            entry.localOwnerComposer ? { localOwnerComposer: true } : undefined
+          )
     answer = { kind: 'result', result }
   } catch (error) {
     // Re-pairing errors are raised before forwarding, proving the request never went out.

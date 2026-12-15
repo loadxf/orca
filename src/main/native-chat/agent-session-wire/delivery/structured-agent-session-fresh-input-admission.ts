@@ -58,7 +58,8 @@ export function createFreshInputAdmission(
           sessionId,
           getBinding(),
           next,
-          input?.kind === 'message' ? input : null
+          input?.kind === 'message' ? input : null,
+          retained !== true && kind === 'fresh'
         )
       }
       return admission

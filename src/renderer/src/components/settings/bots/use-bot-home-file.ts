@@ -37,19 +37,25 @@ export function useStableBotHome(home: BotHome): BotHome
 export function useStableBotHome(home: BotHome | null): BotHome | null
 export function useStableBotHome(home: BotHome | null): BotHome | null {
   const hostId = home?.bot.hostId
+  const botId = home?.bot.id
   const folderWorkspaceId = home?.bot.folderWorkspaceId
   const folderPath = home?.folderPath
   return useMemo(
     () =>
-      hostId === undefined || folderWorkspaceId === undefined || folderPath === undefined
+      botId === undefined ||
+      hostId === undefined ||
+      folderWorkspaceId === undefined ||
+      folderPath === undefined
         ? null
-        : { bot: { hostId, folderWorkspaceId }, folderPath },
-    [hostId, folderWorkspaceId, folderPath]
+        : { bot: { id: botId, hostId, folderWorkspaceId }, folderPath },
+    [botId, hostId, folderWorkspaceId, folderPath]
   )
 }
 
 /** The bot's home as its catalog lists it; null while its folder workspace isn't loaded. */
-export function useBotHome(bot: Pick<Bot, 'hostId' | 'folderWorkspaceId'> | null): BotHome | null {
+export function useBotHome(
+  bot: Pick<Bot, 'id' | 'hostId' | 'folderWorkspaceId'> | null
+): BotHome | null {
   const folderPath = useAppStore((state) =>
     bot
       ? (selectFolderWorkspaceOnHost(state, bot.folderWorkspaceId, bot.hostId)?.folderPath ?? null)

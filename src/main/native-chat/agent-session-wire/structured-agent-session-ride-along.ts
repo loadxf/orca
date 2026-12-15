@@ -15,6 +15,9 @@ import type { AgentJournalTurnScope } from '../../../shared/agent-session/journa
 import type { AgentSessionHandoverContext } from './host/structured-agent-session-host-types'
 import { agentSessionInstructionsContext } from '../../runtime/agent-session/records/agent-session-instructions-receipt'
 import type { AutomationResultNote } from '../../../shared/bots/bot-automation-result-note'
+import { verifiedWillyInputHasPrivateContext } from '../../fork-assistant/assistant-input-sends'
+import { getStructuredAgentSessionHost } from './host/structured-agent-session-registry'
+import { forkCallerTokens } from '../../fork-bots/fork-caller-tokens'
 import {
   automationResultsRideAlong,
   carriedAutomationResults,
@@ -67,6 +70,14 @@ export function structuredAgentSessionRideAlong(
   let held: string | null | undefined
   return {
     claim: async (fence, scope) => {
+      const store = getStructuredAgentSessionHost()?.deps.store
+      if (
+        store &&
+        forkCallerTokens.hasProviderLaunch(ctx.sessionId) &&
+        (await verifiedWillyInputHasPrivateContext(store, ctx.sessionId, submission, body))
+      ) {
+        return
+      }
       const record = ctx.record?.()
       context = record ? agentSessionInstructionsContext(record) : null
       held = record ? (record.instructionsKey ?? null) : undefined

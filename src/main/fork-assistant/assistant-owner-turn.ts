@@ -216,10 +216,9 @@ export function resolveAssistantOwnerTurn(
         return
       }
       const store = host.deps.store
-      const bound =
-        !alreadyTainted && named.every((id) => typeof id !== 'string' || id === caller.sessionId)
-          ? assistantProviderInput(store, caller, turn.messages, turn.submissions)
-          : undefined
+      const bound = named.every((id) => typeof id !== 'string' || id === caller.sessionId)
+        ? assistantProviderInput(store, caller, turn.messages, turn.submissions)
+        : undefined
       if (bound) {
         const current = () => assistantProviderInputCurrent(caller.sessionId, store, bound)
         if (bound.grant) {
@@ -254,7 +253,10 @@ export function resolveAssistantOwnerTurn(
               }
             })
           }
-          if (!willyAuthority(caller, request.method)) {
+          if (
+            !willyAuthority(caller, request.method) &&
+            !(bound.legacyDeviceOwner && !alreadyTainted)
+          ) {
             if (mayAsk) {
               ownerAdmission.set(caller, { kind: 'approval-only' })
             }

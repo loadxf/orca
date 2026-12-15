@@ -23,7 +23,17 @@ export async function initializeMainProcessReady(
     await initializeReadyFoundation()
     const forkProfileId = state.activeOrcaProfile?.profile.id
     if (forkProfileId) {
-      await (await import('../fork-store/fork-store')).loadActiveForkStore(forkProfileId)
+      const fork = await import('../fork-store/fork-store')
+      await fork.loadActiveForkStore(forkProfileId)
+      const approved = fork.loadedForkStore()
+      if (approved) {
+        await (
+          await import('../bots/bot-approved-soul')
+        ).establishApprovedBotSouls(state.store?.getBots() ?? [], approved)
+        const { willyDelegation } = await import('../fork-assistant/willy-delegation')
+        willyDelegation()
+        await approved.flush()
+      }
     }
     await state.wslMoveStartupRewriteReady
     await initializeReadyRuntimeServices()

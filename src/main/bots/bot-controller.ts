@@ -7,12 +7,14 @@ import {
 } from './bot-controller-store'
 // The bots on this computer, each homed in a folder workspace of the hidden Bots project group.
 import { BOT_IMPORT_REPLY_FILE } from '../../shared/bots/bot-import'
+import { starterSoul } from '../../shared/bot-soul'
+import { approvedBotRoster, registerSeededBotSoul } from './bot-approved-soul'
 import { join } from 'node:path'
 import type { BotPictureRevision } from '../../shared/bot-avatar'
 import { type Bot, botFolderName } from '../../shared/bot-types'
 import { assertBotNameFree, freeBotName } from './bot-free-name'
 import { areHostBotsEnabled, assertHostBotsEnabled } from './bot-team-policy'
-import { type BotRosterEntry, botRosterFields, soulSpecialty } from '../../shared/bot-roster'
+import type { BotRosterEntry } from '../../shared/bot-roster'
 import {
   applyBotUpdates,
   type BotCreateParams,
@@ -39,7 +41,7 @@ import { prepareNewBotRecord } from './bot-new-record'
 import type { FolderWorkspace } from '../../shared/folder-workspaces/folder-workspace-types'
 
 /** Where a new bot came from, kept on its record. */
-export type BotOrigin = Partial<Pick<Bot, 'sharedFrom' | 'templateId'>>
+export type BotOrigin = Partial<Pick<Bot, 'sharedFrom' | 'templateId'>> & { reviewedSoul?: string }
 
 export type BotControllerDependencies = {
   getStore: () => RuntimeStore | null
@@ -135,16 +137,8 @@ export class BotController {
     }
   }
 
-  /** Each bot with what it is for, read from its SOUL.md now, so an edit shows at once. */
-  async roster(): Promise<BotRosterEntry[]> {
-    const soul = (bot: Bot) =>
-      this.deps.filesystem.readText(join(botHomeFolder(bot, this.deps.botsRoot()), 'SOUL.md'))
-    return Promise.all(
-      this.list().map(async (bot) => ({
-        ...botRosterFields(bot),
-        specialty: soulSpecialty(await soul(bot))
-      }))
-    )
+  roster(): Promise<BotRosterEntry[]> {
+    return approvedBotRoster(this.list(), this.deps.filesystem, this.deps.botsRoot())
   }
 
   /** `origin`: made from a link (with its sharer's SOUL.md) or a built-in template; its first turn runs
@@ -178,7 +172,9 @@ export class BotController {
     beforeCreate?: () => void
   ): Promise<Bot> {
     const name = freeBotName(store.getBots(), input.name)
-    const draft = { ...(await prepareNewBotRecord({ ...input, name }, Date.now())), ...origin }
+    const { reviewedSoul, ...source } = origin
+    const soul = reviewedSoul ?? (input.seed ? proposalSoul(name, input.seed) : starterSoul(name))
+    const draft = { ...(await prepareNewBotRecord({ ...input, name }, Date.now())), ...source }
     beforeCreate?.()
     const bot: Bot = {
       ...draft,
@@ -193,10 +189,11 @@ export class BotController {
             this.deps.filesystem,
             path,
             { ...draft, folder, folderWorkspaceId: '' },
-            input.seed ? proposalSoul(name, input.seed) : undefined
+            soul
           )
       ))
     }
+    await registerSeededBotSoul(bot.id, soul)
     const reply = input.importFrom?.reply?.trim()
     if (reply) {
       // The old bot's own words: read as data by the import, never sent as a turn.

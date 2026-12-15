@@ -91,8 +91,14 @@ export function replaceScopedLocalFile(
         throw error
       } finally {
         try {
-          if (originalHeld) {
-            await (published ? rm(held).catch(() => {}) : restoreHeldVersion(held, path))
+          if (originalHeld && published) {
+            await rm(held).catch(() => {
+              console.warn(
+                '[filesystem] An approved replacement was published. Its temporary rollback copy could not be removed.'
+              )
+            })
+          } else if (originalHeld) {
+            await restoreHeldVersion(held, path)
           }
         } finally {
           await Promise.allSettled([rm(staged, { force: true }), rm(probe, { force: true })])

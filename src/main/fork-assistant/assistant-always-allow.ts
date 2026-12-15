@@ -70,7 +70,11 @@ export function taintChat(
   store: ForkStore | null = activeStore(),
   now = Date.now()
 ): void {
-  store?.write(TAINT, createChatOrcaSessionIdResolver()(sessionId), now)
+  store?.write(
+    TAINT,
+    createChatOrcaSessionIdResolver()(sessionId),
+    Math.max(now, assistantChatTaintTime(sessionId, store) + 1)
+  )
 }
 
 export function assistantChatTainted(

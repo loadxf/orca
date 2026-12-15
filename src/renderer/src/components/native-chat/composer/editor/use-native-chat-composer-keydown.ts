@@ -147,10 +147,13 @@ export function useNativeChatComposerKeyDown({
       if (event.key === 'Enter' && !event.shiftKey) {
         event.preventDefault()
         if (!modified) {
-          send()
+          send(event.nativeEvent.isTrusted ? { localOwnerComposer: true } : undefined)
         } else if (draft.trim() !== '' || hasAttachments) {
           // The other thing than the setting, for this one message.
-          send({ alternate: true })
+          send({
+            alternate: true,
+            ...(event.nativeEvent.isTrusted ? { localOwnerComposer: true } : {})
+          })
         } else if (chordSteersHead && !event.repeat) {
           // Nothing of its own to steer, so the head card goes; never where the chord means queue,
           // or a second press would steer the card the first one just queued.

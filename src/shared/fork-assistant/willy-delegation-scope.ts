@@ -136,7 +136,7 @@ export const WillyAuditEntry = lazyZodSchema(() =>
   z.strictObject({
     at: z.number().finite(),
     request: z.string().regex(/^[a-f0-9]{64}$/),
-    actor: z.uuid(),
+    actor: z.union([z.uuid(), z.literal('owner')]),
     actorSessionId: z
       .string()
       .regex(/^[a-zA-Z0-9_-]{1,128}$/)
@@ -150,6 +150,38 @@ export const WillyAuditEntry = lazyZodSchema(() =>
     ownerDecision: z.enum(['approved', 'declined']).optional(),
     providerOutcome: z.enum(PROVIDER_CHECK_OUTCOMES).optional(),
     reconciliation: ProviderAccountReconciliation.optional(),
+    delegation: z
+      .strictObject({
+        event: z.enum([
+          'issued',
+          'attached',
+          'revoked',
+          'expired',
+          'switch-off',
+          'restart',
+          'switch'
+        ]),
+        recipientBotId: z.uuid().optional(),
+        sessionId: z
+          .string()
+          .regex(/^[a-zA-Z0-9_-]{1,128}$/)
+          .optional(),
+        dispatchId: z
+          .string()
+          .regex(/^[a-zA-Z0-9_-]{1,128}$/)
+          .optional(),
+        taskId: z
+          .string()
+          .regex(/^[a-zA-Z0-9_-]{1,128}$/)
+          .optional(),
+        expiresAt: z.number().finite().optional(),
+        scopes: z
+          .array(z.string().regex(/^[a-zA-Z][a-zA-Z0-9.]*$/))
+          .max(8)
+          .optional(),
+        enabled: z.boolean().optional()
+      })
+      .optional(),
     result: z.enum(['started', 'pending', 'succeeded', 'failed', 'declined'])
   })
 )

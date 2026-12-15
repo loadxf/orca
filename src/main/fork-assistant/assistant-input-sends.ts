@@ -8,12 +8,14 @@ import { BoundedMap } from '../../shared/collections/bounded-map'
 import { typedInOrcaByOwner } from '../bots/bot-typed-in-orca'
 import type { AgentSessionRecordStore } from '../runtime/agent-session/records/agent-session-record-store'
 import { willyDelegation, type WillyGrant } from './willy-delegation'
+import { ownerReceiptIncarnation } from './owner-receipt-incarnation'
 
 export type AssistantHandover = { workspaceId: string; instanceId: string; folderId: string }
 export type AssistantInputSend = {
   fingerprint: string
   handover?: AssistantHandover
   localOwner?: { requestId: string; expiresAt?: number }
+  legacyDeviceOwner?: true
   mail?: true
   grant?: WillyGrant
 }
@@ -44,7 +46,8 @@ export function noteAssistantSend(
   known.set(sendKey(sessionId, operationId), {
     fingerprint: agentSessionSendBodyFingerprint(sessionId, body),
     handover,
-    localOwner
+    localOwner,
+    ...(body.typedBy?.by === 'device' ? { legacyDeviceOwner: true } : {})
   })
 }
 
@@ -115,7 +118,7 @@ export async function rememberReceiptedOwnerInput(
     result.ownerInputFingerprint === agentSessionSendBodyFingerprint(sessionId, body)
   ) {
     const localOwner =
-      result.localOwnerInput && body.typedBy?.by === 'host'
+      result.localOwnerInput === ownerReceiptIncarnation && body.typedBy?.by === 'host'
         ? { requestId: `chat:${sessionId}:${operationId}` }
         : undefined
     noteAssistantSend(store, sessionId, operationId, body, undefined, localOwner)
@@ -151,6 +154,17 @@ export function recordedSend(
   )
     ? send
     : undefined
+}
+
+export async function verifiedWillyInputHasPrivateContext(
+  store: AssistantInputStore,
+  sessionId: string,
+  submission: AgentJournalSubmission,
+  body: AgentJournalMessageItem
+): Promise<boolean> {
+  await rememberReceiptedOwnerInput(store, sessionId, submission, body)
+  const send = recordedSend(store, sessionId, submission, body)
+  return !!send?.localOwner || !!send?.grant
 }
 
 export function consumeAssistantMailInput(sessionId: string, operationId: string): void {

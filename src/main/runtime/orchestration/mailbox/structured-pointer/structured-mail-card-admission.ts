@@ -35,6 +35,7 @@ import {
 import { willyDelegation, willySubjectHash } from '../../../../fork-assistant/willy-delegation'
 import { parseOrcaSessionAddress } from '../../../../../shared/agent-session/identity/orca-session-address'
 import { forkBotOfSession } from '../../../../fork-bots/fork-session-bot'
+import { BOT_ITEM_MAIL_SENDER } from '../../../../../shared/bots/bot-item-mail-sender'
 
 export type StructuredMailAdmitStep = 'next' | 'park' | 'split'
 
@@ -97,7 +98,7 @@ export async function admitStructuredMailCard<TWaiter extends OrchestrationMessa
       message.whole_offer_operation_id !==
         again?.find(({ row }) => row.message_id === message.id)?.row.operation_id
   )
-  const { body, whole } = structuredMailCardBody({
+  const { body: renderedBody, whole } = structuredMailCardBody({
     ...render,
     members: current.map((message, index) => ({
       message,
@@ -107,7 +108,7 @@ export async function admitStructuredMailCard<TWaiter extends OrchestrationMessa
       offered: offered[index]!
     }))
   })
-  if (!body) {
+  if (!renderedBody) {
     if (!again) {
       return 'split'
     }
@@ -163,6 +164,24 @@ export async function admitStructuredMailCard<TWaiter extends OrchestrationMessa
   const last: { owed: QueuedMessageOwed } = { owed: 'owed' }
   const single = !again && whole && members.length === 1 ? current[0] : undefined
   const proof = single && takeWillyCommentMail(db, single, sessionId)
+  const body: NonNullable<typeof renderedBody> =
+    proof && single
+      ? {
+          kind: 'message',
+          role: 'user',
+          blocks: [{ type: 'text', text: proof.text }],
+          from: {
+            kind: 'agent',
+            senders: [],
+            orchestration: {
+              message: 'mail-notice',
+              mailbox: mailboxHandle,
+              dispatchId: target.dispatchId,
+              messages: [{ messageId: single.id, runId: single.run_id, from: BOT_ITEM_MAIL_SENDER }]
+            }
+          }
+        }
+      : renderedBody
   if (single) {
     if (proof) {
       noteWillyMailInput(sessionId, operationId, body, proof)

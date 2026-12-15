@@ -59,7 +59,7 @@ export function localCall(
   return socket.call(method, params, sessionId, id, token)
 }
 
-export function rendererCall(method: string, params: unknown, trusted: boolean) {
+export function rendererCall(method: string, params: unknown, trusted: boolean, composer = false) {
   const currentWindow = 42
   setTrustedUIRendererWebContentsId(currentWindow)
   const mainFrame = {}
@@ -76,6 +76,7 @@ export function rendererCall(method: string, params: unknown, trusted: boolean) 
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only sender/frame identity and listeners are used by this IPC request.
   return handle({ sender, senderFrame: mainFrame } as unknown as IpcMainInvokeEvent, {
     method,
-    params
+    params,
+    ...(composer ? { localOwnerComposer: true } : {})
   })
 }

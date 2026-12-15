@@ -15,6 +15,7 @@ export type RpcDispatchStreamingOptions = Pick<
   | 'pairedDeviceParentId'
   | 'caller'
   | 'localOwnerWindow'
+  | 'localOwnerComposer'
   | 'localAgentSocket'
   | 'plugin'
   | 'clientKind'
@@ -74,6 +75,7 @@ export function rpcContextFromTransport(
     pairedDeviceParentId: options?.pairedDeviceParentId,
     caller: resolveRpcCallerIdentity(options),
     localOwnerWindow: options?.localOwnerWindow,
+    localOwnerComposer: options?.localOwnerComposer,
     localAgentSocket: options?.localAgentSocket,
     plugin: options?.plugin,
     clientKind: options?.clientKind,

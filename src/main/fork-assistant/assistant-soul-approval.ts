@@ -1,17 +1,18 @@
-import { createHash, randomUUID } from 'node:crypto'
-import { realpath } from 'node:fs/promises'
-import { basename, dirname, join } from 'node:path'
+import { randomUUID } from 'node:crypto'
+import { join } from 'node:path'
 import { z } from 'zod'
 import type { AssistantAsk } from '../../shared/fork-assistant/assistant-asks'
 import type { Bot } from '../../shared/bot-types'
 import { ForkProposeSoul } from '../../shared/fork-assistant/assistant-propose-params'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
-import { botHomeFolder, botsRootFolder } from '../bots/bot-home'
-import { getActiveForkStore } from '../fork-store/fork-store'
 import {
-  readRegularFileVersion,
-  replaceScopedLocalFile
-} from '../filesystem/scoped-atomic-file-replacement'
+  approvedSoulRevision,
+  canonicalBotHome,
+  saveApprovedBotSoul,
+  soulRequestHash
+} from '../bots/bot-approved-soul'
+import { getActiveForkStore } from '../fork-store/fork-store'
+import { readRegularFileVersion } from '../filesystem/scoped-atomic-file-replacement'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { runtimeAskAnnouncer } from './assistant-ask-announce'
 import { askFingerprint, finishAsk, heldMessage, queueAsk } from './assistant-ask-store'
@@ -32,6 +33,7 @@ const SoulReview = lazyZodSchema(() =>
     soul: z.string().min(1).max(20_001),
     home: z.string().min(1),
     baseline: z.string().nullable(),
+    revision: z.string().nullable(),
     origin: z.strictObject({
       actor: z.uuid(),
       actorKind: z.enum(['bot', 'worker']),
@@ -42,18 +44,7 @@ const SoulReview = lazyZodSchema(() =>
   })
 )
 
-export function soulRequestHash(value: string | Buffer): string {
-  return createHash('sha256').update(value).digest('hex')
-}
-
-export async function canonicalBotHome(bot: Bot): Promise<string> {
-  const home = botHomeFolder(bot)
-  const [root, actual] = await Promise.all([realpath(botsRootFolder()), realpath(home)])
-  if (actual !== join(root, basename(home))) {
-    throw new Error('The bot home does not match its registered folder.')
-  }
-  return actual
-}
+export { canonicalBotHome, soulRequestHash } from '../bots/bot-approved-soul'
 
 export async function queueSoulReview(
   runtime: OrcaRuntimeService,
@@ -71,6 +62,7 @@ export async function queueSoulReview(
     soul: `${Buffer.from(soul, 'utf8').toString('utf8')}\n`,
     home,
     baseline: baseline ? soulRequestHash(baseline.bytes) : null,
+    revision: approvedSoulRevision(bot.id),
     origin
   })
   const queued = queueAsk({
@@ -134,22 +126,14 @@ export async function applyApprovedSoul(
     if (!bot || (await canonicalBotHome(bot)) !== draft.home) {
       throw new Error('The approved bot home changed.')
     }
-    const path = join(draft.home, 'SOUL.md')
-    const current = await readRegularFileVersion(path)
-    if ((current ? soulRequestHash(current.bytes) : null) !== draft.baseline) {
-      throw new Error('SOUL.md changed after the proposal.')
-    }
     if (
-      await replaceScopedLocalFile(
-        path,
-        current,
-        draft.soul,
-        async () => {
-          if ((await realpath(dirname(path))) !== draft.home) {
-            throw new Error('The approved bot home changed.')
-          }
-        },
-        () => {
+      await saveApprovedBotSoul({
+        bot,
+        home: draft.home,
+        text: draft.soul,
+        expectedRevision: draft.revision,
+        matchesDisk: (bytes) => (bytes ? soulRequestHash(bytes) : null) === draft.baseline,
+        assertStillRegistered: () => {
           if (
             !runtime.bots
               .list()
@@ -158,7 +142,7 @@ export async function applyApprovedSoul(
             throw new Error('The approved bot was removed or moved.')
           }
         }
-      )
+      })
     ) {
       status = 'done'
       message = 'Your owner approved the reviewed SOUL.md and Orca saved that version.'

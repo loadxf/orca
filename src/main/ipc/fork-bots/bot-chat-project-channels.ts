@@ -5,6 +5,7 @@ export const FORK_BOTS_IPC_CHANNELS = [
   'forkBots:listProjectRooms',
   'forkBots:listAsks',
   'forkBots:willyDelegation',
+  'forkBots:saveSoul',
   'forkBots:declineAsk',
   'forkBots:approveAsk',
   'forkBots:listActivity',

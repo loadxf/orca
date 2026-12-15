@@ -16,6 +16,7 @@ export async function callStructuredAgentSession<TResult>(
   params?: unknown,
   /** For a caller that checked the remote host's compatibility itself, just before. */
   options: {
+    localOwnerComposer?: true
     skipCompatibilityCheck?: true
     beforeSend?: () => void
     expectedEnvironmentRuntimeId?: string

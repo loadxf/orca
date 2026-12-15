@@ -25,6 +25,27 @@ import {
 import { localCall } from './willy-owner-rpc-ingress.test-fixture'
 import { WILLY_ORDINARY_OPERATIONS } from './willy-ordinary-catalog'
 
+vi.mock('../claude/agent-view/agent-view-service', () => ({
+  getClaudeAgentViewService: () => ({ reconcile: async () => {} })
+}))
+
+it.skipIf(process.platform !== 'win32')(
+  'does not give a programmatic main-renderer send owner authority',
+  async () => {
+    const { rig } = await scenario()
+    try {
+      await ownerChat(rig, true, false)
+      expect(await localCall('settings.update', { branchPrefix: 'none' })).toMatchObject({
+        ok: true,
+        result: { heldForOwner: expect.any(Object) }
+      })
+      expect(readWillyAudit()).toHaveLength(0)
+    } finally {
+      await rig.dispose()
+    }
+  }
+)
+
 it('limits ordinary parity to commands with registered parameter contracts', () => {
   expect(
     Object.keys(WILLY_ORDINARY_OPERATIONS).filter(

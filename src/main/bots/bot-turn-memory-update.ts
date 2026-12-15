@@ -88,7 +88,7 @@ const SOUL_UPDATED =
 
 /** A changed SOUL.md as the next turn hears of it. */
 export function botSoulUpdateText(soul: string | null | undefined): string {
-  return `${SOUL_UPDATED}\n\n${soul?.trim() || '(empty)'}`
+  return `${SOUL_UPDATED}\n\n${soul || '(empty)'}`
 }
 
 /** MEMORY.md's change since `had` (what the agent knows, `botMemoryKnown`; null: unknown): facts now

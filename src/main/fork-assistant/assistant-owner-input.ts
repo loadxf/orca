@@ -57,8 +57,8 @@ export function assistantProviderInputHooks(
     observesProviderInput: (sessionId) => forkCallerTokens.hasProviderLaunch(sessionId),
     prepareProviderInput: (sessionId, next, body) =>
       rememberReceiptedOwnerInput(store, sessionId, next, body),
-    recordProviderInput: (sessionId, child, next, body) =>
-      noteAssistantProviderInput(store, sessionId, child, next, body)
+    recordProviderInput: (sessionId, child, next, body, fresh = false) =>
+      noteAssistantProviderInput(store, sessionId, child, next, body, fresh)
   }
 }
 
@@ -112,16 +112,13 @@ export async function assistantInputNeedsNewProvider(
 ): Promise<boolean> {
   if (
     child.startedFor === submission.clientMessageId ||
-    !usesAssistantProviderCredentials(record) ||
-    assistantChatTainted(record.sessionId)
+    !usesAssistantProviderCredentials(record)
   ) {
     return false
   }
   await rememberReceiptedOwnerInput(store, record.sessionId, submission, body)
-  return (
-    recordedSend(store, record.sessionId, submission, body) !== undefined &&
-    !assistantChatTainted(record.sessionId)
-  )
+  const send = recordedSend(store, record.sessionId, submission, body)
+  return !!send && (!!send.localOwner || !assistantChatTainted(record.sessionId))
 }
 
 /** A different input takes away any elevated scope before that input goes to the provider. */
@@ -130,7 +127,8 @@ export function noteAssistantProviderInput(
   sessionId: string,
   child: Pick<StructuredAgentSessionProviderChild, 'fence' | 'startedFor'>,
   submission: AgentJournalSubmission,
-  body: AgentJournalMessageItem | null | undefined
+  body: AgentJournalMessageItem | null | undefined,
+  fresh = true
 ): void {
   let inputs = providerInputs.get(store)
   if (body === undefined) {
@@ -158,7 +156,11 @@ export function noteAssistantProviderInput(
   const operationId = submission.clientMessageId
   const send =
     body && child.startedFor === operationId && recordedSend(store, sessionId, submission, body)
-  if (!send || assistantChatTainted(sessionId)) {
+  if (
+    !send ||
+    (!fresh && (send.localOwner || send.grant)) ||
+    (!send.localOwner && assistantChatTainted(sessionId))
+  ) {
     return
   }
   if (send.localOwner) {
@@ -234,9 +236,10 @@ export function assistantProviderInputCurrent(
     forkCallerTokens.provesProviderLaunch(sessionId, active.fence, active.spawnToken) &&
     (!active.grant || willyDelegation()?.current(active.grant) === true) &&
     (active.localOwner?.expiresAt === undefined || active.localOwner.expiresAt > Date.now()) &&
-    ((active.localOwner === undefined && !active.grant) ||
-      assistantChatTaintTime(sessionId) === active.taintAt) &&
-    !assistantChatTainted(sessionId)
+    (active.localOwner
+      ? assistantChatTaintTime(sessionId) === active.taintAt
+      : !assistantChatTainted(sessionId) &&
+        (!active.grant || assistantChatTaintTime(sessionId) === active.taintAt))
   )
 }
 

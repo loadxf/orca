@@ -28,6 +28,7 @@ import {
   scenario
 } from './willy-owner-delivery.test-fixture'
 import { localCall } from './willy-owner-rpc-ingress.test-fixture'
+import { readHostedRunningTurn } from '../fork-bots/fork-chat-running-turn'
 
 it.skipIf(process.platform !== 'win32')(
   'applies only the named skill through a delegated owner comment',
@@ -36,6 +37,10 @@ it.skipIf(process.platform !== 'win32')(
     try {
       const input = await comment()
       await delivered(WILLY, input.mailbox)
+      const posted = await readHostedRunningTurn(rig.host, WILLY)
+      expect(posted?.messages.map(({ body }) => body)).toEqual([
+        expect.objectContaining({ blocks: [{ type: 'text', text: 'Delegate this task.' }] })
+      ])
       const home = botHomeFolder(recipient)
       expect(isPathInsideOrEqual(tmpdir(), home)).toBe(true)
       await mkdir(home, { recursive: true })

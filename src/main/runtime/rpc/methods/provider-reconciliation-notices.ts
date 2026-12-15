@@ -43,10 +43,18 @@ export function recoverProviderNotices(
     }
     for (const { reconciliation } of entries) {
       if (reconciliation?.noticeSessionId) {
-        deliverProviderNotice(runtime, db, reconciliation)
+        try {
+          deliverProviderNotice(runtime, db, reconciliation)
+        } catch {
+          console.warn(
+            '[bots] A provider reconciliation notice was deferred. It remains in the owner audit.'
+          )
+        }
       }
     }
   } catch {
-    // A temporarily unavailable mailbox should not hide the audit. The next read retries recovery.
+    console.warn(
+      '[bots] The reconciliation mailbox was unavailable. A later audit read retries delivery.'
+    )
   }
 }

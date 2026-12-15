@@ -30,16 +30,6 @@ export async function updateBot(
   }
   assertForkBotAgentFenceable(params.botId, params.updates.agent)
   const caller = forkCallerOf(context)
-  if (
-    params.updates.paused !== undefined &&
-    caller.kind === 'bot' &&
-    (caller.agent || caller.botId !== params.botId) &&
-    !willyAuthority(caller, 'bots.update') &&
-    !assistantOwnerUsesSharedRoute(context) &&
-    !assertTarget
-  ) {
-    throw new InvalidArgumentError('Pausing another bot requires a verified owner request.')
-  }
   const ownLaunchReset =
     caller.kind === 'bot' &&
     caller.botId === params.botId &&
@@ -89,7 +79,11 @@ export async function updateBot(
     await relinkBotSkills(bot, context.runtime.listRepos())
   }
   if (params.updates.agent !== undefined) {
-    void linkBotOwnSkills(botHomeFolder(bot)).catch(() => {})
+    void linkBotOwnSkills(botHomeFolder(bot)).catch(() => {
+      console.warn('[bots] Could not refresh skills after the saved agent change.', {
+        botId: bot.id
+      })
+    })
   }
   if (params.updates.paused === true) {
     await dropUnreadBotRequests(context.runtime, bot.id, 'paused')

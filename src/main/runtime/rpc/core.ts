@@ -153,6 +153,7 @@ export type RpcContext = {
   caller?: RpcCallerIdentity
   /** The desktop IPC entry point, distinct from commands replayed as the desktop. */
   localOwnerWindow?: true
+  localOwnerComposer?: true
   /** The authenticated local runtime socket, distinct from a default CLI identity. */
   localAgentSocket?: true
   // Set only by the in-process plugin host: the plugin a call acts for, kept as provenance.

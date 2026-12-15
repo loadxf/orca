@@ -25,7 +25,6 @@ import type { BotTurnContext, BotFirstRun, Held } from './bot-turn-context-types
 import type { StructuredAgentSessionTurnContextPlan as TurnPlan } from '../native-chat/agent-session-wire/structured-agent-session-turn-context'
 import { botLaunchedInstructions, withBotRulesUpdate } from './bot-turn-rules-update'
 import { type BotTurnGiven as Given, launchedBotTurnGiven } from './bot-turn-given'
-import { writesHomeFile } from './bot-turn-source'
 import {
   besideTurn,
   NO_BOT_CHAT_JOURNAL,
@@ -164,7 +163,7 @@ export function createBotTurnContext(
       const receiptVersion = record.version(stored.botId)
       const [entry, files, work, topics, recent, unanswered] = await Promise.all([
         relinked(sessionId, stored),
-        readBotHomeFiles(fs, stored.folder),
+        readBotHomeFiles(fs, stored.folder, stored.botId),
         workNote(sessionId, message).catch(() => null),
         readTopics(stored.folder),
         recentChats(stored.botId, sessionId).catch(() => null),
@@ -218,12 +217,11 @@ export function createBotTurnContext(
     },
     handedOver: (sessionId) =>
       update(sessionId, { memoryAtStart: null, topicsAtStart: null, receiptAtStart: null }),
-    // The bot's own SOUL.md or MEMORY.md edit is what its next turn already knows; any other change
+    // The bot's own MEMORY.md edit is what its next turn already knows; any other change
     // stays unrecorded so the next turn sends it. A MEMORY.md change made during the turn is the
     // bot's own, however it wrote it, unless Orca saw another writer: a record change (another
     // chat's turn end, Settings, Forget, Undo, tidy-up) or a turn of another chat running beside it.
-    // One made before the turn started is never its own. SOUL.md, which has no record, counts only
-    // the turn's edit rows.
+    // One made before the turn started is never its own.
     turnEnded: (sessionId, turnId, readItems, writeNote) => {
       const entry = given.get(sessionId)
       if (!entry) {
@@ -235,7 +233,6 @@ export function createBotTurnContext(
         .after(
           entry.botId,
           async (recorded) => {
-            const soul = await fs.readText(join(entry.folder, 'SOUL.md'))
             const since = given.get(sessionId)?.scannedThrough ?? entry.scannedThrough
             const journal = await readItems(since)
             const { items } = journal
@@ -294,8 +291,6 @@ export function createBotTurnContext(
             // not leave the mark at 0, which would make the next end's window the whole chat.
             const scanned =
               journal.head ?? items.reduce((max, item) => Math.max(max, item.sequence), 0)
-            const botWrote = (name: 'SOUL.md' | 'MEMORY.md'): boolean =>
-              since !== null && turn.some((item) => writesHomeFile(item.body, name))
             const memory = fingerprint(tagged.text)
             // Only a file the turn changed has anything to take; an unchanged one is already had.
             const changed =
@@ -315,7 +310,6 @@ export function createBotTurnContext(
               !record.changedBesides(entry.botId, sessionId, now.memoryRecord)
             update(sessionId, {
               scannedThrough: scanned,
-              ...(botWrote('SOUL.md') ? { soul: fingerprint(soul) } : {}),
               ...(ownMemory
                 ? {
                     memory,

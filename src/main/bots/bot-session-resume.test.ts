@@ -1,11 +1,16 @@
 import { basename, dirname, join } from 'node:path'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import type { AgentJournalMessageItem } from '../../shared/agent-session/journal/agent-session-journal-types'
 import { botContextNoteOf } from '../../shared/bots/bot-context-note'
 import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
 import { botSessionInstructions } from './bot-session-instructions'
 import { createBotTurnContext } from './bot-turn-context'
 import { TAKEN } from './bot-turn-rules.test-fixture'
+
+vi.mock('./bot-approved-soul', () => ({
+  readApprovedBotSoul: (_id: string, readApprovedFixture: () => Promise<string | null>) =>
+    readApprovedFixture()
+}))
 
 const FOLDER = '/home/me/.orca/bots/scout'
 const HELLO: AgentJournalMessageItem = {

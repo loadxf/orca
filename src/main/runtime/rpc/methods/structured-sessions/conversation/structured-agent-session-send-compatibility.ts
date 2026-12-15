@@ -44,9 +44,16 @@ export async function sendStructuredAgentSessionForClient(
     userSend: true,
     assistantOwnerSend:
       assistantOwnerSend && bot.botId === WILLY_BOT_ID
-        ? isLocalOwnerWindow(context) && typedBy?.by === 'host'
+        ? isLocalOwnerWindow(context) &&
+          context.localOwnerComposer === true &&
+          typedBy?.by === 'host' &&
+          !params.body.skills?.length &&
+          params.body.blocks.every(({ type }) => type === 'text') &&
+          !params.usageLimitContinuationOfTurnItemId
           ? 'local-owner'
-          : undefined
+          : typedBy?.by === 'device'
+            ? true
+            : undefined
         : assistantOwnerSend
           ? true
           : undefined,

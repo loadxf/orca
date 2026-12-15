@@ -232,14 +232,14 @@ export async function comment() {
   }
 }
 
-export async function ownerChat(rig: QueuedMessageTestRig, verified = true) {
+export async function ownerChat(rig: QueuedMessageTestRig, verified = true, composer = verified) {
   const message = sendMessage(
     WILLY,
     false,
     rig.store.requireWritableRecord(WILLY).lease.runtimeFence,
     mintAgentSessionOperationId(Date.now())
   )
-  expect(await rendererCall('agentSession.send', message, verified)).toMatchObject({
+  expect(await rendererCall('agentSession.send', message, verified, composer)).toMatchObject({
     ok: true,
     result: { ok: true }
   })

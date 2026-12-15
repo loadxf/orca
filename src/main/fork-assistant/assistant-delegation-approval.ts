@@ -115,7 +115,8 @@ export async function applyApprovedDelegationControl(ask: AssistantAsk): Promise
     if (ledger && ledger.policyVersion() === version) {
       if (change.action === 'revoke') {
         done =
-          ledger.list().some(({ id }) => id === change.grantId) && ledger.revoke(change.grantId)
+          ledger.list().some(({ id }) => id === change.grantId) &&
+          (await ledger.revokeByOwner(change.grantId))
       } else {
         await ledger.setEnabled(change.enabled)
         done = ledger.enabled() === change.enabled

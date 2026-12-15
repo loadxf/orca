@@ -14,7 +14,7 @@ import { folderWorkspaceKey } from '../../../../../shared/workspace/identity/wor
 
 /** A bot's home: its host and folder workspace, and the folder's path on that host. */
 export type BotHome = {
-  bot: BotOnHost & { folderWorkspaceId: string }
+  bot: BotOnHost & { id: string; folderWorkspaceId: string }
   folderPath: string
 }
 
@@ -65,13 +65,23 @@ export async function writeBotHomeFile(
   content: string,
   diskPrecondition: FileWriteDiskPrecondition
 ): Promise<FileWriteResult> {
-  const result = await writeRuntimeFile(
-    homeContext(home),
-    botHomePath(home, relativePath),
-    content,
-    undefined,
-    diskPrecondition
-  )
+  if (relativePath === 'SOUL.md' && botTarget(home.bot).kind !== 'local') {
+    throw new Error('Save the final SOUL in the Orca window on the computer that runs this bot.')
+  }
+  const result =
+    relativePath === 'SOUL.md'
+      ? await window.api.forkBots.saveSoul({
+          botId: home.bot.id,
+          content,
+          diskPrecondition
+        })
+      : await writeRuntimeFile(
+          homeContext(home),
+          botHomePath(home, relativePath),
+          content,
+          undefined,
+          diskPrecondition
+        )
   if (result.ok) {
     saveListeners.forEach((listener) => listener({ home, relativePath, content }))
   }
