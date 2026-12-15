@@ -24,6 +24,8 @@ export type StructuredPointerSendOutcome =
   | { kind: 'sent'; state: 'accepted' | 'pending' | 'rejected' | 'unknown' }
   /** Refused before anything was recorded (for example a full queue); nothing to observe. */
   | { kind: 'refused' }
+  /** Refused because the target chat is archived; never park silently. */
+  | { kind: 'archived' }
   | { kind: 'unattached' }
   /** A check took or a waiter claimed its mail before admission; nothing ran. */
   | { kind: 'obsolete' }
@@ -52,6 +54,8 @@ export type StructuredMailboxPointerHost = {
   idle?: (sessionId: string) => Promise<boolean>
   /** Current lease fence; `null` when no record backs the session any more. */
   currentFence: (sessionId: string) => number | null
+  /** Whether the chat is archived and therefore refuses new sends and agent mail. */
+  isArchived?: (sessionId: string) => boolean
   /** Coalesced journal publications of a session; returns the unsubscribe. */
   watchJournal: (sessionId: string, onActivity: () => void) => () => void
   /** The session owner may narrow selected mail before it is sent, to mail one turn can carry;
@@ -92,6 +96,8 @@ export type StructuredPointerDeliveryDependencies<TWaiter extends OrchestrationM
   /** Resolve dispatch or direct-worker mail to its session; null delegates to the PTY lane. */
   resolveStructuredTarget: (mailboxHandle: string) => StructuredPointerTarget | null
   redeliver?: (mailboxHandle: string) => void
+  /** Notify the sender's mailbox when undeliverable mail bounces; defaults to `redeliver`. */
+  notifyBounce?: (mailboxHandle: string, messageType: string) => void
   /** Whether nothing can own the mailbox again; read from the database unless a test supplies it. */
   mailboxEnded?: (mailboxHandle: string) => boolean
   /** Why no chat resolves a mailbox; read from the database unless a test supplies it. */

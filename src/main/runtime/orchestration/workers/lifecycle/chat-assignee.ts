@@ -63,6 +63,8 @@ export function observeChatAssignee(
       switch (reach.reason) {
         case 'closed':
           return { status: 'exited', reason: 'The chat was closed.' }
+        case 'archived':
+          return { status: 'exited', reason: 'The chat was archived.' }
         case 'worker-identity-lost':
           // Chats currently have no worker incarnation; unexpected observation still cannot prove exit.
           return {

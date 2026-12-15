@@ -200,7 +200,8 @@ export function createCrewRecipientInputs(
           return visible
             ? { present: visible.present, isListed: (id: string) => listed.has(id) }
             : undefined
-        }
+        },
+        records.isSessionArchived
       ).kind === 'reachable'
     )
   }

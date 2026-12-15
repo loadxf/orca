@@ -11,9 +11,9 @@ import { completionReportFollowUp } from '../../workers/reports/report-follow-up
 import { StructuredMailBurstWait } from '../structured-mail/structured-mail-coalesce'
 import {
   admitStructuredMailBatch,
-  resendStructuredMailCards,
   type StructuredMailCardAdmission
 } from './structured-mail-card-admission'
+import { resendStructuredMailCards } from './structured-mail-card-resend'
 import type { QueuedMessageOwed } from '../../../../native-chat/agent-session-journal/queued-messages/queued-message-consume-error'
 import {
   orchestrationMailNotice,
@@ -25,6 +25,10 @@ import { StructuredMailOverdue } from '../structured-mail/structured-mail-overdu
 import { StructuredMailSettledState } from '../structured-mail/structured-mail-settled-state'
 import * as mailCustody from '../structured-mail/structured-mail-custody'
 import { settleStructuredMailSends } from '../structured-mail/structured-mail-settlement'
+import {
+  resolveArchivedMailboxSession,
+  settleArchivedMailboxIfNeeded
+} from '../structured-mail/structured-mail-archived-bounce'
 
 export type StructuredPointerTarget = {
   sessionId: string
@@ -71,21 +75,21 @@ export class OrchestrationStructuredMailboxPointerDelivery<
   }
 
   deliverForHandle(mailboxHandle: string, reservedTypes?: ReadonlySet<string>): boolean {
+    const db = this.deps.getDb()
     const target = this.deps.resolveStructuredTarget(mailboxHandle)
-    // Earlier sends are settled even when no chat owns the mailbox now; only an owner is sent to.
-    if (!target && !mailCustody.hasStructuredMailSends(this.deps.getDb(), mailboxHandle)) {
+    const owned =
+      target !== null ||
+      resolveArchivedMailboxSession(mailboxHandle, db, this.deps.host.isArchived) !== null
+    if (!owned && !mailCustody.hasStructuredMailSends(db, mailboxHandle)) {
       this.burst.end(mailboxHandle)
-      // A still-running pass forgets itself after observing cleanup.
       if (!this.passes.has(mailboxHandle)) {
         this.forgetSettled(mailboxHandle)
         this.parking.unpark(mailboxHandle)
       }
       return false
     }
-    void this.deliver(mailboxHandle, reservedTypes).catch(() => {
-      // Durable mail stays available to an explicit check or the next settle edge.
-    })
-    return target !== null
+    void this.deliver(mailboxHandle, reservedTypes).catch(() => {})
+    return owned
   }
 
   /** The chat a pass would hand this mailbox's mail to now: it owns the mailbox, is attached, and
@@ -94,7 +98,8 @@ export class OrchestrationStructuredMailboxPointerDelivery<
     const sessionId = this.deps.resolveStructuredTarget(mailboxHandle)?.sessionId
     return sessionId &&
       this.deps.host.currentFence(sessionId) !== null &&
-      !this.deps.host.mailHeld?.(sessionId)
+      !this.deps.host.mailHeld?.(sessionId) &&
+      !this.deps.host.isArchived?.(sessionId)
       ? sessionId
       : null
   }
@@ -238,13 +243,15 @@ export class OrchestrationStructuredMailboxPointerDelivery<
       let target = this.deps.resolveStructuredTarget(mailboxHandle)
       if (!target || this.authority.ended(mailboxHandle)) {
         this.burst.end(mailboxHandle)
+        const archived =
+          !target &&
+          !this.authority.ended(mailboxHandle) &&
+          settleArchivedMailboxIfNeeded(this.admission, db, mailboxHandle, currentReservedTypes)
         if (!mailCustody.hasStructuredMailSends(db, mailboxHandle)) {
-          // Nothing of it is left in any chat: no edge is owed to it.
           this.parking.unpark(mailboxHandle)
           this.forgetSettled(mailboxHandle)
         }
-        if (released) {
-          // Mail a chat gave back goes to whoever owns the mailbox now, a terminal included.
+        if (released && !archived) {
           queueMicrotask(() => this.redeliver(mailboxHandle))
         }
         return
@@ -297,14 +304,8 @@ export class OrchestrationStructuredMailboxPointerDelivery<
       if (target?.sessionId !== selectedFor) {
         continue
       }
-      const fresh = batch.filter((message) => {
-        const key = `${message.id}:${selectedFor}`
-        if (offered.has(key)) {
-          return false
-        }
-        offered.add(key)
-        return true
-      })
+      const fresh = batch.filter((message) => !offered.has(`${message.id}:${selectedFor}`))
+      fresh.forEach((message) => offered.add(`${message.id}:${selectedFor}`))
       // Parked first, so a send that throws is retried on this session's next journal edge.
       this.parking.park(mailboxHandle, selectedFor, currentReservedTypes)
       const step = await admitStructuredMailBatch(

@@ -29,7 +29,7 @@ export async function confirmIdleStructuredAgentSessionOption(
       record?.lease.claimStatus === 'live' &&
       record.lease.runtimeFence === fence &&
       record.options?.[input.key] === value &&
-      !structuredAgentSessionSendBlock(record) &&
+      !structuredAgentSessionSendBlock(record, context.deps.isSessionArchived) &&
       adapter.canSetOptionWhileIdle?.({ sessionId, fence, key: input.key, value }) === true &&
       !work.working() &&
       !work.hasActionablePrompt() &&

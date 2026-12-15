@@ -38,6 +38,16 @@ export function rewindInDoubt(record: AgentSessionRecord | null | undefined): bo
   return phase === 'prepared' || phase === 'provider-succeeded'
 }
 
+export const AGENT_SESSION_ARCHIVED_REFUSAL_MESSAGE =
+  'This chat is archived. Unarchive it before sending a message.'
+
+export function isArchivedSessionRefusal(refusal: AgentSessionWireRefusal): boolean {
+  return (
+    refusal.code === 'agent_session_operation_invalid' &&
+    refusal.message === AGENT_SESSION_ARCHIVED_REFUSAL_MESSAGE
+  )
+}
+
 export function structuredAgentSessionSendBlock(
   record: AgentSessionRecord | null,
   isSessionArchived?: (sessionId: string) => boolean
@@ -50,7 +60,7 @@ export function structuredAgentSessionSendBlock(
       ok: false,
       refusal: refuseUnclassified(
         'agent_session_operation_invalid',
-        'This chat is archived. Unarchive it before sending a message.'
+        AGENT_SESSION_ARCHIVED_REFUSAL_MESSAGE
       )
     }
   }

@@ -24,8 +24,12 @@ import * as mailCustody from '../structured-mail/structured-mail-custody'
 import { BOT_ITEM_MAIL_SENDER } from '../../../../../shared/bots/bot-item-mail-sender'
 import { botItemMailImageBlocks } from '../structured-mail/bot-item-mail-images'
 import type { StructuredPointerTarget } from './structured-mailbox-pointer-delivery'
-import { readReportItems, startItemReads, withItemReads } from './structured-mail-report-items'
+import { readReportItems, startItemReads } from './structured-mail-report-items'
 import { isFyi } from '../structured-mail/structured-mail-coalesce'
+import {
+  bounceNotifierFor,
+  settleArchivedMailUndeliverable
+} from '../structured-mail/structured-mail-archived-bounce'
 
 export type StructuredMailAdmitStep = 'next' | 'park' | 'split'
 
@@ -182,6 +186,22 @@ export async function admitStructuredMailCard<TWaiter extends OrchestrationMessa
     }
   })
   switch (outcome.kind) {
+    case 'archived': {
+      const notifyBounce = bounceNotifierFor({
+        notifyBounce: ctx.deps.notifyBounce,
+        redeliver: ctx.redeliver
+      })
+      settleArchivedMailUndeliverable({
+        db,
+        mailboxHandle,
+        sessionId,
+        members,
+        attempts,
+        isArchived: ctx.deps.host.isArchived,
+        notifyBounce
+      })
+      return 'next'
+    }
     case 'unattached':
     case 'refused':
       // Refused before admission (a full queue, a detached chat): retry on the session's next edge.
@@ -301,46 +321,6 @@ export async function admitStructuredMailBatch<TWaiter extends OrchestrationMess
     }
   } finally {
     stop()
-  }
-  return 'next'
-}
-
-/** Earlier cards made again, each as one card, oldest first by their messages' sequence. */
-export async function resendStructuredMailCards<TWaiter extends OrchestrationMessageWaiter>(
-  base: StructuredMailCardAdmission<TWaiter>,
-  db: OrchestrationDb,
-  mailboxHandle: string,
-  target: StructuredPointerTarget,
-  resend: readonly mailCustody.StructuredMailResend[],
-  senderSnapshot: SenderSnapshotResolver
-): Promise<StructuredMailAdmitStep> {
-  const ctx = withItemReads(base)
-  const mine = resend.filter((again) => again.row.session_id === target.sessionId)
-  // Only the sequences, to order the cards; each card reads its own messages when it is made.
-  const sequences = new Map<string, number>()
-  for (let at = 0; at < mine.length; at += 256) {
-    const ids = mine.slice(at, at + 256).map(({ row }) => row.message_id)
-    for (const row of db.db
-      .prepare(`SELECT id, sequence FROM messages WHERE id IN (${ids.map(() => '?').join(',')})`)
-      .all(...ids)) {
-      sequences.set(String(row.id), Number(row.sequence))
-    }
-  }
-  const cards = new Map<string, { first: number; rows: mailCustody.StructuredMailResend[] }>()
-  for (const again of mine) {
-    const sequence = sequences.get(again.row.message_id) ?? Number.MAX_SAFE_INTEGER
-    const card = cards.get(again.row.operation_id) ?? { first: sequence, rows: [] }
-    card.first = Math.min(card.first, sequence)
-    card.rows.push(again)
-    cards.set(again.row.operation_id, card)
-  }
-  for (const card of [...cards.values()].toSorted((a, b) => a.first - b.first)) {
-    if (
-      (await admitStructuredMailCard(ctx, db, mailboxHandle, target, card.rows, senderSnapshot)) ===
-      'park'
-    ) {
-      return 'park'
-    }
   }
   return 'next'
 }

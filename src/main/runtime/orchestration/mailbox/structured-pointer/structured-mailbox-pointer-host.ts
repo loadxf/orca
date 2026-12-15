@@ -1,4 +1,7 @@
-import { structuredAgentSessionSendBlock } from '../../../../native-chat/agent-session-wire/operations/structured-agent-session-send-preparation'
+import {
+  isArchivedSessionRefusal,
+  structuredAgentSessionSendBlock
+} from '../../../../native-chat/agent-session-wire/operations/structured-agent-session-send-preparation'
 import type {
   ChatMailAdmitFacts,
   UsageLimitContinueOff
@@ -74,7 +77,10 @@ export async function readStructuredMailAdmitFacts(
       ? { attached: false }
       : null
   }
-  const block = structuredAgentSessionSendBlock(host.deps.store.getRecord(sessionId))
+  const block = structuredAgentSessionSendBlock(
+    host.deps.store.getRecord(sessionId),
+    host.deps.isSessionArchived
+  )
   const failedTurn = work?.activeTurnId() ? null : await readFailedTurnHold(host, sessionId)
   return {
     attached: true,
@@ -253,10 +259,17 @@ export function createStructuredMailboxPointerHost(
       )
     },
 
+    isArchived(sessionId) {
+      return getStructuredAgentSessionHost()?.deps.isSessionArchived?.(sessionId) === true
+    },
+
     async send(input) {
       const host = getStructuredAgentSessionHost()
       if (!host) {
         return { kind: 'unattached' }
+      }
+      if (host.deps.isSessionArchived?.(input.sessionId)) {
+        return { kind: 'archived' }
       }
       let outcome: StructuredSessionTurnOutcome
       try {
@@ -290,6 +303,12 @@ export function createStructuredMailboxPointerHost(
       }
       switch (outcome.kind) {
         case 'refused':
+          if (
+            isArchivedSessionRefusal(outcome.refusal) ||
+            host.deps.isSessionArchived?.(input.sessionId)
+          ) {
+            return { kind: 'archived' }
+          }
           return outcome.refusal.code === AGENT_SESSION_NOT_ATTACHED.code
             ? { kind: 'unattached' }
             : { kind: 'refused' }
