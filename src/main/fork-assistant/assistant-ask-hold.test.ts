@@ -47,7 +47,8 @@ it('keeps a live claim exclusive and persists a check-first outcome after reopen
     expect(
       reviewAsks(store).find(({ id }) => id === duplicate.id)?.decisionUnavailable
     ).toBeTruthy()
-    expect(queueAsk(makeAsk('chat-a'), store, Date.now() + 30 * 86_400_000).repeat).toBe('running')
+    const farFuture = first.createdAt + 30 * 86_400_000
+    expect(queueAsk(makeAsk('chat-a'), store, farFuture).repeat).toBe('running')
     expect(claimAsk(duplicate.id, 'approve', store)).toBeNull()
 
     const reopened = await ForkStore.load(file)
