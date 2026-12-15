@@ -68,12 +68,15 @@ export function statusSweepRecoveryCommand(runId: string): string {
 function wrapPollErrorWithRecovery(error: unknown, runId: string): RuntimeClientError {
   const code = pollErrorCode(error)
   const baseMessage = error instanceof Error ? error.message : String(error)
+  const missingRun = code === 'status_sweep_run_not_found'
   const recoveryCommand = statusSweepRecoveryCommand(runId)
-  const data: Record<string, unknown> = {
-    runId,
-    recoveryCommand,
-    nextSteps: [recoveryCommand]
-  }
+  const data: Record<string, unknown> = missingRun
+    ? { runId }
+    : {
+        runId,
+        recoveryCommand,
+        nextSteps: [recoveryCommand]
+      }
   if (
     error instanceof RuntimeClientError &&
     typeof error.data === 'object' &&
@@ -88,7 +91,9 @@ function wrapPollErrorWithRecovery(error: unknown, runId: string): RuntimeClient
   }
   return new RuntimeClientError(
     code,
-    `${baseMessage} (status sweep run ${runId} may still be running; recover with: ${recoveryCommand})`,
+    missingRun
+      ? `${baseMessage} (status sweep run ${runId} is no longer tracked by this host; start a new sweep if needed)`
+      : `${baseMessage} (status sweep run ${runId} may still be running; recover with: ${recoveryCommand})`,
     data
   )
 }

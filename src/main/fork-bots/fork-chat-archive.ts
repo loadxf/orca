@@ -1,4 +1,9 @@
+import {
+  formatOrcaSessionAddress,
+  isOrcaSessionId
+} from '../../shared/agent-session/identity/orca-session-address'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
+import { retireChatRuns } from '../runtime/orchestration/db/runs/retired-coordinator-runs'
 import {
   BotChatCloseRefusedError,
   closeBotSession,
@@ -114,14 +119,43 @@ export async function archiveChatSessionAuthorized(
   const chatId = options?.chatId ?? resolve(sessionId)
   const store = options?.store ?? getActiveForkStore()
   const archivedAt = options?.now ?? Date.now()
-  const homeOwner = runtime.bots
-    .list()
-    .find((bot) => bot.chatSessionId === sessionId || bot.chatSessionId === chatId)
+  const homeOwner = runtime.bots.list().find((bot) => {
+    if (!bot.chatSessionId) {
+      return false
+    }
+    return (
+      bot.chatSessionId === sessionId ||
+      bot.chatSessionId === chatId ||
+      resolve(bot.chatSessionId) === chatId
+    )
+  })
+
+  const settleArchivedMail = (): void => {
+    if (typeof runtime.getOrchestrationDb === 'function' && !homeOwner) {
+      retireChatRuns(runtime, sessionId)
+      if (chatId !== sessionId) {
+        retireChatRuns(runtime, chatId)
+      }
+    }
+    if (typeof runtime.deliverPendingMessagesForHandle === 'function') {
+      const addresses = new Set<string>()
+      if (isOrcaSessionId(chatId)) {
+        addresses.add(formatOrcaSessionAddress(chatId))
+      }
+      if (isOrcaSessionId(sessionId)) {
+        addresses.add(formatOrcaSessionAddress(sessionId))
+      }
+      for (const address of addresses) {
+        runtime.deliverPendingMessagesForHandle(address)
+      }
+    }
+  }
 
   if (options?.admitArchive) {
     let refusalReason: 'already_archived' | 'concurrent_activity' | null = null
     let admitEvaluated = false
     let archiveCommittedInLane = false
+    let homeSwitched = false
     const commitArchiveInLane = (): void => {
       archiveChatRecord(store, chatId, sessionId, archivedAt)
       archiveCommittedInLane = true
@@ -137,6 +171,19 @@ export async function archiveChatSessionAuthorized(
     }
 
     if (homeOwner) {
+      const botMovedToNewHome = (): boolean => {
+        if (homeSwitched) {
+          return true
+        }
+        const latest = runtime.bots.list().find((bot) => bot.id === homeOwner.id)
+        return (
+          latest !== undefined &&
+          latest.chatSessionId !== null &&
+          latest.chatSessionId !== homeOwner.chatSessionId &&
+          latest.chatSessionId !== sessionId &&
+          latest.chatSessionId !== chatId
+        )
+      }
       const resetHome =
         options.resetHomeChat ??
         ((botId: string, resetOptions?: BotChatResetOptions) =>
@@ -146,7 +193,10 @@ export async function archiveChatSessionAuthorized(
           expectedSessionId: sessionId,
           admitClose,
           openForAdmit: true,
-          afterStoppedInLane: commitArchiveInLane
+          afterStoppedInLane: commitArchiveInLane,
+          onHomeSwitched: () => {
+            homeSwitched = true
+          }
         })
       } catch (error) {
         if (refusalReason !== null || error instanceof BotChatCloseRefusedError) {
@@ -157,13 +207,15 @@ export async function archiveChatSessionAuthorized(
               : 'Home Chat archive refused by concurrent activity.'
           )
         }
-        if (archiveCommittedInLane) {
+        if (archiveCommittedInLane && !botMovedToNewHome()) {
           unarchiveChatRecord(store, chatId)
+        } else if (archiveCommittedInLane) {
+          settleArchivedMail()
         }
         throw error
       }
       if (!admitEvaluated) {
-        if (archiveCommittedInLane) {
+        if (archiveCommittedInLane && !botMovedToNewHome()) {
           unarchiveChatRecord(store, chatId)
         }
         throw new ArchiveAbortedByActivityError(
@@ -195,8 +247,11 @@ export async function archiveChatSessionAuthorized(
     }
 
     if (!archiveCommittedInLane) {
-      archiveChatRecord(store, chatId, sessionId, archivedAt)
+      throw new Error(
+        'archive_commit_not_executed: Chat archive record did not commit inside the session lane.'
+      )
     }
+    settleArchivedMail()
     return { sessionId, chatId, archivedAt }
   }
 
@@ -206,6 +261,7 @@ export async function archiveChatSessionAuthorized(
       )
     : closeBotSession(runtime, sessionId))
   archiveChatRecord(store, chatId, sessionId, archivedAt)
+  settleArchivedMail()
   return { sessionId, chatId, archivedAt }
 }
 

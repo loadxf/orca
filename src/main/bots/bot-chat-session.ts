@@ -103,12 +103,13 @@ export function botChatSessions(deps: BotChatDependencies) {
 
   /** Retired first, so a failure leaves the bot pointing at its old Chat for the retry. */
   const replace = async (host: BotChatHost, bot: Bot, options?: BotChatResetOptions) => {
-    await closeBotHomeForReset(host, bot, deps.closeChat, options)
+    const closedSessionId = await closeBotHomeForReset(host, bot, deps.closeChat, options)
     const sessionId = randomUUID()
     await deps.createChat(bot, sessionId)
     // Saved before anything else can fail, so the bot never loses a Chat it made.
     await deps.bots.setChatSession(bot.id, sessionId)
-    await carryQueuedMessages(host, bot.chatSessionId, sessionId)
+    options?.onHomeSwitched?.(sessionId)
+    await carryQueuedMessages(host, closedSessionId ?? bot.chatSessionId, sessionId)
     await deps.dropUnreadMail(bot, bot.chatSessionId)
     await nameNewHome(host, { ...bot, chatSessionId: sessionId }, bot.chatSessionId)
     return sessionId

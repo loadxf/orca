@@ -6,6 +6,8 @@ import {
   type StructuredAgentSessionCloseOptions,
   type StructuredAgentSessionCloseOutcome
 } from '../runtime/agent-session/lifecycle/structured-agent-session-close'
+import type { AgentSessionConversationView } from '../../shared/agent-session/lifecycle/leases/agent-session-conversation-view'
+import { clearedInto } from '../runtime/orchestration/addressing/session-lineage/structured-session-lineage'
 import { retireChatRuns } from '../runtime/orchestration/db/runs/retired-coordinator-runs'
 import { retireChatGrant } from '../fork-bots/fork-session-grants'
 
@@ -15,8 +17,10 @@ export type BotChatCloseOptions = Pick<
 >
 
 export type BotChatResetOptions = BotChatCloseOptions & {
-  /** Refuse reset if the bot's Home Chat already moved to another session before the lock ran. */
+  /** Refuse reset if the bot's live Home Chat moved to another session before the lock ran. */
   expectedSessionId?: string
+  /** Invoked immediately after `setChatSession` commits the bot's move to the new Home Chat. */
+  onHomeSwitched?: (newSessionId: string) => void
 }
 
 export class BotChatCloseRefusedError extends Error {
@@ -39,30 +43,59 @@ export function botChatCloseOptionsOf(
   }
 }
 
+type BotHomeConversationStore = {
+  getConversation: (
+    id: string
+  ) => Pick<AgentSessionConversationView, 'conversationCommand'> | null | undefined
+}
+
+/** Follow committed `/clear` pointers from a bot's stored Home Chat root to its live successor. */
+export function resolveBotHomeLiveSessionId(
+  store: BotHomeConversationStore,
+  chatSessionId: string
+): string {
+  const visited = new Set<string>([chatSessionId])
+  let current = chatSessionId
+  for (;;) {
+    const record = store.getConversation(current)
+    const next = record ? clearedInto(record) : null
+    if (!next || visited.has(next)) {
+      return current
+    }
+    visited.add(next)
+    current = next
+  }
+}
+
 export async function closeBotHomeForReset(
-  host: { deps: { store: { getConversation: (id: string) => unknown } } },
+  host: { deps: { store: BotHomeConversationStore } },
   bot: { chatSessionId: string | null },
   closeChat: (sessionId: string, options?: BotChatCloseOptions) => Promise<Closed>,
   options?: BotChatResetOptions
-): Promise<void> {
-  if (options?.expectedSessionId !== undefined && bot.chatSessionId !== options.expectedSessionId) {
+): Promise<string | null> {
+  const liveSessionId = bot.chatSessionId
+    ? resolveBotHomeLiveSessionId(host.deps.store, bot.chatSessionId)
+    : null
+  if (options?.expectedSessionId !== undefined && liveSessionId !== options.expectedSessionId) {
     throw new BotChatCloseRefusedError(
       `bot_chat_changed: Home Chat moved from ${options.expectedSessionId} before reset.`
     )
   }
-  if (bot.chatSessionId && host.deps.store.getConversation(bot.chatSessionId)) {
-    const closed = await closeChat(bot.chatSessionId, botChatCloseOptionsOf(options))
+  if (liveSessionId && host.deps.store.getConversation(liveSessionId)) {
+    const closed = await closeChat(liveSessionId, botChatCloseOptionsOf(options))
     if (!closed.stopped) {
       if (closed.refusedByAdmission) {
         throw new BotChatCloseRefusedError(closed.reason ?? 'Home Chat close was refused.')
       }
       throw new Error(`bot_chat_close_failed: ${closed.reason ?? 'unknown'}`)
     }
+    return liveSessionId
   } else if (options?.admitClose) {
     throw new BotChatCloseRefusedError(
       'bot_chat_unavailable: Home Chat record disappeared before reset.'
     )
   }
+  return liveSessionId
 }
 
 type Closed = Pick<StructuredAgentSessionCloseOutcome, 'stopped' | 'refusedByAdmission' | 'reason'>

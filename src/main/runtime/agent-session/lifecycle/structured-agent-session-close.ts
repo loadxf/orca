@@ -68,6 +68,7 @@ export async function closeStructuredAgentSessionChild(
     host.reads.agentStarting(sessionId) || host.reads.startWindingDown(sessionId)
   const wasStarting = startingOrWindingDown()
   let admitted = admitClose === undefined
+  let refused = false
   let closeFailure: string | undefined
   try {
     await host.close(
@@ -76,6 +77,7 @@ export async function closeStructuredAgentSessionChild(
       admitClose
         ? async (work) => {
             admitted = await admitClose(work)
+            refused = !admitted
             return admitted
           }
         : undefined,
@@ -107,11 +109,11 @@ export async function closeStructuredAgentSessionChild(
       whenStartEnds: settleCancelledStart(host, sessionId, surface, options.runtime)
     }
   }
-  if (!admitted || !structuredSessionCloseSettled(sessionId)) {
+  if (closeFailure !== undefined || !admitted || !structuredSessionCloseSettled(sessionId)) {
     return {
       stopped: false,
       closeAttempted: true,
-      ...(!admitted ? { refusedByAdmission: true } : {}),
+      ...(refused && closeFailure === undefined ? { refusedByAdmission: true } : {}),
       reason:
         closeFailure ??
         observeStructuredSession(sessionId).reason ??

@@ -448,24 +448,24 @@ describe('orca bot status-sweep CLI spec, flags, and handlers', () => {
       nextSteps: [recoveryCommand]
     })
 
-    let nonRetryableCalls = 0
-    const nonRetryableClientStub = {
+    let forbiddenCalls = 0
+    const forbiddenClientStub = {
       call: async () => {
-        nonRetryableCalls += 1
+        forbiddenCalls += 1
         throw new RuntimeRpcFailureError({
-          id: 'poll-err',
+          id: 'poll-err-forbidden',
           ok: false,
-          error: { code: 'status_sweep_run_not_found', message: 'Run missing after restart' }
+          error: { code: 'forbidden', message: 'Caller lost access to poll sweep' }
         })
       }
     }
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: pollStatusSweepToTerminal only invokes client.call.
-    const nonRetryableClient = nonRetryableClientStub as unknown as HandlerContext['client']
+    const forbiddenClient = forbiddenClientStub as unknown as HandlerContext['client']
 
-    let caughtNonRetryable: unknown
+    let caughtForbidden: unknown
     try {
       await pollStatusSweepToTerminal(
-        nonRetryableClient,
+        forbiddenClient,
         {
           kind: 'started',
           response: { id: 'start-2', ok: true, result: runningState, _meta: { runtimeId: 'rt-1' } }
@@ -473,17 +473,56 @@ describe('orca bot status-sweep CLI spec, flags, and handlers', () => {
         { maxConsecutiveRetries: 3, retryBaseMs: 10, sleep: async () => undefined }
       )
     } catch (error) {
-      caughtNonRetryable = error
+      caughtForbidden = error
     }
 
-    expect(nonRetryableCalls).toBe(1)
-    expect(caughtNonRetryable).toBeInstanceOf(RuntimeClientError)
-    if (!(caughtNonRetryable instanceof RuntimeClientError)) {
+    expect(forbiddenCalls).toBe(1)
+    expect(caughtForbidden).toBeInstanceOf(RuntimeClientError)
+    if (!(caughtForbidden instanceof RuntimeClientError)) {
       throw new Error('Expected RuntimeClientError for non-retryable poll failure')
     }
-    expect(caughtNonRetryable.code).toBe('status_sweep_run_not_found')
-    expect(caughtNonRetryable.message).toContain(runId)
-    expect(caughtNonRetryable.message).toContain(recoveryCommand)
-    expect(caughtNonRetryable.data).toMatchObject({ runId, recoveryCommand })
+    expect(caughtForbidden.code).toBe('forbidden')
+    expect(caughtForbidden.message).toContain(runId)
+    expect(caughtForbidden.message).toContain(recoveryCommand)
+    expect(caughtForbidden.data).toMatchObject({ runId, recoveryCommand })
+
+    let missingRunCalls = 0
+    const missingRunClientStub = {
+      call: async () => {
+        missingRunCalls += 1
+        throw new RuntimeRpcFailureError({
+          id: 'poll-err-missing',
+          ok: false,
+          error: { code: 'status_sweep_run_not_found', message: 'Run missing after restart' }
+        })
+      }
+    }
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: pollStatusSweepToTerminal only invokes client.call.
+    const missingRunClient = missingRunClientStub as unknown as HandlerContext['client']
+
+    let caughtMissingRun: unknown
+    try {
+      await pollStatusSweepToTerminal(
+        missingRunClient,
+        {
+          kind: 'started',
+          response: { id: 'start-3', ok: true, result: runningState, _meta: { runtimeId: 'rt-1' } }
+        },
+        { maxConsecutiveRetries: 3, retryBaseMs: 10, sleep: async () => undefined }
+      )
+    } catch (error) {
+      caughtMissingRun = error
+    }
+
+    expect(missingRunCalls).toBe(1)
+    expect(caughtMissingRun).toBeInstanceOf(RuntimeClientError)
+    if (!(caughtMissingRun instanceof RuntimeClientError)) {
+      throw new Error('Expected RuntimeClientError for missing run poll failure')
+    }
+    expect(caughtMissingRun.code).toBe('status_sweep_run_not_found')
+    expect(caughtMissingRun.message).toContain(runId)
+    expect(caughtMissingRun.message).not.toContain('may still be running')
+    expect(caughtMissingRun.message).not.toContain(recoveryCommand)
+    expect(caughtMissingRun.data).toEqual({ runId })
   })
 })

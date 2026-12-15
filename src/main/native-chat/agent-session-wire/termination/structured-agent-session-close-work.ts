@@ -93,7 +93,7 @@ export async function admitClosingStructuredAgentSession(
   openForAdmit = false
 ): Promise<void> {
   if (openForAdmit && !host.sessions.get(sessionId)) {
-    await host.open(sessionId).catch(() => undefined)
+    await host.open(sessionId)
   }
   const session = host.sessions.get(sessionId)
   const child = session?.child
