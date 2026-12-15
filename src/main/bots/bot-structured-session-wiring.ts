@@ -48,6 +48,7 @@ import { assertForkBotChatLaunchFenceable } from '../fork-bots/fork-fenceable-ag
 import { isAssistantOutsideChat } from '../fork-assistant/assistant-chat-kind'
 import { isReviewRun } from '../fork-assistant/assistant-review-queue'
 import { assistantOutsidePreamble } from '../fork-assistant/assistant-outside-preamble'
+import { outsideOwnerLaunch } from '../fork-assistant/assistant-outside-owner-launch'
 import { watchAssistantOutsideTurns } from '../fork-assistant/assistant-outside-turns'
 
 /** The agents that reload a watched skills folder mid-chat (checked on Claude 2.1.319, Codex 0.163). */
@@ -181,11 +182,12 @@ export function botStructuredSessionWiring(deps: {
     clientName: deps.clientName
   })
   return {
-    resolveSessionInstructions: (record, launchDirectory, linkedSkills, eachStart) => {
+    resolveSessionInstructions: async (record, launchDirectory, linkedSkills, eachStart) => {
       const bot = botOfRecord(record)
+      const owner = outsideOwnerLaunch(record)
       watchAssistantOutsideTurns() // Fork (A31, A41): read bots' finished turns from now on.
       // Fork (plan 6.3): an outside chat of the assistant gets no memory and no turn context.
-      if (bot && isAssistantOutsideChat(record.sessionId, undefined, isHomeChat)) {
+      if (bot && !owner && isAssistantOutsideChat(record.sessionId, undefined, isHomeChat)) {
         return assistantOutsidePreamble(
           bot,
           launchDirectory,
@@ -193,13 +195,16 @@ export function botStructuredSessionWiring(deps: {
           record.sessionId
         )
       }
-      return botSessionInstructions(
+      const instructions = await botSessionInstructions(
         turnContext,
         bot ? [bot] : [],
         { ...record, instructionsEachStart: eachStart },
         launchDirectory,
         linkedSkills
       )
+      return owner?.replyContext
+        ? [instructions, owner.replyContext].filter(Boolean).join('\n\n')
+        : instructions
     },
     // The agent turned its roots down after launch: its next turn gets the list.
     reportSessionLinkedSkills: (sessionId, linkedSkills) => {
@@ -223,7 +228,9 @@ export function botStructuredSessionWiring(deps: {
       assertForkBotChatLaunchFenceable(
         grant ?? (bot && { botId: bot.id, agent: false }),
         record.provider,
-        bot !== null && isAssistantOutsideChat(record.sessionId, undefined, isHomeChat)
+        bot !== null &&
+          !outsideOwnerLaunch(record) &&
+          isAssistantOutsideChat(record.sessionId, undefined, isHomeChat)
       )
       if (bot) {
         await deps.scrubToolSecrets?.(bot)

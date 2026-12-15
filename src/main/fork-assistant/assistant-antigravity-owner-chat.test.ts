@@ -26,6 +26,7 @@ import type { AgentSessionRecordStore } from '../runtime/agent-session/records/a
 import { createAcpStructuredLaunchResolver } from '../runtime/agent-session/launch/structured-agent-launch-composition.test-support'
 import {
   DESKTOP_RPC_CALLER,
+  LOCAL_CLI_RPC_CALLER,
   type RpcCallerIdentity
 } from '../runtime/rpc/callers/rpc-caller-identity'
 import { OrchestrationError } from '../runtime/orchestration/orchestration-error'
@@ -33,11 +34,14 @@ import { forkCallerTokens } from '../fork-bots/fork-caller-tokens'
 import { SessionMcpTools } from '../mcp-servers/session-mcp-tools'
 import { assistantChatTainted } from './assistant-always-allow'
 import {
+  FOREMAN,
+  FOREMAN_ID,
   OUTSIDE,
   WILLY,
   WILLY_ID,
   assistantAskIpc,
   call,
+  db,
   foreman,
   profile,
   runtime,
@@ -46,6 +50,7 @@ import {
   tokens,
   willy
 } from './assistant-owner-chat-rpc.test-fixture'
+import type { BotRequestRecord } from '../bots/bot-request-view'
 import { waitingAsks } from './assistant-ask-store'
 
 const THREAD = 'existing-agy-thread'
@@ -64,7 +69,7 @@ const MODE = {
   ]
 }
 
-async function openAntigravityHome() {
+async function openAntigravityHome(sessionId = WILLY) {
   vi.mocked(runtime.bots.list).mockReturnValue([antigravityWilly, foreman])
   vi.mocked(profile.getBots).mockReturnValue([antigravityWilly, foreman])
   const spec = ANTIGRAVITY_LAUNCH_SPEC
@@ -77,6 +82,7 @@ async function openAntigravityHome() {
       store: records,
       dataDirectory: home,
       resolveWorkspacePath: async () => home,
+      readOnlySession: () => (sessionId === OUTSIDE ? 'reply-only' : null),
       resolveEnvironment: async () => ({ HOME: home, GEMINI_API_KEY: 'fixture-key' }),
       resolveCommandSettings: () => ({ antigravityChatAuth: { method: 'gemini-api-key' } }),
       resolveCommand: () => join(home, 'agy'),
@@ -105,8 +111,9 @@ async function openAntigravityHome() {
         })
       )
       agent.on('authenticate', (request) => agent.reply(request, {}))
+      const threadId = sessionId === OUTSIDE ? `outside-thread-${children.length}` : THREAD
       agent.on('session/new', (request) =>
-        agent.reply(request, { sessionId: THREAD, configOptions: [MODE] })
+        agent.reply(request, { sessionId: threadId, configOptions: [MODE] })
       )
       agent.on('session/resume', (request) => agent.reply(request, { configOptions: [MODE] }))
       agent.on('session/set_config_option', (request) =>
@@ -122,7 +129,7 @@ async function openAntigravityHome() {
   ])
   const router = new StructuredAgentSessionAdapterRouter(agents, () => adapter.closeAll())
   rig = await createQueuedMessageTestRig({
-    sessionId: WILLY,
+    sessionId,
     probeOwner: async () => ({ outcome: 'pid-absent' }),
     attach: {
       provider: 'antigravity',
@@ -142,15 +149,28 @@ async function openAntigravityHome() {
     }
   })
   setStructuredAgentSessionHost(rig.host)
-  const send = async (caller: RpcCallerIdentity = DESKTOP_RPC_CALLER, queued = false) => {
+  const send = async (
+    caller: RpcCallerIdentity = DESKTOP_RPC_CALLER,
+    queued = false,
+    claimOwner = false
+  ) => {
     const input = sendMessage(
-      WILLY,
+      sessionId,
       queued,
-      rig.store.requireWritableRecord(WILLY).lease.runtimeFence,
+      rig.store.requireWritableRecord(sessionId).lease.runtimeFence,
       hostTestOperationId()
     )
-    const response = await call('agentSession.send', input, undefined, caller)
-    expect(response, JSON.stringify(response)).toMatchObject({ ok: true, result: { ok: true } })
+    const response = await call(
+      'agentSession.send',
+      claimOwner ? { ...input, body: { ...input.body, typedBy: { by: 'host' } } } : input,
+      undefined,
+      caller
+    )
+    expect(response, JSON.stringify(response)).toMatchObject(
+      claimOwner
+        ? { ok: false, error: { code: 'invalid_argument' } }
+        : { ok: true, result: { ok: true } }
+    )
     return input.envelope.clientOperationId
   }
   const opened = async (index: number, operation: string) => {
@@ -165,11 +185,20 @@ async function openAntigravityHome() {
     }
     return { child, token, finish: () => child.agent.reply(prompt, { stopReason: 'end_turn' }) }
   }
+  const openedDraft = async (index: number, draft: string) => {
+    await eventually(async () => expect((await rig.handoff(draft))?.dispatchState).toBe('accepted'))
+    const submission = await rig.handoff(draft)
+    if (!submission) {
+      throw new Error('The accepted draft lost its submission')
+    }
+    return opened(index, submission.clientMessageId)
+  }
   return {
     rig,
     children,
     send,
     opened,
+    openedDraft,
     restart: async () => {
       await rig.crashRestartHostFromDisk()
       setStructuredAgentSessionHost(rig.host)
@@ -183,6 +212,122 @@ async function openAntigravityHome() {
     }
   }
 }
+
+it('keeps Antigravity owner input and outside input in different provider contexts of one tab', async () => {
+  const chat = await openAntigravityHome(OUTSIDE)
+  try {
+    await chat.send(PHONE, false, true)
+    const outsideId = await chat.send(PHONE)
+    const outside = await chat.opened(0, outsideId)
+    expect(outside.child.launch.cwd).toContain('acp-tool-free')
+
+    const completions: { assistantOwnerInput?: true }[] = []
+    const unsubscribe = chat.rig.host.subscribeTurnCompletions({
+      id: 'outside-fixture',
+      emit: (event) => {
+        if (event.type === 'completion') {
+          completions.push(event.completion)
+        }
+      }
+    })
+    try {
+      const ownerId = await chat.send(DESKTOP_RPC_CALLER, true)
+      expect(chat.children).toHaveLength(1)
+      outside.finish()
+      const owner = await chat.openedDraft(1, ownerId)
+      expect(owner.child.launch.cwd).not.toContain('acp-tool-free')
+      expect(owner.child.agent.frames.some((frame) => frame.method === 'session/resume')).toBe(
+        false
+      )
+      expect(owner.token).not.toBe(outside.token)
+
+      const to = `orca_session_id:${OUTSIDE}`
+      const run = db.createRun({
+        objective: 'Synthetic Foreman question',
+        coordinatorHandle: `orca_session_id:${FOREMAN}`,
+        coordinatorPaneKey: 'foreman-fixture-pane'
+      })
+      const from = `run:${run.id}`
+      const requestRecord: BotRequestRecord = {
+        fromBotId: FOREMAN_ID,
+        fromBotName: foreman.name,
+        toBotId: WILLY_ID,
+        toBotName: willy.name,
+        purpose: 'question',
+        depth: 0,
+        askers: [{ kind: 'owner' }],
+        request: 'Is the workspace ready?',
+        conversation: null
+      }
+      const question = db.admitBotRequest({
+        rootKey: 'original-question',
+        fromBotId: FOREMAN_ID,
+        toBotId: WILLY_ID,
+        purpose: 'question',
+        depth: 0,
+        record: JSON.stringify(requestRecord),
+        message: {
+          from,
+          to,
+          type: 'question',
+          subject: 'Workspace',
+          body: 'Is the workspace ready?'
+        }
+      })
+      if (question.kind !== 'sent') {
+        throw new Error('The fixture question was not stored')
+      }
+      const reply = (params: { id: string; body: string; from?: string }, token = owner.token) =>
+        call('orchestration.reply', params, OUTSIDE, LOCAL_CLI_RPC_CALLER, OUTSIDE, token)
+      const answer = { id: question.message.id, body: 'The workspace is ready.' }
+      await expect(reply({ ...answer, from })).resolves.toMatchObject({
+        ok: false,
+        error: { code: 'consumer_fenced' }
+      })
+      await expect(reply(answer, outside.token)).resolves.toMatchObject({ ok: false })
+      const otherQuestion = db.admitBotRequest({
+        rootKey: 'question-for-another-bot',
+        fromBotId: WILLY_ID,
+        toBotId: FOREMAN_ID,
+        purpose: 'question',
+        depth: 0,
+        record: JSON.stringify({ ...requestRecord, toBotId: FOREMAN_ID }),
+        message: { from: to, to: from, type: 'question', subject: 'Other bot' }
+      })
+      if (otherQuestion.kind !== 'sent') {
+        throw new Error('The other fixture question was not stored')
+      }
+      await expect(reply({ ...answer, id: otherQuestion.message.id })).resolves.toMatchObject({
+        ok: false,
+        error: { code: 'bot_reply_not_yours' }
+      })
+      const answered = await reply(answer)
+      expect(answered, JSON.stringify(answered)).toMatchObject({
+        ok: true,
+        result: { message: { from_handle: to, to_handle: from } }
+      })
+
+      const afterId = await chat.send(PHONE, true)
+      expect(chat.children).toHaveLength(2)
+      owner.finish()
+      const after = await chat.openedDraft(2, afterId)
+      expect(after.child.launch.cwd).toContain('acp-tool-free')
+      expect(after.child.agent.frames.some((frame) => frame.method === 'session/resume')).toBe(
+        false
+      )
+      expect(after.token).not.toBe(owner.token)
+      expect((await chat.rig.handoff(ownerId))?.dispatchState).toBe('accepted')
+      await eventually(() =>
+        expect(completions.some((completion) => completion.assistantOwnerInput === true)).toBe(true)
+      )
+      after.finish()
+    } finally {
+      unsubscribe()
+    }
+  } finally {
+    await chat.close()
+  }
+})
 
 it('resumes the actual Antigravity adapter for queued owner turns and revokes the prior tool credential', async () => {
   const chat = await openAntigravityHome()

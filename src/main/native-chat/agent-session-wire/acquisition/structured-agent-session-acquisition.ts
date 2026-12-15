@@ -64,6 +64,11 @@ export async function acquireOwner(
         message: 'a terminal may still be writing this conversation'
       })
     }
+    try {
+      record = (await input.prepareProviderContext?.(record)) ?? record
+    } catch (error) {
+      throw new AgentSessionPreSpawnError(error)
+    }
     // Right before the spawn: a close, Stop or quit that landed during any wait above launches nothing.
     if (input.acquireSignal?.aborted) {
       throw new AgentSessionPreSpawnError(abortSignalReason(input.acquireSignal))

@@ -11,12 +11,59 @@ import { requiresExplicitBotApproval } from './assistant-explicit-approval'
 import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { assignedAssistantWorkspace, setAssistantTaskWorkspace } from './assistant-task-workspace'
 import { assistantProviderInput, assistantProviderInputCurrent } from './assistant-owner-input'
+import {
+  isolatesOutsideAssistantContext,
+  outsideOwnerLaunch
+} from './assistant-outside-owner-launch'
 import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
 
 type OwnerAdmission =
   | { kind: 'approval-only' }
   | { kind: 'shared-route' | 'owner-turn'; current: () => boolean }
 const ownerAdmission = new WeakMap<ForkCaller, OwnerAdmission>()
+
+export async function isOutsideAssistantOwnerToolCall(
+  request: RpcRequest,
+  context: RpcContext
+): Promise<boolean> {
+  const caller = forkCallerOf(context)
+  if (
+    caller.kind !== 'bot' ||
+    caller.agent ||
+    caller.botId !== assistantBotId() ||
+    caller.launchFence === undefined ||
+    context.caller?.kind !== 'local-cli' ||
+    context.plugin ||
+    context.pairedDeviceId ||
+    context.orchestrationCaller?.kind === 'peer'
+  ) {
+    return false
+  }
+  const named = [
+    sessionCallerOf(context.orchestrationCaller)?.sessionId,
+    request.orchestrationCompatibilityEvidence?.agentSessionId,
+    typeof request.params === 'object' && request.params !== null
+      ? Object.getOwnPropertyDescriptor(request.params, 'callerSessionId')?.value
+      : undefined
+  ]
+  if (named.some((id) => id !== undefined && id !== caller.sessionId)) {
+    return false
+  }
+  const host = getStructuredAgentSessionHost()
+  const record = host?.deps.store.getRecord(caller.sessionId)
+  if (
+    !host ||
+    !record ||
+    !isolatesOutsideAssistantContext(record) ||
+    outsideOwnerLaunch(record)?.fence !== caller.launchFence
+  ) {
+    return false
+  }
+  const turn = await readHostedRunningTurn(host, caller.sessionId)
+  return (
+    !!turn && !!assistantProviderInput(host.deps.store, caller, turn.messages, turn.submissions)
+  )
+}
 
 // The shared handlers still receive the real bot caller, including on routes that require a person.
 const BOT_ROUTES: ReadonlySet<string> = new Set([
@@ -190,8 +237,11 @@ export function resolveAssistantOwnerTurn(
         return
       }
       const store = host.deps.store
+      const record = store.getRecord(caller.sessionId)
       const bound =
-        !alreadyTainted && named.every((id) => typeof id !== 'string' || id === caller.sessionId)
+        !alreadyTainted &&
+        !(record && isolatesOutsideAssistantContext(record)) &&
+        named.every((id) => typeof id !== 'string' || id === caller.sessionId)
           ? assistantProviderInput(store, caller, turn.messages, turn.submissions)
           : undefined
       if (bound) {

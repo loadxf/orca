@@ -13,6 +13,7 @@ import { assertAssistantSettingsCaller } from '../../fork-assistant/assistant-se
 import { assertAssistantOwnSettingsCaller } from '../../fork-assistant/assistant-own-settings-gate'
 import {
   assertNotFromOutsideChat,
+  isAssistantOutsideChat,
   outsideChatCandidates
 } from '../../fork-assistant/assistant-chat-kind'
 import {
@@ -20,6 +21,7 @@ import {
   checksAssistantCodingRole
 } from '../../fork-assistant/assistant-not-coding'
 import {
+  isOutsideAssistantOwnerToolCall,
   resolveAssistantOwnerTurn,
   ownerTurnRoute
 } from '../../fork-assistant/assistant-owner-turn'
@@ -70,9 +72,27 @@ export function guardedRpcCallContext(
   if (!candidate) {
     assertAssistantSettingsCaller(request.method, request.params, context)
   }
-  assertNotFromOutsideChat(outsideChatCandidates(request, context), (id) =>
-    runtime.bots.list().some((bot) => bot.chatSessionId === id)
-  )
+  const outside = outsideChatCandidates(request, context)
+  const isHome = (id: string) => runtime.bots.list().some((bot) => bot.chatSessionId === id)
+  if (caller.kind === 'bot' && isAssistantOutsideChat(caller.sessionId, undefined, isHome)) {
+    return isOutsideAssistantOwnerToolCall(request, context).then((proved) => {
+      assertNotFromOutsideChat(
+        proved ? outside.filter((id) => id !== caller.sessionId) : outside,
+        isHome
+      )
+      return afterOutsideGuard(request, context, params, candidate)
+    })
+  }
+  assertNotFromOutsideChat(outside, isHome)
+  return afterOutsideGuard(request, context, params, candidate)
+}
+
+function afterOutsideGuard(
+  request: RpcRequest,
+  context: RpcContext,
+  params: unknown,
+  candidate: boolean
+): RpcContext | Promise<RpcContext> {
   noteAssistantOutsideRead(request, context)
   if (candidate) {
     const proof = resolveAssistantOwnerTurn(request, context, params)

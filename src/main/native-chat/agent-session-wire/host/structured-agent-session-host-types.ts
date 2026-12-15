@@ -339,6 +339,7 @@ export type StructuredAgentSessionConversationNaming = {
 
 export type AgentSessionHandoverContext = StructuredAgentSessionCommandHandoverContext & {
   admitFreshInput?: StructuredAgentSessionAdmitHostInput
+  isolateInputHistory?: true
   continueInput?: StructuredAgentSessionContinueInput
   acquireAborts?: Pick<StructuredAgentSessionAcquireAborts, 'begin'>
   deliveryOrder?: StructuredAgentSessionDeliveryOrder

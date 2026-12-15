@@ -222,7 +222,7 @@ export type JournalCommandOpenInput = Pick<
 export type JournalHandoverInput = Pick<
   Extract<ResolveDispatchInput, { state: 'pending' }>,
   'clientMessageId' | 'fence' | 'turnScope'
-> & { body: AgentJournalMessageItem }
+> & { body: AgentJournalMessageItem; omitStoppedHistory?: true }
 
 export type JournalCommandSettlementInput = {
   dispatch: Extract<ResolveDispatchInput, { state: 'rejected' | 'unknown' }>

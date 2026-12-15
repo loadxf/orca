@@ -8,6 +8,9 @@ import {
 } from '../../../../shared/agent-launch/permissions/agent-chat-permission-support'
 import type { AgentChatPermissionChoice } from '../../../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import type { StructuredAgentSessionHostDeps } from '../host/structured-agent-session-host-types'
+import type { AttachFlowInput } from '../acquisition/structured-agent-session-attach-flow'
+import { prepareOutsideAssistantProviderContext } from '../../../fork-assistant/assistant-outside-owner-context'
+import { keptProviderRelaySpawnToken } from '../../../provider-relay/app-provider-relays'
 
 /** null for unregistered agents or agents without permission modes. */
 export async function structuredAgentSessionLaunchPermission(
@@ -43,16 +46,29 @@ export function structuredAgentSessionInputCompilerPermission(
 }
 
 /** Read the live continuation at invocation, before ordinary asynchronous launch resolution. */
-export function structuredAgentSessionAttachPermission(
-  context: Pick<StructuredAgentSessionAttachContext, 'deps' | 'sessions'>,
+export function structuredAgentSessionAttachLaunch(
+  context: Pick<StructuredAgentSessionAttachContext, 'deps' | 'sessions' | 'now'>,
   options: { startedFor?: string },
-  lock: Pick<StructuredAgentSessionAttachLock, 'wait'>
-): (record: AgentSessionRecord) => Promise<AgentChatPermissionChoice | undefined> {
-  return async (record) =>
-    structuredAgentSessionInputCompilerPermission(
-      context.sessions.get(record.sessionId)?.journal,
-      options.startedFor
-    ) ??
-    (await lock.wait(structuredAgentSessionLaunchPermission(context.deps, record))) ??
-    undefined
+  lock: Pick<StructuredAgentSessionAttachLock, 'wait' | 'commit'>
+): Pick<AttachFlowInput, 'launchPermissionMode' | 'prepareProviderContext'> {
+  return {
+    launchPermissionMode: async (record) =>
+      structuredAgentSessionInputCompilerPermission(
+        context.sessions.get(record.sessionId)?.journal,
+        options.startedFor
+      ) ??
+      (await lock.wait(structuredAgentSessionLaunchPermission(context.deps, record))) ??
+      undefined,
+    prepareProviderContext: (record) =>
+      lock.commit(() =>
+        prepareOutsideAssistantProviderContext(
+          context.deps.store,
+          record,
+          context.sessions.get(record.sessionId)?.journal,
+          options.startedFor,
+          context.now(),
+          () => keptProviderRelaySpawnToken(record.sessionId) !== null
+        )
+      )
+  }
 }

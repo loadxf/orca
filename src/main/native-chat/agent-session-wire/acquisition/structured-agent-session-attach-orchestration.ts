@@ -32,7 +32,7 @@ import type {
   StructuredAgentSessionAttachOptions
 } from './structured-agent-session-attach-context'
 import { structuredAgentSessionConversationFence } from '../host/structured-agent-session-provider-child'
-import { structuredAgentSessionAttachPermission } from '../options/structured-agent-session-launch-permission'
+import { structuredAgentSessionAttachLaunch } from '../options/structured-agent-session-launch-permission'
 import { isStructuredAgentSessionStartupExpired } from '../startup/structured-agent-session-startup-attempt-contract'
 import {
   heldStructuredAgentSessionAttachLock,
@@ -225,7 +225,7 @@ async function runAttachUnderAbort(
         return context.runtimeState.startupAttempts.track(sessionId, startup)
       },
       ...(options.startupOptions ? { startupOptions: options.startupOptions } : {}),
-      launchPermissionMode: structuredAgentSessionAttachPermission(context, options, lock),
+      ...structuredAgentSessionAttachLaunch(context, options, lock),
       assertNoTerminalWriter: async (record) => {
         await lock.wait(Promise.resolve(context.deps.assertNoTerminalWriter?.(record)))
       },

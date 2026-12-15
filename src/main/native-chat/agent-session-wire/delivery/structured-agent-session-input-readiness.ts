@@ -70,6 +70,7 @@ export async function assertStructuredAgentSessionInputReady(input: {
   const { deps, sessionId, session, binding, next, disposed, signal } = input
   const work = await deps.currentWork(sessionId)
   const waits = await structuredAutomaticMailWaits(session.journal, next, work)
+  const outside = await deps.outsideInputMode?.(sessionId, next)
   const stopping = await deps.stopping(sessionId)
   const current = deps.sessions.get(sessionId) === session && session.child === binding
   if (
@@ -96,7 +97,7 @@ export async function assertStructuredAgentSessionInputReady(input: {
       )
     })
   }
-  if (waits) {
+  if (waits || outside === 'replace' || outside === 'unproved') {
     throw new StructuredAgentSessionInputNotAdmitted({
       state: 'rejected',
       ...agentSessionFailureWords(

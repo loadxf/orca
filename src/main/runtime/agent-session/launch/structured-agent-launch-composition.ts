@@ -20,6 +20,7 @@ import {
 } from '../../../native-chat/conversation-files/native-chat-visuals-delivery'
 import { resolveAgentSessionLaunchDirectory } from './agent-session-launch-directory'
 import { bindAssistantProviderLaunch } from '../../../fork-assistant/assistant-owner-input'
+import { outsideOwnerLaunch } from '../../../fork-assistant/assistant-outside-owner-launch'
 import type { AgentSessionRecordStore } from '../records/agent-session-record-store'
 import type { StructuredAgentAdapterContext } from '../installation/structured-agent-runtime-registration-types'
 import {
@@ -206,7 +207,10 @@ async function composedPart<L>(
   })
   let environments = readEnvironments()
   const refresh = sources.refreshAfterMissingProgram
-  const readOnly = sources.readOnlySession?.(record.sessionId) ?? null
+  const restriction = sources.readOnlySession?.(record.sessionId) ?? null
+  const outsideOwner = !read && restriction === 'reply-only' && !!outsideOwnerLaunch(record)
+  const readOnly = outsideOwner ? null : restriction
+  const launchPermission = readOnly || outsideOwner ? 'ask' : permissionMode
   const toolFree = toolFreeSession(readOnly)
   const basis: StructuredAgentLaunchBasis = {
     record,
@@ -259,7 +263,7 @@ async function composedPart<L>(
         }
       : {}),
     // Ask, whatever the chat chose: the agent's part answers its asks from the read-only allow-list.
-    ...(readOnly ? { permissionMode: 'ask' as const } : permissionMode ? { permissionMode } : {}),
+    ...(launchPermission ? { permissionMode: launchPermission } : {}),
     readOnly,
     toolFree
   }

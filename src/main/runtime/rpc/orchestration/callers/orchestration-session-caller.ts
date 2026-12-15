@@ -282,7 +282,7 @@ function bindDeclaredCaller(
     return values
   }
   if (declared !== undefined && !declaredNamesCaller(declared, caller, db)) {
-    throw consumerFenced(caller, String(declared))
+    throw consumerFenced(caller, String(declared), method === 'orchestration.reply')
   }
   // Check restart fallback may use only the session's own pane key.
   if (values.terminalPaneKey !== undefined && values.terminalPaneKey !== caller.paneKey) {
@@ -292,10 +292,15 @@ function bindDeclaredCaller(
   return values
 }
 
-function consumerFenced(caller: OrchestrationSessionCaller, declared: string): OrchestrationError {
+function consumerFenced(
+  caller: OrchestrationSessionCaller,
+  declared: string,
+  reply = false
+): OrchestrationError {
+  const guidance = reply ? ' Omit --from to reply as this chat, using the original message ID.' : ''
   return new OrchestrationError(
     'consumer_fenced',
-    `This caller is agent session ${caller.sessionId} and cannot act as ${declared}. No effects were applied.`,
+    `This caller is agent session ${caller.sessionId} and cannot act as ${declared}. No effects were applied.${guidance}`,
     NO_EFFECTS
   )
 }

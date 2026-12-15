@@ -27,6 +27,7 @@ import {
 import { releaseAgentSessionOwnerAfterSurfaceClose } from '../ownership/agent-session-surface-release-transition'
 import {
   recordAgentSessionInstructionsKey,
+  withoutAgentSessionInstructionsKey,
   withOpenedAgentSessionInstructionsKey,
   type AgentSessionInstructionsReceipt
 } from './agent-session-instructions-receipt'
@@ -43,6 +44,7 @@ import {
   setAgentSessionRecordUserName,
   type AgentSessionUserNameWrite
 } from './agent-session-record-conversation-name'
+import { agentSessionRefusalError } from '../../../../shared/agent-session/failures/agent-session-wire-refusals'
 
 type WithoutRecord<F extends (...args: never[]) => unknown> = Omit<Parameters<F>[0], 'record'>
 
@@ -61,6 +63,13 @@ export type AgentSessionRecordCommand =
   | { kind: 'pick-option'; args: AgentSessionOptionPick }
   | { kind: 'ran-options'; args: AgentSessionRanOptions }
   | { kind: 'process'; args: WithoutRecord<typeof commitAgentSessionProcessIdentity> }
+  | {
+      kind: 'fresh-provider-context'
+      fence: number
+      spawnToken: string
+      outsideOwner: boolean
+      now: number
+    }
   | {
       kind: 'prove'
       args: Parameters<ReturnType<typeof createAgentSessionOwnerProof>>[0]
@@ -112,6 +121,28 @@ export function applyAgentSessionRecordCommand(
 } {
   let next: AgentSessionRecord
   switch (command.kind) {
+    case 'fresh-provider-context':
+      if (
+        record.lease.runtimeFence !== command.fence ||
+        record.lease.claimStatus !== 'reserved' ||
+        record.lease.ownerProcess !== null ||
+        record.lease.reservedSpawnToken !== command.spawnToken
+      ) {
+        throw agentSessionRefusalError('agent_session_ownership_unknown', {
+          reason: 'spawnIdentityMismatch'
+        })
+      }
+      next = {
+        ...withoutAgentSessionInstructionsKey(record),
+        providerHandleChain: [],
+        providerContextBoundary: {
+          operationId: `${command.outsideOwner ? 'outside-owner' : 'outside-reply'}:${command.fence}`,
+          afterFence: command.fence - 1,
+          clearedAt: command.now
+        },
+        updatedAt: command.now
+      }
+      break
     case 'name':
       next = setAgentSessionRecordConversationName(record, command.name, command.now)
       break

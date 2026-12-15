@@ -1,4 +1,5 @@
 import { createFreshInputAdmission } from './structured-agent-session-fresh-input-admission'
+import { isolatesOutsideAssistantContext } from '../../../fork-assistant/assistant-outside-owner-launch'
 import { StructuredAgentSessionInputNotAdmitted } from './structured-agent-session-input-admission'
 import { waitForPromiseWithSignal } from '../../../../shared/concurrency/abort-signal-reason'
 import type { AgentJournalSubmission } from '../../../../shared/agent-session/journal/agent-session-journal-types'
@@ -41,6 +42,8 @@ export async function beginStructuredAgentSessionInputHandover(
   next: AgentJournalSubmission,
   isDisposed: () => boolean
 ): Promise<StructuredAgentSessionPendingHandover | null> {
+  const record = deps.record(sessionId)
+  const isolated = record !== null && isolatesOutsideAssistantContext(record)
   let binding = awaitedChild
   let recorder = deps.recordRanOptions?.(sessionId, binding.fence)
   const ownsInput = () => deps.sessions.get(sessionId) === session
@@ -82,7 +85,8 @@ export async function beginStructuredAgentSessionInputHandover(
       agents: deps.agents,
       failureTextContext: failureTextContext,
       record: () => deps.record(sessionId),
-      turnContext: deps.turnContext,
+      turnContext: isolated ? undefined : deps.turnContext,
+      ...(isolated ? { isolateInputHistory: true as const } : {}),
 
       admitFreshInput: createFreshInputAdmission(
         deps,

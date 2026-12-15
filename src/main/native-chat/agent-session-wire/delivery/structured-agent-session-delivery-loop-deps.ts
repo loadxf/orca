@@ -63,6 +63,10 @@ export type StructuredAgentSessionDeliveryLoopDeps = {
   failureTextContext: (sessionId: string) => Promise<AgentSessionFailureWordsContext>
   logger: StructuredAgentSessionLogger
   record: (sessionId: string) => AgentSessionRecord | null
+  outsideInputMode?: (
+    sessionId: string,
+    next: AgentJournalSubmission
+  ) => Promise<'restricted' | 'owner' | 'replace' | 'unproved' | undefined>
   recordProviderInput?: (
     sessionId: string,
     child: StructuredAgentSessionProviderChild,

@@ -29,6 +29,7 @@ export function applyJournalDomainDispatchCommand(
   const scope = new JournalSqlScope(db, target.sessionId, target.epoch)
   const submission = journalDomainSubmission(scope, input.clientMessageId)
   const canCarry =
+    !input.omitStoppedHistory &&
     input.turnScope.kind === 'thread' &&
     submission &&
     agentSessionSendDeliversStoppedHistory(submission, input.body) &&
