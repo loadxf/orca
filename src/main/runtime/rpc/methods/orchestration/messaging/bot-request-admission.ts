@@ -47,7 +47,7 @@ import { handoffMailbox } from '../../../../orchestration/dock/worker-dock-deleg
 
 export type SendParamsInput = Pick<
   z.infer<typeof SendParams>,
-  'subject' | 'body' | 'type' | 'priority' | 'threadId' | 'item'
+  'subject' | 'body' | 'type' | 'priority' | 'threadId' | 'item' | 'delegation'
 >
 
 export type SendBotRequestArgs = ActingMail & {

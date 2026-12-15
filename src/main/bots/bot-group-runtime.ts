@@ -220,16 +220,22 @@ export class BotGroupRuntime {
     return group
   }
 
-  create = (input: z.infer<typeof BotGroupCreate>) => createBotGroup(this, input).then(this.named)
-  update = (input: z.infer<typeof BotGroupUpdate>) => updateBotGroup(this, input).then(this.named)
-  delete = (groupId: string) => deleteBotGroup(this, groupId)
+  create = (input: z.infer<typeof BotGroupCreate>, beforeEffect?: () => void) =>
+    createBotGroup(this, input, beforeEffect).then(this.named)
+  update = (input: z.infer<typeof BotGroupUpdate>, beforeEffect?: () => void) =>
+    updateBotGroup(this, input, beforeEffect).then(this.named)
+  delete = (groupId: string, beforeEffect?: () => void) =>
+    deleteBotGroup(this, groupId, beforeEffect)
   removeBot = (botId: string) => removeBotFromGroups(this, botId)
   send = (input: z.infer<typeof BotGroupSend>, options?: SendBotGroupMessageOptions) =>
     sendBotGroupMessage(this, input, options)
-  newThread = (groupId: string) =>
-    createBotGroupThread(this, groupId).then((made) => ({ ...made, group: this.named(made.group) }))
-  renameThread = (input: z.infer<typeof BotGroupRenameThread>) =>
-    renameBotGroupThread(this, input).then(this.named)
+  newThread = (groupId: string, beforeEffect?: () => void) =>
+    createBotGroupThread(this, groupId, beforeEffect).then((made) => ({
+      ...made,
+      group: this.named(made.group)
+    }))
+  renameThread = (input: z.infer<typeof BotGroupRenameThread>, beforeEffect?: () => void) =>
+    renameBotGroupThread(this, input, beforeEffect).then(this.named)
   read = (groupId: string, beforeSequence?: number, threadId?: string) =>
     readBotGroup(this, groupId, beforeSequence, threadId)
   stop = (groupId: string, botId?: string, threadId?: string) =>

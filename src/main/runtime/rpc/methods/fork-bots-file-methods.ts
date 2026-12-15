@@ -1,6 +1,10 @@
 import { ForkFileChat } from '../../../../shared/fork-bots/fork-file-chat-types'
 import { ForkApproveProjectJoin } from '../../../../shared/fork-bots/fork-project-join-card'
 import { forkCallerOf } from '../../../fork-bots/fork-caller'
+import {
+  assertWillyAuthorityCurrent,
+  willyAuthority
+} from '../../../fork-assistant/willy-owner-authority'
 import { fileCallerChat, fileChatOnto } from '../../../fork-bots/fork-file-chat'
 import {
   approveProjectJoin,
@@ -44,7 +48,8 @@ export const FORK_BOTS_FILE_METHODS = [
       }
       approvingJoins.add(params.offerId)
       try {
-        const request = approveProjectJoin(store, catalog, forkCallerOf(context), params.offerId)
+        const caller = forkCallerOf(context)
+        const request = approveProjectJoin(store, catalog, caller, params.offerId)
         const bot = runtime.bots.list().find((entry) => entry.id === request.botId)
         const project = catalog.getProjects().find((entry) => entry.id === request.projectId)
         if (!bot || !project) {
@@ -53,11 +58,17 @@ export const FORK_BOTS_FILE_METHODS = [
         const filed =
           request.filed ?? (await fileChatOnto({ runtime, store, catalog }, bot, project, request))
         recordProjectJoinFiled(store, params.offerId, filed)
+        assertWillyAuthorityCurrent(caller)
+        const approvedBy =
+          caller.kind === 'bot' && willyAuthority(caller, 'bots.fork.approveProjectJoin')
+            ? (runtime.bots.list().find((entry) => entry.id === caller.botId)?.name ??
+              'An authorized Orca bot')
+            : 'Your owner'
         const { sent } = await tellBotCardAnswer(
           runtime,
           bot.id,
           request.sessionId,
-          `Your owner approved the Join card: you are now on ${project.displayName}. ${filed.message}`
+          `${approvedBy} approved the Join card: you are now on ${project.displayName}. ${filed.message}`
         )
         finishProjectJoin(store, params.offerId)
         return { ...filed, sent }

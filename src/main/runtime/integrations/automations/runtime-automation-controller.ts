@@ -91,10 +91,10 @@ export class RuntimeAutomationController {
   }
 
   listRunsPage(automationId?: string, limit?: number, cursor?: string) {
-    if (this.store?.listAutomationRunsPage) {
-      return this.store.listAutomationRunsPage(automationId, limit, cursor)
-    }
-    return paginateAutomationRuns(this.listRuns(automationId), limit, cursor)
+    return (
+      this.store?.listAutomationRunsPage?.(automationId, limit, cursor) ??
+      paginateAutomationRuns(this.listRuns(automationId), limit, cursor)
+    )
   }
 
   listForScope(params: AutomationListParams = {}): AutomationListResult {
@@ -197,7 +197,8 @@ export class RuntimeAutomationController {
   async update(
     id: string,
     updates: RuntimeAutomationUpdateInput,
-    options?: AutomationUpdatePreconditions
+    options?: AutomationUpdatePreconditions,
+    beforeWrite?: (current: Automation) => void
   ): Promise<Automation> {
     const store = this.store
     if (!store?.updateAutomation) {
@@ -267,6 +268,7 @@ export class RuntimeAutomationController {
     const owner = current.bot ? { botId: current.bot.botId, current } : null
     return await this.webhooks.save(owner, patch.on, async (on) => {
       // Checked with the write, so a pass that read it earlier never overwrites a newer edit.
+      beforeWrite?.(this.show(id))
       assertBotPlacesUnchanged(this.show(id), options?.unchangedSince)
       assertAutomationBotAtWrite(store, updates.bot)
       const automation = updateAutomation(id, on ? { ...patch, on } : patch, {
@@ -321,12 +323,10 @@ export class RuntimeAutomationController {
     expectedOwner: AutomationOwnerPrecondition | undefined,
     operation: AutomationOwnerFenceOperation
   ): void {
-    if (!this.store?.assertAutomationOwnerFence) {
-      if (expectedOwner) {
-        throw new Error('runtime_unavailable')
-      }
-      return
+    if (this.store?.assertAutomationOwnerFence) {
+      this.store.assertAutomationOwnerFence({ id, expectedOwner, operation })
+    } else if (expectedOwner) {
+      throw new Error('runtime_unavailable')
     }
-    this.store.assertAutomationOwnerFence({ id, expectedOwner, operation })
   }
 }

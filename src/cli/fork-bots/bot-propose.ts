@@ -3,7 +3,7 @@
 import { readFile } from 'node:fs/promises'
 import type { CommandHandler } from '../dispatch/dispatch'
 import { getOptionalStringFlag, getRequiredStringFlag } from '../arguments/flags'
-import { printResult } from '../output/command-result-output'
+import { printIfHeld, printResult } from '../output/command-result-output'
 import { callBots, findBot } from '../bots/bot'
 import type { Bot } from '../../shared/bot-types'
 import { RuntimeClientError } from '../runtime/connection/types'
@@ -11,6 +11,33 @@ import { RuntimeClientError } from '../runtime/connection/types'
 const wrote = (value: { path?: string }) => `Wrote ${value.path ?? 'the file'}.`
 
 export const FORK_BOT_PROPOSE_HANDLERS: Record<string, CommandHandler> = {
+  'bot settings project': async ({ flags, client, json }) => {
+    const bot = await findBot(client, getRequiredStringFlag(flags, 'bot'))
+    const action = getRequiredStringFlag(flags, 'action')
+    if (action !== 'add' && action !== 'remove') {
+      throw new RuntimeClientError('invalid_argument', 'Use add or remove.')
+    }
+    const result = await callBots(client, 'bots.fork.setBotProject', {
+      botId: bot.id,
+      projectId: getRequiredStringFlag(flags, 'project-id'),
+      assigned: action === 'add'
+    })
+    printResult(result, json, () => `Saved project membership for ${bot.name}.`)
+  },
+  'bot settings skill': async ({ flags, client, json }) => {
+    const bot = await findBot(client, getRequiredStringFlag(flags, 'bot'))
+    const action = getRequiredStringFlag(flags, 'action')
+    if (action !== 'enable' && action !== 'disable') {
+      throw new RuntimeClientError('invalid_argument', 'Use enable or disable.')
+    }
+    const result = await callBots(client, 'bots.fork.setBotSkill', {
+      botId: bot.id,
+      repoId: getRequiredStringFlag(flags, 'repo-id'),
+      skill: getRequiredStringFlag(flags, 'skill'),
+      on: action === 'enable'
+    })
+    printResult(result, json, () => `Saved the project skill setting for ${bot.name}.`)
+  },
   'bot model set': async ({ flags, client, json }) => {
     const model = getOptionalStringFlag(flags, 'model')
     const effort = getOptionalStringFlag(flags, 'effort')
@@ -23,6 +50,9 @@ export const FORK_BOT_PROPOSE_HANDLERS: Record<string, CommandHandler> = {
       updates: {},
       launchSelection: { model, effort }
     })
+    if (printIfHeld(result, json)) {
+      return
+    }
     const saved = result.result.bot.launch
     if ((model && saved?.model !== model) || (effort && saved?.options?.effort !== effort)) {
       throw new RuntimeClientError('invalid_argument', 'Orca did not save that model or effort.')

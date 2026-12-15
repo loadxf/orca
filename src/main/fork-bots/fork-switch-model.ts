@@ -17,6 +17,7 @@ import { continueChatWithModel, readSwitchableChat } from './fork-continue-with-
 import { CHAT_SEED_CLOSING } from '../../shared/fork-bots/fork-chat-seed'
 import { chatContextPrompt, chatTranscriptPath } from './fork-chat-earlier'
 import { assertForkOwner } from './fork-owner-only'
+import { assertWillyAuthorityCurrent } from '../fork-assistant/willy-owner-authority'
 import type { ForkCaller } from './fork-caller'
 
 type Deps = { runtime: OrcaRuntimeService; catalog: ProjectCatalog }
@@ -124,6 +125,7 @@ export async function switchChatModel(
       ...Object.entries(targetLaunch?.options ?? {}).filter(([key]) => key !== 'model')
     ]
     for (const [key, value] of picks) {
+      assertWillyAuthorityCurrent(caller)
       const written = await host.setOption(
         { callerKey: CALLER_KEY },
         {

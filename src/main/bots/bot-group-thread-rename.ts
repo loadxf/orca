@@ -7,9 +7,11 @@ import type { BotGroupRuntime } from './bot-group-runtime'
  *  so the revision stays and posts composed before it still send. */
 export function renameBotGroupThread(
   groups: BotGroupRuntime,
-  input: z.infer<typeof BotGroupRenameThread>
+  input: z.infer<typeof BotGroupRenameThread>,
+  beforeEffect?: () => void
 ): Promise<BotGroup> {
   return runKeyedSerializedOperation(groups.queues, input.groupId, async () => {
+    beforeEffect?.()
     const previous = groups.store.get(input.groupId)
     // Refuses a thread that is no longer in the group.
     botGroupRoom(previous, input.threadId)

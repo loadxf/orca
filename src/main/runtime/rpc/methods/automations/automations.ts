@@ -18,6 +18,11 @@ import { automationForClient, readsGoogleRules } from '../../google-rules-for-cl
 import { targetInCallerChat } from './runs-in-caller-chat'
 import type { Automation } from '../../../../../shared/automations/automation-definition'
 import { onceClaimed } from '../../../../../shared/automation-once'
+import { forkCallerOf } from '../../../../fork-bots/fork-caller'
+import {
+  assertWillyAuthorityCurrent,
+  willyAuthority
+} from '../../../../fork-assistant/willy-owner-authority'
 
 function mutationOwner(
   id: string,
@@ -136,11 +141,34 @@ export const AUTOMATION_METHODS = [
     params: AutomationUpdate,
     handler: async (params, context) => {
       refuseFromLookAround(params.callerSessionId, context)
-      const automation = await context.runtime.updateAutomation(params.id, params.updates, {
-        expectedOwner: mutationOwner(params.id, params.expectedOwner, context),
-        destination: params.destination,
-        expectedWorkspaceMode: params.expectedWorkspaceMode
-      })
+      const actor = forkCallerOf(context)
+      const beforeWrite = willyAuthority(actor, 'automation.update')
+        ? (current: Automation) => {
+            assertWillyAuthorityCurrent(actor)
+            if (
+              current.executionTargetType !== 'local' ||
+              current.schedulerOwner !== 'local_host_service' ||
+              !current.bot ||
+              current.on?.length ||
+              current.once ||
+              current.sourceContext
+            ) {
+              throw new InvalidArgumentError(
+                'Select an existing local bot schedule without event or account bindings.'
+              )
+            }
+          }
+        : undefined
+      const automation = await context.runtime.updateAutomation(
+        params.id,
+        params.updates,
+        {
+          expectedOwner: mutationOwner(params.id, params.expectedOwner, context),
+          destination: params.destination,
+          expectedWorkspaceMode: params.expectedWorkspaceMode
+        },
+        beforeWrite
+      )
       const caller = chatOfCaller(params.callerSessionId, context)
       recordAutomationSavedCard(caller, 'updated', automation)
       return { automation: automationForClient(automation, context) }

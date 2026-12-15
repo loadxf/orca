@@ -118,7 +118,14 @@ export async function scenario() {
     },
     hostDeps: (value) => {
       records = value
-      installForkSessionBots({ bots: () => bots, db: () => db, records: () => records })
+      installForkSessionBots({
+        bots: () => bots,
+        db: () => db,
+        records: () => ({
+          getRecord: (id) => records.getConversation(id),
+          listRecords: () => records.listConversations()
+        })
+      })
       return {
         mintSpawnToken: randomUUID,
         queuedAgentMessageOwed: (sessionId, from) => lane.owedNow(sessionId, from, db)

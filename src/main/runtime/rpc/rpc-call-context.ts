@@ -31,6 +31,7 @@ import { resolveStructuredWorkerIdentityForSession } from '../orchestration/term
 import { noteAssistantOutsideRead } from '../../fork-assistant/assistant-outside-note-reads'
 import { assistantBotId } from '../../fork-assistant/assistant-mark'
 import { willyAuthority, willyBusinessRoute } from '../../fork-assistant/willy-owner-authority'
+import { isWillyDelegatedMethod } from '../../fork-assistant/willy-delegated-action'
 import { WILLY_BOT_ID } from '../../fork-assistant/willy-owner-identity'
 import { willyDelegation } from '../../fork-assistant/willy-delegation'
 
@@ -69,8 +70,8 @@ export function guardedRpcCallContext(
       (ownerTurnRoute(request.method) ||
         (caller.botId === WILLY_BOT_ID && willyBusinessRoute(request.method, params)) ||
         checksAssistantCodingRole(request.method, request.params, caller.botId))) ||
-      (context.localAgentSocket &&
-        (request.method === 'bots.update' || request.method === 'bots.fork.proposeSoul') &&
+      (context.localAgentSocket === true &&
+        isWillyDelegatedMethod(request.method) &&
         willyDelegation()?.forSession(caller.sessionId) !== undefined))
   if (!candidate) {
     assertAssistantSettingsCaller(request.method, request.params, context)

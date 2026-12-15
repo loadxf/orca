@@ -40,6 +40,21 @@ export const FORK_BOT_COMMAND_SPECS: CommandSpec[] = [
     notes: ['The host validates the selection against the bot’s agent. Pass at least one choice.']
   },
   {
+    path: ['bot', 'settings', 'project'],
+    summary: 'Add or remove a bot from a project',
+    usage: 'orca bot settings project <add|remove> --bot <name or id> --project-id <id> [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'action', 'bot', 'project-id'],
+    positionalArgs: ['action']
+  },
+  {
+    path: ['bot', 'settings', 'skill'],
+    summary: 'Enable or disable a project skill for a bot',
+    usage:
+      'orca bot settings skill <enable|disable> --bot <name or id> --repo-id <id> --skill <name> [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'action', 'bot', 'repo-id', 'skill'],
+    positionalArgs: ['action']
+  },
+  {
     path: ['bot', 'propose-soul'],
     summary: 'Change a bot’s SOUL.md',
     usage: 'orca bot propose-soul --bot <name> --file <SOUL.md> [--reason <text>] [--json]',
@@ -50,12 +65,12 @@ export const FORK_BOT_COMMAND_SPECS: CommandSpec[] = [
   },
   {
     path: ['bot', 'propose-skill'],
-    summary: 'Give another bot a skill (the assistant asks your owner first)',
+    summary: 'Give a bot a skill',
     usage:
       'orca bot propose-skill --bot <name> --skill <name> --file <SKILL.md> [--reason <text>] [--json]',
     allowedFlags: [...GLOBAL_FLAGS, 'bot', 'skill', 'file', 'reason'],
     notes: [
-      'Writes skills/<name>/SKILL.md in that bot’s home, replacing one of the same name. From the assistant it waits for your owner’s OK.'
+      'Writes skills/<name>/SKILL.md in that bot’s home. An assistant without verified authority asks your owner first.'
     ]
   }
 ]

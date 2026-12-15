@@ -1,4 +1,5 @@
 import type { BotUpdateParams } from '../../../../shared/rpc-contract/bots-params'
+import type { Bot } from '../../../../shared/bot-types'
 import { ownerOnly } from './bots-caller-gates'
 import { assertForkBotAgentFenceable } from '../../../fork-bots/fork-fenceable-agents'
 import { dropUnreadBotRequests } from './orchestration/messaging/bot-request-outcome'
@@ -18,13 +19,27 @@ import { assistantOwnerUsesSharedRoute } from '../../../fork-assistant/assistant
 import { resolveBotLaunchSelection } from './bot-launch-selection'
 import { isDeepStrictEqual } from 'node:util'
 
-export async function updateBot(params: BotUpdateParams, context: RpcContext) {
+export async function updateBot(
+  params: BotUpdateParams,
+  context: RpcContext,
+  assertTarget?: (bot: Bot) => void
+) {
   const human = humanBotUpdate(params.updates)
   if (human) {
     ownerOnly(context, human)
   }
   assertForkBotAgentFenceable(params.botId, params.updates.agent)
   const caller = forkCallerOf(context)
+  if (
+    params.updates.paused !== undefined &&
+    caller.kind === 'bot' &&
+    (caller.agent || caller.botId !== params.botId) &&
+    !willyAuthority(caller, 'bots.update') &&
+    !assistantOwnerUsesSharedRoute(context) &&
+    !assertTarget
+  ) {
+    throw new InvalidArgumentError('Pausing another bot requires a verified owner request.')
+  }
   const ownLaunchReset =
     caller.kind === 'bot' &&
     caller.botId === params.botId &&
@@ -61,9 +76,10 @@ export async function updateBot(params: BotUpdateParams, context: RpcContext) {
       }
       return { launch }
     }
-  } else if (willyAuthority(caller, 'bots.update')) {
-    edit = () => {
+  } else if (assertTarget || willyAuthority(caller, 'bots.update')) {
+    edit = (current) => {
       assertWillyAuthorityCurrent(caller)
+      assertTarget?.(current)
       return params.updates
     }
   }

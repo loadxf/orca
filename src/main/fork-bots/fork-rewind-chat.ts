@@ -90,7 +90,7 @@ export async function rewindChatInNewRecord(
   })
   // The chat has already moved: a send that fails leaves the message in the new chat's composer.
   const resent = request.resend === true && (await sendAgain(host, continued.sessionId, blocks))
-  return { ...continued, blocks, resent }
+  return { ...continued, blocks: caller.kind === 'bot' ? [] : blocks, resent }
 }
 
 async function sendAgain(

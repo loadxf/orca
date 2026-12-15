@@ -50,6 +50,7 @@ import { isOrcaSessionId } from '../../shared/agent-session/identity/orca-sessio
 import { createChatOrcaSessionIdResolver } from '../runtime/orchestration/addressing/session-lineage/canonical-orca-session-id'
 import { assertForkSwitchFenceable, forkSwitchKeepsClaude } from './fork-fenceable-agents'
 import { assertForkOwner } from './fork-owner-only'
+import { assertWillyAuthorityCurrent } from '../fork-assistant/willy-owner-authority'
 import type { ForkCaller } from './fork-caller'
 import { recordedAssistantChatKind } from '../fork-assistant/assistant-chat-kind'
 
@@ -212,12 +213,19 @@ export async function continueChatWithModel(
       transcriptPath: await chatTranscriptPath(host, record)
     }))
   const sessionId = randomUUID()
+  assertWillyAuthorityCurrent(caller)
   // Made at rest while the old chat still runs: an agent that cannot take a chat changes nothing.
   await startContinuation(runtime, record, ownBot, request, sessionId).catch(async (error) => {
     await discardContinuation(runtime, sessionId)
     throw error
   })
   const switchChat = async (): Promise<void> => {
+    try {
+      assertWillyAuthorityCurrent(caller)
+    } catch (error) {
+      await discardContinuation(runtime, sessionId)
+      throw error
+    }
     // Stopped before the new one runs, so the two never work at once.
     const closed = await closeBotSession(runtime, record.sessionId)
     if (!closed.stopped) {

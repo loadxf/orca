@@ -128,6 +128,7 @@ it('validates model and effort against the provider and keeps compatible launch 
           {
             id: 'claude-alt',
             label: 'Fixture alternate',
+            isDefault: false,
             efforts: [{ value: 'low', label: 'Low' }],
             supportsFastMode: true
           }
@@ -172,7 +173,7 @@ it('validates model and effort against the provider and keeps compatible launch 
   vi.mocked(profile.getBots).mockReturnValue(bots)
   vi.spyOn(runtime, 'structuredAgentModelCatalog').mockResolvedValue(
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the RPC only reads the provider listing.
-    (await runtimeFixture.structuredAgentModelCatalog()) as NonNullable<
+    (await runtimeFixture.structuredAgentModelCatalog()) as unknown as NonNullable<
       Awaited<ReturnType<typeof runtime.structuredAgentModelCatalog>>
     >
   )
@@ -214,7 +215,7 @@ it('requires the grant-bound provider input to apply one delegated SOUL and refu
   const body = {
     ...ownerMessage,
     typedBy: undefined,
-    from: { kind: 'agent' as const, label: 'Willy' }
+    from: { kind: 'agent' as const, senders: [], orchestration: null }
   }
   const operationId = randomUUID()
   noteWillyDelegatedInput(FOREMAN, operationId, body, grant)
@@ -301,7 +302,7 @@ it('sends only a bot-attributed navigation intent to the trusted renderer', asyn
   // The trusted renderer is the external boundary. The method still performs real RPC admission.
   vi.spyOn(desktop, 'getTrustedUIRendererWebContents').mockReturnValue(
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the handler uses only WebContents.send.
-    { send } as ReturnType<typeof desktop.getTrustedUIRendererWebContents>
+    { send } as unknown as ReturnType<typeof desktop.getTrustedUIRendererWebContents>
   )
   expect(await botCall('computer.openOrcaBotSettings', undefined, FOREMAN)).toMatchObject({
     ok: false

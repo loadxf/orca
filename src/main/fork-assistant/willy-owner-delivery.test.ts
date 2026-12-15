@@ -264,10 +264,15 @@ it.skipIf(process.platform !== 'win32').each(['revoke', 'switch off'])(
           origin: 'probe',
           fetchedAt: 1,
           models: [
-            { id: 'fixture-codex', label: 'Fixture', efforts: [{ value: 'high', label: 'High' }] }
+            {
+              id: 'fixture-codex',
+              label: 'Fixture',
+              isDefault: true,
+              efforts: [{ value: 'high', label: 'High' }]
+            }
           ]
         })
-      } as AgentModelCatalogService)
+      } as unknown as AgentModelCatalogService)
       expect(await pending).toMatchObject({
         ok: false,
         error: { message: /assistant_authority_expired/ }

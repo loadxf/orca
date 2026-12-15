@@ -6,8 +6,7 @@ import {
   botItemEventId,
   isOpenBotItemStatus,
   type BotItemCommentImage,
-  type BotItemCommentSkill,
-  type BotItemStatus
+  type BotItemCommentSkill
 } from '../../shared/bots/bot-items'
 import { BOT_ITEM_SNOOZE_MAX_MS } from '../../shared/bots/bot-item-snooze'
 import { BotItemError } from './bot-item-error'
@@ -15,7 +14,11 @@ import { BotItemsWrites } from './bot-items-writes'
 import {
   assertBotItemText,
   botItemWaitText,
+  type BotItemBotActor,
   type BotItemOwnerActor,
+  type BotItemOwnerStatusInput,
+  type BotItemOwnerOutcome,
+  type BotItemOwnerSnoozeInput,
   type BotItemWriteOutcome
 } from './bot-items-input'
 import { eventRecordOf } from './bot-items-rows'
@@ -23,24 +26,6 @@ import { skippedQuestionsOf } from './bot-item-waiting-ask-keep'
 import type { BotItemEventRecord, BotItemMail, BotItemRecord } from './bot-items-schema'
 
 const OWED_MAIL_PAGE = 50
-
-export type BotItemOwnerStatusInput = {
-  uids: readonly string[]
-  to: BotItemStatus
-  reason?: string
-  comment?: string
-  /** With Waiting, which needs it: what it waits on. */
-  note?: string
-}
-
-export type BotItemOwnerOutcome = { uid: string; eventId: number | null; woke: boolean }
-
-export type BotItemOwnerSnoozeInput = {
-  /** Each item with the newest event by anyone but the owner that the owner's view showed. */
-  items: readonly { uid: string; othersLastEventId: number }[]
-  /** Null brings the items back. */
-  until: number | null
-}
 
 export class BotItemsOwner extends BotItemsWrites {
   /** `images` were admitted and claimed on the host first; attachments alone make a comment.
@@ -194,11 +179,17 @@ export class BotItemsOwner extends BotItemsWrites {
   /** One status for every item named, each its own event, in one transaction. */
   ownerStatus(
     input: BotItemOwnerStatusInput,
-    actor: BotItemOwnerActor,
+    actor: BotItemOwnerActor | BotItemBotActor,
     now = Date.now()
   ): { items: BotItemOwnerOutcome[] } {
     assertBotItemText('note', input.reason)
     assertBotItemText('text', input.comment)
+    if (actor.kind === 'bot' && input.comment !== undefined) {
+      throw new BotItemError(
+        'invalid_argument',
+        'An owner status comment requires its human author.'
+      )
+    }
     const wait =
       input.to === 'waiting'
         ? botItemWaitText(input.note, {
@@ -215,13 +206,14 @@ export class BotItemsOwner extends BotItemsWrites {
     uid: string,
     input: BotItemOwnerStatusInput,
     wait: string | null,
-    actor: BotItemOwnerActor,
+    actor: BotItemOwnerActor | BotItemBotActor,
     now: number
   ): BotItemOwnerOutcome {
     const item = this.requireItem(uid)
-    const comment = input.comment?.trim()
-      ? this.writeOwnerComment(item, input.comment, actor, now)
-      : null
+    const comment =
+      actor.kind === 'owner' && input.comment?.trim()
+        ? this.writeOwnerComment(item, input.comment, actor, now)
+        : null
     if (item.status === input.to && (wait === null || wait === this.waitText(item))) {
       if (comment !== null) {
         this.endSnooze(uid, actor, now)
@@ -243,7 +235,7 @@ export class BotItemsOwner extends BotItemsWrites {
    *  when the bot moved an item after the owner's view read it, so a new question is never hidden unseen. */
   ownerSnooze(
     input: BotItemOwnerSnoozeInput,
-    actor: BotItemOwnerActor,
+    actor: BotItemOwnerActor | BotItemBotActor,
     now = Date.now()
   ): { items: { uid: string; eventId: number | null }[] } {
     const { until } = input

@@ -2,6 +2,7 @@ import type { RuntimeTerminalCreate } from '../../../../../../../../shared/termi
 /** Create PTY worktrees agent-first; structured workers create sessions afterwards without startup agents. Setup/default tabs/lineage stay identical. */
 
 import type { AgentLaunchPreferences } from '../../../../../../../../shared/agent-session/lifecycle/operations/agent-session-host-authority'
+import type { WillyDelegationScope } from '../../../../../../../../shared/fork-assistant/willy-delegation-scope'
 import type { TuiAgent } from '../../../../../../../../shared/agent-launch/catalog/tui-agent'
 import { suggestCreatureNameForPaths } from '../../../../../../../../shared/worktree/naming/worktree-name-suggestion'
 import type { OrcaRuntimeService } from '../../../../../../orca-runtime'
@@ -135,6 +136,7 @@ export async function createWorkerWorktree(args: {
     comment?: string
     setup?: 'run' | 'skip' | 'inherit'
     from: string
+    delegation?: WillyDelegationScope
   }
   agent: TuiAgent
   /** Structured creation skips startup agent and TUI trust presets: no PTY menu can consume its first paste. Setup/default tabs still run, matching renderer chat creates. */

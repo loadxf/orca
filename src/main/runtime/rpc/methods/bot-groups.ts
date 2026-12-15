@@ -13,6 +13,11 @@ import { runtimeBotGroups } from '../../../bots/bot-group-runtime'
 import { defineMethod, type RpcContext } from '../core'
 import { forkProjectRoomEdit } from '../../../fork-bots/fork-project-room-guard'
 import { pairedDeviceCountsAsOwner } from '../../../fork-pairing/owner-caller'
+import { forkCallerOf } from '../../../fork-bots/fork-caller'
+import {
+  assertWillyAuthorityCurrent,
+  willyAuthority
+} from '../../../fork-assistant/willy-owner-authority'
 
 /** Rooms are run by their human owner, on the desktop or a paired device (where Orca has its window,
  *  only a phone marked as the owner's). */
@@ -27,6 +32,23 @@ export function assertBotGroupOwner(context: Pick<RpcContext, 'caller'>): void {
   throw new Error(
     'Use the group chat as its human owner. Bots use the explicit question or handoff action.'
   )
+}
+
+function localGroupMutation(context: RpcContext, method: string, groupId?: string) {
+  const caller = forkCallerOf(context)
+  if (!willyAuthority(caller, method)) {
+    assertBotGroupOwner(context)
+  }
+  return () => {
+    assertWillyAuthorityCurrent(caller)
+    if (
+      willyAuthority(caller, method) &&
+      groupId &&
+      runtimeBotGroups(context.runtime).store.get(groupId).remoteMembers?.length
+    ) {
+      throw new Error('Use the Orca window to manage a group with paired bots.')
+    }
+  }
 }
 
 /** Bots on other computers join or leave only from this computer's own window. */
@@ -55,9 +77,9 @@ export const BOT_GROUP_METHODS = [
     permission: 'workspace',
     params: BotGroupCreate,
     handler: async (params, context) => {
-      assertBotGroupOwner(context)
+      const beforeEffect = localGroupMutation(context, 'bots.groups.create')
       assertRemoteRosterCaller(context, params.remoteBots)
-      return { group: await runtimeBotGroups(context.runtime).create(params) }
+      return { group: await runtimeBotGroups(context.runtime).create(params, beforeEffect) }
     }
   }),
   defineMethod({
@@ -65,10 +87,10 @@ export const BOT_GROUP_METHODS = [
     permission: 'workspace',
     params: BotGroupUpdate,
     handler: async (params, context) => {
-      assertBotGroupOwner(context)
+      const beforeEffect = localGroupMutation(context, 'bots.groups.update', params.groupId)
       assertRemoteRosterCaller(context, params.remoteBots)
       forkProjectRoomEdit(context.runtime, { kind: 'update', ...params })
-      return { group: await runtimeBotGroups(context.runtime).update(params) }
+      return { group: await runtimeBotGroups(context.runtime).update(params, beforeEffect) }
     }
   }),
   defineMethod({
@@ -76,7 +98,7 @@ export const BOT_GROUP_METHODS = [
     permission: 'workspace',
     params: BotGroupReorder,
     handler: (params, context) => {
-      assertBotGroupOwner(context)
+      localGroupMutation(context, 'bots.groups.reorder', params.groupId)()
       context.runtime.bots.assertEnabled()
       const groups = runtimeBotGroups(context.runtime)
       groups.store.get(params.groupId)
@@ -132,9 +154,9 @@ export const BOT_GROUP_METHODS = [
     permission: 'workspace',
     params: BotGroupNewThread,
     handler: async (params, context) => {
-      assertBotGroupOwner(context)
+      const beforeEffect = localGroupMutation(context, 'bots.groups.newThread', params.groupId)
       context.runtime.bots.assertEnabled()
-      return runtimeBotGroups(context.runtime).newThread(params.groupId)
+      return runtimeBotGroups(context.runtime).newThread(params.groupId, beforeEffect)
     }
   }),
   defineMethod({
@@ -142,9 +164,9 @@ export const BOT_GROUP_METHODS = [
     permission: 'workspace',
     params: BotGroupRenameThread,
     handler: async (params, context) => {
-      assertBotGroupOwner(context)
+      const beforeEffect = localGroupMutation(context, 'bots.groups.renameThread', params.groupId)
       context.runtime.bots.assertEnabled()
-      return { group: await runtimeBotGroups(context.runtime).renameThread(params) }
+      return { group: await runtimeBotGroups(context.runtime).renameThread(params, beforeEffect) }
     }
   }),
   defineMethod({
@@ -152,9 +174,9 @@ export const BOT_GROUP_METHODS = [
     permission: 'workspace',
     params: BotGroupDelete,
     handler: async (params, context) => {
-      assertBotGroupOwner(context)
+      const beforeEffect = localGroupMutation(context, 'bots.groups.delete', params.groupId)
       forkProjectRoomEdit(context.runtime, { kind: 'delete', groupId: params.groupId })
-      await runtimeBotGroups(context.runtime).delete(params.groupId)
+      await runtimeBotGroups(context.runtime).delete(params.groupId, beforeEffect)
       return { deleted: true }
     }
   })

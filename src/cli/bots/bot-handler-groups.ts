@@ -63,7 +63,13 @@ export const BOT_HANDLER_GROUPS: HandlerGroup[] = [
   },
   {
     name: 'bot-propose',
-    keys: ['bot model set', 'bot propose-soul', 'bot propose-skill'],
+    keys: [
+      'bot model set',
+      'bot propose-soul',
+      'bot propose-skill',
+      'bot settings project',
+      'bot settings skill'
+    ],
     load: async () => (await import('../fork-bots/bot-propose.js')).FORK_BOT_PROPOSE_HANDLERS
   },
   {

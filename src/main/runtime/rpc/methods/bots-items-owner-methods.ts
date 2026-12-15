@@ -17,8 +17,14 @@ import {
 import { BotItemError } from '../../../bots/bot-item-error'
 import type { BotItemRecord } from '../../../bots/bot-items-schema'
 import type { BotItemsRemote } from '../../../bots/bot-items-ops'
-import { defineMethod } from '../core'
+import { defineMethod, type RpcContext } from '../core'
 import { botItemOwnerActor } from './bots-caller-gates'
+import { forkCallerOf } from '../../../fork-bots/fork-caller'
+import {
+  assertWillyAuthorityCurrent,
+  willyAuthority
+} from '../../../fork-assistant/willy-owner-authority'
+import type { BotItemBotActor, BotItemOwnerActor } from '../../../bots/bot-items-input'
 import { BOT_ITEM_OWNER_COMMENT_METHOD } from './bots-items-owner-comment'
 import { parseCursor, resolveItem } from './bots-items-write-support'
 import {
@@ -151,16 +157,26 @@ const SHOW = defineMethod({
   }
 })
 
+function itemManager(context: RpcContext, method: string): BotItemBotActor | BotItemOwnerActor {
+  const caller = forkCallerOf(context)
+  if (caller.kind === 'bot' && willyAuthority(caller, method)) {
+    context.runtime.bots.assertEnabled()
+    return { kind: 'bot', botId: caller.botId, chatId: caller.sessionId }
+  }
+  return botItemOwnerActor(context)
+}
+
 const STATUS = defineMethod({
   name: 'bots.items.owner.status',
   permission: 'workspace',
   params: BotItemsOwnerStatus,
   handler: async (params, context) => {
-    const actor = botItemOwnerActor(context)
+    const actor = itemManager(context, 'bots.items.owner.status')
     const { botItems } = context.runtime
     const store = botItems.store()
     const items = await Promise.all(params.items.map((ref) => resolveItem(store, ref)))
     const uids = items.map((item) => item.uid)
+    assertWillyAuthorityCurrent(forkCallerOf(context))
     const result = await store.ownerStatus(
       {
         uids,
@@ -188,10 +204,11 @@ const SNOOZE = defineMethod({
   permission: 'workspace',
   params: BotItemsOwnerSnooze,
   handler: async (params, context) => {
-    const actor = botItemOwnerActor(context)
+    const actor = itemManager(context, 'bots.items.owner.snooze')
     const { botItems } = context.runtime
     const store = botItems.store()
     const items = await Promise.all(params.items.map((entry) => resolveItem(store, entry.item)))
+    assertWillyAuthorityCurrent(forkCallerOf(context))
     const result = await store.ownerSnooze(
       {
         items: items.map((item, index) => ({

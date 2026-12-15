@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { ForkStore } from '../fork-store/fork-store'
-import { WillyDelegationLedger, willyGrantAllows } from './willy-delegation'
+import { WillyDelegationLedger, willyGrantAction } from './willy-delegation'
 
 const TARGET = '606cc4ec-46bc-43ce-ab4b-270ad364d11a'
 
@@ -27,18 +27,21 @@ it('binds one recipient and input, refuses an unrelated action, and spends each 
   expect(ledger.bind(grant, actor.sessionId, 'op-replay')).toBe(false)
   ledger.releaseRefusedHandoff(grant, actor.sessionId, 'op-first')
   expect(ledger.bind(grant, actor.sessionId, 'op-second')).toBe(true)
-  const params = { botId: TARGET, launchSelection: { effort: 'high' } }
-  expect(willyGrantAllows(grant, actor, 'bots.update', params)).toBe(true)
-  expect(willyGrantAllows(grant, { ...actor, botId: 'coder' }, 'bots.update', params)).toBe(false)
-  expect(willyGrantAllows(grant, actor, 'bots.update', { ...params, botId: actor.botId })).toBe(
-    false
-  )
-  expect(willyGrantAllows(grant, actor, 'orchestration.workerStart', params)).toBe(false)
-  expect(willyGrantAllows(grant, actor, 'bots.fork.proposeSoul', params)).toBe(false)
-  expect(ledger.consume(grant, 'bots.update')).toBe(true)
+  const params = { botId: TARGET, updates: {}, launchSelection: { effort: 'high' } }
+  const action = willyGrantAction(grant, actor, 'bots.update', params)
+  expect(action).toBeDefined()
+  expect(
+    willyGrantAction(grant, { ...actor, botId: 'coder' }, 'bots.update', params)
+  ).toBeUndefined()
+  expect(
+    willyGrantAction(grant, actor, 'bots.update', { ...params, botId: actor.botId })
+  ).toBeUndefined()
+  expect(willyGrantAction(grant, actor, 'orchestration.workerStart', params)).toBeUndefined()
+  expect(willyGrantAction(grant, actor, 'bots.fork.proposeSoul', params)).toBeUndefined()
+  expect(ledger.consume(grant, action!)).toBe(true)
   ledger.releaseRefusedHandoff(grant, actor.sessionId, 'op-second')
   expect(ledger.bind(grant, actor.sessionId, 'op-replay')).toBe(false)
-  expect(ledger.consume(grant, 'bots.update')).toBe(false)
+  expect(ledger.consume(grant, action!)).toBe(false)
 })
 
 it('does not revive grants after expiry, settlement, individual revocation or re-enabling delegation', async () => {

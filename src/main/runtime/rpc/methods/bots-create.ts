@@ -10,6 +10,11 @@ import { botTemplateCreation, createBotFromTemplate } from '../../../bots/bot-te
 import { botShareCreateDeps } from './bots-share-create-deps'
 import { defineMethod, InvalidArgumentError } from '../core'
 import { notifyForkBotsChanged } from '../../../fork-bots/fork-bots-changed'
+import { forkCallerOf } from '../../../fork-bots/fork-caller'
+import {
+  assertWillyAuthorityCurrent,
+  willyAuthority
+} from '../../../fork-assistant/willy-owner-authority'
 
 export const BOT_CREATE_METHOD = defineMethod({
   name: 'bots.create',
@@ -21,11 +26,14 @@ export const BOT_CREATE_METHOD = defineMethod({
   ) => {
     const { runtime } = context
     runtime.bots.assertEnabled()
-    // A bot proposes new bots (`bot create --offer`); only its owner creates one, in Orca.
-    ownerOnly(
-      context,
-      'A bot can’t create a bot. Propose one with `orca bot create --offer`; your owner creates it from the card.'
-    )
+    const caller = forkCallerOf(context)
+    const authorized = willyAuthority(caller, 'bots.create')
+    if (!authorized) {
+      ownerOnly(
+        context,
+        'A bot can’t create a bot. Propose one with `orca bot create --offer`; your owner creates it from the card.'
+      )
+    }
     if (fromShare && fromOffer) {
       throw new InvalidArgumentError('A shared link and a bot offer must be accepted separately.')
     }
@@ -58,7 +66,11 @@ export const BOT_CREATE_METHOD = defineMethod({
     } else if (fromTemplate) {
       bot = await createBotFromTemplate(botShareCreateDeps(runtime), { ...params, fromTemplate })
     } else {
-      bot = await runtime.bots.create(params)
+      bot = await runtime.bots.create(
+        params,
+        undefined,
+        authorized ? () => assertWillyAuthorityCurrent(caller) : undefined
+      )
     }
     // Made in Hand to bot: its first turn is the hand-over, once the workspace is under its home.
     if (takingOver) {

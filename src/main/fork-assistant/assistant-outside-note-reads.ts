@@ -29,7 +29,10 @@ export function noteAssistantOutsideRead(request: RpcRequest, context: RpcContex
       taintChat(caller.sessionId)
     }
   }
-  const items = request.method.startsWith('bots.items.')
+  const items =
+    request.method.startsWith('bots.items.') &&
+    request.method !== 'bots.items.owner.status' &&
+    request.method !== 'bots.items.owner.snooze'
   if (!items && request.method !== 'files.search' && !request.method.startsWith('files.read')) {
     return
   }

@@ -8,7 +8,7 @@ import {
 // The bots on this computer, each homed in a folder workspace of the hidden Bots project group.
 import { BOT_IMPORT_REPLY_FILE } from '../../shared/bots/bot-import'
 import { join } from 'node:path'
-import { BOT_AVATAR_FILE, type BotPictureRevision, isUploadAvatar } from '../../shared/bot-avatar'
+import { BOT_AVATAR_FILE, isUploadAvatar } from '../../shared/bot-avatar'
 import { type Bot, botFolderName } from '../../shared/bot-types'
 import { assertBotNameFree, freeBotName } from './bot-free-name'
 import { areHostBotsEnabled, assertHostBotsEnabled } from './bot-team-policy'
@@ -98,11 +98,7 @@ export class BotController {
   }
 
   /** A fresh Generate can recover a lost profile save. A concurrent catalog change keeps its original guard. */
-  async generationRevision(
-    botId: string,
-    seen: number,
-    epoch?: string
-  ): Promise<BotPictureRevision> {
+  async generationRevision(botId: string, seen: number, epoch?: string) {
     const store = requireBotStore(this.deps.getStore())
     const listed = requireStoredBot(store, botId)
     const home = await readBotHomePicture(this.deps, listed)
@@ -148,10 +144,10 @@ export class BotController {
 
   /** `origin`: made from a link (with its sharer's SOUL.md) or a built-in template; its first turn runs
    *  first-run rules like any new bot's. */
-  create(input: BotCreateParams, origin?: BotOrigin): Promise<Bot> {
+  create(input: BotCreateParams, origin?: BotOrigin, beforeCreate?: () => void): Promise<Bot> {
     return this.serialize(async () => {
       const store = requireBotStore(this.deps.getStore())
-      const bot = await this.makeBot(store, input, origin)
+      const bot = await this.makeBot(store, input, origin, beforeCreate)
       store.saveBot(bot)
       await persistBotStore(store)
       this.deps.notifyBotsWritten(true)
@@ -173,10 +169,12 @@ export class BotController {
   private async makeBot(
     store: BotStore,
     input: BotCreateParams,
-    origin: BotOrigin = {}
+    origin: BotOrigin = {},
+    beforeCreate?: () => void
   ): Promise<Bot> {
     const name = freeBotName(store.getBots(), input.name)
     const draft = { ...(await prepareNewBotRecord({ ...input, name }, Date.now())), ...origin }
+    beforeCreate?.()
     const bot: Bot = {
       ...draft,
       ...(await makeBotsHome(

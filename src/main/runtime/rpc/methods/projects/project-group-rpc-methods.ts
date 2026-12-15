@@ -1,4 +1,6 @@
-import { defineMethod } from '../../core'
+import { defineMethod, InvalidArgumentError } from '../../core'
+import { forkCallerOf } from '../../../../fork-bots/fork-caller'
+import { willyAuthority } from '../../../../fork-assistant/willy-owner-authority'
 import { projectRepoVisibilityForClient } from '../../workspace-client-views/repo-visibility-projection'
 import {
   ProjectGroupHooksCheck,
@@ -37,9 +39,20 @@ export const PROJECT_GROUP_METHODS = [
     name: 'projectGroup.update',
     permission: 'workspace',
     params: ProjectGroupUpdate,
-    handler: async (params, { runtime }) => ({
-      group: await runtime.updateProjectGroup(params.groupId, params.updates)
-    })
+    handler: async (params, context) => {
+      const { runtime } = context
+      if (willyAuthority(forkCallerOf(context), 'projectGroup.update')) {
+        const group = runtime.listVisibleProjectGroups().find(({ id }) => id === params.groupId)
+        if (
+          !group ||
+          group.connectionId ||
+          (group.executionHostId && group.executionHostId !== 'local')
+        ) {
+          throw new InvalidArgumentError('Select an existing project group on this computer.')
+        }
+      }
+      return { group: await runtime.updateProjectGroup(params.groupId, params.updates) }
+    }
   }),
   defineMethod({
     name: 'projectGroup.delete',

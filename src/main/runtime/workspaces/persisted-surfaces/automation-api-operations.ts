@@ -122,11 +122,12 @@ export abstract class OrcaRuntimeWithAutomationApiOperations extends OrcaRuntime
   updateAutomation(
     id: string,
     updates: RuntimeAutomationUpdateInput,
-    options?: AutomationUpdatePreconditions
+    options?: AutomationUpdatePreconditions,
+    beforeWrite?: (current: Automation) => void
   ): Promise<Automation> {
     return this.automation.withExternalProbePriority(() => {
       const source = this.automationChangeSelector(id)
-      return this.automation.update(id, updates, options).then((automation) => {
+      return this.automation.update(id, updates, options, beforeWrite).then((automation) => {
         this.publishAutomationDefinitionChange(source, this.automationChangeSelector(automation.id))
         return automation
       })

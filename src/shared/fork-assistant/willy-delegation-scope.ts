@@ -1,17 +1,100 @@
 import { z } from 'zod'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import { BotGroupThreadName } from '../bots/bot-group-schema'
+import { BOT_ITEM_STATUSES } from '../bots/bot-items'
+import { BOT_AGENTS } from '../bots/bot-record-schemas'
+import { SKILL_NAME } from './assistant-propose-params'
 
-export const WillyDelegationScope = lazyZodSchema(() =>
-  z
-    .array(
-      z.strictObject({
-        action: z.enum(['bot.launch', 'bot.soul']),
-        botId: z.uuid()
+export const WillyDelegationScope = lazyZodSchema(() => {
+  const botId = z.uuid()
+  const sessionId = z.string().min(8).max(128)
+  const groupId = z.string().min(1).max(256)
+  const modelSelection = {
+    sessionId,
+    agent: z.enum(BOT_AGENTS),
+    launch: z
+      .strictObject({
+        model: z.string().min(1).max(512),
+        options: z
+          .strictObject({
+            effort: z.string().min(1).max(512).optional(),
+            fastMode: z.enum(['true', 'false']).optional()
+          })
+          .optional()
       })
+      .optional()
+  }
+  return z
+    .array(
+      z.discriminatedUnion('action', [
+        z.strictObject({ action: z.literal('bot.launch'), botId }),
+        z.strictObject({ action: z.literal('bot.soul'), botId }),
+        z.strictObject({ action: z.literal('bot.pause'), botId, paused: z.boolean() }),
+        z.strictObject({
+          action: z.literal('bot.writeSkill'),
+          botId,
+          skill: z.string().regex(SKILL_NAME)
+        }),
+        z.strictObject({
+          action: z.literal('bot.skill'),
+          botId,
+          repoId: z.string().min(1).max(512),
+          skill: z.string().min(1).max(512),
+          on: z.boolean()
+        }),
+        z.strictObject({
+          action: z.literal('project.assignBot'),
+          botId,
+          projectId: z.string().min(1).max(512),
+          assigned: z.boolean()
+        }),
+        z.strictObject({ action: z.literal('chat.finish'), sessionId }),
+        z.strictObject({ action: z.literal('chat.unarchive'), sessionId }),
+        z.strictObject({ action: z.literal('chat.continue'), ...modelSelection }),
+        z.strictObject({ action: z.literal('chat.switchModel'), ...modelSelection }),
+        z.strictObject({ action: z.literal('project.approveJoin'), offerId: z.uuid() }),
+        z.strictObject({
+          action: z.literal('item.status'),
+          uid: z.uuid(),
+          status: z.enum(BOT_ITEM_STATUSES)
+        }),
+        z.strictObject({
+          action: z.literal('item.snooze'),
+          uid: z.uuid(),
+          until: z.number().int().positive().nullable()
+        }),
+        z.strictObject({
+          action: z.literal('schedule.enable'),
+          id: z.string().min(1).max(256),
+          enabled: z.boolean()
+        }),
+        z.strictObject({
+          action: z.literal('projectGroup.rename'),
+          groupId,
+          name: z.string().trim().min(1).max(256)
+        }),
+        z.strictObject({
+          action: z.literal('repo.visibility'),
+          repo: z.string().regex(/^id:[a-zA-Z0-9_-]{1,128}$/),
+          hidden: z.boolean()
+        }),
+        z.strictObject({ action: z.literal('room.newThread'), groupId }),
+        z.strictObject({
+          action: z.literal('room.renameThread'),
+          groupId,
+          threadId: z.string().min(1).max(256),
+          title: BotGroupThreadName
+        }),
+        z.strictObject({
+          action: z.literal('computer.bot'),
+          botId,
+          control: z.enum(['open', 'pause', 'resume'])
+        })
+      ])
     )
     .min(1)
     .max(8)
-)
+})
 
 export type WillyDelegationScope = z.output<typeof WillyDelegationScope>
 

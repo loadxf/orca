@@ -3,7 +3,7 @@ import type { ForkCaller } from '../fork-bots/fork-caller'
 import { getActiveForkStore } from '../fork-store/fork-store'
 import { assistantBotId } from './assistant-mark'
 import { WILLY_BOT_ID } from './willy-owner-identity'
-import { willyDelegation, willyGrantAllows, type WillyGrant } from './willy-delegation'
+import { willyDelegation, willyGrantAction, type WillyGrant } from './willy-delegation'
 import { WillyAuditEntry } from '../../shared/fork-assistant/willy-delegation-scope'
 
 const AUDIT = 'assistant.ownerAction'
@@ -21,9 +21,11 @@ export const WILLY_ASSISTANT_BUSINESS_SETTINGS: ReadonlySet<string> = new Set([
 // extend tool access, and methods that can route effects elsewhere, need their own boundary.
 const LOCAL_BUSINESS_METHODS = new Set([
   ...WILLY_ASSISTANT_BUSINESS_SETTINGS,
+  'bots.create',
   'bots.update',
   'bots.avatar.upload',
   'bots.fork.proposeSoul',
+  'bots.fork.proposeSkill',
   'bots.fork.setBotProject',
   'bots.fork.setProjectBots',
   'bots.fork.setProjectInstructions',
@@ -33,8 +35,25 @@ const LOCAL_BUSINESS_METHODS = new Set([
   'bots.fork.setBotAgentRules',
   'bots.fork.setBotSkill',
   'bots.fork.rewindChat',
+  'bots.fork.continueWithModel',
+  'bots.fork.switchChatModel',
   'bots.fork.finishChat',
   'bots.fork.unarchiveChat',
+  'bots.fork.approveProjectJoin',
+  'bots.groups.create',
+  'bots.groups.update',
+  'bots.groups.reorder',
+  'bots.groups.newThread',
+  'bots.groups.renameThread',
+  'bots.groups.delete',
+  'bots.items.owner.status',
+  'bots.items.owner.snooze',
+  'automation.update',
+  'projectGroup.create',
+  'projectGroup.update',
+  'repo.setHidden',
+  'computer.orcaBot',
+  'computer.orcaBots',
   'computer.openOrcaBotSettings',
   'orchestration.send',
   'orchestration.workerStart'
@@ -54,6 +73,15 @@ const BOT_CONFIG_ALLOWED = new Set([
   'notifications',
   'lookAround',
   'tidyUp'
+])
+
+const BOT_CREATE_ALLOWED = new Set(['name', 'agent', 'launch', 'avatar', 'avatarColor', 'seed'])
+const PROJECT_GROUP_FIELDS = new Set([
+  'name',
+  'isCollapsed',
+  'tabOrder',
+  'rootProjectOrder',
+  'color'
 ])
 
 export function willyBusinessRoute(method: string, params: unknown): boolean {
@@ -76,6 +104,83 @@ export function willyBusinessRoute(method: string, params: unknown): boolean {
       typeof params.updates === 'object' &&
       params.updates !== null &&
       Object.keys(params.updates).every((field) => BOT_CONFIG_ALLOWED.has(field))
+    )
+  }
+  if (method === 'bots.create') {
+    return (
+      typeof params === 'object' &&
+      params !== null &&
+      Object.keys(params).every((field) => BOT_CREATE_ALLOWED.has(field))
+    )
+  }
+  if (method === 'bots.items.owner.status') {
+    return (
+      typeof params === 'object' &&
+      params !== null &&
+      !('comment' in params && params.comment !== undefined)
+    )
+  }
+  if (method === 'bots.fork.rewindChat') {
+    return (
+      typeof params === 'object' &&
+      params !== null &&
+      !('resend' in params && params.resend === true)
+    )
+  }
+  if (method === 'bots.fork.continueWithModel' || method === 'bots.fork.switchChatModel') {
+    if (
+      typeof params !== 'object' ||
+      params === null ||
+      !('launch' in params) ||
+      typeof params.launch !== 'object' ||
+      params.launch === null ||
+      !('options' in params.launch)
+    ) {
+      return true
+    }
+    const options = params.launch.options
+    return (
+      options === undefined ||
+      (typeof options === 'object' &&
+        options !== null &&
+        Object.keys(options).every((key) => key === 'effort' || key === 'fastMode'))
+    )
+  }
+  if (method === 'automation.update') {
+    return (
+      typeof params === 'object' &&
+      params !== null &&
+      'updates' in params &&
+      typeof params.updates === 'object' &&
+      params.updates !== null &&
+      'enabled' in params.updates &&
+      typeof params.updates.enabled === 'boolean' &&
+      Object.keys(params.updates).length === 1 &&
+      !('destination' in params && params.destination !== undefined)
+    )
+  }
+  if (method === 'projectGroup.create') {
+    return (
+      typeof params === 'object' &&
+      params !== null &&
+      Object.keys(params).every((key) => key === 'name')
+    )
+  }
+  if (method === 'repo.setHidden') {
+    return (
+      typeof params === 'object' &&
+      params !== null &&
+      !('repoHostId' in params && params.repoHostId !== undefined)
+    )
+  }
+  if (method === 'projectGroup.update') {
+    return (
+      typeof params === 'object' &&
+      params !== null &&
+      'updates' in params &&
+      typeof params.updates === 'object' &&
+      params.updates !== null &&
+      Object.keys(params.updates).every((key) => PROJECT_GROUP_FIELDS.has(key))
     )
   }
   return true
@@ -132,17 +237,13 @@ export function bindWillyDelegate(
   grant: WillyGrant,
   current: () => boolean
 ): void {
-  if (
-    caller.kind !== 'bot' ||
-    typeof params !== 'object' ||
-    params === null ||
-    !('botId' in params) ||
-    typeof params.botId !== 'string' ||
-    !willyGrantAllows(grant, caller, method, params)
-  ) {
+  if (caller.kind !== 'bot') {
     return
   }
-  const action = `${method}:${params.botId}`
+  const action = willyGrantAction(grant, caller, method, params)
+  if (!action) {
+    return
+  }
   admissions.set(caller, {
     method,
     request: {

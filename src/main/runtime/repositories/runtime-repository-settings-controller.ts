@@ -107,9 +107,14 @@ export class RuntimeRepositorySettingsController {
   }
 
   /** View-only: hiding stops nothing, so terminals, agents and automations keep running. */
-  async setHidden(repoSelector: RuntimeRepoSelector, hidden: boolean): Promise<Repo> {
+  async setHidden(
+    repoSelector: RuntimeRepoSelector,
+    hidden: boolean,
+    beforeWrite?: (repo: Repo) => void
+  ): Promise<Repo> {
     const store = this.requireStore()
     const repo = await this.deps.resolveRepo(repoSelector)
+    beforeWrite?.(repo)
     if (isRepoHidden(repo) === hidden) {
       return repo
     }

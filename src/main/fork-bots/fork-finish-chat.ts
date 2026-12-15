@@ -16,6 +16,7 @@ import { isUnsettledQueuedMessage } from '../native-chat/agent-session-journal/q
 import { archiveChatSession } from './fork-chat-archive'
 import { assertForkOwner } from './fork-owner-only'
 import type { ForkCaller } from './fork-caller'
+import { assertWillyAuthorityCurrent } from '../fork-assistant/willy-owner-authority'
 
 const CALLER_KEY = 'fork:finish-chat'
 const CHAT_BUSY =
@@ -45,14 +46,14 @@ export async function finishChat(
 
   inFlightFinishes.add(sessionId)
   try {
-    const reply = await runFinishReviewTurn(host, sessionId)
+    const reply = await runFinishReviewTurn(host, sessionId, caller)
     const verdict = parseFinishReviewReply(reply)
     if (verdict.outcome === 'still-open') {
       return {
         outcome: 'still-open',
         sessionId,
-        items: verdict.items,
-        reply
+        items: caller.kind === 'bot' ? [] : verdict.items,
+        reply: caller.kind === 'bot' ? '' : reply
       }
     }
     await archiveChatSession(runtime, caller, sessionId)
@@ -69,7 +70,8 @@ export async function finishChat(
  *  row for it, so it is never shown as typed, offered for rewind or put back in the composer. */
 async function runFinishReviewTurn(
   host: Awaited<ReturnType<typeof requireStructuredHost>>,
-  sessionId: string
+  sessionId: string,
+  caller: ForkCaller
 ): Promise<string> {
   const body = { ...botMessageBody(FINISH_REVIEW_PROMPT), origin: 'card-answer' as const }
   // Watching starts before the send, so a review that ends before the send returns still counts.
@@ -95,6 +97,7 @@ async function runFinishReviewTurn(
           ) {
             throw new Error(CHAT_BUSY)
           }
+          assertWillyAuthorityCurrent(caller)
         }
       }
     })

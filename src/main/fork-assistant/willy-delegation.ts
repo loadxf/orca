@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import type { WillyDelegationScope } from '../../shared/fork-assistant/willy-delegation-scope'
 import { getActiveForkStore, type ForkStore } from '../fork-store/fork-store'
 import { WILLY_BOT_ID } from './willy-owner-identity'
+import { willyDelegatedAction } from './willy-delegated-action'
 
 type Recipient =
   | { kind: 'handoff'; botId: string; messageId: string; sessionId: string }
@@ -197,29 +198,20 @@ export function willyDelegation(): WillyDelegationLedger | undefined {
   return ledger
 }
 
-export function willyGrantAllows(
+export function willyGrantAction(
   grant: WillyGrant,
   actor: { botId: string; agent: boolean; sessionId: string },
   method: string,
   params: unknown
-): boolean {
+): string | undefined {
   const worker = grant.recipient.kind === 'worker'
   if (
     !grant.operationId ||
     actor.agent !== worker ||
     actor.sessionId !== grant.sessionId ||
-    actor.botId !== (grant.recipient.kind === 'handoff' ? grant.recipient.botId : WILLY_BOT_ID) ||
-    typeof params !== 'object' ||
-    params === null ||
-    !('botId' in params)
+    actor.botId !== (grant.recipient.kind === 'handoff' ? grant.recipient.botId : WILLY_BOT_ID)
   ) {
-    return false
+    return undefined
   }
-  const action =
-    method === 'bots.fork.proposeSoul'
-      ? 'bot.soul'
-      : method === 'bots.update' && 'launchSelection' in params && params.launchSelection
-        ? 'bot.launch'
-        : undefined
-  return grant.scope.some((entry) => entry.action === action && entry.botId === params.botId)
+  return willyDelegatedAction(grant.scope, method, params)
 }

@@ -10,7 +10,9 @@ import { InvalidArgumentError } from '../core'
 
 export async function resolveBotLaunchSelection(
   runtime: {
-    structuredAgentModelCatalog: () => Promise<Pick<AgentModelCatalogService, 'read'> | null>
+    structuredAgentModelCatalog: () => Promise<
+      Pick<AgentModelCatalogService, 'read'> | null | undefined
+    >
   },
   bot: Bot,
   selection: NonNullable<BotUpdateParams['launchSelection']>

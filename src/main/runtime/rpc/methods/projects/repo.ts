@@ -1,5 +1,14 @@
-import { defineMethod } from '../../core'
-import { getRepoExecutionHostId } from '../../../../../shared/execution-host/execution-host'
+import { defineMethod, InvalidArgumentError } from '../../core'
+import {
+  getRepoExecutionHostId,
+  LOCAL_EXECUTION_HOST_ID
+} from '../../../../../shared/execution-host/execution-host'
+import type { Repo } from '../../../../../shared/repository/repo-types'
+import { forkCallerOf } from '../../../../fork-bots/fork-caller'
+import {
+  willyAuthority,
+  assertWillyAuthorityCurrent
+} from '../../../../fork-assistant/willy-owner-authority'
 import { isRepoHidden } from '../../../../../shared/project/catalog/hidden-projects'
 import { resolveReplySnapshot } from '../../workspace-client-views/content-snapshot-id'
 import { PROJECT_GROUP_METHODS } from './project-group-rpc-methods'
@@ -182,9 +191,20 @@ export const REPO_METHODS = [
     permission: 'workspace',
     params: RepoSetHidden,
     handler: async (params, context) => {
+      const caller = forkCallerOf(context)
+      const local = willyAuthority(caller, 'repo.setHidden')
+      const beforeWrite = local
+        ? (target: Repo) => {
+            assertWillyAuthorityCurrent(caller)
+            if (getRepoExecutionHostId(target) !== LOCAL_EXECUTION_HOST_ID) {
+              throw new InvalidArgumentError('Choose a repository on this computer.')
+            }
+          }
+        : undefined
       const repo = await context.runtime.setRepoHidden(
-        hostQualifiedRepoSelector(params.repo, params.repoHostId),
-        params.hidden
+        hostQualifiedRepoSelector(params.repo, local ? LOCAL_EXECUTION_HOST_ID : params.repoHostId),
+        params.hidden,
+        beforeWrite
       )
       return {
         repo: projectRepoVisibilityForClient(repo, context),

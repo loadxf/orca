@@ -17,6 +17,24 @@ export type BotItemBotActor = Extract<BotItemActor, { kind: 'bot' }>
 
 export type BotItemOwnerActor = Extract<BotItemActor, { kind: 'owner' }>
 
+export type BotItemOwnerStatusInput = {
+  uids: readonly string[]
+  to: BotItemStatus
+  reason?: string
+  comment?: string
+  /** With Waiting, which needs it: what it waits on. */
+  note?: string
+}
+
+export type BotItemOwnerOutcome = { uid: string; eventId: number | null; woke: boolean }
+
+export type BotItemOwnerSnoozeInput = {
+  /** Each item with the newest event by anyone but the owner that the owner's view showed. */
+  items: readonly { uid: string; othersLastEventId: number }[]
+  /** Null brings the items back. */
+  until: number | null
+}
+
 export type BotItemLinkInput = { kind: BotItemLinkKind; ref: string }
 
 export type BotItemAddInput = {

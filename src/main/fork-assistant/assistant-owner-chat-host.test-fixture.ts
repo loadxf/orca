@@ -9,6 +9,7 @@ import { agentSessionLeaseFixture } from '../../shared/agent-session/lifecycle/r
 import { agentSessionSendBodyFingerprint } from '../../shared/agent-session/requests/structured-agent-session-send-mutation'
 import { FORK_CALLER_TOKEN_ENV } from '../../shared/fork-bots/fork-caller-token-env'
 import { journalSubmission, PERSON_SEND } from '../bots/bot-journal-submission.test-fixture'
+import type { CommandReceiptRead } from '../native-chat/agent-session-journal/writing/command-receipt-table'
 import { forkCallerTokens } from '../fork-bots/fork-caller-tokens'
 import type { StructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-host'
 import { runningTurnItems } from '../runtime/rpc/methods/orchestration/federation/sending-bot-turn.test-fixture'
@@ -48,17 +49,23 @@ export function assistantOwnerRpcHostFixture(input: {
       store: {
         getConversation: readRecord,
         getRecord: (id: string) => records.get(id) ?? null,
-        readCommandReceipt: async (_scope: unknown, id: string) => {
+        readCommandReceipt: async (_scope: unknown, id: string): Promise<CommandReceiptRead> => {
           const accepted = ownerReceipts.get(id)
           return accepted
             ? {
                 verdict: 'readable' as const,
                 receipt: {
+                  operationId: id,
+                  callerKey: 'fixture-desktop',
+                  fingerprint: accepted.fingerprint,
+                  acceptedAt: 1,
                   status: 'accepted',
                   sessionId: accepted.sessionId,
                   method: 'agentSession.send',
                   result: {
                     kind: 'journal-row',
+                    epoch: 'fixture',
+                    sequence: 1,
                     ownerInputFingerprint: accepted.fingerprint,
                     localOwnerInput: true
                   }
