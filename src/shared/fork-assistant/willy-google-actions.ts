@@ -1,11 +1,12 @@
 import { z } from 'zod'
 import { CalendarCreateParams, CalendarDeleteParams } from '../rpc-contract/google-write-params'
 import { DocsCommentParams, DriveShareParams } from '../rpc-contract/google-files-params'
+import { lazyZodSchema } from '../schema/lazy-zod-schema'
 
-const account = z.email().max(320)
-const calendar = z.email().max(512)
-const ref = z.string().regex(/^[a-zA-Z0-9_-]{1,256}$/)
-const file = ref.min(19)
+const account = lazyZodSchema(() => z.email().max(320))
+const calendar = lazyZodSchema(() => z.email().max(512))
+const ref = lazyZodSchema(() => z.string().regex(/^[a-zA-Z0-9_-]{1,256}$/))
+const file = lazyZodSchema(() => ref.min(19))
 const caller = { botToken: true, callerSessionId: true } as const
 
 const create = () =>

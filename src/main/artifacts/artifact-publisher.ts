@@ -45,45 +45,14 @@ export class ArtifactPublisher {
 
   constructor(private readonly userDataPath: string) {}
 
-  async share(
+  share(
     request: ArtifactWriteRequest,
     token: string,
     apiUrl: string,
     auth: ArtifactAuthContext,
     idempotencyKey: string
   ): Promise<ArtifactListItem> {
-    return this.runForSource(request.sourceKey, auth, async () => {
-      auth.assertCurrent()
-      const pending = await getArtifactCreateIntent(
-        auth.profileId,
-        this.userDataPath,
-        request.sourceKey,
-        auth.scope
-      )
-      if (
-        auth.exactWrite &&
-        !pending &&
-        (await getArtifactShareRecord(
-          auth.profileId,
-          this.userDataPath,
-          request.sourceKey,
-          auth.scope
-        ))
-      ) {
-        throw new Error('This source already has a published artifact. Its link was not changed.')
-      }
-      const created = await this.create(request, token, apiUrl, auth, idempotencyKey, pending)
-      if (pending && !artifactWriteBodiesMatch(pending.body, artifactWriteBody(request))) {
-        const item = await this.updateExisting(request, token, apiUrl, auth, {
-          slug: created.result.item.artifact.slug,
-          editToken: created.editToken
-        })
-        await this.removeCreateIntent(request, auth, created.intent)
-        return item
-      }
-      await this.removeCreateIntent(request, auth, created.intent)
-      return created.result.item
-    })
+    return this.write(request, token, apiUrl, auth, idempotencyKey, false).then(({ item }) => item)
   }
 
   publish(
@@ -93,12 +62,17 @@ export class ArtifactPublisher {
     auth: ArtifactAuthContext,
     idempotencyKey: string
   ): Promise<ArtifactPublishResult> {
-    if (auth.exactWrite) {
-      return this.share(request, token, apiUrl, auth, idempotencyKey).then((item) => ({
-        change: 'created',
-        item
-      }))
-    }
+    return this.write(request, token, apiUrl, auth, idempotencyKey, !auth.exactWrite)
+  }
+
+  private write(
+    request: ArtifactWriteRequest,
+    token: string,
+    apiUrl: string,
+    auth: ArtifactAuthContext,
+    idempotencyKey: string,
+    replaceExisting: boolean
+  ): Promise<ArtifactPublishResult> {
     return this.runForSource(request.sourceKey, auth, async () => {
       auth.assertCurrent()
       const pending = await getArtifactCreateIntent(
@@ -120,13 +94,19 @@ export class ArtifactPublisher {
         await this.removeCreateIntent(request, auth, created.intent)
         return { change: 'created', item }
       }
-      const record = await getArtifactShareRecord(
-        auth.profileId,
-        this.userDataPath,
-        request.sourceKey,
-        auth.scope
-      )
+      const record =
+        auth.exactWrite || replaceExisting
+          ? await getArtifactShareRecord(
+              auth.profileId,
+              this.userDataPath,
+              request.sourceKey,
+              auth.scope
+            )
+          : null
       if (record) {
+        if (auth.exactWrite) {
+          throw new Error('This source already has a published artifact. Its link was not changed.')
+        }
         try {
           const item = await this.updateExisting(request, token, apiUrl, auth, record)
           return { change: 'updated', item }
