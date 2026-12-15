@@ -190,15 +190,24 @@ export async function dispatchClaudeTurn(
         if (steers) {
           message.priority = 'now'
         }
-        await admitStructuredAgentSessionInput(input.admitFreshInput, () => {
-          if (session.dispatchWaiters.length >= MAX_ACTIVE_DISPATCH_WAITERS) {
-            throw claudeUnwrittenUserMessageError(new Error(DISPATCH_REJECTED_QUEUE_FULL))
-          }
-          pending.replay = arm()
-          if (message.priority === 'now') {
-            pending.replay.waiter.steers = true
-          }
-        })
+        await admitStructuredAgentSessionInput(
+          input.admitFreshInput,
+          () => {
+            if (session.dispatchWaiters.length >= MAX_ACTIVE_DISPATCH_WAITERS) {
+              throw claudeUnwrittenUserMessageError(new Error(DISPATCH_REJECTED_QUEUE_FULL))
+            }
+            pending.replay = arm()
+            if (message.priority === 'now') {
+              pending.replay.waiter.steers = true
+            }
+          },
+          () =>
+            !steers &&
+            !acceptsResult &&
+            session.dispatchWaiters.length === 0 &&
+            session.translator?.openTurnHasInputWork !== true &&
+            !session.translator?.commandTurnId
+        )
       }
     : undefined
   try {

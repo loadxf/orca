@@ -1,5 +1,5 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { closeTestStores, createStore, testState } from '../persistence/persistence-test-harness'
@@ -8,7 +8,8 @@ import { BOT_AVATAR_FILE, mascotAvatar } from '../../shared/bot-avatar'
 import { RuntimeProjectGroupController } from '../runtime/repositories/runtime-project-group-controller'
 import { BotController } from './bot-controller'
 import { botsRootFolder, localBotHomeFilesystem } from './bot-home'
-import { ForkStore } from '../fork-store/fork-store'
+import { forkStoreFile, ForkStore, loadActiveForkStore } from '../fork-store/fork-store'
+import { initOrcaProfilePaths } from '../orca-profiles/profile-storage-paths'
 import { giveAssistantDefaultPicture } from '../fork-assistant/assistant-default-picture'
 
 /** A PNG header for a square image; `salt` changes the bytes without changing the size. */
@@ -38,10 +39,13 @@ describe('BotController', () => {
   let bots: BotController
   const botsRoot = () => botsRootFolder()
 
-  beforeEach(() => {
+  beforeEach(async () => {
     testState.dir = mkdtempSync(join(tmpdir(), 'orca-bots-profile-'))
     osHome.dir = mkdtempSync(join(tmpdir(), 'orca-bots-home-'))
     store = createStore()
+    initOrcaProfilePaths()
+    mkdirSync(dirname(forkStoreFile('bot-avatar-fixture')), { recursive: true })
+    await loadActiveForkStore('bot-avatar-fixture')
     const projectGroups = new RuntimeProjectGroupController({
       getStore: () => store,
       resolveRepo: vi.fn(),

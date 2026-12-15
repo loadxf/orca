@@ -9,7 +9,7 @@ export type StructuredAgentSessionAcquireReason = 'permission' | 'auto' | 'tools
 export type StructuredAgentSessionInputAdmission =
   | { kind: 'prepare' }
   | { kind: 'acquire'; reason?: StructuredAgentSessionAcquireReason }
-  | { kind: 'sent'; response: Promise<unknown> }
+  | { kind: 'sent'; response: Promise<unknown>; preparedOpening?: true }
 
 /** The synchronous writer runs under host ordering; its response is awaited outside it. */
 export type StructuredAgentSessionAdmitFreshInput = (
@@ -51,7 +51,8 @@ export class StructuredAgentSessionInputNotAdmitted extends Error {
 /** Commit provider ownership in the same ordered step that checks the saved choice. */
 export async function admitStructuredAgentSessionInput(
   admit: StructuredAgentSessionAdmitFreshInput | undefined,
-  commit: () => void
+  commit: () => void,
+  opensPreparedPrompt?: () => boolean
 ): Promise<void> {
   if (!admit) {
     commit()
@@ -59,8 +60,13 @@ export async function admitStructuredAgentSessionInput(
   }
   const result = await admit(
     () => {
+      const preparedOpening = opensPreparedPrompt?.() === true
       commit()
-      return { kind: 'sent', response: Promise.resolve() }
+      return {
+        kind: 'sent',
+        response: Promise.resolve(),
+        ...(preparedOpening ? { preparedOpening: true } : {})
+      }
     },
     undefined,
     'steer'

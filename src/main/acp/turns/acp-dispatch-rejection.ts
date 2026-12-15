@@ -37,12 +37,22 @@ export async function admitAcpDispatch(
     return rejectedAcpDispatch(session)
   }
   try {
-    await admitStructuredAgentSessionInput(admit, () => {
-      if (!isCurrent()) {
-        throw new StructuredAgentSessionInputNotAdmitted(rejectedAcpDispatch(session))
-      }
-      commit()
-    })
+    await admitStructuredAgentSessionInput(
+      admit,
+      () => {
+        if (!isCurrent()) {
+          throw new StructuredAgentSessionInputNotAdmitted(rejectedAcpDispatch(session))
+        }
+        commit()
+      },
+      // ACP has already rendered its prompt. An active prompt or queued steer cannot open proof.
+      () =>
+        session.spec.agent === 'antigravity' &&
+        session.turns.acceptsRequests &&
+        !session.turns.running &&
+        !session.turns.holdsSteers &&
+        session.lane.openTurnId === null
+    )
     return { state: 'admitted' }
   } catch (error) {
     if (

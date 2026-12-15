@@ -30,6 +30,8 @@ import {
 } from '../runtime/rpc/callers/rpc-caller-identity'
 import { OrchestrationError } from '../runtime/orchestration/orchestration-error'
 import { forkCallerTokens } from '../fork-bots/fork-caller-tokens'
+import { readHostedRunningTurn } from '../fork-bots/fork-chat-running-turn'
+import { assistantProviderInput } from './assistant-owner-input'
 import { SessionMcpTools } from '../mcp-servers/session-mcp-tools'
 import { assistantChatTainted } from './assistant-always-allow'
 import {
@@ -209,6 +211,15 @@ it('attributes a verified local owner action to Willy on an actual Antigravity p
   try {
     const index = chat.children.length
     const opened = await chat.opened(index, await chat.send())
+    const running = await readHostedRunningTurn(chat.rig.host, WILLY)
+    expect(running?.messages).toHaveLength(1)
+    const caller = forkCallerTokens.resolve(opened.token)
+    expect(typeof caller?.launchFence).toBe('number')
+    const input =
+      running &&
+      caller &&
+      assistantProviderInput(chat.rig.store, caller, running.messages, running.submissions)
+    expect(Boolean(input?.localOwner)).toBe(true)
     const settings = await call(
       'bots.fork.assistantSettings',
       undefined,

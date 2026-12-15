@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import { resolveClaudeReplayTurn } from './claude-replay-turn-resolution'
 import { waitForReplay } from '../dispatch/claude-structured-dispatch-waiters'
+import { dispatchClaudeTurn } from '../dispatch/claude-structured-dispatch'
 import type { ClaudeLateDispatchOutcome } from '../claude-structured-dispatch-state'
 import type { ClaudeSession } from '../claude-structured-session-state'
 
@@ -64,3 +65,37 @@ it('settles a prompt Claude dropped on Stop as unrun, never under the result fra
   expect(await promise).toBeNull()
   expect(session.dispatchWaiters).toHaveLength(0)
 })
+
+it.each([false, true])(
+  'binds a prepared Claude prompt only when it opens a turn (steers=%s)',
+  async (steers) => {
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the synthetic connection runs the real dispatch authorization with only the provider edge replaced.
+    const session = {
+      providerSessionId: SESSION,
+      dispatchSequence: 0,
+      dispatchWaiters: [],
+      retiredDispatchWaiters: [],
+      connection: {
+        send: async (_message: unknown, authorize: () => Promise<void>) => authorize()
+      }
+    } as unknown as ClaudeSession
+    const sent = await dispatchClaudeTurn(
+      session,
+      {
+        sentUuid: SENT,
+        body: {
+          kind: 'message',
+          role: 'user',
+          blocks: [{ type: 'text', text: 'Do the assigned task.' }]
+        },
+        admitFreshInput: async (enqueue) => {
+          const result = enqueue('own', false)
+          expect(result.kind === 'sent' && result.preparedOpening === true).toBe(!steers)
+          return result
+        }
+      },
+      async () => ({ steers })
+    )
+    expect(sent).toEqual({ state: 'admitted' })
+  }
+)

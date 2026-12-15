@@ -59,7 +59,7 @@ export function createFreshInputAdmission(
           getBinding(),
           next,
           input?.kind === 'message' ? input : null,
-          retained !== true && kind === 'fresh'
+          retained !== true && (kind === 'fresh' || admission.preparedOpening === true)
         )
       }
       return admission
