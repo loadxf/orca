@@ -135,8 +135,9 @@ separated from the other bots by a rule.
 
 **Per-commit notes**:
 - `6f5f94822ae`: adds the `AssistantNameTag` component and the `fork.assistant.nameTag` string, mounts it in
-  ten desktop bot lists (rows, group members, reply picker, search results, Hand to bot, item filter), and
-  adds `separatorAfter` to `BotSidebarEntry` so the sidebar draws a rule under the assistant.
+  seven desktop bot lists (`BotGroupMemberRow`, `BotGroupReplyPicker`, `BotGroupRow`, `BotRow`,
+  `BotSearchResultRow`, `HandToBotFlow`, `BotItemsFilter`), adds a `nameTag` slot to `BotPickList`, and
+  adds `separatorAfter` to `BotSidebarEntry` (carried through `SidebarBotsSection`) so the sidebar draws a rule under the assistant.
 - `8ed5376be29`: in `ForkHandoffBotDialog.tsx` the local bots are reordered so the bot whose id equals
   `assistantBotId` comes first, each radio row shows `AssistantNameTag`, and a separator follows the
   first row when it is the assistant and other bots exist; the phone handoff sheet gets the same order.
@@ -280,7 +281,7 @@ cache "instead of waiting on every model listing".
     label, or "agentLabel label"; a name in `AGENT_ALIASES` (for example neon/gemini/agy to antigravity, openai
     to codex), picking a model that contains the query, else the agent alone; an agent id or label equal to the
     query; all query words found in "agent agentLabel value label" (first hit wins); a `MODEL_FAMILY_AGENTS`
-    token (opus/sonnet/haiku/fable to claude, gpt/o3/o4/sol/terra/luna to codex). Otherwise null.
+    token (opus/sonnet/haiku/fable to claude, gpt/o3/o4/sol/terra/luna to codex, neon and gemini to antigravity). Otherwise null.
 - Host switch, `src/main/fork-bots/fork-switch-model.ts` `switchChatModel({runtime, catalog}, caller, request)`:
   1. `assertForkOwner` refuses any caller that is not the owner; `readSwitchableChat` refuses a missing chat, a
      chat whose `executionHostId` is not local, or one with a `wslDistro`.
@@ -369,7 +370,8 @@ second pick is dropped. `ead92ecf08d`: "no prompt is left in the composer and no
   - `parseFinishReviewReply(reply)` returns `complete` for an empty reply, the sentinel (backticks stripped),
     anything matching `/^all_complete\b/i`, or "nothing ... open" with no heading. Otherwise it finds the line
     matching `/^#*\s*still\s+open\s*:?$/i`, strips `-`, `*`, `•`, `1.` or `1)` from the lines after it and drops
-    "none". Items left -> `still-open`; none -> `complete`.
+    "none". Items left -> `still-open`; none -> `complete`. When the reply has no "Still Open" heading,
+    every non-empty line is treated as an item.
 - Host, `src/main/fork-bots/fork-finish-chat.ts` `finishChat(runtime, caller, sessionId)`:
   1. Checks in order: `assertForkOwner`; the module `inFlightFinishes` set (`finish_in_progress`); the record
      exists (`chat_not_found`); `chatIsIdle(host, id)`, else `CHAT_BUSY` (`chat_still_working: ...`).
@@ -395,8 +397,8 @@ second pick is dropped. `ead92ecf08d`: "no prompt is left in the composer and no
 - RPC: `bots.fork.finishChat`, `bots.fork.unarchiveChat` (`permission: 'workspace'`) in
   `fork-bots-continue-methods.ts`.
 - Hidden send (`ead92ecf08d`); the marker is `body.origin === 'card-answer'`:
-  `latestStructuredAgentSessionUserItem(items, asked = true)` in `structured-agent-session-latest-request.ts`
-  skips it; `JOURNAL_SHOWN_PROMPT_ROWS` in `journal-async-question-index.ts` is the same rule in SQL, used by
+  `latestStructuredAgentSessionUserItem(items, asked)` in `structured-agent-session-latest-request.ts`
+  skips it when called with `asked` true (default false); `JOURNAL_SHOWN_PROMPT_ROWS` in `journal-async-question-index.ts` is the same rule in SQL, used by
   `journal-sql-status-items.ts` and `journal-sql-lifecycle-reads.ts`; the refusal in `agent-session-rewind.ts`,
   `native-chat-rewind-eligibility.ts` and `queued-message-edit.ts` exclude it. `native-chat-quiet-turn-rows.ts`
   logic moved to shared `nativeChatBotIntroTurn`
@@ -780,9 +782,11 @@ suppressed. Worker chats, bot background runs, Orca/agent-sent turns and failed/
     requires it to be `typedInOrcaByPerson`; an opener that scrolled off the page is put first.
   - `generate` -> `generateSuggestedReply`; null when the chat is not on `LOCAL_EXECUTION_HOST_ID`. The writer
     agent is: the chosen agent if tool-free and enabled; else the chat's provider if tool-free, enabled and not
-    in `CHAT_AGENTS_THAT_KEEP_TEXT_RUNS`; else the first installed tool-free agent; else none. The model is the
-    chosen model, else the chat's `record.options.model`, else `spec.defaultModelId`, plus the default thinking
-    level and any `agentCmdOverrides`.
+    in `CHAT_AGENTS_THAT_KEEP_TEXT_RUNS`; else the first tool-free agent that is installed, enabled and not in
+    `CHAT_AGENTS_THAT_KEEP_TEXT_RUNS`; else none. The model is the chosen model only when the writer is the
+    chosen agent, the chat's `record.options.model` only when the writer is the chat's provider, otherwise the
+    agent's default (`suggestionAgent` and `suggestionParams` in `structured-suggested-reply-runtime.ts`), plus
+    the default thinking level and any `agentCmdOverrides`.
   - Each run gets a private folder from `mkdtemp` under `getOwnedTempStagingRoot(tmpdir(),
     'orca-suggested-replies')`. Target: `chatNamingAgentTarget` for the chat's own agent, else
     `resolveGenerationTarget`; it must be local. It races `runGenerationRequest({operation: 'suggested-reply',

@@ -325,7 +325,7 @@ Per-commit notes:
 **Tests**: `src/main/fork-assistant/assistant-outside-form.test.ts`, `assistant-chat-inbox.test.ts`, `assistant-outside-routing.test.ts`.
 
 Per-commit notes:
-- `08dc6c46213`: added `assistant-outside-form.ts` and `assistant-outside-turns.ts`, appended the form rules to the outside preamble, registered the reply and hand-off ask rules, and started the turn watcher from `assistant-startup.ts`.
+- `08dc6c46213`: added `assistant-outside-form.ts` and `assistant-outside-turns.ts`, appended the form rules to the outside preamble, registered the reply and hand-off ask rules, gave the watcher its runtime from `assistant-startup.ts` (`setOutsideTurnsRuntime`), and started the watcher lazily from `assistant-outside-preamble.ts` (`watchAssistantOutsideTurns()`), when an outside chat first launches.
 
 **Commits**: `08dc6c46213`. Also: approval calls now carry the orchestration contract and the acting chat's session as evidence (`ownerCall(runtime, session)` in `assistant-owner-call.ts`).
 

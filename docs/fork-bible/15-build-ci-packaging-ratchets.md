@@ -161,7 +161,7 @@ Per-commit notes:
 
 ## Feature 4: Test-gate determinism and CI fixes
 
-**What**: These fix tests that were flaky or broken on the fork's CI, Windows or GitHub runners, plus one Gitleaks history allowance. Most are upstream tests, but four are fork-created and exist in neither the fork point `e3dcf67900e` nor `upstream/main` (checked with `git log --diff-filter=A` and `git cat-file -e`): `src/main/filesystem/merged-directory-link.test.ts`, `src/main/orca-profiles/cloud-auth/loopback-callback.test.ts` and `src/main/updater/mac-install/shipit-leftover-recovery.test.ts` were added by the audit commit `408e92013ad`, and `src/main/fork-assistant/assistant-review-excerpts.test.ts` by `dde72f006e1` (A42). Ordering consequence: `48a1eb4eaf3` cannot be applied before `408e92013ad`, and `09be95310ec` cannot be applied before `dde72f006e1`, because the files they edit do not exist yet.
+**What**: These fix tests that were flaky or broken on the fork's CI, Windows or GitHub runners, plus one Gitleaks history allowance. Most are upstream tests, but four are fork-created and exist in neither the merged upstream base `e3dcf67900e` nor `upstream/main` (checked with `git log --diff-filter=A` and `git cat-file -e`): `src/main/filesystem/merged-directory-link.test.ts`, `src/main/orca-profiles/cloud-auth/loopback-callback.test.ts` and `src/main/updater/mac-install/shipit-leftover-recovery.test.ts` were added by the audit commit `408e92013ad`, and `src/main/fork-assistant/assistant-review-excerpts.test.ts` by `dde72f006e1` (A42). Ordering consequence: `48a1eb4eaf3` cannot be applied before `408e92013ad`, and `09be95310ec` cannot be applied before `dde72f006e1`, because the files they edit do not exist yet.
 
 **Why / How** (one row per commit):
 
