@@ -43,13 +43,17 @@ function DialogClose({ ...props }: React.ComponentProps<typeof DialogPrimitive.C
   return <DialogPrimitive.Close data-slot="dialog-close" {...props} />
 }
 
+const REDUCED_MOTION_CLASS = 'motion-reduce:animate-none!'
+
 function DialogOverlay({
   className,
   scrim = 'default',
+  respectReducedMotion = false,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Overlay> & {
   /** `dark` hides the app behind full-window media. */
   scrim?: 'default' | 'dark'
+  respectReducedMotion?: boolean
 }) {
   return (
     <DialogPrimitive.Overlay
@@ -57,6 +61,7 @@ function DialogOverlay({
       className={cn(
         'fixed inset-0 z-50 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0',
         scrim === 'dark' ? 'bg-black/80' : 'bg-black/55',
+        respectReducedMotion && REDUCED_MOTION_CLASS,
         className
       )}
       {...props}
@@ -67,7 +72,6 @@ function DialogOverlay({
 /** Media sits straight on the scrim; scaling in would make its edge controls slide. */
 const MEDIA_SURFACE_CLASS =
   'inset-0 h-dvh w-screen max-w-none translate-x-0 translate-y-0 gap-0 overflow-hidden rounded-none border-0 bg-transparent p-0 shadow-none data-[state=closed]:[--tw-exit-scale:1]! data-[state=open]:[--tw-enter-scale:1]! sm:max-w-none dark:shadow-none'
-const REDUCED_MOTION_CLASS = 'motion-reduce:animate-none!'
 
 const dialogContentVariants = cva('', {
   variants: {
@@ -176,7 +180,8 @@ function DialogContent({
   return (
     <DialogPortal data-slot="dialog-portal">
       <DialogOverlay
-        className={cn(surface === 'security-opaque' && REDUCED_MOTION_CLASS, overlayClassName)}
+        className={overlayClassName}
+        respectReducedMotion={surface === 'security-opaque'}
         scrim={surface === 'media' || surface === 'media-gallery' ? 'dark' : 'default'}
       />
       <DialogPrimitive.Content
