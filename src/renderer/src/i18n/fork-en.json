@@ -218,6 +218,7 @@
         "declineUnconfirmed": "Decline could not be confirmed",
         "recordingCheck": "Recording check…",
         "checkFailed": "Could not mark the request checked",
+        "checkUnconfirmed": "Could not confirm the request was marked checked",
         "checked": "Request marked checked",
         "markCheckedHint": "After checking the original destination, mark this request checked. Any later action needs a new review.",
         "markChecked": "Mark checked",

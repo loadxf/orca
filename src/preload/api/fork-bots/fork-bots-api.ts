@@ -22,7 +22,11 @@ export type ForkBotsApi = {
   onChanged: (callback: () => void) => () => void
   /** The assistant's asks waiting for the owner (plan 5.2); the window's main frame only. */
   listAsks: (scope: AssistantAskScope) => Promise<AssistantAsk[]>
-  declineAsk: (args: { id: string; scope: AssistantAskScope }) => Promise<AssistantAskAnswer>
+  declineAsk: (args: {
+    id: string
+    scope: AssistantAskScope
+    version: string
+  }) => Promise<AssistantAskAnswer>
   /** Runs the stored command once, as the owner. */
   approveAsk: (args: {
     id: string

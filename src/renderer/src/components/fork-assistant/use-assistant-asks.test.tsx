@@ -142,45 +142,192 @@ it('keeps stale scoped snapshots from reviving a claim and shares the in-flight 
   expect(listAsks.mock.calls).toContainEqual([botScope])
 })
 
-it('blocks a second decision after the connection loses the first result', async () => {
-  const scope = { hostId: 'local', sessionId: 'chat-uncertain' } as const
+function reviewHost(id: string) {
+  const botScope = { hostId: 'local', botId: 'bot-a' } as const
+  const chatScope = { hostId: 'local', sessionId: 'chat-uncertain' } as const
   const ask: AssistantAsk = {
-    id: 'ask-uncertain',
+    id,
     method: 'assistant.outsideReply',
     kind: 'send-outside',
     summary: 'Reply to dispatch',
     params: { text: 'Pickup confirmed.' },
-    chatSessionId: scope.sessionId,
-    origin: { ...scope, botId: 'bot-a' },
+    chatSessionId: chatScope.sessionId,
+    origin: { ...botScope, sessionId: chatScope.sessionId },
     fingerprint: 'uncertain-review',
     createdAt: Date.now(),
     status: 'waiting'
   }
-  const completion = Promise.withResolvers<AssistantAskAnswer>()
-  let attempts = 0
-  const answer = () => {
-    attempts += 1
-    return completion.promise
+  const reads: ReturnType<typeof Promise.withResolvers<AssistantAsk[]>>[] = []
+  const actions: ReturnType<typeof Promise.withResolvers<AssistantAskAnswer>>[] = []
+  const listeners = new Set<() => void>()
+  let queueReads = false
+  const action = () => {
+    const result = Promise.withResolvers<AssistantAskAnswer>()
+    actions.push(result)
+    return result.promise
   }
   vi.stubGlobal('api', {
     forkBots: {
-      listAsks: async () => [ask],
-      approveAsk: answer,
-      declineAsk: answer,
-      onChanged: () => () => {}
+      async listAsks() {
+        if (!queueReads) {
+          return [ask]
+        }
+        const read = Promise.withResolvers<AssistantAsk[]>()
+        reads.push(read)
+        return read.promise
+      },
+      approveAsk: action,
+      declineAsk: action,
+      markAskChecked: action,
+      onChanged(listener: () => void) {
+        listeners.add(listener)
+        return () => listeners.delete(listener)
+      }
     }
   })
-  const consumer = renderHook(() => useAssistantAsks(scope))
-  await waitFor(() => expect(consumer.result.current.asks).toEqual([ask]))
-  await act(async () => {
-    const decision = answerAssistantAsk(scope, ask, 'decline')
-    completion.reject(new Error('Synthetic connection lost'))
-    await expect(decision).rejects.toThrow('Synthetic connection lost')
+  const bot = renderHook(() => useAssistantAsks(botScope))
+  const chat = renderHook(() => useAssistantAsks(chatScope))
+  return {
+    ask,
+    botScope,
+    chatScope,
+    bot,
+    chat,
+    actions,
+    reads,
+    async ready() {
+      await waitFor(() => {
+        expect(bot.result.current.asks).toEqual([ask])
+        expect(chat.result.current.asks).toEqual([ask])
+      })
+      queueReads = true
+    },
+    async refresh(rows: AssistantAsk[]) {
+      await act(async () => {
+        listeners.forEach((listener) => listener())
+        reads.splice(0).forEach((read) => read.resolve(rows))
+      })
+    }
+  }
+}
+
+it.each(['approve', 'decline'] as const)(
+  'restores an exact waiting review after a lost %s response only following an authoritative read',
+  async (choice) => {
+    const host = reviewHost(`ask-lost-${choice}`)
+    const { ask, botScope, chatScope, bot, chat, actions, reads } = host
+    await host.ready()
+    let decision!: Promise<AssistantAskAnswer>
+    act(() => {
+      decision = answerAssistantAsk(botScope, ask, choice)
+    })
+    const beforeFailure = reads.splice(0)
+    expect(beforeFailure).toHaveLength(2)
+    await act(async () => {
+      actions[0].reject(new Error('Synthetic connection lost'))
+      await expect(decision).rejects.toThrow('Synthetic connection lost')
+    })
+    const afterFailure = reads.splice(0)
+    await act(async () => {
+      beforeFailure.forEach((read) => read.resolve([ask]))
+      afterFailure[1].reject(new Error('Synthetic read failed'))
+      afterFailure[0].resolve([ask])
+    })
+    expect(bot.result.current).toMatchObject({ asks: [], inFlight: [], unconfirmed: [ask] })
+    expect(chat.result.current).toMatchObject({ asks: [], failed: true })
+    await host.refresh([{ ...ask, fingerprint: 'wrong-version' }])
+    expect(bot.result.current.asks).toEqual([])
+    await host.refresh([{ ...ask, decisionUnavailable: 'Equivalent claim is active' }])
+    expect(bot.result.current.asks).toEqual([])
+    await expect(answerAssistantAsk(chatScope, ask, 'approve')).resolves.toMatchObject({
+      ok: false,
+      ignored: true
+    })
+    expect(actions).toHaveLength(1)
+    await host.refresh([ask])
+    expect(bot.result.current).toMatchObject({ asks: [ask], unconfirmed: [] })
+    expect(chat.result.current).toMatchObject({ asks: [ask], unconfirmed: [] })
+    expect(actions).toHaveLength(1)
+    await expect(
+      answerAssistantAsk({ hostId: 'local', botId: 'other' }, ask, choice)
+    ).resolves.toMatchObject({ ok: false, ignored: true })
+    act(() => {
+      decision = answerAssistantAsk(chatScope, ask, choice)
+    })
+    await expect(answerAssistantAsk(botScope, ask, choice)).resolves.toMatchObject({
+      ok: false,
+      ignored: true
+    })
+    expect(actions).toHaveLength(2)
+    await act(async () => {
+      actions[1].resolve({ ok: true })
+      await decision
+      reads.splice(0).forEach((read) => read.resolve([ask]))
+    })
+    expect(bot.result.current).toMatchObject({ asks: [], inFlight: [], unconfirmed: [] })
+    expect(chat.result.current).toMatchObject({ asks: [], inFlight: [], unconfirmed: [] })
+  }
+)
+
+it('only restores Mark checked for a confirmed interruption, and drops it after the host settles a lost check', async () => {
+  const host = reviewHost('ask-interrupted-check')
+  const { ask, botScope, chatScope, bot, chat, actions, reads } = host
+  await host.ready()
+  let decision!: Promise<AssistantAskAnswer>
+  act(() => {
+    decision = answerAssistantAsk(chatScope, ask, 'approve')
   })
-  expect(consumer.result.current).toMatchObject({ asks: [], inFlight: [], unconfirmed: [ask] })
-  await expect(answerAssistantAsk(scope, ask, 'approve')).resolves.toMatchObject({
+  await act(async () => {
+    actions[0].resolve({ ok: false, message: 'Unknown', outcomeUnknown: true })
+    await decision
+  })
+  await host.refresh([{ ...ask, status: 'running' }])
+  expect(bot.result.current.asks).toEqual([])
+  expect(chat.result.current.asks).toEqual([])
+  const interrupted = {
+    ...ask,
+    status: 'interrupted' as const,
+    decisionUnavailable: 'Check destination'
+  }
+  await host.refresh([interrupted])
+  expect(bot.result.current.asks).toEqual([interrupted])
+  expect(chat.result.current.asks).toEqual([interrupted])
+  await expect(answerAssistantAsk(botScope, interrupted, 'approve')).resolves.toMatchObject({
     ok: false,
     ignored: true
   })
-  expect(attempts).toBe(1)
+  act(() => {
+    decision = answerAssistantAsk(chatScope, interrupted, 'check')
+  })
+  const old = reads.splice(0)
+  await act(async () => {
+    actions[1].reject(new Error('Lost check response'))
+    await expect(decision).rejects.toThrow('Lost check response')
+    old.forEach((read) => read.resolve([interrupted]))
+  })
+  expect(bot.result.current.unconfirmed).toEqual([interrupted])
+  await expect(answerAssistantAsk(botScope, interrupted, 'check')).resolves.toMatchObject({
+    ok: false,
+    ignored: true
+  })
+  await host.refresh([ask])
+  expect(chat.result.current.asks).toEqual([])
+  await host.refresh([interrupted])
+  expect(chat.result.current.asks).toEqual([interrupted])
+  expect(actions).toHaveLength(2)
+  act(() => {
+    decision = answerAssistantAsk(botScope, interrupted, 'check')
+  })
+  await act(async () => {
+    actions[2].reject(new Error('Lost check response'))
+    await expect(decision).rejects.toThrow('Lost check response')
+  })
+  await host.refresh([])
+  expect(bot.result.current).toMatchObject({ asks: [], inFlight: [], unconfirmed: [] })
+  expect(chat.result.current).toMatchObject({ asks: [], inFlight: [], unconfirmed: [] })
+  await expect(answerAssistantAsk(chatScope, interrupted, 'check')).resolves.toMatchObject({
+    ok: false,
+    ignored: true
+  })
+  expect(actions).toHaveLength(3)
 })

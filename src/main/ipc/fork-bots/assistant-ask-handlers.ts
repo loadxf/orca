@@ -197,6 +197,7 @@ export function registerAssistantAskHandlers(
         (): Answer => ({ ok: true }),
         (): Answer => ({
           ok: false,
+          outcomeUnknown: true,
           message:
             'Orca could not save the check. Review the original destination before taking another action.'
         })
@@ -235,7 +236,13 @@ export function registerAssistantAskHandlers(
       .then((line): Answer => {
         noteAskInChat(ask, line)
         const ran = readAsks().find((entry) => entry.id === ask.id)
-        return ran?.status === 'done' ? { ok: true } : { ok: false, message: line }
+        return ran?.status === 'done'
+          ? { ok: true }
+          : {
+              ok: false,
+              message: line,
+              ...(ran?.status === 'interrupted' && { outcomeUnknown: true })
+            }
       })
       .finally(notifyForkBotsChanged)
   }

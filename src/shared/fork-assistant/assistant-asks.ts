@@ -103,7 +103,9 @@ export type AssistantLimits = {
 }
 
 /** An answer to an ask from the window: whether Orca took it, and why not. */
-export type AssistantAskAnswer = { ok: true } | { ok: false; message: string }
+export type AssistantAskAnswer =
+  | { ok: true }
+  | { ok: false; message: string; outcomeUnknown?: true }
 
 export function askMatchesScope(
   ask: AssistantAsk,

@@ -1,81 +1,23 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
-import { translate } from '@/i18n/i18n'
 import { readBots } from '@/lib/bot-catalog-snapshot'
-import { BoundedMap } from '../../../../shared/collections/bounded-map'
 import {
   ASSISTANT_ASK_STALE_MS,
   type AssistantAsk,
-  type AssistantAskAnswer,
   type AssistantAskScope
 } from '../../../../shared/fork-assistant/assistant-asks'
+import {
+  authorizedRecovery,
+  getAssistantAskProcessing,
+  getAssistantAskRecovery,
+  reconcileAssistantAskRead,
+  startAssistantAskRead,
+  subscribeAssistantAskProcessing,
+  subscribeAssistantAskRecovery
+} from './assistant-ask-decisions'
+
+export { answerAssistantAsk, type AssistantAskChoice } from './assistant-ask-decisions'
 
 const EMPTY_ASKS: readonly AssistantAsk[] = []
-export type AssistantAskChoice = 'approve' | 'decline' | 'check'
-type ProcessingAsk = { ask: AssistantAsk; scope: AssistantAskScope; choice: AssistantAskChoice }
-let processing: ReadonlyMap<string, ProcessingAsk> = new Map()
-const decisions = new BoundedMap<string, { fingerprint: string; unconfirmed: boolean }>({
-  maxEntries: 1024
-})
-const listeners = new Set<() => void>()
-
-function subscribe(listener: () => void) {
-  listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-  }
-}
-
-function publish(next: ReadonlyMap<string, ProcessingAsk>) {
-  processing = next
-  listeners.forEach((listener) => listener())
-}
-
-const getProcessing = () => processing
-
-export async function answerAssistantAsk(
-  scope: AssistantAskScope,
-  ask: AssistantAsk,
-  choice: AssistantAskChoice
-): Promise<AssistantAskAnswer | { ok: false; ignored: true; message: string }> {
-  const { id, fingerprint } = ask
-  const previous = decisions.peek(id)
-  if (
-    processing.has(id) ||
-    (previous?.fingerprint === fingerprint && !(choice === 'check' && previous.unconfirmed))
-  ) {
-    return {
-      ok: false,
-      ignored: true,
-      message: translate(
-        'fork.assistant.asks.busy',
-        'This review is no longer available to submit.'
-      )
-    }
-  }
-  publish(new Map(processing).set(id, { ask, scope, choice }))
-  try {
-    const api = window.api.forkBots
-    const versioned = { id, scope, version: fingerprint }
-    const result = await (choice === 'check'
-      ? api.markAskChecked(versioned)
-      : choice === 'approve'
-        ? api.approveAsk(versioned)
-        : api.declineAsk({ id, scope }))
-    if (result.ok) {
-      decisions.set(id, { fingerprint, unconfirmed: false })
-    }
-    return result
-  } catch (error) {
-    if (choice !== 'check') {
-      decisions.set(id, { fingerprint, unconfirmed: true })
-    }
-    throw error
-  } finally {
-    const next = new Map(processing)
-    next.delete(id)
-    publish(next)
-  }
-}
 
 /** Data is always read at the host with this scope. Each mounted consumer refreshes independently. */
 export function useAssistantAsks(scope: AssistantAskScope | null) {
@@ -84,11 +26,19 @@ export function useAssistantAsks(scope: AssistantAskScope | null) {
   const scopeKey = sessionId ? `session:${sessionId}` : botId ? `bot:${botId}` : null
   const [read, setRead] = useState<{
     key: string
+    sequence: number
     asks: readonly AssistantAsk[]
     failed: boolean
   }>()
   const [retry, setRetry] = useState(0)
-  const currentProcessing = useSyncExternalStore(subscribe, getProcessing)
+  const currentProcessing = useSyncExternalStore(
+    subscribeAssistantAskProcessing,
+    getAssistantAskProcessing
+  )
+  const recoverySnapshot = useSyncExternalStore(
+    subscribeAssistantAskRecovery,
+    getAssistantAskRecovery
+  )
   useEffect(() => {
     const requestScope: AssistantAskScope | null = sessionId
       ? { hostId: 'local', sessionId }
@@ -104,13 +54,15 @@ export function useAssistantAsks(scope: AssistantAskScope | null) {
     const refresh = () => {
       request += 1
       const generation = request
+      const sequence = startAssistantAskRead()
       window.clearTimeout(expiryTimer)
       void api.listAsks(requestScope).then(
         (asks) => {
           if (generation !== request) {
             return
           }
-          setRead({ key: scopeKey, asks, failed: false })
+          reconcileAssistantAskRead(requestScope, sequence, asks)
+          setRead({ key: scopeKey, sequence, asks, failed: false })
           const nextExpiry = Math.min(
             ...asks
               .filter((ask) => ask.status === 'waiting')
@@ -122,13 +74,14 @@ export function useAssistantAsks(scope: AssistantAskScope | null) {
         },
         () => {
           if (generation === request) {
-            setRead({ key: scopeKey, asks: EMPTY_ASKS, failed: true })
+            reconcileAssistantAskRead(requestScope, sequence, EMPTY_ASKS)
+            setRead({ key: scopeKey, sequence, asks: EMPTY_ASKS, failed: true })
           }
         }
       )
     }
     const stop = api.onChanged(refresh)
-    const stopBusy = subscribe(refresh)
+    const stopBusy = subscribeAssistantAskProcessing(refresh)
     window.addEventListener('focus', refresh)
     refresh()
     return () => {
@@ -141,6 +94,7 @@ export function useAssistantAsks(scope: AssistantAskScope | null) {
   }, [scopeKey, botId, sessionId, retry])
 
   const scopedAsks = read?.key === scopeKey ? read.asks : EMPTY_ASKS
+  const scopedSequence = read?.key === scopeKey ? read.sequence : 0
   const rows = useMemo(() => {
     const homeBot = sessionId
       ? readBots().find((bot) => bot.hostId === 'local' && bot.chatSessionId === sessionId)
@@ -158,27 +112,35 @@ export function useAssistantAsks(scope: AssistantAskScope | null) {
               scopedAsks.some((ask) => ask.id === pending.ask.id))
           )
     )
-    const unconfirmed = scopedAsks.filter((ask) => {
-      const decision = decisions.peek(ask.id)
-      return (
-        ask.status !== 'interrupted' &&
-        decision?.fingerprint === ask.fingerprint &&
-        decision.unconfirmed
-      )
-    })
+    const asks: AssistantAsk[] = []
+    const unconfirmed: AssistantAsk[] = []
+    for (const ask of scopedAsks) {
+      if (currentProcessing.has(ask.id)) {
+        continue
+      }
+      const decision = recoverySnapshot.decision(ask.id)
+      const recovery = decision?.recovery
+      if (
+        recovery
+          ? decision.fingerprint === ask.fingerprint &&
+            scopeKey &&
+            authorizedRecovery(recovery, scopeKey, ask, scopedSequence)
+          : decision?.fingerprint !== ask.fingerprint
+      ) {
+        asks.push(ask)
+      } else if (
+        recovery &&
+        (ask.status === 'waiting' || ask.status === 'running' || ask.status === 'interrupted')
+      ) {
+        unconfirmed.push(ask)
+      }
+    }
     return {
-      asks: scopedAsks.filter((ask) => {
-        const decision = decisions.peek(ask.id)
-        return (
-          !currentProcessing.has(ask.id) &&
-          (decision?.fingerprint !== ask.fingerprint ||
-            (ask.status === 'interrupted' && decision.unconfirmed))
-        )
-      }),
+      asks,
       inFlight,
       unconfirmed
     }
-  }, [botId, sessionId, scopedAsks, currentProcessing])
+  }, [botId, sessionId, scopedAsks, scopedSequence, scopeKey, currentProcessing, recoverySnapshot])
   return {
     ...rows,
     failed: read?.key === scopeKey && read.failed,
