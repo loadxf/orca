@@ -93,9 +93,13 @@ async function gather(
   }
   const id = assistantBotId()
   const asks = id
-    ? (await assistantAskReviews(runtime, (ask) => !ask.origin || ask.origin.botId === id)).filter(
-        (ask) => !ask.approvalUnavailable && !ask.decisionUnavailable
-      )
+    ? (
+        await assistantAskReviews(
+          runtime,
+          (ask) => !ask.origin || ask.origin.botId === id,
+          'briefing'
+        )
+      ).filter((ask) => !ask.approvalUnavailable && !ask.decisionUnavailable)
     : []
   parts.push(
     `Waiting for their OK:\n${asks.map((ask) => `- ${ask.summary}`).join('\n') || '- nothing'}`
