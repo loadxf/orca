@@ -64,11 +64,11 @@ it('replaces only the recorded detached relay after its daemon proves exit', asy
   }
   rememberKeptProviderRelay(live.chatKey, { channel, info: live })
   listing[0] = { ...live, nextSeq: live.nextSeq + 1 }
-  await expect(retireKeptProviderForFreshContext(record)).resolves.toBe(false)
+  await expect(retireKeptProviderForFreshContext(record)).resolves.toBe('unread')
   expect(closed).toEqual([])
   expect(keptProviderRelay(live.chatKey)?.info.relayId).toBe(live.relayId)
   listing[0] = live
-  await expect(retireKeptProviderForFreshContext(record)).resolves.toBe(true)
+  await expect(retireKeptProviderForFreshContext(record)).resolves.toBe('retired')
   expect(closed).toEqual([{ relayId: live.relayId }])
   expect(keptProviderRelay(live.chatKey)).toBeUndefined()
   expect(listing.map(({ chatKey }) => chatKey)).toEqual(['other-chat'])

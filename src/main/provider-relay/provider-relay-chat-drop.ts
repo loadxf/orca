@@ -16,7 +16,7 @@ import { currentPlacement, type ProviderRelayRunRecord } from './provider-relay-
 /** Retire only this chat's detached, dedicated writer before a fresh security context starts. */
 export async function retireKeptProviderForFreshContext(
   record: ProviderRelayRunRecord
-): Promise<boolean> {
+): Promise<'retired' | 'unread' | 'unavailable'> {
   const placement = currentPlacement(record)
   const relay = keptProviderRelay(record.sessionId)
   if (
@@ -25,19 +25,19 @@ export async function retireKeptProviderForFreshContext(
     placement.workload ||
     relay.info.relayId !== placement.relayId
   ) {
-    return false
+    return 'unavailable'
   }
   const { channel } = relay
   const { instance } = placement.daemon
   const isOwnDaemon = () => channel.client.getDaemonIdentity()?.launchNonce === instance
   if (!isOwnDaemon()) {
-    return false
+    return 'unavailable'
   }
   const list = () => listProviderRelayInstance(channel.client, instance, true, true)
   const before = await list()
   const info = before?.get(placement.relayId)
   if (!before || !isOwnDaemon()) {
-    return false
+    return 'unavailable'
   }
   if (info && !info.exit) {
     if (
@@ -45,23 +45,25 @@ export async function retireKeptProviderForFreshContext(
       info.pid !== placement.agent.pid ||
       info.attached ||
       providerRelayAgentShared(info.agent) ||
-      keptProviderRelayUnread(info) ||
       keptProviderRelay(record.sessionId) !== relay
     ) {
-      return false
+      return 'unavailable'
+    }
+    if (keptProviderRelayUnread(info)) {
+      return 'unread'
     }
     try {
       await channel.close(info.relayId)
     } catch {
-      return false
+      return 'unavailable'
     }
     const after = await list()
     if (!after || !isOwnDaemon() || after.get(info.relayId)?.exit === null) {
-      return false
+      return 'unavailable'
     }
   }
   forgetKeptProviderRelay(record.sessionId, relay)
-  return keptProviderRelay(record.sessionId) === undefined
+  return keptProviderRelay(record.sessionId) === undefined ? 'retired' : 'unavailable'
 }
 
 /** Ended relays found at launch are dropped once their chat cold-resumes. */

@@ -73,7 +73,7 @@ export async function prepareOutsideAssistantProviderContext(
   operationId: string | undefined,
   now: number,
   keptProvider: () => boolean,
-  retireKept: () => Promise<boolean>
+  retireKept: () => Promise<'retired' | 'unread' | 'unavailable'>
 ): Promise<AgentSessionRecord> {
   if (!isolatesOutsideAssistantContext(record)) {
     return record
@@ -89,11 +89,14 @@ export async function prepareOutsideAssistantProviderContext(
       bindOutsideAssistantLaunch(record)
       return record
     }
-    if (!(await retireKept())) {
+    const retirement = await retireKept()
+    if (retirement !== 'retired') {
       throw withProviderDiagnostic(
         new Error('Unknown kept provider context'),
         providerDiagnostic(
-          'Orca could not safely retire this chat’s previous agent. Reconnect to the instance that owns it or wait for it to exit, then send here again.',
+          retirement === 'unread'
+            ? 'This chat’s previous agent has unread output on this Orca instance. Orca leaves that output in place. After the agent exits, send here again to start a fresh context. The earlier output may not appear in this chat.'
+            : 'Orca could not safely retire this chat’s previous agent. Reconnect to the instance that owns it or wait for it to exit, then send here again.',
           'person'
         )
       )
