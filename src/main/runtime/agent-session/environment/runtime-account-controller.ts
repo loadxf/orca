@@ -1,3 +1,4 @@
+import { enrollLocalProviderAccount } from './local-provider-enrollment'
 import type { ClaudeAccountSwitchRunningSessions } from '../../../../shared/agent-accounts/claude/claude-account-switch-settings'
 import type { ClaudeAccountService } from '../../../claude-accounts/service'
 import { hasAppEnvironment } from '../../../../shared/app-lifecycle/app-environment'
@@ -291,6 +292,8 @@ export class RuntimeAccountController {
   }
 
   /** Adds, or re-authenticates `accountId`, a host account whose login a client on another device finishes. */
+  enrollLocalAccount = enrollLocalProviderAccount.bind(null, () => this.requireServices())
+
   async runHostSignIn(
     provider: HostAccountSignInProvider,
     channel: HostAccountSignInChannel,

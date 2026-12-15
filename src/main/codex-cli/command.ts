@@ -59,7 +59,7 @@ export async function resolveCodexCommandForSpawn(): Promise<string> {
 }
 
 /** Async on every platform, for work that must not block the Electron main thread. */
-export async function resolveCodexCommandForDelete(): Promise<string> {
+export async function resolveCodexCommandAsync(): Promise<string> {
   const mounts = await readGuestWindowsDriveMountsAsync()
   const resolved =
     mounts.length > 0

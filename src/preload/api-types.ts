@@ -79,6 +79,7 @@ import type {
 } from './api/diagnostics/telemetry-api'
 import type { UiCommandEventApi } from './api/window-ui/ui-command-event-api'
 import type { OrcaBotSettingsSelectionBridge } from '../shared/computer/orca-bot-settings-control'
+import type { LocalCredentialPromptBridge } from '../shared/agent-accounts/local-enrollment-prompt'
 import type { UiWindowApi } from './api/window-ui/ui-window-api'
 import type { BotLinkEventApi } from './api/bot-link-event-api'
 import type { UpdaterApi } from './api/updater/updater-api'
@@ -179,7 +180,13 @@ export type PreloadApi = {
   nativeChat: NativeChatApi
   fs: FilesystemApi['fs']
   git: Merged<GitInspectionApi & GitOperationApi>
-  ui: Merged<UiCommandEventApi & UiWindowApi & BotLinkEventApi & OrcaBotSettingsSelectionBridge>
+  ui: Merged<
+    UiCommandEventApi &
+      UiWindowApi &
+      BotLinkEventApi &
+      OrcaBotSettingsSelectionBridge &
+      LocalCredentialPromptBridge
+  >
   runtime: RuntimeApi['runtime']
   runtimeEnvironments: RuntimeApi['runtimeEnvironments']
   rateLimits: RateLimitsApi

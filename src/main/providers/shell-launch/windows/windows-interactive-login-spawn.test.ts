@@ -72,9 +72,9 @@ describe('buildWindowsHostInteractiveLoginSpawn', () => {
 
     expect(spawn.stdio).toBe('ignore')
     expect(spawn.windowsHide).toBe(true)
-    expect(spawn.getTerminationPid()).toBeNull()
+    await expect(spawn.getTerminationPid()).resolves.toBeNull()
     writeFileSync(pidFilePath, '2468')
-    expect(spawn.getTerminationPid()).toBe(2468)
+    await expect(spawn.getTerminationPid()).resolves.toBe(2468)
     await spawn.cleanup()
     expect(existsSync(pidFilePath)).toBe(false)
   })
@@ -94,23 +94,18 @@ describe('buildWindowsHostInteractiveLoginSpawn', () => {
   })
 
   it('waits for the relay PID when cancellation races console startup', async () => {
-    vi.useFakeTimers()
     const spawn = withWindows(() =>
       buildWindowsHostInteractiveLoginSpawn('C:\\Tools\\claude.exe', ['auth', 'login'])
     )
     try {
       const pendingPid = spawn.waitForTerminationPid()
-      expect(spawn.getTerminationPid()).toBeNull()
-
-      await vi.advanceTimersByTimeAsync(100)
+      await expect(spawn.getTerminationPid()).resolves.toBeNull()
       const pidFilePath = relayFilePathFromSpawnArgs(spawn.args, 'PID')
       writeFileSync(pidFilePath, '8642')
-      await vi.advanceTimersByTimeAsync(25)
 
       await expect(pendingPid).resolves.toBe(8642)
     } finally {
       await spawn.cleanup()
-      vi.useRealTimers()
     }
   })
 })

@@ -14,6 +14,8 @@ type ClaudeLoginSessionDependencies = {
   ) => Promise<string>
   setCancel: (cancel: (() => boolean) | null) => void
   openWslSignInLink?: ((signInLink: string) => void) | null
+  signal?: AbortSignal
+  beforeSpawn?: () => void
 }
 
 /** With `onLink`, suppress browser opening and fail if no link arrives. */
@@ -24,6 +26,9 @@ export async function runClaudeLoginSession(
 ): Promise<void> {
   const controller = new AbortController()
   const watch = new AbortController()
+  const signal = dependencies.signal
+    ? AbortSignal.any([dependencies.signal, controller.signal])
+    : controller.signal
   let linkMissing = false
   dependencies.setCancel(() => {
     if (controller.signal.aborted) {
@@ -46,7 +51,7 @@ export async function runClaudeLoginSession(
         : null
     const deliverLink = onLink ?? openLink
     // Suppress late links after cancellation or login completion.
-    const stopped = AbortSignal.any([watch.signal, controller.signal])
+    const stopped = AbortSignal.any([watch.signal, signal])
     // Auto-open waits through slow distro startup without ending the login.
     const waitMs = onLink ? undefined : LOGIN_TIMEOUT_MS
     void browser?.nextLink(stopped, waitMs).then((signInLink) => {
@@ -66,10 +71,13 @@ export async function runClaudeLoginSession(
       }
     })
     try {
+      signal.throwIfAborted()
+      dependencies.beforeSpawn?.()
       await dependencies.runCommand(['auth', 'login', '--claudeai'], folder, LOGIN_TIMEOUT_MS, {
-        signal: controller.signal,
+        signal,
         keepStdinOpen: true,
-        browser: browser?.path
+        browser: browser?.path,
+        freshInteractiveSignIn: Boolean(dependencies.beforeSpawn)
       })
     } catch (error) {
       throw linkMissing ? new Error(CLAUDE_SIGN_IN_FAILED_MESSAGE) : error

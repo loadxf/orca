@@ -29,7 +29,11 @@ import { clearWorkspaceLogin, readWorkspaceLogin } from './linear-login-store'
 import { refreshLinearLogin, refreshLinearLoginIfDue } from './linear-login-refresh'
 import type { SecretAtRestProtection } from '../../../shared/secure-storage/secret-at-rest-protection'
 
-export async function saveWorkspaceToken(workspaceId: string, apiKey: string): Promise<void> {
+export async function saveWorkspaceToken(
+  workspaceId: string,
+  apiKey: string,
+  beforePublish?: () => void
+): Promise<void> {
   return inCredentialFileOrder(`${getWorkspaceTokenPath(workspaceId)}.mutation`, async () => {
     await ensureOrcaDir()
     if (workspaceId !== LEGACY_WORKSPACE_ID) {
@@ -37,7 +41,7 @@ export async function saveWorkspaceToken(workspaceId: string, apiKey: string): P
     }
     const tokenPath = getWorkspaceTokenPath(workspaceId)
     // Credential writes restore existing file permissions and publish without truncating live contents.
-    await writeEncryptedCredential('Linear', tokenPath, apiKey)
+    await writeEncryptedCredential('Linear', tokenPath, apiKey, beforePublish)
     workspaceTokenFileCache.forget(workspaceId)
   })
 }

@@ -15,6 +15,7 @@ import { type AuthInterruptSource, processInterrupts } from './auth-interrupts'
 import { assertHostCapability, driveHostSignIn } from './host-sign-in-driver'
 import { AUTH_ENROLLMENT_HANDLERS } from './auth-enrollment'
 import { AUTH_HOSTED_SETUP_HANDLERS } from './auth-hosted-setup'
+import { AUTH_LOCAL_ENROLLMENT_HANDLERS } from './auth-local-enrollment'
 import {
   ProviderCheckStart,
   ProviderCheckWait,
@@ -167,6 +168,7 @@ export async function runAuthLogin(
 export const AUTH_HANDLERS: Record<string, CommandHandler> = {
   ...AUTH_ENROLLMENT_HANDLERS,
   ...AUTH_HOSTED_SETUP_HANDLERS,
+  ...AUTH_LOCAL_ENROLLMENT_HANDLERS,
   'auth login': (ctx) => runAuthLogin(ctx),
   'auth check': async (ctx) => {
     rejectRemoteFlags(ctx, 'orca auth check')

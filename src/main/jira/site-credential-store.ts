@@ -192,11 +192,15 @@ export async function getSiteTokenProtection(
   return readCredentialFileProtection(getTokenPath(siteId))
 }
 
-export async function saveToken(siteId: string, apiToken: string): Promise<void> {
+export async function saveToken(
+  siteId: string,
+  apiToken: string,
+  beforePublish?: () => void
+): Promise<void> {
   return inCredentialFileOrder(`${getTokenPath(siteId)}.mutation`, async () => {
     await ensureOrcaDir()
     await ensureTokenDir()
-    await writeEncryptedCredential('Jira', getTokenPath(siteId), apiToken)
+    await writeEncryptedCredential('Jira', getTokenPath(siteId), apiToken, beforePublish)
     // The next action reads the actual file, including any overlapping writer's replacement.
     tokenFileCache.forget(siteId)
   })

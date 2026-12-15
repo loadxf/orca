@@ -47,6 +47,10 @@ import { googleProviderCheckOwner } from '../../fork-assistant/willy-provider-ch
 import { enrollmentFlowOwner } from './methods/verified-enrollment'
 import { verifiedHostedSetupStatus } from './methods/verified-hosted-setup'
 import { isHostedToolEnrollment } from '../../bots/tool-oauth/bot-tool-sign-in-attempts'
+import {
+  LOCAL_ACCOUNT_ENROLL,
+  LOCAL_ACCOUNT_ENROLL_STATUS
+} from '../../../shared/rpc-contract/accounts/local-account-enrollment-params'
 
 /** A call's context. Handlers see the scope admission checked, which a pinned dispatcher sets for every call. */
 export function rpcCallContext(
@@ -148,6 +152,12 @@ export function guardedRpcCallContext(
     verifiedHostedSetupStatus(context, params.tripId)
   const privateProviderPoll =
     privateHostedPoll ||
+    (request.method === LOCAL_ACCOUNT_ENROLL_STATUS &&
+      typeof params === 'object' &&
+      params &&
+      'flowId' in params &&
+      typeof params.flowId === 'string' &&
+      verifiedHostedSetupStatus(context, params.flowId, 'local')) ||
     ((request.method === 'google.signIn.wait' || request.method === 'google.signIn.cancel') &&
       (googleFlow !== undefined || googleProviderCheckOwner(context) !== undefined))
   if (!waitForIntegrationAdmission && !privateProviderPoll) {
@@ -186,6 +196,12 @@ function finishAssistantGuards(
   candidate: boolean
 ): RpcContext {
   const params = request.params
+  if (
+    request.method === LOCAL_ACCOUNT_ENROLL &&
+    !willyAuthority(forkCallerOf(context), request.method)
+  ) {
+    throw new Error('Verified local authority is required to enroll this account.')
+  }
   if (
     (request.method === 'orchestration.send' || request.method === 'orchestration.workerStart') &&
     typeof params === 'object' &&

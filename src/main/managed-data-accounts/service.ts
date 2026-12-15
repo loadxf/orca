@@ -1,7 +1,7 @@
+import { ManagedDataAccountRegistry } from './account-registry-schema'
 import { randomUUID } from 'node:crypto'
 import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
-import { z } from 'zod'
 import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import { writeSecureFile } from '../../shared/secure-storage/secure-file'
 import type {
@@ -20,20 +20,6 @@ const MAX_INLINE_AUTH_BYTES = 64 * 1024
 
 type InlineAuthBaseline = { value: string; selections: Set<string> }
 
-const stateSchema = z.object({
-  accounts: z
-    .array(
-      z.object({
-        id: z.uuid(),
-        label: z.string().min(1).max(120),
-        integrations: z.array(z.string()).max(64),
-        createdAt: z.number()
-      })
-    )
-    .max(64),
-  activeAccountId: z.uuid().nullable()
-})
-
 export class ManagedDataAccountService {
   private pending: Promise<unknown> = Promise.resolve()
   private readonly listeners = new Set<() => void>()
@@ -47,7 +33,7 @@ export class ManagedDataAccountService {
     this.profileRemoval = new ManagedDataAccountProfileRemoval(
       root,
       (path) => this.assertOwned(path),
-      (contents) => stateSchema.parse(JSON.parse(contents)),
+      (contents) => ManagedDataAccountRegistry.parse(JSON.parse(contents)),
       removeDirectory
     )
     if (existsSync(root)) {
@@ -75,7 +61,8 @@ export class ManagedDataAccountService {
   add(
     provider: ManagedDataAccountProvider,
     sourceDataHome: string,
-    label: string
+    label: string,
+    beforePublish?: () => void
   ): Promise<ManagedDataAccountsState> {
     return this.mutate(async () => {
       const state = this.list(provider)
@@ -92,6 +79,7 @@ export class ManagedDataAccountService {
           sourceDataHome,
           join(directory, 'data')
         )
+        beforePublish?.()
         return this.persist(provider, {
           accounts: [...state.accounts, { id, label, integrations, createdAt: Date.now() }],
           activeAccountId: id
@@ -262,14 +250,14 @@ export class ManagedDataAccountService {
 
   private readState(path: string): ManagedDataAccountsState {
     this.assertOwned(path)
-    return stateSchema.parse(JSON.parse(readFileSync(path, 'utf8')))
+    return ManagedDataAccountRegistry.parse(JSON.parse(readFileSync(path, 'utf8')))
   }
 
   private writeState(
     provider: ManagedDataAccountProvider,
     state: ManagedDataAccountsState
   ): ManagedDataAccountsState {
-    const checked = stateSchema.parse(state)
+    const checked = ManagedDataAccountRegistry.parse(state)
     const path = join(this.root, provider, 'accounts.json')
     if (existsSync(path)) {
       this.assertOwned(path)

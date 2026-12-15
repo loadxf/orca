@@ -1,3 +1,4 @@
+import type { ProviderEnrollmentEffect } from '../runtime/provider-browser-check'
 import type {
   ClaudeAccountSignIn,
   ClaudeRateLimitAccountsState,
@@ -84,6 +85,37 @@ export class ClaudeAccountService {
     copyLink = false
   ): Promise<ClaudeRateLimitAccountsState> {
     return this.signInHidden({ runtime: target.runtime, wslDistro: target.wslDistro }, copyLink)
+  }
+
+  async enrollFromLocalRequest(
+    effect: ProviderEnrollmentEffect,
+    target?: { email: string; organizationId: string | null }
+  ): Promise<void> {
+    await this.serializeMutation(() => {
+      effect.beforeEffect()
+      return this.registration.signIn(
+        { runtime: 'host' },
+        (folder) =>
+          runClaudeLoginSession(folder, {
+            runCommand: this.runProxiedLoginCommand,
+            setCancel: (cancel) => {
+              this.cancelPendingClaudeLogin = cancel
+            },
+            signal: effect.signal,
+            beforeSpawn: effect.beforeEffect
+          }),
+        (login) => {
+          if (
+            target &&
+            (login.email.toLowerCase() !== target.email.toLowerCase() ||
+              login.organizationUuid !== target.organizationId)
+          ) {
+            throw new Error('Claude returned a different enrollment target.')
+          }
+          effect.beforeEffect()
+        }
+      )
+    })
   }
 
   reauthenticateAccount(

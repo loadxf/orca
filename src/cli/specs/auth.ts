@@ -4,6 +4,36 @@ import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-
 // Separate from `orca account` (agent accounts): this is the host's own Orca account.
 export const AUTH_COMMAND_SPECS: CommandSpec[] = [
   {
+    path: ['auth', 'local-enroll'],
+    summary: 'Start interactive account enrollment on the verified local host',
+    usage:
+      'orca auth local-enroll --provider <claude|codex|opencode|devin|linear|jira|bitbucket> [target flags]',
+    allowedFlags: [
+      ...GLOBAL_FLAGS,
+      'provider',
+      'email',
+      'organization',
+      'account',
+      'workspace',
+      'site'
+    ],
+    notes: [
+      'Claude target: --email and --organization <uuid|none>. Codex target: --account and --workspace <id|none>.',
+      'Linear target: --organization and --account. Jira Cloud target: --site and --account. Bitbucket Cloud target: --account.',
+      'Task grants require an exact target. A verified direct request can leave target selection to the provider.',
+      'Finish in the provider window. The command returns only a flow ID and state.'
+    ],
+    examples: ['orca auth local-enroll --provider codex']
+  },
+  {
+    path: ['auth', 'local-enroll-status'],
+    summary: 'Read or cancel a local enrollment started by the current session',
+    usage: 'orca auth local-enroll-status --flow <id> [--cancel]',
+    allowedFlags: [...GLOBAL_FLAGS, 'flow', 'cancel'],
+    booleanFlags: ['cancel'],
+    examples: ['orca auth local-enroll-status --flow <id>']
+  },
+  {
     path: ['auth', 'setup'],
     summary: 'Open hosted provider setup from a verified direct request',
     usage: 'orca auth setup --provider <github|linear|slack|slack-app|composio> [target flags]',

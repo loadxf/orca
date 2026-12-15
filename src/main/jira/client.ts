@@ -99,7 +99,8 @@ export async function getStatus(): Promise<JiraConnectionStatus> {
 }
 
 export async function connect(
-  args: JiraConnectArgs
+  args: JiraConnectArgs,
+  enrollment?: { beforeEffect: () => void; accountId?: string }
 ): Promise<{ ok: true; viewer: JiraViewer } | { ok: false; error: string }> {
   let siteUrl: string
   try {
@@ -125,7 +126,14 @@ export async function connect(
 
   await acquire()
   try {
+    enrollment?.beforeEffect()
     const { viewer, apiBaseUrl } = await verifyJiraCredentials(siteUrl, email, apiToken, authType)
+    if (
+      enrollment &&
+      (!viewer.accountId || (enrollment.accountId && viewer.accountId !== enrollment.accountId))
+    ) {
+      return { ok: false, error: 'Jira returned a different enrollment target.' }
+    }
     // PAT sites lack email; verified viewer identity prevents same-host account collisions.
     const id = getSiteId(siteUrl, email || viewer.accountId)
     const site: JiraSite = {
@@ -138,8 +146,8 @@ export async function connect(
       ...(apiBaseUrl ? { apiBaseUrl } : {})
     }
     await inSiteRegistryOrder(async () => {
+      await saveToken(id, apiToken, enrollment?.beforeEffect)
       clearAttachmentImagesForSite(id)
-      await saveToken(id, apiToken)
       const file = await getSiteFile()
       await writeSiteFile({
         version: 1,

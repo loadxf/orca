@@ -1,5 +1,15 @@
 {
   "fork": {
+    "localEnrollment": {
+      "title": "Connect {{provider}}",
+      "description": "The Orca bot {{actorName}} started this connection. Enter your provider credentials here on this computer.",
+      "jiraSite": "Jira Cloud site",
+      "jiraPlaceholder": "https://team.atlassian.net",
+      "email": "Account email",
+      "apiKey": "API key",
+      "apiToken": "API token",
+      "connect": "Connect"
+    },
     "bots": {
       "chats": {
         "agentsRunning": "Agents running",

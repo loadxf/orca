@@ -1,3 +1,4 @@
+import { LOCAL_ACCOUNT_ENROLLMENT_METHODS } from './local-account-enrollment'
 import { defineMethod, type RpcContext } from '../../core'
 import { ACCOUNT_SUBSCRIPTION_METHOD } from './account-subscription-method'
 import { ACCOUNT_RENAME_METHODS } from './account-rename-methods'
@@ -76,6 +77,7 @@ async function refreshExplicitProviderUsage(
 }
 
 const ACCOUNT_METHOD_DEFINITIONS = [
+  ...LOCAL_ACCOUNT_ENROLLMENT_METHODS,
   // Only the owning desktop pushes this host's account launch environment, including WSL.
   defineMethod({
     name: 'accounts.setHostLaunchEnv',

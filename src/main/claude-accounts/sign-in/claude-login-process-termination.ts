@@ -51,12 +51,9 @@ export function terminateClaudeProcess(
   }
   if (process.platform === 'win32') {
     // The login tree belongs to the relayed PID, not the wrapper.
-    const resolveTerminationPid = interactiveLogin?.waitForTerminationPid
+    const resolveTerminationPid = interactiveLogin
       ? interactiveLogin.waitForTerminationPid()
-      : Promise.resolve(
-          interactiveLogin?.getTerminationPid?.() ??
-            (childProcessHasExited(child) ? null : (child.pid ?? null))
-        )
+      : Promise.resolve(childProcessHasExited(child) ? null : (child.pid ?? null))
     void resolveTerminationPid
       .then((windowsTerminationPid) => {
         if (windowsTerminationPid) {

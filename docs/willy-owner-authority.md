@@ -102,7 +102,26 @@ An enrollment grant uses the same `{ "action": "…", "args": { … } }` format 
 
 Generic tool OAuth binds a sign-in to the configured tool or server slot. The provider selects the person in its trusted UI. Generic OAuth does not consistently issue a verifiable person ID, so this route requires a signed-out slot and refuses to replace stored credentials.
 
-Provider CLI login and credential-entry flows for Jira, Bitbucket and Linear retain their existing controls. The enrollment CLI accepts provider and target information and leaves passwords and API keys in the provider’s UI or the existing owner settings. Plugin package installation and ordinary tool configuration keep their existing controls.
+Plugin package installation and ordinary tool configuration keep their existing controls.
+
+### Enroll a local account
+
+Run `orca auth local-enroll --provider <provider>` from a verified local request. Orca starts the enrollment without an approval card. Claude and Codex use their native interactive sign-in on Windows and stage a fresh managed account. Linear, Jira Cloud and Bitbucket Cloud open a credential form in the local Orca window. The person completes the provider steps or enters the API credential there. Keep the verified turn active until the provider finishes.
+
+| Provider             | Target flags                                                  | Enrollment boundary                                                                                                                                 |
+| -------------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `claude`             | `--email <email> --organization <uuid\|none>`                 | Claude Code signs into a new managed configuration directory. Orca checks the returned email and organization before saving the account.            |
+| `codex`              | `--account <provider-id> --workspace <workspace-id\|none>`    | Codex signs into a new managed home using its file credential store. Orca checks the returned account and workspace before saving and selecting it. |
+| `linear`             | `--organization <uuid> --account <user-uuid>`                 | The Linear viewer and organization must match before Orca saves the API key.                                                                        |
+| `jira`               | `--site https://<team>.atlassian.net --account <provider-id>` | Orca sends the API token only through the Atlassian Cloud connection flow. The site and verified viewer must match.                                 |
+| `bitbucket`          | `--account <provider-id>`                                     | An API token must return the expected Bitbucket Cloud account from the verified user lookup.                                                        |
+| `opencode` / `devin` | Direct request only                                           | The Windows host runs interactive sign-in in a private data home, then imports supported credentials. OpenCode uses `opencode2`.                    |
+
+Willy can omit the target on a direct request and let the person select it in the provider window or credential form. For a task grant, use action `accounts.localEnroll` with the exact arguments. For example, `[{ "action": "accounts.localEnroll", "args": { "provider": "codex", "target": { "accountId": "account-id", "workspaceId": "workspace-id" } } }]`. `none` in the CLI maps to `null` in scope JSON. A grant is single-use. The host checks it before opening the prompt or starting sign-in and again before publishing credentials or account settings.
+
+Read progress with `orca auth local-enroll-status --flow <id>` from the session that started it. Add `--cancel` to stop a waiting attempt. The CLI reports `waiting`, `connected`, `declined`, `expired` or `failed`. It does not return passwords, sign-in URLs, codes, tokens, account summaries or process output. Desktop automation pauses during verified enrollment to protect the interactive sign-in or credential form. Native processes and their provider windows may already have started when authorization ends. Orca revalidates at its local commit boundary.
+
+Both native reauthentication and WSL account actions keep their existing routes. Antigravity on native Windows signs into the host’s shared `gemini:antigravity` Credential Manager slot. Its existing path stays in Settings until Orca has a supported isolated sign-in destination and a guarded import. OpenCode and Devin credential formats do not supply a verified account ID for an exact task grant. The interactive terminal import stays available for OpenCode 2 installations that only expose `opencode`. Jira Server/Data Center and Bitbucket tokens that cannot identify an account keep their existing connection routes.
 
 ### Set up hosted integrations
 

@@ -13,6 +13,7 @@ import { StructuredAgentSessionAttentionBridge } from '../components/native-chat
 import { StructuredAgentSessionStatusBridge } from '../components/native-chat/session/status/StructuredAgentSessionStatusBridge'
 import { NativeChatVisualGuestThemePublisher } from '../components/native-chat/media/visuals/NativeChatVisualGuestThemePublisher'
 import { usePairedMobileDevices } from '../components/mobile/paired-mobile-devices'
+import { LocalCredentialEnrollmentPrompt } from '../components/settings/LocalCredentialEnrollmentPrompt'
 
 function hasAnyKey(record: Readonly<Record<string, unknown>>): boolean {
   for (const _key in record) {
@@ -46,6 +47,7 @@ export function AppBackgroundServices(): React.JSX.Element {
   )
   return (
     <>
+      <LocalCredentialEnrollmentPrompt />
       <NativeChatVisualGuestThemePublisher />
       <WorkspacePortScanner enabled={workspaceSessionReady} />
       <ActiveWorkspaceSyncGate />

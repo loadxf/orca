@@ -30,6 +30,8 @@ type Admission = {
   grantId: string | null
   effect?: string
   use?: () => boolean
+  grantExpiresAt?: number
+  grantRevocation?: AbortSignal
 }
 
 const admissions = new WeakMap<ForkCaller, Admission>()
@@ -101,6 +103,8 @@ export function bindWillyDelegate(
       current: () => willyDelegation()?.current(grant) === true && current()
     },
     grantId: grant.id,
+    grantExpiresAt: grant.expiresAt,
+    grantRevocation: willyDelegation()?.revocationSignal(grant),
     effect: admittedEffect(method, params),
     use: () => willyDelegation()?.consume(grant, action) === true
   })

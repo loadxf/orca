@@ -70,6 +70,7 @@ export type RuntimeServiceCommandSurface = {
   finishClaudeSignIn: RuntimeAccountController['finishClaudeSignIn']
   cancelClaudeSignIn: RuntimeAccountController['cancelClaudeSignIn']
   runHostAccountSignIn: RuntimeAccountController['runHostSignIn']
+  enrollLocalAccount: RuntimeAccountController['enrollLocalAccount']
   removeCodexAccount: RuntimeAccountController['removeCodex']
   renameManagedAccount: RuntimeAccountController['renameAccount']
   addCodexAccountFromHome: RuntimeAccountController['addCodexFromHome']
@@ -191,6 +192,7 @@ export function installRuntimeServiceCommandSurface(
     finishClaudeSignIn: accounts.finishClaudeSignIn.bind(accounts),
     cancelClaudeSignIn: accounts.cancelClaudeSignIn.bind(accounts),
     runHostAccountSignIn: accounts.runHostSignIn.bind(accounts),
+    enrollLocalAccount: accounts.enrollLocalAccount.bind(accounts),
     removeCodexAccount: accounts.removeCodex.bind(accounts),
     renameManagedAccount: accounts.renameAccount.bind(accounts),
     addCodexAccountFromHome: accounts.addCodexFromHome.bind(accounts),

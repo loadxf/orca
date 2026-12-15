@@ -12,6 +12,7 @@ import { defineMethod } from '../../core'
 import { forkCallerOf } from '../../../../fork-bots/fork-caller'
 import { willyAuthority } from '../../../../fork-assistant/willy-owner-authority'
 import { getRuntimeDesktopSurface } from '../../../construction/runtime-desktop-surface'
+import { withDesktopAutomation } from '../../../local-enrollment-interaction'
 import { ORCA_BOT_SETTINGS_METHODS } from './orca-bot-settings-control'
 import {
   Click,
@@ -36,10 +37,10 @@ import {
 
 // Decision 40: none of these drives an Orca window.
 const sidecar = guardOrcaWindow({
-  launchApp: callComputerSidecarLaunchApp,
-  listWindows: callComputerSidecarListWindows,
-  snapshot: callComputerSidecarSnapshot,
-  action: callComputerSidecarAction
+  launchApp: (params) => withDesktopAutomation(() => callComputerSidecarLaunchApp(params)),
+  listWindows: (params) => withDesktopAutomation(() => callComputerSidecarListWindows(params)),
+  snapshot: (params) => withDesktopAutomation(() => callComputerSidecarSnapshot(params)),
+  action: (method, params) => withDesktopAutomation(() => callComputerSidecarAction(method, params))
 })
 
 export const COMPUTER_METHODS = [

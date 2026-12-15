@@ -19,11 +19,25 @@ export async function credentialFileHasContent(path: string): Promise<boolean> {
 export async function writeEncryptedCredential(
   service: IntegrationCredentialService,
   path: string,
-  value: string
+  value: string,
+  beforePublish?: () => void
 ): Promise<void> {
-  if (getSecretStore().isEncryptionAvailable()) {
-    await writeCredentialFileAtomic(path, getSecretStore().encryptString(value))
+  const store = getSecretStore()
+  if (store.isEncryptionAvailable()) {
+    await writeCredentialFileAtomic(
+      path,
+      store.encryptString(value),
+      beforePublish &&
+        (() => {
+          beforePublish()
+          return true
+        }),
+      Boolean(beforePublish)
+    )
     return
+  }
+  if (beforePublish) {
+    throw new Error('Provider enrollment requires encrypted credential storage.')
   }
   console.warn(
     `[${service.toLowerCase()}] secret encryption unavailable — storing credential in plaintext`

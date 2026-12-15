@@ -186,7 +186,7 @@
 1 src/main/claude-accounts/service.ts
 6 src/main/claude-accounts/sign-in/claude-account-folder.ts
 2 src/main/claude-accounts/sign-in/claude-account-registration.ts
-7 src/main/claude-accounts/sign-in/claude-command-process.ts
+6 src/main/claude-accounts/sign-in/claude-command-process.ts
 2 src/main/claude-usage/store.ts
 2 src/main/claude-usage/transcript-file-discovery.ts
 13 src/main/claude/agent-view/agent-view-install.ts
@@ -232,7 +232,7 @@
 5 src/main/codex-accounts/credentials/managed-codex-auth-readiness.ts
 1 src/main/codex-accounts/legacy-wsl-auth-drain/legacy-wsl-runtime-auth-drain-script-harness.ts
 4 src/main/codex-accounts/legacy-wsl-auth-drain/legacy-wsl-runtime-auth-drain.ts
-10 src/main/codex-accounts/login/codex-login-session.ts
+6 src/main/codex-accounts/login/codex-login-session.ts
 2 src/main/codex-accounts/managed-homes/codex-config-mirror.ts
 7 src/main/codex-accounts/managed-homes/codex-managed-home-lifecycle.ts
 4 src/main/codex-accounts/managed-homes/codex-managed-home-path.ts
@@ -251,7 +251,7 @@
 1 src/main/codex-accounts/runtime-home/runtime-home-service-sync.ts
 1 src/main/codex-accounts/runtime-home/wsl/runtime-home-service-wsl.ts
 1 src/main/codex-accounts/runtime-home/wsl/wsl-codex-auth-batch-reader.ts
-2 src/main/codex-accounts/service.ts
+1 src/main/codex-accounts/service.ts
 10 src/main/codex-cli/command.ts
 1 src/main/codex-usage/codex-usage-provider.ts
 1 src/main/codex-usage/store.ts
@@ -1047,7 +1047,6 @@
 8 src/main/providers/shell-launch/windows/powershell-executable.ts
 3 src/main/providers/shell-launch/windows/shell-args.ts
 1 src/main/providers/shell-launch/windows/shell-fallback-chain.ts
-4 src/main/providers/shell-launch/windows/windows-interactive-login-spawn.ts
 3 src/main/pty/history/fish-history-session.ts
 1 src/main/pty/history/history-gc-worktree-ids.ts
 6 src/main/pty/history/terminal-history-deletion.ts

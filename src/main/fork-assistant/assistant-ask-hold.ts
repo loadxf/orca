@@ -22,6 +22,7 @@ import { SPENDING_ASK_RULES } from './assistant-ask-spending'
 import { OUTSIDE_ASK_RULES } from './assistant-outside-turns'
 import { willyAuthority } from './willy-owner-authority'
 import { SOUL_PROPOSAL_METHOD } from './assistant-soul-approval'
+import { LOCAL_ACCOUNT_ENROLL_STATUS } from '../../shared/rpc-contract/accounts/local-account-enrollment-params'
 
 /** What a rule may read about the call: who made it, on which host. */
 export type HoldContext = Pick<RpcContext, 'caller'> &
@@ -140,6 +141,8 @@ export async function holdForOwner(
   // Its token, or (plan 17, A30) a call with no token that names its chat or comes from its CLI session.
   if (
     request.method === SOUL_PROPOSAL_METHOD ||
+    // The handler checks the original local session and returns no provider content.
+    request.method === LOCAL_ACCOUNT_ENROLL_STATUS ||
     !assistant ||
     !fromAssistant(request, context, assistant)
   ) {

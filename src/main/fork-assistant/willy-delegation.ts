@@ -31,6 +31,7 @@ export function willySubjectHash(subject: string): string {
 
 export class WillyDelegationLedger {
   private readonly grants = new Map<string, Grant>()
+  private readonly revocations = new WeakMap<Grant, AbortController>()
   private switches = Promise.resolve()
   private switchRevision = 0
   private readonly instanceId = randomUUID()
@@ -55,6 +56,9 @@ export class WillyDelegationLedger {
     const revision = ++this.switchRevision
     if (!enabled) {
       this.available = false
+      for (const grant of this.grants.values()) {
+        this.revocations.get(grant)?.abort()
+      }
       this.grants.clear()
     }
     const persist = async () => {
@@ -71,7 +75,7 @@ export class WillyDelegationLedger {
   requireCapacity(): void {
     for (const [id, grant] of this.grants) {
       if (!this.current(grant)) {
-        this.grants.delete(id)
+        this.revoke(id)
       }
     }
     if (!this.enabled() || this.grants.size >= MAX_GRANTS) {
@@ -99,6 +103,7 @@ export class WillyDelegationLedger {
       live
     }
     this.grants.set(grant.id, grant)
+    this.revocations.set(grant, new AbortController())
     return grant
   }
 
@@ -175,7 +180,15 @@ export class WillyDelegationLedger {
   }
 
   revoke(id: string): boolean {
+    const grant = this.grants.get(id)
+    if (grant) {
+      this.revocations.get(grant)?.abort()
+    }
     return this.grants.delete(id)
+  }
+
+  revocationSignal(grant: Grant): AbortSignal | undefined {
+    return this.revocations.get(grant)?.signal
   }
 
   list() {

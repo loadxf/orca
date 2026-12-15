@@ -161,6 +161,10 @@ import {
   AntigravityUnheldTerminalsParams
 } from './accounts/antigravity-accounts-params'
 import {
+  LocalAccountEnrollmentFlowParams,
+  LocalAccountEnrollmentParams
+} from './accounts/local-account-enrollment-params'
+import {
   UsageCredentialApiKeyParams,
   UsageCredentialSessionCookieParams
 } from './accounts/usage-credentials-params'
@@ -1247,6 +1251,8 @@ export const RPC_PARAMS_BY_METHOD = {
   'accounts.hostSignInWait': HostAccountSignInWaitParams,
   'accounts.list': ListAccountsParams,
   'accounts.listData': null,
+  'accounts.localEnroll': LocalAccountEnrollmentParams,
+  'accounts.localEnrollStatus': LocalAccountEnrollmentFlowParams,
   'accounts.minimaxClearApiKey': null,
   'accounts.minimaxClearSessionCookie': null,
   'accounts.minimaxCredentialsStatus': null,

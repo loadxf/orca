@@ -1,8 +1,11 @@
 import { setTimeout as pause } from 'node:timers/promises'
 
-export type ProviderBrowserCheck = {
+export type ProviderEnrollmentEffect = {
   signal: AbortSignal
   beforeEffect: () => void
+}
+
+export type ProviderBrowserCheck = ProviderEnrollmentEffect & {
   open: (url: string) => Promise<void>
 }
 

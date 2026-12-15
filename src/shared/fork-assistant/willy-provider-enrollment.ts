@@ -2,6 +2,11 @@ import { z } from 'zod'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import { isQualifiedPluginKey } from '../plugins/frames/plugin-tab-key'
 import { GOOGLE_SERVICE_CHOICES, googleChoices } from '../google/google-scopes'
+import {
+  LOCAL_ACCOUNT_ENROLL,
+  LocalAccountEnrollmentParams,
+  LocalAccountEnrollmentTarget
+} from '../rpc-contract/accounts/local-account-enrollment-params'
 
 const https = () =>
   z.url({ protocol: /^https$/ }).refine((address) => {
@@ -95,6 +100,7 @@ const PluginEnable = lazyZodSchema(() =>
 )
 
 const methods = {
+  [LOCAL_ACCOUNT_ENROLL]: LocalAccountEnrollmentParams,
   'bots.tools.signIn.start': BotTool,
   'mcpServers.signIn.start': McpServer,
   'plugins.consent': PluginConsent,
@@ -124,6 +130,9 @@ export function willyEnrollmentArgs(method: string, params: unknown) {
 }
 
 export const WillyEnrollmentScopes = [
+  lazyZodSchema(() =>
+    z.strictObject({ action: z.literal(LOCAL_ACCOUNT_ENROLL), args: LocalAccountEnrollmentTarget })
+  ),
   lazyZodSchema(() =>
     z.strictObject({ action: z.literal('bots.tools.signIn.start'), args: BotTool })
   ),

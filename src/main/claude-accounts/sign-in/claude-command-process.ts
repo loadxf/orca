@@ -1,3 +1,4 @@
+import { providerLoginEnvironment } from '../../providers/shell-launch/fresh-login-environment'
 import { spawnProcess } from '@orca/process-host'
 import { withCliRuntimeOnPath } from '../../../shared/shell/command-resolution/node-cli-command-resolution'
 import {
@@ -18,7 +19,6 @@ import {
 import { resolveWslExecutablePath } from '../../wsl/execution/wsl-executable-path'
 import { buildWindowsCommandInvocation } from './windows-command-invocation'
 import { terminateClaudeProcess } from './claude-login-process-termination'
-import { stripInheritedAgentSessionEnv } from '../../../shared/agent-launch/startup/parent-agent-session-env'
 import {
   buildConfiguredProxyEnv,
   type NetworkProxySettings
@@ -45,6 +45,7 @@ export type ClaudeCommandOptions = {
   /** Requires `keepStdinOpen`. */
   onStdin?: (send: (text: string) => void) => void
   networkProxySettings?: NetworkProxySettings
+  freshInteractiveSignIn?: boolean
 }
 
 export function runClaudeCommandProcess(
@@ -83,11 +84,13 @@ export function runClaudeCommandProcess(
       interactiveLogin,
       hostClaudeCommand,
       options?.browser,
-      options?.networkProxySettings
+      options?.networkProxySettings,
+      options?.freshInteractiveSignIn === true
     )
     const child = spawnProcess({
       program: spawnConfig.command,
       args: spawnConfig.args,
+      cwd: options?.freshInteractiveSignIn ? configDir.windowsPath : undefined,
       env: spawnConfig.env,
       // Keep stdin open so Claude's auth callback survives until the browser returns.
       stdio: interactiveLogin
@@ -180,7 +183,8 @@ export function runClaudeCommandProcess(
       if (terminationPending) {
         return
       }
-      const code = (await interactiveLogin?.readExitCode()) ?? exitEventCode
+      const reportedCode = await interactiveLogin?.readExitCode()
+      const code = options?.freshInteractiveSignIn ? reportedCode : (reportedCode ?? exitEventCode)
       settle(() => {
         if (code === 0) {
           resolvePromise(output)
@@ -269,11 +273,11 @@ function resolveClaudeInvocation(
   interactiveLogin: WindowsHostInteractiveLoginSpawn | null,
   hostClaudeCommand: () => string,
   browser: string | undefined,
-  networkProxySettings: NetworkProxySettings | undefined
+  networkProxySettings: NetworkProxySettings | undefined,
+  freshInteractiveSignIn: boolean
 ): ClaudeSpawnConfig {
-  const inheritedEnv = { ...process.env }
-  stripInheritedAgentSessionEnv(inheritedEnv)
-  const spawnConfig = interactiveLogin
+  const inheritedEnv = providerLoginEnvironment(freshInteractiveSignIn ? 'claude' : undefined)
+  return interactiveLogin
     ? {
         command: interactiveLogin.command,
         args: interactiveLogin.args,
@@ -312,5 +316,4 @@ function resolveClaudeInvocation(
             }),
             windowsVerbatimArguments: false
           }
-  return spawnConfig
 }

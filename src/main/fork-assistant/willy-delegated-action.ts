@@ -13,6 +13,7 @@ import { willyEnrollmentArgs } from '../../shared/fork-assistant/willy-provider-
 type Scope = WillyDelegationScope[number]
 
 const methods = {
+  'accounts.localEnroll': 'accounts.localEnroll',
   'slack.post': 'connector.act',
   'jira.addIssueComment': 'jira.addIssueComment',
   'webhooks.call': 'webhooks.call',
@@ -66,6 +67,7 @@ function permits(scope: Scope, params: unknown): boolean {
     return false
   }
   switch (scope.action) {
+    case 'accounts.localEnroll':
     case 'bots.tools.signIn.start':
     case 'mcpServers.signIn.start':
     case 'plugins.consent':

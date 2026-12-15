@@ -6,6 +6,12 @@ import type { PersistedUIState } from '../../../shared/orca-profiles/persisted-u
 import type { KeybindingActionId } from '../../../shared/keybindings/types'
 import type { PreloadApi } from '../../api-types'
 import {
+  LOCAL_CREDENTIAL_DISMISS,
+  LOCAL_CREDENTIAL_PROMPT,
+  LOCAL_CREDENTIAL_REPLY,
+  type LocalCredentialPrompt
+} from '../../../shared/agent-accounts/local-enrollment-prompt'
+import {
   ORCA_BOT_SETTINGS_SELECT,
   ORCA_BOT_SETTINGS_SELECTED,
   type OrcaBotSettingsSelection
@@ -45,6 +51,20 @@ export const uiStateAndMenuCommandsApi = {
   },
   replySelectBotSettingsForAgent: (result) => {
     ipcRenderer.send(ORCA_BOT_SETTINGS_SELECTED, result)
+  },
+  onLocalCredentialPrompt: (callback) => {
+    const listener = (_event: Electron.IpcRendererEvent, request: LocalCredentialPrompt) =>
+      callback(request)
+    ipcRenderer.on(LOCAL_CREDENTIAL_PROMPT, listener)
+    return () => ipcRenderer.removeListener(LOCAL_CREDENTIAL_PROMPT, listener)
+  },
+  onDismissLocalCredentialPrompt: (callback) => {
+    const listener = (_event: Electron.IpcRendererEvent, promptId: string) => callback(promptId)
+    ipcRenderer.on(LOCAL_CREDENTIAL_DISMISS, listener)
+    return () => ipcRenderer.removeListener(LOCAL_CREDENTIAL_DISMISS, listener)
+  },
+  replyLocalCredentialPrompt: (reply) => {
+    ipcRenderer.send(LOCAL_CREDENTIAL_REPLY, reply)
   },
   consumePendingOpenSettings: (): Promise<boolean> =>
     ipcRenderer.invoke('ui:consumePendingOpenSettings'),

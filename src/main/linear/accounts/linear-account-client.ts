@@ -109,29 +109,51 @@ export function isAuthError(error: unknown): boolean {
   return error instanceof loadLinearSdk().AuthenticationLinearError
 }
 
-export async function connect(
-  apiKey: string
+type LinearEnrollment = {
+  beforeEffect: () => void
+  target?: { organizationId: string; userId: string }
+}
+
+export function connect(apiKey: string): ReturnType<typeof connectLinearCredential> {
+  return connectLinearCredential(apiKey, undefined, async (workspace) => {
+    const legacy = await getLegacyWorkspace()
+    if (
+      legacy?.organizationName === workspace.organizationName &&
+      legacy.email === workspace.email
+    ) {
+      await clearTokenFile(LEGACY_WORKSPACE_ID)
+      clearLegacyViewerOnDisk()
+      forgetLegacyViewer()
+    }
+  })
+}
+
+export async function connectLinearCredential(
+  apiKey: string,
+  enrollment?: LinearEnrollment,
+  onTokenSaved?: (workspace: LinearWorkspace) => Promise<void>
 ): Promise<
   { ok: true; viewer: LinearViewer; workspace: LinearWorkspace } | { ok: false; error: string }
 > {
   try {
+    enrollment?.beforeEffect()
     const client = createLinearClient({ apiKey })
     const me = await client.viewer
     const org = await me.organization
     const workspace = workspaceFromLinearData(me, org)
+    if (
+      enrollment &&
+      (!me.id ||
+        !org.id ||
+        (enrollment.target &&
+          (enrollment.target.userId !== me.id || enrollment.target.organizationId !== org.id)))
+    ) {
+      return { ok: false, error: 'Linear returned a different enrollment target.' }
+    }
 
     await inWorkspaceRegistryOrder(async (upsert) => {
-      await saveWorkspaceToken(workspace.id, apiKey)
-      const legacyWorkspace = await getLegacyWorkspace()
-      if (
-        legacyWorkspace &&
-        legacyWorkspace.organizationName === workspace.organizationName &&
-        legacyWorkspace.email === workspace.email
-      ) {
-        await clearTokenFile(LEGACY_WORKSPACE_ID)
-        clearLegacyViewerOnDisk()
-        forgetLegacyViewer()
-      }
+      await saveWorkspaceToken(workspace.id, apiKey, enrollment?.beforeEffect)
+      await onTokenSaved?.(workspace)
       await upsert(workspace, { select: true })
     })
     return { ok: true, viewer: workspace, workspace }

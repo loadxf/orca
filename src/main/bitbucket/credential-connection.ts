@@ -40,7 +40,8 @@ function buildCandidateConfig(input: BitbucketConnectArgs): BitbucketAuthConfig 
 }
 
 export async function connectBitbucket(
-  input: BitbucketConnectArgs
+  input: BitbucketConnectArgs,
+  enrollment?: { beforeEffect: () => void; accountId?: string }
 ): Promise<BitbucketConnectResult> {
   const config = buildCandidateConfig(input)
   if (!hasAuth(config)) {
@@ -51,6 +52,7 @@ export async function connectBitbucket(
   if (!hasAllowedBaseUrl(config)) {
     return bitbucketConnectFailure('invalidBaseUrl')
   }
+  enrollment?.beforeEffect()
   const result = await fetchBitbucketUserResult(config, VERIFY_TIMEOUT_MS)
   if (!result.ok) {
     return bitbucketConnectFailure(
@@ -61,15 +63,26 @@ export async function connectBitbucket(
           : 'unreachable'
     )
   }
+  if (
+    enrollment &&
+    (typeof result.user?.account_id !== 'string' ||
+      !result.user.account_id.trim() ||
+      (enrollment.accountId && result.user.account_id !== enrollment.accountId))
+  ) {
+    return bitbucketConnectFailure('rejected')
+  }
   const account = accountNameFromUser(result.user)
-  await saveBitbucketCredential({
-    authMode: input.authMode,
-    email: config.email,
-    baseUrl: normalize(input.baseUrl),
-    account,
-    accessToken: config.accessToken,
-    apiToken: config.apiToken
-  })
+  await saveBitbucketCredential(
+    {
+      authMode: input.authMode,
+      email: config.email,
+      baseUrl: normalize(input.baseUrl),
+      account,
+      accessToken: config.accessToken,
+      apiToken: config.apiToken
+    },
+    enrollment?.beforeEffect
+  )
   return { ok: true, account }
 }
 

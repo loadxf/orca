@@ -63,7 +63,8 @@ export class CodexAccountRegistration {
 
   async add(
     target?: CodexAccountAddTarget,
-    login: (managedHomePath: string) => Promise<void> = this.dependencies.login
+    login: (managedHomePath: string) => Promise<void> = this.dependencies.login,
+    beforePublish?: (identity: ResolvedCodexIdentity) => void
   ): Promise<CodexRateLimitAccountsState> {
     const accountId = randomUUID()
     const managedHome = await this.dependencies.managedHomes.create(accountId, target)
@@ -71,7 +72,7 @@ export class CodexAccountRegistration {
     try {
       await this.prepareManagedHomeForLogin(managedHomePath, accountId)
       await login(managedHomePath)
-      return await this.persistCapturedAccount(accountId, managedHome)
+      return await this.persistCapturedAccount(accountId, managedHome, beforePublish)
     } catch (error) {
       await this.dependencies.managedHomes.removeUnlessUnproven(error, managedHomePath, accountId)
       throw error
@@ -210,7 +211,8 @@ export class CodexAccountRegistration {
 
   private async persistCapturedAccount(
     accountId: string,
-    managedHome: ManagedCodexHomeLocation
+    managedHome: ManagedCodexHomeLocation,
+    beforePublish?: (identity: ResolvedCodexIdentity) => void
   ): Promise<CodexRateLimitAccountsState> {
     const identity = await this.dependencies.readIdentityFromHome(
       managedHome.managedHomePath,
@@ -238,6 +240,7 @@ export class CodexAccountRegistration {
     const settings = this.dependencies.store.getSettings()
     const selection = normalizeCodexRuntimeSelection(settings)
     const targetSelection = getCodexSelectionTargetForAccount(account)
+    beforePublish?.(identity)
     this.dependencies.selection.saveSettings({
       codexManagedAccounts: [...settings.codexManagedAccounts, account],
       activeCodexManagedAccountId: targetSelection.runtime === 'host' ? account.id : selection.host,
@@ -248,7 +251,9 @@ export class CodexAccountRegistration {
       )
     })
     try {
-      await this.dependencies.configMirror.safeSyncToManagedHomes()
+      if (!beforePublish) {
+        await this.dependencies.configMirror.safeSyncToManagedHomes()
+      }
       this.dependencies.runtimeHome.clearLastWrittenAuthJson(account.id)
       this.dependencies.runtimeHome.syncForCurrentSelection(targetSelection)
     } catch (error) {

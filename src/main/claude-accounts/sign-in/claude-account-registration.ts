@@ -4,7 +4,12 @@ import type {
   ClaudeRateLimitAccountsState,
   ClaudeSignInRequest
 } from '../../../shared/agent-accounts/managed-account-types'
-import { claudeStateFile, isSameClaudeLogin, readClaudeFolderLogin } from './claude-account-folder'
+import {
+  claudeStateFile,
+  isSameClaudeLogin,
+  readClaudeFolderLogin,
+  type ClaudeFolderLogin
+} from './claude-account-folder'
 import type {
   ClaudeAccountRuntime,
   ClaudeAccountSelection,
@@ -42,7 +47,8 @@ export class ClaudeAccountRegistration {
 
   async signIn(
     request: ClaudeSignInRequest,
-    login: (folder: ClaudeCommandConfig) => Promise<void>
+    login: (folder: ClaudeCommandConfig) => Promise<void>,
+    beforePublish?: (login: ClaudeFolderLogin) => void
   ): Promise<ClaudeRateLimitAccountsState> {
     const { accountId, target, folder } = await this.prepare(request)
     const signIn = { accountId, ...target }
@@ -52,7 +58,7 @@ export class ClaudeAccountRegistration {
         linuxPath: target.runtime === 'wsl' ? folder.configDir : null,
         wslDistro: target.runtime === 'wsl' ? (target.wslDistro ?? null) : null
       })
-      return await this.finish(signIn, CLAUDE_LOGIN_WITHOUT_ACCOUNT_MESSAGE)
+      return await this.finish(signIn, CLAUDE_LOGIN_WITHOUT_ACCOUNT_MESSAGE, beforePublish)
     } catch (error) {
       // Preserve the sign-in error if cleanup also fails.
       await this.cancel(signIn).catch((cleanupError: unknown) =>
@@ -81,7 +87,8 @@ export class ClaudeAccountRegistration {
 
   async finish(
     signIn: Omit<ClaudeAccountSignIn, 'configDir'>,
-    notSignedInMessage = CLAUDE_SIGN_IN_NOT_FINISHED_MESSAGE
+    notSignedInMessage = CLAUDE_SIGN_IN_NOT_FINISHED_MESSAGE,
+    beforePublish?: (login: ClaudeFolderLogin) => void
   ): Promise<ClaudeRateLimitAccountsState> {
     const { store, rateLimits, runtimeAuth, selection } = this.deps
     const saved = selection.findAccount(signIn.accountId)
@@ -116,6 +123,7 @@ export class ClaudeAccountRegistration {
       )
     }
     const now = Date.now()
+    beforePublish?.(login)
     selection.saveSettings({
       claudeManagedAccounts: [
         ...accounts.filter((entry) => entry.id !== signIn.accountId),

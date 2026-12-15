@@ -174,7 +174,10 @@ export async function getBitbucketCredentialProtection(): Promise<SecretAtRestPr
   return readCredentialFileProtection(getSecretPath())
 }
 
-export async function saveBitbucketCredential(input: BitbucketCredentialSaveInput): Promise<void> {
+export async function saveBitbucketCredential(
+  input: BitbucketCredentialSaveInput,
+  beforePublish?: () => void
+): Promise<void> {
   return inCredentialFileOrder(`${getSecretPath()}.mutation`, async () => {
     await ensureOrcaDir()
     const secret: BitbucketStoredSecret = {
@@ -184,7 +187,12 @@ export async function saveBitbucketCredential(input: BitbucketCredentialSaveInpu
       email: input.email,
       baseUrl: input.baseUrl
     }
-    await writeEncryptedCredential('Bitbucket', getSecretPath(), JSON.stringify(secret))
+    await writeEncryptedCredential(
+      'Bitbucket',
+      getSecretPath(),
+      JSON.stringify(secret),
+      beforePublish
+    )
     const metadata: BitbucketStoredMetadata = {
       version: 1,
       authMode: input.authMode,
