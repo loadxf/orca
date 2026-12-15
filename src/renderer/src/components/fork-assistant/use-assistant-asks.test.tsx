@@ -1,16 +1,69 @@
 // @vitest-environment happy-dom
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import type {
-  AssistantAsk,
-  AssistantAskAnswer,
-  AssistantAskScope
+import {
+  ASSISTANT_ASK_STALE_MS,
+  type AssistantAsk,
+  type AssistantAskAnswer,
+  type AssistantAskScope
 } from '../../../../shared/fork-assistant/assistant-asks'
 import { answerAssistantAsk, useAssistantAsks } from './use-assistant-asks'
 
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  vi.useRealTimers()
+})
+
+it('drops an expired review across read failure and reconnect', async () => {
+  vi.useFakeTimers()
+  const scope = { hostId: 'local', botId: 'bot-a' } as const
+  const now = Date.now()
+  const ask: AssistantAsk = {
+    id: 'expiring-ask',
+    method: 'assistant.outsideReply',
+    kind: 'send-outside',
+    summary: 'Review a reply',
+    params: { text: 'Thanks for the update.' },
+    origin: { ...scope, sessionId: 'chat-a' },
+    fingerprint: 'reviewed-reply',
+    createdAt: now,
+    status: 'waiting'
+  }
+  const oldRead = Promise.withResolvers<AssistantAsk[]>()
+  const updates = new Set<() => void>()
+  let online = true
+  let delayed = false
+  vi.stubGlobal('api', {
+    forkBots: {
+      async listAsks() {
+        if (!online) {
+          throw new Error('Synthetic host read failed')
+        }
+        if (delayed) {
+          return oldRead.promise
+        }
+        return Date.now() - now < ASSISTANT_ASK_STALE_MS ? [ask] : []
+      },
+      onChanged(listener: () => void) {
+        updates.add(listener)
+        return () => updates.delete(listener)
+      }
+    }
+  })
+  const consumer = renderHook(() => useAssistantAsks(scope))
+  await act(async () => {})
+  expect(consumer.result.current.asks).toEqual([ask])
+  online = false
+  await act(async () => vi.advanceTimersByTimeAsync(ASSISTANT_ASK_STALE_MS + 1))
+  expect(consumer.result.current).toMatchObject({ asks: [], failed: true })
+  online = true
+  delayed = true
+  act(() => updates.forEach((listener) => listener()))
+  delayed = false
+  await act(async () => window.dispatchEvent(new Event('focus')))
+  await act(async () => oldRead.resolve([ask]))
+  expect(consumer.result.current).toMatchObject({ asks: [], failed: false })
 })
 
 it('keeps stale scoped snapshots from reviving a claim and shares the in-flight decision', async () => {
