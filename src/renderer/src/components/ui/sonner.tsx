@@ -1,10 +1,4 @@
-import {
-  CircleCheckIcon,
-  InfoIcon,
-  Loader2Icon,
-  OctagonXIcon,
-  TriangleAlertIcon
-} from 'lucide-react'
+import { CircleCheckIcon, InfoIcon, OctagonXIcon, TriangleAlertIcon } from 'lucide-react'
 import { useRef, type SyntheticEvent } from 'react'
 import { Toaster as Sonner, type ToasterProps } from 'sonner'
 import { useAppStore } from '@/store/index'
@@ -15,6 +9,7 @@ import {
 } from '@/lib/notifications/notification-card-stack-height'
 import { useNotificationCardLayoutVarReader } from '@/lib/notifications/notification-card-layout-vars'
 import { useToasterModalLayer } from './toaster-modal-layer'
+import { LoadingSpinner } from './LoadingSpinner'
 
 // Why: a short outcome reads best with its action beside it; the toaster's default wraps actions below.
 export const INLINE_ACTION_CLASS_NAMES = {
@@ -107,7 +102,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
           info: <InfoIcon className="size-4" />,
           warning: <TriangleAlertIcon className="size-4" />,
           error: <OctagonXIcon className="size-4" />,
-          loading: <Loader2Icon className="size-4 animate-spin" />
+          loading: <LoadingSpinner className="size-4" />
         }}
         style={TOASTER_STYLE}
         {...props}

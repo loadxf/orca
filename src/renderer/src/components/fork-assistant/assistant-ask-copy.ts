@@ -1,7 +1,5 @@
 import { toast } from 'sonner'
-import { createElement } from 'react'
 import { translate } from '@/i18n/i18n'
-import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
 import type {
   AssistantAsk,
   AssistantAskScope
@@ -38,11 +36,7 @@ export async function submitAssistantAsk(
   choice: AssistantAskChoice
 ): Promise<void> {
   const id = `assistant-decision:${ask.id}`
-  const timer = window.setTimeout(
-    () =>
-      toast.loading(assistantAskProcessing(choice), { id, icon: createElement(LoadingSpinner) }),
-    200
-  )
+  const timer = window.setTimeout(() => toast.loading(assistantAskProcessing(choice), { id }), 200)
   const failure =
     choice === 'approve'
       ? translate('fork.assistant.asks.approveFailed', 'Approval did not complete')
@@ -60,7 +54,12 @@ export async function submitAssistantAsk(
       toast.error(failure, { id, description: result.message })
     }
   } catch {
-    toast.error(failure, { id, description: assistantAskUnconfirmed() })
+    toast.error(
+      choice === 'approve'
+        ? translate('fork.assistant.asks.approvalUnconfirmed', 'Approval could not be confirmed')
+        : translate('fork.assistant.asks.declineUnconfirmed', 'Decline could not be confirmed'),
+      { id, description: assistantAskUnconfirmed() }
+    )
   } finally {
     window.clearTimeout(timer)
   }

@@ -169,6 +169,7 @@ export function NativeChatQueuedMessageList({
       setListFocused(false)
     }
   }
+  const panelVisible = cards.length > 0 || Boolean(pause)
   const toggle = (): void => {
     if (fitFolded) {
       // A list the person folded before the dock did opens too, in one activation.
@@ -187,6 +188,7 @@ export function NativeChatQueuedMessageList({
       ref={regionRef}
       aria-live="polite"
       data-native-chat-queue=""
+      data-queue-panel={panelVisible || undefined}
       data-user-open={userOpen || undefined}
       data-editing={editing || undefined}
       data-list-focus={listFocused || undefined}
@@ -195,7 +197,7 @@ export function NativeChatQueuedMessageList({
       {/* One chat-spacing unit, measured so row caps and the short-pane test scale with the chat's text size. */}
       <span ref={unitRef} aria-hidden className="pointer-events-none absolute h-1 w-0" />
       {/* A paused queue holding only agent mail, which the transcript draws, still offers Resume. */}
-      {cards.length > 0 || pause ? (
+      {panelVisible ? (
         <div ref={queueRef} className="@container shrink-0 bg-chat-pane px-3 pt-2 sm:px-4">
           <div className="mx-auto w-full max-w-(--chat-content-max-width) rounded-lg border border-border bg-muted/50 text-xs text-muted-foreground shadow-xs">
             <NativeChatQueueHeader

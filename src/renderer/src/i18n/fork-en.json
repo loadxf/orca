@@ -214,11 +214,14 @@
         "declining": "Declining request…",
         "approveFailed": "Approval did not complete",
         "declineFailed": "Decline did not complete",
+        "approvalUnconfirmed": "Approval could not be confirmed",
+        "declineUnconfirmed": "Decline could not be confirmed",
         "reviewReply": "Review reply",
         "reviewHandoff": "Review handoff",
         "reviewRequest": "Review request",
         "requester": "Requested by {{bot}}",
         "destination": "To {{destination}}",
+        "requestReference": "Request {{reference}}",
         "answerFailed": "Could not confirm the decision. Check the original request before taking another action."
       },
       "activity": {

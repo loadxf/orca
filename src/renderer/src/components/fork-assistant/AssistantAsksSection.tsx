@@ -4,16 +4,12 @@ import { SecuritySurface } from '@/components/ui/security-surface'
 import { useTranslate } from '@/i18n/use-translate'
 import { useHostBots } from '@/lib/bot-catalog'
 import { cn } from '@/lib/class-names'
+import { AssistantAskDestination, AssistantAskUnconfirmed } from './AssistantAskDestination'
 import type {
   AssistantAsk,
   AssistantAskScope
 } from '../../../../shared/fork-assistant/assistant-asks'
-import {
-  assistantAskProcessing,
-  assistantAskTitle,
-  assistantAskUnconfirmed,
-  submitAssistantAsk
-} from './assistant-ask-copy'
+import { assistantAskProcessing, assistantAskTitle, submitAssistantAsk } from './assistant-ask-copy'
 import { useAssistantAsks, type AssistantAskChoice } from './use-assistant-asks'
 
 export function AssistantAskReview({
@@ -45,11 +41,7 @@ export function AssistantAskReview({
       </p>
       {draft && typeof text === 'string' ? (
         <>
-          <p className="wrap-anywhere text-sm">
-            {t('fork.assistant.asks.destination', 'To {{destination}}', {
-              destination: draft.destination
-            })}
-          </p>
+          <AssistantAskDestination ask={ask} showReference={Boolean(ask.decisionUnavailable)} />
           <blockquote className="max-h-40 overflow-y-auto scrollbar-sleek whitespace-pre-wrap wrap-anywhere border-l-2 border-border pl-2 text-sm text-foreground">
             {text}
           </blockquote>
@@ -157,7 +149,7 @@ export function AssistantAsksSection({
           ))}
           {unconfirmed.map((ask) => (
             <li key={ask.id} className="px-3 pb-2 text-sm text-muted-foreground">
-              {assistantAskUnconfirmed()}
+              <AssistantAskUnconfirmed ask={ask} />
             </li>
           ))}
         </ul>
@@ -177,7 +169,7 @@ export function NativeChatAssistantAsks({
     <AssistantAsksSection
       key={sessionId}
       scope={{ hostId: 'local', sessionId }}
-      className="mx-4"
+      className="mx-4 [[data-queue-panel]+&]:mt-2"
       focusAfterAnswer={focusAfterAnswer}
     />
   ) : null

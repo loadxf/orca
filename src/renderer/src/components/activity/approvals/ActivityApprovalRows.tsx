@@ -11,10 +11,8 @@ import type { AgentPaneThread } from '../threads/activity-thread-types'
 import { useAssistantApprovals } from '@/components/fork-assistant/AssistantApprovalService'
 import { providerApprovalSessionKey, useProviderApprovals } from './provider-approval-observation'
 import { AssistantApprovalRow } from './AssistantApprovalRow'
-import {
-  assistantAskProcessing,
-  assistantAskUnconfirmed
-} from '@/components/fork-assistant/assistant-ask-copy'
+import { assistantAskProcessing } from '@/components/fork-assistant/assistant-ask-copy'
+import { AssistantAskUnconfirmed } from '@/components/fork-assistant/AssistantAskDestination'
 import { PairedApprovalRow } from './PairedApprovalRow'
 import { ProviderApprovalRow } from './ProviderApprovalRow'
 import { useActivityWorkerApprovals, workerApprovalKey } from './activity-worker-approvals'
@@ -131,7 +129,11 @@ export function ActivityApprovalRows({
           />
         ) : (
           <li key={ask.id} className="px-2 py-2 text-sm">
-            {phase === 'unconfirmed' ? assistantAskUnconfirmed() : assistantAskProcessing(phase)}
+            {phase === 'unconfirmed' ? (
+              <AssistantAskUnconfirmed ask={ask} />
+            ) : (
+              assistantAskProcessing(phase)
+            )}
           </li>
         )
       )}

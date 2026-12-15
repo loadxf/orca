@@ -12,7 +12,7 @@ import {
   running
 } from '../tools/tasks/dock/worker-dock-stack-fixture'
 import { NativeChatUsageLimitDock } from '../usage/NativeChatUsageLimitDock'
-import { AssistantAsksSection } from '../../fork-assistant/AssistantAsksSection'
+import { NativeChatAssistantAsks } from '../../fork-assistant/AssistantAsksSection'
 import {
   askMatchesScope,
   type AssistantAsk,
@@ -238,10 +238,7 @@ function scene(
                   promptReplacesComposer: true,
                   composer: <RealComposer />,
                   assistantApprovals: assistantApproval ? (
-                    <AssistantAsksSection
-                      scope={{ hostId: 'local', sessionId: 'outside-fixture' }}
-                      className="mx-4"
-                    />
+                    <NativeChatAssistantAsks sessionId="outside-fixture" />
                   ) : undefined,
                   promptCard: prompt ? <PromptCard kind={prompt} /> : undefined
                 }

@@ -42,7 +42,19 @@ const BOT: Bot = {
 const CHAT = 'fixture-outside-chat'
 const DRAFT =
   'The pickup moved to 3:30 PM at the north gate. Please confirm whether the crew can meet the revised time.\n\nThe loading instructions are unchanged.'
-const RECIPIENT = 'orca_session_id:8e4ffa74-7bc6-4bb0-884c-eb5215556cf4'
+const RECIPIENT_SESSION = '8e4ffa74-7bc6-4bb0-884c-eb5215556cf4'
+const RECIPIENT = `orca_session_id:${RECIPIENT_SESSION}`
+const BOTS: Bot[] = [
+  BOT,
+  {
+    ...BOT,
+    id: 'fixture-dispatch',
+    name: 'Dispatch',
+    folder: 'dispatch',
+    folderWorkspaceId: 'fw-fixture-dispatch',
+    chatSessionId: RECIPIENT_SESSION
+  }
+]
 const COMPOSER: NativeChatStructuredComposerTransport = {
   capturePresentation: () => () => true,
   send: () => false,
@@ -66,7 +78,7 @@ function setup(): void {
       ? { ...state.settings, experimentalAppRail: true, experimentalActivityCenter: true }
       : state.settings
   }))
-  publishBots([BOT])
+  publishBots(BOTS)
   Reflect.set(window.api.runtime, 'call', async ({ method }: { method: string }) => ({
     id: 'fixture',
     ok: true,
@@ -74,7 +86,7 @@ function setup(): void {
       method === 'bots.activity'
         ? { activity: NO_ACTIVITY }
         : method === 'bots.list'
-          ? { bots: [BOT] }
+          ? { bots: BOTS }
           : method === 'bots.items.owner.list'
             ? { items: [], counts: {}, seenEventId: '' }
             : {},
