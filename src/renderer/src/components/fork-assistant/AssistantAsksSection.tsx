@@ -1,100 +1,170 @@
-// Plan 5.2 (A19, A20): what the assistant is waiting to do until you say so, at the top of its panel.
-import { useCallback, useEffect, useState } from 'react'
-import { toast } from 'sonner'
-import { useTranslate } from '@/i18n/use-translate'
+import { useId, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import type { AssistantAsk } from '../../../../shared/fork-assistant/assistant-asks'
-import { BotPanelSectionHeader } from '../bots/BotPanelSection'
-import { useIsAssistant } from './use-is-assistant'
+import { SecuritySurface } from '@/components/ui/security-surface'
+import { useTranslate } from '@/i18n/use-translate'
+import { cn } from '@/lib/class-names'
+import type {
+  AssistantAsk,
+  AssistantAskScope
+} from '../../../../shared/fork-assistant/assistant-asks'
+import { answerAssistantAsk, useAssistantAsks } from './use-assistant-asks'
 
-function useWaitingAsks(on: boolean): [readonly AssistantAsk[], () => void] {
-  const [asks, setAsks] = useState<readonly AssistantAsk[]>([])
-  const reload = useCallback(() => {
-    void window.api.forkBots
-      ?.listAsks()
-      .then(setAsks)
-      .catch(() => setAsks([]))
-  }, [])
-  useEffect(() => {
-    if (!on) {
-      return undefined
-    }
-    reload()
-    return window.api.forkBots?.onChanged(reload)
-  }, [on, reload])
-  return [asks, reload]
-}
-
-async function sendAnswer(ask: AssistantAsk, approve: boolean): Promise<void> {
-  const answer = approve ? window.api.forkBots.approveAsk : window.api.forkBots.declineAsk
-  const result = await answer({ id: ask.id }).catch((error: unknown) => ({
-    ok: false as const,
-    message: String(error)
-  }))
-  if (!result.ok) {
-    toast.error(result.message)
-  }
-}
-
-export function AssistantAsksSection({ botId }: { botId: string }): React.JSX.Element | null {
+export function AssistantAskRows({
+  asks,
+  busy,
+  onAnswer
+}: {
+  asks: readonly AssistantAsk[]
+  busy: ReadonlySet<string>
+  onAnswer: (ask: AssistantAsk, choice: 'approve' | 'decline') => void
+}): React.JSX.Element {
   const t = useTranslate()
-  const isAssistant = useIsAssistant(botId)
-  const [asks, reload] = useWaitingAsks(isAssistant)
-  // Per ask: answering one leaves the others pressable, and its answer ending frees only it.
-  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set())
-  const [opened, setOpened] = useState<string | null>(null)
-  if (!isAssistant || asks.length === 0) {
+  return (
+    <ul className="flex flex-col divide-y divide-border">
+      {asks.map((ask) => (
+        <li key={ask.id} className="min-w-0 px-3 py-2">
+          <p className="wrap-anywhere text-sm text-foreground">{ask.summary}</p>
+          {!ask.origin || ask.origin.sessionId === null ? (
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {ask.origin
+                ? t('fork.assistant.asks.botLevel', 'Bot-level request')
+                : t('fork.assistant.asks.originUnavailable', 'Origin chat unavailable')}
+            </p>
+          ) : null}
+          <details className="mt-1 text-xs text-muted-foreground">
+            <summary className="w-fit cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              {t('fork.assistant.asks.showCall', 'Show exactly what runs')}
+            </summary>
+            <pre className="mt-1 max-h-32 overflow-auto scrollbar-sleek whitespace-pre-wrap wrap-anywhere rounded bg-muted px-2 py-1 font-mono text-xs">
+              {`${ask.method}\n${JSON.stringify(ask.params, null, 2)}`}
+            </pre>
+          </details>
+          <div className="mt-1 flex flex-wrap justify-end gap-1.5">
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={busy.has(ask.id)}
+              onClick={() => onAnswer(ask, 'decline')}
+            >
+              {t('fork.assistant.asks.decline', 'Decline')}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              disabled={busy.has(ask.id)}
+              onClick={() => onAnswer(ask, 'approve')}
+            >
+              {t('fork.assistant.asks.approve', 'Approve')}
+            </Button>
+          </div>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+export function AssistantAsksSection({
+  scope,
+  className
+}: {
+  scope: AssistantAskScope
+  className?: string
+}): React.JSX.Element | null {
+  const t = useTranslate()
+  const { asks, busy, failed, retry } = useAssistantAsks(scope)
+  const [error, setError] = useState<string | null>(null)
+  const [decision, setDecision] = useState<string | null>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const headingId = useId()
+  const title = t('fork.assistant.asks.title', 'Waiting for your OK')
+  if (asks.length === 0 && !error && !failed && !decision) {
     return null
   }
-  const answer = (ask: AssistantAsk, approve: boolean): void => {
-    setBusy((current) => new Set([...current, ask.id]))
-    void sendAnswer(ask, approve).then(() => {
-      setBusy((current) => new Set([...current].filter((id) => id !== ask.id)))
-      reload()
-    })
-  }
   return (
-    <section aria-label={t('fork.assistant.asks.title', 'Waiting for your OK')}>
-      <BotPanelSectionHeader title={t('fork.assistant.asks.title', 'Waiting for your OK')} />
-      <ul className="flex flex-col gap-1.5 px-1">
-        {asks.map((ask) => (
-          <li key={ask.id} className="rounded-md border border-border bg-card px-2.5 py-2 text-xs">
-            <p className="text-foreground">{ask.summary}</p>
-            {opened === ask.id ? (
-              <pre className="mt-1.5 scrollbar-sleek max-h-60 overflow-auto whitespace-pre-wrap break-all rounded bg-muted px-2 py-1 font-mono text-2xs text-muted-foreground">
-                {`${ask.method}
-${JSON.stringify(ask.params, null, 2)}`}
-              </pre>
-            ) : null}
-            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-              <span className="whitespace-nowrap text-muted-foreground">{ask.id}</span>
-              <Button
-                size="inlineText"
-                variant="link"
-                aria-expanded={opened === ask.id}
-                onClick={() => setOpened(opened === ask.id ? null : ask.id)}
-              >
-                {opened === ask.id
-                  ? t('fork.assistant.asks.hideCall', 'Hide details')
-                  : t('fork.assistant.asks.showCall', 'Show exactly what runs')}
-              </Button>
-            </div>
-            <div className="mt-1.5 flex items-center justify-end gap-1.5">
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={busy.has(ask.id)}
-                onClick={() => answer(ask, false)}
-              >
-                {t('fork.assistant.asks.decline', 'Decline')}
-              </Button>
-              <Button size="sm" disabled={busy.has(ask.id)} onClick={() => answer(ask, true)}>
-                {t('fork.assistant.asks.approve', 'Approve')}
-              </Button>
-            </div>
-          </li>
-        ))}
-      </ul>
-    </section>
+    <SecuritySurface>
+      <section
+        aria-labelledby={headingId}
+        className={cn('min-w-0 rounded-md border bg-card', className)}
+      >
+        <h3
+          id={headingId}
+          ref={heading}
+          tabIndex={-1}
+          className="px-3 py-2 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        >
+          {asks.length === 0 && decision
+            ? t('fork.assistant.asks.decisionTitle', 'Approval decision')
+            : title}
+        </h3>
+        {failed ? (
+          <div className="px-3 pb-2 text-sm" role="status">
+            {t('fork.assistant.asks.readFailed', 'Could not load requests.')}
+            <Button type="button" variant="link" size="sm" onClick={retry}>
+              {t('fork.assistant.asks.retry', 'Retry')}
+            </Button>
+          </div>
+        ) : null}
+        {error ? (
+          <div className="px-3 pb-2 text-sm text-destructive" role="alert">
+            {error}
+            <Button type="button" variant="link" size="sm" onClick={() => setError(null)}>
+              {t('fork.assistant.asks.dismiss', 'Dismiss')}
+            </Button>
+          </div>
+        ) : null}
+        {decision ? (
+          <div className="flex items-center justify-between px-3 pb-2 text-sm" role="status">
+            <span>{decision}</span>
+            <Button type="button" variant="link" size="sm" onClick={() => setDecision(null)}>
+              {t('fork.assistant.asks.dismiss', 'Dismiss')}
+            </Button>
+          </div>
+        ) : null}
+        <div className="max-h-56 overflow-y-auto scrollbar-sleek">
+          <AssistantAskRows
+            asks={asks}
+            busy={busy}
+            onAnswer={(ask, choice) => {
+              if (
+                document.activeElement instanceof HTMLElement &&
+                heading.current?.parentElement?.contains(document.activeElement)
+              ) {
+                heading.current.focus({ preventScroll: true })
+              }
+              setError(null)
+              setDecision(null)
+              void answerAssistantAsk(scope, ask, choice).then(
+                (result) => {
+                  if (!result.ok) {
+                    setError(result.message)
+                  } else {
+                    setDecision(
+                      choice === 'approve'
+                        ? t('fork.assistant.asks.approved', 'Approved')
+                        : t('fork.assistant.asks.declined', 'Declined')
+                    )
+                  }
+                },
+                () => {
+                  setError(
+                    t(
+                      'fork.assistant.asks.answerFailed',
+                      'Could not confirm the decision. Check the current requests before trying again.'
+                    )
+                  )
+                }
+              )
+            }}
+          />
+        </div>
+      </section>
+    </SecuritySurface>
   )
+}
+
+export function NativeChatAssistantAsks({ sessionId }: { sessionId: string | null }) {
+  return sessionId ? (
+    <AssistantAsksSection key={sessionId} scope={{ hostId: 'local', sessionId }} className="mx-4" />
+  ) : null
 }

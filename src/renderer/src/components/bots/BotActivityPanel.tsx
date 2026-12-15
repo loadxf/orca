@@ -228,7 +228,9 @@ function BotActivityTab({ bot }: { bot: Bot }): React.JSX.Element {
       <fieldset disabled={offline} className={`contents ${BOT_PANEL_STICKY_HEADER_CLEARANCE}`}>
         {read ? <BotItemsFilterChips filter={filter} onFilter={setFilter} /> : null}
         {read && items.refreshFailed ? <BotItemsReadFailed stale onRetry={items.retry} /> : null}
-        <AssistantAsksSection botId={bot.id} />
+        {bot.hostId === 'local' ? (
+          <AssistantAsksSection key={bot.id} scope={{ hostId: 'local', botId: bot.id }} />
+        ) : null}
         <AssistantLearnThis botId={bot.id} />
         <AssistantActivitySection botId={bot.id} />
         {/* Asks lead Needs you in every item-read state: loading, failed or empty. */}

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { registerAssistantAskHandlers } from '../ipc/fork-bots/assistant-ask-handlers'
 import type { IpcHandleListener } from '../ipc/lazy-ipc-handle-group'
+import { setTrustedUIRendererWebContentsId, clearTrustedUIRendererWebContentsId } from '../ipc/ui'
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -253,9 +254,24 @@ export function assistantAskIpc() {
     if (!handler) {
       throw new Error(`Missing handler: ${key}`)
     }
-    const frames = { sender: { mainFrame }, senderFrame: main ? mainFrame : {} }
-    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: these handlers only compare sender and main frame identity.
+    const id = 1
+    const frames = {
+      sender: { id, mainFrame, isDestroyed: () => false, getType: () => 'window' },
+      senderFrame: main ? mainFrame : {}
+    }
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the fixture supplies frame and sender identity.
     const event = frames as Parameters<IpcHandleListener>[0]
-    return handler(event, params)
+    setTrustedUIRendererWebContentsId(id)
+    try {
+      const fields = typeof params === 'object' && params !== null ? params : {}
+      return handler(
+        event,
+        key === 'approveAsk' || key === 'declineAsk'
+          ? { scope: { hostId: 'local', botId: WILLY_ID }, ...fields }
+          : params
+      )
+    } finally {
+      clearTrustedUIRendererWebContentsId(id)
+    }
   }
 }

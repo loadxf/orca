@@ -12,6 +12,12 @@ import {
   running
 } from '../tools/tasks/dock/worker-dock-stack-fixture'
 import { NativeChatUsageLimitDock } from '../usage/NativeChatUsageLimitDock'
+import { AssistantAsksSection } from '../../fork-assistant/AssistantAsksSection'
+import {
+  askMatchesScope,
+  type AssistantAsk,
+  type AssistantAskScope
+} from '../../../../../shared/fork-assistant/assistant-asks'
 import {
   UsageLimitFixtureProviders,
   usageLimitFixtureMessages,
@@ -34,6 +40,7 @@ type Scene = {
   prompt?: 'approval' | 'folded'
   /** Chinese copy, whose times read in 24-hour form. */
   zh?: boolean | 'zh-Hant'
+  assistantApproval?: boolean
 }
 
 const limitHit: UsageLimitFixtureState = {
@@ -138,11 +145,76 @@ async function showJumpToLatest(frame: HTMLElement): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 100))
 }
 
+function setupAssistantApproval() {
+  const listeners = new Set<() => void>()
+  const asks: AssistantAsk[] = [
+    {
+      id: 'ask-fixture-reply',
+      method: 'assistant.outsideReply',
+      kind: 'send-outside',
+      summary:
+        'Send this reply: “Friday at 2 works. I’ll bring the release notes and the test results.”',
+      params: { text: 'Friday at 2 works. I’ll bring the release notes and the test results.' },
+      chatSessionId: 'outside-fixture',
+      origin: { hostId: 'local', botId: 'assistant-fixture', sessionId: 'outside-fixture' },
+      draftTurn: {
+        epoch: 'fixture',
+        turnId: 'turn-fixture',
+        sequence: 4,
+        destinationKey: 'request-fixture'
+      },
+      fingerprint: 'fixture',
+      createdAt: Date.now(),
+      status: 'waiting'
+    }
+  ]
+  const inScope = (scope: AssistantAskScope) =>
+    asks.filter((ask) =>
+      askMatchesScope(
+        ask,
+        'sessionId' in scope ? { botId: 'assistant-fixture', sessionId: scope.sessionId } : scope,
+        'home-fixture',
+        'assistant-fixture'
+      )
+    )
+  const answer = async ({ id, scope }: { id: string; scope: AssistantAskScope }) => {
+    const row = inScope(scope).find((ask) => ask.id === id)
+    if (!row) {
+      return { ok: false as const, message: 'This request is no longer available here.' }
+    }
+    asks.splice(asks.indexOf(row), 1)
+    listeners.forEach((listener) => listener())
+    return { ok: true as const }
+  }
+  window.api.forkBots = {
+    ...window.api.forkBots,
+    listAsks: async (scope) => inScope(scope),
+    onChanged: (listener) => {
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
+      }
+    },
+    approveAsk: answer,
+    declineAsk: answer
+  }
+}
+
 function scene(
   width: number,
-  { open = false, question = false, bare = false, usage, stopped = true, prompt, zh = false }: Scene
+  {
+    open = false,
+    question = false,
+    bare = false,
+    usage,
+    stopped = true,
+    prompt,
+    zh = false,
+    assistantApproval = false
+  }: Scene
 ) {
   return defineFixture({
+    ...(assistantApproval ? { setup: setupAssistantApproval } : {}),
     // Size the pane itself so ComponentFixtureFrame's outer padding does not steal from 320/390/720.
     render: () => (
       <div style={{ width }}>
@@ -165,6 +237,12 @@ function scene(
                   dockTranscript: true,
                   promptReplacesComposer: true,
                   composer: <RealComposer />,
+                  assistantApprovals: assistantApproval ? (
+                    <AssistantAsksSection
+                      scope={{ hostId: 'local', sessionId: 'outside-fixture' }}
+                      className="mx-4"
+                    />
+                  ) : undefined,
                   promptCard: prompt ? <PromptCard kind={prompt} /> : undefined
                 }
               )}
@@ -183,6 +261,9 @@ function scene(
 export const limit320 = scene(320, { usage: limitHit })
 export const limit390 = scene(390, { usage: limitHit })
 export const limit720 = scene(720, { usage: limitHit })
+export const assistantApproval320 = scene(320, { usage: limitHit, assistantApproval: true })
+export const assistantApproval390 = scene(390, { usage: limitHit, assistantApproval: true })
+export const assistantApproval720 = scene(720, { usage: limitHit, assistantApproval: true })
 export const auto320 = scene(320, { usage: autoOn })
 export const auto390 = scene(390, { usage: autoOn })
 export const auto720 = scene(720, { usage: autoOn })

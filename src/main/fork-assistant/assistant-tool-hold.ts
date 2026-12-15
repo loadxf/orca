@@ -254,6 +254,7 @@ export function answerHeldToolCall(
       kind,
       summary: toolSummary(call.name, server, call.arguments),
       params: askParams(server, call),
+      origin: { hostId: 'local', botId: assistant, sessionId: null },
       // The relay knows the bot, not the chat: Orca notes the answer in its ongoing chat.
       chatSessionId
     })

@@ -40,6 +40,11 @@ import {
   refuseLegacyAttachedRecipient
 } from './legacy-attachment-recipient-refusal'
 import { supersededReplyWarning } from './superseded-reply-warning'
+import {
+  approvedOutsideMail,
+  outsideMailDraftRefusal
+} from '../../../../../fork-assistant/assistant-draft-mail'
+import { notifyForkBotsChanged } from '../../../../../fork-bots/fork-bots-changed'
 
 export const ORCHESTRATION_REPLY_METHOD = defineOrchestrationMethod({
   name: 'orchestration.reply',
@@ -67,6 +72,11 @@ export const ORCHESTRATION_REPLY_METHOD = defineOrchestrationMethod({
   ) => {
     const db = runtime.getOrchestrationDb()
     const { original } = access
+    const draft = approvedOutsideMail.getStore()
+    const draftRefusal = draft && outsideMailDraftRefusal(db, original, draft)
+    if (draftRefusal) {
+      throw new OrchestrationError('request_mismatch', draftRefusal, { effectsApplied: false })
+    }
     if (access.kind === 'helper') {
       const { question, answerer } = access
       const answered = db.answerQuestion({
@@ -191,6 +201,10 @@ export const ORCHESTRATION_REPLY_METHOD = defineOrchestrationMethod({
     const supersededWarning = supersededReplyWarning(db, original)
     // The answer's record and its mail commit together, so a crash between them can't keep one alone.
     const reply = runLifecycleWriteTransaction(db.db, 'reply_with_answer', () => {
+      const refusal = draft && outsideMailDraftRefusal(db, original, draft)
+      if (refusal) {
+        throw new OrchestrationError('request_mismatch', refusal, { effectsApplied: false })
+      }
       refuseLegacyAttachedRecipient(runtime, db, recipient.to, 'No reply was sent.')
       refuseNewlyLegacyAttachedSender(runtime, db, original, terminalRecipient)
       const stored = db.insertMessage({
@@ -211,6 +225,9 @@ export const ORCHESTRATION_REPLY_METHOD = defineOrchestrationMethod({
     // Written only now, so a reply refused above (the room's second answer) never shows in it.
     if (answerTurn) {
       runtimeBotGroups(runtime).saveAnswer(answerTurn, params.body)
+    }
+    if (db.getBotRequest(original.id)) {
+      notifyForkBotsChanged()
     }
 
     const warnings = [recipient.warning, supersededWarning].filter(

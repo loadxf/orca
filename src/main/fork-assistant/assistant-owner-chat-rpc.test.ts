@@ -116,7 +116,19 @@ describe('the assistant in a verified owner turn', () => {
     const id = permissions?.id
     await expect(invoke('approveAsk', false, { id })).resolves.toMatchObject({ ok: false })
     expect(update).not.toHaveBeenCalled()
-    await expect(invoke('approveAsk', true, { id })).resolves.toEqual({ ok: true })
+    const inChat = { id, scope: { hostId: 'local', sessionId: WILLY } }
+    expect(invoke('listAsks', true, inChat.scope)).toMatchObject([{ id }])
+    expect(invoke('listAsks', true, { hostId: 'local', sessionId: OUTSIDE })).toEqual([])
+    expect(invoke('listAsks', true, { hostId: 'local', botId: FOREMAN_ID })).toEqual([])
+    expect(invoke('listAsks', true, { hostId: 'runtime:elsewhere', botId: WILLY_ID })).toEqual([])
+    expect(
+      invoke('declineAsk', true, { id, scope: { hostId: 'local', sessionId: OUTSIDE } })
+    ).toMatchObject({
+      ok: false
+    })
+    const approving = invoke('approveAsk', true, inChat)
+    expect(invoke('declineAsk', true, { id })).toMatchObject({ ok: false })
+    await expect(approving).resolves.toEqual({ ok: true })
     expect(update).toHaveBeenCalledExactlyOnceWith(WILLY_ID, { permissionMode: 'ask' })
     await expect(invoke('approveAsk', true, { id })).resolves.toMatchObject({ ok: false })
 
@@ -127,7 +139,9 @@ describe('the assistant in a verified owner turn', () => {
       result: { heldForOwner: { askId: expect.any(String) } }
     })
     const [pending] = waitingAsks(store)
-    expect(invoke('declineAsk', true, { id: pending?.id })).toEqual({ ok: true })
+    expect(invoke('declineAsk', true, { id: pending?.id, scope: inChat.scope })).toEqual({
+      ok: true
+    })
     await expect(invoke('approveAsk', true, { id: pending?.id })).resolves.toMatchObject({
       ok: false
     })

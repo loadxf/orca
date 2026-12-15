@@ -233,6 +233,7 @@ export function workerDockFixturePane(
     transcriptEnd?: React.ReactNode
     /** Another prompt in the question card's place (an approval, a folded question). */
     promptCard?: React.ReactNode
+    assistantApprovals?: React.ReactNode
   } = {}
 ) {
   const prompt = sections === 'question' || sections === 'both'
@@ -265,6 +266,7 @@ export function workerDockFixturePane(
         {sections === 'queue' || sections === 'both' ? (
           <NativeChatQueuedMessageList controller={queue(more.queued ?? 1)} chatWorktreeId={null} />
         ) : null}
+        {more.assistantApprovals}
         {prompt && more.promptReplacesComposer ? null : more.composer ? (
           more.composer
         ) : (

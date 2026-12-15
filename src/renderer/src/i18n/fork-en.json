@@ -199,7 +199,16 @@
         "decline": "Decline",
         "approve": "Approve",
         "showCall": "Show exactly what runs",
-        "hideCall": "Hide details"
+        "botLevel": "Bot-level request",
+        "originUnavailable": "Origin chat unavailable",
+        "decisionTitle": "Approval decision",
+        "readFailed": "Could not load requests.",
+        "retry": "Retry",
+        "dismiss": "Dismiss",
+        "busy": "Orca is already handling this request.",
+        "approved": "Approved",
+        "declined": "Declined",
+        "answerFailed": "Could not confirm the decision. Check the current requests before trying again."
       },
       "activity": {
         "title": "What it did",

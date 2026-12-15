@@ -42,4 +42,17 @@ describe('an outside chat’s reply form', () => {
       tasks: []
     })
   })
+
+  it('requires one complete, unfenced reply block before offering a draft', () => {
+    const reply = 'BEGIN REPLY\nI can review it tomorrow.\nEND REPLY'
+    expect(readOutsideForm(reply.replaceAll('\n', '\r\n')).reply).toBe('I can review it tomorrow.')
+    for (const text of [
+      [reply, reply].join('\n'),
+      'BEGIN REPLY\nAn unfinished draft',
+      ['````text', '```', reply, '````'].join('\n'),
+      ['BEGIN NOTE', reply, 'END NOTE'].join('\n')
+    ]) {
+      expect(readOutsideForm(text).reply).toBeUndefined()
+    }
+  })
 })

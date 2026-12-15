@@ -85,8 +85,8 @@ export async function proposeReviewChanges(
         ? { botId: bot.id, soul: text, reason }
         : { botId: bot.id, skill: target.name, content: text, reason }
     const summary = `${target.kind === 'soul' ? `Change ${bot.name}'s SOUL.md` : `Give ${bot.name} the skill ${target.name}`}: ${clipForOwner(change.text, 200)}`
-    const home =
-      runtime.bots.list().find((entry) => entry.id === assistantBotId())?.chatSessionId ?? null
+    const assistant = runtime.bots.list().find((entry) => entry.id === assistantBotId())
+    const home = assistant?.chatSessionId ?? null
     const call = {
       method,
       kind: 'change-bot',
@@ -104,7 +104,14 @@ export async function proposeReviewChanges(
       })
       continue
     }
-    const queued = queueAsk({ method, kind: 'change-bot', summary, params, chatSessionId: home })
+    const queued = queueAsk({
+      method,
+      kind: 'change-bot',
+      summary,
+      params,
+      chatSessionId: home,
+      ...(assistant ? { origin: { hostId: 'local', botId: assistant.id, sessionId: null } } : {})
+    })
     if (queued.repeat === null) {
       runtimeAskAnnouncer(runtime)(queued.ask)
     }

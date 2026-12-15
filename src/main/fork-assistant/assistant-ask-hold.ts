@@ -192,11 +192,22 @@ export async function holdForOwner(
     kind,
     summary,
     params: storedParams(params),
-    chatSessionId: chatSessionId ?? null,
+    chatSessionId: proven ? caller.sessionId : null,
+    ...(proven
+      ? { origin: { hostId: 'local', botId: caller.botId, sessionId: caller.sessionId } }
+      : {}),
     ...(snapshot === undefined ? {} : { snapshot })
   })
   if (queued.repeat === null) {
     announce(queued.ask)
+  }
+  if (queued.repeat && queued.ask.origin?.sessionId !== (proven ? caller.sessionId : undefined)) {
+    return {
+      heldForOwner: {
+        askId: queued.ask.id,
+        message: 'Orca already recorded this request. Do not retry it.'
+      }
+    }
   }
   return { heldForOwner: { askId: queued.ask.id, message: heldMessage(queued) } }
 }

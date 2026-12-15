@@ -40,7 +40,7 @@ export function readAsks(store: ForkStore = getActiveForkStore()): AssistantAsk[
     .filter(isAsk)
 }
 
-export type QueuedAsk = { ask: AssistantAsk; repeat: 'waiting' | 'declined' | null }
+export type QueuedAsk = { ask: AssistantAsk; repeat: 'waiting' | 'running' | 'declined' | null }
 
 export function heldMessage({ ask, repeat }: QueuedAsk): string {
   if (repeat === 'declined') {
@@ -49,24 +49,44 @@ export function heldMessage({ ask, repeat }: QueuedAsk): string {
   if (repeat === 'waiting') {
     return `Not done yet: this is already waiting for your owner's OK as ${ask.id}. Don't retry it or do it another way.`
   }
+  if (repeat === 'running') {
+    return `Your owner already approved ${ask.id}. Orca is handling it. Don't retry it.`
+  }
   return `Not done yet: your owner approves this first. Orca queued it as ${ask.id} ("${ask.summary}") and will note their answer in this chat. Don't retry it or do it another way.`
 }
 
 /** Stores a new ask, or returns the waiting or recently declined one for the same thing. */
 export function queueAsk(
-  input: Pick<AssistantAsk, 'method' | 'kind' | 'summary' | 'params' | 'chatSessionId'> & {
-    snapshot?: unknown
-  },
+  input: Pick<
+    AssistantAsk,
+    'method' | 'kind' | 'summary' | 'params' | 'chatSessionId' | 'origin' | 'draftTurn' | 'snapshot'
+  >,
   store: ForkStore = getActiveForkStore(),
   now = Date.now()
 ): QueuedAsk {
-  const fingerprint = askFingerprint(input.method, input.params)
+  const fingerprint = askFingerprint(input.method, input.draftTurn?.destinationKey ?? input.params)
   const same = readAsks(store).filter((ask) => ask.fingerprint === fingerprint)
+  const running = input.draftTurn && same.find((ask) => ask.status === 'running')
+  if (running) {
+    return { ask: running, repeat: 'running' }
+  }
   const waiting = same.find(
     (ask) => ask.status === 'waiting' && now - ask.createdAt < ASSISTANT_ASK_STALE_MS
   )
   if (waiting) {
-    return { ask: waiting, repeat: 'waiting' }
+    const next = input.draftTurn
+    const prior = waiting.draftTurn
+    if (
+      !next ||
+      !prior ||
+      waiting.origin?.botId !== input.origin?.botId ||
+      waiting.origin?.sessionId !== input.origin?.sessionId ||
+      next.epoch !== prior.epoch ||
+      next.sequence <= prior.sequence
+    ) {
+      return { ask: waiting, repeat: 'waiting' }
+    }
+    store.write(ASK, waiting.id, { ...waiting, status: 'stale' })
   }
   const declined = same.find(
     (ask) =>
@@ -111,11 +131,13 @@ export function claimAsk(
   id: string,
   answer: 'approve' | 'decline',
   store: ForkStore = getActiveForkStore(),
-  now = Date.now()
+  now = Date.now(),
+  matches: (ask: AssistantAsk) => boolean = () => true
 ): AssistantAsk | null {
   const ask = store.read(ASK, id)
   if (
     !isAsk(ask) ||
+    !matches(ask) ||
     ask.status !== 'waiting' ||
     ask.method === 'bots.createOffer' ||
     now - ask.createdAt >= ASSISTANT_ASK_STALE_MS

@@ -26,17 +26,44 @@ export const OUTSIDE_FORM_RULES = [
 ].join('\n')
 
 const BLOCK = /^BEGIN (REPLY|NOTE|TASK|HANDOFF|NEED)[ \t]*([^\n]*)\n([\s\S]*?)\n?END \1[ \t]*$/gm
+const REPLY_MARKER = /^(?:BEGIN|END) REPLY\b/gm
+const MAX_REPLY_LENGTH = 12_000
+
+function withoutCodeFences(text: string): string {
+  let fence: string | undefined
+  return text
+    .split(/\r?\n/)
+    .map((line) => {
+      const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line)
+      if (fence) {
+        if (marker?.[1]?.startsWith(fence) && !marker[2]?.trim()) {
+          fence = undefined
+        }
+        return ''
+      }
+      if (marker?.[1]) {
+        fence = marker[1]
+        return ''
+      }
+      return line
+    })
+    .join('\n')
+}
 
 export function readOutsideForm(text: string): OutsideForm {
+  const prose = withoutCodeFences(text)
+  const replyMarkers = [...prose.matchAll(REPLY_MARKER)].length
   const form: OutsideForm = { summary: '', notes: [], tasks: [] }
-  for (const match of text.matchAll(BLOCK)) {
+  for (const match of prose.matchAll(BLOCK)) {
     const [, kind, label = '', body = ''] = match
     const value = body.trim()
     if (!value && kind !== 'NEED') {
       continue
     }
     if (kind === 'REPLY') {
-      form.reply = value
+      if (replyMarkers === 2 && !label.trim() && value.length <= MAX_REPLY_LENGTH) {
+        form.reply = value
+      }
     } else if (kind === 'NOTE') {
       form.notes.push(value.replace(/\s+/g, ' '))
     } else if (kind === 'TASK') {
@@ -47,6 +74,6 @@ export function readOutsideForm(text: string): OutsideForm {
       form.need = (value || label).trim()
     }
   }
-  form.summary = text.replace(BLOCK, '').trim()
+  form.summary = prose.replace(BLOCK, '').trim()
   return form
 }
