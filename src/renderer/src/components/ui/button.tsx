@@ -139,6 +139,10 @@ const buttonVariants = cva(
         'icon-round-compact': 'size-6 rounded-full pointer-coarse:size-8',
         'icon-lg': 'size-10',
         chip: "h-4 gap-0.5 rounded px-0.5 text-[10px] leading-none has-[>svg]:px-0.5 [&_svg:not([class*='size-'])]:size-2.5"
+      },
+      focusRing: {
+        default: '',
+        strong: 'focus-visible:ring-foreground'
       }
     },
     defaultVariants: {
@@ -155,7 +159,7 @@ const Button = React.forwardRef<
       asChild?: boolean
     }
 >(function Button(
-  { className, variant = 'default', size = 'default', asChild = false, ...props },
+  { className, variant = 'default', size = 'default', focusRing, asChild = false, ...props },
   ref
 ) {
   const Comp = asChild ? Slot.Root : 'button'
@@ -166,7 +170,7 @@ const Button = React.forwardRef<
       data-slot="button"
       data-variant={variant}
       data-size={size}
-      className={cn(buttonVariants({ variant, size, className }))}
+      className={cn(buttonVariants({ variant, size, focusRing, className }))}
       {...props}
     />
   )

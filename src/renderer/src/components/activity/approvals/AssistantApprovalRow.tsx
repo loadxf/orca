@@ -1,6 +1,6 @@
 import { useRef, useState, type RefObject } from 'react'
 import { ShieldCheck } from 'lucide-react'
-import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useTranslate } from '@/i18n/use-translate'
 import type {
   AssistantAsk,
@@ -44,10 +44,9 @@ export function AssistantApprovalRow({
         onOpen={() => setOpen(true)}
       />
       <DialogContent
-        surface="security"
+        surface="security-opaque"
+        density="compact"
         scrollable
-        className="bg-popover p-4 motion-reduce:animate-none!"
-        overlayClassName="motion-reduce:animate-none!"
         aria-describedby={undefined}
         onOpenAutoFocus={(event) => {
           event.preventDefault()
@@ -60,9 +59,11 @@ export function AssistantApprovalRow({
           }
         }}
       >
-        <DialogTitle ref={heading} tabIndex={-1} className="pr-6 outline-none">
-          {title}
-        </DialogTitle>
+        <DialogHeader>
+          <DialogTitle ref={heading} tabIndex={-1}>
+            {title}
+          </DialogTitle>
+        </DialogHeader>
         <AssistantAskReview
           ask={ask}
           onAnswer={(choice) => {

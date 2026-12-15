@@ -67,6 +67,7 @@ function DialogOverlay({
 /** Media sits straight on the scrim; scaling in would make its edge controls slide. */
 const MEDIA_SURFACE_CLASS =
   'inset-0 h-dvh w-screen max-w-none translate-x-0 translate-y-0 gap-0 overflow-hidden rounded-none border-0 bg-transparent p-0 shadow-none data-[state=closed]:[--tw-exit-scale:1]! data-[state=open]:[--tw-enter-scale:1]! sm:max-w-none dark:shadow-none'
+const REDUCED_MOTION_CLASS = 'motion-reduce:animate-none!'
 
 const dialogContentVariants = cva('', {
   variants: {
@@ -85,6 +86,8 @@ const dialogContentVariants = cva('', {
       'opaque-panel': 'gap-0 bg-popover p-0',
       /** Trust, consent and provenance decisions: host-owned tokens a plugin theme cannot restyle. */
       security: SECURITY_SURFACE_CLASS,
+      /** An opaque trust surface keeps the draft distinct from the conversation behind it. */
+      'security-opaque': `${SECURITY_SURFACE_CLASS} bg-popover ${REDUCED_MOTION_CLASS}`,
       media: MEDIA_SURFACE_CLASS,
       /** `media` stepping through a set: focus can rest on the dialog, whose ring the content draws
        *  above the image (`group-focus-visible/media-gallery`), since a zoomed image covers its edges. */
@@ -173,7 +176,7 @@ function DialogContent({
   return (
     <DialogPortal data-slot="dialog-portal">
       <DialogOverlay
-        className={overlayClassName}
+        className={cn(surface === 'security-opaque' && REDUCED_MOTION_CLASS, overlayClassName)}
         scrim={surface === 'media' || surface === 'media-gallery' ? 'dark' : 'default'}
       />
       <DialogPrimitive.Content

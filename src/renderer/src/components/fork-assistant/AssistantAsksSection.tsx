@@ -76,7 +76,8 @@ export function AssistantAskReview({
             type="button"
             size="sm"
             variant="ghost"
-            className="h-auto min-h-8 min-w-0 max-w-full whitespace-normal wrap-anywhere focus-visible:ring-foreground"
+            focusRing="strong"
+            className="h-auto min-h-8 min-w-0 max-w-full whitespace-normal wrap-anywhere"
             onClick={() => onAnswer('decline')}
           >
             {t('fork.assistant.asks.decline', 'Decline')}
@@ -84,7 +85,8 @@ export function AssistantAskReview({
           <Button
             type="button"
             size="sm"
-            className="h-auto min-h-8 min-w-0 max-w-full whitespace-normal wrap-anywhere focus-visible:ring-foreground"
+            focusRing="strong"
+            className="h-auto min-h-8 min-w-0 max-w-full whitespace-normal wrap-anywhere"
             disabled={Boolean(ask.approvalUnavailable)}
             onClick={() => onAnswer('approve')}
           >

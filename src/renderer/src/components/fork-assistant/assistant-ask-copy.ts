@@ -14,7 +14,7 @@ export function assistantAskTitle(ask: AssistantAsk): string {
       return translate('fork.assistant.asks.reviewReply', 'Review reply')
     case 'handoff':
       return translate('fork.assistant.asks.reviewHandoff', 'Review handoff')
-    default:
+    case undefined:
       return translate('fork.assistant.asks.reviewRequest', 'Review request')
   }
 }
