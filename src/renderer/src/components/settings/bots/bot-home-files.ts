@@ -1,5 +1,6 @@
 // Files in a bot's home folder, read and written on the computer that runs the bot.
 import { botTarget, type BotOnHost } from '@/lib/bot-hosts'
+import { translate } from '@/i18n/i18n'
 import { readRuntimeFileContent } from '@/runtime/files/reads/runtime-file-read-client'
 import { readRuntimeDirectory } from '@/runtime/files/reads/runtime-directory-read'
 import { writeRuntimeFile } from '@/runtime/files/mutations/runtime-file-mutation-client'
@@ -66,7 +67,12 @@ export async function writeBotHomeFile(
   diskPrecondition: FileWriteDiskPrecondition
 ): Promise<FileWriteResult> {
   if (relativePath === 'SOUL.md' && botTarget(home.bot).kind !== 'local') {
-    throw new Error('Save the final SOUL in the Orca window on the computer that runs this bot.')
+    throw new Error(
+      translate(
+        'bots.soul.editor.localHostRequired',
+        'Save the final SOUL in the Orca window on the computer that runs this bot.'
+      )
+    )
   }
   const result =
     relativePath === 'SOUL.md'

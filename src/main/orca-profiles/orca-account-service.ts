@@ -23,6 +23,7 @@ import type {
 } from '../../shared/orca-cloud-console'
 import type { OrcaCloudAuthConfig } from './cloud-auth/profile-cloud-auth-config'
 import { signInCurrentOrcaProfileWithCode } from './cloud-auth/profile-cloud-code-sign-in'
+import { assertWillyBusinessEffectCurrent } from '../fork-assistant/willy-effect-context'
 import type { OrcaCloudAuthorizationCode } from './cloud-auth/profile-cloud-pkce'
 import type {
   CloudAccountTransition,
@@ -180,12 +181,18 @@ export class OrcaAccountService {
     }
   }
 
-  async signOut(): Promise<SignOutCurrentOrcaProfileResult> {
+  async signOut(profileId?: string): Promise<SignOutCurrentOrcaProfileResult> {
+    assertWillyBusinessEffectCurrent()
+    if (profileId !== undefined && this.getAuthStatus().activeProfileId !== profileId) {
+      throw new Error('The selected Orca profile is no longer active.')
+    }
     for (const listener of this.signOutListeners) {
       listener()
     }
     this.hooks.onBeforeSignOut?.()
-    return signOutCurrentOrcaProfile(this.userDataPath()).finally(this.hooks.onAfterSignOut)
+    return signOutCurrentOrcaProfile(this.userDataPath(), profileId).finally(
+      this.hooks.onAfterSignOut
+    )
   }
 }
 

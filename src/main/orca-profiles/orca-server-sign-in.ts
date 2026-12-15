@@ -155,13 +155,19 @@ export class OrcaServerSignIn {
     }
   }
 
-  async signOut(): Promise<OrcaAccountServerStatus> {
+  async signOut(profileId?: string): Promise<OrcaAccountServerStatus> {
+    if (
+      profileId !== undefined &&
+      this.deps.account.getAuthStatus().activeProfileId !== profileId
+    ) {
+      throw new Error('The selected Orca profile is no longer active.')
+    }
     // A sign-in still waiting for its code must not land after the sign-out.
     const pending = this.flows.activeFlow()
     if (pending) {
       await this.flows.cancel(pending.owner, pending.flowId)
     }
-    await this.deps.account.signOut()
+    await this.deps.account.signOut(profileId)
     console.info('[orca-account] Signed out')
     return this.publish()
   }

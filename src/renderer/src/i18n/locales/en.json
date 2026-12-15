@@ -31385,7 +31385,12 @@
         "couldNotSignIn": "Couldn’t sign in. Try again."
       }
     },
-    "offline": "Offline"
+    "offline": "Offline",
+    "soul": {
+      "editor": {
+        "localHostRequired": "Save the final SOUL in the Orca window on the computer that runs this bot."
+      }
+    }
   },
   "plugins": {
     "blockedByTeam": "Blocked by your team.",

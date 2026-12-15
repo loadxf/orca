@@ -320,7 +320,7 @@ it
   }
 )
 
-it.skipIf(process.platform !== 'win32').each(['direct', 'grant', 'revoked'])(
+it.skipIf(process.platform !== 'win32').each(['direct', 'grant', 'revoked', 'wrong-profile'])(
   'checks exact profile and lifecycle through the sign-out handler (%s)',
   async (variant) => {
     const { rig, delivered } = await scenario()
@@ -343,6 +343,21 @@ it.skipIf(process.platform !== 'win32').each(['direct', 'grant', 'revoked'])(
       installOrcaServerSignIn(new OrcaServerSignIn({ account }))
       await ownerChat(rig)
       const args = { profileId: profile.id }
+      if (variant === 'wrong-profile') {
+        expect(
+          await localCall('orcaAccount.signOut', { profileId: `${profile.id}-wrong` })
+        ).toMatchObject({ ok: false })
+        expect(ensureActiveOrcaProfile(getProfileUserDataPath()).profile.cloud).toEqual(fixtureLink)
+        expect(readWillyAudit()).toContainEqual(
+          expect.objectContaining({
+            command: 'orcaAccount.signOut',
+            actor: assistant.id,
+            grantId: null,
+            result: 'failed'
+          })
+        )
+        return
+      }
       let id: string | null = null
       let actor = WILLY
       if (variant !== 'direct') {

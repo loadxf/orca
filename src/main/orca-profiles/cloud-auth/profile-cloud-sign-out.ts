@@ -18,13 +18,17 @@ import {
 import * as connectAttempts from './profile-cloud-connect-attempts'
 
 export async function signOutCurrentOrcaProfile(
-  userDataPath: string
+  userDataPath: string,
+  profileId?: string
 ): Promise<SignOutCurrentOrcaProfileResult> {
   assertWillyBusinessEffectCurrent()
+  const active = ensureActiveOrcaProfile(userDataPath)
+  if (profileId !== undefined && active.profile.id !== profileId) {
+    throw new Error('The selected Orca profile is no longer active.')
+  }
   // Pending browser sign-ins must not relink after explicit sign-out.
   const signOutEpoch = connectAttempts.supersedeCloudConnectAttempts()
   endOrcaCloudSignInProgress()
-  const active = ensureActiveOrcaProfile(userDataPath)
   const configState = getOrcaCloudAuthConfig()
   const session = readCloudSession(active.profile.id, userDataPath)
   // Fence before network I/O so in-flight refreshes cannot save after sign-out.
@@ -34,22 +38,19 @@ export async function signOutCurrentOrcaProfile(
       console.warn('[profiles] Cloud session revocation could not be confirmed during sign-out.')
     })
   }
+  const current = ensureActiveOrcaProfile(userDataPath)
   if (connectAttempts.cloudConnectLinkEpoch() > signOutEpoch) {
-    const current = ensureActiveOrcaProfile(userDataPath)
     return {
       status: 'signed-out',
-      auth: getOrcaProfileAuthStatusFromProfile(
-        ensureActiveOrcaProfile(userDataPath),
-        userDataPath
-      ),
+      auth: getOrcaProfileAuthStatusFromProfile(current, userDataPath),
       activeProfileId: current.index.activeProfileId,
       profiles: current.index.profiles
     }
   }
   assertWillyBusinessEffectCurrent()
   if (
-    currentWillyBusinessEffect() &&
-    ensureActiveOrcaProfile(userDataPath).profile.id !== active.profile.id
+    (currentWillyBusinessEffect() || profileId !== undefined) &&
+    current.profile.id !== active.profile.id
   ) {
     throw new Error('The active profile changed before sign-out completed.')
   }
@@ -60,9 +61,10 @@ export async function signOutCurrentOrcaProfile(
   } catch {
     console.warn('[profiles] Could not clear the relay region cache after sign-out.')
   }
+  const profile = list.profiles.find(({ id }) => id === list.activeProfileId) ?? current.profile
   return {
     status: 'signed-out',
-    auth: getOrcaProfileAuthStatusFromProfile(ensureActiveOrcaProfile(userDataPath), userDataPath),
+    auth: getOrcaProfileAuthStatusFromProfile({ ...current, profile }, userDataPath),
     activeProfileId: list.activeProfileId,
     profiles: list.profiles
   }

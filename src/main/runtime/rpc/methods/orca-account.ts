@@ -19,8 +19,6 @@ import {
   assertWillyBusinessEffectCurrent,
   currentWillyBusinessEffect
 } from '../../../fork-assistant/willy-effect-context'
-import { ensureActiveOrcaProfile } from '../../../orca-profiles/profile-index-store'
-import { getProfileUserDataPath } from '../../../orca-profiles/profile-storage-paths'
 import {
   OrcaAccountSelectOrgParams,
   OrcaAccountSignInCompleteParams,
@@ -140,15 +138,9 @@ export const ORCA_ACCOUNT_METHODS = [
     params: OrcaAccountSignOutParams,
     handler: async (params) => {
       const installed = await server()
-      if (
-        params?.profileId !== undefined &&
-        ensureActiveOrcaProfile(getProfileUserDataPath()).profile.id !== params.profileId
-      ) {
-        throw new Error('The selected Orca profile is no longer active.')
-      }
       const verified = currentWillyBusinessEffect()
       assertWillyBusinessEffectCurrent()
-      const result = await installed.signOut()
+      const result = await installed.signOut(params?.profileId)
       if (verified && result.state === 'signed-in') {
         throw new Error('The active Orca account changed before sign-out completed.')
       }
