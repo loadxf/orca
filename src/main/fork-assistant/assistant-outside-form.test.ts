@@ -83,4 +83,18 @@ describe('an outside chat’s reply form', () => {
     expect(hasOutsideFormIntent(example)).toBe(false)
     expect(hasOutsideFormIntent('BEGIN TASK\nlocal only')).toBe(true)
   })
+
+  it('holds malformed private forms without turning them into valid authority', () => {
+    for (const text of [
+      '  BEGIN NOTE\nprivate\n  END NOTE',
+      '```text\nBEGIN NOTE\nprivate\nEND NOTE'
+    ]) {
+      expect(hasOutsideFormIntent(text)).toBe(true)
+      expect(readOutsideForm(text).notes).toEqual([])
+    }
+    expect(hasOutsideFormIntent('Ready for review.\n```sh\necho ready')).toBe(false)
+    expect(hasOutsideFormIntent('```text\nBEGIN NOTE\nexample\nEND NOTE\n```\nExample only.')).toBe(
+      false
+    )
+  })
 })

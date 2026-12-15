@@ -38,6 +38,8 @@ it.each([
   ['two replies', 'BEGIN REPLY\nprivate one\nEND REPLY\nBEGIN REPLY\nprivate two\nEND REPLY'],
   ['labeled reply', 'BEGIN REPLY to Dispatch\nprivate text\nEND REPLY'],
   ['stray closing marker', 'END REPLY\nprivate text'],
+  ['indented note', '    BEGIN NOTE\nprivate detail\n    END NOTE'],
+  ['note after an unclosed fence', '```text\nBEGIN NOTE\nprivate detail\nEND NOTE'],
   ['oversized reply', `BEGIN REPLY\n${'x'.repeat(12_001)}\nEND REPLY`],
   [
     'owner-only material',
@@ -95,7 +97,9 @@ it.each([true, false])(
           deliveryId: 'legacy-outbox',
           answerDeliveryId: 'legacy-outbox',
           outcome: 'answered',
-          prose: 'BEGIN NOTE\nOwner-only material.\nEND NOTE'
+          prose: outbox
+            ? '    BEGIN NOTE\nOwner-only material.\n    END NOTE'
+            : '```text\nBEGIN NOTE\nOwner-only material.\nEND NOTE'
         }
       ])
       before.db.close()

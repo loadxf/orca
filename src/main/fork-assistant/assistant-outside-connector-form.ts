@@ -14,7 +14,7 @@ export function holdsConnectorDraft(sessionId: string, prose: string): boolean {
 }
 
 export function recordHeldConnectorForm(sessionId: string, prose: string): void {
-  const sourceKey = `connector-form:${sessionId}:${createHash('sha256').update(prose).digest('hex')}`
+  const sourceKey = `connector-form:${sessionId}:${createHash('sha256').update(prose.trim()).digest('hex')}`
   if (!readActivity().some((entry) => entry.sourceKey === sourceKey)) {
     recordActivity({
       sourceKey,

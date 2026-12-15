@@ -36,36 +36,49 @@ type Marker = {
   end: number
 }
 
-function* outsideFormMarkers(text: string): Iterable<Marker> {
+function* outsideFormMarkers(text: string, privacyHold = false): Iterable<Marker> {
   let fence: string | undefined
+  let openFenceForm: Marker | undefined
   for (const line of text.matchAll(/([^\r\n]*)(\r\n|\n|$)/g)) {
     const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line[1])
     if (fence) {
       if (marker?.[1]?.startsWith(fence) && !marker[2]?.trim()) {
         fence = undefined
+        openFenceForm = undefined
+        continue
       }
-      continue
+      if (!privacyHold) {
+        continue
+      }
     }
-    if (marker) {
+    if (marker && !fence) {
       fence = marker[1]
       continue
     }
-    const form = MARKER.exec(line[1])
+    const form = MARKER.exec(privacyHold ? line[1].trimStart() : line[1])
     if (form) {
-      yield {
+      const found = {
         opening: form[1] === 'BEGIN',
         kind: form[2],
         label: form[3].trim(),
         start: line.index,
         end: line.index + line[0].length
       }
+      if (fence) {
+        openFenceForm = found
+      } else {
+        yield found
+      }
     }
+  }
+  if (openFenceForm) {
+    yield openFenceForm
   }
 }
 
 /** A form marker is enough to keep outside connector text local, even when it cannot be approved. */
 export function hasOutsideFormIntent(text: string): boolean {
-  for (const _marker of outsideFormMarkers(text)) {
+  for (const _marker of outsideFormMarkers(text, true)) {
     return true
   }
   return false
