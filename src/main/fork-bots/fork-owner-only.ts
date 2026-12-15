@@ -1,7 +1,7 @@
-import type { ForkCaller } from './fork-caller'
+import { FORK_OWNER_ONLY, type ForkCaller } from './fork-caller'
 import { willyAuthority } from '../fork-assistant/willy-owner-authority'
 
-export const FORK_OWNER_ONLY = 'fork_owner_only'
+export { FORK_OWNER_ONLY } from './fork-caller'
 
 /** Decision 28: project-wide settings and a bot's agent rules change only from the owner. A bot's
  *  chat or agent, or an agent that proved nothing, is refused. */

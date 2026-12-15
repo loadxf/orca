@@ -7,6 +7,7 @@ import {
   formatOrcaSessionAddress,
   isOrcaSessionId
 } from '../../shared/agent-session/identity/orca-session-address'
+import { resolveProjectExecutionRuntime } from '../../shared/execution-host/project-execution-runtime'
 import { isPathInsideOrEqual } from '../../shared/file-access/cross-platform-path'
 import type { Worktree } from '../../shared/worktree/types'
 import { botHomeFolder } from '../bots/bot-home'
@@ -353,8 +354,16 @@ it.skipIf(process.platform !== 'win32')(
         supported: true
       })
       vi.spyOn(runtime, 'detectProjectLaunchContext').mockResolvedValue({
-        agents: ['codex']
-      } as Awaited<ReturnType<typeof runtime.detectProjectLaunchContext>>)
+        agents: ['codex'],
+        workspaceKind: 'git-worktree',
+        executionContext: {
+          kind: 'host',
+          projectRuntime: resolveProjectExecutionRuntime({
+            appPlatform: process.platform,
+            projectId: repo.id
+          })
+        }
+      })
       vi.spyOn(runtime, 'resolveStructuredAgentSessionCreateIntent').mockImplementation(
         async ({ envelope }) => ({
           envelope: { ...envelope, expectedRuntimeFence: null, payloadFingerprint: '' },

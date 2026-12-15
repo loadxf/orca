@@ -82,7 +82,7 @@ it('sends parsed task scope and model parameters over the local transport and re
         runtimeId,
         pid: process.pid,
         authToken: socketToken,
-        startedAt: Date.now(),
+        startedAt: 1,
         transports: [{ kind: windows ? 'named-pipe' : 'unix', endpoint }]
       }),
       { mode: 0o600 }

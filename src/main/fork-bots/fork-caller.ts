@@ -11,7 +11,6 @@ import {
 } from '../../shared/fork-bots/fork-gated-methods'
 import { forkCallerTokens, type ForkCallerGrant } from './fork-caller-tokens'
 import { isOwnerRpcCaller } from '../fork-pairing/owner-caller'
-import { FORK_OWNER_ONLY } from './fork-owner-only'
 import type { RpcContext } from '../runtime/rpc/core'
 
 export type ForkCaller =
@@ -20,6 +19,7 @@ export type ForkCaller =
   /** An agent's call to a command that is not gated: nothing is proven about it. */
   | { kind: 'unknown' }
 
+export const FORK_OWNER_ONLY = 'fork_owner_only'
 export const FORK_CALLER_TOKEN_REQUIRED = 'fork_caller_token_required'
 
 function tokenParam(rawParams: unknown): string | undefined {

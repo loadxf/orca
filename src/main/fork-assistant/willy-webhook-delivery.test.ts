@@ -32,7 +32,7 @@ function installWebhooks() {
     isFenced: () => false,
     mintFor: () => async () => ({
       ok: true,
-      value: { connectorToken: 'fixture-token', expiresAt: Date.now() + 1_000_000 }
+      value: { connectorToken: 'fixture-token', expiresAt: Date.UTC(2099, 0, 1) }
     }),
     fetchImpl: async (url, options) => {
       expect(options?.method).toBe('GET')

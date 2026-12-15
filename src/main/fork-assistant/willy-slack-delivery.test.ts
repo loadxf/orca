@@ -38,7 +38,7 @@ function connector() {
       await fake.mint()
       return {
         ok: true,
-        value: { connectorToken: 'fixture-connector-token', expiresAt: Date.now() + 300_000 }
+        value: { connectorToken: 'fixture-connector-token', expiresAt: Date.UTC(2099, 0, 1) }
       }
     },
     fetchImpl: async (url, init) => {

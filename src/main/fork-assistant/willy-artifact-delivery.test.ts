@@ -31,6 +31,8 @@ const expectedAccount = {
 const sourceKey = 'isolated-report.md'
 const body = 'Exact report bytes for the fixture'
 const slug = 'synthetic-slug'
+const issuedAt = Date.UTC(2026, 0, 1)
+const expiresAt = Date.UTC(2099, 0, 1)
 const write = {
   expectedAccount,
   sourceKey,
@@ -45,13 +47,12 @@ function cloud() {
   const dir = testState.dir
   expect(isPathInsideOrEqual(tmpdir(), dir)).toBe(true)
   const active = ensureActiveOrcaProfile(dir)
-  const now = Date.now()
   const link = {
     cloudProfileId: expectedAccount.profileId,
     activeOrgId: expectedAccount.organizationId,
     userId: 'fixture-user',
     email: 'fixture@example.test',
-    linkedAt: now
+    linkedAt: issuedAt
   }
   const enroll = (activeOrgId: string) =>
     writeProfileIndex(getOrcaProfileIndexPath(dir), {
@@ -66,9 +67,9 @@ function cloud() {
   signInCloudSession(active.profile.id, dir, {
     accessToken: fixture.access,
     refreshToken: fixture.refresh,
-    expiresAt: now + 3_600_000,
+    expiresAt,
     cloud: link,
-    capabilities: { flags: {}, refreshedAt: now }
+    capabilities: { flags: {}, refreshedAt: issuedAt }
   })
   vi.stubEnv('ORCA_CLOUD_API_URL', origin)
   vi.stubEnv('ORCA_CLOUD_CLIENT_ID', 'fixture-client')
@@ -86,11 +87,11 @@ function cloud() {
     if (fake.status !== 200) {
       return Response.json({ code: 'synthetic-private-error' }, { status: fake.status })
     }
-    const date = new Date(now).toISOString()
+    const date = new Date(issuedAt).toISOString()
     return init?.method === 'DELETE'
       ? new Response(null, { status: 204 })
       : Response.json({
-          artifact: { slug, expiresAt: new Date(now + 86_400_000).toISOString(), updatedAt: date },
+          artifact: { slug, expiresAt: new Date(expiresAt).toISOString(), updatedAt: date },
           shareUrl: `${origin}/${slug}`,
           editToken: fixture.edit
         })
@@ -116,7 +117,7 @@ async function existingShare() {
       slug,
       editToken: fixture.edit,
       shareUrl: `${origin}/${slug}`,
-      expiresAt: new Date(Date.now() + 3_600_000).toISOString()
+      expiresAt: new Date(expiresAt).toISOString()
     },
     () => {}
   )

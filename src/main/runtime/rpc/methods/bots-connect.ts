@@ -10,6 +10,7 @@ import {
 import {
   cancelConnectorConnect,
   connectConnector,
+  CONNECT_ACCOUNT_CHANGED,
   redeemConnectorFallback
 } from '../../../connector-cloud/connector-connect'
 import {
@@ -23,7 +24,6 @@ import { defineMethod, InvalidArgumentError } from '../core'
 import { withHostCloudClient } from './bots-slack'
 import { getSecretStore } from '../../../../shared/secure-storage/secret-store'
 import { startVerifiedHostedSetup, verifiedHostedSetupStatus } from './verified-hosted-setup'
-import { CONNECT_ACCOUNT_CHANGED } from '../../../connector-cloud/connector-connect'
 
 // Linear's link hands the linked user's own sign-in to this host, which keeps it.
 const keepLogin = (source: ConnectorConnectSource) =>
