@@ -1,7 +1,10 @@
 // What comes back from Google's page: the address the browser returns to, the checks it must pass
 // before a sign-in takes it, and the page its tab shows. Nothing here fetches a returned address.
 import { HOST_ACCOUNT_SIGN_IN_FAILURE_COPY } from '../../shared/agent-accounts/host-account-sign-in-types'
-import type { GoogleSignInPrompt } from '../../shared/google/google-connect-types'
+import type {
+  GoogleSignInPrompt,
+  GoogleSignInStatus
+} from '../../shared/google/google-connect-types'
 import type { LoopbackCallbackHold } from '../orca-profiles/cloud-auth/loopback-callback'
 import type { SignInFlowStop } from '../runtime/caller-owned-sign-in-contract'
 import {
@@ -10,6 +13,24 @@ import {
 } from '../orca-profiles/cloud-auth/profile-cloud-callback-page'
 
 export const GOOGLE_CALLBACK_PATH = '/google/callback'
+
+export function googleSignInStatus({
+  flowId,
+  revision,
+  phase,
+  prompt,
+  error,
+  account
+}: GoogleSignInStatus): GoogleSignInStatus {
+  return {
+    flowId,
+    revision,
+    phase,
+    ...(prompt ? { prompt } : {}),
+    ...(error ? { error } : {}),
+    ...(account ? { account } : {})
+  }
+}
 
 export function googleRedirectUri(port: number): string {
   return `http://127.0.0.1:${port}${GOOGLE_CALLBACK_PATH}`

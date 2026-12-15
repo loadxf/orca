@@ -61,8 +61,18 @@ export async function initializeMainProcessAccountServices(
   const orcaAccount = core.orcaAccount
   // A paired client may sign this host in too (D3); the desktop keeps its own window sign-in.
   installOrcaServerSignIn(async () => {
-    const { OrcaServerSignIn } = await import('../../orca-profiles/orca-server-sign-in')
-    return new OrcaServerSignIn({ account: orcaAccount })
+    const [{ OrcaServerSignIn }, { electronRuntimeDesktopSurface }] = await Promise.all([
+      import('../../orca-profiles/orca-server-sign-in'),
+      import('../../host/electron-runtime-desktop-surface')
+    ])
+    return new OrcaServerSignIn({
+      account: orcaAccount,
+      showVerificationCode: (code) =>
+        electronRuntimeDesktopSurface.showNotification({
+          title: 'Orca account verification',
+          body: `Check that the provider page shows ${code}. This check does not connect an account.`
+        })
+    })
   })
   installGoogleConnect(async () => {
     const { GoogleConnect } = await import('../../google/google-connect')

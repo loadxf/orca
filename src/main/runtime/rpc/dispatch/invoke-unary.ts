@@ -17,7 +17,7 @@ import {
 import { forkCallerOf } from '../../../fork-bots/fork-caller'
 import { isWillyIntegrationAction } from '../../../fork-assistant/willy-business-routes'
 import { noteAssistantOutsideRead } from '../../../fork-assistant/assistant-outside-note-reads'
-import { GOOGLE_PROVIDER_CHECK } from '../../../fork-assistant/willy-google-provider-check'
+import { isWillyProviderCheck } from '../../../fork-assistant/willy-provider-check'
 
 type AdmittedUnaryCall = {
   request: RpcRequest
@@ -39,7 +39,7 @@ export async function invokeUnary(
   const actor = forkCallerOf(context)
   return auditWillyAction(actor, async () => {
     const taintResult =
-      request.method !== GOOGLE_PROVIDER_CHECK &&
+      !isWillyProviderCheck(request.method) &&
       isWillyIntegrationAction(request.method) &&
       willyAuthority(actor, request.method)
     try {

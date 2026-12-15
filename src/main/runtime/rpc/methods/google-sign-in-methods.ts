@@ -23,8 +23,8 @@ import {
 import {
   GOOGLE_PROVIDER_CHECK,
   googleProviderCheckOwner,
-  willyGoogleProviderCheckArgs
-} from '../../../fork-assistant/willy-google-provider-check'
+  willyProviderCheckArgs
+} from '../../../fork-assistant/willy-provider-check'
 
 function flowOwner({ caller }: Pick<RpcContext, 'caller'>): string {
   if (!caller) {
@@ -70,8 +70,8 @@ export const GOOGLE_SIGN_IN_METHODS = [
       const actor = forkCallerOf(ctx)
       if (willyAuthority(actor, GOOGLE_PROVIDER_CHECK)) {
         const owner = googleProviderCheckOwner(ctx)
-        const args = willyGoogleProviderCheckArgs(GOOGLE_PROVIDER_CHECK, params)
-        if (!owner || !args) {
+        const args = willyProviderCheckArgs(GOOGLE_PROVIDER_CHECK, params)
+        if (!owner || !args || !('account' in args)) {
           throw new InvalidArgumentError(
             'Use the host browser for an existing connected Google account.'
           )

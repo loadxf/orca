@@ -12,6 +12,7 @@ import { WillySlackPostScope } from './willy-slack-action'
 import { WillyJiraCommentScope } from './willy-jira-comment'
 import { WillyWebhookCallScope } from './willy-webhook-call'
 import { WillyLinearCommentScope } from './willy-linear-comment'
+import { PROVIDER_CHECK_OUTCOMES } from '../rpc-contract/provider-check-params'
 
 export const WillyDelegationScope = lazyZodSchema(() => {
   const botId = z.uuid()
@@ -136,6 +137,7 @@ export const WillyAuditEntry = lazyZodSchema(() =>
       .max(80),
     grantId: z.uuid().nullable(),
     ownerDecision: z.enum(['approved', 'declined']).optional(),
+    providerOutcome: z.enum(PROVIDER_CHECK_OUTCOMES).optional(),
     result: z.enum(['started', 'pending', 'succeeded', 'failed', 'declined'])
   })
 )

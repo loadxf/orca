@@ -13,6 +13,11 @@ import {
 } from '../../shared/orca-account-server-sign-in'
 import { type AuthInterruptSource, processInterrupts } from './auth-interrupts'
 import { assertHostCapability, driveHostSignIn } from './host-sign-in-driver'
+import {
+  ProviderCheckStart,
+  ProviderCheckWait,
+  type ProviderCheckStatus
+} from '../../shared/rpc-contract/provider-check-params'
 
 function assertHostSupportsSignIn(
   ctx: HandlerContext,
@@ -159,6 +164,42 @@ export async function runAuthLogin(
 
 export const AUTH_HANDLERS: Record<string, CommandHandler> = {
   'auth login': (ctx) => runAuthLogin(ctx),
+  'auth check': async (ctx) => {
+    rejectRemoteFlags(ctx, 'orca auth check')
+    const provider = ctx.flags.get('provider')
+    const target = ctx.flags.get('target')
+    const field = provider === 'google' ? 'account' : provider === 'bot-tool' ? 'name' : 'id'
+    const parsed = ProviderCheckStart.safeParse({
+      provider,
+      ...(target !== undefined ? { [field]: target } : {})
+    })
+    if (!parsed.success) {
+      throw new RuntimeClientError(
+        'invalid_argument',
+        'Choose --provider orca, google, bot-tool, or mcp-server. Except for orca, supply the exact --target.'
+      )
+    }
+    const started = await ctx.client.call<ProviderCheckStatus>(
+      'bots.providerCheck.start',
+      parsed.data
+    )
+    printResult(started, ctx.json, formatProviderCheck)
+  },
+  'auth check-status': async (ctx) => {
+    rejectRemoteFlags(ctx, 'orca auth check-status')
+    const parsed = ProviderCheckWait.safeParse({ flowId: ctx.flags.get('flow') })
+    if (!parsed.success) {
+      throw new RuntimeClientError('invalid_argument', 'Provide the provider check ID with --flow.')
+    }
+    const current = await ctx.client.call<ProviderCheckStatus>(
+      'bots.providerCheck.wait',
+      parsed.data
+    )
+    printResult(current, ctx.json, formatProviderCheck)
+    if (['failed', 'expired', 'denied'].includes(current.result.state)) {
+      process.exitCode = 1
+    }
+  },
   'auth status': async (ctx) => {
     rejectRemoteFlags(ctx, 'orca auth status')
     await assertHostSupportsSignIn(ctx)
@@ -174,4 +215,17 @@ export const AUTH_HANDLERS: Record<string, CommandHandler> = {
     const status = await ctx.client.call<OrcaAccountServerStatus>('orcaAccount.signOut')
     printResult(status, ctx.json, formatStatus)
   }
+}
+
+function formatProviderCheck(check: ProviderCheckStatus): string {
+  if (check.state === 'starting' || check.state === 'pending') {
+    return `${check.state === 'starting' ? 'Opening the provider browser.' : 'Waiting for the person to finish in the provider browser.'}\nCheck status with \`orca auth check-status --flow ${check.flowId}\`.`
+  }
+  if (check.state === 'returned') {
+    return 'The provider browser returned. No account or connection was changed.'
+  }
+  if (check.state === 'verified') {
+    return 'The provider verified the named account. No account or connection was changed.'
+  }
+  return `Provider check ${check.state}. No account or connection was changed.`
 }

@@ -89,7 +89,7 @@ async function signInClient(
   return { ...saved.client, ...(saved.projectId ? { projectId: saved.projectId } : {}) }
 }
 
-function authorizeUrl(
+export function googleAuthorizationUrl(
   client: GoogleSignInClient,
   args: {
     redirectUri: string
@@ -98,6 +98,7 @@ function authorizeUrl(
     choices: readonly GoogleServiceChoice[]
     loginHint?: string
     existingScopes?: readonly string[]
+    verifyIdentity?: boolean
   }
 ): string {
   const url = new URL(GOOGLE_AUTHORIZE_URL)
@@ -111,8 +112,8 @@ function authorizeUrl(
   url.searchParams.set('code_challenge', args.codeChallenge)
   url.searchParams.set('code_challenge_method', 'S256')
   // A refresh token every time, so Reconnect always yields one; the chooser lets them add another account.
-  url.searchParams.set('access_type', 'offline')
-  url.searchParams.set('prompt', 'select_account consent')
+  url.searchParams.set('access_type', args.verifyIdentity ? 'online' : 'offline')
+  url.searchParams.set('prompt', args.verifyIdentity ? 'select_account' : 'select_account consent')
   if (args.loginHint) {
     url.searchParams.set('login_hint', args.loginHint)
   }
@@ -143,7 +144,7 @@ export async function runGoogleSignIn(
       return
     }
     expected.current = { state, redirectUri, expiresAt }
-    const url = authorizeUrl(client, {
+    const url = googleAuthorizationUrl(client, {
       redirectUri,
       state,
       codeChallenge,

@@ -44,6 +44,7 @@ async function postForm(
   const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS)
   const response = await http(url, {
     method: 'POST',
+    redirect: 'error',
     headers: { 'content-type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams(form).toString(),
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout
@@ -126,7 +127,8 @@ export async function revokeGoogleToken(http: GoogleHttp, token: string): Promis
  * without checking the signature.
  */
 export function accountFromIdToken(
-  idToken: string | undefined
+  idToken: string | undefined,
+  requireVerifiedEmail = false
 ): { sub: string; email: string } | null {
   const payload = idToken?.split('.')[1]
   if (!payload) {
@@ -136,7 +138,9 @@ export function accountFromIdToken(
     const claims = IdTokenClaims.safeParse(
       JSON.parse(Buffer.from(payload, 'base64url').toString('utf-8'))
     ).data
-    return claims && claims.email.includes('@') && claims.email_verified !== false
+    return claims &&
+      claims.email.includes('@') &&
+      (requireVerifiedEmail ? claims.email_verified === true : claims.email_verified !== false)
       ? { sub: claims.sub, email: claims.email.toLowerCase() }
       : null
   } catch {

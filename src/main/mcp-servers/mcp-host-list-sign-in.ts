@@ -4,8 +4,10 @@ import { resolve } from 'node:path'
 import type { McpServer } from '../../shared/mcp-servers/mcp-servers'
 import { botToolSignInUnreadable } from '../../shared/bot-tool-sign-in'
 import { readBotToolCredentialsReader } from '../bots/bot-tool-credentials-async'
+import { botToolEntries, readBotToolsDocument } from '../bots/bot-tools-snapshot'
 import { onBotToolSignInChanged } from '../bots/bot-tool-sign-in-changed'
 import type { BotToolOAuthKey } from '../bots/tool-oauth/bot-tool-oauth'
+import { providerCheckToolTarget } from '../bots/tool-oauth/bot-tool-provider-check'
 import { adoptLostBotToolSignIn } from '../bots/tool-oauth/bot-tool-lost-login'
 import { signOutBotTool } from '../bots/tool-oauth/bot-tool-oauth-revoke'
 import { entryById, storedView } from './mcp-host-list'
@@ -14,6 +16,16 @@ import { McpServersError } from './mcp-servers-error'
 
 export const noSignIn = (): McpServersError =>
   new McpServersError('mcp_server_no_sign_in', 'Orca doesn’t sign in to this server.')
+
+/** A check only reads an already identified server and never assigns IDs or repairs sign-ins. */
+export async function mcpServerProviderCheckTarget(id: string) {
+  const folder = mcpHostListFolder()
+  const matches = botToolEntries(await readBotToolsDocument(folder)).filter(
+    ({ extras }) => extras.id === id
+  )
+  const server = matches.length === 1 ? matches[0]?.server : undefined
+  return providerCheckToolTarget(folder, server)
+}
 
 /**
  * The server's sign-in, when Orca signs in to it. `starting`: a new sign-in starts on it, so a saved

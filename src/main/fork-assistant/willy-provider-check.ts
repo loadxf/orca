@@ -2,11 +2,19 @@ import type { RpcContext } from '../runtime/rpc/core'
 import { forkCallerOf } from '../fork-bots/fork-caller'
 import { WILLY_BOT_ID } from './willy-owner-identity'
 import { GoogleSignInStartParams } from '../../shared/rpc-contract/google-params'
+import { ProviderCheckStart } from '../../shared/rpc-contract/provider-check-params'
 
 export const GOOGLE_PROVIDER_CHECK = 'google.signIn.start'
-export const GOOGLE_PROVIDER_CHECK_OWNER = 'willy-google-check:'
+export const PROVIDER_CHECK = 'bots.providerCheck.start'
 
-export function willyGoogleProviderCheckArgs(method: string, raw: unknown) {
+export function isWillyProviderCheck(method: string): boolean {
+  return method === GOOGLE_PROVIDER_CHECK || method === PROVIDER_CHECK
+}
+
+export function willyProviderCheckArgs(method: string, raw: unknown) {
+  if (method === PROVIDER_CHECK) {
+    return ProviderCheckStart.safeParse(raw).data
+  }
   if (method !== GOOGLE_PROVIDER_CHECK) {
     return undefined
   }
@@ -22,7 +30,7 @@ export function willyGoogleProviderCheckArgs(method: string, raw: unknown) {
   return undefined
 }
 
-export function googleProviderCheckOwner(context: RpcContext): string | undefined {
+export function localProviderCheckActor(context: RpcContext) {
   const actor = forkCallerOf(context)
   if (
     context.localAgentSocket === true &&
@@ -34,7 +42,12 @@ export function googleProviderCheckOwner(context: RpcContext): string | undefine
     !actor.agent &&
     actor.botId === WILLY_BOT_ID
   ) {
-    return `${GOOGLE_PROVIDER_CHECK_OWNER}${actor.sessionId}`
+    return actor
   }
   return undefined
+}
+
+export function googleProviderCheckOwner(context: RpcContext): string | undefined {
+  const actor = localProviderCheckActor(context)
+  return actor && `willy-google-check:${actor.sessionId}`
 }

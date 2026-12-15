@@ -11,7 +11,8 @@ import {
   willyIntegrationArgs
 } from './willy-business-routes'
 import { isWillyArtifactAction } from './willy-artifact-action'
-import { GOOGLE_PROVIDER_CHECK } from './willy-google-provider-check'
+import { isWillyProviderCheck } from './willy-provider-check'
+import type { ProviderCheckOutcome } from '../../shared/rpc-contract/provider-check-params'
 
 const AUDIT = 'assistant.ownerAction'
 
@@ -166,14 +167,14 @@ export function willyProviderCompletion(caller: ForkCaller, method: string) {
   }
   const event = auditEvent(caller, admission)
   const store = getActiveForkStore()
-  return async (result: 'succeeded' | 'failed') => {
-    store.write(AUDIT, randomUUID(), { ...event, at: Date.now(), result })
+  return async (result: 'succeeded' | 'failed', providerOutcome?: ProviderCheckOutcome) => {
+    store.write(AUDIT, randomUUID(), { ...event, at: Date.now(), result, providerOutcome })
     await store.flush()
   }
 }
 
 function actionResult(method: string, value: unknown): 'pending' | 'succeeded' | 'failed' {
-  if (method === GOOGLE_PROVIDER_CHECK) {
+  if (isWillyProviderCheck(method)) {
     return 'pending'
   }
   if (typeof value !== 'object' || value === null) {

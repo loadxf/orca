@@ -33,7 +33,11 @@ import {
   type GoogleAccountRecord
 } from './google-credential-store'
 import { checkGoogleServices } from './google-readiness'
-import { googleCallbackQuery, googlePromptExpectation } from './google-sign-in-return'
+import {
+  googleCallbackQuery,
+  googlePromptExpectation,
+  googleSignInStatus
+} from './google-sign-in-return'
 import {
   GOOGLE_SIGN_IN_TTL_MS,
   runGoogleSignIn,
@@ -42,6 +46,8 @@ import {
 } from './google-sign-in-run'
 import { checkGoogleClientKey } from './google-client-check'
 import { defaultGoogleHttp, revokeGoogleToken } from './google-token-endpoint'
+import type { ProviderBrowserCheck } from '../runtime/provider-browser-check'
+import { verifyGoogleIdentity } from './google-identity-check'
 
 // One flow per route and services, so a start asking for something else is told one is running.
 type Route = `${string}:${string}`
@@ -118,6 +124,10 @@ export class GoogleConnect {
         ownerSilenceMs: GOOGLE_SIGN_IN_TTL_MS + 60_000
       }
     )
+  }
+
+  verifyIdentityInBrowser(account: string, check: ProviderBrowserCheck) {
+    return verifyGoogleIdentity(this.deps, account, check)
   }
 
   /** Asks Google whether the saved key still works; a clear answer is kept for this key. */
@@ -272,7 +282,7 @@ export class GoogleConnect {
     // The account and app pick the client, so a start for another one isn't this flow.
     const account = options.loginHint?.toLowerCase() ?? 'new'
     const route: Route = `${back}:${account}:${options.currentApp ? 'current' : 'own'}:${choices.join(',')}`
-    return toWire(this.flows.start(owner, route, options))
+    return googleSignInStatus(this.flows.start(owner, route, options))
   }
 
   async waitSignIn(
@@ -281,7 +291,7 @@ export class GoogleConnect {
     afterRevision: number,
     signal?: AbortSignal
   ): Promise<GoogleSignInStatus> {
-    return toWire(await this.flows.wait(owner, flowId, afterRevision, signal))
+    return googleSignInStatus(await this.flows.wait(owner, flowId, afterRevision, signal))
   }
 
   /**
@@ -289,11 +299,11 @@ export class GoogleConnect {
    * sign-in this owner started and still waits on; a wrong one is refused without spending it.
    */
   finishSignIn(owner: string, flowId: string, callbackUrl: string): GoogleSignInStatus {
-    return toWire(this.flows.submitCode(owner, flowId, callbackUrl))
+    return googleSignInStatus(this.flows.submitCode(owner, flowId, callbackUrl))
   }
 
   async cancelSignIn(owner: string, flowId: string): Promise<GoogleSignInStatus> {
-    return toWire(await this.flows.cancel(owner, flowId))
+    return googleSignInStatus(await this.flows.cancel(owner, flowId))
   }
 
   /**
@@ -318,24 +328,6 @@ export class GoogleConnect {
     }
     await removeGoogleAccount(email)
     return { removed: email.toLowerCase(), revoked, defaultAccount: await this.defaultAccount() }
-  }
-}
-
-function toWire(status: {
-  flowId: string
-  revision: number
-  phase: GoogleSignInStatus['phase']
-  prompt?: GoogleSignInPrompt
-  error?: string
-  account?: GoogleAccountView
-}): GoogleSignInStatus {
-  return {
-    flowId: status.flowId,
-    revision: status.revision,
-    phase: status.phase,
-    ...(status.prompt ? { prompt: status.prompt } : {}),
-    ...(status.error ? { error: status.error } : {}),
-    ...(status.account ? { account: status.account } : {})
   }
 }
 

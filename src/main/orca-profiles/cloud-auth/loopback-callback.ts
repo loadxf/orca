@@ -65,6 +65,7 @@ function listen(server: Server, port: number): Promise<void> {
 
 type LoopbackCallbackOptions<T> = {
   path: string
+  port?: number
   timeoutMs: number
   errors: LoopbackCallbackErrors
   read: (url: URL) => LoopbackCallbackHit<T>
@@ -119,7 +120,7 @@ export function serveHeldLoopbackCallback<T>(
 }
 
 /**
- * Serves one browser return on 127.0.0.1 at a random port: resolves with the first accepted hit,
+ * Serves one browser return on 127.0.0.1 at a registered or random port: resolves with the first accepted hit,
  * rejects on a rejected hit, the timeout or `signal`, and always closes the listener. Only a GET to
  * `path` on this listener's own host counts. `onListening` gets the port; if it throws, the flow
  * fails with its error.
@@ -258,7 +259,7 @@ export function serveLoopbackCallback<T>(
       clearTimeout(timeout)
       options.signal?.removeEventListener('abort', cancel)
     })
-    listen(server, 0).then(
+    listen(server, options.port ?? 0).then(
       () => {
         server.on('error', rejectFlow)
         const address = server.address()

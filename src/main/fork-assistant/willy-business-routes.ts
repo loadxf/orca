@@ -8,7 +8,7 @@ import {
   willyAccountSelection
 } from '../../shared/fork-assistant/willy-account-selection'
 import { isWillyArtifactAction, willyArtifactArgs } from './willy-artifact-action'
-import { GOOGLE_PROVIDER_CHECK, willyGoogleProviderCheckArgs } from './willy-google-provider-check'
+import { isWillyProviderCheck, willyProviderCheckArgs } from './willy-provider-check'
 import { willySlackPostArgs } from '../../shared/fork-assistant/willy-slack-action'
 import { WillyJiraComment } from '../../shared/fork-assistant/willy-jira-comment'
 import { WillyWebhookCall } from '../../shared/fork-assistant/willy-webhook-call'
@@ -96,7 +96,7 @@ export function isWillyIntegrationAction(method: string): boolean {
     isWillyGoogleAction(method) ||
     isWillyAccountSelection(method) ||
     isWillyArtifactAction(method) ||
-    method === GOOGLE_PROVIDER_CHECK ||
+    isWillyProviderCheck(method) ||
     method === 'connector.act' ||
     method === 'jira.addIssueComment' ||
     method === 'webhooks.call' ||
@@ -118,7 +118,7 @@ export function willyIntegrationArgs(method: string, params: unknown) {
     willyGoogleActionArgs(method, params) ??
     willyAccountSelection(method, params) ??
     willyArtifactArgs(method, params) ??
-    willyGoogleProviderCheckArgs(method, params) ??
+    willyProviderCheckArgs(method, params) ??
     willySlackPostArgs(method, params)
   )
 }

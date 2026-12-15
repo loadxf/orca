@@ -902,6 +902,7 @@ import {
   RepoSparsePresetSave,
   RepoUpdate
 } from './projects/repo-params'
+import { ProviderCheckStart, ProviderCheckWait } from './provider-check-params'
 import { ReferenceFind, ReferenceList } from './references/reference-params'
 import { BrowserTarget, ExpectUrlBrowserTarget } from './rpc-param-primitives'
 import {
@@ -1506,6 +1507,8 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.memory.read': ForkReadBotMemory,
   'bots.memory.undo': BotMemoryUndo,
   'bots.offer.answer': BotOfferAnswerParams,
+  'bots.providerCheck.start': ProviderCheckStart,
+  'bots.providerCheck.wait': ProviderCheckWait,
   'bots.request.outcome': BotRequestOutcomeParams,
   'bots.roster': BotRoster,
   'bots.sendRunAgain': BotRunSendAgainParams,

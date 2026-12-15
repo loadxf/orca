@@ -11,6 +11,16 @@ const SLOW_DOWN_STEP_MS = 5_000
 const MIN_INTERVAL_MS = 1_000
 const MAX_BACKOFF_MS = 60_000
 
+export class ServerSignInApprovalError extends Error {
+  constructor(readonly outcome: 'denied' | 'expired') {
+    super(
+      outcome === 'denied'
+        ? 'The sign-in was declined in the browser.'
+        : 'This sign-in expired. Start it again.'
+    )
+  }
+}
+
 export type ServerSignInApprovalDeps = {
   poll?: typeof pollServerSignInRequest
   sleep?: (ms: number, signal: AbortSignal) => Promise<void>
@@ -41,7 +51,7 @@ export async function awaitServerSignInApproval(args: {
       throw new Error(ACCOUNT_CHANGED)
     }
     if (now() >= deadline) {
-      throw new Error('This sign-in expired. Start it again.')
+      throw new ServerSignInApprovalError('expired')
     }
   }
   for (;;) {
@@ -65,10 +75,10 @@ export async function awaitServerSignInApproval(args: {
       case 'approved':
         return { code: result.code, redirectUri: result.redirectUri }
       case 'denied':
-        throw new Error('The sign-in was declined in the browser.')
+        throw new ServerSignInApprovalError('denied')
       case 'expired':
         // Also what a poll after the code was claimed reads.
-        throw new Error('This sign-in expired. Start it again.')
+        throw new ServerSignInApprovalError('expired')
       case 'slow_down':
         interval = Math.max(interval + SLOW_DOWN_STEP_MS, (result.intervalSeconds ?? 0) * 1000)
         break

@@ -6,6 +6,8 @@ import type {
   OrcaAccountSignInPrompt
 } from '../../shared/orca-account-server-sign-in'
 import type { CallerOwnedSignInChannel } from '../runtime/caller-owned-sign-in-contract'
+import type { ProviderBrowserCheck } from '../runtime/provider-browser-check'
+import type { ProviderCheckOutcome } from '../../shared/rpc-contract/provider-check-params'
 import type { OrcaAccountService } from './orca-account-service'
 import {
   getOrcaCloudAuthConfig,
@@ -27,6 +29,7 @@ import {
 import {
   ACCOUNT_CHANGED,
   awaitServerSignInApproval,
+  ServerSignInApprovalError,
   type ServerSignInApprovalDeps
 } from './orca-server-sign-in-approval'
 
@@ -54,6 +57,7 @@ export type OrcaServerSignInDeps = {
   startRequest?: typeof startServerSignInRequest
   closeRequest?: typeof closeServerSignInRequest
   approval?: ServerSignInApprovalDeps
+  showVerificationCode?: (code: string) => boolean
 }
 
 /** Runs one sign-in on the host: the PKCE secrets are made and kept here, and only the exchange
@@ -77,25 +81,9 @@ export async function runServerSignIn(
     throw new Error(`Orca can't save your sign-in on this server: ${storage.reason}`)
   }
   assertMayStart(deps, intentOf(provider))
-  const clientId = deps.env?.ORCA_CLOUD_SERVER_CLIENT_ID?.trim() || DEFAULT_SERVER_CLIENT_ID
-  const probe = deps.probe ?? probeOrcaServerSignIn
-  if (!(await probe(config, clientId))) {
-    throw new Error("Orca Cloud doesn't support server sign-in yet.")
-  }
-  const pkce = createOrcaCloudPkceSecrets()
+  const { binding, pkce } = await serverSignInBinding(deps, config)
   const authorizeOrigin = new URL(config.authorizeEndpoint).origin
   const hostedCodePageUrl = `${authorizeOrigin}${HOSTED_CODE_PAGE_PATH}`
-  const binding = {
-    clientId,
-    scope: config.scope,
-    codeChallenge: pkce.codeChallenge,
-    codeChallengeMethod: 'S256',
-    state: pkce.state,
-    nonce: pkce.nonce,
-    localProfileId: deps.account.getAuthStatus().activeProfileId,
-    machineLabel: (deps.machineLabel ?? hostname)().slice(0, 256),
-    machinePlatform: machinePlatform(deps.platform ?? process.platform)
-  } satisfies ServerSignInRequestBody
   let reply: { code: string; redirectUri: string }
   if (provider.endsWith(':approve')) {
     reply = await awaitApproval(deps, config, binding, channel, isSuperseded)
@@ -138,6 +126,87 @@ export async function runServerSignIn(
   }
   console.info('[orca-account] Signed in')
   return { account: publish() }
+}
+
+async function serverSignInBinding(deps: OrcaServerSignInDeps, config: OrcaCloudAuthConfig) {
+  const clientId = deps.env?.ORCA_CLOUD_SERVER_CLIENT_ID?.trim() || DEFAULT_SERVER_CLIENT_ID
+  const probe = deps.probe ?? probeOrcaServerSignIn
+  if (!(await probe(config, clientId))) {
+    throw new Error("Orca Cloud doesn't support server sign-in yet.")
+  }
+  const pkce = createOrcaCloudPkceSecrets()
+  return {
+    pkce,
+    binding: {
+      clientId,
+      scope: config.scope,
+      codeChallenge: pkce.codeChallenge,
+      codeChallengeMethod: 'S256',
+      state: pkce.state,
+      nonce: pkce.nonce,
+      localProfileId: deps.account.getAuthStatus().activeProfileId,
+      machineLabel: (deps.machineLabel ?? hostname)().slice(0, 256),
+      machinePlatform: machinePlatform(deps.platform ?? process.platform)
+    } satisfies ServerSignInRequestBody
+  }
+}
+
+/** Lets the cloud finish its approval check, then discards the code before an account exchange. */
+export async function verifyServerSignIn(
+  deps: OrcaServerSignInDeps,
+  check: ProviderBrowserCheck
+): Promise<ProviderCheckOutcome> {
+  const state = getOrcaCloudAuthConfig(deps.env)
+  if (!state.configured || !deps.showVerificationCode) {
+    return 'failed'
+  }
+  const epoch = cloudConnectLinkEpoch()
+  const { config } = state
+  if (!config.scope.split(/\s+/).includes('openid')) {
+    return 'failed'
+  }
+  check.beforeEffect()
+  const { binding } = await serverSignInBinding(deps, config)
+  const isSuperseded = () =>
+    cloudConnectLinkEpoch() !== epoch ||
+    deps.account.getAuthStatus().activeProfileId !== binding.localProfileId
+  if (isSuperseded()) {
+    return 'failed'
+  }
+  check.beforeEffect()
+  const request = await (deps.startRequest ?? startServerSignInRequest)(
+    config,
+    { ...binding, scope: 'openid' },
+    check.signal
+  )
+  try {
+    if (
+      !isOnOrigin(request.verificationUrl, new URL(config.authorizeEndpoint).origin) ||
+      isSuperseded()
+    ) {
+      return 'failed'
+    }
+    check.beforeEffect()
+    if (!deps.showVerificationCode(request.userCode)) {
+      return 'failed'
+    }
+    await check.open(request.verificationUrl)
+    await awaitServerSignInApproval({
+      config,
+      request,
+      signal: check.signal,
+      isSuperseded,
+      deps: deps.approval
+    })
+    return 'returned'
+  } catch (error) {
+    if (error instanceof ServerSignInApprovalError) {
+      return error.outcome
+    }
+    return 'failed'
+  } finally {
+    await (deps.closeRequest ?? closeServerSignInRequest)(config, request)
+  }
 }
 
 /** Starts an Orca Cloud sign-in request and waits for the person to approve it in a browser. */

@@ -11,11 +11,13 @@ import { onOrcaCloudSessionInvalidated } from './cloud-session/profile-cloud-ses
 import {
   intentOf,
   runServerSignIn,
+  verifyServerSignIn,
   type OrcaServerSignInDeps,
   type SignInCode,
   type SignInProvider,
   type SignInResult
 } from './orca-server-sign-in-run'
+import type { ProviderBrowserCheck } from '../runtime/provider-browser-check'
 
 export type { OrcaServerSignInDeps } from './orca-server-sign-in-run'
 
@@ -80,6 +82,10 @@ export class OrcaServerSignIn {
     options: { approveInBrowser?: boolean } = {}
   ): OrcaAccountSignInStatus {
     return toWire(this.flows.start(owner, options.approveInBrowser ? `${intent}:approve` : intent))
+  }
+
+  verifyInBrowser(check: ProviderBrowserCheck) {
+    return verifyServerSignIn(this.deps, check)
   }
 
   async waitSignIn(
