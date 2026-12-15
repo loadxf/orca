@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { lazyZodSchema } from '../../../../../shared/schema/lazy-zod-schema'
 import type { MessageRow } from '../../db/orchestration-records'
 import { readAnswerSenderSnapshot } from '../../../../../shared/agent-session/journal/answer-sender-snapshot'
-import { ORCA_SESSION_ADDRESS_PREFIX } from '../../../../../shared/agent-session/identity/orca-session-address-prefix'
+import { orchestrationReplyCommand } from '../../../../../shared/orchestration/mailbox/orchestration-reply-command'
 import {
   pairedLabelComputer,
   pairedSenderName,
@@ -186,14 +186,8 @@ export function formatMessageBannerWithContent(
     msg.from_handle !== BOT_ITEM_MAIL_SENDER &&
     !isBackgroundWakeSender(msg.from_handle)
   ) {
-    const explicitFrom =
-      msg.to_handle.startsWith('run:') ||
-      msg.to_handle.startsWith('dispatch:') ||
-      msg.to_handle.startsWith(ORCA_SESSION_ADDRESS_PREFIX)
-        ? ''
-        : ` --from ${msg.to_handle}`
     lines.push(
-      `[Reply: ${options.cliCommand ?? 'orca'} orchestration reply --id ${msg.id}${explicitFrom} --body "..."]`
+      `[Reply: ${orchestrationReplyCommand(options.cliCommand ?? 'orca', msg.id, msg.to_handle)}]`
     )
   }
   if (authority === 'current' && options.reportItem) {

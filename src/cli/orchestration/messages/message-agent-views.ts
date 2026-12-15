@@ -6,7 +6,7 @@ import {
   type OrchestrationMessageSummary
 } from '../../../shared/orchestration/mailbox/orchestration-check-output'
 import { formatBotItemReportHint } from '../../../shared/bots/bot-item-report-hint'
-import { ORCA_SESSION_ADDRESS_PREFIX } from '../../../shared/agent-session/identity/orca-session-address-prefix'
+import { orchestrationReplyCommand } from '../../../shared/orchestration/mailbox/orchestration-reply-command'
 import { formatReportFollowUpLine } from '../../../shared/orchestration/mailbox/orchestration-report-follow-up'
 import { escapeTerminalControlCharacters } from '../../../shared/terminal/output/terminal-control-character-escape'
 import { formatFieldPairs, orchestrationCliName, type OrchestrationAgentView } from '../agent-view'
@@ -145,13 +145,7 @@ function actionLineFor(message: OrchestrationMessageSummary, view: MessageView, 
     return undefined
   }
   const target = message.to_handle ?? checked
-  const from =
-    target.startsWith('run:') ||
-    target.startsWith('dispatch:') ||
-    target.startsWith(ORCA_SESSION_ADDRESS_PREFIX)
-      ? ''
-      : ` --from ${target}`
-  return `Reply: ${orchestrationCliName()} orchestration reply --id ${message.id}${from} --body "..."`
+  return `Reply: ${orchestrationReplyCommand(orchestrationCliName(), message.id, target)}`
 }
 
 export type CheckAgentResult = OrchestrationCheckOutput & { replayed?: boolean; next?: string }
