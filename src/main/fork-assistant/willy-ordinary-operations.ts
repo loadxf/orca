@@ -7,6 +7,7 @@ const protectedSettings = new Set([
   'agentDefaultArgs',
   'agentDefaultEnv',
   'botsEnabled',
+  'codexShareHistoryAcrossAccounts',
   'nativeChatPermissionMode',
   'nativeChatInheritShellEnvironment',
   'nativeChatShellEnvironmentVariables',

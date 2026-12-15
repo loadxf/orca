@@ -97,6 +97,11 @@ it.skipIf(process.platform !== 'win32')(
           FOREMAN
         )
       ).toMatchObject({ ok: false })
+      const history = profile.getSettings().codexShareHistoryAcrossAccounts
+      expect(
+        await localCall('settings.update', { codexShareHistoryAcrossAccounts: history === false })
+      ).toMatchObject({ ok: true, result: { heldForOwner: expect.any(Object) } })
+      expect(profile.getSettings().codexShareHistoryAcrossAccounts).toBe(history)
       expect(
         await localCall(
           'orchestration.send',
