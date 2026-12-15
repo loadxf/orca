@@ -72,7 +72,8 @@ function* completedResponses(snapshot: AgentJournalSnapshot | null, floor: numbe
 /** The journal supplies reference material for a fresh provider. Historical rows confer no authority. */
 export async function assistantOutsideOwnerReplyContext(
   source: JournalOutsideReplySource | null,
-  isOwner: (submission: AgentJournalSubmission, body: AgentJournalMessageItem) => Promise<boolean>
+  isOwner: (submission: AgentJournalSubmission, body: AgentJournalMessageItem) => Promise<boolean>,
+  replied: boolean
 ): Promise<string> {
   if (!source) {
     return [REPLY_RULE, UNCERTAIN_TARGET].join(' ')
@@ -137,7 +138,10 @@ export async function assistantOutsideOwnerReplyContext(
     }
   }
   return [
-    `This tab contains received Orca mail ${messageId}. If the owner explicitly asks to send a specific answer to it, use orchestration reply --id ${messageId} without --from, as the current chat caller. ${REPLY_RULE}`,
+    `This tab contains received Orca mail ${messageId}. ${REPLY_RULE}`,
+    replied
+      ? `Orca verified that a reply to this mail was already sent. If the owner explicitly requests a new follow-up, use orchestration reply --id ${messageId} without --from, as the current chat caller. Clarify any ambiguous request before sending again.`
+      : `If the owner explicitly asks to send a specific answer to it, use orchestration reply --id ${messageId} without --from, as the current chat caller.`,
     mailExcerpt && untrustedContent('Received mail excerpt', mailExcerpt),
     draftContext,
     form?.summary &&

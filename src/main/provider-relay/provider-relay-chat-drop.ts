@@ -2,13 +2,67 @@ import {
   forgetKeptProviderRelay,
   forgetProviderRelayRunVerdict,
   keptProviderRelay,
-  keptProviderRelayUnread
+  keptProviderRelayUnread,
+  listProviderRelayInstance
 } from './provider-relay-launch-inventory'
 import { forgetKeptSharedToolChat } from '../runtime/agent-session/environment/shared-tool-process-callers'
 import {
+  providerRelayAgentShared,
   sharedProviderRelayChatDropped,
   sharedProviderRelayDropped
 } from './provider-relay-shared-agents'
+import { currentPlacement, type ProviderRelayRunRecord } from './provider-relay-run-liveness'
+
+/** Retire only this chat's detached, dedicated writer before a fresh security context starts. */
+export async function retireKeptProviderForFreshContext(
+  record: ProviderRelayRunRecord
+): Promise<boolean> {
+  const placement = currentPlacement(record)
+  const relay = keptProviderRelay(record.sessionId)
+  if (
+    !relay ||
+    placement?.kind !== 'relayed' ||
+    placement.workload ||
+    relay.info.relayId !== placement.relayId
+  ) {
+    return false
+  }
+  const { channel } = relay
+  const { instance } = placement.daemon
+  const isOwnDaemon = () => channel.client.getDaemonIdentity()?.launchNonce === instance
+  if (!isOwnDaemon()) {
+    return false
+  }
+  const list = () => listProviderRelayInstance(channel.client, instance, true, true)
+  const before = await list()
+  const info = before?.get(placement.relayId)
+  if (!before || !isOwnDaemon()) {
+    return false
+  }
+  if (info && !info.exit) {
+    if (
+      info.chatKey !== record.sessionId ||
+      info.pid !== placement.agent.pid ||
+      info.attached ||
+      providerRelayAgentShared(info.agent) ||
+      keptProviderRelayUnread(info) ||
+      keptProviderRelay(record.sessionId) !== relay
+    ) {
+      return false
+    }
+    try {
+      await channel.close(info.relayId)
+    } catch {
+      return false
+    }
+    const after = await list()
+    if (!after || !isOwnDaemon() || after.get(info.relayId)?.exit === null) {
+      return false
+    }
+  }
+  forgetKeptProviderRelay(record.sessionId, relay)
+  return keptProviderRelay(record.sessionId) === undefined
+}
 
 /** Ended relays found at launch are dropped once their chat cold-resumes. */
 /** `keepUnread`: output no app took stays with the daemon (it expires there); a deleted chat drops it. */

@@ -5,6 +5,14 @@ import type { SqlAgentSessionJournal } from '../native-chat/agent-session-journa
 import type { StructuredAgentSessionDeliveryLoopDeps } from '../native-chat/agent-session-wire/delivery/structured-agent-session-delivery-loop-deps'
 import { assistantProviderInputHooks, selectOutsideAssistantInput } from './assistant-owner-input'
 import { assistantOutsideOwnerReplyContext } from './assistant-outside-owner-reply-context'
+import { forkBotOfSession, forkSessionOrchestrationDb } from '../fork-bots/fork-session-bot'
+import {
+  outsideMailDraftRefusal,
+  outsideMailTarget,
+  OUTSIDE_REPLY_ALREADY_SENT
+} from './assistant-draft-mail'
+import { orchestrationMailNotice } from '../../shared/agent-session/journal/agent-session-message-source'
+import type { JournalOutsideReplySource } from '../native-chat/agent-session-journal/journal-domain-outside-reply-source'
 import {
   withProviderDiagnostic,
   providerDiagnostic
@@ -15,6 +23,21 @@ import {
   isolatesOutsideAssistantContext,
   outsideAssistantLaunchMode
 } from './assistant-outside-owner-launch'
+
+function alreadyReplied(sessionId: string, source: JournalOutsideReplySource | null): boolean {
+  const notice = source && orchestrationMailNotice(source.mail.from)
+  const db = forkSessionOrchestrationDb()
+  const bot = forkBotOfSession(sessionId)
+  if (!source || !notice || !db || !bot || bot.agent) {
+    return false
+  }
+  const original = db.getMessageById(source.messageId)
+  const target = outsideMailTarget(db, { id: source.messageId, mailbox: notice.mailbox })
+  return (
+    outsideMailDraftRefusal(db, original, { ...target, sessionId, botId: bot.botId }) ===
+    OUTSIDE_REPLY_ALREADY_SENT
+  )
+}
 
 export function assistantOutsideDeliveryHooks(
   store: AgentSessionRecordStore,
@@ -49,7 +72,8 @@ export async function prepareOutsideAssistantProviderContext(
   journal: SqlAgentSessionJournal | undefined,
   operationId: string | undefined,
   now: number,
-  keptProvider: () => boolean
+  keptProvider: () => boolean,
+  retireKept: () => Promise<boolean>
 ): Promise<AgentSessionRecord> {
   if (!isolatesOutsideAssistantContext(record)) {
     return record
@@ -60,18 +84,20 @@ export async function prepareOutsideAssistantProviderContext(
   }
   const restricted = hasRestrictedOutsideProviderContext(record)
   if (keptProvider()) {
-    if (!restricted) {
+    if (restricted) {
+      // The kept writer retains its restriction. Delivery can retire it before handing over owner text.
+      bindOutsideAssistantLaunch(record)
+      return record
+    }
+    if (!(await retireKept())) {
       throw withProviderDiagnostic(
         new Error('Unknown kept provider context'),
         providerDiagnostic(
-          'Stop this chat’s existing agent and send again. Orca could not verify that the kept session was restricted.',
+          'Orca could not safely retire this chat’s previous agent. Reconnect to the instance that owns it or wait for it to exit, then send here again.',
           'person'
         )
       )
     }
-    // The kept writer retains its restriction. Delivery can retire it before handing over owner text.
-    bindOutsideAssistantLaunch(record)
-    return record
   }
   const submission = operationId && journal ? await journal.reads.submission(operationId) : null
   const body =
@@ -86,13 +112,14 @@ export async function prepareOutsideAssistantProviderContext(
     bindOutsideAssistantLaunch(record)
     return record
   }
-  const replyContext =
-    owner && journal
-      ? await assistantOutsideOwnerReplyContext(
-          await journal.reads.outsideReplySource(),
-          (prior, body) => selectOutsideAssistantInput(store, record, prior, body)
-        )
-      : null
+  const source = owner && journal ? await journal.reads.outsideReplySource() : null
+  const replyContext = owner
+    ? await assistantOutsideOwnerReplyContext(
+        source,
+        (prior, body) => selectOutsideAssistantInput(store, record, prior, body),
+        alreadyReplied(sessionId, source)
+      )
+    : null
   const fresh = await store.updateRecord(sessionId, {
     kind: 'fresh-provider-context',
     fence: lease.runtimeFence,

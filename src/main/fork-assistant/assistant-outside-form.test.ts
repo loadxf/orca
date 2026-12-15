@@ -1,7 +1,7 @@
 // Plan 13: what an outside chat writes by itself is read from its reply form; a reply and a
 // hand-off are kept for the owner's approval, and text outside the blocks is the summary.
 import { describe, expect, it } from 'vitest'
-import { readOutsideForm } from './assistant-outside-form'
+import { hasOutsideFormIntent, readOutsideForm } from './assistant-outside-form'
 
 describe('an outside chat’s reply form', () => {
   it('reads each block, and leaves the rest as the summary', () => {
@@ -50,9 +50,37 @@ describe('an outside chat’s reply form', () => {
       [reply, reply].join('\n'),
       'BEGIN REPLY\nAn unfinished draft',
       ['````text', '```', reply, '````'].join('\n'),
-      ['BEGIN NOTE', reply, 'END NOTE'].join('\n')
+      ['BEGIN NOTE', reply, 'END NOTE'].join('\n'),
+      'BEGIN REPLY to Sam\nThis has a label.\nEND REPLY',
+      `BEGIN REPLY\n${'x'.repeat(12_001)}\nEND REPLY`,
+      `END REPLY\n${reply}`
     ]) {
       expect(readOutsideForm(text).reply).toBeUndefined()
     }
+  })
+
+  it('keeps original CRLF and code in drafts, handoffs, and the summary', () => {
+    const example = '````md\r\n```\r\nBEGIN REPLY\r\nEND REPLY\r\n````'
+    const draft = `Use this example:\r\n${example}\r\n\r\n  Keep the indentation.`
+    const form = readOutsideForm(
+      [
+        example,
+        'BEGIN REPLY',
+        draft,
+        'END REPLY',
+        'BEGIN HANDOFF Builder',
+        draft,
+        'END HANDOFF'
+      ].join('\r\n')
+    )
+    expect(form).toEqual({
+      summary: example,
+      reply: draft,
+      handoff: { bot: 'Builder', text: draft },
+      notes: [],
+      tasks: []
+    })
+    expect(hasOutsideFormIntent(example)).toBe(false)
+    expect(hasOutsideFormIntent('BEGIN TASK\nlocal only')).toBe(true)
   })
 })

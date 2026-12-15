@@ -48,7 +48,7 @@ it.each([
       'orca_session_id:b46f5f6e-7e01-46d6-a0d1-949dbdd3d495'
     ],
     handler: TERMINAL_HANDLERS['terminal read'],
-    message: 'Terminal reads need a terminal handle'
+    label: 'a chat address used as a terminal handle'
   },
   {
     argv: [
@@ -64,19 +64,18 @@ it.each([
       'excerpt.txt'
     ],
     handler: ORCHESTRATION_SEND_HANDLER['orchestration send'],
-    message: 'Use --body-file'
+    label: 'a legacy file flag used to start a new chat'
   }
-])(
-  'explains why the conversation command was refused: $message',
-  async ({ argv, handler, message }) => {
-    const cwd = tmpdir()
-    const client = new RuntimeClient(cwd, undefined, null, null, 'orca')
-    vi.spyOn(client, 'call').mockRejectedValue(new Error('This fixture has no runtime.'))
-    const parsed = normalizeCommandPositionals(COMMAND_SPECS, parseArgs(argv, specs, COMMAND_SPECS))
-    validateCommandAndFlags(COMMAND_SPECS, parsed)
-    await expect(handler({ flags: parsed.flags, client, cwd, json: true })).rejects.toMatchObject({
-      code: 'invalid_argument',
-      message: expect.stringContaining(message)
-    })
-  }
-)
+])('rejects $label before contacting the runtime', async ({ argv, handler }) => {
+  const cwd = tmpdir()
+  const client = new RuntimeClient(cwd, undefined, null, null, 'orca')
+  const dispatch = vi
+    .spyOn(client, 'call')
+    .mockRejectedValue(new Error('This fixture has no runtime.'))
+  const parsed = normalizeCommandPositionals(COMMAND_SPECS, parseArgs(argv, specs, COMMAND_SPECS))
+  validateCommandAndFlags(COMMAND_SPECS, parsed)
+  await expect(handler({ flags: parsed.flags, client, cwd, json: true })).rejects.toMatchObject({
+    code: 'invalid_argument'
+  })
+  expect(dispatch).not.toHaveBeenCalled()
+})

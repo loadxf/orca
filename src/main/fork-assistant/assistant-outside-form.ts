@@ -25,55 +25,119 @@ export const OUTSIDE_FORM_RULES = [
   'BEGIN NEED / END NEED: once, if a good draft needs more of your owner’s own data: "calendar", "tasks", or "messages with <email address>". Orca answers in this chat.'
 ].join('\n')
 
-const BLOCK = /^BEGIN (REPLY|NOTE|TASK|HANDOFF|NEED)[ \t]*([^\n]*)\n([\s\S]*?)\n?END \1[ \t]*$/gm
-const REPLY_MARKER = /^(?:BEGIN|END) REPLY\b/gm
-const MAX_REPLY_LENGTH = 12_000
+const MARKER = /^(BEGIN|END) (REPLY|NOTE|TASK|HANDOFF|NEED)\b(.*)$/
+const MAX_BLOCK_LENGTH = 12_000
 
-function withoutCodeFences(text: string): string {
+type Marker = {
+  opening: boolean
+  kind: string
+  label: string
+  start: number
+  end: number
+}
+
+function* outsideFormMarkers(text: string): Iterable<Marker> {
   let fence: string | undefined
-  return text
-    .split(/\r?\n/)
-    .map((line) => {
-      const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line)
-      if (fence) {
-        if (marker?.[1]?.startsWith(fence) && !marker[2]?.trim()) {
-          fence = undefined
-        }
-        return ''
+  for (const line of text.matchAll(/([^\r\n]*)(\r\n|\n|$)/g)) {
+    const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line[1])
+    if (fence) {
+      if (marker?.[1]?.startsWith(fence) && !marker[2]?.trim()) {
+        fence = undefined
       }
-      if (marker?.[1]) {
-        fence = marker[1]
-        return ''
+      continue
+    }
+    if (marker) {
+      fence = marker[1]
+      continue
+    }
+    const form = MARKER.exec(line[1])
+    if (form) {
+      yield {
+        opening: form[1] === 'BEGIN',
+        kind: form[2],
+        label: form[3].trim(),
+        start: line.index,
+        end: line.index + line[0].length
       }
-      return line
-    })
-    .join('\n')
+    }
+  }
+}
+
+/** A form marker is enough to keep outside connector text local, even when it cannot be approved. */
+export function hasOutsideFormIntent(text: string): boolean {
+  for (const _marker of outsideFormMarkers(text)) {
+    return true
+  }
+  return false
 }
 
 export function readOutsideForm(text: string): OutsideForm {
-  const prose = withoutCodeFences(text)
-  const replyMarkers = [...prose.matchAll(REPLY_MARKER)].length
+  const markers = [...outsideFormMarkers(text)]
+  const markerCounts = new Map<string, number>()
+  for (const { kind } of markers) {
+    markerCounts.set(kind, (markerCounts.get(kind) ?? 0) + 1)
+  }
   const form: OutsideForm = { summary: '', notes: [], tasks: [] }
-  for (const match of prose.matchAll(BLOCK)) {
-    const [, kind, label = '', body = ''] = match
-    const value = body.trim()
-    if (!value && kind !== 'NEED') {
+  const summary: string[] = []
+  let keptFrom = 0
+  let open: Marker | undefined
+  let depth = 0
+  let nested = false
+  for (const marker of markers) {
+    if (marker.opening) {
+      if (open) {
+        nested = true
+      } else {
+        open = marker
+        nested = false
+      }
+      depth += 1
       continue
     }
-    if (kind === 'REPLY') {
-      if (replyMarkers === 2 && !label.trim() && value.length <= MAX_REPLY_LENGTH) {
-        form.reply = value
-      }
-    } else if (kind === 'NOTE') {
-      form.notes.push(value.replace(/\s+/g, ' '))
-    } else if (kind === 'TASK') {
-      form.tasks.push(value.replace(/\s+/g, ' '))
-    } else if (kind === 'HANDOFF' && label.trim()) {
-      form.handoff = { bot: label.trim(), text: value }
-    } else if (kind === 'NEED') {
-      form.need = (value || label).trim()
+    if (!open || --depth > 0) {
+      continue
+    }
+    const start = open
+    open = undefined
+    if (nested || start.kind !== marker.kind || marker.label) {
+      continue
+    }
+    const value = text.slice(start.end, marker.start).replace(/\r?\n$/, '')
+    summary.push(text.slice(keptFrom, start.start))
+    keptFrom = marker.end
+    if (value.length > MAX_BLOCK_LENGTH || (!value.trim() && start.kind !== 'NEED')) {
+      continue
+    }
+    const unambiguous = markerCounts.get(start.kind) === 2
+    switch (start.kind) {
+      case 'REPLY':
+        if (unambiguous && !start.label) {
+          form.reply = value
+        }
+        break
+      case 'HANDOFF':
+        if (unambiguous && start.label) {
+          form.handoff = { bot: start.label, text: value }
+        }
+        break
+      case 'NOTE':
+        if (!start.label) {
+          form.notes.push(value.trim().replace(/\s+/g, ' '))
+        }
+        break
+      case 'TASK':
+        if (!start.label) {
+          form.tasks.push(value.trim().replace(/\s+/g, ' '))
+        }
+        break
+      case 'NEED':
+        if (unambiguous && (value.trim() || start.label)) {
+          form.need = value.trim() || start.label
+        }
+        break
     }
   }
-  form.summary = prose.replace(BLOCK, '').trim()
+  summary.push(text.slice(keptFrom))
+  form.summary = summary.join('').trim()
   return form
 }

@@ -22,7 +22,11 @@ import type { BotRequestRecord } from '../bots/bot-request-view'
 import { taintChat } from './assistant-always-allow'
 import { readAsks, waitingAsks } from './assistant-ask-store'
 import { readOutsideTurnForm } from './assistant-outside-turn-form'
-import { setOutsideTurnsRuntime, watchAssistantOutsideTurns } from './assistant-outside-turns'
+import {
+  actOnOutsideForm,
+  setOutsideTurnsRuntime,
+  watchAssistantOutsideTurns
+} from './assistant-outside-turns'
 import { prepareOutsideAssistantProviderContext } from './assistant-outside-owner-context'
 import {
   PROMPT,
@@ -140,7 +144,8 @@ it('asks which mail to answer after distinct outside deliveries in one tab', asy
         undefined,
         undefined,
         1,
-        () => true
+        () => true,
+        async () => false
       )
     ).resolves.toBe(reserved)
     const { providerContextBoundary, ...unproved } = reserved
@@ -152,7 +157,8 @@ it('asks which mail to answer after distinct outside deliveries in one tab', asy
         undefined,
         undefined,
         1,
-        () => true
+        () => true,
+        async () => false
       )
     ).rejects.toMatchObject({ message: 'Unknown kept provider context' })
 
@@ -375,6 +381,77 @@ it('reports an unproved desktop send without delivering the owner text to the re
     retry.finish()
     await outsideTurnSettled(chat)
   } finally {
+    await chat.close()
+  }
+})
+
+it('sends the exact fenced draft once and tells the next owner turn it was sent', async () => {
+  const chat = await openAntigravityHome(OUTSIDE)
+  setOutsideTurnsRuntime(runtime)
+  const complete = Promise.withResolvers<{
+    turnId: string
+    cursor: Parameters<typeof readOutsideTurnForm>[2]
+  }>()
+  const unsubscribe = chat.rig.host.subscribeTurnCompletions({
+    id: 'fenced-owner-draft',
+    emit: (event) => {
+      if (event.type === 'completion' && event.completion.journalCursor) {
+        complete.resolve({
+          turnId: event.completion.turnId,
+          cursor: event.completion.journalCursor
+        })
+      }
+    }
+  })
+  try {
+    const question = await deliverOutsideQuestion(
+      chat,
+      'Dispatch notes',
+      'How do I check the fixture?'
+    )
+    const outside = await chat.opened(0, question.operation)
+    const answer = 'Use this snippet:\n```sh\n  echo ready\n```\n\nKeep its indentation.'
+    outside.child.agent.notify('session/update', {
+      sessionId: 'outside-thread-0',
+      update: {
+        sessionUpdate: 'agent_message_chunk',
+        content: { type: 'text', text: `BEGIN REPLY\n${answer}\nEND REPLY` }
+      }
+    })
+    outside.finish()
+    const { turnId, cursor } = await complete.promise
+    await outsideTurnSettled(chat)
+    const reads = await chat.rig.host.journalReads(OUTSIDE)
+    const proposal = reads && (await readOutsideTurnForm(reads, turnId, cursor))
+    if (!proposal) {
+      throw new Error('The outside completion lost its draft')
+    }
+    await actOnOutsideForm(runtime, WILLY_ID, OUTSIDE, proposal, { ...cursor, turnId })
+    const invoke = assistantAskIpc()
+    const scope = { hostId: 'local', sessionId: OUTSIDE }
+    const [draft] = waitingAsks(store)
+    expect(invoke('listAsks', true, scope)).toMatchObject([{ params: { text: answer } }])
+    const approved = await invoke('approveAsk', true, {
+      id: draft.id,
+      version: draft.fingerprint,
+      scope
+    })
+    expect(approved, JSON.stringify(approved)).toMatchObject({ ok: true })
+    expect(
+      db.db.prepare('SELECT body FROM messages WHERE reply_to = ?').all(question.message.id)
+    ).toEqual([{ body: answer }])
+    const owner = await chat.opened(
+      1,
+      await chat.send(DESKTOP_RPC_CALLER, false, false, 'Has that been answered?')
+    )
+    const context = freshAcpContext(owner.child)
+    expect(context).toContain('Orca verified that a reply to this mail was already sent.')
+    expect(context).toContain('explicitly requests a new follow-up')
+    expect(context).toContain('  echo ready')
+    owner.finish()
+    await outsideTurnSettled(chat)
+  } finally {
+    unsubscribe()
     await chat.close()
   }
 })
