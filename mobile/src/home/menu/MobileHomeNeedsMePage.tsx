@@ -1,5 +1,5 @@
-import { BellDot } from 'lucide-react-native'
-import { useMemo } from 'react'
+import { BellDot, Shield } from 'lucide-react-native'
+import { Suspense, useMemo, useState } from 'react'
 import { Animated as ScrollAnimated, View } from 'react-native'
 import { MobileAgentListRows, type AgentListRowHandlers } from '../../agents/MobileAgentListRows'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
@@ -19,6 +19,9 @@ import {
 } from '../pages/MobileHomePageHeader'
 import type { MobileHomeData } from '../use-mobile-home-data'
 import { needsMeChats } from './needs-me'
+import { ListRow } from '../../components/list/ListGroup'
+import { MobileProviderApprovalReview } from '../../bots/items/mobile-approval-review-lazy'
+import type { HomeChatApproval } from './use-home-chat-approvals'
 
 /** Everything waiting on the owner: bots with asks, items or requests, then chats outside the bots that wait. */
 export function MobileHomeNeedsMePage(props: {
@@ -40,10 +43,15 @@ export function MobileHomeNeedsMePage(props: {
   const options = useHomeBotOptions()
   const bots = useMemo(() => data.bots.rows.filter((row) => row.needsYou > 0), [data.bots.rows])
   // A bot's own chats and its workers wait under its row.
-  const { agentsNeedingYou, bots: botRows, worktreeInfo } = data
+  const { agentsNeedingYou, bots: botRows, worktreeInfo, chatApprovals } = data
   const chats = useMemo(
     () => needsMeChats({ agentsNeedingYou, bots: botRows, worktreeInfo }),
     [agentsNeedingYou, botRows, worktreeInfo]
+  )
+  const otherChats = chats.filter((chat) => !chatApprovals.has(chat.key))
+  const approvalCount = chats.reduce(
+    (count, chat) => count + (chatApprovals.get(chat.key)?.promptIds.length ?? 0),
+    0
   )
   return (
     <>
@@ -88,12 +96,24 @@ export function MobileHomeNeedsMePage(props: {
             <>
               <MobileHomeSectionHeading
                 title={t('home.menu.chats', 'Chats')}
-                count={chats.length}
+                count={otherChats.length + approvalCount}
                 first={bots.length === 0}
               />
               <View style={list.group}>
+                {chats.map((chat) => {
+                  const approval = chatApprovals.get(chat.key)
+                  return approval?.promptIds.map((itemId) => (
+                    <HomeApprovalRow
+                      key={`${chat.key}:${itemId ?? ''}`}
+                      title={chat.title}
+                      approval={approval}
+                      itemId={itemId}
+                      onOpen={() => props.handlers.onOpen(chat)}
+                    />
+                  ))
+                })}
                 <MobileAgentListRows
-                  rows={chats}
+                  rows={otherChats}
                   footer="workspace"
                   nameDesktop={data.sortedHosts.length > 1}
                   hosts={data.sortedHosts}
@@ -106,6 +126,42 @@ export function MobileHomeNeedsMePage(props: {
         </View>
       </ScrollAnimated.ScrollView>
       {options.sheet}
+    </>
+  )
+}
+
+function HomeApprovalRow({
+  title,
+  approval,
+  itemId,
+  onOpen
+}: {
+  title: string
+  approval: HomeChatApproval
+  itemId: string | null
+  onOpen: () => void
+}): React.JSX.Element {
+  const t = useMobileTranslation()
+  const [review, setReview] = useState(false)
+  return (
+    <>
+      <ListRow
+        title={title}
+        subtitle={t('bots.needs.permission', 'Permission needed')}
+        leading={<Shield size={16} />}
+        expanded={review}
+        onPress={() => setReview((open) => !open)}
+      />
+      {review ? (
+        <Suspense fallback={null}>
+          <MobileProviderApprovalReview
+            client={approval.client}
+            sessionId={approval.sessionId}
+            itemId={itemId}
+            onOpen={onOpen}
+          />
+        </Suspense>
+      ) : null}
     </>
   )
 }

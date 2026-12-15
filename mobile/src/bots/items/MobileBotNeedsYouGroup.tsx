@@ -2,7 +2,7 @@
 // the bot set to Needs you), then access requests, then one row for every connector sign-in. Each row
 // is a glyph, a title, one line and its age. Five rows, then Show N more; approvals never fold. A tap
 // opens where the ask was made, or an access request's decision; a row the phone can't reach is dimmed.
-import { useMemo, useState, type ReactNode } from 'react'
+import { Suspense, useMemo, useState, type ReactNode } from 'react'
 import { View } from 'react-native'
 import { CircleHelp, KeyRound, Shield, UserPlus } from 'lucide-react-native'
 import { CONNECTOR_SOURCE_NAMES } from '../../../../src/shared/connectors/external-conversation-link'
@@ -21,10 +21,14 @@ import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import type { Translate } from '../../i18n/mobile-i18n'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import type { PhoneAsk } from './phone-needs-you-asks'
+import {
+  MobileProviderApprovalReview,
+  MobileWorkerApprovalReview
+} from './mobile-approval-review-lazy'
+import { MobilePairedApprovalRow } from './MobilePairedApprovalRow'
 import { chatSessionId } from './use-phone-chat-prompts'
 import type { PhoneConnectorNeed } from '../connectors/phone-connector-needs'
 import type { ConnectorAccessRequest } from '../../../../src/shared/connector-bot-access-contract'
-import type { PairedServerAskCard } from '../../../../src/shared/rpc-contract/paired-server-asks-params'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import { useOptionalHostProtocolGates } from '../../components/host-connection/host-protocol-gates-context'
 import { structuredAgentSessionHostSupport } from '../../session/native-chat/agent-session/mobile-structured-agent-session-host-support'
@@ -92,6 +96,10 @@ function AskRow({
     [capabilities]
   )
   const sessionId = ask.open && 'chat' in ask.open ? chatSessionId(ask.open.chat) : null
+  const [review, setReview] = useState(false)
+  const inline = ask.promptId !== undefined && sessionId !== null && client !== null
+  const worker = ask.approval && ask.open && 'worker' in ask.open ? ask.open : null
+  const inlineWorker = client && worker?.coordinatorId && worker.worker.dispatchId
   const { asyncQuestionSkip } = useMobileStructuredAsyncQuestions(
     { client, sessionId, enabled: sessionId !== null, hostSupport, agent: null },
     null
@@ -102,47 +110,73 @@ function AskRow({
   const title = askRowTitle(ask, t)
   const line = askLine(ask, t, ask.question ?? asked?.text)
   return (
-    <ListRow
-      title={title}
-      emphasis="content"
-      titlePrefix={ask.number === null ? undefined : formatBotItemNumber(ask.number)}
-      subtitle={owner ? undefined : line}
-      subtitleLines={1}
-      detail={owner ? <MobileBotItemOwnerLine owner={owner} line={line} /> : undefined}
-      leading={
-        ask.approval ? (
-          <Shield {...NEED_GLYPH} color={colors.agentQuestion} />
-        ) : (
-          <CircleHelp {...NEED_GLYPH} color={colors.agentQuestion} />
-        )
-      }
-      accessory={
-        asked && save ? (
-          <MobileBotTextButton
-            label={t('chat.ask.skip', 'Skip')}
-            accessibilityLabel={t('bots.needs.actionFor', '{{action}}: {{title}}', {
-              action: t('chat.ask.skip', 'Skip'),
-              title: askTitle(ask, title)
-            })}
-            disabled={disabled}
-            onPress={() =>
-              void save(asked.itemId).catch(() =>
-                onSkipFailed(t('common.loadError.generic', 'Something went wrong. Try again.'))
-              )
-            }
+    <>
+      <ListRow
+        title={title}
+        emphasis="content"
+        titlePrefix={ask.number === null ? undefined : formatBotItemNumber(ask.number)}
+        subtitle={owner ? undefined : line}
+        subtitleLines={1}
+        detail={owner ? <MobileBotItemOwnerLine owner={owner} line={line} /> : undefined}
+        leading={
+          ask.approval ? (
+            <Shield {...NEED_GLYPH} color={colors.agentQuestion} />
+          ) : (
+            <CircleHelp {...NEED_GLYPH} color={colors.agentQuestion} />
+          )
+        }
+        accessory={
+          asked && save ? (
+            <MobileBotTextButton
+              label={t('chat.ask.skip', 'Skip')}
+              accessibilityLabel={t('bots.needs.actionFor', '{{action}}: {{title}}', {
+                action: t('chat.ask.skip', 'Skip'),
+                title: askTitle(ask, title)
+              })}
+              disabled={disabled}
+              onPress={() =>
+                void save(asked.itemId).catch(() =>
+                  onSkipFailed(t('common.loadError.generic', 'Something went wrong. Try again.'))
+                )
+              }
+            />
+          ) : ask.at !== null ? (
+            <MobileBotRowAge at={ask.at} now={now} />
+          ) : undefined
+        }
+        disabled={disabled || !ask.open}
+        accessibilityRole="button"
+        expanded={inline || inlineWorker ? review : undefined}
+        accessibilityLabel={t('bots.needs.actionFor', '{{action}}: {{title}}', {
+          action:
+            inline || inlineWorker
+              ? t('bots.accessRequest.review', 'Review')
+              : t('bots.needs.open', 'Open'),
+          title: askTitle(ask, title)
+        })}
+        onPress={inline || inlineWorker ? () => setReview((shown) => !shown) : onOpen}
+      />
+      {inline && review && !disabled ? (
+        <Suspense fallback={null}>
+          <MobileProviderApprovalReview
+            client={client}
+            sessionId={sessionId}
+            itemId={ask.promptId ?? null}
+            onOpen={onOpen}
           />
-        ) : ask.at !== null ? (
-          <MobileBotRowAge at={ask.at} now={now} />
-        ) : undefined
-      }
-      disabled={disabled || !ask.open}
-      accessibilityRole="button"
-      accessibilityLabel={t('bots.needs.actionFor', '{{action}}: {{title}}', {
-        action: t('bots.needs.open', 'Open'),
-        title: askTitle(ask, title)
-      })}
-      onPress={onOpen}
-    />
+        </Suspense>
+      ) : null}
+      {review && !disabled && client && worker?.coordinatorId && worker.worker.dispatchId ? (
+        <Suspense fallback={null}>
+          <MobileWorkerApprovalReview
+            client={client}
+            coordinatorId={worker.coordinatorId}
+            dispatchId={worker.worker.dispatchId}
+            onOpen={onOpen}
+          />
+        </Suspense>
+      ) : null}
+    </>
   )
 }
 
@@ -180,49 +214,6 @@ function AccessAskRow({
         title
       })}
       onPress={onOpen}
-    />
-  )
-}
-
-/** A paired server's agent waiting to message the bot: a tap opens the Home chat, where its card
- *  waits, as the desktop's Open does. */
-function PairedAskRow({
-  ask,
-  card,
-  botName,
-  now,
-  disabled,
-  onOpen
-}: {
-  ask: PhoneAsk
-  card: PairedServerAskCard
-  botName: string
-  now: number
-  disabled: boolean
-  onOpen: (() => void) | null
-}) {
-  const colors = useMobileColors()
-  const t = useMobileTranslation()
-  const name = card.botName ?? botName
-  const title = t('bots.needs.pairedAsk', '{{from}} wants to message {{name}}', {
-    from: ask.title,
-    name
-  })
-  return (
-    <ListRow
-      title={title}
-      emphasis="content"
-      subtitle={[card.serverName, card.subject].filter(Boolean).join(' · ')}
-      subtitleLines={1}
-      leading={<Shield {...NEED_GLYPH} color={colors.agentQuestion} />}
-      accessory={ask.at !== null ? <MobileBotRowAge at={ask.at} now={now} /> : undefined}
-      disabled={disabled || !onOpen}
-      accessibilityRole="button"
-      accessibilityLabel={t('bots.needs.actionFor', '{{action}}: {{title}}', {
-        action: t('bots.needs.open', 'Open'),
-        title
-      })}
-      onPress={onOpen ?? undefined}
     />
   )
 }
@@ -333,7 +324,7 @@ export function MobileBotNeedsYouGroup({
                     onOpen={() => onOpenAsk(row.ask!)}
                   />
                 ) : row.ask?.open && 'pairedAsk' in row.ask.open ? (
-                  <PairedAskRow
+                  <MobilePairedApprovalRow
                     key={row.key}
                     ask={row.ask}
                     card={row.ask.open.pairedAsk.card}

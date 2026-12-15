@@ -13,6 +13,8 @@ import type { AgentSessionPromptResponse } from '../../../../shared/agent-sessio
 
 export type BotSessionPrompt = {
   prompt: StructuredPromptItem | null
+  prompts: readonly StructuredPromptItem[]
+  current: boolean
   respond: (item: StructuredPromptItem, response: AgentSessionPromptResponse) => Promise<unknown>
   holds: (item: StructuredPromptItem) => boolean
 }
@@ -40,10 +42,16 @@ export function useBotSessionPrompt(bot: BotOnHost, sessionId: string): BotSessi
     [admit]
   )
   const hold = useStructuredPromptResponseHold(respond)
-  const [prompt] = pendingStructuredSessionPrompts({
+  const prompts = pendingStructuredSessionPrompts({
     journalItems: read.state.items,
     currentRequests: read.state.currentRequests,
     actionablePromptIds: read.state.actionablePromptIds
   })
-  return { prompt: prompt ?? null, respond: hold.respond, holds: hold.holds }
+  return {
+    prompt: prompts[0] ?? null,
+    prompts,
+    current: read.readCurrent,
+    respond: hold.respond,
+    holds: hold.holds
+  }
 }

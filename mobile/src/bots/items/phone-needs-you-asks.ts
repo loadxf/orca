@@ -1,7 +1,7 @@
 // Orca's asks as the phone lists them in Needs you: the chats waiting on the owner and their workers,
 // read from the chats tree it already has, the access requests waiting on the bot, paired servers'
 // agents waiting to message it, and the connectors that need a sign-in or fix, as one ask.
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import type { ConnectorAccessRequest } from '../../../../src/shared/connector-bot-access-contract'
 import { accessRequestPerson } from '../../../../src/shared/bots/bot-access-request'
 import type { BotChatTreeChat, BotChatTreeWorker } from '../../../../src/shared/bots/bot-chat-tree'
@@ -16,7 +16,8 @@ import { botNeedsYouCount } from '../../../../src/shared/bots/bot-now'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import {
   pairedServerAskerName,
-  useMobilePairedServerAsks
+  useMobilePairedServerAsks,
+  type MobilePairedServerAsks
 } from '../../session/native-chat/input/prompts/use-mobile-paired-server-asks'
 import type { BotAccessRequests } from '../use-bot-access-requests'
 import {
@@ -30,6 +31,9 @@ import { useChatPrompts, type PhoneChatPrompt } from './use-phone-chat-prompts'
 export type PhoneAsk = {
   key: string
   approval: boolean
+  /** A native session approval row. Older hosts only identify the waiting session. */
+  promptId?: string | null
+  pairedReview?: { asks: MobilePairedServerAsks; notice: string | null; clearNotice: () => void }
   title: string
   /** The worker that asks, when the row takes its item's title. */
   worker: string | null
@@ -44,7 +48,7 @@ export type PhoneAsk = {
   /** What a tap opens; null when the phone can't reach it. */
   open:
     | { chat: BotChatTreeChat }
-    | { worker: BotChatTreeWorker }
+    | { worker: BotChatTreeWorker; coordinatorId?: string }
     | { access: ConnectorAccessRequest }
     /** Every connector that needs a sign-in or fix, one row for them all. */
     | { connectors: readonly PhoneConnectorNeed[] }
@@ -83,15 +87,39 @@ export function phoneNeedsYouAsks(
     // The host marks Home as waiting while a paired server's card waits there: that card is its row,
     // unless Home's own session waits too (unknown without a status feed).
     const onlyPairedAsk = chat.origin === 'home' && pairedAsks.length > 0 && prompt?.own !== true
-    if (chat.live === 'needs-you' && !onlyPairedAsk) {
-      const approval = prompt?.awaitsApproval
+    const approvalIds = prompt?.pendingApprovalIds ?? (prompt?.awaitsApproval ? [null] : [])
+    if (chat.live === 'needs-you' && !onlyPairedAsk && approvalIds.length > 0) {
+      for (const promptId of approvalIds) {
+        const approval = prompt?.awaitsApproval
+        asks.push({
+          key: `chat:${chat.chatId}:approval:${promptId ?? ''}`,
+          approval: true,
+          promptId,
+          title: chat.title,
+          worker: null,
+          number: null,
+          tool:
+            approvalIds.length === 1 && approval
+              ? { name: approval.tool, input: approval.input ?? null }
+              : null,
+          question: null,
+          at: chat.lastActiveAt > 0 ? chat.lastActiveAt : null,
+          open: { chat }
+        })
+      }
+    }
+    if (
+      chat.live === 'needs-you' &&
+      !onlyPairedAsk &&
+      (approvalIds.length === 0 || prompt?.awaitsBlockingQuestion)
+    ) {
       asks.push({
         key: `chat:${chat.chatId}`,
-        approval: approval !== undefined,
+        approval: false,
         title: chat.title,
         worker: null,
         number: null,
-        tool: approval ? { name: approval.tool, input: approval.input ?? null } : null,
+        tool: null,
         question: prompt?.awaitsBlockingQuestion?.text ?? null,
         at: chat.lastActiveAt > 0 ? chat.lastActiveAt : null,
         open: { chat }
@@ -114,7 +142,7 @@ export function phoneNeedsYouAsks(
         // The time its Activity row shows, else when the tree says it started.
         at: seen?.at || worker.startedAt || null,
         // A handed agent with no Dispatch opens only where the tree placed it.
-        open: worker.dispatchId || worker.worktreeId ? { worker } : null
+        open: worker.dispatchId || worker.worktreeId ? { worker, coordinatorId: chat.chatId } : null
       })
     }
   }
@@ -194,7 +222,6 @@ export function openPhoneAsk(ask: PhoneAsk, openers: PhoneAskOpeners): void {
 const NO_CONNECTORS: readonly PhoneConnectorNeed[] = []
 const NO_PAIRED_ASKS: readonly PairedServerAskCard[] = []
 // The panel lists the cards; they are answered in the Home chat.
-const ignoreAnswerError = (): void => {}
 
 /** Every ask the phone reads, and the tab's count: those asks plus `itemCount`. */
 export function usePhoneNeedsYouAsks({
@@ -269,19 +296,21 @@ export function usePhonePanelNeedsYouAsks({
 }): { asks: readonly PhoneAsk[]; count: number } {
   const { routeBot, hostName } = panel
   const read = items.read?.items
-  return usePhoneNeedsYouAsks({
+  const [pairedNotice, setPairedNotice] = useState<string | null>(null)
+  const paired = useMobilePairedServerAsks({
+    client,
+    connected: panel.online,
+    botId: routeBot.bot.id,
+    onAnswerError: setPairedNotice
+  })
+  const needs = usePhoneNeedsYouAsks({
     client,
     chats,
     workers: routeBot.activity?.workers,
     items: read,
     access: panel.accessRequests,
     connectors: usePhoneConnectorNeeds({ client, hostName, ...routeBot }),
-    pairedAsks: useMobilePairedServerAsks({
-      client,
-      connected: panel.online,
-      botId: routeBot.bot.id,
-      onAnswerError: ignoreAnswerError
-    }).open,
+    pairedAsks: paired.open,
     // A first read that failed counts no items, as nothing was read; the bot list's count stands
     // in until one lands.
     itemCount: read
@@ -290,4 +319,19 @@ export function usePhonePanelNeedsYouAsks({
         ? 0
         : panel.listNeedsYou
   })
+  return {
+    count: needs.count,
+    asks: needs.asks.map((ask) =>
+      ask.open && 'pairedAsk' in ask.open
+        ? {
+            ...ask,
+            pairedReview: {
+              asks: paired,
+              notice: pairedNotice,
+              clearNotice: () => setPairedNotice(null)
+            }
+          }
+        : ask
+    )
+  }
 }

@@ -71,6 +71,7 @@ export function useAgentPaneThreads(args: {
   groupBy: ActivityGroupBy
   selectedPaneKey: string | null
   showChildAgents?: boolean
+  excludeThread?: (thread: AgentPaneThread) => boolean
   /** Prepare only live badge rows, omitting list groups and bulk-action sets. */
   badgeOnly?: boolean
 }): {
@@ -90,6 +91,7 @@ export function useAgentPaneThreads(args: {
     groupBy,
     selectedPaneKey,
     showChildAgents = false,
+    excludeThread,
     badgeOnly = false
   } = args
   const agentsVisibleHostIds = useAppStore(selectAgentsVisibleHostIds)
@@ -164,6 +166,9 @@ export function useAgentPaneThreads(args: {
     const matchesSearchQuery =
       normalizedQuery === null ? null : createActivityThreadSearchMatcher(normalizedQuery)
     return scopeVisibleThreads.filter((thread) => {
+      if (excludeThread?.(thread)) {
+        return false
+      }
       // Keep live agents and the selected row visible after marking read; migration blocks are unavailable.
       if (
         readFilter === 'unread' &&
@@ -190,6 +195,7 @@ export function useAgentPaneThreads(args: {
     deferredQuery,
     effectiveSelectedPaneKey,
     showChildAgents,
+    excludeThread,
     hiddenChildAgentPaneKeys
   ])
 

@@ -24,6 +24,7 @@ import type { AgentPaneThread } from '../threads/activity-thread-types'
 import { ActivityInboxRow, RowTimeLeft } from './ActivityInboxRow'
 import { ActivityInboxBotItemPopover } from './ActivityInboxBotItemPopover'
 import { getShortcutPlatform } from '@/lib/keyboard/shortcut-platform'
+import { terminalActivityApproval } from './activity-inbox'
 
 export type ActivityInboxEntry =
   | {
@@ -168,13 +169,16 @@ function AgentEntryRow({
   const { thread, bot } = entry
   const t = useTranslate()
   const { taskTitle, statusLine, workspaceLabel } = activityThreadRowCopy(thread, t)
+  const terminalApproval = thread.currentAgentState
+    ? terminalActivityApproval(thread.currentAgentEntry)
+    : null
   const where = bot ? taskTitle : workspaceLabel
   return (
     <ActivityInboxRow
       avatar={bot ? botAvatar(bot) : <AgentTypeIcon agentType={thread.agentType} size={14} />}
       title={bot ? bot.name : taskTitle}
       timestamp={thread.latestTimestamp}
-      line={statusLine === null ? null : plainLine(statusLine)}
+      line={terminalApproval?.title ?? (statusLine === null ? null : plainLine(statusLine))}
       contextIcon={<AgentStateDot state={activityThreadStatusId(thread)} size="sm" />}
       context={`${threadAgentStateLabel(thread, t)} · ${where}`}
       badge={entry.todo && !entry.gone ? t('activityInbox.toDo', 'To do') : undefined}
@@ -189,7 +193,7 @@ function AgentEntryRow({
         // A chat in the bot's own home: the right side is that bot's page, so open the item this chat is
         // about, else its Home. A workspace nested under the home is no bot page, and an item request
         // nothing takes would fire later, when the bot next opens.
-        if (bot && findBotByWorkspace([bot], thread.worktree.id) !== null) {
+        if (!terminalApproval && bot && findBotByWorkspace([bot], thread.worktree.id) !== null) {
           const item = botItemForChat(thread, botItemsLastRead(bot))
           if (item) {
             openBotItem(bot, item.uid)
@@ -266,7 +270,11 @@ function ItemEntryRow({
   )
 }
 
-function AccessEntryRow({ entry, selected, onOpened }: RowProps<'access'>): React.JSX.Element {
+export function AccessEntryRow({
+  entry,
+  selected,
+  onOpened
+}: RowProps<'access'>): React.JSX.Element {
   const { request, bot } = entry
   const t = useTranslate()
   // The name can be empty; the request toast falls back to the handle the same way.

@@ -15,12 +15,17 @@ export function structuredAgentSessionAwaitedPrompt(
   pending: readonly AgentJournalRenderItem[]
 ): Pick<
   AgentSessionStatusSummary,
-  'awaitsApproval' | 'awaitsBlockingQuestion' | 'attentionAsksOnlyQuestions'
+  'awaitsApproval' | 'awaitsBlockingQuestion' | 'attentionAsksOnlyQuestions' | 'pendingApprovalIds'
 > {
+  const approvalIds = pending
+    .filter((item) => item.body.kind === 'approval')
+    .map((item) => item.itemId)
+  const approvalIdentity = approvalIds.length ? { pendingApprovalIds: approvalIds } : {}
   const first = pending[0]
   if (first?.body.kind === 'question') {
     const text = normalizeOptionalField(first.body.question, AGENT_STATUS_MAX_FIELD_LENGTH)
     return {
+      ...approvalIdentity,
       ...(text ? { awaitsBlockingQuestion: { text } } : {}),
       ...(pending.every((item) => item.body.kind === 'question')
         ? { attentionAsksOnlyQuestions: true as const }
@@ -36,7 +41,7 @@ export function structuredAgentSessionAwaitedPrompt(
     AGENT_STATUS_TOOL_NAME_MAX_LENGTH
   )
   if (!tool) {
-    return {}
+    return approvalIdentity
   }
   // As the working status names a tool's input: its command, file or URL, not the JSON around it.
   const line =
@@ -46,5 +51,5 @@ export function structuredAgentSessionAwaitedPrompt(
           .split('\n')
           .find((text) => text.trim())
   const input = normalizeOptionalField(line, AGENT_STATUS_TOOL_INPUT_MAX_LENGTH)
-  return { awaitsApproval: input ? { tool, input } : { tool } }
+  return { ...approvalIdentity, awaitsApproval: input ? { tool, input } : { tool } }
 }

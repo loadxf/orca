@@ -61,6 +61,8 @@ export function structuredStatusSummariesEqual(
     a.asyncQuestionsSkippedThrough === b.asyncQuestionsSkippedThrough &&
     a.awaitsApproval?.tool === b.awaitsApproval?.tool &&
     a.awaitsApproval?.input === b.awaitsApproval?.input &&
+    a.pendingApprovalIds?.length === b.pendingApprovalIds?.length &&
+    (a.pendingApprovalIds?.every((id, index) => id === b.pendingApprovalIds?.[index]) ?? true) &&
     a.awaitsBlockingQuestion?.text === b.awaitsBlockingQuestion?.text &&
     a.attentionAsksOnlyQuestions === b.attentionAsksOnlyQuestions &&
     agentSessionBackgroundTasksEqual(a.backgroundTasks, b.backgroundTasks) &&

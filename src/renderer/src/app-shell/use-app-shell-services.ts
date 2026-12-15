@@ -1,4 +1,8 @@
+import { useEffect } from 'react'
 import { useAppStore } from '../store'
+import { watchAssistantApprovals } from '../components/activity/approvals/assistant-approval-observation'
+import { useWatchProviderApprovals } from '../components/activity/approvals/provider-approval-observation'
+import { watchIncomingPairedServerApprovals } from '../components/bots/use-paired-server-asks'
 import { useClosedEditorTabCleanup } from '../components/editor/model-lifetime/retention/useClosedEditorTabCleanup'
 import { useIpcEvents } from '../hooks/useIpcEvents'
 import { useReadOnScreenAttention } from '../attention/useReadOnScreenAttention'
@@ -44,6 +48,9 @@ export function useAppShellServices(): void {
   useLegacyChatRenameMigration()
   useHostModelCatalogSnapshotsSync()
   useIpcEvents()
+  useEffect(watchAssistantApprovals, [])
+  useWatchProviderApprovals()
+  useEffect(watchIncomingPairedServerApprovals, [])
   useProfileStateSaveDelayNotice()
   useRemoteRuntimeRecoveryTriggers()
   useUnsavedEditorHostReport()

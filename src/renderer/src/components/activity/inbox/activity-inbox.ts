@@ -20,17 +20,30 @@ import {
 import { activityThreadStatusId } from '../threads/activity-thread-presentation'
 import { agentVerdictDisplayMark } from '../../../../../shared/agent-status/lifecycle/agent-main-agent-verdict'
 import type { AgentPaneThread } from '../threads/activity-thread-types'
+import { parseApprovalFromStatus } from '../../../../../shared/native-chat/input/native-chat-interactive-prompt'
 
 const ASK_STATUSES: ReadonlySet<string> = new Set(['waiting', 'blocked', 'permission'])
 const OUTCOME_STATUSES: ReadonlySet<string> = new Set(['done', 'failed', 'unconfirmed'])
 
 export type ActivityInboxKind = 'ask' | 'outcome'
 
+/** Terminal approvals have an explicit hook envelope. A menu with neutral options is not an approval. */
+export function terminalActivityApproval(entry: AgentStatusEntry | null) {
+  if (!entry?.interactivePrompt || entry.structuredHostOwned) {
+    return null
+  }
+  const approval = parseApprovalFromStatus(entry.interactivePrompt, entry.agentType)
+  return approval?.neutralOptions ? null : approval
+}
+
 /**
  * Where a thread sits in the inbox: an ask waits on you; an outcome is a finished turn. Running, idle and stopped work
  * is never listed (null); its live progress stays on the workspace cards.
  */
 export function activityInboxKind(thread: AgentPaneThread): ActivityInboxKind | null {
+  if (thread.currentAgentState && terminalActivityApproval(thread.currentAgentEntry)) {
+    return 'ask'
+  }
   if (isChildWorkerThread(thread)) {
     return null
   }
@@ -56,7 +69,10 @@ export function isActivityInboxToDo(thread: AgentPaneThread): boolean {
   }
   return (
     activityInboxKind(thread) === 'ask' &&
-    (thread.currentAgentState === 'waiting' || thread.currentAgentState === 'blocked')
+    (thread.currentAgentState === 'waiting' ||
+      thread.currentAgentState === 'blocked' ||
+      (thread.currentAgentState !== null &&
+        terminalActivityApproval(thread.currentAgentEntry) !== null))
   )
 }
 
@@ -88,6 +104,9 @@ function paneAttention(
   const unread = entry.sessionBoundary !== true && mutedAt < entry.stateStartedAt
   const mark = agentVerdictDisplayMark(entry)
   const live = freshActivityLiveAgentState(entry, now)
+  if (live && terminalActivityApproval(entry)) {
+    return 'ask'
+  }
   // A failed main agent outranks its still-live row: the list shows it as a Failed outcome.
   if (mark === 'failed') {
     return unread && (live !== null || isHistoricalActivityState(entry.state)) ? 'failed' : null
@@ -141,7 +160,11 @@ export function hasActivityInboxAgentAttention(
   for (const [paneKey, entry] of source.agentStatusByPaneKey.entries()) {
     // Panes with no workspace row have no Activity row to clear; child workers are never listed.
     const worktreeId = projection.rowWorktree(paneKey)
-    if (!worktreeId || isChildWorkerEntry(entry) || runtimeOrchestration?.[paneKey] !== undefined) {
+    if (
+      !worktreeId ||
+      ((isChildWorkerEntry(entry) || runtimeOrchestration?.[paneKey] !== undefined) &&
+        !terminalActivityApproval(entry))
+    ) {
       continue
     }
     const mutedAt = Math.max(
@@ -209,9 +232,9 @@ export function botHasNewNeedingYou(bot: Bot): boolean {
   return othersLast === null || othersLast > readBotItemsSeen(bot)
 }
 
-/** Whether some bot's Needs you holds something new to you. */
+/** Whether a live bot still needs a decision on an item. */
 export function hasActivityInboxBotAttention(botsEnabled: boolean): boolean {
-  return botsEnabled && readBots().some(botHasNewNeedingYou)
+  return botsEnabled && readBots().some((bot) => botNeedsYou(bot) > 0)
 }
 
 /**

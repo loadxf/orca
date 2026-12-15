@@ -54,6 +54,8 @@ export function useMobileStructuredAgentState(args: {
   enabled: boolean
   // Reacquire holds after transport loss while keeping the transcript visible through the outage.
   connected: boolean
+  /** A review outside Chat reads the live journal without caching a transcript or publishing composer state. */
+  transcriptStorage?: boolean
 }): {
   state: StructuredAgentSessionState
   stateRef: { readonly current: StructuredAgentSessionState }
@@ -65,7 +67,7 @@ export function useMobileStructuredAgentState(args: {
   /** When the transcript on screen was saved, while it is an earlier launch's copy no read has confirmed. */
   savedAt: number | null
 } {
-  const { client, connected, enabled, sessionId, sessionKey } = args
+  const { client, connected, enabled, sessionId, sessionKey, transcriptStorage = true } = args
   const commandsChanged = useRef(args.onCommandsChanged)
   useLayoutEffect(() => {
     commandsChanged.current = args.onCommandsChanged
@@ -76,25 +78,27 @@ export function useMobileStructuredAgentState(args: {
   )
   const retained = enabled && sessionKey ? sessionStates.get(sessionKey) : undefined
   const stored =
-    enabled && sessionKey && !retained ? storedStructuredSessionState(sessionKey) : null
+    transcriptStorage && enabled && sessionKey && !retained
+      ? storedStructuredSessionState(sessionKey)
+      : null
   const state = retained ?? stored ?? EMPTY_STRUCTURED_AGENT_SESSION
   // The phone's copy is written when a turn settles, on hidden and when the chat closes; never per frame.
   const liveRead = enabled && sessionKey !== null && state.status === 'ready'
   useEffect(() => {
-    if (liveRead && sessionKey) {
+    if (transcriptStorage && liveRead && sessionKey) {
       const isLive = () => client?.getState() === 'connected'
       noteChatTranscript(sessionKey, state, isLive, (at) => storedStructuredCopy(state, at))
     }
-  }, [client, liveRead, sessionKey, state])
+  }, [client, liveRead, sessionKey, state, transcriptStorage])
   const readingStore = useStoredChatTranscript({
-    identity: enabled && sessionId ? sessionKey : null,
+    identity: transcriptStorage && enabled && sessionId ? sessionKey : null,
     read: !retained,
     turnSettled: liveRead && !mobileStructuredAgentSessionWorking(state)
   })
   const { phase: olderPages, load: loadOlderPages, supersede } = useMobileOlderPageLoader()
   // A turn running or a card waiting to send makes any suggestion stale, as on the desktop.
   usePublishMobileSuggestedReply(
-    enabled ? sessionId : null,
+    transcriptStorage && enabled ? sessionId : null,
     mobileStructuredAgentSessionWorking(state) || state.queuedMessages?.length
       ? null
       : state.promptSuggestion
@@ -112,7 +116,7 @@ export function useMobileStructuredAgentState(args: {
       setSessionStates((current) => {
         const previous =
           current.get(sessionKey) ??
-          storedStructuredSessionState(sessionKey) ??
+          (transcriptStorage ? storedStructuredSessionState(sessionKey) : null) ??
           EMPTY_STRUCTURED_AGENT_SESSION
         const next = reduceStructuredChatState(previous, action, Date.now())
         if (next === previous) {
@@ -131,7 +135,7 @@ export function useMobileStructuredAgentState(args: {
         return updated
       })
     },
-    [sessionKey]
+    [sessionKey, transcriptStorage]
   )
   useEffect(() => {
     supersede()

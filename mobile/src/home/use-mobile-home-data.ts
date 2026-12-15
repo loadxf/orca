@@ -42,6 +42,7 @@ import { homeWorktreeInfo, type HostWorktreeInfo } from '../worktree/catalog/hom
 import { homeStatsQuery } from '../stats/home-stats-summary-read'
 import { totalHomeStats, type HomeStatsRow } from '../stats/home-stats-total'
 import { useHomeBots } from './bots/use-home-bots'
+import { useHomeChatApprovals } from './menu/use-home-chat-approvals'
 import { projectHomeHostConnections } from './home-host-connection-projection'
 import { useHomeStoredCountsRestore } from './use-home-stored-counts-restore'
 import { homeWorktreeRead } from './home-worktree-read'
@@ -255,6 +256,7 @@ export function useMobileHomeData() {
     [sortedHosts, hostStates, worktreeInfo, now, pendingActivity]
   )
   const agentsNeedingYou = useMemo(() => selectAgentsNeedingYou(agentList), [agentList])
+  const chatApprovals = useHomeChatApprovals(agentsNeedingYou, allClients)
   const needsYouByHost = useMemo(
     () => countAgentsNeedingYouByHost(agentsNeedingYou),
     [agentsNeedingYou]
@@ -302,6 +304,7 @@ export function useMobileHomeData() {
     botsByHost,
     agentList,
     agentsNeedingYou,
+    chatApprovals,
     connectedHosts,
     hostCatalog,
     hostCatalogLoaded,
