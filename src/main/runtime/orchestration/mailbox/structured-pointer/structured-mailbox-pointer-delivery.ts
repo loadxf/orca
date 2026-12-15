@@ -88,7 +88,7 @@ export class OrchestrationStructuredMailboxPointerDelivery<
       }
       return false
     }
-    void this.deliver(mailboxHandle, reservedTypes).catch(() => {})
+    void this.deliver(mailboxHandle, reservedTypes).catch(() => undefined)
     return owned
   }
 
