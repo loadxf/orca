@@ -103,7 +103,9 @@ async function closeCreatedChat(
   if (!host) {
     return
   }
-  await closeCapturedStructuredSession(host, sessionId, 'user-close', surface, ctx.runtime)
+  await closeCapturedStructuredSession(host, sessionId, 'user-close', surface, ctx.runtime, {
+    cancelsLaunch: true
+  })
 }
 
 export function resetStructuredAgentSessionClosesBeforeCreateForTests(): void {

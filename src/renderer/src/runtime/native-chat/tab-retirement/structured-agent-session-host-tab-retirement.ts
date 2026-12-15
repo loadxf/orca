@@ -9,6 +9,8 @@ import { forgetStructuredSessionSelection } from '@/lib/agent-session/options/st
 import { closeStructuredAgentSession } from '../requests/structured-agent-session-close'
 import { withLocalSessionTabCloseOwner } from '../../web-session-tabs-sync/closing/local-session-tab-close-owner'
 import { callRuntimeRpc } from '../../rpc/calls/runtime-rpc-call'
+import { runtimeEnvironmentSupportsCapability } from '../../rpc/compatibility/runtime-capability-proof'
+import { STRUCTURED_AGENT_SESSION_TAB_CLOSE_KEEPS_RUNNING_RUNTIME_CAPABILITY } from '../../../../../shared/agent-session/capabilities/structured-agent-session-surface-capabilities'
 import { toRuntimeWorktreeSelector } from '../../rpc/targets/runtime-worktree-selector'
 
 const inFlightRetirements = new Map<string, Promise<boolean>>()
@@ -46,6 +48,8 @@ export function retireStructuredAgentSessionTab(args: {
   hostTabId?: string
   provisional?: boolean
   onError?: (error: unknown) => void
+  /** Called instead of closing on a paired host too old to keep a closed chat running. */
+  hideHere?: () => void
 }): Promise<boolean> {
   retireStructuredAgentSessionReadOwner(args.sessionId, args.target)
   forgetStructuredSessionSelection(args.sessionId, args.target)
@@ -79,15 +83,25 @@ export function retireStructuredAgentSessionTab(args: {
       return closeSession()
     }
     try {
+      if (
+        args.target.kind === 'environment' &&
+        !args.provisional &&
+        !(await runtimeEnvironmentSupportsCapability(
+          args.target.environmentId,
+          STRUCTURED_AGENT_SESSION_TAB_CLOSE_KEEPS_RUNNING_RUNTIME_CAPABILITY
+        ))
+      ) {
+        // An older host stops a chat whose tab closes: hide it in this window and send nothing.
+        args.hideHere?.()
+        return true
+      }
       const outcome = await closeHostTab()
       return !isRefusedTabClose(outcome)
     } catch (error) {
       if (hasRuntimeRpcErrorCode(error, 'tab_not_found')) {
-        // Paired non-provisional absence means this tab id is already retired (or reopened under a new id); never close the conversation blindly.
-        if (args.target.kind === 'environment' && !args.provisional) {
-          return true
-        }
-        return closeSession()
+        // Published absence means this tab id is already retired (or reopened under a new id), and
+        // a tab close never stops a chat; only a cancelled launch is closed here.
+        return args.provisional ? closeSession() : true
       }
       reportRetirementError(error, args.onError)
       return false

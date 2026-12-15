@@ -2,7 +2,6 @@ import type { StructuredAgentSessionCloseWork } from '../../../native-chat/agent
 import type { StructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-host'
 import { getStructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { OrcaRuntimeService } from '../../orca-runtime'
-import { runsForBot } from '../../../bots/bot-session-tabs'
 import { forkCallerTokens } from '../../../fork-bots/fork-caller-tokens'
 import type { StructuredAgentSessionCloseCause } from '../../../native-chat/agent-session-wire/termination/structured-agent-session-host-lifetime'
 import {
@@ -268,20 +267,21 @@ export async function retireCapturedStructuredSessionSurface(
   return { committed, ...(failure === undefined ? {} : { error: failure }) }
 }
 
-/** Phone closes and cancelled creates admit the captured surface before stopping its provider. */
+/** Tab closes and cancelled creates admit the captured surface first. A person closing a chat's
+ *  tab only hides it: the chat keeps working in the background, reopened from chat history or
+ *  its bot's Activity, and quit still stops it. Only `cancelsLaunch` stops a user close. */
 export async function closeCapturedStructuredSession(
   host: StructuredAgentSessionHost,
   sessionId: string,
   cause: StructuredAgentSessionCloseCause,
   surface: StructuredSessionSurface | null,
-  runtime: StructuredSessionSurfaceRuntime & Partial<Pick<OrcaRuntimeService, 'bots'>>
+  runtime: StructuredSessionSurfaceRuntime,
+  { cancelsLaunch = false }: { cancelsLaunch?: boolean } = {}
 ): Promise<boolean> {
   if (surface && !structuredSessionSurfaceIsCurrent(host, sessionId, surface, runtime)) {
     return false
   }
-  // A bot's thread or run keeps working when its tab closes; it waits in the bot's Activity.
-  const keepRunning =
-    cause === 'user-close' && runtime.bots !== undefined && runsForBot(runtime.bots, sessionId)
+  const keepRunning = cause === 'user-close' && !cancelsLaunch
   const result = await retireCapturedStructuredSessionSurface(
     host,
     sessionId,

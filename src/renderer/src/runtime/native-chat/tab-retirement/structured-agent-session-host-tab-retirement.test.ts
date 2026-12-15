@@ -4,9 +4,10 @@ import {
   retireStructuredAgentSessionTab
 } from './structured-agent-session-host-tab-retirement'
 
-const { closeSessionMock, callRuntimeRpcMock } = vi.hoisted(() => ({
+const { closeSessionMock, callRuntimeRpcMock, supportsCapabilityMock } = vi.hoisted(() => ({
   closeSessionMock: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
-  callRuntimeRpcMock: vi.fn<(...args: unknown[]) => Promise<unknown>>()
+  callRuntimeRpcMock: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  supportsCapabilityMock: vi.fn<(...args: unknown[]) => Promise<boolean>>()
 }))
 
 vi.mock('../requests/structured-agent-session-close', () => ({
@@ -17,10 +18,16 @@ vi.mock('../../rpc/calls/runtime-rpc-call', () => ({
   callRuntimeRpc: (...args: unknown[]) => callRuntimeRpcMock(...args)
 }))
 
+vi.mock('../../rpc/compatibility/runtime-capability-proof', () => ({
+  runtimeEnvironmentSupportsCapability: (...args: unknown[]) => supportsCapabilityMock(...args)
+}))
+
 describe('structured-agent-session-host-tab-retirement', () => {
   beforeEach(() => {
     closeSessionMock.mockReset()
     callRuntimeRpcMock.mockReset()
+    supportsCapabilityMock.mockReset()
+    supportsCapabilityMock.mockResolvedValue(true)
   })
 
   it('targets reopened chat tab ids and falls back to canonical agent-session:<id>', () => {
@@ -53,10 +60,11 @@ describe('structured-agent-session-host-tab-retirement', () => {
     expect(closeSessionMock).not.toHaveBeenCalled()
   })
 
-  it('falls back to agentSession.close on local tab_not_found so the provider stops cleanly', async () => {
+  // A tab close used to fall back to agentSession.close here, stopping the chat; a closed chat now
+  // keeps working, so an absent tab means it is already hidden (or reopened under a new id).
+  it('never stops a published local chat whose tab main no longer lists', async () => {
     const tabNotFound = Object.assign(new Error('tab_not_found'), { code: 'tab_not_found' })
     callRuntimeRpcMock.mockRejectedValueOnce(tabNotFound)
-    closeSessionMock.mockResolvedValueOnce({ closed: true })
 
     const closed = await retireStructuredAgentSessionTab({
       target: { kind: 'local' },
@@ -66,7 +74,61 @@ describe('structured-agent-session-host-tab-retirement', () => {
 
     expect(closed).toBe(true)
     expect(callRuntimeRpcMock).toHaveBeenCalledTimes(1)
-    expect(closeSessionMock).toHaveBeenCalledWith({ kind: 'local' }, 'session-1')
+    expect(closeSessionMock).not.toHaveBeenCalled()
+  })
+
+  it('sends nothing to a paired host too old to keep a closed chat running', async () => {
+    supportsCapabilityMock.mockResolvedValueOnce(false)
+    const hideHere = vi.fn()
+
+    const closed = await retireStructuredAgentSessionTab({
+      target: { kind: 'environment', environmentId: 'paired-mac' },
+      worktreeId: 'repo-1::/tmp/wt-1',
+      sessionId: 'session-1',
+      hideHere
+    })
+
+    expect(closed).toBe(true)
+    expect(hideHere).toHaveBeenCalledTimes(1)
+    expect(callRuntimeRpcMock).not.toHaveBeenCalled()
+    expect(closeSessionMock).not.toHaveBeenCalled()
+  })
+
+  it('closes the tab on a paired host that keeps a closed chat running', async () => {
+    callRuntimeRpcMock.mockResolvedValueOnce({ closed: true })
+    const hideHere = vi.fn()
+
+    const closed = await retireStructuredAgentSessionTab({
+      target: { kind: 'environment', environmentId: 'paired-mac' },
+      worktreeId: 'repo-1::/tmp/wt-1',
+      sessionId: 'session-1',
+      hideHere
+    })
+
+    expect(closed).toBe(true)
+    expect(hideHere).not.toHaveBeenCalled()
+    expect(callRuntimeRpcMock).toHaveBeenCalledWith(
+      { kind: 'environment', environmentId: 'paired-mac' },
+      'session.tabs.close',
+      expect.objectContaining({ tabId: 'agent-session:session-1', reason: 'user' })
+    )
+  })
+
+  it('leaves a paired chat alone when its host cannot say what a close would do', async () => {
+    supportsCapabilityMock.mockRejectedValueOnce(new Error('runtime_unavailable'))
+    const onError = vi.fn()
+
+    const closed = await retireStructuredAgentSessionTab({
+      target: { kind: 'environment', environmentId: 'paired-mac' },
+      worktreeId: 'repo-1::/tmp/wt-1',
+      sessionId: 'session-1',
+      onError
+    })
+
+    expect(closed).toBe(false)
+    expect(onError).toHaveBeenCalled()
+    expect(callRuntimeRpcMock).not.toHaveBeenCalled()
+    expect(closeSessionMock).not.toHaveBeenCalled()
   })
 
   it('does not call unfenced agentSession.close when a paired close hits tab_not_found', async () => {
