@@ -8,7 +8,6 @@ import { ORCA_SESSION_ADDRESS_PREFIX } from '../../../../../shared/agent-session
 import { BOT_ITEM_MAIL_SENDER } from '../../../../../shared/bots/bot-item-mail-sender'
 import { createChatOrcaSessionIdResolver } from '../../addressing/session-lineage/canonical-orca-session-id'
 import { readAgentSessionRecordStore } from '../../addressing/session-lineage/structured-session-lineage'
-import { runLifecycleWriteTransaction } from '../../db/lifecycle-write-transaction-runner'
 import type { StructuredMailSendRow } from '../../db/messages/structured-mail-send-store'
 import type { OrchestrationDb } from '../../db/orchestration-db'
 import type { MessageRow } from '../../db/orchestration-records'
@@ -173,15 +172,15 @@ export function settleArchivedMailUndeliverable(args: {
 
   for (const message of members) {
     const attempt = attemptByMessageId.get(message.id)
-    const retired = attempt
-      ? db.retireStructuredMailSend(attempt, { read: true, taker: ARCHIVED_MAIL_TAKER })
-      : runLifecycleWriteTransaction(db.db, 'retire_archived_mail', () => {
-          if (!db.areUnreadMessages(mailboxHandle, [message.id])) {
-            return false
-          }
-          db.markAsReadAndDelivered([message.id], ARCHIVED_MAIL_TAKER)
-          return true
-        })
+    let retired: boolean
+    if (attempt) {
+      retired = db.retireStructuredMailSend(attempt, { read: true, taker: ARCHIVED_MAIL_TAKER })
+    } else if (db.areUnreadMessages(mailboxHandle, [message.id])) {
+      db.markAsReadAndDelivered([message.id], ARCHIVED_MAIL_TAKER)
+      retired = true
+    } else {
+      retired = false
+    }
     if (!retired) {
       continue
     }
