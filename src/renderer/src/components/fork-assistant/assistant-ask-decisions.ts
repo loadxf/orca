@@ -81,7 +81,7 @@ function recoveryStatus(
   if (!ask.approvalUnavailable) {
     return 'waiting'
   }
-  return choice === 'decline' ? 'decline-only' : null
+  return 'decline-only'
 }
 
 /** A late result from a parallel scope cannot restore a control after a newer read blocked it. */

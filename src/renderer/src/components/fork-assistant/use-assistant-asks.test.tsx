@@ -7,7 +7,7 @@ import {
   type AssistantAskAnswer,
   type AssistantAskScope
 } from '../../../../shared/fork-assistant/assistant-asks'
-import { answerAssistantAsk, useAssistantAsks } from './use-assistant-asks'
+import { answerAssistantAsk, useAssistantAsks, type AssistantAskChoice } from './use-assistant-asks'
 
 afterEach(() => {
   cleanup()
@@ -158,12 +158,14 @@ function reviewHost(id: string) {
     status: 'waiting'
   }
   const reads: ReturnType<typeof Promise.withResolvers<AssistantAsk[]>>[] = []
-  const actions: ReturnType<typeof Promise.withResolvers<AssistantAskAnswer>>[] = []
+  const actions: (ReturnType<typeof Promise.withResolvers<AssistantAskAnswer>> & {
+    choice: AssistantAskChoice
+  })[] = []
   const listeners = new Set<() => void>()
   let queueReads = false
-  const action = () => {
+  const action = (choice: AssistantAskChoice) => {
     const result = Promise.withResolvers<AssistantAskAnswer>()
-    actions.push(result)
+    actions.push({ ...result, choice })
     return result.promise
   }
   vi.stubGlobal('api', {
@@ -176,9 +178,9 @@ function reviewHost(id: string) {
         reads.push(read)
         return read.promise
       },
-      approveAsk: action,
-      declineAsk: action,
-      markAskChecked: action,
+      approveAsk: () => action('approve'),
+      declineAsk: () => action('decline'),
+      markAskChecked: () => action('check'),
       onChanged(listener: () => void) {
         listeners.add(listener)
         return () => listeners.delete(listener)
@@ -195,6 +197,9 @@ function reviewHost(id: string) {
     chat,
     actions,
     reads,
+    notify() {
+      listeners.forEach((listener) => listener())
+    },
     async ready() {
       await waitFor(() => {
         expect(bot.result.current.asks).toEqual([ask])
@@ -211,16 +216,45 @@ function reviewHost(id: string) {
   }
 }
 
-it.each(['approve', 'decline'] as const)(
-  'restores an exact waiting review after a lost %s response only following an authoritative read',
-  async (choice) => {
-    const host = reviewHost(`ask-lost-${choice}`)
+const lostChoices = ['approve', 'decline'] as const
+const reviewStates = [
+  'waiting',
+  'decline-only',
+  'blocked',
+  'running',
+  'interrupted',
+  'settled'
+] as const
+
+it.each(lostChoices.flatMap((choice) => reviewStates.map((state) => ({ choice, state }))))(
+  'reconciles a lost $choice response against a fresh $state read',
+  async ({ choice, state }) => {
+    const host = reviewHost(['ask-lost', choice, state].join('-'))
     const { ask, botScope, chatScope, bot, chat, actions, reads } = host
+    const declineOnly = { ...ask, approvalUnavailable: 'Orca cannot verify this draft' }
+    const initial = choice === 'decline' && state === 'decline-only' ? declineOnly : ask
+    const current: AssistantAsk | undefined = {
+      waiting: ask,
+      'decline-only': declineOnly,
+      blocked: { ...declineOnly, decisionUnavailable: 'An equivalent request is in progress' },
+      running: { ...ask, status: 'running' as const },
+      interrupted: {
+        ...ask,
+        status: 'interrupted' as const,
+        decisionUnavailable: 'Check destination'
+      },
+      settled: undefined
+    }[state]
+    const canDecline = state === 'waiting' || state === 'decline-only'
+    const canReview = canDecline || state === 'interrupted'
+    const snapshot = current ? [current] : []
+
     await host.ready()
+    await host.refresh([initial])
     let retiredWarning = false
     let decision!: Promise<AssistantAskAnswer>
     act(() => {
-      decision = answerAssistantAsk(botScope, ask, choice, () => {
+      decision = answerAssistantAsk(botScope, initial, choice, () => {
         retiredWarning = true
       })
     })
@@ -230,44 +264,65 @@ it.each(['approve', 'decline'] as const)(
       actions[0].reject(new Error('Synthetic connection lost'))
       await expect(decision).rejects.toThrow('Synthetic connection lost')
     })
-    const afterFailure = reads.splice(0)
+    const [oldBot, newChat] = reads.splice(0)
     await act(async () => {
-      beforeFailure.forEach((read) => read.resolve([ask]))
-      afterFailure[1].reject(new Error('Synthetic read failed'))
-      afterFailure[0].resolve([ask])
+      beforeFailure.forEach((read) => read.resolve([initial]))
+      newChat.reject(new Error('Synthetic read failed'))
+      oldBot.resolve([initial])
     })
-    expect(bot.result.current).toMatchObject({ asks: [], inFlight: [], unconfirmed: [ask] })
+    expect(bot.result.current).toMatchObject({ asks: [], inFlight: [], unconfirmed: [initial] })
     expect(chat.result.current).toMatchObject({ asks: [], failed: true })
     await host.refresh([{ ...ask, fingerprint: 'wrong-version' }])
     expect(bot.result.current.asks).toEqual([])
-    await host.refresh([{ ...ask, decisionUnavailable: 'Equivalent claim is active' }])
-    expect(bot.result.current.asks).toEqual([])
     expect(retiredWarning).toBe(false)
-    await expect(answerAssistantAsk(chatScope, ask, 'approve')).resolves.toMatchObject({
-      ok: false,
-      ignored: true
-    })
-    expect(actions).toHaveLength(1)
-    await host.refresh([ask])
-    expect(retiredWarning).toBe(true)
-    expect(bot.result.current).toMatchObject({ asks: [ask], unconfirmed: [] })
-    expect(chat.result.current).toMatchObject({ asks: [ask], unconfirmed: [] })
-    expect(actions).toHaveLength(1)
+
+    act(() => host.notify())
+    const [olderWaiting, latest] = reads.splice(0)
+    await act(async () => latest.resolve(snapshot))
+    await act(async () => olderWaiting.resolve([ask]))
+    if (state !== 'waiting') {
+      expect(bot.result.current.asks).toEqual([])
+      await expect(answerAssistantAsk(botScope, ask, 'approve')).resolves.toMatchObject({
+        ignored: true
+      })
+      await expect(answerAssistantAsk(chatScope, ask, 'approve')).resolves.toMatchObject({
+        ignored: true
+      })
+    }
+    await host.refresh(snapshot)
+    const expected = { asks: canReview ? snapshot : [], unconfirmed: canReview ? [] : snapshot }
+    expect(bot.result.current).toMatchObject(expected)
+    expect(chat.result.current).toMatchObject(expected)
+    expect(retiredWarning).toBe(canDecline)
+    if (state !== 'waiting') {
+      await expect(answerAssistantAsk(botScope, current ?? ask, 'approve')).resolves.toMatchObject({
+        ignored: true
+      })
+    }
+    expect(actions.map((action) => action.choice)).toEqual([choice])
+
+    if (!canDecline || !current) {
+      await expect(answerAssistantAsk(botScope, current ?? ask, 'decline')).resolves.toMatchObject({
+        ignored: true
+      })
+      expect(actions).toHaveLength(1)
+      return
+    }
+
     await expect(
-      answerAssistantAsk({ hostId: 'local', botId: 'other' }, ask, choice)
-    ).resolves.toMatchObject({ ok: false, ignored: true })
+      answerAssistantAsk({ hostId: 'local', botId: 'other' }, current, 'decline')
+    ).resolves.toMatchObject({ ignored: true })
     act(() => {
-      decision = answerAssistantAsk(chatScope, ask, choice)
+      decision = answerAssistantAsk(chatScope, current, 'decline')
     })
-    await expect(answerAssistantAsk(botScope, ask, choice)).resolves.toMatchObject({
-      ok: false,
+    await expect(answerAssistantAsk(botScope, current, 'decline')).resolves.toMatchObject({
       ignored: true
     })
-    expect(actions).toHaveLength(2)
+    expect(actions.map((action) => action.choice)).toEqual([choice, 'decline'])
     await act(async () => {
       actions[1].resolve({ ok: true })
       await decision
-      reads.splice(0).forEach((read) => read.resolve([ask]))
+      reads.splice(0).forEach((read) => read.resolve(snapshot))
     })
     expect(bot.result.current).toMatchObject({ asks: [], inFlight: [], unconfirmed: [] })
     expect(chat.result.current).toMatchObject({ asks: [], inFlight: [], unconfirmed: [] })
@@ -374,50 +429,4 @@ it('retires uncertainty for the exact attempt and keeps concurrent or newer deci
   await host.refresh([{ ...ask, status: 'interrupted' }, other])
   expect(retired).toEqual(['first', 'second'])
   expect(actions).toHaveLength(3)
-})
-
-it('restores only Decline after a lost decision on a fresh, exact decline-only row', async () => {
-  const host = reviewHost('ask-decline-only')
-  const { ask, botScope, bot, chat, actions, reads } = host
-  const declineOnly = { ...ask, approvalUnavailable: 'Orca cannot verify this draft' }
-  await host.ready()
-  await host.refresh([declineOnly])
-
-  let warningDismissed = false
-  let original!: Promise<AssistantAskAnswer>
-  act(() => {
-    original = answerAssistantAsk(botScope, declineOnly, 'decline', () => {
-      warningDismissed = true
-    })
-  })
-  const beforeFailure = reads.splice(0)
-  await act(async () => {
-    actions[0].reject(new Error('Lost decline response'))
-    await expect(original).rejects.toThrow('Lost decline response')
-    beforeFailure.forEach((read) => read.resolve([declineOnly]))
-  })
-  expect(bot.result.current.asks).toEqual([])
-  await host.refresh([
-    { ...declineOnly, decisionUnavailable: 'An equivalent request is in progress' }
-  ])
-  expect(chat.result.current.asks).toEqual([])
-  expect(warningDismissed).toBe(false)
-
-  await host.refresh([declineOnly])
-  expect(bot.result.current).toMatchObject({ asks: [declineOnly], unconfirmed: [] })
-  expect(chat.result.current).toMatchObject({ asks: [declineOnly], unconfirmed: [] })
-  expect(warningDismissed).toBe(true)
-  await expect(answerAssistantAsk(botScope, declineOnly, 'approve')).resolves.toMatchObject({
-    ignored: true
-  })
-  await expect(answerAssistantAsk(botScope, ask, 'approve')).resolves.toMatchObject({
-    ignored: true
-  })
-  expect(actions).toHaveLength(1)
-  await act(async () => {
-    const retry = answerAssistantAsk(botScope, declineOnly, 'decline')
-    actions[1].resolve({ ok: true })
-    await expect(retry).resolves.toEqual({ ok: true })
-  })
-  expect(actions).toHaveLength(2)
 })
