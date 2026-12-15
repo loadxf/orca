@@ -12,8 +12,9 @@ export const STRUCTURED_AGENT_SESSION_HOLD_RUNTIME_CAPABILITY =
 // Gate session-history tab reveal: old hosts lack the method, and its refusal is indistinguishable from a real failure.
 export const STRUCTURED_AGENT_SESSION_REVEAL_RUNTIME_CAPABILITY =
   'agent-session.structured.reveal.v1' as const
-// A user's session.tabs.close of a chat hides it and its agent keeps working; older hosts stop the
-// agent, so clients hide those chats locally and send them no close.
+// A user's session.tabs.close of a chat, or agentSession.close with `dismiss` before its create
+// answers, hides it and its agent keeps working; older hosts stop the agent, so clients hide those
+// chats locally and send them no close.
 export const STRUCTURED_AGENT_SESSION_TAB_CLOSE_KEEPS_RUNNING_RUNTIME_CAPABILITY =
   'agent-session.structured.tab-close-keeps-running.v1' as const
 // Offer Regenerate name only to hosts implementing agentSession.regenerateName.

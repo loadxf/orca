@@ -14,24 +14,41 @@ import {
 // Per-launch ids prevent cross-create matches; cap entries whose create never arrives.
 const MAX_CLOSED_BEFORE_CREATE = 256
 const closedBeforeCreate = new Set<string>()
+// Tabs a person closed before the create answered: the chat is made, but lands in the background.
+const dismissedBeforeCreate = new Set<string>()
 const createsUnderWay = new Map<string, number>()
 
-/** `hasRecord`: a create already committed, so this is an ordinary close unless one is under way. */
-export function noteStructuredAgentSessionClose(sessionId: string, hasRecord: boolean): void {
+function rememberBeforeCreate(closes: Set<string>, sessionId: string, hasRecord: boolean): void {
+  // A create already committed, so this is an ordinary close unless one is under way.
   if (hasRecord && !createsUnderWay.has(sessionId)) {
     return
   }
-  closedBeforeCreate.add(sessionId)
-  for (const oldest of closedBeforeCreate) {
-    if (closedBeforeCreate.size <= MAX_CLOSED_BEFORE_CREATE) {
+  closes.add(sessionId)
+  for (const oldest of closes) {
+    if (closes.size <= MAX_CLOSED_BEFORE_CREATE) {
       break
     }
-    closedBeforeCreate.delete(oldest)
+    closes.delete(oldest)
   }
+}
+
+/** A cancelled launch: its create is refused, or the chat it made is stopped. */
+export function noteStructuredAgentSessionClose(sessionId: string, hasRecord: boolean): void {
+  rememberBeforeCreate(closedBeforeCreate, sessionId, hasRecord)
+}
+
+/** A person closed the chat's tab: its create still runs, and the chat keeps working hidden. */
+export function noteStructuredAgentSessionDismissal(sessionId: string, hasRecord: boolean): void {
+  rememberBeforeCreate(dismissedBeforeCreate, sessionId, hasRecord)
 }
 
 export function structuredAgentSessionClosedBeforeCreate(sessionId: string): boolean {
   return closedBeforeCreate.has(sessionId)
+}
+
+/** The create publishes no tab: its launch was cancelled or its tab was closed meanwhile. */
+export function structuredAgentSessionCreateWithholdsTab(sessionId: string): boolean {
+  return closedBeforeCreate.has(sessionId) || dismissedBeforeCreate.has(sessionId)
 }
 
 export function structuredAgentSessionClosedBeforeCreateRefusal(): AgentSessionWireRefusal {
@@ -41,7 +58,8 @@ export function structuredAgentSessionClosedBeforeCreateRefusal(): AgentSessionW
   )
 }
 
-/** Wraps `agentSession.create`: a close that arrived while it ran closes the chat it made. */
+/** Wraps `agentSession.create`: a close that arrived while it ran closes the chat it made, and a
+ *  dismissal hides it with its agent still working. */
 export function refusingStructuredAgentSessionCreatesClosedFirst<
   Params extends { envelope: { sessionId: string } },
   Result extends { ok: boolean }
@@ -80,9 +98,9 @@ export function refusingStructuredAgentSessionCreatesClosedFirst<
         createsUnderWay.delete(sessionId)
       }
       // Any answer, a refusal or a throw past commit included, may have left the chat made.
-      if (closedFirst) {
-        // Logged, not thrown: the client must still hear that the chat was closed first.
-        await closeCreatedChat(ctx, sessionId, surface).catch((error: unknown) =>
+      if (closedFirst || dismissedBeforeCreate.has(sessionId)) {
+        // Logged, not thrown: the client must still hear how its create ended.
+        await closeCreatedChat(ctx, sessionId, surface, closedFirst).catch((error: unknown) =>
           console.warn(
             '[structured-agent-session] closing a chat closed before create failed',
             error
@@ -93,22 +111,24 @@ export function refusingStructuredAgentSessionCreatesClosedFirst<
   }
 }
 
-/** Cancellation owns only the actual surface published by this create. */
+/** Cancellation owns only the actual surface published by this create; a dismissal hides it. */
 async function closeCreatedChat(
   ctx: RpcContext,
   sessionId: string,
-  surface: StructuredSessionSurface | null
+  surface: StructuredSessionSurface | null,
+  cancelsLaunch: boolean
 ): Promise<void> {
   const host = getStructuredAgentSessionHost()
   if (!host) {
     return
   }
   await closeCapturedStructuredSession(host, sessionId, 'user-close', surface, ctx.runtime, {
-    cancelsLaunch: true
+    cancelsLaunch
   })
 }
 
 export function resetStructuredAgentSessionClosesBeforeCreateForTests(): void {
   closedBeforeCreate.clear()
+  dismissedBeforeCreate.clear()
   createsUnderWay.clear()
 }

@@ -3,9 +3,11 @@ import { runtimeEnvironmentSupportsCapability } from '../../rpc/compatibility/ru
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { callStructuredAgentSession } from './structured-agent-session-call'
 
+/** `dismiss`: a person closed the chat's tab, so the host only hides it (see `CloseParams`). */
 export async function closeStructuredAgentSession(
   target: RuntimeClientTarget,
-  sessionId: string
+  sessionId: string,
+  { dismiss = false }: { dismiss?: boolean } = {}
 ): Promise<'closed' | 'unsupported'> {
   if (
     target.kind === 'environment' &&
@@ -16,6 +18,9 @@ export async function closeStructuredAgentSession(
   ) {
     return 'unsupported'
   }
-  await callStructuredAgentSession(target, 'agentSession.close', { sessionId })
+  await callStructuredAgentSession(target, 'agentSession.close', {
+    sessionId,
+    ...(dismiss ? { dismiss: true } : {})
+  })
   return 'closed'
 }

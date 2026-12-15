@@ -4,6 +4,7 @@ import { hasStructuredAgentSessionLaunchCancellationTombstone } from '@/lib/agen
 import { markStructuredAgentSessionLaunchCancelled } from '@/lib/agent-session/launch/structured-agent-session-launch-cancel'
 import { forgetUnlistedCreatedChat } from '@/lib/agent-session/launch/pane/structured-agent-session-unlisted-created-chats'
 import { discardStructuredAgentSessionChatSends } from '@/lib/agent-session/launch/structured-agent-session-staged-prompt'
+import { dismissStructuredAgentSessionLaunchTab } from '@/lib/agent-session/launch/structured-agent-session-launch-dismissal'
 import { cancelPendingBotThreadChatClose } from '@/lib/agent-session/open/bot-thread-open-lifecycle'
 import { stopStructuredAgentSessionSends } from '@/components/native-chat/session/structured/delivery/structured-agent-session-message-sender'
 import {
@@ -72,6 +73,8 @@ export function beginStructuredAgentSessionTabClose(args: {
   sessionId: string
   tabId?: string
   provisional: boolean
+  /** A person closed a launch still under way: it runs on, and its host keeps the chat hidden. */
+  keepsLaunch?: boolean
   layoutOwner: StructuredLaunchSlotOwner
   onError?: (error: unknown) => void
   /** Main dropped the tab before the host answered: a host still listing the chat shows it again. */
@@ -86,7 +89,10 @@ export function beginStructuredAgentSessionTabClose(args: {
     forgetDirectlyOpenedChat(args.target.environmentId, args.worktreeId, args.sessionId)
   }
   forgetUnlistedCreatedChat(args.worktreeId, args.sessionId)
-  if (args.provisional) {
+  if (args.keepsLaunch) {
+    // Its opening message rides with the create, so nothing unsent is withdrawn.
+    dismissStructuredAgentSessionLaunchTab(args.sessionId)
+  } else if (args.provisional) {
     markStructuredAgentSessionLaunchCancelled(
       args.worktreeId,
       args.sessionId,
@@ -108,6 +114,7 @@ export function beginStructuredAgentSessionTabClose(args: {
   void retireStructuredAgentSessionTab({
     ...args,
     hostTabId,
+    dismiss: args.keepsLaunch === true,
     hideHere: () => hideChatOnOlderHost(intentOwner, args.worktreeId, args.sessionId, hostTabId)
   }).then((hostTabClosed) => {
     if (!hostTabClosed) {

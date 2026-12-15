@@ -38,6 +38,12 @@ export {
 /** One relaunch cannot offer more chats than a profile plausibly holds. */
 export const MAX_RESTART_RESUME_SESSIONS = 512
 
+/** `dismiss`: a person closed the chat's tab, perhaps before its create answered; the chat only
+ *  hides and keeps working. Without it the close stops the chat (a cancelled launch or cleanup). */
+export const CloseParams = lazyZodSchema(() =>
+  OptionsParams.extend({ dismiss: z.literal(true).optional() }).strict()
+)
+
 export const RevealParams = lazyZodSchema(() =>
   OptionsParams.extend({
     botLinkTarget: BotLinkOpenTargetSchema.optional(),
