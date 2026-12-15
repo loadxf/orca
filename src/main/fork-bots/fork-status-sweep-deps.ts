@@ -42,6 +42,11 @@ import {
 } from './fork-finish-chat'
 import { hasPostReviewJournalActivity } from './fork-status-sweep-post-review-activity'
 import {
+  coordinatorRunBlockReasonForChat,
+  snapshotCoordinatorRunsForChat,
+  type CoordinatorRunSnapshot
+} from './fork-status-sweep-coordinator-guard'
+import {
   listConfiguredRemoteHosts,
   type RemoteHostScopeEntry,
   type RemoteHostScopeListing
@@ -56,6 +61,7 @@ export type SweepBot = Pick<Bot, 'id' | 'name' | 'folderWorkspaceId' | 'chatSess
 
 export type ArchiveChatOptions = {
   admitArchive?: (work: StructuredAgentSessionCloseWork) => Promise<ArchiveAdmitVerdict>
+  confirmArchiveCommitInLane?: () => ArchiveAdmitVerdict
 }
 
 export type StatusSweepDeps = {
@@ -80,6 +86,12 @@ export type StatusSweepDeps = {
     reviewTurn: NativeFinishReviewTurn
   ) => Promise<boolean>
   hasActiveChildWorkers: (chatId: string, sessionId: string) => boolean
+  coordinatorRunBlockReason: (
+    chatId: string,
+    sessionId: string,
+    baseline?: CoordinatorRunSnapshot | null
+  ) => string | null
+  snapshotCoordinatorRuns: (chatId: string, sessionId: string) => CoordinatorRunSnapshot
   isReviewInFlight: (...keys: readonly string[]) => boolean
   acquireReviewSlot: (keys: readonly string[]) => (() => void) | null
   executeReview: (
@@ -177,6 +189,15 @@ export function runtimeStatusSweepDeps(runtime: OrcaRuntimeService): StatusSweep
         .listDispatchLinksCreatedByAny({ orcaSessionIds: sessionIds, paneKeys })
         .some((link) => ACTIVE_DISPATCH_STATUSES.has(link.status))
     },
+    coordinatorRunBlockReason: (chatId, sessionId, baseline) =>
+      coordinatorRunBlockReasonForChat(
+        runtime.getExistingOrchestrationDb(),
+        chatId,
+        sessionId,
+        baseline
+      ),
+    snapshotCoordinatorRuns: (chatId, sessionId) =>
+      snapshotCoordinatorRunsForChat(runtime.getExistingOrchestrationDb(), chatId, sessionId),
     isReviewInFlight: (...keys) => isFinishReviewInFlight(...keys),
     acquireReviewSlot: (keys) => acquireFinishReviewSlot(keys),
     executeReview: (host, sessionId, options) =>
@@ -185,7 +206,10 @@ export function runtimeStatusSweepDeps(runtime: OrcaRuntimeService): StatusSweep
       archiveChatSessionAuthorized(runtime, sessionId, {
         store: activeForkStoreOrNull() ?? undefined,
         chatId,
-        ...(options?.admitArchive ? { admitArchive: options.admitArchive } : {})
+        ...(options?.admitArchive ? { admitArchive: options.admitArchive } : {}),
+        ...(options?.confirmArchiveCommitInLane
+          ? { confirmArchiveCommitInLane: options.confirmArchiveCommitInLane }
+          : {})
       })
   }
 }

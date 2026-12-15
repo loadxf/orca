@@ -152,6 +152,7 @@ export async function runSweepForChat(args: {
     }
 
     const preDispatchLastActiveAt = rechecked.base.lastActiveAt
+    const coordinatorRunBaseline = deps.snapshotCoordinatorRuns(chatId, sessionId)
     const recheckSummary: ForkStatusSweepRecheck = {
       eligibleBeforeDispatch: true,
       checkedAt: recheckAt,
@@ -176,6 +177,14 @@ export async function runSweepForChat(args: {
           !(deps.now() - latestAt > cutoffMs)
         ) {
           return 'concurrent_activity: chat received new activity before review dispatch.'
+        }
+        const coordinatorRunReason = deps.coordinatorRunBlockReason(
+          chatId,
+          sessionId,
+          coordinatorRunBaseline
+        )
+        if (coordinatorRunReason) {
+          return `coordinator_run_active: ${coordinatorRunReason}`
         }
         if (deps.hasActiveChildWorkers(chatId, sessionId)) {
           return 'concurrent_activity: chat started active child workers before review dispatch.'
@@ -202,7 +211,9 @@ export async function runSweepForChat(args: {
     if (execution.kind === 'busy') {
       const skipReason: ForkStatusSweepSkipReason = isChatArchivedNow(deps, chatId, sessionId)
         ? 'already_archived'
-        : 'concurrent_activity'
+        : execution.reason.startsWith('coordinator_run_active:')
+          ? 'coordinator_run_active'
+          : 'concurrent_activity'
       return {
         dispatched: false,
         skipStage: 'recheck',
@@ -277,7 +288,8 @@ export async function runSweepForChat(args: {
       reviewTurn: execution.reviewTurn,
       reply: execution.reply,
       host,
-      deps
+      deps,
+      coordinatorRunBaseline
     })
     return { dispatched: true, ...archived }
   } finally {

@@ -198,6 +198,11 @@ export async function evaluateRecordEligibility(args: {
     )
   }
 
+  const coordinatorRunReason = deps.coordinatorRunBlockReason(chatId, record.sessionId)
+  if (coordinatorRunReason) {
+    return skip('coordinator_run_active', coordinatorRunReason)
+  }
+
   if (
     !deps.isChatIdle(host, record.sessionId) ||
     (await deps.isChatWorking(host, record.sessionId)) ||

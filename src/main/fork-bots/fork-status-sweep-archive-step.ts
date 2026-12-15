@@ -16,6 +16,7 @@ import {
   type NativeFinishReviewTurn
 } from './fork-finish-chat'
 import type { StatusSweepDeps } from './fork-status-sweep-deps'
+import type { CoordinatorRunSnapshot } from './fork-status-sweep-coordinator-guard'
 import { isChatArchivedNow } from './fork-status-sweep-eligibility'
 import { hasPostReviewJournalActivityFromReads } from './fork-status-sweep-post-review-activity'
 
@@ -53,8 +54,9 @@ export async function archiveAfterVerifiedReview(args: {
   reply: string
   host: FinishReviewHost
   deps: StatusSweepDeps
+  coordinatorRunBaseline?: CoordinatorRunSnapshot | null
 }): Promise<SweepArchiveStepResult> {
-  const { entryBase, recheckSummary, reviewTurn, reply, host, deps } = args
+  const { entryBase, recheckSummary, reviewTurn, reply, host, deps, coordinatorRunBaseline } = args
   const { chatId, sessionId } = entryBase
   const notArchived = (mismatch?: string) =>
     makeArchiveConfirmation({
@@ -89,7 +91,7 @@ export async function archiveAfterVerifiedReview(args: {
     reply
   }
 
-  if (isChatArchivedNow(deps, chatId, sessionId)) {
+  const alreadyArchivedStep = (): SweepArchiveStepResult => {
     const existingArchive = deps.readChatArchive(chatId)
     return {
       skipStage: 'before_archive',
@@ -113,6 +115,38 @@ export async function archiveAfterVerifiedReview(args: {
     }
   }
 
+  if (isChatArchivedNow(deps, chatId, sessionId)) {
+    return alreadyArchivedStep()
+  }
+
+  const skipBeforeArchive = (
+    skipReason: 'coordinator_run_active' | 'concurrent_activity',
+    reason: string
+  ): SweepArchiveStepResult => ({
+    skipStage: 'before_archive',
+    chat: {
+      ...entryBase,
+      outcome: 'skipped',
+      skipReason,
+      reason,
+      recheck: recheckSummary,
+      reviewEvidence,
+      archiveConfirmation: notArchived()
+    }
+  })
+
+  const postReviewCoordinatorReason = deps.coordinatorRunBlockReason(
+    chatId,
+    sessionId,
+    coordinatorRunBaseline
+  )
+  if (postReviewCoordinatorReason) {
+    return skipBeforeArchive(
+      'coordinator_run_active',
+      `Skipped archive after review: ${postReviewCoordinatorReason}`
+    )
+  }
+
   const postReviewRecord = deps.sessionRecords()?.getRecord(sessionId) ?? null
   const recordMissingOrCleared = !postReviewRecord || clearedInto(postReviewRecord) !== null
   const nonReviewActivityArrived =
@@ -124,26 +158,27 @@ export async function archiveAfterVerifiedReview(args: {
     (await deps.hasQueuedCards(host, sessionId)) ||
     deps.hasActiveChildWorkers(chatId, sessionId)
   ) {
-    return {
-      skipStage: 'before_archive',
-      chat: {
-        ...entryBase,
-        outcome: 'skipped',
-        skipReason: 'concurrent_activity',
-        reason:
-          'Skipped archive after review: concurrent activity or queued work arrived while Get Status ran.',
-        recheck: recheckSummary,
-        reviewEvidence,
-        archiveConfirmation: notArchived()
-      }
-    }
+    return skipBeforeArchive(
+      'concurrent_activity',
+      'Skipped archive after review: concurrent activity or queued work arrived while Get Status ran.'
+    )
   }
 
+  let inLaneCoordinatorReason: string | null = null
   const evaluateInLaneArchiveAdmission = async (
     work: StructuredAgentSessionCloseWork
   ): Promise<ArchiveAdmitVerdict> => {
     if (isChatArchivedNow(deps, chatId, sessionId)) {
       return 'already_archived'
+    }
+    const coordinatorReason = deps.coordinatorRunBlockReason(
+      chatId,
+      sessionId,
+      coordinatorRunBaseline
+    )
+    if (coordinatorReason) {
+      inLaneCoordinatorReason = coordinatorReason
+      return 'coordinator_run_active'
     }
     if (work.sessionId !== sessionId || work.state !== 'idle' || !work.reads) {
       return 'concurrent_activity'
@@ -163,49 +198,43 @@ export async function archiveAfterVerifiedReview(args: {
     return 'admit'
   }
 
+  const confirmArchiveCommitInLane = (): ArchiveAdmitVerdict => {
+    if (isChatArchivedNow(deps, chatId, sessionId)) {
+      return 'already_archived'
+    }
+    const coordinatorReason = deps.coordinatorRunBlockReason(
+      chatId,
+      sessionId,
+      coordinatorRunBaseline
+    )
+    if (coordinatorReason) {
+      inLaneCoordinatorReason = coordinatorReason
+      return 'coordinator_run_active'
+    }
+    return deps.hasActiveChildWorkers(chatId, sessionId) ? 'concurrent_activity' : 'admit'
+  }
+
   let archived: { sessionId: string; chatId: string; archivedAt: number }
   try {
     archived = await deps.archiveChat(sessionId, chatId, {
-      admitArchive: evaluateInLaneArchiveAdmission
+      admitArchive: evaluateInLaneArchiveAdmission,
+      confirmArchiveCommitInLane
     })
   } catch (error) {
     if (error instanceof ArchiveAbortedByActivityError) {
       if (error.skipReason === 'already_archived') {
-        const existingArchive = deps.readChatArchive(chatId)
-        return {
-          skipStage: 'before_archive',
-          chat: {
-            ...entryBase,
-            outcome: 'skipped',
-            skipReason: 'already_archived',
-            reason: 'Chat was already archived before sweep archive step.',
-            recheck: recheckSummary,
-            reviewEvidence,
-            archiveConfirmation: makeArchiveConfirmation({
-              attempted: false,
-              confirmed: false,
-              archivedAfterReadback: existingArchive !== null,
-              chatId,
-              sessionId,
-              archivedAt: existingArchive?.archivedAt ?? null,
-              verifiedAt: deps.now()
-            })
-          }
-        }
+        return alreadyArchivedStep()
       }
-      return {
-        skipStage: 'before_archive',
-        chat: {
-          ...entryBase,
-          outcome: 'skipped',
-          skipReason: 'concurrent_activity',
-          reason:
-            'Skipped archive after review: concurrent activity or queued work arrived before archive committed.',
-          recheck: recheckSummary,
-          reviewEvidence,
-          archiveConfirmation: notArchived()
-        }
+      if (error.skipReason === 'coordinator_run_active') {
+        return skipBeforeArchive(
+          'coordinator_run_active',
+          `Skipped archive after review: ${inLaneCoordinatorReason ?? error.message}`
+        )
       }
+      return skipBeforeArchive(
+        'concurrent_activity',
+        'Skipped archive after review: concurrent activity or queued work arrived before archive committed.'
+      )
     }
     const message = error instanceof Error ? error.message : String(error)
     const readback = deps.readChatArchive(chatId)

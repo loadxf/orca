@@ -1,9 +1,5 @@
-import {
-  formatOrcaSessionAddress,
-  isOrcaSessionId
-} from '../../shared/agent-session/identity/orca-session-address'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
-import { retireChatRuns } from '../runtime/orchestration/db/runs/retired-coordinator-runs'
+import { archivedChatRedriveMailboxes } from './fork-status-sweep-coordinator-guard'
 import {
   BotChatCloseRefusedError,
   closeBotSession,
@@ -89,12 +85,17 @@ export function unarchiveChatRecord(store: ForkStore, chatId: string): void {
   notifyForkBotsChanged()
 }
 
-export type ArchiveAdmitVerdict = 'admit' | 'already_archived' | 'concurrent_activity'
+export type ArchiveAbortSkipReason =
+  | 'already_archived'
+  | 'concurrent_activity'
+  | 'coordinator_run_active'
+
+export type ArchiveAdmitVerdict = 'admit' | ArchiveAbortSkipReason
 
 export class ArchiveAbortedByActivityError extends Error {
-  readonly skipReason: 'already_archived' | 'concurrent_activity'
+  readonly skipReason: ArchiveAbortSkipReason
 
-  constructor(skipReason: 'already_archived' | 'concurrent_activity', message: string) {
+  constructor(skipReason: ArchiveAbortSkipReason, message: string) {
     super(message)
     this.name = 'ArchiveAbortedByActivityError'
     this.skipReason = skipReason
@@ -112,6 +113,8 @@ export async function archiveChatSessionAuthorized(
     /** Re-evaluated inside the chat's host serialization + journal read-in-order lane right before
      *  stopping/closing the session and committing the archive record. */
     admitArchive?: (work: StructuredAgentSessionCloseWork) => Promise<ArchiveAdmitVerdict>
+    /** Synchronous final guard inside the session lane right before writing the archive record. */
+    confirmArchiveCommitInLane?: () => ArchiveAdmitVerdict
     resetHomeChat?: (botId: string, resetOptions?: BotChatResetOptions) => Promise<string>
   }
 ): Promise<{ sessionId: string; chatId: string; archivedAt: number }> {
@@ -130,33 +133,33 @@ export async function archiveChatSessionAuthorized(
     )
   })
 
+  // Keep coordinator Runs bound on archive (reversible via unarchive) and redrive direct, Run, and Dispatch mailboxes so queued/unread mail settles visibly.
   const settleArchivedMail = (): void => {
-    if (typeof runtime.getOrchestrationDb === 'function' && !homeOwner) {
-      retireChatRuns(runtime, sessionId)
-      if (chatId !== sessionId) {
-        retireChatRuns(runtime, chatId)
-      }
+    if (typeof runtime.deliverPendingMessagesForHandle !== 'function') {
+      return
     }
-    if (typeof runtime.deliverPendingMessagesForHandle === 'function') {
-      const addresses = new Set<string>()
-      if (isOrcaSessionId(chatId)) {
-        addresses.add(formatOrcaSessionAddress(chatId))
-      }
-      if (isOrcaSessionId(sessionId)) {
-        addresses.add(formatOrcaSessionAddress(sessionId))
-      }
-      for (const address of addresses) {
-        runtime.deliverPendingMessagesForHandle(address)
-      }
+    const db =
+      typeof runtime.getExistingOrchestrationDb === 'function'
+        ? runtime.getExistingOrchestrationDb()
+        : typeof runtime.getOrchestrationDb === 'function'
+          ? runtime.getOrchestrationDb()
+          : null
+    for (const address of archivedChatRedriveMailboxes(db, chatId, sessionId)) {
+      runtime.deliverPendingMessagesForHandle(address)
     }
   }
 
   if (options?.admitArchive) {
-    let refusalReason: 'already_archived' | 'concurrent_activity' | null = null
+    let refusalReason: ArchiveAbortSkipReason | null = null
     let admitEvaluated = false
     let archiveCommittedInLane = false
     let homeSwitched = false
-    const commitArchiveInLane = (): void => {
+    const commitArchiveInLane = (): void | false => {
+      const verdict = options.confirmArchiveCommitInLane?.() ?? 'admit'
+      if (verdict !== 'admit') {
+        refusalReason = verdict
+        return false
+      }
       archiveChatRecord(store, chatId, sessionId, archivedAt)
       archiveCommittedInLane = true
     }

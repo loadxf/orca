@@ -61,6 +61,7 @@ export type ForkStatusSweepSkipReason =
   | 'within_dormancy_cutoff'
   | 'missing_activity_timestamp'
   | 'active_or_busy'
+  | 'coordinator_run_active'
   | 'caller_chat'
   | 'worker_chat'
   | 'background_run'

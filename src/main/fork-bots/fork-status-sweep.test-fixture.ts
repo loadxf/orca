@@ -19,6 +19,10 @@ import {
   type NativeFinishReviewTurn
 } from './fork-finish-chat'
 import {
+  coordinatorRunBlockReasonForChat,
+  snapshotCoordinatorRunsForChat
+} from './fork-status-sweep-coordinator-guard'
+import {
   protectedSweepChatReason,
   type RemoteHostScopeListing,
   type StatusSweepDeps
@@ -259,6 +263,10 @@ export function createSweepFixtureHarness(initialRecords: AgentSessionConversati
     hasPostReviewActivity: async (_host, sessionId) => postReviewActivitySessions.has(sessionId),
     hasActiveChildWorkers: (chatId, sessionId) =>
       activeWorkerParents.has(chatId) || activeWorkerParents.has(sessionId),
+    coordinatorRunBlockReason: (chatId, sessionId, baseline) =>
+      coordinatorRunBlockReasonForChat(deps.orchestrationDb(), chatId, sessionId, baseline),
+    snapshotCoordinatorRuns: (chatId, sessionId) =>
+      snapshotCoordinatorRunsForChat(deps.orchestrationDb(), chatId, sessionId),
     isReviewInFlight: (...keys) => isFinishReviewInFlight(...keys),
     acquireReviewSlot: (keys) => acquireFinishReviewSlot(keys),
     executeReview,
