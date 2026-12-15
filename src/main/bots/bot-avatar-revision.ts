@@ -5,6 +5,7 @@ import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import {
   BOT_AVATAR_FILE,
   isBotAvatarImage,
+  isUploadAvatar,
   normalizeBotAvatar,
   parseBotAvatar,
   uploadAvatar
@@ -19,6 +20,12 @@ import { type BotHomeFilesystem, botHomeFolder, writeBotHome } from './bot-home'
 type RevisionHomes = { filesystem: BotHomeFilesystem; botsRoot: () => string }
 type Workspaces = () => readonly FolderWorkspace[]
 type HomePicture = { bot: Bot; known: boolean; ownership: 'manifest' | 'workspace' | 'unreadable' }
+
+export async function readBotAvatarImage(homes: RevisionHomes, bot: Bot): Promise<Buffer | null> {
+  return isUploadAvatar(bot.avatar)
+    ? homes.filesystem.readBytes(join(botHomeFolder(bot, homes.botsRoot()), BOT_AVATAR_FILE))
+    : null
+}
 
 const homePicture = lazyZodSchema(() =>
   z.object({

@@ -31,7 +31,10 @@ export function isWillyDelegatedMethod(method: string): boolean {
   return delegatedMethods.has(method)
 }
 
-function permits(scope: Scope, params: object): boolean {
+function permits(scope: Scope, params: unknown): boolean {
+  if (typeof params !== 'object' || params === null) {
+    return false
+  }
   switch (scope.action) {
     case 'bot.launch':
       return (
@@ -100,9 +103,6 @@ export function willyDelegatedAction(
   method: string,
   params: unknown
 ): string | undefined {
-  if (typeof params !== 'object' || params === null) {
-    return undefined
-  }
   const matched = scope.find((entry) => methods[entry.action] === method && permits(entry, params))
   if (!matched) {
     return undefined

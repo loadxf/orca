@@ -8,7 +8,7 @@ import {
 // The bots on this computer, each homed in a folder workspace of the hidden Bots project group.
 import { BOT_IMPORT_REPLY_FILE } from '../../shared/bots/bot-import'
 import { join } from 'node:path'
-import { BOT_AVATAR_FILE, isUploadAvatar } from '../../shared/bot-avatar'
+import type { BotPictureRevision } from '../../shared/bot-avatar'
 import { type Bot, botFolderName } from '../../shared/bot-types'
 import { assertBotNameFree, freeBotName } from './bot-free-name'
 import { areHostBotsEnabled, assertHostBotsEnabled } from './bot-team-policy'
@@ -30,6 +30,7 @@ import { stampBotLinkOwners } from '../../shared/bot-link-owners'
 import {
   botForManualPicture,
   knownBotPicture,
+  readBotAvatarImage,
   readBotHomePicture,
   writeBotAvatarImage
 } from './bot-avatar-revision'
@@ -98,7 +99,11 @@ export class BotController {
   }
 
   /** A fresh Generate can recover a lost profile save. A concurrent catalog change keeps its original guard. */
-  async generationRevision(botId: string, seen: number, epoch?: string) {
+  async generationRevision(
+    botId: string,
+    seen: number,
+    epoch?: string
+  ): Promise<BotPictureRevision> {
     const store = requireBotStore(this.deps.getStore())
     const listed = requireStoredBot(store, botId)
     const home = await readBotHomePicture(this.deps, listed)
@@ -289,12 +294,9 @@ export class BotController {
 
   /** The uploaded picture's PNG; null when the bot shows a mascot, an emoji or its initial. */
   async readAvatarImage(botId: string): Promise<Buffer | null> {
-    const bot = requireStoredBot(requireBotStore(this.deps.getStore()), botId)
-    if (!isUploadAvatar(bot.avatar)) {
-      return null
-    }
-    return this.deps.filesystem.readBytes(
-      join(botHomeFolder(bot, this.deps.botsRoot()), BOT_AVATAR_FILE)
+    return readBotAvatarImage(
+      this.deps,
+      requireStoredBot(requireBotStore(this.deps.getStore()), botId)
     )
   }
 
