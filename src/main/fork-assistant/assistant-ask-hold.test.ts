@@ -7,10 +7,10 @@ import {
   DESKTOP_RPC_CALLER,
   LOCAL_CLI_RPC_CALLER
 } from '../runtime/rpc/callers/rpc-caller-identity'
-import type { AssistantAsk } from '../../shared/fork-assistant/assistant-asks'
+import { askMatchesScope, type AssistantAsk } from '../../shared/fork-assistant/assistant-asks'
 import { askFirstRule, holdForOwner, holdsForOwner } from './assistant-ask-hold'
 import { ASK_FIRST_COMMANDS } from './ask-first-commands'
-import { claimAsk, queueAsk, readAsks, waitingAsks } from './assistant-ask-store'
+import { claimAsk, finishAsk, queueAsk, readAsks, waitingAsks } from './assistant-ask-store'
 import { runApprovedAsk } from './assistant-ask-run'
 import { readActivity } from './assistant-activity'
 
@@ -83,6 +83,43 @@ describe('asking first', () => {
     expect(claimAsk(id, 'approve', store)).toBeNull()
     const after = await call(store, assistant)
     expect(after.held?.heldForOwner.message).toContain('declined')
+  })
+
+  it('keeps equal requests in each own scope and only claims one effect', () => {
+    const store = ForkStore.inMemory()
+    const add = (botId: string, sessionId: string, to = 'Dana') =>
+      queueAsk(
+        {
+          method: 'test.send',
+          kind: 'send-outside',
+          summary: 'Send a test',
+          params: { to },
+          chatSessionId: sessionId,
+          origin: { hostId: 'local', botId, sessionId }
+        },
+        store
+      ).ask
+    const visible = (botId: string, sessionId: string) =>
+      waitingAsks(store)
+        .filter((ask) => askMatchesScope(ask, { botId, sessionId }, null, null))
+        .map((ask) => ask.id)
+    const first = add('assistant', 'chat-a')
+    const second = add('assistant', 'chat-b')
+    const third = add('builder', 'chat-c')
+    expect(visible('assistant', 'chat-a')).toEqual([first.id])
+    expect(visible('assistant', 'chat-b')).toEqual([second.id])
+    expect(visible('builder', 'chat-c')).toEqual([third.id])
+    expect(add('assistant', 'chat-b').id).toBe(second.id)
+    expect(claimAsk(second.id, 'approve', store)?.id).toBe(second.id)
+    expect(claimAsk(first.id, 'approve', store)).toBeNull()
+    expect(claimAsk(third.id, 'decline', store)).toBeNull()
+    finishAsk(second.id, 'done', 'Sent', store)
+    expect(waitingAsks(store)).toEqual([])
+    const fourth = add('assistant', 'chat-a', 'Pat')
+    const fifth = add('builder', 'chat-c', 'Pat')
+    expect(claimAsk(fourth.id, 'decline', store)?.id).toBe(fourth.id)
+    expect(claimAsk(fifth.id, 'approve', store)).toBeNull()
+    expect(add('builder', 'chat-d', 'Pat').status).toBe('declined')
   })
 
   it('runs an approved ask once as stored, and not at all when its target changed', async () => {

@@ -25,6 +25,11 @@ import { noteBotRequestPost } from './orchestration/messaging/bot-request-outcom
 import { connectorPostAttempts } from '../../../external-conversations/connector-post-attempts'
 import { orcaSignInServer } from '../../../bots/orca-sign-in-server'
 import {
+  approvedOutsideConnector,
+  connectorDraftTransport,
+  outsideConnectorDraftRefusal
+} from '../../../fork-assistant/assistant-draft-connector'
+import {
   hostNotSignedIn,
   orcaCloudNeedsSignIn,
   serverSignInSteps,
@@ -221,15 +226,34 @@ export async function actAsBot(
     )
   }
   const signal = context.signal ?? new AbortController().signal
-  const target = runtime.getExternalConversationSeam()?.replyTarget(chatPaneKey(sessionId))
-  const conversation = target ? cloudConversation(target.key) : null
-  const place = verb === 'find' && args.search && !ref ? searchedWorkspace(target?.key) : ref
   const actsFor = await botTurnFor(
     runtime,
     sessionId,
     { verifiedSessionId: sessionCallerOf(context.orchestrationCaller)?.sessionId },
     turn
   )
+  const approvedDraft = approvedOutsideConnector.getStore()
+  if (approvedDraft && !(await approvedDraft.isLatest())) {
+    throw new ConnectorActError(
+      'connector_refused',
+      'The original request is no longer the latest in this chat. Check the thread before sending a reply.'
+    )
+  }
+  const target = runtime.getExternalConversationSeam()?.replyTarget(chatPaneKey(sessionId))
+  const conversation = target ? cloudConversation(target.key) : null
+  const place = verb === 'find' && args.search && !ref ? searchedWorkspace(target?.key) : ref
+  if (approvedDraft) {
+    const refusal =
+      approvedDraft.sessionId !== sessionId || approvedDraft.botId !== bot.id || verb !== 'reply'
+        ? 'Orca could not verify the approved connector action.'
+        : outsideConnectorDraftRefusal(runtime, approvedDraft)
+    if (refusal || !conversation) {
+      throw new ConnectorActError(
+        'connector_refused',
+        refusal ?? 'The original connector thread is unavailable.'
+      )
+    }
+  }
   // A post (its words, or a file and its comment) shows another Orca bot whom its turn acts for.
   // Any other verb says only owner: the cloud believes a host's other answer over its own record.
   const turnFor =
@@ -257,7 +281,7 @@ export async function actAsBot(
     ? connectorPostAttempts.attempted(chatPaneKey(sessionId), args.postId, target?.key.externalId)
     : () => {}
   const answer = await postConnectorAction(
-    cloud,
+    approvedDraft ? connectorDraftTransport(cloud, approvedDraft.account) : cloud,
     {
       botId: bot.id,
       verb,
@@ -274,7 +298,7 @@ export async function actAsBot(
   const certain = answer.ok
     ? !answer.value.ok && answer.value.refusal !== 'post_uncertain'
     : answer.status !== null && answer.status < 500 && answer.error !== 'post_uncertain'
-  if (certain) {
+  if (certain && (!approvedDraft || cloud.signedInAccount() === approvedDraft.account)) {
     refused()
   }
   if (!answer.ok) {

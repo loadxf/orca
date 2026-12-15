@@ -4,6 +4,7 @@ import { orchestrationMailNotice } from '../../shared/agent-session/journal/agen
 import { structuredAgentSessionTurnReply } from '../../shared/agent-session/requests/structured-agent-session-turn-reply'
 import type { JournalSqlReads } from '../native-chat/agent-session-journal/journal-sql-reads'
 import { readOutsideForm } from './assistant-outside-form'
+import type { OutsideConnectorTarget } from './assistant-draft-connector'
 
 function isOutsideTurnInput({ body }: AgentJournalRenderItem): boolean {
   if (
@@ -19,7 +20,9 @@ function isOutsideTurnInput({ body }: AgentJournalRenderItem): boolean {
     return true
   }
   if (body.origin === 'connector') {
-    return !!body.connectorDelivery && body.asker?.role === 'member'
+    return (
+      Boolean(body.connectorDelivery || body.connectorConversation) && body.asker?.role === 'member'
+    )
   }
   const eventAsker = body.origin === 'automation-run' ? body.automationRun?.event?.asker : undefined
   return eventAsker === 'member' || eventAsker === 'other'
@@ -36,6 +39,26 @@ export function deliveredOutsideMail(messages: readonly AgentJournalRenderItem[]
   return notice && source && !anotherSource
     ? { id: source.messageId, mailbox: notice.mailbox }
     : null
+}
+
+function deliveredOutsideConnector(
+  messages: readonly AgentJournalRenderItem[]
+): OutsideConnectorTarget | null {
+  const [opener, other] = messages
+  const body = opener?.body
+  const delivery =
+    body?.kind === 'message' && body.origin === 'connector' ? body.connectorDelivery : undefined
+  if (
+    !opener ||
+    other ||
+    !delivery ||
+    delivery.carried?.length ||
+    delivery.conversation.source !== 'slack'
+  ) {
+    return null
+  }
+  const { account, conversation, deliveryId } = delivery
+  return { account, conversation, deliveryId, openedAt: opener.observedAt }
 }
 
 export async function readOutsideTurnForm(
@@ -70,7 +93,15 @@ export async function readOutsideTurnForm(
     snapshot.items.filter((item) => item.sequence <= cursor.sequence),
     turnItemId
   )
-  return !toolsRan && botProse.trim()
-    ? { form: readOutsideForm(botProse), mail: deliveredOutsideMail(messages) }
-    : null
+  if (toolsRan || !botProse.trim()) {
+    return null
+  }
+  const mail = deliveredOutsideMail(messages)
+  const connector = deliveredOutsideConnector(messages)
+  return {
+    form: readOutsideForm(botProse),
+    openerItemId: opener.itemId,
+    mail: connector ? null : mail,
+    connector: mail ? null : connector
+  }
 }

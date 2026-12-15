@@ -42,6 +42,18 @@ export function readAsks(store: ForkStore = getActiveForkStore()): AssistantAsk[
 
 export type QueuedAsk = { ask: AssistantAsk; repeat: 'waiting' | 'running' | 'declined' | null }
 
+function sameOrigin(a: AssistantAsk['origin'], b: AssistantAsk['origin']): boolean {
+  return a?.hostId === b?.hostId && a?.botId === b?.botId && a?.sessionId === b?.sessionId
+}
+
+function closeWaitingCopies(store: ForkStore, ask: AssistantAsk, outcome: string): void {
+  for (const copy of readAsks(store)) {
+    if (copy.id !== ask.id && copy.fingerprint === ask.fingerprint && copy.status === 'waiting') {
+      store.write(ASK, copy.id, { ...copy, status: 'stale', outcome })
+    }
+  }
+}
+
 export function heldMessage({ ask, repeat }: QueuedAsk): string {
   if (repeat === 'declined') {
     return `Not done: your owner declined this (${ask.id}) in the last day. Don't do it another way; ask them in chat if it still matters.`
@@ -66,12 +78,17 @@ export function queueAsk(
 ): QueuedAsk {
   const fingerprint = askFingerprint(input.method, input.draftTurn?.destinationKey ?? input.params)
   const same = readAsks(store).filter((ask) => ask.fingerprint === fingerprint)
-  const running = input.draftTurn && same.find((ask) => ask.status === 'running')
+  const running = same.find(
+    (ask) => ask.status === 'running' && (input.draftTurn || sameOrigin(ask.origin, input.origin))
+  )
   if (running) {
     return { ask: running, repeat: 'running' }
   }
   const waiting = same.find(
-    (ask) => ask.status === 'waiting' && now - ask.createdAt < ASSISTANT_ASK_STALE_MS
+    (ask) =>
+      ask.status === 'waiting' &&
+      now - ask.createdAt < ASSISTANT_ASK_STALE_MS &&
+      (input.draftTurn || sameOrigin(ask.origin, input.origin))
   )
   if (waiting) {
     const next = input.draftTurn
@@ -140,7 +157,10 @@ export function claimAsk(
     !matches(ask) ||
     ask.status !== 'waiting' ||
     ask.method === 'bots.createOffer' ||
-    now - ask.createdAt >= ASSISTANT_ASK_STALE_MS
+    now - ask.createdAt >= ASSISTANT_ASK_STALE_MS ||
+    readAsks(store).some(
+      (copy) => copy.status === 'running' && copy.fingerprint === ask.fingerprint
+    )
   ) {
     return null
   }
@@ -148,6 +168,7 @@ export function claimAsk(
   const claimed = { ...ask, status, answeredAt: now }
   store.write(ASK, id, claimed)
   if (answer === 'decline') {
+    closeWaitingCopies(store, claimed, 'An identical request was declined.')
     recordActivity({ line: `You declined ${id}: ${ask.summary}` }, store, now)
   }
   return claimed
@@ -157,11 +178,15 @@ export function finishAsk(
   id: string,
   status: Extract<AssistantAskStatus, 'done' | 'failed'>,
   outcome: string,
-  store: ForkStore = getActiveForkStore()
+  store: ForkStore = getActiveForkStore(),
+  mayHaveActed = true
 ): void {
   const ask = store.read(ASK, id)
   if (isAsk(ask)) {
     store.write(ASK, id, { ...ask, status, outcome })
+    if (mayHaveActed) {
+      closeWaitingCopies(store, ask, 'An identical request was approved.')
+    }
     recordActivity(
       { line: `You approved ${id}: ${status === 'done' ? 'done' : `not done (${outcome})`}` },
       store

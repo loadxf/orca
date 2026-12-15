@@ -5,6 +5,7 @@ import type { AgentJournalMessageItem } from '../../shared/agent-session/journal
 
 import type { ConnectorReplyCutJournal } from '../connector-cloud/connector-reply-outbox'
 import { conversationReplyFill } from './external-conversation-reply-fill'
+import * as assistantChatKind from '../fork-assistant/assistant-chat-kind'
 
 import { connectorReplyTurnStamps } from '../../shared/agent-session/journal/journal-connector-reply-turn'
 import { ConnectorReplyOutbox, replyEventsOf } from '../connector-cloud/connector-reply-outbox'
@@ -25,6 +26,22 @@ import {
 // admission writer, recovery and fill, a fake clock. Each case asserts the rows' durable outcome.
 
 installReplyMatrix()
+
+it('keeps a recovered outside draft out of the automatic connector outbox', async () => {
+  const outside = vi.spyOn(assistantChatKind, 'isAssistantOutsideChat').mockReturnValue(true)
+  try {
+    const p = start({ bot: true })
+    admit(p.db, 'outside-draft', asked('d1'))
+    p.show([
+      p.message('outside-draft'),
+      ...p.turn('item:draft', 'outside-draft', 'completed', 'BEGIN REPLY\nPrivate draft\nEND REPLY')
+    ])
+    await p.recovery.boot()
+    expect(p.outcomes()).toEqual({ d1: { outcome: 'quiet', head: 'd1' } })
+  } finally {
+    outside.mockRestore()
+  }
+})
 
 describe('a restart cut, continued at launch', () => {
   it('answers the cut request and its carried send under the original head with the continuation’s words', async () => {

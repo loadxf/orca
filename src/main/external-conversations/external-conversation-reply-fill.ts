@@ -18,6 +18,7 @@ import { isSlackDirectMessage } from '../../shared/connectors/slack-direct-messa
 import type { EmptyTurnRetry } from './external-conversation-reply-empty-retry'
 import type { AgentJournalMessageItem } from '../../shared/agent-session/journal/agent-session-journal-types'
 import { agentJournalSubmissionKey } from '../../shared/agent-session/journal/agent-session-journal-item-key'
+import { holdsConnectorDraft } from '../fork-assistant/assistant-draft-connector'
 
 export type EndedTurnReplies = {
   sessionId: string
@@ -103,6 +104,12 @@ export function conversationReplyFill(
     if (!store || turn.stamps.length === 0) {
       return { covered: new Set(), paused: false }
     }
+    const draft =
+      turn.bot &&
+      !turn.toolsRan &&
+      turn.outcome === 'success' &&
+      turn.stamps.every((stamp) => !stamp.ownerAsked) &&
+      holdsConnectorDraft(turn.sessionId, turn.prose)
     const order = new Map<string, number>()
     const ownerAsked = new Set<string>()
     for (const stamp of turn.stamps) {
@@ -196,10 +203,12 @@ export function conversationReplyFill(
     const fills: JournalConnectorReplyFill[] = []
     for (const row of own) {
       const conversation = JSON.stringify([row.account, row.conversation])
-      const { outcome, prose } = connectorReplyTurnOutcome({
-        ...answeredIn(row),
-        silencedWhole: silencedWhole.get(conversation) === true
-      })
+      const { outcome, prose } = draft
+        ? { outcome: 'quiet' as const, prose: undefined }
+        : connectorReplyTurnOutcome({
+            ...answeredIn(row),
+            silencedWhole: silencedWhole.get(conversation) === true
+          })
       const answerDeliveryId = answers.get(conversation) ?? row.deliveryId
       fills.push({
         account: row.account,

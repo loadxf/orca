@@ -77,4 +77,27 @@ it('reads only the completed turn and never promotes folded mail or the next tur
   })
   await expect(read([directInput], directInput)).resolves.toBeNull()
   await expect(read([opener, directInput])).resolves.toBeNull()
+  const conversation = { source: 'slack', externalId: 'T1:C1:1712.1:UBOT' } as const
+  const stamped: AgentJournalRenderItem = {
+    ...directInput,
+    body: {
+      kind: 'message',
+      role: 'user',
+      blocks: [],
+      origin: 'connector',
+      asker: {
+        source: 'slack',
+        userId: 'U1',
+        name: 'Requester',
+        role: 'member',
+        place: { kind: 'public_channel', id: 'C1' }
+      },
+      connectorDelivery: { conversation, account: 'account', deliveryId: 'delivery-1' }
+    }
+  }
+  await expect(read([stamped], stamped)).resolves.toMatchObject({
+    connector: { conversation, account: 'account', deliveryId: 'delivery-1', openedAt: 1 },
+    mail: null
+  })
+  await expect(read([stamped, opener], stamped)).resolves.toMatchObject({ connector: null })
 })

@@ -31,6 +31,9 @@ export function AssistantAskRows({
                 : t('fork.assistant.asks.originUnavailable', 'Origin chat unavailable')}
             </p>
           ) : null}
+          {ask.approvalUnavailable ? (
+            <p className="mt-0.5 text-xs text-muted-foreground">{ask.approvalUnavailable}</p>
+          ) : null}
           <details className="mt-1 text-xs text-muted-foreground">
             <summary className="w-fit cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               {t('fork.assistant.asks.showCall', 'Show exactly what runs')}
@@ -52,7 +55,7 @@ export function AssistantAskRows({
             <Button
               type="button"
               size="sm"
-              disabled={busy.has(ask.id)}
+              disabled={busy.has(ask.id) || Boolean(ask.approvalUnavailable)}
               onClick={() => onAnswer(ask, 'approve')}
             >
               {t('fork.assistant.asks.approve', 'Approve')}

@@ -145,4 +145,41 @@ describe('a reply names the message it answers', () => {
       db.getAllMessagesForHandle(`run:${run.id}`).filter(({ reply_to }) => reply_to === pending)
     ).toHaveLength(2)
   })
+
+  it('queues one peer draft on its original inbound conversation and lets manual replies follow', async () => {
+    const receive = (id: string) =>
+      db.insertPeerMailMessage({
+        conversationId: 'peer-inbox',
+        peerFingerprint: 'test-pairing',
+        remoteParty: null,
+        message: { id, from: 'Paired sender', to: 'term_helper', subject: id }
+      }).message!
+    const send = (id: string, body: string) =>
+      ORCHESTRATION_REPLY_METHOD.handler({ id, body, from: 'term_helper' }, { runtime })
+    const draft = (id: string, peerConversationId = 'peer-inbox') =>
+      approvedOutsideMail.run(
+        { id, botId: 'assistant', mailbox: 'term_helper', peerConversationId },
+        () => send(id, 'Approved draft')
+      )
+    const pending = receive('pending-peer-message')
+    await expect(draft(pending.id, 'another-conversation')).rejects.toThrow(
+      'could not verify the original local request'
+    )
+    const posted = await Promise.allSettled([draft(pending.id), draft(pending.id)])
+    expect(posted.map((result) => result.status).sort()).toEqual(['fulfilled', 'rejected'])
+    const alreadyAnswered = receive('already-answered-peer-message')
+    await send(alreadyAnswered.id, 'Direct reply')
+    await expect(draft(alreadyAnswered.id)).rejects.toThrow('already sent')
+    await send(pending.id, 'Manual follow-up')
+    const replies = db.db
+      .prepare(
+        "SELECT payload FROM federation_relay_items WHERE dispatch_id = ? AND kind = 'peer_mail' ORDER BY sequence"
+      )
+      .all('peer-inbox')
+    expect(replies.map((row) => JSON.parse(String(row.payload)))).toMatchObject([
+      { replyTo: pending.id, body: 'Approved draft' },
+      { replyTo: alreadyAnswered.id, body: 'Direct reply' },
+      { replyTo: pending.id, body: 'Manual follow-up' }
+    ])
+  })
 })

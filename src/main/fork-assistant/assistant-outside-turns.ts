@@ -8,6 +8,7 @@ import { appendFile, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { AgentJournalCursor } from '../../shared/agent-session/journal/agent-session-journal-identity'
 import type { AgentSessionTurnCompletionEvent } from '../../shared/agent-session/view/agent-session-turn-completion-wire'
+import { chatPaneKey } from '../../shared/agent-session/view/structured-agent-session-projection'
 import { botHomeFolder } from '../bots/bot-home'
 import { botChatReads } from '../bots/bot-chat-reads'
 import { runtimeBotChats } from '../bots/bot-chat-session'
@@ -26,9 +27,21 @@ import { isReviewRun, noteFinishedTurn } from './assistant-review-queue'
 import { countSkillUse, skillsUsed } from './assistant-skill-curator'
 import { forkBotOfSession } from '../fork-bots/fork-session-bot'
 import { ownerCalendarToday } from './assistant-owner-calendar'
-import type { OutsideForm } from './assistant-outside-form'
-import { type deliveredOutsideMail, readOutsideTurnForm } from './assistant-outside-turn-form'
-import { outsideMailDraftRefusal, runApprovedOutsideMail } from './assistant-draft-mail'
+import { readOutsideTurnForm } from './assistant-outside-turn-form'
+import {
+  OUTSIDE_DRAFT_RECOVERY,
+  OUTSIDE_REPLY_ALREADY_SENT,
+  type OutsideMailAction,
+  outsideMailDraftRefusal,
+  outsideMailTarget,
+  runApprovedOutsideReply
+} from './assistant-draft-mail'
+import {
+  connectorDraftKey,
+  connectorDraftProcess,
+  type OutsideConnectorAction,
+  outsideConnectorDraftRefusal
+} from './assistant-draft-connector'
 
 export const NEED_ANSWERED = 'assistant.outsideNeed'
 export const OUTSIDE_REPLY = 'assistant.outsideReply'
@@ -90,8 +103,7 @@ export async function actOnOutsideForm(
   runtime: OrcaRuntimeService,
   assistantId: string,
   sessionId: string,
-  form: OutsideForm,
-  mail: ReturnType<typeof deliveredOutsideMail>,
+  { form, mail, connector }: NonNullable<Awaited<ReturnType<typeof readOutsideTurnForm>>>,
   turn: AgentJournalCursor & { turnId: string }
 ): Promise<string> {
   const announce = runtimeAskAnnouncer(runtime)
@@ -122,20 +134,50 @@ export async function actOnOutsideForm(
   if (form.reply) {
     const db = runtime.getOrchestrationDb()
     const original = mail && db.getMessageById(mail.id)
-    if (!mail || !original) {
-      done.push('Could not match the reply draft to one local request.')
-    } else {
-      const refusal = outsideMailDraftRefusal(db, original, { ...mail, botId: assistantId })
+    if (mail && original) {
+      const target = outsideMailTarget(db, mail)
+      const refusal = outsideMailDraftRefusal(db, original, {
+        ...target,
+        botId: assistantId,
+        sessionId
+      })
       if (refusal) {
-        done.push(refusal)
+        done.push(
+          refusal === OUTSIDE_REPLY_ALREADY_SENT ? refusal : `${refusal} ${OUTSIDE_DRAFT_RECOVERY}`
+        )
       } else {
         ask(
           OUTSIDE_REPLY,
           `Reply to ${clipForOwner(original.from_handle, 80)}: "${clipForOwner(form.reply, 300)}"`,
-          { kind: 'mail', text: form.reply, ...mail },
+          { kind: 'mail', text: form.reply, ...target } satisfies OutsideMailAction,
           mail.id
         )
       }
+    } else if (connector) {
+      const refusal = outsideConnectorDraftRefusal(runtime, {
+        ...connector,
+        sessionId,
+        botId: assistantId
+      })
+      if (refusal) {
+        done.push(refusal)
+      } else {
+        const target = runtime.getExternalConversationSeam()?.replyTarget(chatPaneKey(sessionId))
+        ask(
+          OUTSIDE_REPLY,
+          `Reply in ${clipForOwner(target?.place ?? 'the linked Slack thread', 80)}: "${clipForOwner(form.reply, 300)}"`,
+          {
+            kind: 'connector',
+            text: form.reply,
+            conversation: connector.conversation,
+            deliveryId: connector.deliveryId,
+            processId: connectorDraftProcess
+          } satisfies OutsideConnectorAction,
+          connectorDraftKey(connector)
+        )
+      }
+    } else {
+      done.push(OUTSIDE_DRAFT_RECOVERY)
     }
   }
   if (form.handoff) {
@@ -208,14 +250,10 @@ async function onCompletion(runtime: OrcaRuntimeService, event: AgentSessionTurn
   if (!proposal) {
     return
   }
-  const line = await actOnOutsideForm(
-    runtime,
-    assistantId,
-    sessionId,
-    proposal.form,
-    proposal.mail,
-    { ...journalCursor, turnId }
-  )
+  const line = await actOnOutsideForm(runtime, assistantId, sessionId, proposal, {
+    ...journalCursor,
+    turnId
+  })
   writeInChat(sessionId, { kind: 'status', text: line }, 'assistant-outside')
   recordActivity({ line })
 }
@@ -252,7 +290,7 @@ export const OUTSIDE_ASK_RULES: Readonly<Record<string, AskFirstRule>> = {
     summary: () => '',
     run: async (ask) =>
       active
-        ? runApprovedOutsideMail(active, ask)
+        ? runApprovedOutsideReply(active, ask)
         : { ok: false, message: 'Orca is not ready to send yet.' }
   },
   [OUTSIDE_HANDOFF]: {

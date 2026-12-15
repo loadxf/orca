@@ -33,6 +33,8 @@ export type AssistantAsk = {
   answeredAt?: number
   /** What happened when it ran, or why it did not. */
   outcome?: string
+  /** Desktop read projection. A draft without send proof can still be declined. */
+  approvalUnavailable?: string
 }
 
 /** A line of the assistant's activity list (plan 5.6). */

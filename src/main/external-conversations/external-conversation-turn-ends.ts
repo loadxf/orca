@@ -19,6 +19,7 @@ import type { ConnectorWorkLink } from '../../shared/connector-work-link-contrac
 import { connectorReplyWords } from '../../shared/agent-session/journal/journal-connector-reply-turn'
 import { isSlackDirectMessage } from '../../shared/connectors/slack-direct-message'
 import type { TurnLeave } from './external-conversation-thread-leaves'
+import { holdsConnectorDraft } from '../fork-assistant/assistant-draft-connector'
 export type { SlackMirrorTurn } from './slack-mirror'
 
 export type ChatTurnEnd = {
@@ -266,7 +267,17 @@ function ownerDmAnswer(link: ExternalConversationLink, turn: EndedChatTurn): boo
 /** The words a turn's end carries: a bot's quiet marker carries none, however many turns it ended. */
 export function turnReply(link: ExternalConversationLink, turn: EndedChatTurn): string | undefined {
   const message = turn.lastAssistantMessage
-  return link.bot && message && isQuietBotResult(message) ? undefined : message
+  if (!link.bot || !message) {
+    return message
+  }
+  const opener = turn.opener?.body
+  const draft =
+    !turn.turnToolsRan &&
+    opener?.kind === 'message' &&
+    opener.origin === 'connector' &&
+    opener.asker?.role !== 'owner' &&
+    holdsConnectorDraft(link.sessionId, turn.turnBotProse ?? message)
+  return draft || isQuietBotResult(message) ? undefined : message
 }
 
 /** How a retry of the turn is asked, only when one request opened it (or a continuation of one cut

@@ -28,7 +28,12 @@ import {
   lastProviderCheck
 } from '../../fork-assistant/assistant-provider-check'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
-import { outsideMailDraftRefusal } from '../../fork-assistant/assistant-draft-mail'
+import {
+  OUTSIDE_DRAFT_RECOVERY,
+  OUTSIDE_REPLY_ALREADY_SENT,
+  outsideMailDraftRefusal
+} from '../../fork-assistant/assistant-draft-mail'
+import { connectorDraftProcess } from '../../fork-assistant/assistant-draft-connector'
 import { assistantBotId } from '../../fork-assistant/assistant-mark'
 import { OUTSIDE_REPLY } from '../../fork-assistant/assistant-outside-turns'
 import { forkBotOfSession } from '../../fork-bots/fork-session-bot'
@@ -71,20 +76,50 @@ function askScope(runtime: OrcaRuntimeService, raw: unknown) {
     askMatchesScope(ask, { botId: bot.id, sessionId }, bot.chatSessionId ?? null, assistantBotId())
 }
 
-function draftAlreadyResolved(runtime: OrcaRuntimeService, ask: AssistantAsk): boolean {
-  if (ask.method !== OUTSIDE_REPLY || !ask.draftTurn || !ask.origin) {
+function unboundDraft(ask: AssistantAsk): boolean {
+  if (ask.method !== OUTSIDE_REPLY) {
     return false
+  }
+  const { params } = ask
+  return (
+    !ask.origin?.sessionId ||
+    !ask.draftTurn ||
+    !params ||
+    typeof params !== 'object' ||
+    !('kind' in params) ||
+    (params.kind === 'connector'
+      ? !('processId' in params) || params.processId !== connectorDraftProcess
+      : params.kind !== 'mail' || !('mailbox' in params) || typeof params.mailbox !== 'string')
+  )
+}
+
+function draftMailRefusal(runtime: OrcaRuntimeService, ask: AssistantAsk): string | null {
+  const { params } = ask
+  if (
+    ask.method !== OUTSIDE_REPLY ||
+    !ask.draftTurn ||
+    !ask.origin ||
+    !params ||
+    typeof params !== 'object' ||
+    !('kind' in params) ||
+    params.kind !== 'mail' ||
+    !('mailbox' in params) ||
+    typeof params.mailbox !== 'string'
+  ) {
+    return null
   }
   const id = ask.draftTurn.destinationKey
   const db = runtime.getOrchestrationDb()
   const original = db.getMessageById(id)
-  return Boolean(
-    outsideMailDraftRefusal(db, original, {
-      id,
-      botId: ask.origin.botId,
-      mailbox: original?.to_handle ?? ''
-    })
-  )
+  return outsideMailDraftRefusal(db, original, {
+    id,
+    botId: ask.origin.botId,
+    sessionId: ask.origin.sessionId ?? undefined,
+    mailbox: params.mailbox,
+    ...('peerConversationId' in params && typeof params.peerConversationId === 'string'
+      ? { peerConversationId: params.peerConversationId }
+      : {})
+  })
 }
 
 export function registerAssistantAskHandlers(
@@ -94,7 +129,18 @@ export function registerAssistantAskHandlers(
   ipc.handle('forkBots:listAsks', (event: IpcMainInvokeEvent, scope: unknown): AssistantAsk[] => {
     const matches = runtime && fromOwnerWindow(event) ? askScope(runtime, scope) : null
     return runtime && matches
-      ? waitingAsks().filter((ask) => matches(ask) && !draftAlreadyResolved(runtime, ask))
+      ? waitingAsks().flatMap((ask) => {
+          if (!matches(ask)) {
+            return []
+          }
+          const refusal = unboundDraft(ask)
+            ? OUTSIDE_DRAFT_RECOVERY
+            : draftMailRefusal(runtime, ask)
+          if (refusal === OUTSIDE_REPLY_ALREADY_SENT) {
+            return []
+          }
+          return [refusal ? { ...ask, approvalUnavailable: refusal } : ask]
+        })
       : []
   })
   ipc.handle('forkBots:listActivity', (event: IpcMainInvokeEvent) =>
@@ -199,6 +245,13 @@ export function registerAssistantAskHandlers(
     }
     const matches = askScope(runtime, args.scope)
     const version = 'version' in args ? args.version : undefined
+    if (
+      choice === 'approve' &&
+      matches &&
+      readAsks().some((row) => row.id === id && matches(row) && unboundDraft(row))
+    ) {
+      return { ok: false, message: OUTSIDE_DRAFT_RECOVERY }
+    }
     const ask =
       matches &&
       claimAsk(

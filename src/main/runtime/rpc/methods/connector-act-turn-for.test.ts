@@ -3,6 +3,9 @@ import type {
   AgentJournalRenderItem,
   AgentJournalSubmission
 } from '../../../../shared/agent-session/journal/agent-session-journal-types'
+import { runApprovedOutsideConnector } from '../../../fork-assistant/assistant-draft-connector'
+import type { ReplyTarget } from '../../../external-conversations/external-conversation-types'
+import { ConnectorAct } from '../../../../shared/rpc-contract/connectors/connector-params'
 
 const { postConnectorAction, journal } = vi.hoisted(() => {
   const journal: { items: unknown[]; submissions: unknown[]; actsFor: unknown[] } = {
@@ -94,7 +97,7 @@ function runningTurn(opener: unknown, sent: boolean, steered: unknown[] = []) {
     : []
 }
 
-function context(callerSessionId?: string) {
+function context(callerSessionId?: string, exactReply?: () => ReplyTarget) {
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: an action reaches the cloud reading only these runtime fields.
   return {
     runtime: {
@@ -102,13 +105,16 @@ function context(callerSessionId?: string) {
       lookAround: { botOfTidyUp: () => null, botOfLook: () => null },
       getConnectorCloud: () => ({
         cloudFeatures: () => new Set(['actions']),
-        status: () => 'ready'
+        status: () => 'ready',
+        signedInAccount: () => 'account'
       }),
       getExternalConversationSeam: () => ({
-        replyTarget: () => ({
-          key: { source: 'slack', externalId: 'T1:C1:1712.1:UBOT' },
-          turnId: 2
-        })
+        replyTarget:
+          exactReply ??
+          (() => ({
+            key: { source: 'slack', externalId: 'T1:C1:1712.1:UBOT' },
+            turnId: 2
+          }))
       }),
       getOrchestrationDb: () => ({
         getBotConversationActsFor: () => ({ actsFor: journal.actsFor }),
@@ -130,6 +136,67 @@ function context(callerSessionId?: string) {
       : {})
   } as unknown as Parameters<typeof CONNECTOR_ACT_METHOD.handler>[1]
 }
+
+it('refuses a changed thread or nested connector refusal and never sends a draft twice', async () => {
+  runningTurn(fromDana, false)
+  const conversation = { source: 'slack', externalId: 'T1:C1:1712.1:UBOT' } as const
+  const draft = {
+    sessionId: CHAT,
+    botId: 'bot-1',
+    account: 'account',
+    deliveryId: 'original-delivery',
+    conversation,
+    openedAt: 1
+  }
+  const exactTarget: ReplyTarget = {
+    key: conversation,
+    place: 'original thread',
+    bot: { kind: 'bot', botId: 'bot-1' },
+    turnId: null,
+    worktreeId: 'home'
+  }
+  let target = exactTarget
+  let latest = true
+  const ctx = context(undefined, () => target)
+  const approve = () =>
+    runApprovedOutsideConnector(
+      ctx.runtime,
+      draft,
+      'Approved text',
+      async () => latest,
+      async (_method, params) => ({
+        ok: true,
+        result: await CONNECTOR_ACT_METHOD.handler(ConnectorAct.parse(params), ctx)
+      })
+    )
+  postConnectorAction.mockReset()
+  target = { ...target, key: { ...conversation, externalId: 'different-thread' } }
+  await expect(approve()).resolves.toMatchObject({ ok: false })
+  expect(postConnectorAction).not.toHaveBeenCalled()
+  target = exactTarget
+  latest = false
+  await expect(approve()).rejects.toThrow('no longer the latest')
+  expect(postConnectorAction).not.toHaveBeenCalled()
+  latest = true
+  postConnectorAction.mockResolvedValueOnce({
+    ok: true,
+    value: { ok: false, refusal: 'not_connected', message: 'Connection unavailable' }
+  })
+  await expect(approve()).resolves.toEqual({ ok: false, message: 'Connection unavailable' })
+  postConnectorAction.mockResolvedValueOnce({
+    ok: true,
+    value: { ok: true, result: { queued: true } }
+  })
+  await expect(approve()).resolves.toMatchObject({
+    ok: true,
+    line: 'Orca queued the approved reply.'
+  })
+  await expect(approve()).resolves.toMatchObject({ ok: false })
+  expect(postConnectorAction).toHaveBeenCalledTimes(2)
+  const [first, second] = postConnectorAction.mock.calls
+  expect(first?.[1].args.postId).toMatch(/^assistant-draft-[0-9a-f]{64}$/)
+  expect(first?.[1].args.postId).toBe(second?.[1].args.postId)
+})
 
 async function readSends(callerSessionId?: string): Promise<unknown> {
   return sends('read', callerSessionId)

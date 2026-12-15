@@ -18,7 +18,7 @@ export async function runApprovedAsk(
     ?.recheck?.(ask, call)
     .catch((error: unknown) => `Orca couldn't check it: ${String(error)}`)
   if (changed) {
-    finishAsk(ask.id, 'failed', changed, store)
+    finishAsk(ask.id, 'failed', changed, store, false)
     return `Your owner approved ${ask.id}, but ${changed} It was not done; ask again if it still matters.`
   }
   const result = await (rule?.run ? rule.run(ask) : call(ask.method, ask.params)).catch(
