@@ -244,6 +244,7 @@ describe('status sweep archive vs input admission race (S4 / N1)', () => {
     const runtime = makeFakeArchiveRuntime(() => [])
     const h = createSweepFixtureHarness()
 
+    const events: string[] = []
     let enteredInLaneAdmit: (() => void) | undefined
     const inLaneAdmitEntered = new Promise<void>((resolve) => {
       enteredInLaneAdmit = resolve
@@ -280,9 +281,12 @@ describe('status sweep archive vs input admission race (S4 / N1)', () => {
           chatId,
           now: SWEEP_TEST_NOW + 6000,
           admitArchive: async (work) => {
+            events.push('admit-entered')
             enteredInLaneAdmit?.()
             await allowInLaneAdmitToFinish
-            return options!.admitArchive!(work)
+            const verdict = await options!.admitArchive!(work)
+            events.push('admit-finished')
+            return verdict
           }
         })
     }
@@ -323,15 +327,18 @@ describe('status sweep archive vs input admission race (S4 / N1)', () => {
       .send(REST_TEST_CALLER, restTestSend('Arrived during archive critical section', fence))
       .then((res) => {
         lateSendSettled = true
+        events.push('late-send-settled')
         return res
       })
 
-    await new Promise((resolve) => setTimeout(resolve, 25))
+    await Promise.resolve()
+    await Promise.resolve()
     expect(lateSendSettled).toBe(false)
 
     releaseInLaneAdmit?.()
 
     const [archiveResult, lateSendResult] = await Promise.all([archivePromise, lateSendPromise])
+    expect(events).toEqual(['admit-entered', 'admit-finished', 'late-send-settled'])
     expect(archiveResult.chat).toMatchObject({
       outcome: 'confirmed_autoarchived',
       archiveConfirmation: {
