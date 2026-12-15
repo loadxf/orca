@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type {
   ForkStatusSweepPreviewResult,
-  ForkStatusSweepRunResult
+  ForkStatusSweepRunResult,
+  ForkStatusSweepRunState
 } from '../../shared/fork-bots/fork-status-sweep'
 import { findCommandSpec, isCommandGroup } from '../arguments/args'
 import { formatGroupHelp } from '../discovery/help'
@@ -11,8 +12,10 @@ import {
   FORK_BOT_STATUS_SWEEP_HANDLERS,
   formatStatusSweepPreview,
   formatStatusSweepRun,
+  formatStatusSweepRunState,
   parseStatusSweepCommonParams,
-  parseStatusSweepRunParams
+  parseStatusSweepRunParams,
+  parseStatusSweepStatusParams
 } from './bot-status-sweep'
 
 const PREVIEW_RESULT: ForkStatusSweepPreviewResult = {
@@ -136,16 +139,18 @@ afterEach(() => {
 })
 
 describe('orca bot status-sweep CLI spec, flags, and handlers', () => {
-  it('registers preview and run specs under the bot status-sweep command group', () => {
+  it('registers preview, run, and status specs under the bot status-sweep command group', () => {
     expect(isCommandGroup(COMMAND_SPECS, ['bot', 'status-sweep'])).toBe(true)
     expect(findCommandSpec(COMMAND_SPECS, ['bot', 'status-sweep', 'preview'])).toBeDefined()
     expect(findCommandSpec(COMMAND_SPECS, ['bot', 'status-sweep', 'run'])).toBeDefined()
+    expect(findCommandSpec(COMMAND_SPECS, ['bot', 'status-sweep', 'status'])).toBeDefined()
     const help = formatGroupHelp(COMMAND_SPECS, ['bot', 'status-sweep'])
     expect(help).toContain('preview')
     expect(help).toContain('run')
+    expect(help).toContain('status')
   })
 
-  it('validates --kind, --session, --dormant-hours, and --timeout-seconds flags strictly', () => {
+  it('validates --kind, --session, --dormant-hours, --timeout-seconds, --run-id, and --wait flags strictly', () => {
     expect(
       parseStatusSweepCommonParams(
         new Map<string, string | boolean>([
@@ -164,6 +169,15 @@ describe('orca bot status-sweep CLI spec, flags, and handlers', () => {
       parseStatusSweepRunParams(new Map<string, string | boolean>([['timeout-seconds', '120']]))
     ).toEqual({ timeoutMs: 120_000 })
 
+    expect(
+      parseStatusSweepStatusParams(
+        new Map<string, string | boolean>([
+          ['run-id', 'run-abc'],
+          ['wait', true]
+        ])
+      )
+    ).toEqual({ runId: 'run-abc', wait: true })
+
     expect(() =>
       parseStatusSweepCommonParams(new Map<string, string | boolean>([['kind', 'invalid']]))
     ).toThrow('--kind must be bot or agent')
@@ -177,12 +191,52 @@ describe('orca bot status-sweep CLI spec, flags, and handlers', () => {
     ).toThrow('--timeout-seconds must be at most')
   })
 
-  it('dispatches preview and run RPC calls and prints machine-readable JSON and human summaries', async () => {
+  it('dispatches preview and bounded-poll tracked run/status RPC calls without single-RPC timeout loss', async () => {
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => undefined)
-    const call = vi.fn(async (method: string) => ({
-      ok: true as const,
-      result: method === 'bots.fork.previewStatusSweep' ? PREVIEW_RESULT : RUN_RESULT
-    }))
+    const runId = 'run-sweep-123'
+    const runResultWithId: ForkStatusSweepRunResult = { ...RUN_RESULT, runId }
+    const runningState1: ForkStatusSweepRunState = {
+      runId,
+      status: 'running',
+      revision: 1,
+      startedAt: RUN_RESULT.startedAt,
+      finishedAt: null,
+      caller: PREVIEW_RESULT.caller,
+      progress: { completed: 0, total: 5, dispatched: 0 }
+    }
+    const runningState2: ForkStatusSweepRunState = {
+      ...runningState1,
+      revision: 2,
+      progress: { completed: 3, total: 5, dispatched: 3 }
+    }
+    const completedState: ForkStatusSweepRunState = {
+      runId,
+      status: 'completed',
+      revision: 3,
+      startedAt: RUN_RESULT.startedAt,
+      finishedAt: RUN_RESULT.finishedAt,
+      caller: PREVIEW_RESULT.caller,
+      progress: { completed: 1, total: 1, dispatched: 1 },
+      result: runResultWithId
+    }
+
+    let statusPollCount = 0
+    const call = vi.fn(async (method: string) => {
+      if (method === 'bots.fork.previewStatusSweep') {
+        return { ok: true as const, result: PREVIEW_RESULT }
+      }
+      if (method === 'bots.fork.startStatusSweep') {
+        return { ok: true as const, result: runningState1 }
+      }
+      if (method === 'bots.fork.statusSweepStatus') {
+        statusPollCount += 1
+        if (statusPollCount === 1) {
+          return { ok: true as const, result: runningState2 }
+        }
+        return { ok: true as const, result: completedState }
+      }
+      throw new Error(`Unexpected method ${method}`)
+    })
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: status-sweep CLI handlers only invoke client.call.
     const client = { call } as unknown as HandlerContext['client']
 
@@ -214,15 +268,52 @@ describe('orca bot status-sweep CLI spec, flags, and handlers', () => {
     })
 
     expect(call).toHaveBeenCalledWith(
-      'bots.fork.runStatusSweep',
+      'bots.fork.startStatusSweep',
       { sessionIds: ['aaaaaaa1-1111-4111-8111-111111111111'], timeoutMs: 90_000 },
-      expect.objectContaining({ timeoutMs: expect.any(Number) })
+      expect.objectContaining({ timeoutMs: 60_000 })
+    )
+    expect(call).toHaveBeenCalledWith(
+      'bots.fork.statusSweepStatus',
+      { runId, afterRevision: 1, waitMs: 25_000 },
+      expect.objectContaining({ timeoutMs: 45_000 })
+    )
+    expect(call).toHaveBeenCalledWith(
+      'bots.fork.statusSweepStatus',
+      { runId, afterRevision: 2, waitMs: 25_000 },
+      expect.objectContaining({ timeoutMs: 45_000 })
     )
     const runJson = JSON.parse(String(logSpy.mock.calls[0]?.[0]))
+    expect(runJson.result.runId).toBe(runId)
     expect(runJson.result.counts.confirmed_autoarchived).toBe(1)
     expect(runJson.result.chats[0].archiveConfirmation.confirmed).toBe(true)
 
+    logSpy.mockClear()
+    statusPollCount = 0
+    await FORK_BOT_STATUS_SWEEP_HANDLERS['bot status-sweep status']!({
+      flags: new Map<string, string | boolean>([['run-id', runId]]),
+      client,
+      cwd: '.',
+      json: false
+    })
+    expect(logSpy.mock.calls[0]?.[0]).toContain('3/5 chats accounted')
+
+    logSpy.mockClear()
+    await FORK_BOT_STATUS_SWEEP_HANDLERS['bot status-sweep status']!({
+      flags: new Map<string, string | boolean>([
+        ['run-id', runId],
+        ['wait', true]
+      ]),
+      client,
+      cwd: '.',
+      json: true
+    })
+    const statusWaitJson = JSON.parse(String(logSpy.mock.calls[0]?.[0]))
+    expect(statusWaitJson.result.runId).toBe(runId)
+    expect(statusWaitJson.result.counts.confirmed_autoarchived).toBe(1)
+
     expect(formatStatusSweepPreview(PREVIEW_RESULT)).toContain('1 eligible (1 bot, 0 agent)')
     expect(formatStatusSweepRun(RUN_RESULT)).toContain('1 confirmed_autoarchived')
+    expect(formatStatusSweepRunState(runningState2)).toContain('3/5 chats accounted')
+    expect(formatStatusSweepRunState(completedState)).toContain('1 confirmed_autoarchived')
   })
 })

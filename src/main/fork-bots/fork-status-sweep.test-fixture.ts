@@ -3,7 +3,11 @@ import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
 } from '../../shared/execution-host/execution-host'
-import { parseFinishReviewReply } from '../../shared/fork-bots/fork-chat-actions'
+import { normalizePromptField } from '../../shared/agent-status/contracts/agent-status-field-normalization'
+import {
+  FINISH_REVIEW_PROMPT,
+  parseFinishReviewReply
+} from '../../shared/fork-bots/fork-chat-actions'
 import type { AgentSessionConversationView } from '../../shared/agent-session/lifecycle/leases/agent-session-conversation-view'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import type { ForkCaller } from './fork-caller'
@@ -11,9 +15,14 @@ import type { StoredChatArchive } from './fork-chat-archive'
 import {
   acquireFinishReviewSlot,
   isFinishReviewInFlight,
-  type FinishReviewHost
+  type FinishReviewHost,
+  type NativeFinishReviewTurn
 } from './fork-finish-chat'
-import type { StatusSweepDeps } from './fork-status-sweep'
+import {
+  protectedSweepChatReason,
+  type RemoteHostScopeListing,
+  type StatusSweepDeps
+} from './fork-status-sweep-deps'
 
 export const HOUR_MS = 60 * 60 * 1000
 export const SWEEP_TEST_NOW = Date.UTC(2026, 11, 15, 12, 0, 0)
@@ -153,8 +162,11 @@ export function createSweepFixtureHarness(initialRecords: AgentSessionConversati
   const lookAroundSessions = new Set<string>()
   const protectedSessions = new Map<string, string>()
   const closedTabs = new Set<string>()
+  const postReviewActivitySessions = new Set<string>()
+  let remoteHostsListing: RemoteHostScopeListing = { hosts: [] }
   let storeAvailable = true
   let hostAvailable = true
+  let reviewCounter = 0
 
   const bots = [
     {
@@ -186,11 +198,40 @@ export function createSweepFixtureHarness(initialRecords: AgentSessionConversati
     }
   } as unknown as FinishReviewHost
 
-  const executeReview = vi.fn<StatusSweepDeps['executeReview']>(async () => ({
-    kind: 'answered',
-    reply: 'ALL_COMPLETE',
-    verdict: parseFinishReviewReply('ALL_COMPLETE')
-  }))
+  const makeReviewTurn = (
+    sessionId: string,
+    dispatchedAt = clock,
+    completedAt = clock + 1000
+  ): NativeFinishReviewTurn => {
+    reviewCounter += 1
+    const clientMessageId = `review-${sessionId}-${reviewCounter}`
+    const existing = recordsById.get(sessionId)
+    if (existing) {
+      recordsById.set(sessionId, {
+        ...existing,
+        lastTurn: {
+          state: 'settled',
+          outcome: 'success',
+          at: dispatchedAt,
+          prompt: normalizePromptField(FINISH_REVIEW_PROMPT),
+          reply: 'ALL_COMPLETE'
+        }
+      })
+    }
+    return { clientMessageId, dispatchedAt, completedAt }
+  }
+
+  const executeReview = vi.fn<StatusSweepDeps['executeReview']>(async (_host, sessionId) => {
+    const dispatchedAt = clock
+    clock += 1000
+    const reviewTurn = makeReviewTurn(sessionId, dispatchedAt, clock)
+    return {
+      kind: 'answered',
+      reply: 'ALL_COMPLETE',
+      verdict: parseFinishReviewReply('ALL_COMPLETE'),
+      reviewTurn
+    }
+  })
 
   const archiveChat = vi.fn<StatusSweepDeps['archiveChat']>(async (sessionId, chatId) => {
     const archivedAt = clock
@@ -210,13 +251,16 @@ export function createSweepFixtureHarness(initialRecords: AgentSessionConversati
     orchestrationDb: () => null,
     ensureHost: async () => (hostAvailable ? fixtureHost : null),
     sessionRecords: () => (storeAvailable ? store : null),
+    listRemoteHosts: async () => remoteHostsListing,
     readChatArchive: (chatId) => archives.get(chatId) ?? null,
     isWorkerSession: (sessionId, chatId) =>
       workerSessions.has(sessionId) || workerSessions.has(chatId),
-    isProtectedChat: (_record, chatId) => protectedSessions.get(chatId) ?? null,
+    isProtectedChat: (record, chatId) =>
+      protectedSessions.get(chatId) ?? protectedSweepChatReason(record, chatId),
     isChatIdle: (_host, sessionId) => !busySessions.has(sessionId),
     isChatWorking: async (_host, sessionId) => workingSessions.has(sessionId),
     hasQueuedCards: async (_host, sessionId) => queuedSessions.has(sessionId),
+    hasPostReviewActivity: async (_host, sessionId) => postReviewActivitySessions.has(sessionId),
     hasActiveChildWorkers: (chatId, sessionId) =>
       activeWorkerParents.has(chatId) || activeWorkerParents.has(sessionId),
     isReviewInFlight: (...keys) => isFinishReviewInFlight(...keys),
@@ -237,8 +281,13 @@ export function createSweepFixtureHarness(initialRecords: AgentSessionConversati
     lookAroundSessions,
     protectedSessions,
     closedTabs,
+    postReviewActivitySessions,
     executeReview,
     archiveChat,
+    makeReviewTurn,
+    setRemoteHostsListing: (listing: RemoteHostScopeListing) => {
+      remoteHostsListing = listing
+    },
     setClock: (next: number) => {
       clock = next
     },

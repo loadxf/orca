@@ -1,6 +1,5 @@
 // Post-review archive confirmation step for Get Status sweeps: verifies review evidence, guards
 // against concurrent activity, runs native archive, and confirms archived state via readback.
-import { FINISH_REVIEW_PROMPT } from '../../shared/fork-bots/fork-chat-actions'
 import type {
   ForkStatusSweepArchiveConfirmation,
   ForkStatusSweepChatBase,
@@ -8,7 +7,8 @@ import type {
   ForkStatusSweepReviewEvidence,
   ForkStatusSweepRunChat
 } from '../../shared/fork-bots/fork-status-sweep'
-import type { FinishReviewHost } from './fork-finish-chat'
+import { clearedInto } from '../runtime/orchestration/addressing/session-lineage/structured-session-lineage'
+import type { FinishReviewHost, NativeFinishReviewTurn } from './fork-finish-chat'
 import type { StatusSweepDeps } from './fork-status-sweep-deps'
 import { isChatArchivedNow } from './fork-status-sweep-eligibility'
 
@@ -42,12 +42,12 @@ export function makeArchiveConfirmation(args: {
 export async function archiveAfterVerifiedReview(args: {
   entryBase: ForkStatusSweepChatBase
   recheckSummary: ForkStatusSweepRecheck
-  preDispatchLastActiveAt: number | null
+  reviewTurn: NativeFinishReviewTurn
   reply: string
   host: FinishReviewHost
   deps: StatusSweepDeps
 }): Promise<SweepArchiveStepResult> {
-  const { entryBase, recheckSummary, preDispatchLastActiveAt, reply, host, deps } = args
+  const { entryBase, recheckSummary, reviewTurn, reply, host, deps } = args
   const { chatId, sessionId } = entryBase
   const notArchived = (mismatch?: string) =>
     makeArchiveConfirmation({
@@ -107,12 +107,9 @@ export async function archiveAfterVerifiedReview(args: {
   }
 
   const postReviewRecord = deps.sessionRecords()?.getRecord(sessionId) ?? null
-  const nonReviewActivityArrived = Boolean(
-    postReviewRecord?.lastTurn &&
-    postReviewRecord.lastTurn.prompt !== FINISH_REVIEW_PROMPT &&
-    preDispatchLastActiveAt !== null &&
-    postReviewRecord.lastTurn.at > preDispatchLastActiveAt
-  )
+  const recordMissingOrCleared = !postReviewRecord || clearedInto(postReviewRecord) !== null
+  const nonReviewActivityArrived =
+    recordMissingOrCleared || (await deps.hasPostReviewActivity(host, sessionId, reviewTurn))
   if (
     nonReviewActivityArrived ||
     !deps.isChatIdle(host, sessionId) ||
@@ -135,8 +132,9 @@ export async function archiveAfterVerifiedReview(args: {
     }
   }
 
+  let archived: { sessionId: string; chatId: string; archivedAt: number }
   try {
-    await deps.archiveChat(sessionId, chatId)
+    archived = await deps.archiveChat(sessionId, chatId)
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     const readback = deps.readChatArchive(chatId)
@@ -151,7 +149,7 @@ export async function archiveAfterVerifiedReview(args: {
         archiveConfirmation: makeArchiveConfirmation({
           attempted: true,
           confirmed: false,
-          archivedAfterReadback: readback !== null,
+          archivedAfterReadback: readback !== null && readback.sessionId === sessionId,
           chatId,
           sessionId,
           archivedAt: readback?.archivedAt ?? null,
@@ -164,9 +162,16 @@ export async function archiveAfterVerifiedReview(args: {
 
   const verifiedAt = deps.now()
   const readback = deps.readChatArchive(chatId)
-  if (!readback) {
-    const mismatch =
-      'Archive call returned, but post-action archive-state readback did not confirm chat is archived.'
+  const readbackMatches =
+    readback !== null &&
+    archived.sessionId === sessionId &&
+    archived.chatId === chatId &&
+    readback.sessionId === sessionId &&
+    readback.archivedAt === archived.archivedAt
+  if (!readbackMatches) {
+    const mismatch = !readback
+      ? 'Archive call returned, but post-action archive-state readback did not confirm chat is archived.'
+      : `Archive readback mismatch: expected sessionId=${sessionId} chatId=${chatId} archivedAt=${archived.archivedAt}, got sessionId=${readback.sessionId} archivedAt=${readback.archivedAt} (returned chatId=${archived.chatId} sessionId=${archived.sessionId}).`
     return {
       chat: {
         ...entryBase,
@@ -181,7 +186,7 @@ export async function archiveAfterVerifiedReview(args: {
           archivedAfterReadback: false,
           chatId,
           sessionId,
-          archivedAt: null,
+          archivedAt: readback?.archivedAt ?? null,
           verifiedAt,
           mismatch
         })

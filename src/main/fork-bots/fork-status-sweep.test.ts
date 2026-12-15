@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  FINISH_REVIEW_PROMPT,
-  parseFinishReviewReply
-} from '../../shared/fork-bots/fork-chat-actions'
+import { parseFinishReviewReply } from '../../shared/fork-bots/fork-chat-actions'
 import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
 import { previewStatusSweep, runStatusSweep } from './fork-status-sweep'
 import {
@@ -86,7 +83,12 @@ describe('status sweep run outcomes, confirmation evidence, recheck, deduplicati
     h.executeReview.mockImplementation(async (_host, sessionId) => {
       if (sessionId === openWorkId) {
         const reply = 'Still Open\n- Merge PR #42\n- Verify staging logs'
-        return { kind: 'answered', reply, verdict: parseFinishReviewReply(reply) }
+        return {
+          kind: 'answered',
+          reply,
+          verdict: parseFinishReviewReply(reply),
+          reviewTurn: h.makeReviewTurn(sessionId)
+        }
       }
       if (sessionId === pendingId) {
         return {
@@ -98,16 +100,23 @@ describe('status sweep run outcomes, confirmation evidence, recheck, deduplicati
         return {
           kind: 'failed',
           code: 'finish_review_failed',
-          message: 'finish_review_failed: the Finalize review did not complete cleanly.'
+          message: 'finish_review_failed: the Finalize review did not complete cleanly.',
+          sent: true
         }
       }
       if (sessionId === missingEvidenceId) {
-        return { kind: 'answered', reply: '   ', verdict: { outcome: 'complete' } }
+        return {
+          kind: 'answered',
+          reply: '   ',
+          verdict: { outcome: 'complete' },
+          reviewTurn: h.makeReviewTurn(sessionId)
+        }
       }
       return {
         kind: 'answered',
         reply: 'ALL_COMPLETE',
-        verdict: parseFinishReviewReply('ALL_COMPLETE')
+        verdict: parseFinishReviewReply('ALL_COMPLETE'),
+        reviewTurn: h.makeReviewTurn(sessionId)
       }
     })
 
@@ -268,11 +277,13 @@ describe('status sweep run outcomes, confirmation evidence, recheck, deduplicati
             lastPrompt: 'Wait, do not archive yet'
           })
         )
+        h.postReviewActivitySessions.add(activeMidReviewId)
       }
       return {
         kind: 'answered',
         reply: 'ALL_COMPLETE',
-        verdict: parseFinishReviewReply('ALL_COMPLETE')
+        verdict: parseFinishReviewReply('ALL_COMPLETE'),
+        reviewTurn: h.makeReviewTurn(sessionId)
       }
     })
 
@@ -299,7 +310,6 @@ describe('status sweep run outcomes, confirmation evidence, recheck, deduplicati
       skippedAtRecheck: 1,
       skippedBeforeArchive: 1
     })
-    expect(FINISH_REVIEW_PROMPT.length).toBeGreaterThan(0)
   })
 
   it('deduplicates repeated/lineage-alias targets and prevents overlapping sweeps from double-dispatching', async () => {
@@ -335,7 +345,8 @@ describe('status sweep run outcomes, confirmation evidence, recheck, deduplicati
         return {
           kind: 'answered',
           reply: 'ALL_COMPLETE',
-          verdict: parseFinishReviewReply('ALL_COMPLETE')
+          verdict: parseFinishReviewReply('ALL_COMPLETE'),
+          reviewTurn: h.makeReviewTurn(clearedSuccessorId)
         }
       })
     })

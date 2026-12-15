@@ -161,6 +161,7 @@ export async function runSweepForChat(args: {
 
     const execution = await deps.executeReview(host, sessionId, {
       timeoutMs,
+      now: deps.now,
       beforeDispatch: async () => {
         if (isChatArchivedNow(deps, chatId, sessionId)) {
           return 'chat_archived_concurrently: chat was archived before dispatch.'
@@ -237,7 +238,7 @@ export async function runSweepForChat(args: {
 
     if (execution.kind === 'failed') {
       return {
-        dispatched: true,
+        dispatched: execution.sent,
         chat: {
           ...entryBase,
           outcome: 'failed',
@@ -274,7 +275,7 @@ export async function runSweepForChat(args: {
     const archived = await archiveAfterVerifiedReview({
       entryBase,
       recheckSummary,
-      preDispatchLastActiveAt,
+      reviewTurn: execution.reviewTurn,
       reply: execution.reply,
       host,
       deps

@@ -27,6 +27,10 @@ const COMMAND_SCOPED_FLAG_HELP: Record<string, Record<string, string>> = {
     'timeout-seconds':
       '--timeout-seconds <s>  Per-chat native review timeout in seconds (default: 180, max: 900)'
   },
+  'bot status-sweep status': {
+    'run-id': '--run-id <id>          Tracked status sweep run ID (defaults to active/latest run)',
+    wait: '--wait                 Wait via bounded polls until the sweep completes and print its report'
+  },
   'bot item add': {
     title: BOT_ITEM_TITLE_HELP,
     for: '--for bot:<name>       Make the item for another bot'

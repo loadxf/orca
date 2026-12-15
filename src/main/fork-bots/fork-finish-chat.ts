@@ -31,11 +31,22 @@ const inFlightFinishes = new Set<string>()
 
 export type FinishReviewHost = Awaited<ReturnType<typeof requireStructuredHost>>
 
+export type NativeFinishReviewTurn = {
+  clientMessageId: string
+  dispatchedAt: number
+  completedAt: number
+}
+
 export type NativeFinishReviewExecution =
-  | { kind: 'answered'; reply: string; verdict: FinishReviewVerdict }
+  | {
+      kind: 'answered'
+      reply: string
+      verdict: FinishReviewVerdict
+      reviewTurn: NativeFinishReviewTurn
+    }
   | { kind: 'timed_out'; reason: string }
   | { kind: 'busy'; reason: string }
-  | { kind: 'failed'; code: string; message: string }
+  | { kind: 'failed'; code: string; message: string; sent: boolean }
 
 class FinishReviewBusyError extends Error {
   constructor(message: string) {
@@ -131,16 +142,19 @@ export async function executeNativeFinishReview(
   sessionId: string,
   options?: {
     timeoutMs?: number
+    now?: () => number
     /** Runs inside the chat's write order right before dispatch; return a reason string to refuse as busy. */
     beforeDispatch?: () => Promise<string | null>
   }
 ): Promise<NativeFinishReviewExecution> {
   const timeoutMs = options?.timeoutMs ?? FINISH_REVIEW_TIMEOUT_MS
+  const now = options?.now ?? Date.now
   const body = { ...botMessageBody(FINISH_REVIEW_PROMPT), origin: 'card-answer' as const }
   // Watching starts before the send, so a review that ends before the send returns still counts.
   const turns = watchBotTurnEnds(host)
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
+    const dispatchedAt = now()
     let outcome: StructuredSessionTurnOutcome
     try {
       outcome = await sendAgentTurn({
@@ -150,7 +164,7 @@ export async function executeNativeFinishReview(
         callerKey: CALLER_KEY,
         turn: {
           body,
-          operationId: mintAgentSessionOperationId(Date.now()),
+          operationId: mintAgentSessionOperationId(dispatchedAt),
           expectedRuntimeFence: host.deps.store.requireWritableRecord(sessionId).lease.runtimeFence,
           delivery: 'queue',
           // Asked again in the chat's write order, so a message that reached it meanwhile refuses this.
@@ -177,7 +191,8 @@ export async function executeNativeFinishReview(
       return {
         kind: 'failed',
         code: errorCodeOf(message, 'finish_dispatch_failed'),
-        message
+        message,
+        sent: false
       }
     }
     if (outcome.kind === 'queued') {
@@ -190,7 +205,8 @@ export async function executeNativeFinishReview(
       return {
         kind: 'failed',
         code: outcome.refusal.code ?? errorCodeOf(message, 'finish_refused'),
-        message
+        message,
+        sent: false
       }
     }
     if (outcome.kind === 'sent' && outcome.submission?.dispatchState === 'rejected') {
@@ -198,7 +214,8 @@ export async function executeNativeFinishReview(
       return {
         kind: 'failed',
         code: errorCodeOf(message, 'finish_rejected'),
-        message
+        message,
+        sent: false
       }
     }
     const ended = await Promise.race<BotTurnEnd | 'timed_out'>([
@@ -228,13 +245,23 @@ export async function executeNativeFinishReview(
     }
     try {
       const reply = finishReviewReplyOf(ended)
-      return { kind: 'answered', reply, verdict: parseFinishReviewReply(reply) }
+      return {
+        kind: 'answered',
+        reply,
+        verdict: parseFinishReviewReply(reply),
+        reviewTurn: {
+          clientMessageId: outcome.clientMessageId,
+          dispatchedAt,
+          completedAt: now()
+        }
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       return {
         kind: 'failed',
         code: errorCodeOf(message, 'finish_review_failed'),
-        message
+        message,
+        sent: true
       }
     }
   } finally {

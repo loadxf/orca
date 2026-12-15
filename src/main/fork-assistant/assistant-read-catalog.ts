@@ -104,6 +104,8 @@ export const BOT_DATA_READS: Readonly<Record<string, BotDataRead>> = {
   'bots.fork.searchMemory': { kind: 'in-handler' },
   'bots.fork.previewStatusSweep': { kind: 'in-handler' },
   'bots.fork.runStatusSweep': { kind: 'in-handler' },
+  'bots.fork.startStatusSweep': { kind: 'in-handler' },
+  'bots.fork.statusSweepStatus': { kind: 'in-handler' },
   // What its review learned and its provider's replies; the person's alone (assistant-own-settings-gate.ts).
   'bots.fork.reviewAssistantChatsNow': appOnly,
   'bots.fork.checkAssistantProvider': appOnly,

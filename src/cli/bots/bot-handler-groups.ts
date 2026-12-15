@@ -68,7 +68,7 @@ export const BOT_HANDLER_GROUPS: HandlerGroup[] = [
   },
   {
     name: 'bot-status-sweep',
-    keys: ['bot status-sweep preview', 'bot status-sweep run'],
+    keys: ['bot status-sweep preview', 'bot status-sweep run', 'bot status-sweep status'],
     load: async () =>
       (await import('../fork-bots/bot-status-sweep.js')).FORK_BOT_STATUS_SWEEP_HANDLERS
   },

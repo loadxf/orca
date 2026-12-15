@@ -79,7 +79,13 @@ export function unarchiveChatRecord(store: ForkStore, chatId: string): void {
 export async function archiveChatSessionAuthorized(
   runtime: OrcaRuntimeService,
   sessionId: string,
-  options?: { store?: ForkStore; chatId?: string; now?: number }
+  options?: {
+    store?: ForkStore
+    chatId?: string
+    now?: number
+    resetHomeChat?: (botId: string) => Promise<string>
+    closeSession?: (sessionId: string) => Promise<unknown>
+  }
 ): Promise<{ sessionId: string; chatId: string; archivedAt: number }> {
   const resolve = createChatOrcaSessionIdResolver()
   const chatId = options?.chatId ?? resolve(sessionId)
@@ -89,8 +95,10 @@ export async function archiveChatSessionAuthorized(
     .list()
     .find((bot) => bot.chatSessionId === sessionId || bot.chatSessionId === chatId)
   await (homeOwner
-    ? runtimeBotChats(runtime).reset(homeOwner.id)
-    : closeBotSession(runtime, sessionId))
+    ? (options?.resetHomeChat ?? ((botId: string) => runtimeBotChats(runtime).reset(botId)))(
+        homeOwner.id
+      )
+    : (options?.closeSession ?? ((id: string) => closeBotSession(runtime, id)))(sessionId))
   archiveChatRecord(store, chatId, sessionId, archivedAt)
   return { sessionId, chatId, archivedAt }
 }

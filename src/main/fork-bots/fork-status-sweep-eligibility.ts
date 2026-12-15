@@ -147,7 +147,7 @@ export async function evaluateRecordEligibility(args: {
     return skip('worker_chat', 'Excluded read-only worker/subagent chat.')
   }
 
-  const protectedReason = deps.isProtectedChat?.(record, chatId) ?? null
+  const protectedReason = deps.isProtectedChat(record, chatId)
   if (protectedReason) {
     return skip('protected_chat', protectedReason)
   }

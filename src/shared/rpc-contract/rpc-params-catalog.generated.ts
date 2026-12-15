@@ -94,7 +94,8 @@ import { ForkFileChat } from '../fork-bots/fork-file-chat-types'
 import { ForkApproveProjectJoin } from '../fork-bots/fork-project-join-card'
 import {
   ForkStatusSweepPreviewParams,
-  ForkStatusSweepRunParams
+  ForkStatusSweepRunParams,
+  ForkStatusSweepStatusParams
 } from '../fork-bots/fork-status-sweep'
 import { MobileWebBundleChunkParamsSchema } from '../mobile-web-bundle/bundle-rpc-contract'
 import { MobileWebBundleLocaleCatalogParamsSchema } from '../mobile-web-bundle/locale-catalog-contract'
@@ -1456,6 +1457,8 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.fork.setProjectMemorySharing': ForkSetProjectMemorySharing,
   'bots.fork.setProjectReportsTo': ForkSetProjectReportsTo,
   'bots.fork.settings': null,
+  'bots.fork.startStatusSweep': ForkStatusSweepRunParams,
+  'bots.fork.statusSweepStatus': ForkStatusSweepStatusParams,
   'bots.fork.switchChatModel': ForkSwitchChatModelParams,
   'bots.fork.unarchiveChat': ForkUnarchiveChatParams,
   'bots.github.setDefaultBot': BotGitHubDefaultBot,

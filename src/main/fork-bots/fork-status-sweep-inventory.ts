@@ -48,6 +48,24 @@ export async function buildSweepInventory(args: {
     }
   }
 
+  const remoteScope = await deps.listRemoteHosts()
+  const appendRemoteHostScopes = () => {
+    if (remoteScope.hosts.length > 0) {
+      unavailableScopes.push({
+        scope: 'remote_hosts',
+        code: 'remote_hosts_not_enumerated',
+        reason: `This sweep enumerates only the local host session store; ${remoteScope.hosts.length} configured remote/paired host(s) were not queried (${remoteScope.hosts.map((entry) => `${entry.label} [${entry.hostId}]`).join(', ')}).`
+      })
+    }
+    if (remoteScope.unavailableReason) {
+      unavailableScopes.push({
+        scope: 'remote_hosts',
+        code: 'remote_host_inventory_unavailable',
+        reason: `This sweep enumerates only the local host session store; configured remote/paired hosts could not be enumerated (${remoteScope.unavailableReason}).`
+      })
+    }
+  }
+
   const records = deps.sessionRecords()
   if (!records) {
     unavailableScopes.push({
@@ -55,6 +73,7 @@ export async function buildSweepInventory(args: {
       code: 'session_store_unavailable',
       reason: 'Structured agent session record store is unavailable on this host.'
     })
+    appendRemoteHostScopes()
     return { candidates: [], duplicatesCollapsed: 0, unavailableScopes }
   }
   if (!host) {
@@ -210,6 +229,7 @@ export async function buildSweepInventory(args: {
       reason: 'One or more chats belong to remote execution hosts and cannot be swept locally.'
     })
   }
+  appendRemoteHostScopes()
 
   return { candidates, duplicatesCollapsed, unavailableScopes }
 }

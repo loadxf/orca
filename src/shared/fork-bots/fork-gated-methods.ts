@@ -47,6 +47,8 @@ export const FORK_GATED_RPC_METHODS: ReadonlySet<string> = new Set([
   'bots.fork.unarchiveChat',
   'bots.fork.previewStatusSweep',
   'bots.fork.runStatusSweep',
+  'bots.fork.startStatusSweep',
+  'bots.fork.statusSweepStatus',
   // The assistant's own settings: refused to any agent outright (assistant-own-settings-gate.ts).
   'bots.fork.assistantSettings',
   'bots.fork.setAssistantAlwaysAllow',

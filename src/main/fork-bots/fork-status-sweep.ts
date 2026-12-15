@@ -9,6 +9,7 @@ import {
   type ForkStatusSweepPreviewResult,
   type ForkStatusSweepRunChat,
   type ForkStatusSweepRunInput,
+  type ForkStatusSweepRunProgress,
   type ForkStatusSweepRunResult
 } from '../../shared/fork-bots/fork-status-sweep'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
@@ -36,8 +37,8 @@ export async function previewStatusSweep(
   input: ForkStatusSweepPreviewInput = {},
   deps: StatusSweepDeps = runtimeStatusSweepDeps(runtime)
 ): Promise<ForkStatusSweepPreviewResult> {
-  const host = await deps.ensureHost()
   const authorized = assertStatusSweepAuthorized(caller, deps)
+  const host = await deps.ensureHost()
   const cutoffMs = input.dormantMs ?? STATUS_SWEEP_DEFAULT_DORMANT_MS
   const evaluatedAt = deps.now()
   const { candidates, duplicatesCollapsed, unavailableScopes } = await buildSweepInventory({
@@ -68,15 +69,21 @@ export async function previewStatusSweep(
   }
 }
 
+export type RunStatusSweepOptions = {
+  runId?: string
+  onProgress?: (progress: ForkStatusSweepRunProgress) => void
+}
+
 /** Runs native Get Status (Finalize review + confirmed autoarchive) across eligible dormant chats. */
 export async function runStatusSweep(
   runtime: OrcaRuntimeService,
   caller: ForkCaller,
   input: ForkStatusSweepRunInput = {},
-  deps: StatusSweepDeps = runtimeStatusSweepDeps(runtime)
+  deps: StatusSweepDeps = runtimeStatusSweepDeps(runtime),
+  options?: RunStatusSweepOptions
 ): Promise<ForkStatusSweepRunResult> {
-  const host = await deps.ensureHost()
   const authorized = assertStatusSweepAuthorized(caller, deps)
+  const host = await deps.ensureHost()
   const cutoffMs = input.dormantMs ?? STATUS_SWEEP_DEFAULT_DORMANT_MS
   const timeoutMs = input.timeoutMs ?? STATUS_SWEEP_DEFAULT_TIMEOUT_MS
   const startedAt = deps.now()
@@ -91,6 +98,7 @@ export async function runStatusSweep(
     deps
   })
   const listed = summarizeInventory(candidates, duplicatesCollapsed)
+  options?.onProgress?.({ completed: 0, total: candidates.length, dispatched: 0 })
 
   const runChats: ForkStatusSweepRunChat[] = []
   let dispatched = 0
@@ -113,6 +121,7 @@ export async function runStatusSweep(
         ...(item.skipReason ? { skipReason: item.skipReason } : {}),
         reason: item.reason
       })
+      options?.onProgress?.({ completed: runChats.length, total: candidates.length, dispatched })
       continue
     }
 
@@ -151,10 +160,12 @@ export async function runStatusSweep(
         failed += 1
         break
     }
+    options?.onProgress?.({ completed: runChats.length, total: candidates.length, dispatched })
   }
 
   return {
     mode: 'run',
+    ...(options?.runId ? { runId: options.runId } : {}),
     startedAt,
     finishedAt: deps.now(),
     cutoffMs,

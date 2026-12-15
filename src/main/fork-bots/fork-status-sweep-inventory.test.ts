@@ -12,8 +12,11 @@ import { resolveForkCaller, type ForkCaller } from './fork-caller'
 import {
   FORK_STATUS_SWEEP_UNAUTHORIZED,
   assertStatusSweepAuthorized,
-  previewStatusSweep
+  previewStatusSweep,
+  runStatusSweep,
+  runtimeStatusSweepDeps
 } from './fork-status-sweep'
+import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import {
   BUILDER_BOT_ID,
   BUILDER_CHAT,
@@ -73,9 +76,14 @@ describe('status sweep authorization and RPC gating', () => {
     }
   })
 
-  it('gates both RPC methods behind fork caller tokens and classifies them as free for verified owner chats', () => {
+  it('gates all status-sweep RPC methods behind fork caller tokens and classifies them as free for verified owner chats', () => {
     applyWindowOwnerRule((deviceId) => deviceId === 'marked-owner-phone')
-    for (const method of ['bots.fork.previewStatusSweep', 'bots.fork.runStatusSweep']) {
+    for (const method of [
+      'bots.fork.previewStatusSweep',
+      'bots.fork.runStatusSweep',
+      'bots.fork.startStatusSweep',
+      'bots.fork.statusSweepStatus'
+    ]) {
       expect(FORK_GATED_RPC_METHODS.has(method)).toBe(true)
       expect(classifyCommand(method).kind).toBe('free')
       expect(() => resolveForkCaller(method, {}, LOCAL_CLI_RPC_CALLER, undefined)).toThrow(
@@ -188,7 +196,7 @@ describe('status sweep preview, cutoff boundaries, and exclusions', () => {
     const childWorkerParentId = 'bbbbbbb4-4444-4444-8444-444444444444'
     const workerId = 'bbbbbbb5-5555-4555-8555-555555555555'
     const bgRunId = 'bbbbbbb6-6666-4666-8666-666666666666'
-    const protectedId = 'bbbbbbb7-7777-4777-8777-777777777777'
+    const protectedId = 'bot-group-member-room-1-builder'
     const emptyId = 'bbbbbbb8-8888-4888-8888-888888888888'
     const remoteId = 'bbbbbbb9-9999-4999-8999-999999999999'
 
@@ -241,9 +249,8 @@ describe('status sweep preview, cutoff boundaries, and exclusions', () => {
       }),
       makeSweepFixtureRecord({
         sessionId: protectedId,
-        workspaceId: 'wt-protected',
-        workspaceKind: 'git-worktree',
-        title: 'Protected chat',
+        workspaceId: folderWorkspaceKey('builder-home'),
+        title: 'Group room member session',
         lastActiveAt: dormantAt
       }),
       makeSweepFixtureRecord({
@@ -269,7 +276,6 @@ describe('status sweep preview, cutoff boundaries, and exclusions', () => {
     h.activeWorkerParents.add(childWorkerParentId)
     h.workerSessions.add(workerId)
     h.lookAroundSessions.add(bgRunId)
-    h.protectedSessions.set(protectedId, 'Protected from autoarchive by host rule.')
 
     const preview = await previewStatusSweep(UNUSED_RUNTIME, WILLY_YOURS_CALLER, {}, h.deps)
     expect(preview.inventory.totalSeen).toBe(10)
@@ -312,6 +318,93 @@ describe('status sweep preview, cutoff boundaries, and exclusions', () => {
         scope: 'local_structured_sessions',
         code: 'session_store_unavailable'
       })
+    )
+  })
+
+  it('reports configured remote/paired hosts in unavailableScopes even when zero foreign-host records exist locally', async () => {
+    const localId = 'ddddddd9-9999-4999-8999-999999999991'
+    const h = createSweepFixtureHarness([
+      makeSweepFixtureRecord({
+        sessionId: localId,
+        workspaceId: 'wt-local-only',
+        workspaceKind: 'git-worktree',
+        title: 'Local dormant chat',
+        lastActiveAt: SWEEP_TEST_NOW - 20 * HOUR_MS
+      })
+    ])
+    h.setRemoteHostsListing({
+      hosts: [
+        { hostId: 'runtime:env-mac-studio', label: 'Mac Studio', kind: 'paired_server' },
+        { hostId: 'ssh:build-box', label: 'Build Box', kind: 'ssh_host' }
+      ],
+      unavailableReason: 'WSL status probe unavailable'
+    })
+
+    const preview = await previewStatusSweep(UNUSED_RUNTIME, OWNER_CALLER, {}, h.deps)
+    const run = await runStatusSweep(UNUSED_RUNTIME, OWNER_CALLER, {}, h.deps)
+
+    for (const report of [preview, run]) {
+      expect(report.unavailableScopes).toContainEqual(
+        expect.objectContaining({
+          scope: 'remote_hosts',
+          code: 'remote_hosts_not_enumerated',
+          reason: expect.stringContaining('Mac Studio [runtime:env-mac-studio]')
+        })
+      )
+      expect(report.unavailableScopes).toContainEqual(
+        expect.objectContaining({
+          scope: 'remote_hosts',
+          code: 'remote_hosts_not_enumerated',
+          reason: expect.stringContaining('Build Box [ssh:build-box]')
+        })
+      )
+      expect(report.unavailableScopes).toContainEqual(
+        expect.objectContaining({
+          scope: 'remote_hosts',
+          code: 'remote_host_inventory_unavailable',
+          reason: expect.stringContaining('WSL status probe unavailable')
+        })
+      )
+    }
+  })
+
+  it('wires real protected_chat, child-worker, and remote-host discovery in runtimeStatusSweepDeps', async () => {
+    const parentSessionId = 'abababab-1111-4111-8111-111111111111'
+    const idleSessionId = 'abababab-2222-4222-8222-222222222222'
+    const fakeRuntimeStub = {
+      bots: { list: () => [] },
+      lookAround: { botOfLook: () => null, botOfTidyUp: () => null },
+      getExistingOrchestrationDb: () => ({
+        listDispatchLinksCreatedByAny: ({ orcaSessionIds }: { orcaSessionIds: string[] }) =>
+          orcaSessionIds.includes(parentSessionId) ? [{ status: 'dispatched' }] : []
+      }),
+      requireStore: () => ({
+        getSshTargets: () => [{ id: 'gpu-1', label: 'GPU Server' }],
+        getRepos: () => [{ id: 'r1', executionHostId: 'ssh:repo-host' }],
+        getProjectHostSetups: () => [{ projectId: 'p1', hostId: 'runtime:paired-1' }]
+      })
+    }
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: test only invokes isProtectedChat, hasActiveChildWorkers, and listRemoteHosts on runtimeStatusSweepDeps.
+    const fakeRuntime = fakeRuntimeStub as unknown as OrcaRuntimeService
+
+    const deps = runtimeStatusSweepDeps(fakeRuntime)
+    const groupRecord = makeSweepFixtureRecord({
+      sessionId: 'bot-group-member-room-9-willy',
+      workspaceId: folderWorkspaceKey('willy-home')
+    })
+    const ordinaryRecord = makeSweepFixtureRecord({
+      sessionId: idleSessionId,
+      workspaceId: folderWorkspaceKey('willy-home')
+    })
+
+    expect(deps.isProtectedChat(groupRecord, groupRecord.sessionId)).toContain('group room')
+    expect(deps.isProtectedChat(ordinaryRecord, ordinaryRecord.sessionId)).toBeNull()
+    expect(deps.hasActiveChildWorkers(parentSessionId, parentSessionId)).toBe(true)
+    expect(deps.hasActiveChildWorkers(idleSessionId, idleSessionId)).toBe(false)
+
+    const remoteScope = await deps.listRemoteHosts()
+    expect(remoteScope.hosts.map((entry) => entry.hostId)).toEqual(
+      expect.arrayContaining(['runtime:paired-1', 'ssh:gpu-1', 'ssh:repo-host'])
     )
   })
 })

@@ -6,6 +6,7 @@ export const STATUS_SWEEP_DEFAULT_DORMANT_MS = 12 * 60 * 60 * 1000
 export const STATUS_SWEEP_DEFAULT_TIMEOUT_MS = 180_000
 export const STATUS_SWEEP_MAX_TIMEOUT_MS = 15 * 60 * 1000
 export const STATUS_SWEEP_MAX_DORMANT_MS = 365 * 24 * 60 * 60 * 1000
+export const STATUS_SWEEP_MAX_WAIT_MS = 30_000
 
 export const STATUS_SWEEP_CHAT_KINDS = ['bot', 'agent'] as const
 export type ForkStatusSweepChatKind = (typeof STATUS_SWEEP_CHAT_KINDS)[number]
@@ -30,6 +31,16 @@ export const ForkStatusSweepRunParams = lazyZodSchema(() =>
 )
 
 export type ForkStatusSweepRunInput = z.infer<typeof ForkStatusSweepRunParams>
+
+export const ForkStatusSweepStatusParams = lazyZodSchema(() =>
+  z.object({
+    runId: z.string().min(1).max(128).optional(),
+    afterRevision: z.number().int().nonnegative().optional(),
+    waitMs: z.number().int().nonnegative().max(STATUS_SWEEP_MAX_WAIT_MS).optional()
+  })
+)
+
+export type ForkStatusSweepStatusInput = z.infer<typeof ForkStatusSweepStatusParams>
 
 export type ForkStatusSweepCallerSummary = {
   kind: 'owner' | 'assistant_owner_chat'
@@ -184,6 +195,7 @@ export type ForkStatusSweepRunCounts = {
 
 export type ForkStatusSweepRunResult = {
   mode: 'run'
+  runId?: string
   startedAt: number
   finishedAt: number
   cutoffMs: number
@@ -193,4 +205,24 @@ export type ForkStatusSweepRunResult = {
   counts: ForkStatusSweepRunCounts
   chats: ForkStatusSweepRunChat[]
   unavailableScopes: ForkStatusSweepUnavailableScope[]
+}
+
+export type ForkStatusSweepRunStatus = 'running' | 'completed' | 'failed'
+
+export type ForkStatusSweepRunProgress = {
+  completed: number
+  total: number | null
+  dispatched: number
+}
+
+export type ForkStatusSweepRunState = {
+  runId: string
+  status: ForkStatusSweepRunStatus
+  revision: number
+  startedAt: number
+  finishedAt: number | null
+  caller: ForkStatusSweepCallerSummary
+  progress: ForkStatusSweepRunProgress
+  result?: ForkStatusSweepRunResult
+  error?: ForkStatusSweepError
 }
