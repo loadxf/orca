@@ -1,7 +1,7 @@
 import { toast } from 'sonner'
 import { openBotSettingsPage } from '@/components/bots/bot-settings-open'
 import { readBotSettingsPlace } from '@/components/bots/settings-view/bot-settings-place'
-import { readBots } from '@/lib/bot-catalog'
+import { readHostBots } from '@/lib/bot-catalog'
 import { hasVisibleOverlay } from '@/lib/overlay-interaction/visible-overlay'
 import { translate } from '@/i18n/i18n'
 import { useAppStore } from '@/store'
@@ -22,8 +22,7 @@ export function selectLocalBotSettings(
     hasVisibleOverlay() ||
     document.querySelector('[role="dialog"][aria-modal="true"]') ||
     (store.activeView === 'settings' && readBotSettingsPlace('page')?.page) ||
-    store.settings?.activeRuntimeEnvironmentId ||
-    !readBots().some((bot) => bot.id === botId && bot.hostId === 'local')
+    !readHostBots('local').some((bot) => bot.id === botId)
   ) {
     reply({ requestId, selectedBotId: null })
     return () => {}
@@ -45,7 +44,8 @@ export function selectLocalBotSettings(
     if (
       current.activeView !== 'settings' ||
       readBotSettingsPlace('page')?.botId !== botId ||
-      current.settings?.activeRuntimeEnvironmentId
+      current.activeModal !== 'none' ||
+      hasVisibleOverlay()
     ) {
       finish(null)
       return

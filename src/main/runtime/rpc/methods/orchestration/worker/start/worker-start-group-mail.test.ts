@@ -53,8 +53,8 @@ it('delivers a reused chat question only to the group member that assigned it', 
   vi.spyOn(runtime.bots, 'list').mockReturnValue([])
   vi.spyOn(runtime, 'ensureStructuredAgentSessionHost').mockResolvedValue(undefined)
   vi.spyOn(runtime, 'showManagedTerminalWorkspace').mockResolvedValue(
-    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: reuse reads only these workspace identifiers.
-    { id: HOST_TEST_LOCATION.workspaceId, repoId: 'repo' } as never
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: reuse reads these workspace identifiers and checks the workspace path.
+    { id: HOST_TEST_LOCATION.workspaceId, repoId: 'repo', path: '/work/project' } as never
   )
   const groups = runtimeBotGroups(runtime)
   const operationId = await current.workingSend()
