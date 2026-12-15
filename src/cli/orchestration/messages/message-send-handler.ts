@@ -29,7 +29,7 @@ import {
 import { resolveCallerFilePath } from '../../arguments/caller-file-path'
 import { resolveRecipientReference } from '../../tab-reference/copied-tab-reference'
 import { isBackgroundWakeSender } from '../../../shared/orchestration/mailbox/background-wake-sender'
-import { readOwnerDelegationScope } from '../owner-delegation-scope'
+import { ownerDelegationRecipientCheck, readOwnerDelegationScope } from '../owner-delegation-scope'
 
 const WORKER_DONE_RETRY_MS = 120_000
 
@@ -162,12 +162,15 @@ export const ORCHESTRATION_SEND_HANDLER: Record<string, CommandHandler> = {
       devMode: isDevCliInvocation()
     }
     const dispatchCapability = getOptionalStringFlag(flags, 'dispatch-capability')
+    const selection = sendParams.delegation ? ownerDelegationRecipientCheck(sendParams) : undefined
     const result = await callOrchestrationMutation<OrchestrationSendResult>(
       client,
       flags,
       'orchestration.send',
       sendParams,
-      dispatchCapability ? { orchestrationCapability: dispatchCapability } : undefined,
+      dispatchCapability || selection
+        ? { orchestrationCapability: dispatchCapability, requestSelection: selection }
+        : undefined,
       // Workers report once before ending their turn; retry outages and timeouts so worker_done is not lost.
       // The 120 s budget bounds retry starts: a backoff must fit inside it, and a retry starts only if
       // it is still open after the backoff. Each attempt can then wait out the send's own inactivity

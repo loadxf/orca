@@ -209,7 +209,7 @@ export function resolveAssistantOwnerTurn(
       if (bound) {
         const current = () => assistantProviderInputCurrent(caller.sessionId, store, bound)
         if (bound.grant) {
-          if (localSocket && bound.grant === delegated) {
+          if (localSocket) {
             bindWillyDelegate(caller, request.method, parsedParams, bound.grant, current)
           }
           return

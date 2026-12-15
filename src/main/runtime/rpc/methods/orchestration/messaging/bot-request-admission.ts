@@ -1,6 +1,7 @@
 /** Stores mail to a bot with Orca's record of the request beside it, after the checks pass. */
 
 import { runtimeBotGroups } from '../../../../../bots/bot-group-runtime'
+import { isBotGroupMemberSession } from '../../../../../../shared/bots/bot-group'
 import { randomUUID } from 'node:crypto'
 import type { z } from 'zod'
 import { runtimeBotChats } from '../../../../../bots/bot-chat-session'
@@ -40,7 +41,7 @@ import { answersRequest, askedInConversation, botRequestSender } from './bot-req
 import type { PairedSender } from '../../../../../../shared/orchestration/mailbox/paired-sender-name'
 import { resolveBareOrchestrationRecipient } from './recipient-routing'
 import type { ForkCaller } from '../../../../../fork-bots/fork-caller'
-import { verifiedBotRequest } from './verified-bot-request'
+import { mintHandoffGrant, verifiedBotRequest } from './verified-bot-request'
 import { willyDelegation } from '../../../../../fork-assistant/willy-delegation'
 import { handoffMailbox } from '../../../../orchestration/dock/worker-dock-delegations'
 
@@ -227,22 +228,13 @@ async function admitBotRequestMail(
       senderPaneKey: args.senderPaneKey,
       answerSenderSnapshot: args.senderSnapshot
     }
-    const ledger = params.delegation ? willyDelegation() : undefined
-    const grant =
-      ledger && params.delegation && authority
-        ? ledger.create(
-            authority.request.requestId,
-            { kind: 'handoff', botId: target.id, messageId },
-            JSON.stringify([params.subject, params.body ?? '']),
-            params.delegation
-          )
-        : undefined
-    if (params.delegation && !grant) {
-      throw new OrchestrationError(
-        'assistant_delegation_refused',
-        'No authority was attached to the handoff.'
-      )
-    }
+    const grant = mintHandoffGrant({
+      requestId: authority?.request.requestId,
+      address: recipient.to === address ? address : null,
+      botId: target.id,
+      messageId,
+      params
+    })
     let admission: BotRequestAdmission
     try {
       admission = reserved
@@ -250,13 +242,13 @@ async function admitBotRequestMail(
         : db.admitBotRequest({ ...request, message: mail, onAdmitted: args.onAdmitted })
     } catch (error) {
       if (grant) {
-        ledger?.revoke(grant.id)
+        willyDelegation()?.revoke(grant.id)
       }
       throw error
     }
     if (admission.kind !== 'sent') {
       if (grant) {
-        ledger?.revoke(grant.id)
+        willyDelegation()?.revoke(grant.id)
       }
       return blockedReceipt(admission)
     }

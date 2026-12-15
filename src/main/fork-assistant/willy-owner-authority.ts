@@ -174,6 +174,8 @@ export async function auditWillyAction<T>(
     at: Date.now(),
     request: createHash('sha256').update(admission.request.requestId).digest('hex'),
     actor: caller.botId,
+    actorSessionId: caller.sessionId,
+    actorKind: caller.agent ? 'worker' : 'bot',
     command: admission.method,
     grantId: admission.grantId
   }
@@ -188,7 +190,14 @@ export async function auditWillyAction<T>(
       )
     }
     const value = await invoke()
-    result = 'succeeded'
+    result =
+      admission.method === 'orchestration.workerStart' &&
+      typeof value === 'object' &&
+      value !== null &&
+      'state' in value &&
+      (value.state === 'failed' || value.state === 'outcome_unknown')
+        ? 'failed'
+        : 'succeeded'
     return value
   } finally {
     store.write(AUDIT, id, { ...event, result })

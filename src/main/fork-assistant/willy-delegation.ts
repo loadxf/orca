@@ -4,7 +4,7 @@ import { getActiveForkStore, type ForkStore } from '../fork-store/fork-store'
 import { WILLY_BOT_ID } from './willy-owner-identity'
 
 type Recipient =
-  | { kind: 'handoff'; botId: string; messageId: string }
+  | { kind: 'handoff'; botId: string; messageId: string; sessionId: string }
   | { kind: 'worker'; dispatchId: string; taskId: string }
 
 type Grant = {
@@ -79,7 +79,8 @@ export class WillyDelegationLedger {
     requestId: string,
     recipient: Recipient,
     subject: string,
-    scope: WillyDelegationScope
+    scope: WillyDelegationScope,
+    live?: () => boolean
   ): Grant {
     this.requireCapacity()
     const grant = {
@@ -88,18 +89,24 @@ export class WillyDelegationLedger {
       recipient,
       subjectHash: willySubjectHash(subject),
       scope: structuredClone(scope),
-      expiresAt: this.now() + LIFETIME_MS
+      expiresAt: this.now() + LIFETIME_MS,
+      live
     }
     this.grants.set(grant.id, grant)
     return grant
   }
 
   attach(grant: Grant, sessionId: string, live: () => boolean): boolean {
-    if (!this.current(grant) || grant.sessionId !== undefined) {
+    if (
+      !this.current(grant) ||
+      grant.sessionId !== undefined ||
+      (grant.recipient.kind === 'handoff' && sessionId !== grant.recipient.sessionId)
+    ) {
       return false
     }
     grant.sessionId = sessionId
-    grant.live = live
+    const issued = grant.live
+    grant.live = () => (issued?.() ?? true) && live()
     return true
   }
 
@@ -113,6 +120,18 @@ export class WillyDelegationLedger {
       grant.live = () => (attached?.() ?? true) && live()
     }
     return true
+  }
+
+  releaseRefusedHandoff(grant: Grant, sessionId: string, operationId: string): void {
+    if (
+      grant.recipient.kind === 'handoff' &&
+      this.current(grant) &&
+      grant.sessionId === sessionId &&
+      grant.operationId === operationId &&
+      !grant.used
+    ) {
+      delete grant.operationId
+    }
   }
 
   consume(grant: Grant, action: string): boolean {

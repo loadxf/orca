@@ -5,6 +5,7 @@ import { readRetryRequestFlag } from './retry-request-flag'
 import { orchestrationMutationRecoveryError } from './orchestration-mutation-recovery'
 import { isRequestUnsent } from '../../runtime/connection/client-error-recovery'
 import { replayOnlyRecipientCheck } from './replay-only-recipient'
+import type { RuntimeRequestSelection } from '../../../shared/remote-runtime/rpc/runtime-rpc-envelope'
 
 const MAX_RETRY_DELAY_MS = 15_000
 // The same request id replays a committed mutation or joins one still running, so these are safe to resend.
@@ -15,7 +16,11 @@ export async function callOrchestrationMutation<TResult>(
   flags: Map<string, string | boolean>,
   method: string,
   params: unknown,
-  options?: { timeoutMs?: number; orchestrationCapability?: string },
+  options?: {
+    timeoutMs?: number
+    orchestrationCapability?: string
+    requestSelection?: RuntimeRequestSelection
+  },
   retryBudgetMs = 0
 ) {
   // Reuse one request id so retries replay the mutation instead of applying it twice.

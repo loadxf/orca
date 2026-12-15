@@ -63,6 +63,9 @@ export function AssistantDelegation(): React.JSX.Element | null {
                     {entry.actor}
                     {entry.grantId ? ` / ${entry.grantId}` : ''}
                   </code>
+                  {entry.actorSessionId && (
+                    <code className="break-all">{entry.actorSessionId}</code>
+                  )}
                 </li>
               ))}
             </ul>

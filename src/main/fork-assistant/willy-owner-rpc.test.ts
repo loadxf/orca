@@ -204,7 +204,8 @@ it('requires the grant-bound provider input to apply one delegated SOUL and refu
     {
       kind: 'handoff',
       botId: recipient.id,
-      messageId: 'test-handoff'
+      messageId: 'test-handoff',
+      sessionId: FOREMAN
     },
     'Set this bot’s SOUL.',
     [{ action: 'bot.soul', botId: recipient.id }]

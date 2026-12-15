@@ -156,3 +156,16 @@ export function recordedSend(
 export function consumeAssistantMailInput(sessionId: string, operationId: string): void {
   ownerMail.delete(sendKey(sessionId, operationId))
 }
+
+/** A definite pre-admission refusal can retry the same mail. Unknown outcomes keep their binding. */
+export function releaseRefusedWillyMailInput(sessionId: string, operationId: string): void {
+  const key = sendKey(sessionId, operationId)
+  const input = ownerMail.get(key)
+  if (!input) {
+    return
+  }
+  ownerMail.delete(key)
+  if (input.grant) {
+    willyDelegation()?.releaseRefusedHandoff(input.grant, sessionId, operationId)
+  }
+}

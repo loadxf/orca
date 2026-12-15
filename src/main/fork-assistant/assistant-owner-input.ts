@@ -13,7 +13,7 @@ import { forkBotOfSession } from '../fork-bots/fork-session-bot'
 import type { StructuredAgentSessionProviderChild } from '../native-chat/agent-session-wire/host/structured-agent-session-host-types'
 import type { StructuredAgentSessionDeliveryLoopDeps } from '../native-chat/agent-session-wire/delivery/structured-agent-session-delivery-loop-deps'
 import type { AgentSessionRecordStore } from '../runtime/agent-session/records/agent-session-record-store'
-import { assistantChatTainted } from './assistant-always-allow'
+import { assistantChatTainted, assistantChatTaintTime } from './assistant-always-allow'
 import { recordedAssistantChatKind } from './assistant-chat-kind'
 import { assistantBotId } from './assistant-mark'
 import { WILLY_BOT_ID } from './willy-owner-identity'
@@ -33,7 +33,12 @@ export {
   type AssistantHandover
 } from './assistant-input-sends'
 
-type ActiveInput = AssistantInputSend & { operationId: string; fence: number; spawnToken: string }
+type ActiveInput = AssistantInputSend & {
+  operationId: string
+  fence: number
+  spawnToken: string
+  taintAt: number
+}
 
 const consumedOwnerInputs = new BoundedMap<string, true>({ maxEntries: 4096 })
 const providerInputs = new WeakMap<AssistantInputStore, BoundedMap<string, ActiveInput>>()
@@ -57,26 +62,27 @@ export function assistantProviderInputHooks(
 }
 
 /** Windows Codex has a dedicated app-server. ACP also has to confirm an actual Antigravity spawn. */
-function isolatesAssistantProvider(record: AgentSessionRecord): boolean {
+export function hasWillyProviderFence(provider: string | undefined): boolean {
   return (
-    record.location.executionHostId === LOCAL_EXECUTION_HOST_ID &&
-    !record.location.wslDistro &&
-    (record.provider === 'claude' ||
-      record.provider === 'antigravity' ||
-      (process.platform === 'win32' && record.provider === 'codex'))
+    provider === 'claude' ||
+    provider === 'antigravity' ||
+    (process.platform === 'win32' && provider === 'codex')
   )
 }
 
 export function usesAssistantProviderCredentials(record: AgentSessionRecord): boolean {
-  if (!isolatesAssistantProvider(record)) {
+  if (
+    record.location.executionHostId !== LOCAL_EXECUTION_HOST_ID ||
+    record.location.wslDistro ||
+    !hasWillyProviderFence(record.provider)
+  ) {
     return false
   }
   const bot = forkBotOfSession(record.sessionId)
   return (
     !!bot &&
     ((!bot.agent && bot.botId === assistantBotId()) ||
-      (record.provider === 'claude' &&
-        willyDelegation()?.forSession(record.sessionId) !== undefined)) &&
+      willyDelegation()?.forSession(record.sessionId) !== undefined) &&
     recordedAssistantChatKind(record.sessionId) !== 'outside'
   )
 }
@@ -167,7 +173,13 @@ export function noteAssistantProviderInput(
     inputs = new BoundedMap({ maxEntries: 256 })
     providerInputs.set(store, inputs)
   }
-  inputs.set(sessionId, { ...send, operationId, fence, spawnToken })
+  inputs.set(sessionId, {
+    ...send,
+    operationId,
+    fence,
+    spawnToken,
+    taintAt: assistantChatTaintTime(sessionId)
+  })
 }
 
 export function assistantProviderInput(
@@ -221,6 +233,8 @@ export function assistantProviderInputCurrent(
     forkCallerTokens.provesProviderLaunch(sessionId, active.fence, active.spawnToken) &&
     (!active.grant || willyDelegation()?.current(active.grant) === true) &&
     (active.localOwner?.expiresAt === undefined || active.localOwner.expiresAt > Date.now()) &&
+    ((active.localOwner === undefined && !active.grant) ||
+      assistantChatTaintTime(sessionId) === active.taintAt) &&
     !assistantChatTainted(sessionId)
   )
 }

@@ -20,6 +20,7 @@ import {
 } from './structured-agent-session-host-test-data.test-fixture'
 
 export type QueuedRigProviderOptions = {
+  onAcquire?: (input: Parameters<StructuredAgentSessionAdapter['acquire']>[0]) => void
   acquiredAccountHome?: () => AgentSessionAccountHome
   /** The saved account each child launches on, and what a start would record now. */
   accountKey?: () => string
@@ -90,7 +91,9 @@ export function createQueuedRigProvider(
               proveOpen = () => resolve({ reportedOptions: reported() })
             })
           : Promise.resolve({ reportedOptions: reported() }),
-    acquire: async ({ identity, fence, spawnToken, events: sink }) => {
+    acquire: async (input) => {
+      const { identity, fence, spawnToken, events: sink } = input
+      options.onAcquire?.(input)
       starts()
       const hold = startHold
       startHold = null

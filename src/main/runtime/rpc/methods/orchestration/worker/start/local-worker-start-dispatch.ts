@@ -20,6 +20,7 @@ import {
   willyAuthority
 } from '../../../../../../fork-assistant/willy-owner-authority'
 import { willyDelegation } from '../../../../../../fork-assistant/willy-delegation'
+import { hasWillyProviderFence } from '../../../../../../fork-assistant/assistant-owner-input'
 import { OrchestrationError } from '../../../../../orchestration/orchestration-error'
 import {
   assertAssistantWorkerPlacement,
@@ -75,15 +76,16 @@ export function createLocalWorkerStartDispatch(
       owner.grantId !== null ||
       !ledger?.enabled() ||
       mode.mode !== 'structured' ||
-      agent !== 'claude' ||
-      requestedWorktree !== 'current' ||
+      !hasWillyProviderFence(agent) ||
+      params.crossStoreParent ||
       params.terminal ||
+      params.retryOf ||
       existingTask ||
       followUp)
   ) {
     throw new OrchestrationError(
       'assistant_delegation_refused',
-      'Start new work in a local structured Claude worker in the current workspace.'
+      'Start a new task in a local structured worker with an isolated provider.'
     )
   }
   ledger?.requireCapacity()
@@ -212,7 +214,11 @@ export function createLocalWorkerStartDispatch(
       owner.request.requestId,
       { kind: 'worker', dispatchId: started.dispatch.id, taskId: started.task.id },
       started.task.spec,
-      params.delegation
+      params.delegation,
+      () => {
+        const state = db.getWorkerDispatch(started.dispatch.id)?.state
+        return state === 'starting' || state === 'ready'
+      }
     )
   }
   return { run, started, retained, effects }

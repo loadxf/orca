@@ -81,11 +81,21 @@ export function assistantChatTainted(
   if (sessionId && !store) {
     return true
   }
+  return now - assistantChatTaintTime(sessionId, store) < TAINT_MS
+}
+
+export function assistantChatTaintTime(
+  sessionId: string | null,
+  store: ForkStore | null = activeStore()
+): number {
   const root = sessionId ? createChatOrcaSessionIdResolver()(sessionId) : null
   const at = root ? store?.read(TAINT, root) : undefined
   // A prior build stored this observation under the raw successor ID.
   const prior = sessionId && sessionId !== root ? store?.read(TAINT, sessionId) : undefined
-  return [at, prior].some((value) => typeof value === 'number' && now - value < TAINT_MS)
+  return Math.max(
+    typeof at === 'number' && Number.isFinite(at) ? at : -Infinity,
+    typeof prior === 'number' && Number.isFinite(prior) ? prior : -Infinity
+  )
 }
 
 const EMAIL = /[^\s<>"',;:()]+@[^\s<>"',;:()]+\.[a-z]{2,}/gi

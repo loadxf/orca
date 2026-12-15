@@ -27,9 +27,13 @@ import {
   noteWillyDelegatedInput,
   noteWillyMailInput
 } from '../../../../fork-assistant/assistant-owner-input'
-import { takeWillyCommentMail } from '../../../../fork-assistant/willy-owner-item-input'
+import { releaseRefusedWillyMailInput } from '../../../../fork-assistant/assistant-input-sends'
+import {
+  restoreRefusedWillyCommentMail,
+  takeWillyCommentMail
+} from '../../../../fork-assistant/willy-owner-item-input'
 import { willyDelegation, willySubjectHash } from '../../../../fork-assistant/willy-delegation'
-import { formatOrcaSessionAddress } from '../../../../../shared/agent-session/identity/orca-session-address'
+import { parseOrcaSessionAddress } from '../../../../../shared/agent-session/identity/orca-session-address'
 import { forkBotOfSession } from '../../../../fork-bots/fork-session-bot'
 
 export type StructuredMailAdmitStep = 'next' | 'park' | 'split'
@@ -157,26 +161,29 @@ export async function admitStructuredMailCard<TWaiter extends OrchestrationMessa
   const ids = members.map((message) => message.id)
   // The host's last answer, set inside its own check: a holder, so the read after the send sees it.
   const last: { owed: QueuedMessageOwed } = { owed: 'owed' }
-  if (!again && whole && members.length === 1 && current[0]) {
-    const proof = takeWillyCommentMail(db, current[0], sessionId)
+  const single = !again && whole && members.length === 1 ? current[0] : undefined
+  const proof = single && takeWillyCommentMail(db, single, sessionId)
+  if (single) {
     if (proof) {
       noteWillyMailInput(sessionId, operationId, body, proof)
     }
-    const message = current[0]
+    const message = single
     const ledger = willyDelegation()
     const grant = ledger?.forRecipient('handoff', message.id)
     if (
       grant?.recipient.kind === 'handoff' &&
-      message.to_handle === formatOrcaSessionAddress(sessionId) &&
+      parseOrcaSessionAddress(message.to_handle) === sessionId &&
       forkBotOfSession(sessionId)?.botId === grant.recipient.botId &&
-      ledger?.attach(grant, sessionId, () => {
-        const saved = db.getMessageById(message.id)
-        return Boolean(
-          saved &&
-          saved.to_handle === message.to_handle &&
-          willySubjectHash(JSON.stringify([saved.subject, saved.body ?? ''])) === grant.subjectHash
-        )
-      })
+      (grant.sessionId === sessionId ||
+        ledger?.attach(grant, sessionId, () => {
+          const saved = db.getMessageById(message.id)
+          return Boolean(
+            saved &&
+            saved.to_handle === message.to_handle &&
+            willySubjectHash(JSON.stringify([saved.subject, saved.body ?? ''])) ===
+              grant.subjectHash
+          )
+        }))
     ) {
       noteWillyDelegatedInput(sessionId, operationId, body, grant)
     }
@@ -214,6 +221,10 @@ export async function admitStructuredMailCard<TWaiter extends OrchestrationMessa
     case 'unattached':
     case 'refused':
       // Refused before admission (a full queue, a detached chat): retry on the session's next edge.
+      releaseRefusedWillyMailInput(sessionId, operationId)
+      if (single && proof) {
+        restoreRefusedWillyCommentMail(db, single.id, proof)
+      }
       attempts.forEach((attempt) => db.releaseStructuredMailSend(attempt))
       return 'park'
     case 'obsolete':

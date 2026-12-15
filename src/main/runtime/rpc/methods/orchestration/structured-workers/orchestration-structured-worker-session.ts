@@ -138,13 +138,6 @@ export async function createStructuredWorkerSession(args: {
   grantDispatchWorker(args.dispatchId, sessionId)
   const ledger = willyDelegation()
   const grant = ledger?.forRecipient('worker', args.dispatchId)
-  if (grant && args.agent === 'claude') {
-    const db = args.runtime.getOrchestrationDb()
-    ledger?.attach(grant, sessionId, () => {
-      const worker = db.getWorkerDispatch(args.dispatchId)
-      return worker?.state === 'starting' || worker?.state === 'ready'
-    })
-  }
   // Register before attach builds child env or missing ORCA_TERMINAL_HANDLE can misroute orchestration to the coordinator.
   // Assert the provisional local scope against the created record; discard non-local sessions.
   const identity = structuredWorkerIdentities.register({
@@ -156,6 +149,13 @@ export async function createStructuredWorkerSession(args: {
     worktreeId: args.worktreeId,
     hostScope: { kind: 'local', hostId: 'local' }
   })
+  if (grant) {
+    ledger?.attach(
+      grant,
+      sessionId,
+      () => structuredWorkerIdentities.get(identity.handle)?.sessionId === sessionId
+    )
+  }
   let created: Awaited<ReturnType<typeof createStructuredAgentSessionForWorktree>> | undefined
   try {
     created = await createStructuredAgentSessionForWorktree({

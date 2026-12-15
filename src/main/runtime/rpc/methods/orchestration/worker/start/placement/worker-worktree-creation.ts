@@ -16,6 +16,10 @@ import {
 import type { WorkerEffect, WorkerSetupReceipt } from './worker-placement-topology'
 import type { CrossStoreParentRef } from '../../../../../../../../shared/worktree/lineage-types'
 import { bindWorkerTerminal } from '../../../../../../orchestration/db/worker-terminal/worker-bound-terminals'
+import {
+  getRepoExecutionHostId,
+  LOCAL_EXECUTION_HOST_ID
+} from '../../../../../../../../shared/execution-host/execution-host'
 
 /** The repo a new worker worktree is created in, and its parent for `new-child`. */
 export type WorkerWorktreeCreationTarget = {
@@ -146,10 +150,14 @@ export async function createWorkerWorktree(args: {
   setupReceipt: WorkerSetupReceipt
 }> {
   const { runtime, db, dispatchId, requestedWorktree, target, params, effects } = args
-  const setupDecision = resolveUnattendedSetupDecision(
-    await runtime.showRepo(target.repoSelector),
-    params.setup
-  )
+  const repo = await runtime.showRepo(target.repoSelector)
+  if (params.delegation && getRepoExecutionHostId(repo) !== LOCAL_EXECUTION_HOST_ID) {
+    throw new OrchestrationError(
+      'assistant_delegation_refused',
+      'A task grant stays on this computer.'
+    )
+  }
+  const setupDecision = resolveUnattendedSetupDecision(repo, params.setup)
   let terminalCreation: RuntimeTerminalCreate | undefined
   db.recordWorkerStage({ dispatchId, stage: 'worktree_creating', effects })
   const created = await runtime.createManagedWorktree({

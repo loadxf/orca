@@ -20,6 +20,11 @@ export const WillyAuditEntry = lazyZodSchema(() =>
     at: z.number().finite(),
     request: z.string().regex(/^[a-f0-9]{64}$/),
     actor: z.uuid(),
+    actorSessionId: z
+      .string()
+      .regex(/^[a-zA-Z0-9_-]{1,128}$/)
+      .optional(),
+    actorKind: z.enum(['bot', 'worker']).optional(),
     command: z
       .string()
       .regex(/^[a-zA-Z.]+$/)

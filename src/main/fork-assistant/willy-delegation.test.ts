@@ -6,17 +6,27 @@ const TARGET = '606cc4ec-46bc-43ce-ab4b-270ad364d11a'
 
 it('binds one recipient and input, refuses an unrelated action, and spends each action once', () => {
   const ledger = new WillyDelegationLedger(ForkStore.inMemory())
-  const recipient = { kind: 'handoff', botId: 'foreman', messageId: 'msg-original' } as const
+  const recipient = {
+    kind: 'handoff',
+    botId: 'foreman',
+    messageId: 'msg-original',
+    sessionId: 'receiving-chat'
+  } as const
   const grant = ledger.create('root-request', recipient, 'Update the target model', [
     { botId: TARGET, action: 'bot.launch' }
   ])
   const actor = { botId: 'foreman', sessionId: 'receiving-chat', agent: false }
+  expect(ledger.attach(grant, 'another-chat', () => true)).toBe(false)
   expect(ledger.attach(grant, actor.sessionId, () => true)).toBe(true)
   expect(ledger.forRecipient('handoff', 'msg-other')).toBeUndefined()
   expect(ledger.attach(grant, 'another-chat', () => true)).toBe(false)
   expect(ledger.bind(grant, 'another-chat', 'op-first')).toBe(false)
   expect(ledger.bind(grant, actor.sessionId, 'op-first')).toBe(true)
   expect(ledger.bind(grant, actor.sessionId, 'op-replay')).toBe(false)
+  ledger.releaseRefusedHandoff(grant, actor.sessionId, 'op-unrelated')
+  expect(ledger.bind(grant, actor.sessionId, 'op-replay')).toBe(false)
+  ledger.releaseRefusedHandoff(grant, actor.sessionId, 'op-first')
+  expect(ledger.bind(grant, actor.sessionId, 'op-second')).toBe(true)
   const params = { botId: TARGET, launchSelection: { effort: 'high' } }
   expect(willyGrantAllows(grant, actor, 'bots.update', params)).toBe(true)
   expect(willyGrantAllows(grant, { ...actor, botId: 'coder' }, 'bots.update', params)).toBe(false)
@@ -26,6 +36,8 @@ it('binds one recipient and input, refuses an unrelated action, and spends each 
   expect(willyGrantAllows(grant, actor, 'orchestration.workerStart', params)).toBe(false)
   expect(willyGrantAllows(grant, actor, 'bots.fork.proposeSoul', params)).toBe(false)
   expect(ledger.consume(grant, 'bots.update')).toBe(true)
+  ledger.releaseRefusedHandoff(grant, actor.sessionId, 'op-second')
+  expect(ledger.bind(grant, actor.sessionId, 'op-replay')).toBe(false)
   expect(ledger.consume(grant, 'bots.update')).toBe(false)
 })
 

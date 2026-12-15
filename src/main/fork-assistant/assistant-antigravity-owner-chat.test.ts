@@ -47,6 +47,10 @@ import {
   willy
 } from './assistant-owner-chat-rpc.test-fixture'
 import { waitingAsks } from './assistant-ask-store'
+import { WILLY_BOT_ID } from './willy-owner-identity'
+import { markAssistant } from './assistant-mark'
+import { installForkSessionBots } from '../fork-bots/fork-session-bot'
+import { readWillyAudit } from './willy-owner-authority'
 
 const THREAD = 'existing-agy-thread'
 const PROMPT = 'session/prompt'
@@ -64,9 +68,17 @@ const MODE = {
   ]
 }
 
-async function openAntigravityHome() {
-  vi.mocked(runtime.bots.list).mockReturnValue([antigravityWilly, foreman])
-  vi.mocked(profile.getBots).mockReturnValue([antigravityWilly, foreman])
+async function openAntigravityHome(verifyLocalOwner = false) {
+  const bot = verifyLocalOwner ? { ...antigravityWilly, id: WILLY_BOT_ID } : antigravityWilly
+  const bots = [bot, foreman]
+  vi.mocked(runtime.bots.list).mockReturnValue(bots)
+  vi.mocked(profile.getBots).mockReturnValue(bots)
+  if (verifyLocalOwner) {
+    markAssistant(store, bot.id)
+    installForkSessionBots({ bots: () => bots, db: () => runtime.getExistingOrchestrationDb() })
+    forkCallerTokens.revokeSession(WILLY)
+    tokens.set(WILLY, forkCallerTokens.mint({ botId: bot.id, sessionId: WILLY, agent: false }))
+  }
   const spec = ANTIGRAVITY_LAUNCH_SPEC
   const home = testState.dir
   let rig: QueuedMessageTestRig
@@ -149,7 +161,15 @@ async function openAntigravityHome() {
       rig.store.requireWritableRecord(WILLY).lease.runtimeFence,
       hostTestOperationId()
     )
-    const response = await call('agentSession.send', input, undefined, caller)
+    const response = await call(
+      'agentSession.send',
+      input,
+      undefined,
+      caller,
+      undefined,
+      undefined,
+      verifyLocalOwner && caller === DESKTOP_RPC_CALLER ? 'window' : undefined
+    )
     expect(response, JSON.stringify(response)).toMatchObject({ ok: true, result: { ok: true } })
     return input.envelope.clientOperationId
   }
@@ -183,6 +203,49 @@ async function openAntigravityHome() {
     }
   }
 }
+
+it('attributes a verified local owner action to Willy on an actual Antigravity prompt', async () => {
+  const chat = await openAntigravityHome(true)
+  try {
+    const index = chat.children.length
+    const opened = await chat.opened(index, await chat.send())
+    const settings = await call(
+      'bots.fork.assistantSettings',
+      undefined,
+      WILLY,
+      undefined,
+      undefined,
+      opened.token,
+      'socket'
+    )
+    expect(settings, JSON.stringify(settings)).toMatchObject({ ok: true })
+    expect(readWillyAudit()).toEqual([
+      expect.objectContaining({
+        actor: WILLY_BOT_ID,
+        grantId: null,
+        command: 'bots.fork.assistantSettings',
+        result: 'succeeded'
+      })
+    ])
+    opened.finish()
+    await eventually(async () =>
+      expect((await chat.rig.host.currentWork(WILLY))?.working()).toBe(false)
+    )
+    expect(
+      await call(
+        'bots.fork.assistantSettings',
+        undefined,
+        WILLY,
+        undefined,
+        undefined,
+        opened.token,
+        'socket'
+      )
+    ).toMatchObject({ ok: false })
+  } finally {
+    await chat.close()
+  }
+})
 
 it('resumes the actual Antigravity adapter for queued owner turns and revokes the prior tool credential', async () => {
   const chat = await openAntigravityHome()

@@ -114,12 +114,11 @@ function finishAssistantGuards(
         !('to' in params) ||
         typeof params.to !== 'string' ||
         !params.to.startsWith('bot:') ||
-        !('chat' in params) ||
-        params.chat !== 'new' ||
+        ('item' in params && params.item !== undefined) ||
         ('files' in params && params.files !== undefined))
     ) {
       throw new Error(
-        'assistant_delegation_refused: use a local bot handoff to a new chat without attachments.'
+        'assistant_delegation_refused: use a local bot handoff without an item or attachments.'
       )
     }
   }

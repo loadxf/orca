@@ -1,5 +1,5 @@
 import { BoundedMap } from '../../shared/collections/bounded-map'
-import { formatOrcaSessionAddress } from '../../shared/agent-session/identity/orca-session-address'
+import { parseOrcaSessionAddress } from '../../shared/agent-session/identity/orca-session-address'
 import type { BotItemMail } from '../bots/bot-items-schema'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import type { OrchestrationDb } from '../runtime/orchestration/db/orchestration-db'
@@ -68,11 +68,21 @@ export function takeWillyCommentMail(
   message: MessageRow,
   sessionId: string
 ): ItemInput | undefined {
-  if (message.to_handle !== formatOrcaSessionAddress(sessionId)) {
+  if (parseOrcaSessionAddress(message.to_handle) !== sessionId) {
     return undefined
   }
   const delivered = deliveredComments.get(db)
   const proof = delivered?.get(message.id)
   delivered?.delete(message.id)
   return proof && proof.expiresAt > Date.now() ? proof : undefined
+}
+
+export function restoreRefusedWillyCommentMail(
+  db: OrchestrationDb,
+  messageId: string,
+  proof: ItemInput
+): void {
+  if (proof.expiresAt > Date.now()) {
+    deliveredComments.get(db)?.set(messageId, proof)
+  }
 }

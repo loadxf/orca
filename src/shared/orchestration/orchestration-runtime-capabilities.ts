@@ -54,6 +54,8 @@ export const ORCHESTRATION_REPLAY_ONLY_CONTRACT_VERSION = 2 as const
 export const ORCHESTRATION_REPLAY_ONLY_RETRY_RUNTIME_CAPABILITY =
   'orchestration.replay-only-retry.v1' as const
 export const ORCHESTRATION_CONTRACT_RUNTIME_CAPABILITY = 'orchestration.contract.v1' as const
+export const ORCHESTRATION_OWNER_DELEGATION_RUNTIME_CAPABILITY =
+  'orchestration.owner-delegation.v1' as const
 /** Receives agent mail a paired Orca carries for its agents, and queues replies for it to pull. */
 export const ORCHESTRATION_PEER_MAIL_RUNTIME_CAPABILITY = 'orchestration.peer-mail.v1' as const
 /** Peer mail also carries ordinary questions, dispatch instructions and merge-ready messages. */
@@ -80,6 +82,7 @@ export const ORCHESTRATION_TASK_UPDATE_NOTE_RUNTIME_CAPABILITY =
   'orchestration.task-update-note.v1' as const
 
 export const ORCHESTRATION_RUNTIME_CAPABILITIES = [
+  ORCHESTRATION_OWNER_DELEGATION_RUNTIME_CAPABILITY,
   ORCHESTRATION_TASK_UPDATE_NOTE_RUNTIME_CAPABILITY,
   ORCHESTRATION_CLIENT_AGENT_ASKS_RUNTIME_CAPABILITY,
   ORCHESTRATION_FEDERATION_RUNTIME_CAPABILITY,
