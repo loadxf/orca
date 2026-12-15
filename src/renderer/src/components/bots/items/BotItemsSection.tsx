@@ -40,6 +40,7 @@ export function BotItemsSection({
   onOpen,
   botRead,
   asks,
+  hasAssistantReview = false,
   offline,
   focusFallback,
   scroller
@@ -58,6 +59,7 @@ export function BotItemsSection({
   botRead: { state: BotHostReadState; retry: () => void }
   /** Orca's asks; they lead Needs you whatever the item read says. */
   asks: BotNeedsYouAsks
+  hasAssistantReview?: boolean
   offline: boolean
   focusFallback: React.RefObject<HTMLElement | null>
   /** The panel's scroller, for windowing long groups. */
@@ -81,6 +83,9 @@ export function BotItemsSection({
       )
     }
     if (items.length === 0 && !filtered) {
+      if (hasAssistantReview) {
+        return null
+      }
       return asking ? (
         <p className="px-6 py-1.5 text-center text-xs text-muted-foreground">
           {t(
@@ -115,6 +120,7 @@ export function BotItemsSection({
     read !== null &&
     items.length > 0 &&
     !asking &&
+    !hasAssistantReview &&
     !filtered &&
     !bot.paused &&
     !offline &&

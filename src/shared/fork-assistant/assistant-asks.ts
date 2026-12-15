@@ -27,6 +27,8 @@ export type AssistantAsk = {
   chatSessionId: string | null
   origin?: AssistantAskOrigin
   draftTurn?: { epoch: string; turnId: string; sequence: number; destinationKey: string }
+  /** Host-supplied display context. The approval handler verifies the route and payload separately. */
+  draftReview?: { action: 'reply' | 'handoff'; destination: string }
   fingerprint: string
   createdAt: number
   status: AssistantAskStatus

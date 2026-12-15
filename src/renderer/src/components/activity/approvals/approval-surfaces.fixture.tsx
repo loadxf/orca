@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { defineFixture } from '@/component-fixtures/component-fixture'
 import { useAppStore } from '@/store'
 import { AppRail } from '@/components/app-rail/AppRail'
@@ -7,6 +7,9 @@ import { NativeChatAssistantAsks } from '@/components/fork-assistant/AssistantAs
 import BotActivityPanel from '@/components/bots/BotActivityPanel'
 import { NO_ACTIVITY } from '@/components/bots/use-bot-activity'
 import { publishBots } from '@/lib/bot-catalog-snapshot'
+import { Toaster } from '@/components/ui/sonner'
+import { NativeChatComposer } from '@/components/native-chat/composer/NativeChatComposer'
+import type { NativeChatComposerHandle } from '@/components/native-chat/composer/native-chat-composer-types'
 import {
   askMatchesScope,
   type AssistantAsk,
@@ -36,7 +39,9 @@ const BOT: Bot = {
   updatedAt: 1
 }
 const CHAT = 'fixture-outside-chat'
-const DRAFT = 'The pickup moved to 3:30 PM. Please confirm the revised pickup time.'
+const DRAFT =
+  'The pickup moved to 3:30 PM at the north gate. Please confirm whether the crew can meet the revised time.\n\nThe loading instructions are unchanged.'
+const RECIPIENT = 'orca_session_id:8e4ffa74-7bc6-4bb0-884c-eb5215556cf4'
 
 function setup(): void {
   useAppStore.setState((state) => ({
@@ -62,10 +67,17 @@ function setup(): void {
     id: 'fixture-pickup-draft',
     method: 'assistant.outsideReply',
     kind: 'send-outside',
-    summary: DRAFT,
-    params: { kind: 'mail', id: 'msg_fixture', text: DRAFT },
+    summary: `Reply to ${RECIPIENT}: "${DRAFT}"`,
+    params: { kind: 'mail', id: 'msg_f17e8e4f', mailbox: `orca_session_id:${CHAT}`, text: DRAFT },
     chatSessionId: CHAT,
     origin: { hostId: 'local', botId: BOT.id, sessionId: CHAT },
+    draftReview: { action: 'reply', destination: RECIPIENT },
+    draftTurn: {
+      epoch: 'fixture-epoch',
+      sequence: 18,
+      turnId: 'fixture-turn',
+      destinationKey: 'msg_f17e8e4f'
+    },
     fingerprint: 'reviewed-fixture-reply',
     createdAt: Date.now(),
     status: 'waiting'
@@ -74,6 +86,7 @@ function setup(): void {
   const fixture = document.documentElement.dataset
   fixture.approvalReads = '0'
   fixture.approvalEffects = '0'
+  fixture.approvalAttempts = '0'
   let pending = false
   let claimed = false
   const emit = () => listeners.forEach((change) => change())
@@ -93,6 +106,7 @@ function setup(): void {
       BOT.id
     )
   const answer = async (id: string, scope: AssistantAskScope, choice: 'approve' | 'decline') => {
+    fixture.approvalAttempts = String(Number(fixture.approvalAttempts) + 1)
     if (!pending || claimed || id !== ask.id || !matches(scope)) {
       return { ok: false as const, message: 'Request is no longer waiting in this scope.' }
     }
@@ -100,11 +114,28 @@ function setup(): void {
     pending = false
     fixture.approvalDecision = choice
     emit()
-    await new Promise<void>((resolve) =>
-      window.addEventListener('fixture:approval-settled', () => resolve(), { once: true })
+    const outcome = await new Promise((resolve) =>
+      window.addEventListener(
+        'fixture:approval-settled',
+        (event) => {
+          resolve(event instanceof CustomEvent ? event.detail : 'success')
+        },
+        { once: true }
+      )
     )
-    fixture.approvalEffects = choice === 'approve' ? '1' : '0'
+    fixture.approvalEffects = choice === 'approve' && outcome === 'success' ? '1' : '0'
     fixture.approvalSettled = 'true'
+    if (outcome === 'uncertain') {
+      pending = true
+      emit()
+      throw new Error('Synthetic reply channel disconnected during the request')
+    }
+    if (outcome === 'failure') {
+      return {
+        ok: false as const,
+        message: 'The original request was closed before the reply was sent.'
+      }
+    }
     return { ok: true as const }
   }
   window.api.forkBots = {
@@ -127,6 +158,7 @@ function setup(): void {
 
 function NeedsYou(): React.JSX.Element {
   const [tooltip, setTooltip] = useState<HTMLSpanElement | null>(null)
+  const [query, setQuery] = useState('')
   return (
     <>
       <span ref={setTooltip} />
@@ -135,8 +167,8 @@ function NeedsYou(): React.JSX.Element {
         setReadFilter={() => {}}
         groupBy="status"
         setGroupBy={() => {}}
-        query=""
-        setQuery={() => {}}
+        query={query}
+        setQuery={setQuery}
         badgeTooltipTarget={tooltip}
       />
     </>
@@ -145,8 +177,10 @@ function NeedsYou(): React.JSX.Element {
 
 function ApprovalSurfaces({ narrow = false }: { narrow?: boolean }): React.JSX.Element {
   const [shown, setShown] = useState(narrow)
+  const composer = useRef<NativeChatComposerHandle>(null)
   return (
     <AssistantApprovalService>
+      <Toaster closeButton toastOptions={{ className: 'font-sans text-sm' }} />
       <div className="flex h-[700px] bg-background text-foreground">
         {!narrow ? (
           <div className="flex shrink-0 flex-col">
@@ -157,10 +191,23 @@ function ApprovalSurfaces({ narrow = false }: { narrow?: boolean }): React.JSX.E
           <div className="flex min-w-0 flex-1">
             {!narrow ? (
               <>
-                <section aria-label="Chat" className="min-w-0 flex-1 border-r border-border">
+                <section
+                  aria-label="Chat"
+                  className="flex min-w-0 flex-1 flex-col border-r border-border"
+                >
                   <h2 className="border-b border-border p-3 text-sm font-semibold">Chat</h2>
-                  <div className="pt-3">
-                    <NativeChatAssistantAsks sessionId={CHAT} />
+                  <div className="mt-auto flex flex-col gap-2 pb-3">
+                    <NativeChatAssistantAsks
+                      sessionId={CHAT}
+                      focusAfterAnswer={() => composer.current?.focus()}
+                    />
+                    <NativeChatComposer
+                      ref={composer}
+                      terminalTabId={CHAT}
+                      paneKey={`tab:${CHAT}`}
+                      targetPtyId={null}
+                      agent="claude"
+                    />
                   </div>
                 </section>
                 <section

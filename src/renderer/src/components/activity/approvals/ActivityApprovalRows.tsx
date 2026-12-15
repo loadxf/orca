@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, type RefObject } from 'react'
 import { useIncomingPairedServerApprovals } from '@/components/bots/use-paired-server-asks'
 import { useAppStore } from '@/store'
 import {
@@ -11,6 +11,10 @@ import type { AgentPaneThread } from '../threads/activity-thread-types'
 import { useAssistantApprovals } from '@/components/fork-assistant/AssistantApprovalService'
 import { providerApprovalSessionKey, useProviderApprovals } from './provider-approval-observation'
 import { AssistantApprovalRow } from './AssistantApprovalRow'
+import {
+  assistantAskProcessing,
+  assistantAskUnconfirmed
+} from '@/components/fork-assistant/assistant-ask-copy'
 import { PairedApprovalRow } from './PairedApprovalRow'
 import { ProviderApprovalRow } from './ProviderApprovalRow'
 import { useActivityWorkerApprovals, workerApprovalKey } from './activity-worker-approvals'
@@ -68,7 +72,11 @@ export function useActivityApprovals() {
     workers,
     providerSessions,
     workerDispatches,
-    count: assistant.length + provider.length + paired.length + workers.length
+    count:
+      assistant.filter(({ phase }) => phase === 'waiting').length +
+      provider.length +
+      paired.length +
+      workers.length
   }
 }
 
@@ -105,15 +113,28 @@ export function isApprovalMirror(
 }
 
 export function ActivityApprovalRows({
-  approvals
+  approvals,
+  focusFallback
 }: {
   approvals: ReturnType<typeof useActivityApprovals>
+  focusFallback: RefObject<HTMLElement | null>
 }): React.JSX.Element {
   return (
     <>
-      {approvals.assistant.map(({ ask, scope }) => (
-        <AssistantApprovalRow key={`assistant:${ask.id}`} ask={ask} scope={scope} />
-      ))}
+      {approvals.assistant.map(({ ask, scope, phase }) =>
+        phase === 'waiting' ? (
+          <AssistantApprovalRow
+            key={ask.id}
+            ask={ask}
+            scope={scope}
+            focusFallback={focusFallback}
+          />
+        ) : (
+          <li key={ask.id} className="px-2 py-2 text-sm">
+            {phase === 'unconfirmed' ? assistantAskUnconfirmed() : assistantAskProcessing(phase)}
+          </li>
+        )
+      )}
       {approvals.provider.map((approval) => (
         <ProviderApprovalRow
           key={`provider:${providerApprovalSessionKey(approval.target, approval.sessionId)}:${approval.itemId ?? ''}`}

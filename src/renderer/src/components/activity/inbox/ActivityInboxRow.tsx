@@ -4,6 +4,7 @@ import { formatShortTimeAgo } from '../../../../../shared/time-format/short-time
 import { useIntlLocale } from '@/i18n/use-translate'
 import { formatAbsoluteDate } from '../threads/activity-thread-presentation'
 import { DialogTrigger } from '@/components/ui/dialog'
+import { cn } from '@/lib/class-names'
 
 /**
  * One inbox row, for an agent, a bot or an access request: who, when, what they need or did, and where.
@@ -21,6 +22,7 @@ export function ActivityInboxRow({
   popupExpanded,
   popupControlsId,
   dialogTrigger,
+  buttonClassName,
   onOpen
 }: {
   ref?: React.Ref<HTMLLIElement>
@@ -39,6 +41,7 @@ export function ActivityInboxRow({
   popupExpanded?: boolean
   popupControlsId?: string
   dialogTrigger?: boolean
+  buttonClassName?: string
   onOpen: (event: React.MouseEvent<HTMLButtonElement>) => void
 }): React.JSX.Element {
   const isPopupRow = popupExpanded !== undefined
@@ -53,7 +56,10 @@ export function ActivityInboxRow({
       data-activity-inbox-item-row={isPopupRow ? 'true' : undefined}
       data-worktree-card-surface="true"
       data-worktree-card-active={selected ? 'primary' : undefined}
-      className="group relative flex w-full flex-col gap-1 rounded-lg border border-transparent px-1.5 py-1.5 text-left outline-none worktree-sidebar-card-hover focus-visible:ring-2 focus-visible:ring-ring/50"
+      className={cn(
+        'group relative flex w-full flex-col gap-1 rounded-lg border border-transparent px-1.5 py-1.5 text-left outline-none worktree-sidebar-card-hover focus-visible:ring-2 focus-visible:ring-ring/50',
+        buttonClassName
+      )}
     >
       <span className="flex min-w-0 items-start gap-1.5">
         <span className="mt-0.5 inline-flex size-4 shrink-0 items-center justify-center">

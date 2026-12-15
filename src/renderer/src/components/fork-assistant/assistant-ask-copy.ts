@@ -1,0 +1,67 @@
+import { toast } from 'sonner'
+import { createElement } from 'react'
+import { translate } from '@/i18n/i18n'
+import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
+import type {
+  AssistantAsk,
+  AssistantAskScope
+} from '../../../../shared/fork-assistant/assistant-asks'
+import { answerAssistantAsk, type AssistantAskChoice } from './use-assistant-asks'
+
+export function assistantAskTitle(ask: AssistantAsk): string {
+  switch (ask.draftReview?.action) {
+    case 'reply':
+      return translate('fork.assistant.asks.reviewReply', 'Review reply')
+    case 'handoff':
+      return translate('fork.assistant.asks.reviewHandoff', 'Review handoff')
+    default:
+      return translate('fork.assistant.asks.reviewRequest', 'Review request')
+  }
+}
+
+export function assistantAskProcessing(choice: AssistantAskChoice): string {
+  return choice === 'approve'
+    ? translate('fork.assistant.asks.approving', 'Approving request…')
+    : translate('fork.assistant.asks.declining', 'Declining request…')
+}
+
+export function assistantAskUnconfirmed(): string {
+  return translate(
+    'fork.assistant.asks.answerFailed',
+    'Could not confirm the decision. Check the original request before taking another action.'
+  )
+}
+
+export async function submitAssistantAsk(
+  scope: AssistantAskScope,
+  ask: AssistantAsk,
+  choice: AssistantAskChoice
+): Promise<void> {
+  const id = `assistant-decision:${ask.id}`
+  const timer = window.setTimeout(
+    () =>
+      toast.loading(assistantAskProcessing(choice), { id, icon: createElement(LoadingSpinner) }),
+    200
+  )
+  const failure =
+    choice === 'approve'
+      ? translate('fork.assistant.asks.approveFailed', 'Approval did not complete')
+      : translate('fork.assistant.asks.declineFailed', 'Decline did not complete')
+  try {
+    const result = await answerAssistantAsk(scope, ask, choice)
+    if (result.ok) {
+      toast.success(
+        choice === 'approve'
+          ? translate('fork.assistant.asks.approved', 'Request approved')
+          : translate('fork.assistant.asks.declined', 'Request declined'),
+        { id }
+      )
+    } else if (!('ignored' in result)) {
+      toast.error(failure, { id, description: result.message })
+    }
+  } catch {
+    toast.error(failure, { id, description: assistantAskUnconfirmed() })
+  } finally {
+    window.clearTimeout(timer)
+  }
+}

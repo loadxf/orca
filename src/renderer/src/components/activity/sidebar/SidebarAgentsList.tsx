@@ -59,6 +59,7 @@ export default function SidebarAgentsList({
   useTranslation()
   const t = useTranslate()
   const approvals = useActivityApprovals()
+  const focusFallback = useRef<HTMLDivElement>(null)
   const sources = useActivityInboxBotSources()
   const { requests } = sources
   const bots = useSyncExternalStore(subscribeToBotChanges, readBots)
@@ -108,15 +109,23 @@ export default function SidebarAgentsList({
     return badge
   }
 
+  const hasPriorityRows =
+    approvals.assistant.length > 0 || approvals.count + requests.length + itemCount > 0
   return (
-    <>
+    <div
+      ref={focusFallback}
+      role="group"
+      aria-label={t('appRail.activity', 'Activity')}
+      tabIndex={-1}
+      className="flex min-h-0 flex-1 flex-col outline-none"
+    >
       {badge}
-      {approvals.count + requests.length + itemCount > 0 ? (
+      {hasPriorityRows ? (
         <ul
           aria-label={t('fork.assistant.asks.title', 'Waiting for your OK')}
           className="max-h-48 shrink-0 overflow-y-auto px-1.5 scrollbar-sleek"
         >
-          <ActivityApprovalRows approvals={approvals} />
+          <ActivityApprovalRows approvals={approvals} focusFallback={focusFallback} />
           <SidebarActivityBotItems sources={sources.bots} />
           {requests.map((request) => (
             <AccessEntryRow
@@ -136,8 +145,8 @@ export default function SidebarAgentsList({
           ))}
         </ul>
       ) : null}
-      <SidebarAgentsListBody {...listProps} threads={threads} />
-    </>
+      <SidebarAgentsListBody {...listProps} threads={threads} hasPriorityRows={hasPriorityRows} />
+    </div>
   )
 }
 
@@ -150,9 +159,11 @@ function SidebarAgentsListBody({
   setQuery,
   optionsTarget,
   scrollTopRef,
-  threads
+  threads,
+  hasPriorityRows
 }: Omit<SidebarAgentsListProps, 'active' | 'badgeTarget' | 'badgeTooltipTarget'> & {
   threads: ReturnType<typeof useAgentPaneThreads>
+  hasPriorityRows: boolean
 }): React.JSX.Element {
   const t = useTranslate()
   // Subscribe here because the translated search row mounts conditionally.
@@ -266,6 +277,7 @@ function SidebarAgentsListBody({
         onClearCompleted={handleClearCompleted}
         visibleThreadGroups={visibleThreadGroups}
         visibleThreadCount={visibleThreads.length}
+        hideEmptyState={hasPriorityRows}
         selectedPaneKey={effectiveSelectedPaneKey}
         onSelectThread={selectThread}
         onJumpToWorkspace={jumpToWorkspace}

@@ -307,7 +307,9 @@ it('publishes an outside draft and rejects it after a direct reply from the veri
     const [draft] = waitingAsks(store)
     expect(draft).toMatchObject({
       origin: { hostId: 'local', botId: WILLY_ID, sessionId: OUTSIDE },
-      draftTurn: { destinationKey: question.message.id }
+      draftTurn: { destinationKey: question.message.id },
+      draftReview: { action: 'reply', destination: question.message.from_handle },
+      params: { id: question.message.id, text: 'The pickup is confirmed.' }
     })
     const invoke = assistantAskIpc()
     const scope = { hostId: 'local', sessionId: OUTSIDE }

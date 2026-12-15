@@ -82,7 +82,7 @@ export function useActivityInboxAttention(): ActivityInboxAttention {
   )
   // A request is a to-do: it lights the dot until it is decided or expires.
   const access = useLiveAccessRequests().length > 0
-  const assistantApprovals = useAssistantApprovals().length > 0
+  const assistantApprovals = useAssistantApprovals().some(({ phase }) => phase === 'waiting')
   const providerApprovals = useProviderApprovals().length > 0
   const workerApprovals = useActivityWorkerApprovals().length > 0
   const pairedApprovals = useIncomingPairedServerApprovals().length > 0

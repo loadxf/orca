@@ -60,6 +60,7 @@ export function ActivityThreadListPane({
   onClearCompleted,
   visibleThreadGroups,
   visibleThreadCount,
+  hideEmptyState = false,
   selectedPaneKey,
   onSelectThread,
   onJumpToWorkspace,
@@ -98,6 +99,7 @@ export function ActivityThreadListPane({
   onClearCompleted?: () => void
   visibleThreadGroups: ActivityThreadGroup[]
   visibleThreadCount: number
+  hideEmptyState?: boolean
   selectedPaneKey: string | null
   onSelectThread: (thread: AgentPaneThread) => void
   onJumpToWorkspace: (thread: AgentPaneThread) => void
@@ -386,12 +388,14 @@ export function ActivityThreadListPane({
               )
             })}
           </div>
-          {visibleThreadCount === 0 ? (
+          {visibleThreadCount === 0 && !hideEmptyState ? (
             <div className="px-3 py-8 text-center text-xs text-muted-foreground">
-              {t(
-                'auto.components.activity.ActivityPrototypePage.7cd632006b',
-                'No agent activity matches these filters.'
-              )}
+              {query.trim() || readFilter !== 'all'
+                ? t(
+                    'auto.components.activity.ActivityPrototypePage.7cd632006b',
+                    'No agent activity matches these filters.'
+                  )
+                : t('fork.activity.noAgentActivity', 'No agent activity yet.')}
             </div>
           ) : null}
         </div>

@@ -1,7 +1,14 @@
 // Activity with the app rail on: one flat list of notifications, newest first, like Slack's Activity. Never a
 // monitor of what is running.
 import { recomputeOn } from '@/lib/recompute-on'
-import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore
+} from 'react'
 import { createPortal } from 'react-dom'
 import { useAppStore } from '@/store'
 import { selectBotsEnabled } from '@/lib/bots-enabled'
@@ -124,6 +131,7 @@ export default function ActivityInbox({
 }): React.JSX.Element {
   const t = useTranslate()
   const approvals = useActivityApprovals()
+  const focusFallback = useRef<HTMLDivElement>(null)
   const { providerSessions, workerDispatches } = approvals
   const { storeData, allThreads } = useAllAgentPaneThreads()
   const allBots = useSyncExternalStore(subscribeToBotChanges, readBots)
@@ -388,14 +396,20 @@ export default function ActivityInbox({
   }, [])
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-1.5 pb-2 scrollbar-sleek">
+    <div
+      ref={focusFallback}
+      role="group"
+      aria-label={t('appRail.activity', 'Activity')}
+      tabIndex={-1}
+      className="flex min-h-0 flex-1 flex-col overflow-y-auto px-1.5 pb-2 outline-none scrollbar-sleek"
+    >
       {actions}
       {sources.bots.map(({ bot }) => (
         <ActivityInboxBotItemsReader key={botRefKey(bot)} bot={bot} onItems={onItems} />
       ))}
-      {entries.length > 0 || approvals.count > 0 ? (
+      {entries.length > 0 || approvals.count > 0 || approvals.assistant.length > 0 ? (
         <ul aria-label={t('appRail.activity', 'Activity')}>
-          <ActivityApprovalRows approvals={approvals} />
+          <ActivityApprovalRows approvals={approvals} focusFallback={focusFallback} />
           {entries.map((entry) => (
             <ActivityInboxEntryRow
               key={entry.key}

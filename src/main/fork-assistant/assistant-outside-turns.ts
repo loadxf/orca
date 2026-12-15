@@ -2,7 +2,7 @@
 // Notes and tasks are written by themselves, marked as from an outside chat; the owner is told in the
 // ongoing chat; a reply to the sender and a hand-off to another bot become asks; one request for more
 // of the owner's own data is answered once in that chat.
-import { clipForOwner } from '../../shared/fork-assistant/assistant-asks'
+import { clipForOwner, type AssistantAsk } from '../../shared/fork-assistant/assistant-asks'
 import { botMemoryDate } from '../../shared/bot-memory-lines'
 import { appendFile, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -113,6 +113,7 @@ export async function actOnOutsideForm(
     method: string,
     summary: string,
     params: Record<string, unknown>,
+    draftReview: NonNullable<AssistantAsk['draftReview']>,
     destinationKey?: string
   ) => {
     const queued = queueAsk({
@@ -120,6 +121,7 @@ export async function actOnOutsideForm(
       kind: 'send-outside',
       summary,
       params,
+      draftReview,
       chatSessionId: sessionId,
       origin: { hostId: 'local', botId: assistantId, sessionId },
       ...(destinationKey ? { draftTurn: { ...turn, destinationKey } } : {})
@@ -150,6 +152,7 @@ export async function actOnOutsideForm(
           OUTSIDE_REPLY,
           `Reply to ${clipForOwner(original.from_handle, 80)}: "${clipForOwner(form.reply, 300)}"`,
           { kind: 'mail', text: form.reply, ...target } satisfies OutsideMailAction,
+          { action: 'reply', destination: original.from_handle },
           mail.id
         )
       }
@@ -173,6 +176,7 @@ export async function actOnOutsideForm(
             deliveryId: connector.deliveryId,
             processId: connectorDraftProcess
           } satisfies OutsideConnectorAction,
+          { action: 'reply', destination: target?.place ?? connector.conversation.externalId },
           connectorDraftKey(connector)
         )
       }
@@ -181,10 +185,12 @@ export async function actOnOutsideForm(
     }
   }
   if (form.handoff) {
-    ask(OUTSIDE_HANDOFF, `Hand to ${form.handoff.bot}: "${clipForOwner(form.handoff.text, 300)}"`, {
-      ...form.handoff,
-      ...(home ? { from: `orca_session_id:${home}` } : {})
-    })
+    ask(
+      OUTSIDE_HANDOFF,
+      `Hand to ${form.handoff.bot}: "${clipForOwner(form.handoff.text, 300)}"`,
+      { ...form.handoff, ...(home ? { from: `orca_session_id:${home}` } : {}) },
+      { action: 'handoff', destination: form.handoff.bot }
+    )
   }
   await writeNotes(assistantId, sessionId, form.notes)
   if (form.notes.length > 0) {

@@ -71,7 +71,15 @@ export function heldMessage({ ask, repeat }: QueuedAsk): string {
 export function queueAsk(
   input: Pick<
     AssistantAsk,
-    'method' | 'kind' | 'summary' | 'params' | 'chatSessionId' | 'origin' | 'draftTurn' | 'snapshot'
+    | 'method'
+    | 'kind'
+    | 'summary'
+    | 'params'
+    | 'chatSessionId'
+    | 'origin'
+    | 'draftTurn'
+    | 'draftReview'
+    | 'snapshot'
   >,
   store: ForkStore = getActiveForkStore(),
   now = Date.now()

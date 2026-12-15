@@ -1,5 +1,7 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { translate } from '@/i18n/i18n'
+import { readBots } from '@/lib/bot-catalog-snapshot'
+import { BoundedMap } from '../../../../shared/collections/bounded-map'
 import {
   ASSISTANT_ASK_STALE_MS,
   type AssistantAsk,
@@ -8,7 +10,12 @@ import {
 } from '../../../../shared/fork-assistant/assistant-asks'
 
 const EMPTY_ASKS: readonly AssistantAsk[] = []
-let busy: ReadonlySet<string> = new Set()
+export type AssistantAskChoice = 'approve' | 'decline'
+type ProcessingAsk = { ask: AssistantAsk; scope: AssistantAskScope; choice: AssistantAskChoice }
+let processing: ReadonlyMap<string, ProcessingAsk> = new Map()
+const decisions = new BoundedMap<string, { fingerprint: string; unconfirmed: boolean }>({
+  maxEntries: 1024
+})
 const listeners = new Set<() => void>()
 
 function subscribe(listener: () => void) {
@@ -18,36 +25,46 @@ function subscribe(listener: () => void) {
   }
 }
 
-function publish(next: ReadonlySet<string>) {
-  busy = next
+function publish(next: ReadonlyMap<string, ProcessingAsk>) {
+  processing = next
   listeners.forEach((listener) => listener())
 }
 
-const getBusy = () => busy
-
-export function useAssistantAskBusy(): ReadonlySet<string> {
-  return useSyncExternalStore(subscribe, getBusy)
-}
+const getProcessing = () => processing
 
 export async function answerAssistantAsk(
   scope: AssistantAskScope,
-  { id, fingerprint }: Pick<AssistantAsk, 'id' | 'fingerprint'>,
-  choice: 'approve' | 'decline'
-): Promise<AssistantAskAnswer> {
-  if (busy.has(id)) {
+  ask: AssistantAsk,
+  choice: AssistantAskChoice
+): Promise<AssistantAskAnswer | { ok: false; ignored: true; message: string }> {
+  const { id, fingerprint } = ask
+  if (processing.has(id) || decisions.peek(id)?.fingerprint === fingerprint) {
     return {
       ok: false,
-      message: translate('fork.assistant.asks.busy', 'Orca is already handling this request.')
+      ignored: true,
+      message: translate(
+        'fork.assistant.asks.busy',
+        'This review is no longer available to submit.'
+      )
     }
   }
-  publish(new Set([...busy, id]))
+  publish(new Map(processing).set(id, { ask, scope, choice }))
   try {
     const api = window.api.forkBots
-    return await (choice === 'approve'
+    const result = await (choice === 'approve'
       ? api.approveAsk({ id, scope, version: fingerprint })
       : api.declineAsk({ id, scope }))
+    if (result.ok) {
+      decisions.set(id, { fingerprint, unconfirmed: false })
+    }
+    return result
+  } catch (error) {
+    decisions.set(id, { fingerprint, unconfirmed: true })
+    throw error
   } finally {
-    publish(new Set([...busy].filter((entry) => entry !== id)))
+    const next = new Map(processing)
+    next.delete(id)
+    publish(next)
   }
 }
 
@@ -62,7 +79,7 @@ export function useAssistantAsks(scope: AssistantAskScope | null) {
     failed: boolean
   }>()
   const [retry, setRetry] = useState(0)
-  const currentBusy = useAssistantAskBusy()
+  const currentProcessing = useSyncExternalStore(subscribe, getProcessing)
   useEffect(() => {
     const requestScope: AssistantAskScope | null = sessionId
       ? { hostId: 'local', sessionId }
@@ -110,10 +127,40 @@ export function useAssistantAsks(scope: AssistantAskScope | null) {
     }
   }, [scopeKey, botId, sessionId, retry])
 
+  const scopedAsks = read?.key === scopeKey ? read.asks : EMPTY_ASKS
+  const rows = useMemo(() => {
+    const homeBot = sessionId
+      ? readBots().find((bot) => bot.hostId === 'local' && bot.chatSessionId === sessionId)
+      : undefined
+    const inFlight = [...currentProcessing.values()].filter((pending) =>
+      botId
+        ? pending.ask.origin?.botId === botId ||
+          ('botId' in pending.scope && pending.scope.botId === botId)
+        : Boolean(
+            sessionId &&
+            (pending.ask.origin?.sessionId === sessionId ||
+              (pending.ask.origin?.sessionId === null &&
+                pending.ask.origin.botId === homeBot?.id) ||
+              ('sessionId' in pending.scope && pending.scope.sessionId === sessionId) ||
+              scopedAsks.some((ask) => ask.id === pending.ask.id))
+          )
+    )
+    const unconfirmed = scopedAsks.filter((ask) => {
+      const decision = decisions.peek(ask.id)
+      return decision?.fingerprint === ask.fingerprint && decision.unconfirmed
+    })
+    return {
+      asks: scopedAsks.filter(
+        (ask) =>
+          !currentProcessing.has(ask.id) && decisions.peek(ask.id)?.fingerprint !== ask.fingerprint
+      ),
+      inFlight,
+      unconfirmed
+    }
+  }, [botId, sessionId, scopedAsks, currentProcessing])
   return {
-    asks: read?.key === scopeKey ? read.asks : EMPTY_ASKS,
+    ...rows,
     failed: read?.key === scopeKey && read.failed,
-    busy: currentBusy,
     retry: () => setRetry((current) => current + 1)
   }
 }

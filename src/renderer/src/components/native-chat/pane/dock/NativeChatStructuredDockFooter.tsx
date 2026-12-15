@@ -51,7 +51,10 @@ export function NativeChatStructuredDockFooter({
   return (
     <>
       {pane.isVisible && pane.target.kind === 'local' ? (
-        <NativeChatAssistantAsks sessionId={pane.sessionId} />
+        <NativeChatAssistantAsks
+          sessionId={pane.sessionId}
+          focusAfterAnswer={() => composerRef.current?.focus()}
+        />
       ) : null}
       <NativeChatDockStandaloneJoinedCardSlot />
       {workerChat ? (

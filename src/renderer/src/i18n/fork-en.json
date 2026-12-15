@@ -1,5 +1,8 @@
 {
   "fork": {
+    "activity": {
+      "noAgentActivity": "No agent activity yet."
+    },
     "bots": {
       "chats": {
         "agentsRunning": "Agents running",
@@ -201,14 +204,22 @@
         "showCall": "Show exactly what runs",
         "botLevel": "Bot-level request",
         "originUnavailable": "Origin chat unavailable",
-        "decisionTitle": "Approval decision",
+        "decisionTitle": "Approval decisions",
         "readFailed": "Could not load requests.",
         "retry": "Retry",
-        "dismiss": "Dismiss",
-        "busy": "Orca is already handling this request.",
-        "approved": "Approved",
-        "declined": "Declined",
-        "answerFailed": "Could not confirm the decision. Check the current requests before trying again."
+        "busy": "This review is no longer available to submit.",
+        "approved": "Request approved",
+        "declined": "Request declined",
+        "approving": "Approving request…",
+        "declining": "Declining request…",
+        "approveFailed": "Approval did not complete",
+        "declineFailed": "Decline did not complete",
+        "reviewReply": "Review reply",
+        "reviewHandoff": "Review handoff",
+        "reviewRequest": "Review request",
+        "requester": "Requested by {{bot}}",
+        "destination": "To {{destination}}",
+        "answerFailed": "Could not confirm the decision. Check the original request before taking another action."
       },
       "activity": {
         "title": "What it did",

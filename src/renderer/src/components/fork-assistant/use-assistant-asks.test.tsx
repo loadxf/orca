@@ -120,7 +120,10 @@ it('keeps stale scoped snapshots from reviving a claim and shares the in-flight 
   await waitFor(() => {
     expect(bot.result.current.asks).toEqual([])
     expect(chat.result.current.asks).toEqual([])
-    expect(chat.result.current.busy.has(ask.id)).toBe(true)
+    expect(bot.result.current.inFlight.map(({ ask, choice }) => [ask.id, choice])).toEqual([
+      [ask.id, 'approve']
+    ])
+    expect(chat.result.current.inFlight.map(({ ask }) => ask.id)).toEqual([ask.id])
   })
   await act(async () => {
     oldRead.resolve([ask])
@@ -134,7 +137,50 @@ it('keeps stale scoped snapshots from reviving a claim and shares the in-flight 
   })
   expect(declineAsk).not.toHaveBeenCalled()
   expect(chat.result.current.asks).toEqual([])
-  expect(bot.result.current.busy.has(ask.id)).toBe(false)
+  expect(bot.result.current.inFlight).toEqual([])
   expect(listAsks.mock.calls).toContainEqual([chatScope])
   expect(listAsks.mock.calls).toContainEqual([botScope])
+})
+
+it('blocks a second decision after the connection loses the first result', async () => {
+  const scope = { hostId: 'local', sessionId: 'chat-uncertain' } as const
+  const ask: AssistantAsk = {
+    id: 'ask-uncertain',
+    method: 'assistant.outsideReply',
+    kind: 'send-outside',
+    summary: 'Reply to dispatch',
+    params: { text: 'Pickup confirmed.' },
+    chatSessionId: scope.sessionId,
+    origin: { ...scope, botId: 'bot-a' },
+    fingerprint: 'uncertain-review',
+    createdAt: Date.now(),
+    status: 'waiting'
+  }
+  const completion = Promise.withResolvers<AssistantAskAnswer>()
+  let attempts = 0
+  const answer = () => {
+    attempts += 1
+    return completion.promise
+  }
+  vi.stubGlobal('api', {
+    forkBots: {
+      listAsks: async () => [ask],
+      approveAsk: answer,
+      declineAsk: answer,
+      onChanged: () => () => {}
+    }
+  })
+  const consumer = renderHook(() => useAssistantAsks(scope))
+  await waitFor(() => expect(consumer.result.current.asks).toEqual([ask]))
+  await act(async () => {
+    const decision = answerAssistantAsk(scope, ask, 'decline')
+    completion.reject(new Error('Synthetic connection lost'))
+    await expect(decision).rejects.toThrow('Synthetic connection lost')
+  })
+  expect(consumer.result.current).toMatchObject({ asks: [], inFlight: [], unconfirmed: [ask] })
+  await expect(answerAssistantAsk(scope, ask, 'approve')).resolves.toMatchObject({
+    ok: false,
+    ignored: true
+  })
+  expect(attempts).toBe(1)
 })
