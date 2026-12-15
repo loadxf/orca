@@ -6,6 +6,9 @@ import type {
 import { runApprovedOutsideConnector } from '../../../fork-assistant/assistant-draft-connector'
 import type { ReplyTarget } from '../../../external-conversations/external-conversation-types'
 import { ConnectorAct } from '../../../../shared/rpc-contract/connectors/connector-params'
+import { mapRuntimeError } from '../responses/rpc-response'
+import { classifyOutsideReplyFailure } from '../../../fork-assistant/assistant-owner-call'
+import { actFailure } from './connector-act-errors'
 
 const { postConnectorAction, journal } = vi.hoisted(() => {
   const journal: { items: unknown[]; submissions: unknown[]; actsFor: unknown[] } = {
@@ -102,6 +105,7 @@ function context(callerSessionId?: string, exactReply?: () => ReplyTarget) {
   return {
     runtime: {
       bots: { enabled: () => true },
+      servesWithoutWindow: () => false,
       lookAround: { botOfTidyUp: () => null, botOfLook: () => null },
       getConnectorCloud: () => ({
         cloudFeatures: () => new Set(['actions']),
@@ -164,10 +168,16 @@ it('refuses a changed thread or nested connector refusal and never sends a draft
       draft,
       'Approved text',
       async () => latest,
-      async (_method, params) => ({
-        ok: true,
-        result: await CONNECTOR_ACT_METHOD.handler(ConnectorAct.parse(params), ctx)
-      })
+      async (_method, params) => {
+        try {
+          return {
+            ok: true,
+            result: await CONNECTOR_ACT_METHOD.handler(ConnectorAct.parse(params), ctx)
+          }
+        } catch (error) {
+          return { ok: false, ...mapRuntimeError('fixture', { runtimeId: 'local' }, error).error }
+        }
+      }
     )
   postConnectorAction.mockReset()
   target = { ...target, key: { ...conversation, externalId: 'different-thread' } }
@@ -175,9 +185,11 @@ it('refuses a changed thread or nested connector refusal and never sends a draft
   expect(postConnectorAction).not.toHaveBeenCalled()
   target = exactTarget
   latest = false
-  await expect(approve()).rejects.toThrow('no longer the latest')
+  await expect(approve()).resolves.toMatchObject({ ok: false, preEffect: 'refused' })
   expect(postConnectorAction).not.toHaveBeenCalled()
   latest = true
+  postConnectorAction.mockResolvedValueOnce({ ok: false, status: 400, error: 'bad_request' })
+  await expect(approve()).resolves.toMatchObject({ ok: false, preEffect: 'refused' })
   postConnectorAction.mockResolvedValueOnce({
     ok: true,
     value: { ok: false, refusal: 'not_connected', message: 'Connection unavailable' }
@@ -192,10 +204,24 @@ it('refuses a changed thread or nested connector refusal and never sends a draft
     line: 'Orca queued the approved reply.'
   })
   await expect(approve()).resolves.toMatchObject({ ok: false })
-  expect(postConnectorAction).toHaveBeenCalledTimes(2)
+  expect(postConnectorAction).toHaveBeenCalledTimes(3)
   const [first, second] = postConnectorAction.mock.calls
   expect(first?.[1].args.postId).toMatch(/^assistant-draft-[0-9a-f]{64}$/)
   expect(first?.[1].args.postId).toBe(second?.[1].args.postId)
+})
+
+it('keeps connector timeout and uncertain delivery errors unknown through the RPC envelope', () => {
+  for (const transport of [
+    { status: 408, error: 'timeout' },
+    { status: 400, error: 'post_uncertain' },
+    { status: null, error: null }
+  ]) {
+    const error = actFailure('reply', undefined, transport, { server: null, botName: 'Scout' })
+    const response = mapRuntimeError('fixture', { runtimeId: 'local' }, error)
+    expect(classifyOutsideReplyFailure({ ok: false, ...response.error })).toMatchObject({
+      uncertain: true
+    })
+  }
 })
 
 async function readSends(callerSessionId?: string): Promise<unknown> {

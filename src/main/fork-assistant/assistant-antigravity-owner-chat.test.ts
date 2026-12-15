@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { setStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { FakeAcpChild } from '../acp/process/testing/acp-scripted-connection.test-fixture'
 import { eventually } from '../native-chat/agent-session-wire/host/testing/structured-agent-session-queued-message-rig-provider.test-fixture'
@@ -29,6 +29,9 @@ import {
   watchAssistantOutsideTurns
 } from './assistant-outside-turns'
 import { prepareOutsideAssistantProviderContext } from './assistant-outside-owner-context'
+import { approvedOutsideMail } from './assistant-draft-mail'
+import { assistantAskReviews } from './assistant-ask-review'
+import { classifyOutsideReplyFailure, ownerCall } from './assistant-owner-call'
 import {
   PROMPT,
   PHONE,
@@ -146,7 +149,7 @@ it('asks which mail to answer after distinct outside deliveries in one tab', asy
         undefined,
         1,
         () => true,
-        async () => false
+        async () => 'unavailable'
       )
     ).resolves.toBe(reserved)
     const { providerContextBoundary, ...unproved } = reserved
@@ -159,9 +162,15 @@ it('asks which mail to answer after distinct outside deliveries in one tab', asy
         undefined,
         1,
         () => true,
-        async () => false
+        async () => 'unread'
       )
-    ).rejects.toMatchObject({ message: 'Unknown kept provider context' })
+    ).rejects.toMatchObject({
+      message: 'Unknown kept provider context',
+      providerDiagnostic: {
+        text: expect.stringContaining('unread output on this Orca instance'),
+        audience: 'person'
+      }
+    })
 
     const secondQuestion = await deliverOutsideQuestion(chat, 'Release', 'Is the release ready?')
     const second = await chat.opened(0, secondQuestion.operation)
@@ -438,13 +447,48 @@ it('sends the exact fenced draft once and tells the next owner turn it was sent'
       scope
     }
     setStructuredAgentSessionHost(null)
-    await expect(invoke('approveAsk', true, request)).resolves.toMatchObject({ ok: false })
+    const launch = vi.mocked(runtime.ensureStructuredAgentSessionHost)
+    launch.mockClear()
+    const homeScope = { hostId: 'local', botId: WILLY_ID }
+    expect(await invoke('listAsks', true, homeScope)).toMatchObject([{ id: draft.id }])
+    const briefing = await assistantAskReviews(runtime, (ask) => ask.id === draft.id, 'briefing')
+    expect(briefing[0]?.approvalUnavailable).toBeDefined()
+    expect(launch).not.toHaveBeenCalled()
+    await expect(
+      invoke('approveAsk', true, { ...request, scope: homeScope })
+    ).resolves.toMatchObject({ ok: false })
+    expect(launch).toHaveBeenCalledTimes(1)
     expect(waitingAsks(store)).toMatchObject([{ id: draft.id, status: 'waiting' }])
     expect(
       db.db.prepare('SELECT body FROM messages WHERE reply_to = ?').all(question.message.id)
     ).toEqual([])
     setStructuredAgentSessionHost(chat.rig.host)
-    const approved = await invoke('approveAsk', true, request)
+    const rejected = await approvedOutsideMail.run(
+      {
+        id: question.message.id,
+        mailbox: 'different-mailbox',
+        botId: WILLY_ID,
+        sessionId: OUTSIDE
+      },
+      () =>
+        ownerCall(runtime, OUTSIDE)('orchestration.reply', {
+          id: question.message.id,
+          body: answer
+        })
+    )
+    expect(rejected).toMatchObject({
+      ok: false,
+      code: 'request_mismatch',
+      data: { effectsApplied: false }
+    })
+    if (!rejected.ok) {
+      expect(classifyOutsideReplyFailure(rejected)).toMatchObject({ preEffect: 'refused' })
+    }
+    setStructuredAgentSessionHost(null)
+    launch.mockClear()
+    launch.mockImplementationOnce(async () => setStructuredAgentSessionHost(chat.rig.host))
+    const approved = await invoke('approveAsk', true, { ...request, scope: homeScope })
+    expect(launch).toHaveBeenCalled()
     expect(approved, JSON.stringify(approved)).toMatchObject({ ok: true })
     expect(
       db.db.prepare('SELECT body FROM messages WHERE reply_to = ?').all(question.message.id)

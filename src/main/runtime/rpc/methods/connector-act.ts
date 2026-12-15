@@ -31,7 +31,13 @@ import {
   outsideConnectorDraftRefusal
 } from '../../../fork-assistant/assistant-draft-connector'
 import { orcaCloudNeedsSignIn } from '../../../../shared/bots/host-orca-sign-in'
-import { actFailure, ConnectorActError, signedOutError } from './connector-act-errors'
+import {
+  actFailure,
+  ConnectorActError,
+  connectorFailureMayHaveActed,
+  NO_CONNECTOR_EFFECT,
+  signedOutError
+} from './connector-act-errors'
 
 export { actFailure, ConnectorActError } from './connector-act-errors'
 
@@ -59,14 +65,15 @@ export async function actAsBot(
   if (!bot) {
     throw new ConnectorActError(
       'not_a_bot_session',
-      "This isn't a bot's chat. Connector actions act as a bot: run them from a bot's chat or one of its automation runs."
+      "This isn't a bot's chat. Connector actions act as a bot: run them from a bot's chat or one of its automation runs.",
+      NO_CONNECTOR_EFFECT
     )
   }
   if (runtime.lookAround.botOfTidyUp(sessionId)) {
-    throw new ConnectorActError('look_around_reads_only', REPLY_ONLY_REFUSAL)
+    throw new ConnectorActError('look_around_reads_only', REPLY_ONLY_REFUSAL, NO_CONNECTOR_EFFECT)
   }
   if (runtime.lookAround.botOfLook(sessionId) && !lookAroundConnectorVerbAllowed(verb, args)) {
-    throw new ConnectorActError('look_around_reads_only', LOOK_AROUND_REFUSAL)
+    throw new ConnectorActError('look_around_reads_only', LOOK_AROUND_REFUSAL, NO_CONNECTOR_EFFECT)
   }
   const cloud = runtime.getConnectorCloud()
   const features = cloud?.cloudFeatures()
@@ -78,13 +85,15 @@ export async function actAsBot(
   if (!cloud || !features) {
     throw new ConnectorActError(
       'connector_not_connected',
-      "Orca isn't connected to Orca Cloud: sign in to Orca Cloud and connect a bot to Slack, Linear or GitHub, then try again."
+      "Orca isn't connected to Orca Cloud: sign in to Orca Cloud and connect a bot to Slack, Linear or GitHub, then try again.",
+      NO_CONNECTOR_EFFECT
     )
   }
   if (!features.has('actions' satisfies ConnectorCloudFeature)) {
     throw new ConnectorActError(
       'cloud_lacks_actions',
-      "Orca Cloud doesn't take connector actions yet. Update Orca and try again later."
+      "Orca Cloud doesn't take connector actions yet. Update Orca and try again later.",
+      NO_CONNECTOR_EFFECT
     )
   }
   if (verb === 'places' && !features.has('places' satisfies ConnectorCloudFeature)) {
@@ -161,7 +170,8 @@ export async function actAsBot(
   if (approvedDraft && !(await approvedDraft.isLatest())) {
     throw new ConnectorActError(
       'connector_refused',
-      'The original request is no longer the latest in this chat. Check the thread before sending a reply.'
+      'The original request is no longer the latest in this chat. Check the thread before sending a reply.',
+      NO_CONNECTOR_EFFECT
     )
   }
   const target = runtime.getExternalConversationSeam()?.replyTarget(chatPaneKey(sessionId))
@@ -175,7 +185,8 @@ export async function actAsBot(
     if (refusal || !conversation) {
       throw new ConnectorActError(
         'connector_refused',
-        refusal ?? 'The original connector thread is unavailable.'
+        refusal ?? 'The original connector thread is unavailable.',
+        NO_CONNECTOR_EFFECT
       )
     }
   }
@@ -228,7 +239,7 @@ export async function actAsBot(
   // may have, so it stays counted.
   const certain = answer.ok
     ? !answer.value.ok && answer.value.refusal !== 'post_uncertain'
-    : answer.status !== null && answer.status < 500 && answer.error !== 'post_uncertain'
+    : !connectorFailureMayHaveActed(answer)
   if (certain && (!approvedDraft || cloud.signedInAccount() === approvedDraft.account)) {
     refused()
   }

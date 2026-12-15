@@ -8,7 +8,7 @@ import type { ConnectorTransport } from '../connector-cloud/connector-machine'
 import { chatPaneKey } from '../external-conversations/external-conversation-chat'
 import { connectorPostAttempts } from '../external-conversations/connector-post-attempts'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
-import { ownerCall, type AskCall } from './assistant-owner-call'
+import { classifyOutsideReplyFailure, ownerCall, type AskCall } from './assistant-owner-call'
 
 // Local connector post attempts are only observable during this host process.
 export const connectorDraftProcess = randomUUID()
@@ -98,7 +98,7 @@ export async function runApprovedOutsideConnector(
     })
   )
   if (!response.ok) {
-    return { ...response, uncertain: true as const }
+    return classifyOutsideReplyFailure(response)
   }
   const { data } = ConnectorActionResponse.safeParse(response.result)
   if (!data?.ok) {

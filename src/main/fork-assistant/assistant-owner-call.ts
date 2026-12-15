@@ -5,10 +5,28 @@ import { DESKTOP_RPC_CALLER } from '../runtime/rpc/callers/rpc-caller-identity'
 import { ORCHESTRATION_CONTRACT_VERSION } from '../../shared/orchestration/orchestration-runtime-capabilities'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 
+type AskCallFailure = { ok: false; message: string; code?: string; data?: unknown }
+
 export type AskCall = (
   method: string,
   params: unknown
-) => Promise<{ ok: true; result?: unknown } | { ok: false; message: string }>
+) => Promise<{ ok: true; result?: unknown } | AskCallFailure>
+
+export function classifyOutsideReplyFailure({ message, code, data }: AskCallFailure) {
+  if (
+    data &&
+    typeof data === 'object' &&
+    'effectsApplied' in data &&
+    data.effectsApplied === false
+  ) {
+    return {
+      ok: false as const,
+      message,
+      preEffect: code === 'connector_not_connected' ? ('retry' as const) : ('refused' as const)
+    }
+  }
+  return { ok: false as const, message, uncertain: true as const }
+}
 
 const dispatchers = new WeakMap<OrcaRuntimeService, Promise<RpcDispatcher>>()
 
@@ -48,8 +66,6 @@ export function ownerCall(runtime: OrcaRuntimeService, asChat?: string): AskCall
       },
       { caller: DESKTOP_RPC_CALLER }
     )
-    return response.ok
-      ? { ok: true, result: response.result }
-      : { ok: false, message: response.error.message }
+    return response.ok ? { ok: true, result: response.result } : { ok: false, ...response.error }
   }
 }

@@ -15,7 +15,7 @@ import { forkBotOfSession } from '../fork-bots/fork-session-bot'
 import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { isAssistantOutsideChat } from './assistant-chat-kind'
 import { readOutsideTurnForm } from './assistant-outside-turn-form'
-import { ownerCall } from './assistant-owner-call'
+import { classifyOutsideReplyFailure, ownerCall } from './assistant-owner-call'
 import {
   connectorDraftKey,
   connectorDraftProcess,
@@ -102,7 +102,7 @@ export function outsideMailDraftRefusal(
   return null
 }
 
-type ReplyRefusal = { ok: false; message: string; preEffect: 'retry' | 'refused' }
+type ReplyRefusal = { ok: false; message: string; preEffect: 'retry' | 'refused'; needsHost?: true }
 type CheckedReply = { ok: true; text: string } & (
   | { kind: 'mail'; draft: ApprovedDraft }
   | {
@@ -120,16 +120,14 @@ const refuseReply = (
 /** Owner-visible eligibility and execution use the same journal and route checks. */
 export async function checkOutsideReply(
   runtime: OrcaRuntimeService,
-  { params, origin, draftTurn }: AssistantAsk
+  { params, origin, draftTurn }: AssistantAsk,
+  mode: 'review' | 'send'
 ): Promise<CheckedReply | ReplyRefusal> {
   const sessionId = origin?.sessionId
-  const isHome = (id: string) => runtime.bots.list().some((bot) => bot.chatSessionId === id)
   if (
     !origin ||
     !sessionId ||
     !draftTurn ||
-    !isAssistantOutsideChat(sessionId, undefined, isHome) ||
-    forkBotOfSession(sessionId)?.botId !== origin.botId ||
     !params ||
     typeof params !== 'object' ||
     !('kind' in params)
@@ -144,9 +142,24 @@ export async function checkOutsideReply(
       return refuseReply(mailRoute.refusal)
     }
     if (!getStructuredAgentSessionHost()) {
+      if (mode === 'review') {
+        return { ...OUTSIDE_DRAFT_HOST_UNAVAILABLE, needsHost: true }
+      }
       await runtime.ensureStructuredAgentSessionHost()
     }
-    const reads = await getStructuredAgentSessionHost()?.journalReads(sessionId)
+    const host = getStructuredAgentSessionHost()
+    if (!host) {
+      return OUTSIDE_DRAFT_HOST_UNAVAILABLE
+    }
+    const isHome = (id: string) => runtime.bots.list().some((bot) => bot.chatSessionId === id)
+    if (
+      host.deps.store.getConversation(sessionId)?.location.executionHostId !== 'local' ||
+      !isAssistantOutsideChat(sessionId, undefined, isHome) ||
+      forkBotOfSession(sessionId)?.botId !== origin.botId
+    ) {
+      return refuseReply(OUTSIDE_DRAFT_RECOVERY)
+    }
+    const reads = await host.journalReads(sessionId)
     if (!reads) {
       return OUTSIDE_DRAFT_HOST_UNAVAILABLE
     }
@@ -232,7 +245,7 @@ function outsideMailReviewRoute(
 }
 
 export async function runApprovedOutsideReply(runtime: OrcaRuntimeService, ask: AssistantAsk) {
-  const checked = await checkOutsideReply(runtime, ask)
+  const checked = await checkOutsideReply(runtime, ask, 'send')
   if (!checked.ok) {
     return checked
   }
@@ -250,5 +263,5 @@ export async function runApprovedOutsideReply(runtime: OrcaRuntimeService, ask: 
           ? `Your owner approved ${ask.id}; Orca queued the reply for the paired Orca.`
           : `Your owner approved ${ask.id}; the reply was sent.`
       }
-    : { ...result, uncertain: true as const }
+    : classifyOutsideReplyFailure(result)
 }

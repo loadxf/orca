@@ -5,11 +5,28 @@ import {
   type OrcaSignInServer
 } from '../../../../shared/bots/host-orca-sign-in'
 
+export const NO_CONNECTOR_EFFECT = { effectsApplied: false } as const
+
+type ConnectorFailure = { status: number | null; error: string | null; sessionRefused?: true }
+
+export function connectorFailureMayHaveActed(failure: ConnectorFailure): boolean {
+  return (
+    failure.error === 'post_uncertain' ||
+    (!failure.sessionRefused &&
+      (failure.status === null ||
+        failure.status < 400 ||
+        failure.status === 408 ||
+        failure.status === 429 ||
+        failure.status >= 500))
+  )
+}
+
 /** A refusal whose code the CLI reads and whose message a bot can act on. */
 export class ConnectorActError extends Error {
   constructor(
     readonly code: ConnectorActErrorCode,
-    message: string
+    message: string,
+    readonly data?: typeof NO_CONNECTOR_EFFECT
   ) {
     super(message)
   }
@@ -25,7 +42,8 @@ export function signedOutError(host: {
     'connector_not_connected',
     steps
       ? `${hostNotSignedIn(host.server)}, so it can't reach Orca Cloud. ${steps} Then try again.`
-      : `${hostNotSignedIn(host.server)}: sign in to Orca Cloud on this computer, then try again.`
+      : `${hostNotSignedIn(host.server)}: sign in to Orca Cloud on this computer, then try again.`,
+    NO_CONNECTOR_EFFECT
   )
 }
 
@@ -33,14 +51,17 @@ export function signedOutError(host: {
 export function actFailure(
   verb: string,
   ref: string | undefined,
-  failure: { status: number | null; error: string | null; sessionRefused?: true },
+  failure: ConnectorFailure,
   host: { server: OrcaSignInServer; botName: string }
 ): ConnectorActError {
   // Signed out, or a sign-in the connector-token route still refused after the session refresh.
-  if (failure.sessionRefused || (failure.status === 401 && failure.error === 'signed_out')) {
+  if (
+    failure.error !== 'post_uncertain' &&
+    (failure.sessionRefused || (failure.status === 401 && failure.error === 'signed_out'))
+  ) {
     return signedOutError(host)
   }
-  if (failure.status === null || failure.status >= 500 || failure.status === 429) {
+  if (connectorFailureMayHaveActed(failure)) {
     if (verb === 'set') {
       return new ConnectorActError(
         'connector_set_unknown',
@@ -51,7 +72,7 @@ export function actFailure(
     if (verb === 'post' || verb === 'attach' || verb === 'reply') {
       return new ConnectorActError(
         'connector_post_unknown',
-        `Orca Cloud didn't answer, so the ${verb === 'post' ? 'post' : 'file'} may have gone. Read ${ref ?? (verb === 'reply' ? 'the thread that woke you' : 'the place')} before trying again.`
+        `Orca Cloud didn't answer, so the ${verb === 'attach' ? 'file' : verb} may have gone. Read ${ref ?? (verb === 'reply' ? 'the thread that woke you' : 'the place')} before trying again.`
       )
     }
     if (verb === 'canvas' || verb === 'list') {
@@ -70,14 +91,20 @@ export function actFailure(
   if (failure.status === 404 && failure.error === 'unknown_bot') {
     return new ConnectorActError(
       'bot_not_in_cloud',
-      "This bot isn't on Orca Cloud from this machine yet: connect it to Slack, Linear or GitHub, or wait a moment after connecting it."
+      "This bot isn't on Orca Cloud from this machine yet: connect it to Slack, Linear or GitHub, or wait a moment after connecting it.",
+      NO_CONNECTOR_EFFECT
     )
   }
   const reason = failure.error ?? `HTTP ${failure.status}`
   return failure.status === 400
     ? new ConnectorActError(
         'connector_invalid_request',
-        `Orca Cloud refused the request (${reason}).`
+        `Orca Cloud refused the request (${reason}).`,
+        NO_CONNECTOR_EFFECT
       )
-    : new ConnectorActError('connector_refused', `Orca Cloud refused it (${reason}).`)
+    : new ConnectorActError(
+        'connector_refused',
+        `Orca Cloud refused it (${reason}).`,
+        NO_CONNECTOR_EFFECT
+      )
 }

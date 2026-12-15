@@ -28,7 +28,8 @@ export function unboundOutsideDraft(ask: AssistantAsk): boolean {
 /** Callers authenticate the scope before any draft, journal or destination read. */
 export async function assistantAskReviews(
   runtime: OrcaRuntimeService,
-  matches: (ask: AssistantAsk) => boolean
+  matches: (ask: AssistantAsk) => boolean,
+  audience: 'owner' | 'briefing' = 'owner'
 ): Promise<AssistantAsk[]> {
   const refusals = new Map(
     await Promise.all(
@@ -36,11 +37,15 @@ export async function assistantAskReviews(
         .filter(matches)
         .map(async (ask) => {
           let refusal: string | null = null
+          if (ask.status !== 'waiting') {
+            return [ask.id, refusal] as const
+          }
           if (unboundOutsideDraft(ask)) {
             refusal = OUTSIDE_DRAFT_RECOVERY
           } else if (ask.method === 'assistant.outsideReply') {
-            const checked = await checkOutsideReply(runtime, ask)
-            refusal = checked.ok ? null : checked.message
+            const checked = await checkOutsideReply(runtime, ask, 'review')
+            refusal =
+              checked.ok || (audience === 'owner' && checked.needsHost) ? null : checked.message
           }
           return [ask.id, refusal] as const
         })
@@ -54,7 +59,10 @@ export async function assistantAskReviews(
         return []
       }
       const refusal = refusals.get(ask.id)
-      if (refusal === OUTSIDE_REPLY_ALREADY_SENT || refusal === OUTSIDE_CONNECTOR_REPLY_SENT) {
+      if (
+        ask.status === 'waiting' &&
+        (refusal === OUTSIDE_REPLY_ALREADY_SENT || refusal === OUTSIDE_CONNECTOR_REPLY_SENT)
+      ) {
         return []
       }
       return [refusal ? { ...ask, approvalUnavailable: refusal } : ask]
