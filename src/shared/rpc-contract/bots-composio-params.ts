@@ -2,6 +2,7 @@
 import * as z from 'zod'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import { ComposioSetupAppSchema } from '../composio/composio-setup-card'
+import { ProviderAccountIdentifier } from '../fork-assistant/provider-account-reconciliation'
 
 const Text = (max: number) => z.string().trim().min(1).max(max)
 const BotId = Text(200)
@@ -32,6 +33,7 @@ export const ComposioApp = lazyZodSchema(() => z.object({ botId: BotId, app: App
 export const ComposioConnect = lazyZodSchema(() =>
   ComposioApp.extend({
     ownerBrowser: z.literal(true).optional(),
+    intendedAccount: ProviderAccountIdentifier.optional(),
     card: z.object({ name: Text(100), reason: z.literal('expired').optional() }).optional()
   })
 )
@@ -44,7 +46,12 @@ export const COMPOSIO_SETUP_STARTED_FROM = ['add-connector', 'tools'] as const
 export const ComposioStartSetup = lazyZodSchema(() => {
   const target = { botId: BotId, from: z.enum(COMPOSIO_SETUP_STARTED_FROM) }
   return z.union([
-    z.object({ ...target, ownerBrowser: z.literal(true), app: ComposioSetupAppSchema }),
+    z.object({
+      ...target,
+      ownerBrowser: z.literal(true),
+      app: ComposioSetupAppSchema,
+      intendedAccount: ProviderAccountIdentifier.optional()
+    }),
     z.object({ ...target, ownerBrowser: z.undefined(), app: ComposioSetupAppSchema.optional() })
   ])
 })
@@ -52,6 +59,7 @@ export const ComposioStartSetup = lazyZodSchema(() => {
 export const ComposioSetupCard = lazyZodSchema(() =>
   z.object({
     ownerBrowser: z.literal(true).optional(),
+    intendedAccount: ProviderAccountIdentifier.optional(),
     callerSessionId: Text(200).optional(),
     botId: BotId.optional(),
     app: AppSlug.optional(),

@@ -17,6 +17,7 @@ import { InvalidArgumentError, type RpcContext } from '../core'
 import { localEnrollmentOwner, trustedEnrollmentBrowser } from './verified-enrollment'
 import type { HostedSetupOutcome, ProviderBrowserCheck } from '../../provider-browser-check'
 import { withLocalEnrollmentInteraction } from '../../local-enrollment-interaction'
+import { providerReconciliationAudit, reconciliationTarget } from './provider-reconciliation-audit'
 
 type SetupMethod = WillyHostedSetupMethod | typeof LOCAL_ACCOUNT_ENROLL
 
@@ -43,7 +44,7 @@ export function startVerifiedHostedSetup(
     ? LocalAccountEnrollmentParams.safeParse(params).data
     : willyHostedSetupArgs(method, params)
   const owner = localEnrollmentOwner(context, method)
-  if (!owner || !proof || (!local && proof.grantId) || !args) {
+  if (!owner || !proof || !args) {
     throw new InvalidArgumentError(
       'This setup requires verified authority and a trusted local host.'
     )
@@ -72,6 +73,13 @@ export function startVerifiedHostedSetup(
   const entries = flows.get(context.runtime) ?? new Map<string, Flow>()
   flows.set(context.runtime, entries)
   const flowId = randomUUID()
+  const target = reconciliationTarget(method, args)
+  if (proof.grantId && target && !target.intended) {
+    throw new InvalidArgumentError('A provider grant must name the intended account.')
+  }
+  const audit =
+    target &&
+    providerReconciliationAudit(context.runtime, flowId, target, proof.originSessionId, settled)
   const flow: Flow = {
     method,
     owner,
@@ -79,11 +87,54 @@ export function startVerifiedHostedSetup(
     state: 'waiting'
   }
   entries.set(flowId, flow)
+  const recordCutoff = (phase: 'expired' | 'revoked' | 'late_return') => {
+    void audit
+      ?.record(phase, 'failed', 'expired')
+      .catch(() => console.warn('[provider enrollment] Could not record reconciliation.'))
+  }
+  if (audit && proof.grantExpiresAt !== undefined) {
+    const grantDeadline = AbortSignal.timeout(Math.max(0, proof.grantExpiresAt - Date.now()))
+    const cutoff = proof.grantRevocation
+      ? AbortSignal.any([grantDeadline, proof.grantRevocation])
+      : grantDeadline
+    cutoff.addEventListener(
+      'abort',
+      () => {
+        if (flow.state === 'waiting') {
+          flow.state = 'expired'
+        }
+        recordCutoff(grantDeadline.aborted ? 'expired' : 'revoked')
+      },
+      { once: true }
+    )
+  }
   void Promise.resolve()
     .then(async () => {
       let state: HostedSetupOutcome
       try {
-        const execute = () => run({ beforeEffect, open, signal })
+        await audit?.record('started', 'pending')
+        beforeEffect()
+        const execute = () =>
+          run({
+            beforeEffect,
+            open: (url) => {
+              audit?.providerStarted()
+              return open(url)
+            },
+            signal,
+            observationSignal: audit ? AbortSignal.timeout(LIVE_MS) : undefined,
+            providerStarted: audit?.providerStarted,
+            checkAtCutoff: audit?.checkAtCutoff,
+            observeAccount:
+              audit &&
+              ((evidence) => {
+                audit.observe(evidence)
+                if (signal.aborted) {
+                  recordCutoff('late_return')
+                }
+              }),
+            observeLateReturn: audit && (() => recordCutoff('late_return'))
+          })
         state = await (local ? withLocalEnrollmentInteraction(execute) : execute())
       } catch {
         state = 'failed'
@@ -111,7 +162,9 @@ export function startVerifiedHostedSetup(
               ? 'returned'
               : state
       try {
-        await settled(result, providerOutcome)
+        await (audit
+          ? audit.record('finished', result, providerOutcome)
+          : settled(result, providerOutcome))
       } finally {
         flow.state = state
         setTimeout(() => entries.delete(flowId), 60_000).unref()

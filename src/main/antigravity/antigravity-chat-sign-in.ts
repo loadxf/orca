@@ -10,6 +10,7 @@ import { antigravityChatSignIn } from './antigravity-chat-account'
 import { agyOpensHostBrowser } from './antigravity-chat-credential'
 import { agyLoginFailure } from './antigravity-sign-in-failure'
 import { agyLoginAnswer, agyLoginLink } from './antigravity-sign-in-url'
+import type { ProviderEnrollmentEffect } from '../runtime/provider-browser-check'
 
 // Google's sign-in page stays usable about this long.
 const FLOW_DEADLINE_MS = 300_000
@@ -27,6 +28,8 @@ type Flow = {
   hostOpenedBrowser?: boolean
   agy?: ChildProcessWithoutNullStreams
   answered?: boolean
+  verified?: ProviderEnrollmentEffect
+  inspectVerifiedResult?: (phase: Phase | undefined) => Promise<void>
 }
 
 export type AntigravityChatSignInHost = {
@@ -36,7 +39,7 @@ export type AntigravityChatSignInHost = {
   beforeSignedIn?: () => void
   /** agy's login changed: whatever vouched for or ran on the previous one reads it again, and an
    *  added account is saved before the flow ends. */
-  signedIn(intent: accountTypes.AntigravityChatSignInIntent): Promise<void> | void
+  signedIn?(intent: accountTypes.AntigravityChatSignInIntent): Promise<void> | void
 }
 
 let active: Flow | null = null
@@ -77,7 +80,8 @@ function publish(
 export function startAntigravityChatSignIn(
   host: AntigravityChatSignInHost,
   owner: string,
-  intent: accountTypes.AntigravityChatSignInIntent = 'signIn'
+  intent: accountTypes.AntigravityChatSignInIntent = 'signIn',
+  verified?: Pick<Flow, 'verified' | 'inspectVerifiedResult'>
 ): accountTypes.AntigravityChatSignInStartResult {
   if (active) {
     if (active.owner !== owner) {
@@ -92,6 +96,7 @@ export function startAntigravityChatSignIn(
     id: randomUUID(),
     owner,
     intent,
+    ...verified,
     ended: new AbortController(),
     done: Promise.resolve()
   }
@@ -105,30 +110,77 @@ export function startAntigravityChatSignIn(
   return { flowId: current.id, status: readAntigravityChatSignInStatus(owner) }
 }
 
+export async function runVerifiedAntigravitySignIn(
+  host: AntigravityChatSignInHost,
+  effect: ProviderEnrollmentEffect,
+  inspect: NonNullable<Flow['inspectVerifiedResult']>
+): Promise<Phase | undefined> {
+  const owner = `orca-provider-enrollment:${randomUUID()}`
+  effect.beforeEffect()
+  const { flowId } = startAntigravityChatSignIn(host, owner, 'signIn', {
+    verified: effect,
+    inspectVerifiedResult: inspect
+  })
+  const current = active
+  const cancel = () => {
+    if (current) {
+      publish(current, { phase: 'cancelled' })
+    }
+  }
+  effect.signal.addEventListener('abort', cancel, { once: true })
+  try {
+    if (effect.signal.aborted) {
+      cancel()
+    }
+    await current?.done
+    const flow = readAntigravityChatSignInStatus(owner).flow
+    return flow?.flowId === flowId ? flow.phase : undefined
+  } finally {
+    effect.signal.removeEventListener('abort', cancel)
+  }
+}
+
 async function runFlow(current: Flow, host: AntigravityChatSignInHost): Promise<void> {
   const deadline = setTimeout(() => publish(current, { phase: 'expired' }), FLOW_DEADLINE_MS)
   try {
     const failure = await logIn(current, host)
-    if (failure === null) {
+    if (failure === null && !current.ended.signal.aborted) {
+      current.verified?.beforeEffect()
       host.beforeSignedIn?.()
       publish(current, { phase: 'signedIn' }, 'signedIn')
-      await host.signedIn(current.intent)
+      await host.signedIn?.(current.intent)
     } else if (!current.ended.signal.aborted) {
-      publish(current, { phase: 'failed', error: failure })
+      publish(current, {
+        phase: 'failed',
+        error: current.verified ? undefined : (failure ?? undefined)
+      })
     }
   } catch (error) {
     if (!current.ended.signal.aborted) {
-      console.warn('[antigravity] agy sign-in failed:', error)
+      if (!current.verified) {
+        console.warn('[antigravity] agy sign-in failed:', error)
+      }
       publish(current, {
         phase: 'failed',
-        error: error instanceof Error && error.message ? error.message : agyLoginFailure('')
+        error: current.verified
+          ? undefined
+          : error instanceof Error && error.message
+            ? error.message
+            : agyLoginFailure('')
       })
     }
   } finally {
     clearTimeout(deadline)
     current.ended.abort()
-    if (active === current) {
-      active = null
+    try {
+      if (current.inspectVerifiedResult) {
+        const phase = readAntigravityChatSignInStatus(current.owner).flow?.phase
+        await current.inspectVerifiedResult(phase)
+      }
+    } finally {
+      if (active === current) {
+        active = null
+      }
     }
   }
 }
@@ -139,6 +191,11 @@ async function logIn(current: Flow, host: AntigravityChatSignInHost): Promise<st
   const { command, env } = await host.agy(signal)
   signal.throwIfAborted()
   current.hostOpenedBrowser = agyOpensHostBrowser(env)
+  if (current.verified && !current.hostOpenedBrowser) {
+    throw new Error('The native Antigravity browser flow is unavailable.')
+  }
+  current.verified?.beforeEffect()
+  current.verified?.providerStarted?.()
   const agy = spawnProcess({ program: command, args: ['acp', '--login'], env, stdio: 'pipe' })
   current.agy = agy
   let tail = ''
@@ -188,7 +245,7 @@ function receiveLine(current: Flow, line: string): void {
   current.link = link
   publish(current, {
     phase: 'waiting',
-    url: link,
+    ...(current.verified ? {} : { url: link }),
     ...(current.hostOpenedBrowser ? { hostOpenedBrowser: true } : {})
   })
 }
@@ -219,6 +276,9 @@ export async function completeAntigravityChatSignIn(
   pasted: string
 ): Promise<accountTypes.AntigravityChatSignInState | null> {
   const current = ownFlow(owner, flowId)
+  if (current.verified) {
+    throw new Error('Complete this sign-in in the provider browser.')
+  }
   if (current.answered) {
     throw new Error('That code was already sent. Wait for Antigravity to finish signing in.')
   }

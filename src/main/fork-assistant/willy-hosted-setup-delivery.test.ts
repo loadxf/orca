@@ -18,7 +18,8 @@ import { initOrcaProfilePaths } from '../orca-profiles/profile-storage-paths'
 import { testState } from '../persistence/persistence-test-harness'
 import { RpcDispatcher } from '../runtime/rpc/dispatcher'
 import { BOT_CONNECT_METHODS } from '../runtime/rpc/methods/bots-connect'
-import { FOREMAN, runtime, WILLY } from './assistant-owner-chat-rpc.test-fixture'
+import { retireWillyOwnerInput } from './assistant-owner-input'
+import { assistantAskIpc, FOREMAN, runtime, WILLY } from './assistant-owner-chat-rpc.test-fixture'
 import { readAsks } from './assistant-ask-store'
 import { readWillyAudit } from './willy-owner-authority'
 import { assistant, ownerChat, recipient, scenario } from './willy-owner-delivery.test-fixture'
@@ -70,16 +71,36 @@ const connectorStart = z.object({
 })
 const hostedStart = z.strictObject({ flowId: z.uuid(), state: z.literal('waiting') })
 
-async function waitForSetup(tripId: string, state: string) {
+async function waitForSetup(tripId: string, state: string, session = WILLY) {
   await vi.waitFor(
     async () => {
-      expect(await localCall('bots.connect.wait', { tripId })).toMatchObject({
+      expect(await localCall('bots.connect.wait', { tripId }, session)).toMatchObject({
         ok: true,
         result: { flowId: tripId, state }
       })
     },
     { timeout: 5_000 }
   )
+}
+
+async function grant(action: string, args: Record<string, unknown>) {
+  const sent = await localCall('orchestration.send', {
+    from: formatOrcaSessionAddress(WILLY),
+    to: 'bot:Foreman',
+    chat: FOREMAN,
+    type: 'handoff',
+    subject: 'Enroll the scoped provider account',
+    delegation: [{ action, args }]
+  })
+  expect(sent).toMatchObject({ ok: true })
+  return z.object({ ownerGrantId: z.uuid() }).parse(sent.ok && sent.result).ownerGrantId
+}
+
+function reconciliationNotices() {
+  return runtime
+    .getOrchestrationDb()
+    .getAllMessages(formatOrcaSessionAddress(WILLY))
+    .filter((message) => message.subject === 'Review a provider enrollment')
 }
 
 afterEach(() => {
@@ -97,11 +118,17 @@ describe.skipIf(process.platform !== 'win32')(
       ['slack', 'none', 'connected'],
       ['github', 'requested', 'provider_approval_required'],
       ['github', 'none', 'linked_without_install'],
-      ['slack', 'none', 'revoked']
+      ['slack', 'none', 'revoked'],
+      ['github', 'installed', 'delegated'],
+      ['linear', 'installed', 'delegated'],
+      ['slack', 'none', 'delegated'],
+      ['github', 'installed', 'late']
     ] as const)(
       'returns only hosted provider status for %s/%s (%s)',
       async (source, install, wanted) => {
-        const { rig } = await scenario()
+        const { rig, delivered } = await scenario()
+        const delegated = wanted === 'delegated' || wanted === 'late'
+        const session = delegated ? FOREMAN : WILLY
         const opened = bindBrowser()
         const start = Promise.withResolvers<{ loopbackPort: number; loopbackNonce: string }>()
         const login = {
@@ -130,11 +157,11 @@ describe.skipIf(process.platform !== 'win32')(
               loopbackPort: z.number(),
               loopbackNonce: z.string(),
               loginKey: z.string().optional(),
-              addAccess: z.object({}).optional()
+              addAccess: z.object({ workspace: z.string().optional() }).optional()
             })
             .parse(body)
           if (source === 'github') {
-            expect(request.addAccess).toEqual({})
+            expect(request.addAccess).toEqual(delegated ? { workspace: 'NamedOrg' } : {})
           }
           start.resolve(request)
           loginKey = request.loginKey
@@ -156,25 +183,37 @@ describe.skipIf(process.platform !== 'win32')(
             ownerBrowser: true,
             source,
             switchAccount: false,
-            ...(source === 'github' ? { addAccess: {} } : {})
+            ...(source === 'github'
+              ? { addAccess: delegated ? { workspace: 'NamedOrg' } : {} }
+              : {}),
+            ...(delegated ? { intendedAccount: 'nominated-provider-account' } : {})
           }
-          if (source === 'github') {
+          let grantId: string | undefined
+          if (delegated) {
+            expect(await localCall('bots.connect.start', args, FOREMAN)).toMatchObject({
+              ok: false
+            })
+            grantId = await grant('bots.connect.start', args)
+            await delivered(FOREMAN, formatOrcaSessionAddress(FOREMAN))
             expect(
-              await localCall('bots.connect.start', {
-                ...args,
-                addAccess: { workspace: 'NamedOrg' }
-              })
+              await localCall(
+                'bots.connect.start',
+                { ...args, intendedAccount: 'changed' },
+                FOREMAN
+              )
             ).toMatchObject({ ok: false })
             expect(calls).not.toHaveBeenCalled()
           }
-          const reply = await localCall('bots.connect.start', args)
+          const reply = await localCall('bots.connect.start', args, session)
           const { tripId } = connectorStart.parse(reply.ok && reply.result).value
           expect(await opened).toBe(authorize)
-          expect(await localCall('bots.connect.wait', { tripId })).toMatchObject({
+          expect(await localCall('bots.connect.wait', { tripId }, session)).toMatchObject({
             ok: true,
             result: { state: 'waiting' }
           })
-          expect(await localCall('bots.connect.wait', { tripId }, FOREMAN)).toMatchObject({
+          expect(
+            await localCall('bots.connect.wait', { tripId }, delegated ? WILLY : FOREMAN)
+          ).toMatchObject({
             ok: false
           })
           const paired = new RpcDispatcher({ runtime, methods: BOT_CONNECT_METHODS })
@@ -208,11 +247,15 @@ describe.skipIf(process.platform !== 'win32')(
               }
             )
           ).toMatchObject({ ok: false })
-          expect(await localCall('bots.connect.start', args)).toMatchObject({ ok: false })
+          expect(await localCall('bots.connect.start', args, session)).toMatchObject({ ok: false })
           if (wanted === 'revoked') {
             expect(
               await localCall('orchestration.check', { peek: true, unread: false })
             ).toMatchObject({ ok: true })
+          }
+          if (wanted === 'late') {
+            await assistantAskIpc()('willyDelegation', true, grantId)
+            await waitForSetup(tripId, 'expired', session)
           }
           const { loopbackPort, loopbackNonce } = await start.promise
           const callback = `http://127.0.0.1:${loopbackPort}/connector/done?r=${providerProof}`
@@ -221,12 +264,72 @@ describe.skipIf(process.platform !== 'win32')(
           expect(calls).toHaveBeenCalledTimes(1)
           const returned = await fetch(`${callback}&n=${loopbackNonce}`)
           await returned.text()
-          await waitForSetup(tripId, wanted === 'revoked' ? 'failed' : wanted)
-          expect(calls).toHaveBeenCalledTimes(wanted === 'revoked' ? 1 : 2)
+          await waitForSetup(
+            tripId,
+            wanted === 'revoked'
+              ? 'failed'
+              : wanted === 'late'
+                ? 'expired'
+                : delegated
+                  ? 'connected'
+                  : wanted,
+            session
+          )
+          expect(calls).toHaveBeenCalledTimes(wanted === 'revoked' || wanted === 'late' ? 1 : 2)
           if (source === 'linear') {
             expect(await readWorkspaceLogin('linear-fixture')).toEqual(login)
           }
           expect(readAsks()).toHaveLength(0)
+          if (delegated) {
+            await vi.waitFor(() => {
+              expect(readWillyAudit()).toContainEqual(
+                expect.objectContaining({
+                  actor: recipient.id,
+                  grantId,
+                  request: expect.any(String),
+                  reconciliation: expect.objectContaining(
+                    wanted === 'late'
+                      ? { phase: 'late_return', account: 'unverified', credential: 'unknown' }
+                      : {
+                          phase: 'finished',
+                          account: 'mismatch',
+                          actual: 'provider-user',
+                          credential: 'observed_persisted'
+                        }
+                  )
+                })
+              )
+              expect(reconciliationNotices()).toHaveLength(1)
+              expect(reconciliationNotices()[0].type).toBe('status')
+            })
+            const notice = reconciliationNotices()[0]
+            expect(notice.payload).toBeNull()
+            expect(() =>
+              runtime.getOrchestrationDb().insertMessage({
+                from: notice.from_handle,
+                to: notice.to_handle,
+                subject: notice.subject,
+                body: notice.body,
+                type: 'status'
+              })
+            ).toThrow('Provider reconciliation mail is written by Orca.')
+            retireWillyOwnerInput(rig.store, WILLY)
+            expect(
+              await localCall('orchestration.check', { peek: true, unread: false })
+            ).toMatchObject({
+              ok: true
+            })
+            expect(
+              await localCall('orchestration.send', {
+                from: formatOrcaSessionAddress(WILLY),
+                to: 'bot:Foreman',
+                chat: FOREMAN,
+                type: 'handoff',
+                subject: 'A reconciliation notice cannot authorize a new grant',
+                delegation: [{ action: 'bots.connect.start', args }]
+              })
+            ).toMatchObject({ ok: false })
+          }
           const audit = JSON.stringify(readWillyAudit())
           expect(audit).toContain(assistant.id)
           expect(audit).not.toContain(providerProof)
@@ -238,10 +341,12 @@ describe.skipIf(process.platform !== 'win32')(
       }
     )
 
-    it.each(['connected', 'declined'] as const)(
+    it.each(['connected', 'declined', 'delegated', 'revoked'] as const)(
       'commits Slack setup only after real approval (%s)',
       async (outcome) => {
         const { rig, delivered } = await scenario()
+        const delegated = outcome === 'delegated' || outcome === 'revoked'
+        const session = delegated ? FOREMAN : WILLY
         const opened = bindBrowser()
         const teamId = 'TFIXTURE'
         const appId = 'AFIXTURE'
@@ -277,38 +382,59 @@ describe.skipIf(process.platform !== 'win32')(
         try {
           const update = vi.spyOn(runtime.bots, 'update')
           await ownerChat(rig)
-          const args = { botId: assistant.id, teamId, ownerBrowser: true }
-          expect(
-            await localCall('orchestration.send', {
-              from: formatOrcaSessionAddress(WILLY),
-              to: 'bot:Foreman',
-              chat: FOREMAN,
-              type: 'handoff',
-              subject: 'Only adopt an installed existing app',
-              delegation: [
-                {
-                  action: 'bots.slack.adoptApp',
-                  args: {
-                    botId: assistant.id,
-                    teamId,
-                    enrollment: { account: 'fixture-owner', appId }
+          const args = {
+            botId: assistant.id,
+            teamId,
+            ownerBrowser: true,
+            ...(delegated ? { intendedAccount: 'UOWNER' } : {})
+          }
+          let grantId: string | undefined
+          if (delegated) {
+            grantId = await grant('bots.slack.setUpApp', args)
+          } else {
+            expect(
+              await localCall('orchestration.send', {
+                from: formatOrcaSessionAddress(WILLY),
+                to: 'bot:Foreman',
+                chat: FOREMAN,
+                type: 'handoff',
+                subject: 'Only adopt an installed existing app',
+                delegation: [
+                  {
+                    action: 'bots.slack.adoptApp',
+                    args: {
+                      botId: assistant.id,
+                      teamId,
+                      enrollment: { account: 'fixture-owner', appId }
+                    }
                   }
-                }
-              ]
-            })
-          ).toMatchObject({ ok: true })
+                ]
+              })
+            ).toMatchObject({ ok: true })
+          }
           await delivered(FOREMAN, formatOrcaSessionAddress(FOREMAN))
-          expect(await localCall('bots.slack.setUpApp', args, FOREMAN)).toMatchObject({ ok: false })
+          const other = delegated ? { ...args, teamId: 'TOTHER' } : args
+          expect(await localCall('bots.slack.setUpApp', other, FOREMAN)).toMatchObject({
+            ok: false
+          })
           expect(calls).not.toHaveBeenCalled()
-          const reply = await localCall('bots.slack.setUpApp', args)
+          const reply = await localCall('bots.slack.setUpApp', args, session)
           const { flowId } = hostedStart.parse(reply.ok && reply.result)
           expect(await opened).toBe('https://slack.com/oauth/v2/authorize?state=fixture')
           expect(update).not.toHaveBeenCalled()
-          installed = outcome === 'connected'
+          if (outcome === 'revoked') {
+            await assistantAskIpc()('willyDelegation', true, grantId)
+            await waitForSetup(flowId, 'expired', session)
+          }
+          installed = outcome !== 'declined'
           declined = !installed
-          await waitForSetup(flowId, outcome)
-          expect(update).toHaveBeenCalledTimes(installed ? 1 : 0)
-          if (installed) {
+          await waitForSetup(
+            flowId,
+            outcome === 'revoked' ? 'expired' : installed ? 'connected' : 'declined',
+            session
+          )
+          expect(update).toHaveBeenCalledTimes(installed && outcome !== 'revoked' ? 1 : 0)
+          if (outcome === 'connected') {
             expect(
               await localCall(
                 'bots.slack.adoptApp',
@@ -323,13 +449,28 @@ describe.skipIf(process.platform !== 'win32')(
             expect(update).toHaveBeenCalledTimes(2)
           }
           expect(readAsks()).toHaveLength(0)
-          expect(readWillyAudit()).toContainEqual(
-            expect.objectContaining({
-              command: 'bots.slack.setUpApp',
-              actor: assistant.id,
-              result: installed ? 'succeeded' : 'failed',
-              providerOutcome: installed ? 'verified' : 'denied'
-            })
+          await vi.waitFor(
+            () =>
+              expect(readWillyAudit()).toContainEqual(
+                expect.objectContaining({
+                  command: 'bots.slack.setUpApp',
+                  actor: delegated ? recipient.id : assistant.id,
+                  ...(delegated ? { grantId } : {}),
+                  result: installed && outcome !== 'revoked' ? 'succeeded' : 'failed',
+                  providerOutcome:
+                    outcome === 'revoked' ? 'expired' : installed ? 'verified' : 'denied',
+                  reconciliation: expect.objectContaining(
+                    installed
+                      ? {
+                          ...(outcome === 'revoked' ? { phase: 'late_return' } : {}),
+                          actual: 'UOWNER',
+                          credential: 'observed_persisted'
+                        }
+                      : { phase: 'finished' }
+                  )
+                })
+              ),
+            { timeout: 5_000 }
           )
         } finally {
           await rig.dispose()
@@ -341,9 +482,10 @@ describe.skipIf(process.platform !== 'win32')(
       ['connect', 'connected'],
       ['startSetup', 'connected'],
       ['setup', 'connected'],
-      ['connect', 'mismatch']
+      ['connect', 'mismatch'],
+      ['connect', 'relay-reconnect']
     ] as const)('checks the genuine Composio result via %s (%s)', async (route, outcome) => {
-      const { rig } = await scenario()
+      const { rig, delivered } = await scenario()
       const opened = bindBrowser()
       const bot = {
         ...recipient,
@@ -415,6 +557,36 @@ describe.skipIf(process.platform !== 'win32')(
           expect(tools).toContainEqual(
             expect.objectContaining({ url: mcpUrl, credential: expect.any(String) })
           )
+        }
+        if (outcome === 'relay-reconnect') {
+          const reconnect = bindBrowser()
+          const scope = { ...args, intendedAccount: 'nominated-upstream' }
+          const grantId = await grant('bots.composio.connect', scope)
+          await delivered(FOREMAN, formatOrcaSessionAddress(FOREMAN))
+          expect(
+            await localCall('bots.composio.connect', { ...scope, app: 'linear' }, FOREMAN)
+          ).toMatchObject({ ok: false })
+          const result = await localCall('bots.composio.connect', scope, FOREMAN)
+          const { flowId: relayId } = hostedStart.parse(result.ok && result.result)
+          await reconnect
+          await waitForSetup(relayId, 'connected', FOREMAN)
+          expect(await readBotToolServers(botHomeFolder(bot))).toEqual(tools)
+          expect(
+            fetch.mock.calls.filter(([url]) => url.endsWith('/tool_router/session'))
+          ).toHaveLength(1)
+          expect(readWillyAudit()).toContainEqual(
+            expect.objectContaining({
+              grantId,
+              reconciliation: expect.objectContaining({
+                flowId: relayId,
+                provider: 'composio',
+                account: 'unverified',
+                connectionId: 'fixture-account',
+                credential: 'observed_persisted'
+              })
+            })
+          )
+          expect(reconciliationNotices()).toHaveLength(2)
         }
         expect(JSON.stringify(reply)).not.toContain(authorize)
         expect(JSON.stringify(readWillyAudit())).not.toContain(authorize)

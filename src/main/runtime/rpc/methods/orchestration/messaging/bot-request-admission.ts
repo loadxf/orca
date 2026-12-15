@@ -230,6 +230,7 @@ async function admitBotRequestMail(
     }
     const grant = mintHandoffGrant({
       requestId: authority?.request.requestId,
+      originSessionId: authority?.originSessionId,
       address: recipient.to === address ? address : null,
       botId: target.id,
       messageId,

@@ -11,6 +11,7 @@ type Recipient =
 type Grant = {
   id: string
   requestId: string
+  originSessionId?: string
   recipient: Recipient
   subjectHash: string
   scope: WillyDelegationScope
@@ -90,12 +91,14 @@ export class WillyDelegationLedger {
     recipient: Recipient,
     subject: string,
     scope: WillyDelegationScope,
-    live?: () => boolean
+    live?: () => boolean,
+    originSessionId?: string
   ): Grant {
     this.requireCapacity()
     const grant = {
       id: randomUUID(),
       requestId,
+      originSessionId,
       recipient,
       subjectHash: willySubjectHash(subject),
       scope: WillyDelegationScope.parse(scope),

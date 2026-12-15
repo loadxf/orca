@@ -32,15 +32,18 @@ it('transports a typed enrollment target and prints only the private status view
   )
   await expect(run('local-enroll', '--provider', 'codex', '--on', 'paired')).rejects.toThrow()
   await run('local-enroll', '--provider', 'codex', '--account', 'fixture', '--workspace', 'none')
+  await run('local-enroll', '--provider', 'antigravity', '--account', 'fixture-subject')
   await run('local-enroll-status', '--flow', flowId, '--cancel')
   expect(call.mock.calls).toEqual([
     [
       'accounts.localEnroll',
       { provider: 'codex', target: { accountId: 'fixture', workspaceId: null } }
     ],
+    ['accounts.localEnroll', { provider: 'antigravity', intendedAccount: 'fixture-subject' }],
     ['accounts.localEnrollStatus', { flowId, cancel: true }]
   ])
   expect(print.mock.calls.map(([output]) => JSON.parse(output).result)).toEqual([
+    { flowId, state: 'waiting' },
     { flowId, state: 'waiting' },
     { flowId, state: 'waiting' }
   ])

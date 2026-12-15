@@ -1,7 +1,9 @@
 import { OrchestrationError } from '../../orchestration-error'
 import { BOT_ITEM_MAIL_SENDER } from '../../../../../shared/bots/bot-item-mail-sender'
 
-export type OrcaAuthoredMail = 'item-mail' | 'bot-request'
+export const PROVIDER_RECONCILIATION_SENDER = 'orca-provider-reconciliation'
+
+export type OrcaAuthoredMail = 'item-mail' | 'bot-request' | 'provider-reconciliation'
 
 /** The sender and payload of mail some caller wrote: it may not pose as Orca's own item mail or
  *  carry a bot request's field, which make a receiver admit the payload's image paths. */
@@ -13,6 +15,12 @@ export function callerMailProvenance(msg: {
   const { from, payload, orcaAuthored } = msg
   if (orcaAuthored === 'item-mail') {
     return payload
+  }
+  if (from === PROVIDER_RECONCILIATION_SENDER && orcaAuthored !== 'provider-reconciliation') {
+    throw new OrchestrationError(
+      'invalid_argument',
+      'Provider reconciliation mail is written by Orca.'
+    )
   }
   if (from === BOT_ITEM_MAIL_SENDER) {
     throw new OrchestrationError(

@@ -278,7 +278,12 @@
         "revoke": "Revoke",
         "audit": "Verified request activity",
         "refresh": "Refresh activity",
-        "error": "Could not read or update delegation."
+        "error": "Could not read or update delegation.",
+        "providerAccount": "Provider account",
+        "providerConnection": "Connection record",
+        "nominatedAccountFingerprint": "Nominated account fingerprint",
+        "lastKnownCredential": "Last observed credential state",
+        "unverifiedInstallationTarget": "The provider did not confirm the installation target."
       }
     },
     "chatCondition": {

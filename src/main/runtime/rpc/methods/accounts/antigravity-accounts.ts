@@ -1,4 +1,4 @@
-import { isAbsolute } from 'node:path'
+import { resolveAgySignInProcess } from './agy-sign-in-process'
 import { defineMethod, defineStreamingMethod, type RpcContext } from '../../core'
 import { rpcCallerOperationKey } from '../../callers/rpc-caller-identity'
 import type { OrcaRuntimeService } from '../../../orca-runtime'
@@ -58,12 +58,8 @@ import {
   storeAntigravityChatApiKey
 } from '../../../../antigravity/antigravity-chat-api-key'
 import { detectAntigravityChatAuth } from '../../../../antigravity/antigravity-chat-auth-detect'
-import { acpHostBackendInput } from '../../../../acp/launch/acp-launch-command'
-import { ANTIGRAVITY_LAUNCH_SPEC } from '../../../../antigravity/antigravity-acp-launch-spec'
-import { getProfileUserDataPath } from '../../../../orca-profiles/profile-storage-paths'
 import type { AntigravityChatSignInHost } from '../../../../antigravity/antigravity-chat-sign-in'
 import { ANTIGRAVITY_LOGIN_METHODS } from './antigravity-login-methods'
-import { agyGoogleSignInEnv } from '../../../../antigravity/antigravity-chat-credential'
 
 const stopLiveChats = () => stopStructuredAgentChats('antigravity', 'Antigravity')
 const restartLiveKeyChats = (runtime: OrcaRuntimeService): Promise<void> =>
@@ -93,22 +89,7 @@ function detectChatAuth(runtime: OrcaRuntimeService) {
 
 /** Signs agy in where chats on agy's own home run it, with their environment. */
 const agySignInHost = (runtime: OrcaRuntimeService): AntigravityChatSignInHost => ({
-  agy: async () => {
-    // A launch restore that began before this sign-in finishes writing before agy's login can.
-    await (await getAntigravityAccountService({ runtime: 'host' })).settled()
-    const settings = runtime.requireStore().getSettings()
-    const shellEnv = await resolveHostStructuredAgentLaunchEnvironment('antigravity', settings)
-    const input = await acpHostBackendInput(
-      ANTIGRAVITY_LAUNCH_SPEC,
-      shellEnv,
-      getProfileUserDataPath(),
-      settings
-    )
-    if (!input || !isAbsolute(input.command)) {
-      throw new Error('agy is not installed on this host. Install it, then sign in again.')
-    }
-    return { command: input.command, env: agyGoogleSignInEnv(input.env, input.envToDelete) }
-  },
+  agy: () => resolveAgySignInProcess(runtime),
   beforeSignedIn: () => {
     forgetAgyLogin(runtime)
     // A new login with no new selection: idle chats start again on it.

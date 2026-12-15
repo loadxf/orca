@@ -9,6 +9,7 @@ import {
 } from '../connector-bot-slack-contract'
 import { GITHUB_ID_PATTERN, GITHUB_LOGIN_PATTERN } from '../connector-bot-github-contract'
 import { CONNECTOR_CONNECT_SOURCES } from '../connectors/connector-cloud-contract'
+import { ProviderAccountIdentifier } from '../fork-assistant/provider-account-reconciliation'
 
 const Id = lazyZodSchema(() => z.string().min(1).max(256))
 const Query = lazyZodSchema(() => z.string().max(200))
@@ -27,7 +28,10 @@ export const BotSlackTeam = lazyZodSchema(() => z.object({ teamId: Id }))
 export const BotSlackBot = lazyZodSchema(() => z.object({ botId: Id, teamId: Id.optional() }))
 export const BotSlackSetUp = lazyZodSchema(() => z.object({ botId: Id, teamId: Id }))
 export const BotSlackSetUpApp = lazyZodSchema(() =>
-  BotSlackSetUp.extend({ ownerBrowser: z.literal(true).optional() })
+  BotSlackSetUp.extend({
+    ownerBrowser: z.literal(true).optional(),
+    intendedAccount: ProviderAccountIdentifier.optional()
+  })
 )
 export const BotSlackAdopt = lazyZodSchema(() =>
   BotSlackSetUp.extend({ enrollment: SlackInstalledTarget.optional() })
@@ -68,6 +72,7 @@ const Source = lazyZodSchema(() => z.enum(CONNECTOR_CONNECT_SOURCES))
 export const ConnectorConnectStart = lazyZodSchema(() =>
   z.object({
     ownerBrowser: z.literal(true).optional(),
+    intendedAccount: ProviderAccountIdentifier.optional(),
     source: Source,
     switchAccount: z.boolean(),
     addAccess: z

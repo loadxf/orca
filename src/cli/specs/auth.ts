@@ -7,7 +7,7 @@ export const AUTH_COMMAND_SPECS: CommandSpec[] = [
     path: ['auth', 'local-enroll'],
     summary: 'Start interactive account enrollment on the verified local host',
     usage:
-      'orca auth local-enroll --provider <claude|codex|opencode|devin|linear|jira|bitbucket> [target flags]',
+      'orca auth local-enroll --provider <claude|codex|antigravity|opencode|devin|linear|jira|bitbucket> [target flags]',
     allowedFlags: [
       ...GLOBAL_FLAGS,
       'provider',
@@ -37,7 +37,17 @@ export const AUTH_COMMAND_SPECS: CommandSpec[] = [
     path: ['auth', 'setup'],
     summary: 'Open hosted provider setup from a verified direct request',
     usage: 'orca auth setup --provider <github|linear|slack|slack-app|composio> [target flags]',
-    allowedFlags: [...GLOBAL_FLAGS, 'provider', 'bot', 'team', 'app', 'switch', 'add-access'],
+    allowedFlags: [
+      ...GLOBAL_FLAGS,
+      'provider',
+      'bot',
+      'team',
+      'app',
+      'account',
+      'workspace',
+      'switch',
+      'add-access'
+    ],
     booleanFlags: ['switch', 'add-access'],
     notes: [
       'GitHub --add-access asks the provider to open its installation selector.',

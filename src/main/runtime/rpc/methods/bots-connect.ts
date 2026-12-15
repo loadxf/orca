@@ -58,7 +58,18 @@ export const BOT_CONNECT_METHODS = [
                 switchAccount,
                 addAccess,
                 openExternal: effect.open,
-                hosted: { beforeEffect, signal: effect.signal },
+                hosted: {
+                  beforeEffect,
+                  signal: effect.signal,
+                  observationSignal: effect.observationSignal,
+                  providerStarted: effect.providerStarted,
+                  observeLateReturn: effect.observeLateReturn,
+                  observeLinked: (link) =>
+                    effect.observeAccount?.({
+                      actual: link.identity.userId,
+                      credential: 'observed_persisted'
+                    })
+                },
                 ...(source === 'linear'
                   ? {
                       keepLogin: (login, link) =>

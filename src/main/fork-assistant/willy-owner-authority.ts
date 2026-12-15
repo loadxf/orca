@@ -15,6 +15,7 @@ import { isWillyProviderCheck } from './willy-provider-check'
 import type { ProviderCheckOutcome } from '../../shared/rpc-contract/provider-check-params'
 import { isWillyEnrollmentMethod } from '../../shared/fork-assistant/willy-provider-enrollment'
 import { isWillyHostedSetupMethod } from '../../shared/fork-assistant/willy-hosted-setup'
+import type { ProviderAccountReconciliation } from '../../shared/fork-assistant/provider-account-reconciliation'
 
 const AUDIT = 'assistant.ownerAction'
 
@@ -28,6 +29,7 @@ type Admission = {
   request: VerifiedRequest
   method: string
   grantId: string | null
+  originSessionId?: string
   effect?: string
   use?: () => boolean
   grantExpiresAt?: number
@@ -64,6 +66,7 @@ export function bindWillyOwnerRequest(
       method,
       request,
       grantId: null,
+      originSessionId: caller.sessionId,
       effect: admittedEffect(method, params)
     })
   }
@@ -103,6 +106,7 @@ export function bindWillyDelegate(
       current: () => willyDelegation()?.current(grant) === true && current()
     },
     grantId: grant.id,
+    originSessionId: grant.originSessionId,
     grantExpiresAt: grant.expiresAt,
     grantRevocation: willyDelegation()?.revocationSignal(grant),
     effect: admittedEffect(method, params),
@@ -170,7 +174,7 @@ export function willyProviderCompletion(caller: ForkCaller, method: string) {
   const admission = willyAuthority(caller, method)
   if (
     !admission ||
-    (admission.grantId && !isWillyEnrollmentMethod(method)) ||
+    (admission.grantId && !isWillyEnrollmentMethod(method) && !isWillyHostedSetupMethod(method)) ||
     caller.kind !== 'bot'
   ) {
     throw new Error('A provider check requires Willy’s verified local owner request.')
@@ -179,9 +183,16 @@ export function willyProviderCompletion(caller: ForkCaller, method: string) {
   const store = getActiveForkStore()
   return async (
     result: 'succeeded' | 'failed' | 'pending',
-    providerOutcome?: ProviderCheckOutcome
+    providerOutcome?: ProviderCheckOutcome,
+    reconciliation?: ProviderAccountReconciliation
   ) => {
-    store.write(AUDIT, randomUUID(), { ...event, at: Date.now(), result, providerOutcome })
+    store.write(AUDIT, randomUUID(), {
+      ...event,
+      at: Date.now(),
+      result,
+      providerOutcome,
+      reconciliation
+    })
     await store.flush()
   }
 }

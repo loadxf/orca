@@ -33,7 +33,16 @@ it('does not call a legacy setup route before the local runtime advertises hoste
     validateCommandAndFlags(AUTH_COMMAND_SPECS, parsed)
     await dispatch(parsed.commandPath, { client, flags: parsed.flags, cwd: '/unused', json: true })
   }
-  const setup = ['setup', '--provider', 'github', '--add-access']
+  const setup = [
+    'setup',
+    '--provider',
+    'github',
+    '--add-access',
+    '--workspace',
+    'fixture-org',
+    '--account',
+    'fixture-user'
+  ]
   await expect(run(...setup)).rejects.toThrow('does not support')
   expect(call.mock.calls.map(([method]) => method)).toEqual(['status.get'])
   supported = true
@@ -42,7 +51,13 @@ it('does not call a legacy setup route before the local runtime advertises hoste
   expect(call.mock.calls.filter(([method]) => method !== 'status.get')).toEqual([
     [
       'bots.connect.start',
-      { ownerBrowser: true, source: 'github', switchAccount: false, addAccess: {} }
+      {
+        ownerBrowser: true,
+        source: 'github',
+        switchAccount: false,
+        addAccess: { workspace: 'fixture-org' },
+        intendedAccount: 'fixture-user'
+      }
     ],
     ['bots.connect.wait', { tripId }]
   ])

@@ -65,6 +65,53 @@ export function AssistantDelegation(): React.JSX.Element | null {
                   {entry.actorSessionId && (
                     <code className="break-all">{entry.actorSessionId}</code>
                   )}
+                  {entry.reconciliation && (
+                    <div className="grid gap-1">
+                      <span>
+                        {entry.reconciliation.provider} · {entry.reconciliation.phase} ·{' '}
+                        {entry.reconciliation.account} · {entry.reconciliation.credential}
+                      </span>
+                      <code className="break-all">{entry.reconciliation.flowId}</code>
+                      {entry.reconciliation.actual && (
+                        <span className="break-all">
+                          {t('fork.assistant.delegation.providerAccount', 'Provider account')}{' '}
+                          <code>{entry.reconciliation.actual}</code>
+                        </span>
+                      )}
+                      {entry.reconciliation.connectionId && (
+                        <span className="break-all">
+                          {t('fork.assistant.delegation.providerConnection', 'Connection record')}{' '}
+                          <code>{entry.reconciliation.connectionId}</code>
+                        </span>
+                      )}
+                      {entry.reconciliation.intended && (
+                        <span className="break-all">
+                          {t(
+                            'fork.assistant.delegation.nominatedAccountFingerprint',
+                            'Nominated account fingerprint'
+                          )}{' '}
+                          <code>{entry.reconciliation.intended}</code>
+                        </span>
+                      )}
+                      {entry.reconciliation.lastKnownCredential && (
+                        <span>
+                          {t(
+                            'fork.assistant.delegation.lastKnownCredential',
+                            'Last observed credential state'
+                          )}{' '}
+                          {entry.reconciliation.lastKnownCredential}
+                        </span>
+                      )}
+                      {entry.reconciliation.installationTarget && (
+                        <span>
+                          {t(
+                            'fork.assistant.delegation.unverifiedInstallationTarget',
+                            'The provider did not confirm the installation target.'
+                          )}
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>

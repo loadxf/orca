@@ -97,10 +97,10 @@ export const AUTH_LOCAL_ENROLLMENT_HANDLERS: Record<string, CommandHandler> = {
     ) {
       args = { provider, target: account === undefined ? undefined : { accountId: account } }
     } else if (
-      (provider === 'opencode' || provider === 'devin') &&
-      [email, organization, account, workspace, site].every((value) => value === undefined)
+      (provider === 'antigravity' || provider === 'opencode' || provider === 'devin') &&
+      [email, organization, workspace, site].every((value) => value === undefined)
     ) {
-      args = { provider }
+      args = { provider, intendedAccount: account }
     }
     const params = LocalAccountEnrollmentParams.safeParse(args).data
     if (!params) {

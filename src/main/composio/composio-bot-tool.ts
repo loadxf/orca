@@ -46,6 +46,25 @@ export async function composioHostedSlotAvailable(folder: string): Promise<boole
   )
 }
 
+export async function hostedComposioRelay(
+  folder: string
+): Promise<{ id: string; url: string } | null> {
+  const { servers } = await readBotToolsDocument(folder)
+  const saved = await readBotToolCredentialsReader(folder, servers)
+  const relay = servers.flatMap((server) => {
+    if (!('url' in server) || !server.credential) {
+      return []
+    }
+    const credential = saved.credential(server.credential)
+    return credential?.source === COMPOSIO_HEADER_SOURCE &&
+      credential.url === server.url &&
+      sessionIdOf(credential.url)
+      ? [{ id: server.credential, url: credential.url }]
+      : []
+  })
+  return relay.length === 1 ? relay[0] : null
+}
+
 /** The bot's Composio tool as the host saved it: the session in the host's own credential is the
  *  authority, since the bot can edit the URL in its tools file. */
 function composioToolOf(folder: string, servers: readonly BotToolServer[]) {

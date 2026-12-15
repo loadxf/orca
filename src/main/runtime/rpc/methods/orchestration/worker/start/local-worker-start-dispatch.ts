@@ -218,7 +218,8 @@ export function createLocalWorkerStartDispatch(
       () => {
         const state = db.getWorkerDispatch(started.dispatch.id)?.state
         return state === 'starting' || state === 'ready'
-      }
+      },
+      owner.originSessionId
     )
   }
   return { run, started, retained, effects }

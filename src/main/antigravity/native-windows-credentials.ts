@@ -44,13 +44,22 @@ function readNativeBytes(target: string): Uint8Array | null {
   return readNativeBytesWith(security(), target)
 }
 
-/** Whether Credential Manager holds agy's login; loads the addon without blocking, never prompts. */
-export async function hasAntigravityWindowsCredential(target = nativeTarget): Promise<boolean> {
+async function readNativeBytesAsync(target: string): Promise<Uint8Array | null> {
   const loaded = await loadWindowsSecurityAsync()
   if ('error' in loaded) {
     throw new Error('The Antigravity Windows credential store is unavailable.')
   }
-  return readNativeBytesWith(loaded.addon, target) !== null
+  return readNativeBytesWith(loaded.addon, target)
+}
+
+/** Whether Credential Manager holds agy's login; never prompts. */
+export async function hasAntigravityWindowsCredential(target = nativeTarget): Promise<boolean> {
+  return (await readNativeBytesAsync(target)) !== null
+}
+
+export async function readSharedAntigravityWindowsCredential() {
+  const bytes = await readNativeBytesAsync(nativeTarget)
+  return bytes === null ? null : projectAntigravityWindowsToken(bytes)
 }
 
 function readNativeBytesWith(

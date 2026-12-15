@@ -13,6 +13,8 @@ import { z } from 'zod'
 import { createEmptyRateLimitState } from '../../shared/agent-usage/rate-limits/rate-limit-state-factory'
 import { formatOrcaSessionAddress } from '../../shared/agent-session/identity/orca-session-address'
 import { LOCAL_ACCOUNT_ENROLL } from '../../shared/rpc-contract/accounts/local-account-enrollment-params'
+import type { AntigravityNativeCredential } from '../antigravity/native-credential-codec'
+import type * as NativeWindowsCredentials from '../antigravity/native-windows-credentials'
 import { setBotToolSignInBrowser } from '../bots/tool-oauth/bot-tool-sign-in-browser-slot'
 import { ClaudeRuntimeAuthService } from '../claude-accounts/runtime-auth-service'
 import { ClaudeAccountService } from '../claude-accounts/service'
@@ -22,6 +24,7 @@ import type { ClaudeProfileSetupJob } from '../claude-accounts/profiles/setup/cl
 import { CodexAccountService } from '../codex-accounts/service'
 import { CodexRuntimeHomeService } from '../codex-accounts/runtime-home-service'
 import { getManagedDataAccountService } from '../managed-data-accounts/service'
+import { setMainHttpClient } from '../network/http-client'
 import SyncDatabase from '../sqlite/sync-database'
 import { RateLimitService } from '../rate-limits/service/rate-limit-service'
 import { testState } from '../persistence/persistence-test-harness'
@@ -56,15 +59,29 @@ vi.mock('node:os', async (original) => {
 
 const { spawnLogin, wrapLogin } = vi.hoisted(() => ({ spawnLogin: vi.fn(), wrapLogin: vi.fn() }))
 const dataSpawn = vi.hoisted(() => vi.fn())
+const { nativeRead, agySpawn } = vi.hoisted(() => ({ nativeRead: vi.fn(), agySpawn: vi.fn() }))
+
+vi.mock('../antigravity/native-windows-credentials', async (original) => ({
+  ...(await original<typeof NativeWindowsCredentials>()),
+  readSharedAntigravityWindowsCredential: nativeRead
+}))
+vi.mock('../runtime/rpc/methods/accounts/agy-sign-in-process', () => ({
+  resolveAgySignInProcess: async () => ({ command: 'synthetic-agy-login', env: {} })
+}))
 
 vi.mock('@orca/process-host', async (original) => {
   const processHost = await original<typeof ProcessHost>()
   return {
     ...processHost,
-    spawnProcess: (request: Parameters<typeof processHost.spawnProcess>[0]) =>
-      request.program === 'synthetic-data-login'
-        ? dataSpawn(request)
-        : processHost.spawnProcess(request)
+    spawnProcess: (request: Parameters<typeof processHost.spawnProcess>[0]) => {
+      if (request.program === 'synthetic-data-login') {
+        return dataSpawn(request)
+      }
+      if (request.program === 'synthetic-agy-login') {
+        return agySpawn(request)
+      }
+      return processHost.spawnProcess(request)
+    }
   }
 })
 
@@ -171,6 +188,7 @@ async function grant(args: unknown) {
 
 afterEach(() => {
   setBotToolSignInBrowser(null)
+  setMainHttpClient(null)
   vi.unstubAllEnvs()
 })
 
@@ -371,10 +389,131 @@ describe.skipIf(process.platform !== 'win32')('verified local account enrollment
     }
   )
 
-  it.each(['opencode', 'devin'] as const)(
-    'starts %s in a private data home and imports only supported credentials',
-    async (provider) => {
-      const { rig } = await scenario()
+  it.each(['direct', 'delegated', 'revoked-pending', 'unverified'] as const)(
+    'reconciles the shared Antigravity slot with provider evidence (%s)',
+    async (outcome) => {
+      const { rig, delivered } = await scenario()
+      const child = Object.assign(new EventEmitter(), {
+        stdin: new EventEmitter(),
+        stdout: new EventEmitter(),
+        stderr: new EventEmitter(),
+        kill: vi.fn(() => child.emit('close', null))
+      })
+      let credential: AntigravityNativeCredential | null = null
+      nativeRead.mockReset().mockImplementation(async () => credential)
+      agySpawn.mockReset().mockReturnValue(child)
+      const fetch = vi.fn(async (url: string) => {
+        expect(url).toBe('https://openidconnect.googleapis.com/v1/userinfo')
+        return outcome === 'unverified'
+          ? new Response(null, { status: 401 })
+          : Response.json({ sub: 'google-confirmed-subject', email: 'fixture@example.test' })
+      })
+      setMainHttpClient({ fetch, proxySession: () => null })
+      bindAccounts(vi.fn())
+      try {
+        await ownerChat(rig)
+        const delegated = outcome === 'delegated' || outcome === 'revoked-pending'
+        const session = delegated ? FOREMAN : WILLY
+        const args = {
+          provider: 'antigravity',
+          ...(delegated ? { intendedAccount: 'intended-subject' } : {})
+        }
+        expect(
+          await new RpcDispatcher({
+            runtime,
+            methods: ACCOUNT_METHODS,
+            callerScope: { kind: 'runtime-paired', grants: [] }
+          }).dispatch({
+            id: randomUUID(),
+            method: LOCAL_ACCOUNT_ENROLL,
+            params: args,
+            authToken: 'fixture'
+          })
+        ).toMatchObject({ ok: false })
+        expect(await localCall(LOCAL_ACCOUNT_ENROLL, args, CODER)).toMatchObject({ ok: false })
+        let grantId: string | undefined
+        if (delegated) {
+          grantId = await grant(args)
+          await delivered(FOREMAN, formatOrcaSessionAddress(FOREMAN))
+          expect(
+            await localCall(LOCAL_ACCOUNT_ENROLL, { ...args, intendedAccount: 'changed' }, FOREMAN)
+          ).toMatchObject({ ok: false })
+        }
+        expect(agySpawn).not.toHaveBeenCalled()
+        const reply = await localCall(LOCAL_ACCOUNT_ENROLL, args, session)
+        const { flowId } = flow.parse(reply.ok && reply.result)
+        await vi.waitFor(() =>
+          expect(agySpawn).toHaveBeenCalledExactlyOnceWith(
+            expect.objectContaining({
+              program: 'synthetic-agy-login',
+              args: ['acp', '--login']
+            })
+          )
+        )
+        credential = {
+          contents: randomUUID(),
+          accessToken: randomUUID(),
+          refreshToken: randomUUID(),
+          authMethod: 'oauth',
+          identity: null,
+          accessTokenExpiresAt: null
+        }
+        if (outcome === 'revoked-pending') {
+          await assistantAskIpc()('willyDelegation', true, grantId)
+          expect(child.kill).toHaveBeenCalledTimes(1)
+        } else {
+          child.emit('close', 0)
+        }
+        await waitForFlow(flowId, outcome === 'revoked-pending' ? 'expired' : 'connected', session)
+        await vi.waitFor(() =>
+          expect(readWillyAudit()).toContainEqual(
+            expect.objectContaining({
+              actor: delegated ? recipient.id : assistant.id,
+              ...(grantId ? { grantId } : {}),
+              reconciliation: expect.objectContaining({
+                flowId,
+                phase: outcome === 'revoked-pending' ? 'late_return' : 'finished',
+                account:
+                  outcome === 'unverified' ? 'unverified' : delegated ? 'mismatch' : 'verified',
+                actual: outcome === 'unverified' ? undefined : 'google-confirmed-subject',
+                credential: 'observed_persisted'
+              })
+            })
+          )
+        )
+        if (outcome === 'delegated') {
+          await assistantAskIpc()('willyDelegation', true, grantId)
+          await vi.waitFor(() =>
+            expect(readWillyAudit()).toContainEqual(
+              expect.objectContaining({
+                grantId,
+                reconciliation: expect.objectContaining({
+                  flowId,
+                  phase: 'revoked',
+                  credential: 'observed_persisted'
+                })
+              })
+            )
+          )
+        }
+        expect(JSON.stringify(readWillyAudit()).includes(credential.accessToken)).toBe(false)
+        expect(JSON.stringify(reply).includes(credential.refreshToken ?? '')).toBe(false)
+        expect(readAsks()).toHaveLength(0)
+      } finally {
+        await rig.dispose()
+      }
+    }
+  )
+
+  it.each([
+    ['opencode', false],
+    ['devin', false],
+    ['opencode', true],
+    ['devin', true]
+  ] as const)(
+    'starts %s in a private data home and imports only supported credentials (delegated: %s)',
+    async (provider, delegated) => {
+      const { rig, delivered } = await scenario()
       dataSpawn.mockReset()
       bindAccounts(vi.fn())
       wrapLogin.mockReturnValue({
@@ -401,8 +540,20 @@ describe.skipIf(process.platform !== 'win32')('verified local account enrollment
           delegation: [{ action: LOCAL_ACCOUNT_ENROLL, args: { provider } }]
         })
         expect(badScope).toMatchObject({ ok: false })
-        const pending = await localCall(LOCAL_ACCOUNT_ENROLL, { provider })
+        const args = { provider, ...(delegated ? { intendedAccount: 'fixture-user' } : {}) }
+        const session = delegated ? FOREMAN : WILLY
+        let grantId: string | undefined
+        if (delegated) {
+          grantId = await grant(args)
+          await delivered(FOREMAN, formatOrcaSessionAddress(FOREMAN))
+          expect(
+            await localCall(LOCAL_ACCOUNT_ENROLL, { ...args, intendedAccount: 'changed' }, FOREMAN)
+          ).toMatchObject({ ok: false })
+          expect(dataSpawn).not.toHaveBeenCalled()
+        }
+        const pending = await localCall(LOCAL_ACCOUNT_ENROLL, args, session)
         const { flowId } = flow.parse(pending.ok && pending.result)
+        expect(await localCall(LOCAL_ACCOUNT_ENROLL, args, session)).toMatchObject({ ok: false })
         await vi.waitFor(() => expect(dataSpawn).toHaveBeenCalled())
         const { home, process: child } = await staged.promise
         expect(home).toContain('orca-local-provider-enrollment-')
@@ -428,7 +579,7 @@ describe.skipIf(process.platform !== 'win32')('verified local account enrollment
           }
         }
         child.emit('close', 0)
-        await waitForFlow(flowId, 'connected')
+        await waitForFlow(flowId, 'connected', session)
         expect(getManagedDataAccountService().list(provider)).toMatchObject({
           accounts: [
             {
@@ -439,6 +590,37 @@ describe.skipIf(process.platform !== 'win32')('verified local account enrollment
           activeAccountId: expect.any(String)
         })
         expect(readAsks()).toHaveLength(0)
+        expect(readWillyAudit()).toContainEqual(
+          expect.objectContaining({
+            actor: delegated ? recipient.id : assistant.id,
+            ...(grantId ? { grantId } : {}),
+            result: 'succeeded',
+            reconciliation: expect.objectContaining({
+              flowId,
+              provider,
+              account: 'unverified',
+              credential: 'observed_persisted'
+            })
+          })
+        )
+        if (grantId) {
+          await assistantAskIpc()('willyDelegation', true, grantId)
+          await vi.waitFor(() =>
+            expect(readWillyAudit()).toContainEqual(
+              expect.objectContaining({
+                grantId,
+                reconciliation: expect.objectContaining({
+                  flowId,
+                  phase: 'revoked',
+                  account: 'unverified',
+                  credential: 'observed_persisted',
+                  connectionId: expect.any(String)
+                })
+              })
+            )
+          )
+          expect(getManagedDataAccountService().list(provider).accounts).toHaveLength(1)
+        }
       } finally {
         await rig.dispose()
       }

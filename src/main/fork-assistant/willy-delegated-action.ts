@@ -9,10 +9,16 @@ import { WillyJiraComment } from '../../shared/fork-assistant/willy-jira-comment
 import { WillyWebhookCall } from '../../shared/fork-assistant/willy-webhook-call'
 import { WillyLinearComment } from '../../shared/fork-assistant/willy-linear-comment'
 import { willyEnrollmentArgs } from '../../shared/fork-assistant/willy-provider-enrollment'
+import { willyHostedSetupArgs } from '../../shared/fork-assistant/willy-hosted-setup'
 
 type Scope = WillyDelegationScope[number]
 
 const methods = {
+  'bots.connect.start': 'bots.connect.start',
+  'bots.slack.setUpApp': 'bots.slack.setUpApp',
+  'bots.composio.connect': 'bots.composio.connect',
+  'bots.composio.setup': 'bots.composio.setup',
+  'bots.composio.startSetup': 'bots.composio.startSetup',
   'accounts.localEnroll': 'accounts.localEnroll',
   'slack.post': 'connector.act',
   'jira.addIssueComment': 'jira.addIssueComment',
@@ -67,6 +73,12 @@ function permits(scope: Scope, params: unknown): boolean {
     return false
   }
   switch (scope.action) {
+    case 'bots.connect.start':
+    case 'bots.slack.setUpApp':
+    case 'bots.composio.connect':
+    case 'bots.composio.setup':
+    case 'bots.composio.startSetup':
+      return isDeepStrictEqual(scope.args, willyHostedSetupArgs(scope.action, params))
     case 'accounts.localEnroll':
     case 'bots.tools.signIn.start':
     case 'mcpServers.signIn.start':

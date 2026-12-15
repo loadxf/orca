@@ -7,6 +7,7 @@ import {
 } from '../../../../../shared/rpc-contract/accounts/local-account-enrollment-params'
 import { startVerifiedHostedSetup, verifiedHostedSetupStatus } from '../verified-hosted-setup'
 import { enrollLocalCredential } from './local-credential-enrollment'
+import { enrollVerifiedAntigravity } from './verified-antigravity-enrollment'
 
 export const LOCAL_ACCOUNT_ENROLLMENT_METHODS = [
   defineMethod({
@@ -15,6 +16,9 @@ export const LOCAL_ACCOUNT_ENROLLMENT_METHODS = [
     params: LocalAccountEnrollmentParams,
     handler: (params, ctx) =>
       startVerifiedHostedSetup(ctx, LOCAL_ACCOUNT_ENROLL, params, async (effect) => {
+        if (params.provider === 'antigravity') {
+          return enrollVerifiedAntigravity(ctx.runtime, effect)
+        }
         if (
           params.provider === 'claude' ||
           params.provider === 'codex' ||

@@ -4,7 +4,7 @@ import type { RuntimeAccountServices } from './runtime-account-controller'
 
 export async function enrollLocalProviderAccount(
   requireServices: () => RuntimeAccountServices,
-  request: ProviderCliEnrollment,
+  request: Exclude<ProviderCliEnrollment, { provider: 'antigravity' }>,
   effect: ProviderEnrollmentEffect
 ): Promise<void> {
   if (process.platform !== 'win32') {

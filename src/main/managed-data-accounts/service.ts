@@ -1,6 +1,7 @@
 import { ManagedDataAccountRegistry } from './account-registry-schema'
 import { randomUUID } from 'node:crypto'
 import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, rmSync } from 'node:fs'
+import { lstat } from 'node:fs/promises'
 import { join, resolve, sep } from 'node:path'
 import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import { writeSecureFile } from '../../shared/secure-storage/secure-file'
@@ -56,6 +57,16 @@ export class ManagedDataAccountService {
       return { accounts: [], activeAccountId: null }
     }
     return this.readState(path)
+  }
+
+  async hasInstalledCredentialFile(
+    provider: ManagedDataAccountProvider,
+    id: string
+  ): Promise<boolean> {
+    const { directory } = this.requireAccount(provider, id)
+    const file = provider === 'devin' ? 'credentials.toml' : 'opencode.db'
+    const stat = await lstat(join(directory, 'data', provider, file))
+    return stat.isFile() && stat.size > 0
   }
 
   add(

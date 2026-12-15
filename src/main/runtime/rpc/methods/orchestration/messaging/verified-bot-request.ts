@@ -49,12 +49,14 @@ export function verifiedBotRequest(
 
 export function mintHandoffGrant({
   requestId,
+  originSessionId,
   address,
   botId,
   messageId,
   params
 }: {
   requestId: string | undefined
+  originSessionId: string | undefined
   address: string | null
   botId: string
   messageId: string
@@ -84,6 +86,8 @@ export function mintHandoffGrant({
     requestId,
     { kind: 'handoff', botId, messageId, sessionId },
     JSON.stringify([params.subject, params.body ?? '']),
-    params.delegation
+    params.delegation,
+    undefined,
+    originSessionId
   )
 }

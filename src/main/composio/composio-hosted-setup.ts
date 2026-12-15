@@ -8,6 +8,7 @@ import {
 import type { ComposioApi } from './composio-api'
 import {
   composioHostedSlotAvailable,
+  hostedComposioRelay,
   installComposioSession,
   sessionIdOf
 } from './composio-bot-tool'
@@ -22,22 +23,17 @@ export async function runComposioHostedSetup(input: {
   currentProject: () => Promise<boolean>
 }): Promise<HostedSetupOutcome> {
   const { botId, app, effect } = input
-  const api = input.api.forHostedSetup(effect)
+  const api = input.api.forHostedSetup({
+    ...effect,
+    beforeEffect: () => {
+      effect.beforeEffect()
+      effect.providerStarted?.()
+    }
+  })
   const userId = composioUserOfBot(botId)
   const cli = await input.cli()
-  if (
-    !(await composioHostedSlotAvailable(cli.folder)) ||
-    (await api.connections(userId)).length > 0
-  ) {
-    return 'failed'
-  }
-  const session = await api.createSession(userId)
-  if (sessionIdOf(session.mcpUrl) !== session.id) {
-    return 'failed'
-  }
-  const link = await linkWithOwnerSetUp(api, session.id, app)
-  const address = new URL(link.url)
-  if (address.hostname !== 'composio.dev' && !address.hostname.endsWith('.composio.dev')) {
+  const relay = await hostedComposioRelay(cli.folder)
+  if (!relay && !(await composioHostedSlotAvailable(cli.folder))) {
     return 'failed'
   }
   const checkCurrent = async () => {
@@ -45,14 +41,50 @@ export async function runComposioHostedSetup(input: {
     if (active.folder !== cli.folder || !(await input.currentProject())) {
       throw new Error('The target bot or Composio project changed.')
     }
+    if (relay) {
+      const latest = await hostedComposioRelay(cli.folder)
+      if (latest?.id !== relay.id || latest.url !== relay.url) {
+        throw new Error('The target bot’s Composio relay changed.')
+      }
+    }
     effect.beforeEffect()
   }
   await checkCurrent()
+  const session = relay
+    ? { id: sessionIdOf(relay.url), mcpUrl: relay.url }
+    : await api.createSession(userId)
+  if (!session.id || sessionIdOf(session.mcpUrl) !== session.id) {
+    return 'failed'
+  }
+  await checkCurrent()
+  const link = await linkWithOwnerSetUp(api, session.id, app)
+  const address = new URL(link.url)
+  if (
+    address.protocol !== 'https:' ||
+    address.username ||
+    address.password ||
+    (address.hostname !== 'composio.dev' && !address.hostname.endsWith('.composio.dev'))
+  ) {
+    return 'failed'
+  }
+  await checkCurrent()
   await effect.open(address.href)
-  return waitForHostedProvider(effect, async () => {
-    await checkCurrent()
-    const connection = await api.connection(link.accountId, userId)
-    if (connection.app !== app) {
+  const readConnection = async () => {
+    if (!(await input.currentProject())) {
+      return undefined
+    }
+    const connection = await input.api.connection(link.accountId, userId)
+    return connection.app === app ? connection : undefined
+  }
+  effect.checkAtCutoff?.(async () => {
+    const connection = await readConnection()
+    return connection?.status === 'active'
+      ? { connectionId: connection.id, credential: 'observed_persisted' }
+      : undefined
+  })
+  return waitForHostedProvider(effect, async (observationOnly) => {
+    const connection = await readConnection()
+    if (!connection) {
       return 'failed'
     }
     if (connection.status === 'pending') {
@@ -64,11 +96,14 @@ export async function runComposioHostedSetup(input: {
     if (connection.status !== 'active') {
       return 'declined'
     }
-    const accounts = await api.connections(userId)
-    if (accounts.length !== 1 || accounts[0]?.id !== link.accountId) {
-      return 'failed'
+    effect.observeAccount?.({ connectionId: connection.id, credential: 'observed_persisted' })
+    if (observationOnly) {
+      return 'expired'
     }
-    await installComposioSession(cli, session.mcpUrl, checkCurrent)
+    await checkCurrent()
+    if (!relay) {
+      await installComposioSession(cli, session.mcpUrl, checkCurrent)
+    }
     return 'connected'
   })
 }

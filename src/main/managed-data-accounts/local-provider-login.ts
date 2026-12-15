@@ -47,8 +47,19 @@ export async function enrollManagedDataAccount(
         : {})
     })
     await interactiveLogin(program, provider, directory, env, effect)
+    effect.observeAccount?.({ credential: 'staged_only' })
     effect.beforeEffect()
-    await getManagedDataAccountService().add(provider, dataHome, provider, effect.beforeEffect)
+    const service = getManagedDataAccountService()
+    const state = await service.add(provider, dataHome, provider, effect.beforeEffect)
+    const connectionId = state.activeAccountId ?? undefined
+    effect.observeAccount?.({ credential: 'observed_persisted', connectionId })
+    if (connectionId) {
+      effect.checkAtCutoff?.(async () =>
+        (await service.hasInstalledCredentialFile(provider, connectionId))
+          ? { credential: 'observed_persisted', connectionId }
+          : undefined
+      )
+    }
   } finally {
     await rm(directory, { recursive: true, force: true, maxRetries: 4, retryDelay: 75 }).catch(() =>
       console.warn('[provider enrollment] Could not remove the private login staging directory.')
@@ -72,6 +83,7 @@ async function interactiveLogin(
   try {
     const launchEnv = await withCliRuntimeOnPathAsync(program, env)
     effect.beforeEffect()
+    effect.providerStarted?.()
     const child = spawnProcess({
       program: launch.command,
       args: launch.args,

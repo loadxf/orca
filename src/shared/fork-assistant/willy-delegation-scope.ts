@@ -14,6 +14,8 @@ import { WillyWebhookCallScope } from './willy-webhook-call'
 import { WillyLinearCommentScope } from './willy-linear-comment'
 import { PROVIDER_CHECK_OUTCOMES } from '../rpc-contract/provider-check-params'
 import { WillyEnrollmentScopes } from './willy-provider-enrollment'
+import { WillyHostedSetupScopes } from './willy-hosted-setup'
+import { ProviderAccountReconciliation } from './provider-account-reconciliation'
 
 export const WillyDelegationScope = lazyZodSchema(() => {
   const botId = z.uuid()
@@ -45,6 +47,7 @@ export const WillyDelegationScope = lazyZodSchema(() => {
         WillyWebhookCallScope,
         WillyLinearCommentScope,
         ...WillyEnrollmentScopes,
+        ...WillyHostedSetupScopes,
         z.strictObject({ action: z.literal('bot.launch'), botId }),
         z.strictObject({ action: z.literal('bot.soul'), botId }),
         z.strictObject({ action: z.literal('bot.pause'), botId, paused: z.boolean() }),
@@ -140,6 +143,7 @@ export const WillyAuditEntry = lazyZodSchema(() =>
     grantId: z.uuid().nullable(),
     ownerDecision: z.enum(['approved', 'declined']).optional(),
     providerOutcome: z.enum(PROVIDER_CHECK_OUTCOMES).optional(),
+    reconciliation: ProviderAccountReconciliation.optional(),
     result: z.enum(['started', 'pending', 'succeeded', 'failed', 'declined'])
   })
 )

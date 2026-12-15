@@ -38,7 +38,10 @@ export function startHostedSlackSetup(
           return { ok: false as const, error: 'slack_setup_unavailable' }
         }
         return client.setUpSlackApp(botId, teamId, {
-          beforeSend: beforeEffect,
+          beforeSend: () => {
+            beforeEffect()
+            effect.providerStarted?.()
+          },
           signal: effect.signal
         })
       })
@@ -53,8 +56,31 @@ export function startHostedSlackSetup(
     }
     beforeEffect()
     await effect.open(address.href)
-    return waitForHostedProvider(effect, async () => {
-      const status = await withBotsCloudClient(cloud, (client) => client.slackState(botId, teamId))
+    const readState = () => withBotsCloudClient(cloud, (client) => client.slackState(botId, teamId))
+    effect.checkAtCutoff?.(async () => {
+      if (cloud.signedInAccount() !== account) {
+        return undefined
+      }
+      const status = await readState()
+      if (
+        !status.ok ||
+        status.value.state !== 'installed' ||
+        status.value.teamId !== teamId ||
+        status.value.appId !== appId
+      ) {
+        return undefined
+      }
+      return {
+        actual: status.value.installerUserId || undefined,
+        connectionId: appId,
+        credential: 'observed_persisted'
+      }
+    })
+    return waitForHostedProvider(effect, async (observationOnly) => {
+      if (cloud.signedInAccount() !== account) {
+        return 'failed'
+      }
+      const status = await readState()
       if (!status.ok || !('appId' in status.value)) {
         return 'failed'
       }
@@ -69,6 +95,14 @@ export function startHostedSlackSetup(
           return 'expired'
         }
         return undefined
+      }
+      effect.observeAccount?.({
+        actual: status.value.installerUserId || undefined,
+        connectionId: status.value.appId,
+        credential: 'observed_persisted'
+      })
+      if (observationOnly) {
+        return 'expired'
       }
       const saved = await record({ appId, teamId, ownerUserId: account }, beforeEffect)
       return saved.ok ? 'connected' : 'failed'

@@ -65,12 +65,16 @@ function setupTarget(ctx: HandlerContext): { method: WillyHostedSetupMethod; arg
   const botId = ctx.flags.get('bot')
   const teamId = ctx.flags.get('team')
   const app = ctx.flags.get('app')
+  const intendedAccount = ctx.flags.get('account')
+  const workspace = ctx.flags.get('workspace')
+  const intent = intendedAccount === undefined ? {} : { intendedAccount }
   if (
     (provider === 'github' || provider === 'linear' || provider === 'slack') &&
     !botId &&
     !teamId &&
     !app &&
-    (!addAccess || provider === 'github')
+    (!addAccess || provider === 'github') &&
+    (workspace === undefined || (provider === 'github' && addAccess))
   ) {
     return {
       method: 'bots.connect.start',
@@ -78,15 +82,22 @@ function setupTarget(ctx: HandlerContext): { method: WillyHostedSetupMethod; arg
         ownerBrowser: true,
         source: provider,
         switchAccount,
-        ...(addAccess ? { addAccess: {} } : {})
+        ...intent,
+        ...(addAccess ? { addAccess: workspace === undefined ? {} : { workspace } } : {})
       }
     }
   }
-  if (provider === 'slack-app' && !app && !addAccess && !switchAccount) {
-    return { method: 'bots.slack.setUpApp', args: { ownerBrowser: true, botId, teamId } }
+  if (provider === 'slack-app' && !app && !addAccess && !switchAccount && workspace === undefined) {
+    return { method: 'bots.slack.setUpApp', args: { ownerBrowser: true, botId, teamId, ...intent } }
   }
-  if (provider === 'composio' && !teamId && !addAccess && !switchAccount) {
-    return { method: 'bots.composio.connect', args: { ownerBrowser: true, botId, app } }
+  if (
+    provider === 'composio' &&
+    !teamId &&
+    !addAccess &&
+    !switchAccount &&
+    workspace === undefined
+  ) {
+    return { method: 'bots.composio.connect', args: { ownerBrowser: true, botId, app, ...intent } }
   }
   throw new RuntimeClientError(
     'invalid_argument',

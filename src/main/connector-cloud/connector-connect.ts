@@ -156,7 +156,14 @@ export async function connectConnector(
     keepLogin?: KeepConnectLogin
     addAccess?: ConnectAddAccess
     returnTo?: ConnectReturnTo
-    hosted?: { beforeEffect: () => void; signal: AbortSignal }
+    hosted?: {
+      beforeEffect: () => void
+      signal: AbortSignal
+      observationSignal?: AbortSignal
+      providerStarted?: () => void
+      observeLateReturn?: () => void
+      observeLinked?: (linked: ConnectorConnectRedeem) => void
+    }
   }
 ): Promise<BotSlackResult<ConnectorConnectRedeem | null>> {
   const { hosted } = options
@@ -174,7 +181,15 @@ export async function connectConnector(
     hostedRunning.add(source)
   }
   const signal = hosted ? AbortSignal.any([controller.signal, hosted.signal]) : controller.signal
-  const request = hosted ? { beforeSend: hosted.beforeEffect, signal } : undefined
+  const request = hosted
+    ? {
+        beforeSend: () => {
+          hosted.beforeEffect()
+          hosted.providerStarted?.()
+        },
+        signal
+      }
+    : undefined
   const nonce = base64Url(randomBytes(32))
   const loginKey = options.keepLogin ? createConnectLoginKey() : null
   let listening = false
@@ -229,7 +244,9 @@ export async function connectConnector(
     const result = await serveLoopbackCallback<string>({
       path: CONNECTOR_CONNECT_LOOPBACK_PATH,
       timeoutMs: CONNECT_TIMEOUT_MS,
-      signal,
+      signal: hosted?.observationSignal
+        ? AbortSignal.any([controller.signal, hosted.observationSignal])
+        : signal,
       successPage: hosted
         ? HOSTED_RETURN_PAGE
         : orcaCallbackSuccessPage(`Signed in to ${SOURCE_LABELS[source]}`),
@@ -254,13 +271,21 @@ export async function connectConnector(
         return start({ port, nonce })
       }
     })
-    hosted?.beforeEffect()
-    return await keptLogin(
-      await client.redeemConnect(source, result, request),
-      loginKey,
-      options.keepLogin,
-      Boolean(hosted)
+    try {
+      hosted?.beforeEffect()
+    } catch (error) {
+      hosted?.observeLateReturn?.()
+      throw error
+    }
+    const redeemed = await client.redeemConnect(
+      source,
+      result,
+      hosted?.observationSignal ? { ...request, signal: hosted.observationSignal } : request
     )
+    if (redeemed.ok) {
+      hosted?.observeLinked?.(redeemed.value)
+    }
+    return await keptLogin(redeemed, loginKey, options.keepLogin, Boolean(hosted))
   } catch (error) {
     if (controller.signal.reason === CONNECT_ACCOUNT_CHANGED) {
       return { ok: false, error: CONNECT_ACCOUNT_CHANGED }
