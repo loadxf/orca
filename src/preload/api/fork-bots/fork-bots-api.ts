@@ -24,7 +24,7 @@ export type ForkBotsApi = {
   listAsks: () => Promise<AssistantAsk[]>
   declineAsk: (args: { id: string }) => Promise<AssistantAskAnswer>
   /** Runs the stored command once, as the owner. */
-  approveAsk: (args: { id: string }) => Promise<AssistantAskAnswer>
+  approveAsk: (args: { id: string; version?: string }) => Promise<AssistantAskAnswer>
   /** What the assistant did without being asked (plan 5.6), newest first. */
   listActivity: () => Promise<AssistantActivity[]>
   willyDelegation: (update?: boolean | string) => Promise<WillyDelegationView | null>

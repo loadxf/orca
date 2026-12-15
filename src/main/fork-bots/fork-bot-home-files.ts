@@ -5,6 +5,7 @@
 // Opening a file in the person's editor shows it to the person, not the agent, so those two commands
 // are left alone.
 import type { Bot } from '../../shared/bot-types'
+import { basename, dirname, join } from 'node:path'
 import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
 import { resolveTerminalStartupCwd } from '../../shared/shell/launch/terminal-startup-cwd'
 import { botHomeFolder } from '../bots/bot-home'
@@ -27,12 +28,75 @@ import {
 } from './bot-home-path-containment'
 import { forkCallerOf, type ForkCaller } from './fork-caller'
 import { readBotMemoryAgentsOn } from './fork-memory-sharing'
+import { isLocalOwnerWindow } from '../fork-assistant/willy-owner-identity'
+import { FILE_REPLACE_WITH_UPLOAD_METHOD } from '../../shared/file-write/file-bytes-write'
 
 export { browseTargetInsideHome, resolveServerBrowseTarget }
 
 export const FORK_BOT_HOME_FILES = 'fork_bot_home_files'
 
 const SHOWN_TO_THE_PERSON: ReadonlySet<string> = new Set(['files.open', 'files.openDiff'])
+const SOUL_MUTATIONS = new Set([
+  'files.write',
+  'files.writeIfUnchanged',
+  'files.writeBase64',
+  'files.writeBase64Chunk',
+  'files.createFile',
+  'files.createDir',
+  'files.createDirNoClobber',
+  'files.commitUpload',
+  FILE_REPLACE_WITH_UPLOAD_METHOD,
+  'files.rename',
+  'files.copy',
+  'files.delete',
+  'files.writeTerminalArtifact'
+])
+
+async function assertNoAgentSoulWrite(
+  method: string,
+  params: unknown,
+  ctx: RpcContext
+): Promise<void> {
+  if (
+    !SOUL_MUTATIONS.has(method) ||
+    (isLocalOwnerWindow(ctx) && forkCallerOf(ctx).kind === 'owner')
+  ) {
+    return
+  }
+  const bots = ctx.runtime.bots.list()
+  if (bots.length === 0) {
+    return
+  }
+  const selector = worktreeOf(params)
+  if (selector === null) {
+    return
+  }
+  const { worktree, executionHostId } = await ctx.runtime.resolveRuntimeFileTarget(selector)
+  if (executionHostId !== LOCAL_EXECUTION_HOST_ID) {
+    return
+  }
+  const affected =
+    method === 'files.copy'
+      ? { destinationRelativePath: fieldOf(params, 'destinationRelativePath') }
+      : params
+  const targets = await Promise.all(
+    extractFileTargetPaths(method, affected, worktree.path).map((target) => {
+      const leaf =
+        process.platform === 'win32'
+          ? basename(target)
+              .replace(/:.*$/, '')
+              .replace(/[. ]+$/, '')
+          : ''
+      return pathVariantsAsync(leaf ? join(dirname(target), leaf) : target)
+    })
+  )
+  for (const bot of bots) {
+    const soul = await pathVariantsAsync(join(botHomeFolder(bot), 'SOUL.md'))
+    if (targets.some((target) => variantsOverlapHome(soul, target))) {
+      throw new Error('SOUL.md requires approval of the exact draft in the main Orca window.')
+    }
+  }
+}
 
 type ClosedHome = { bot: Bot; roots: readonly string[] }
 
@@ -249,6 +313,7 @@ function guarded<M extends RpcAnyMethodDeclaration>(method: M): M {
         return erased.handler(params, ctx, emit)
       }
     : async (params: unknown, ctx: RpcContext) => {
+        await assertNoAgentSoulWrite(erased.name, params, ctx)
         const closed = await assertForkFilesTarget(erased.name, params, ctx)
         const result = await erased.handler(params, ctx)
         if (closed && RESOLVES_A_PATH.has(erased.name)) {

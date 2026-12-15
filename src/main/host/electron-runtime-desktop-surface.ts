@@ -9,8 +9,10 @@ import { encodeRepoIconPng } from './electron-repo-icon-png'
 import { fetchWithElectronManualRedirects } from './electron-manual-redirect-fetch'
 import { electronBrowserTabFaviconFetch } from './electron-browser-tab-favicon-fetch'
 import { holdPowerSaveBlocker } from '../power/power-save-blocker-hold'
+import { getTrustedUIRendererWindow } from '../ipc/ui'
 
 export const electronRuntimeDesktopSurface: RuntimeDesktopSurface = {
+  trustedWindowId: () => getTrustedUIRendererWindow()?.id ?? null,
   translateNotification: translateMain,
   isAwayForMobileNotifications: () => readDesktopAwayState(powerMonitor),
   showNotification: ({ title, body }) => {

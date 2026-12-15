@@ -24,6 +24,7 @@ export type RuntimeDesktopSurface = {
   showNotification(input: { title: string; body: string }): boolean
   /** Sends to every open renderer window. Absent where there is no desktop. */
   sendToRenderers?(channel: string, payload: unknown): void
+  trustedWindowId?(): number | null
   /** Whether this window is open; its renderer may already be gone during teardown. */
   hasWindow(windowId: number): boolean
   /** Whether this window is open and its renderer is alive. */
@@ -56,6 +57,7 @@ export type RuntimeDesktopSurface = {
 
 const inertDesktopSurface: RuntimeDesktopSurface = {
   showNotification: () => false,
+  trustedWindowId: () => null,
   hasWindow: () => false,
   hasLiveRenderer: () => false,
   sendToWindow: () => false,

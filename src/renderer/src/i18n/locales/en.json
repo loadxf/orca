@@ -1919,7 +1919,8 @@
       "soulStats": "{{lines}} lines · {{words}} words",
       "soulDoubleClickHint": "Double-click to edit",
       "soulEmpty": "No instructions yet. Double-click or select Edit to write.",
-      "teamDisabled": "Bots are turned off by your team."
+      "teamDisabled": "Bots are turned off by your team.",
+      "agentOpened": "{{name}} opened this bot’s settings"
     },
     "windowMaterial": {
       "description": "What shows behind translucent terminals. Requires restart.",

@@ -2,7 +2,9 @@
 
 Willy can use selected Orca operations while answering a request entered in his own chat in the local Orca window. A fresh local comment on one of Willy's items can also start a verified turn. An item comment with attachments, added skills, or an outside conversation answer does not confer authority. The authenticated socket, active input and isolated provider process must agree on the request.
 
-For model defaults, run `orca bot model set --bot <name-or-id> --model <model-id> --effort <effort>`. Pass either option or both. Orca checks the choices against the bot's model catalog and saves them for future chats. Use `orca bot propose-soul --bot <name-or-id> --file <SOUL.md>` to replace the named bot's SOUL, or `orca bot propose-skill --bot <name-or-id> --skill <name> --file <SKILL.md>` to write a skill in its home. The file seen before an authorized write must still match. To change project membership or a project's skill switch, run `orca bot settings project <add|remove> --bot <bot> --project-id <id>` or `orca bot settings skill <enable|disable> --bot <bot> --repo-id <id> --skill <name>`.
+For model defaults, run `orca bot model set --bot <name-or-id> --model <model-id> --effort <effort>`. Pass either option or both. Orca checks the choices against the bot's model catalog and saves them for future chats. Use `orca bot propose-skill --bot <name-or-id> --skill <name> --file <SKILL.md>` to write a skill in its home. To change project membership or a project's skill switch, run `orca bot settings project <add|remove> --bot <bot> --project-id <id>` or `orca bot settings skill <enable|disable> --bot <bot> --repo-id <id> --skill <name>`.
+
+Use `orca bot propose-soul --bot <name-or-id> --file <SOUL.md>` to submit the whole final text for review. This includes Willy's own SOUL. Justin opens the details in **Waiting for your OK** in the main Orca window and approves or declines that version. Orca checks the registered bot home and prior active file at approval, so a later edit requires a fresh draft. Always Allow and task grants do not activate a draft. Generic bot file commands and activity Undo cannot change the active SOUL. To restore an earlier version, submit it for review.
 
 Willy can send up to 48 handovers or questions from one verified request, with the usual depth limit. Ordinary turns retain the cap of 12.
 
@@ -16,7 +18,7 @@ Each exact scope entry can run once for the task. Add `--owner-scope-file <file>
 
 | Action                              | Other fields                            | Operation                                                                                |
 | ----------------------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `bot.soul`                          | `botId`                                 | Replace SOUL with `bot propose-soul`                                                     |
+| `bot.soul`                          | `botId`                                 | Propose another bot's SOUL. Willy's own SOUL is excluded from grants.                    |
 | `bot.launch`                        | `botId`                                 | Choose a supported model or effort with `bot model set`                                  |
 | `bot.pause`                         | `botId`, `paused`                       | Set only the bot's pause state                                                           |
 | `bot.writeSkill`                    | `botId`, `skill`                        | Write the named skill with `bot propose-skill`                                           |
@@ -37,6 +39,8 @@ Each exact scope entry can run once for the task. Add `--owner-scope-file <file>
 Orca binds the scope when it delivers the task to the named chat or dispatch. The recipient uses ordinary commands from that turn. The grant expires after 30 minutes at most, or sooner when the turn or dispatch ends. Forwarded mail, worker follow-ups and retries cannot reuse a grant. Local structured Claude, Antigravity and Windows Codex have the required process binding. Existing provider and memory restrictions still apply, including when a restricted bot's worker must use Claude.
 
 Open **Settings → Bots → Personal assistant** to turn off delegation, revoke a grant, or see verified request activity. Turning delegation off invalidates outstanding grants. The audit records request references, bot and session IDs, operations and outcomes without chat text, SOUL contents or credentials.
+
+On a verified local request Willy can propose a switch with `orca bot settings delegation enable` or `orca bot settings delegation disable`, or propose a revocation with `orca bot settings delegation revoke --grant-id <uuid>`. Justin approves or declines the exact proposal in the main Orca window. If the policy changed or a grant ended before approval, the proposal cannot apply. Agents cannot create owner provenance, alter audit records, or simulate a provider or device verification. Justin performs those steps in the trusted Orca or provider UI.
 
 External input and mixed turns do not confer authority. Calls from phones, paired computers, remote workers and plugin bridges keep their existing permissions. Manual approval and pairing controls retain their own checks.
 

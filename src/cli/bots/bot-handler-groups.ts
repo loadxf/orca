@@ -67,6 +67,7 @@ export const BOT_HANDLER_GROUPS: HandlerGroup[] = [
       'bot model set',
       'bot propose-soul',
       'bot propose-skill',
+      'bot settings delegation',
       'bot settings project',
       'bot settings skill'
     ],

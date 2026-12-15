@@ -26,6 +26,40 @@ vi.mock('../bots/bot-home', () => ({
       : `/bots/${bot.folder}`
 }))
 
+it('protects a bot’s own SOUL from generic writes while keeping ordinary files and the real owner editor available', async () => {
+  const [write] = withForkBotHomeFiles([
+    defineMethod({
+      name: 'files.write',
+      permission: 'workspace',
+      params: z.object({ worktree: z.string(), relativePath: z.string() }),
+      handler: async () => 'written'
+    })
+  ])
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the guard reads only the bot catalog, caller and resolved file target.
+  const ctx = {
+    caller: LOCAL_CLI_RPC_CALLER,
+    runtime: {
+      bots: { list: () => [{ id: 'builder', folder: 'builder' }] },
+      resolveRuntimeFileTarget: async () => ({
+        worktree: { path: '/bots/builder' },
+        executionHostId: 'local'
+      })
+    }
+  } as unknown as RpcContext
+  setForkCaller(ctx, { kind: 'bot', botId: 'builder', sessionId: 'own-chat', agent: false })
+  await expect(
+    write.handler({ worktree: 'fixture', relativePath: 'SOUL.md' }, ctx)
+  ).rejects.toThrow(/exact draft/)
+  await expect(write.handler({ worktree: 'fixture', relativePath: 'draft.md' }, ctx)).resolves.toBe(
+    'written'
+  )
+  const owner: RpcContext = { ...ctx, caller: DESKTOP_RPC_CALLER, localOwnerWindow: true }
+  setForkCaller(owner, { kind: 'owner' })
+  await expect(
+    write.handler({ worktree: 'fixture', relativePath: 'SOUL.md' }, owner)
+  ).resolves.toBe('written')
+})
+
 describe('a terminal path that resolves into another bot’s home', () => {
   it('is refused however it was written', async () => {
     const [method] = withForkBotHomeFiles([

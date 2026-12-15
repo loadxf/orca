@@ -12,7 +12,6 @@ import {
   assertWillyAuthorityCurrent,
   willyAuthority
 } from '../../../../fork-assistant/willy-owner-authority'
-import { getTrustedUIRendererWindow } from '../../../../ipc/ui'
 import { getRuntimeDesktopSurface } from '../../../construction/runtime-desktop-surface'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../../core'
 import { updateBot } from '../bot-update'
@@ -64,19 +63,19 @@ export const ORCA_BOT_SETTINGS_METHODS = [
       const actor = runtime.bots.list().find(({ id }) => id === caller.botId)
       const target = runtime.bots.list().find(({ id }) => id === botId)
       assertTarget(target, version)
-      const window = getTrustedUIRendererWindow()
-      if (!window || !actor) {
+      const desktop = getRuntimeDesktopSurface()
+      const windowId = desktop.trustedWindowId?.()
+      if (windowId == null || !actor) {
         throw new Error('runtime_unavailable: no local Orca window can select the bot.')
       }
-      const selected =
-        await getRuntimeDesktopSurface().requestRenderer<OrcaBotSettingsSelectionReply>(window.id, {
-          channel: ORCA_BOT_SETTINGS_SELECT,
-          replyChannel: ORCA_BOT_SETTINGS_SELECTED,
-          payload: { botId, actor: { id: actor.id, name: actor.name } },
-          timeoutMs: 5_000,
-          timeoutMessage: 'Orca did not select the bot settings page.',
-          mainFrameOnly: true
-        })
+      const selected = await desktop.requestRenderer<OrcaBotSettingsSelectionReply>(windowId, {
+        channel: ORCA_BOT_SETTINGS_SELECT,
+        replyChannel: ORCA_BOT_SETTINGS_SELECTED,
+        payload: { botId, actor: { id: actor.id, name: actor.name } },
+        timeoutMs: 5_000,
+        timeoutMessage: 'Orca did not select the bot settings page.',
+        mainFrameOnly: true
+      })
       assertWillyAuthorityCurrent(caller)
       if (selected.selectedBotId !== botId) {
         throw new InvalidArgumentError('Orca could not select that bot settings page.')

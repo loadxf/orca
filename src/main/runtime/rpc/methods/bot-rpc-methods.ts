@@ -32,8 +32,10 @@ import { MCP_SERVER_PASTE_METHODS } from './mcp-servers-paste'
 import { BOT_COMPOSIO_METHODS } from './bots-composio'
 import { BOT_COMPOSIO_EVENTS_METHODS } from './bots-composio-events'
 import { WEBHOOK_METHODS } from './webhooks'
+import { DELEGATION_CONTROL_METHOD } from './fork-assistant-delegation-control-method'
 
 export const BOT_RPC_METHODS = [
+  DELEGATION_CONTROL_METHOD,
   ...BOT_METHODS,
   BOT_TAKE_OVER_METHOD,
   BOT_RUN_SEND_AGAIN_METHOD,

@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
-import { getIntlLocale } from '@/i18n/i18n'
-import { useTranslate } from '@/i18n/use-translate'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import type { WillyDelegationView } from '../../../../shared/fork-assistant/willy-delegation-scope'
 
 export function AssistantDelegation(): React.JSX.Element | null {
   const t = useTranslate()
+  const locale = useIntlLocale()
   const [view, setView] = useState<WillyDelegationView | null>(null)
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -55,8 +55,7 @@ export function AssistantDelegation(): React.JSX.Element | null {
               {view.audit.map((entry) => (
                 <li key={entry.id} className="grid gap-1 border-b border-border pb-2">
                   <span>
-                    {entry.command} · {entry.result} ·{' '}
-                    {new Date(entry.at).toLocaleString(getIntlLocale())}
+                    {entry.command} · {entry.result} · {new Date(entry.at).toLocaleString(locale)}
                   </span>
                   <code className="break-all">{entry.request}</code>
                   <code className="break-all">

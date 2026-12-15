@@ -15,6 +15,7 @@ import { alwaysAllows } from './assistant-always-allow'
 import { assistantBotId } from './assistant-mark'
 import type { ReviewDraft } from './assistant-review'
 import type { ReviewRun } from './assistant-review-excerpts'
+import { queueSoulReview, soulRequestHash } from './assistant-soul-approval'
 
 const FILE = /BEGIN FILE\n([\s\S]*?)\n?END FILE/
 
@@ -78,13 +79,23 @@ export async function proposeReviewChanges(
       })
       continue
     }
+    if (target.kind === 'soul') {
+      const actor = runtime.bots.list().find((entry) => entry.id === assistantBotId())
+      if (actor) {
+        await queueSoulReview(runtime, bot, text, {
+          actor: actor.id,
+          actorSessionId: actor.chatSessionId ?? null,
+          actorKind: 'bot',
+          grantId: null,
+          request: soulRequestHash(`review:${run.key}`)
+        })
+      }
+      continue
+    }
     const reason = `From the review (${run.key}): ${change.text.slice(0, 300)}`
-    const method = target.kind === 'soul' ? 'bots.fork.proposeSoul' : 'bots.fork.proposeSkill'
-    const params =
-      target.kind === 'soul'
-        ? { botId: bot.id, soul: text, reason }
-        : { botId: bot.id, skill: target.name, content: text, reason }
-    const summary = `${target.kind === 'soul' ? `Change ${bot.name}'s SOUL.md` : `Give ${bot.name} the skill ${target.name}`}: ${clipForOwner(change.text, 200)}`
+    const method = 'bots.fork.proposeSkill'
+    const params = { botId: bot.id, skill: target.name, content: text, reason }
+    const summary = `Give ${bot.name} the skill ${target.name}: ${clipForOwner(change.text, 200)}`
     const home =
       runtime.bots.list().find((entry) => entry.id === assistantBotId())?.chatSessionId ?? null
     const call = {

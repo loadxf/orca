@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from 'node:util'
 import type { WillyDelegationScope } from '../../shared/fork-assistant/willy-delegation-scope'
+import { WILLY_BOT_ID } from './willy-owner-identity'
 
 type Scope = WillyDelegationScope[number]
 
@@ -46,7 +47,11 @@ function permits(scope: Scope, params: unknown): boolean {
         isDeepStrictEqual(params.updates, {})
       )
     case 'bot.soul':
-      return 'botId' in params && params.botId === scope.botId
+      return (
+        scope.botId.toLowerCase() !== WILLY_BOT_ID &&
+        'botId' in params &&
+        params.botId === scope.botId
+      )
     case 'bot.pause':
       return (
         'botId' in params &&
@@ -91,7 +96,16 @@ function permits(scope: Scope, params: unknown): boolean {
       return isDeepStrictEqual(params, { id: scope.id, updates: { enabled: scope.enabled } })
     case 'projectGroup.rename':
       return isDeepStrictEqual(params, { groupId: scope.groupId, updates: { name: scope.name } })
-    default: {
+    case 'bot.skill':
+    case 'chat.continue':
+    case 'chat.finish':
+    case 'chat.switchModel':
+    case 'chat.unarchive':
+    case 'project.approveJoin':
+    case 'project.assignBot':
+    case 'repo.visibility':
+    case 'room.newThread':
+    case 'room.renameThread': {
       const { action: _action, ...allowed } = scope
       return isDeepStrictEqual(allowed, params)
     }

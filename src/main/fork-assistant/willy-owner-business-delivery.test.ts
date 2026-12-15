@@ -8,11 +8,16 @@ import { isPathInsideOrEqual } from '../../shared/file-access/cross-platform-pat
 import { botHomeFolder } from '../bots/bot-home'
 import { BotItemsStore } from '../bots/bot-items-store'
 import type { BotItemsRemote } from '../bots/bot-items-ops'
-import * as ui from '../ipc/ui'
 import { getRuntimeDesktopSurface } from '../runtime/construction/runtime-desktop-surface'
 import { deferred } from '../runtime/rpc/methods/orchestration/worker/release/worker-release.test-fixture'
-import { call, FOREMAN, profile, runtime, WILLY } from './assistant-owner-chat-rpc.test-fixture'
-import { assistantAskIpc } from './assistant-owner-chat-rpc.test-fixture'
+import {
+  assistantAskIpc,
+  call,
+  FOREMAN,
+  profile,
+  runtime,
+  WILLY
+} from './assistant-owner-chat-rpc.test-fixture'
 import { readWillyAudit } from './willy-owner-authority'
 import {
   assistant,
@@ -89,10 +94,7 @@ it.skipIf(process.platform !== 'win32')(
       })
       expect(sent).toMatchObject({ ok: true, result: { ownerGrantId: expect.any(String) } })
       await delivered(FOREMAN, formatOrcaSessionAddress(FOREMAN))
-      vi.spyOn(ui, 'getTrustedUIRendererWindow').mockReturnValue(
-        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the window id crosses this fixture edge.
-        { id: 42 } as ReturnType<typeof ui.getTrustedUIRendererWindow>
-      )
+      vi.spyOn(getRuntimeDesktopSurface(), 'trustedWindowId').mockReturnValue(42)
       const reachedRenderer = deferred<void>()
       const reply = deferred<{ requestId: string; selectedBotId: string }>()
       const select = vi
@@ -199,10 +201,7 @@ it.skipIf(process.platform !== 'win32')(
       profile.saveBot(assistant)
       profile.saveBot(recipient)
       // The desktop edge only echoes the selected bot. Owner proof still enters through real IPC.
-      vi.spyOn(ui, 'getTrustedUIRendererWindow').mockReturnValue(
-        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the broker needs only the window id.
-        { id: 42 } as ReturnType<typeof ui.getTrustedUIRendererWindow>
-      )
+      vi.spyOn(getRuntimeDesktopSurface(), 'trustedWindowId').mockReturnValue(42)
       const surface = getRuntimeDesktopSurface()
       const wrongTarget = {
         requestId: 'fixture',

@@ -1,8 +1,37 @@
 import { expect, it } from 'vitest'
 import { ForkStore } from '../fork-store/fork-store'
 import { WillyDelegationLedger, willyGrantAction } from './willy-delegation'
+import { WILLY_BOT_ID } from './willy-owner-identity'
 
 const TARGET = '606cc4ec-46bc-43ce-ab4b-270ad364d11a'
+
+it('refuses both issuing and matching a delegated draft for Willy’s SOUL', () => {
+  const ledger = new WillyDelegationLedger(ForkStore.inMemory())
+  const recipient = {
+    kind: 'handoff',
+    botId: TARGET,
+    messageId: 'handoff',
+    sessionId: 'chat'
+  } as const
+  const forbidden = { action: 'bot.soul', botId: WILLY_BOT_ID } as const
+  expect(() => ledger.create('request', recipient, 'Update a SOUL', [forbidden])).toThrow(
+    /Willy’s SOUL/
+  )
+  const grant = ledger.create('request', recipient, 'Draft another SOUL', [
+    { ...forbidden, botId: TARGET }
+  ])
+  ledger.attach(grant, recipient.sessionId, () => true)
+  ledger.bind(grant, recipient.sessionId, 'operation')
+  const actor = { botId: TARGET, sessionId: recipient.sessionId, agent: false }
+  expect(
+    willyGrantAction(grant, actor, 'bots.fork.proposeSoul', { botId: WILLY_BOT_ID })
+  ).toBeUndefined()
+  expect(
+    willyGrantAction({ ...grant, scope: [forbidden] }, actor, 'bots.fork.proposeSoul', {
+      botId: WILLY_BOT_ID
+    })
+  ).toBeUndefined()
+})
 
 it('binds one recipient and input, refuses an unrelated action, and spends each action once', () => {
   const ledger = new WillyDelegationLedger(ForkStore.inMemory())

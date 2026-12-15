@@ -7,10 +7,27 @@ import { printIfHeld, printResult } from '../output/command-result-output'
 import { callBots, findBot } from '../bots/bot'
 import type { Bot } from '../../shared/bot-types'
 import { RuntimeClientError } from '../runtime/connection/types'
+import {
+  DELEGATION_CONTROL_PROPOSAL,
+  DelegationControlProposal
+} from '../../shared/fork-assistant/delegation-control-approval'
 
 const wrote = (value: { path?: string }) => `Wrote ${value.path ?? 'the file'}.`
 
 export const FORK_BOT_PROPOSE_HANDLERS: Record<string, CommandHandler> = {
+  'bot settings delegation': async ({ flags, client, json }) => {
+    const action = getRequiredStringFlag(flags, 'action')
+    if (action !== 'enable' && action !== 'disable' && action !== 'revoke') {
+      throw new RuntimeClientError('invalid_argument', 'Use enable, disable, or revoke.')
+    }
+    const change = DelegationControlProposal.parse(
+      action === 'revoke'
+        ? { action, grantId: getRequiredStringFlag(flags, 'grant-id') }
+        : { action: 'setEnabled', enabled: action === 'enable' }
+    )
+    const result = await callBots(client, DELEGATION_CONTROL_PROPOSAL, change)
+    printResult(result, json, () => 'Waiting for your owner’s approval in Orca.')
+  },
   'bot settings project': async ({ flags, client, json }) => {
     const bot = await findBot(client, getRequiredStringFlag(flags, 'bot'))
     const action = getRequiredStringFlag(flags, 'action')

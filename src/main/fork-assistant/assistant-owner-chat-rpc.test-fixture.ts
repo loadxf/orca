@@ -253,7 +253,7 @@ export function assistantAskIpc() {
   const handlers = new Map<string, IpcHandleListener>()
   registerAssistantAskHandlers({ handle: (key, handler) => handlers.set(key, handler) }, runtime)
   setTrustedUIRendererWebContentsId(TEST_RENDERER_ID)
-  return (key: string, main: boolean, params: unknown) => {
+  return (key: string, main: boolean, params: unknown, trusted = true) => {
     const mainFrame = {}
     const handler = handlers.get(`forkBots:${key}`)
     if (!handler) {
@@ -262,7 +262,7 @@ export function assistantAskIpc() {
     const frames = {
       sender: {
         mainFrame,
-        id: TEST_RENDERER_ID,
+        id: trusted ? TEST_RENDERER_ID : TEST_RENDERER_ID + 1,
         isDestroyed: () => false,
         getType: () => 'window'
       },

@@ -40,6 +40,13 @@ export const FORK_BOT_COMMAND_SPECS: CommandSpec[] = [
     notes: ['The host validates the selection against the bot’s agent. Pass at least one choice.']
   },
   {
+    path: ['bot', 'settings', 'delegation'],
+    summary: 'Propose a delegation switch or revocation for the owner to approve',
+    usage: 'orca bot settings delegation <enable|disable|revoke> [--grant-id <uuid>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'action', 'grant-id'],
+    positionalArgs: ['action']
+  },
+  {
     path: ['bot', 'settings', 'project'],
     summary: 'Add or remove a bot from a project',
     usage: 'orca bot settings project <add|remove> --bot <name or id> --project-id <id> [--json]',
@@ -60,7 +67,7 @@ export const FORK_BOT_COMMAND_SPECS: CommandSpec[] = [
     usage: 'orca bot propose-soul --bot <name> --file <SOUL.md> [--reason <text>] [--json]',
     allowedFlags: [...GLOBAL_FLAGS, 'bot', 'file', 'reason'],
     notes: [
-      'The file is the whole new SOUL.md. An assistant without verified authority asks your owner first.'
+      'The file is the whole new SOUL.md. Your owner reviews and approves that version before Orca saves it.'
     ]
   },
   {

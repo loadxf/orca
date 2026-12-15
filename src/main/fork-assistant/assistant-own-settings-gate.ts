@@ -8,7 +8,8 @@
 import type { RpcContext } from '../runtime/rpc/core'
 import { isYourDevice, windowOwnerRuleOn } from '../fork-pairing/owner-rule'
 import { forkCallerOf } from '../fork-bots/fork-caller'
-import { WILLY_ASSISTANT_BUSINESS_SETTINGS, willyAuthority } from './willy-owner-authority'
+import { willyAuthority } from './willy-owner-authority'
+import { WILLY_ASSISTANT_BUSINESS_SETTINGS } from './willy-business-routes'
 
 export const ASSISTANT_OWN_SETTINGS_METHODS: ReadonlySet<string> = new Set([
   'bots.fork.assistantSettings',

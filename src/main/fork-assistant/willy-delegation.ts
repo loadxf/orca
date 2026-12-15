@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
-import type { WillyDelegationScope } from '../../shared/fork-assistant/willy-delegation-scope'
+import { WillyDelegationScope } from '../../shared/fork-assistant/willy-delegation-scope'
 import { getActiveForkStore, type ForkStore } from '../fork-store/fork-store'
 import { WILLY_BOT_ID } from './willy-owner-identity'
 import { willyDelegatedAction } from './willy-delegated-action'
@@ -33,6 +33,7 @@ export class WillyDelegationLedger {
   private readonly grants = new Map<string, Grant>()
   private switches = Promise.resolve()
   private switchRevision = 0
+  private readonly instanceId = randomUUID()
   private available: boolean
 
   constructor(
@@ -44,6 +45,10 @@ export class WillyDelegationLedger {
 
   enabled(): boolean {
     return this.available
+  }
+
+  policyVersion(): string {
+    return `${this.instanceId}:${this.switchRevision}`
   }
 
   setEnabled(enabled: boolean): Promise<void> {
@@ -89,7 +94,7 @@ export class WillyDelegationLedger {
       requestId,
       recipient,
       subjectHash: willySubjectHash(subject),
-      scope: structuredClone(scope),
+      scope: WillyDelegationScope.parse(scope),
       expiresAt: this.now() + LIFETIME_MS,
       live
     }

@@ -59,6 +59,7 @@ import {
   AssistantSetRoutines,
   AssistantSetToolFreeAgent
 } from '../fork-assistant/assistant-settings-params'
+import { DelegationControlProposal } from '../fork-assistant/delegation-control-approval'
 import {
   ForkReadBotMemory,
   ForkSetBotAgentRules,
@@ -1425,6 +1426,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.fork.fileChat': ForkFileChat,
   'bots.fork.finishChat': ForkFinishChatParams,
   'bots.fork.handoffChat': ForkHandoffChatParams,
+  'bots.fork.proposeDelegationControl': DelegationControlProposal,
   'bots.fork.proposeSkill': ForkProposeSkill,
   'bots.fork.proposeSoul': ForkProposeSoul,
   'bots.fork.readChatEarlier': ForkReadChatEarlierParams,

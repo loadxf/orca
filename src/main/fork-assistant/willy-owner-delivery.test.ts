@@ -33,6 +33,7 @@ import {
 } from './willy-owner-delivery.test-fixture'
 import { localCall } from './willy-owner-rpc-ingress.test-fixture'
 import { readWillyAudit } from './willy-owner-authority'
+import { waitingAsks } from './assistant-ask-store'
 
 it.skipIf(process.platform !== 'win32').each(['desktop chat', 'owner comment'])(
   'delegates a SOUL update through production mail from a verified %s',
@@ -66,6 +67,12 @@ it.skipIf(process.platform !== 'win32').each(['desktop chat', 'owner comment'])(
         subject: 'Update the target SOUL',
         delegation: [{ action: 'bot.soul', botId: recipient.id }]
       }
+      expect(
+        await localCall('orchestration.send', {
+          ...handoff,
+          delegation: [{ action: 'bot.soul', botId: assistant.id }]
+        })
+      ).toMatchObject({ ok: false })
       const sent = await localCall('orchestration.send', handoff, WILLY, requestId)
       expect(sent, JSON.stringify(sent)).toMatchObject({
         ok: true,
@@ -134,6 +141,13 @@ it.skipIf(process.platform !== 'win32').each(['desktop chat', 'owner comment'])(
         applied.filter(({ ok }) => ok),
         JSON.stringify(applied)
       ).toHaveLength(1)
+      await expect(readFile(join(home, 'SOUL.md'), 'utf8')).rejects.toMatchObject({
+        code: 'ENOENT'
+      })
+      const ask = waitingAsks().find(({ method }) => method === 'bots.fork.proposeSoul')!
+      expect(
+        await assistantAskIpc()('approveAsk', true, { id: ask.id, version: ask.fingerprint })
+      ).toMatchObject({ ok: true })
       expect(await readFile(join(home, 'SOUL.md'), 'utf8')).toBe('Task instructions\n')
       expect(readWillyAudit()).toEqual(
         expect.arrayContaining([
@@ -365,10 +379,7 @@ it.skipIf(process.platform !== 'win32')(
         spec: 'Apply the scoped configuration.',
         worktree: 'new-child',
         agent: 'codex',
-        delegation: [
-          { action: 'bot.soul', botId: recipient.id },
-          { action: 'bot.soul', botId: assistant.id }
-        ]
+        delegation: [{ action: 'bot.soul', botId: recipient.id }]
       }
       const resolveRemote = vi
         .spyOn(runtime, 'resolveOrchestrationWorkerServer')
@@ -380,6 +391,12 @@ it.skipIf(process.platform !== 'win32')(
         error: { message: /verified local owner request/ }
       })
       expect(resolveRemote).not.toHaveBeenCalled()
+      expect(
+        await localCall('orchestration.workerStart', {
+          ...start,
+          delegation: [{ action: 'bot.soul', botId: assistant.id }]
+        })
+      ).toMatchObject({ ok: false })
       const delegated = await localCall('orchestration.workerStart', start)
       expect(delegated, JSON.stringify(delegated)).toMatchObject({
         ok: true,
@@ -412,6 +429,13 @@ it.skipIf(process.platform !== 'win32')(
         sessionId
       )
       expect(apply, JSON.stringify(apply)).toMatchObject({ ok: true })
+      await expect(readFile(join(home, 'SOUL.md'), 'utf8')).rejects.toMatchObject({
+        code: 'ENOENT'
+      })
+      const ask = waitingAsks().find(({ method }) => method === 'bots.fork.proposeSoul')!
+      expect(
+        await assistantAskIpc()('approveAsk', true, { id: ask.id, version: ask.fingerprint })
+      ).toMatchObject({ ok: true })
       expect(await readFile(join(home, 'SOUL.md'), 'utf8')).toBe('Child worker edit\n')
       const editAudit = readWillyAudit().find(({ command }) => command === 'bots.fork.proposeSoul')
       expect(editAudit).toMatchObject({

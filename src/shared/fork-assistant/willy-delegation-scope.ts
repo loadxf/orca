@@ -4,6 +4,7 @@ import { BotGroupThreadName } from '../bots/bot-group-schema'
 import { BOT_ITEM_STATUSES } from '../bots/bot-items'
 import { BOT_AGENTS } from '../bots/bot-record-schemas'
 import { SKILL_NAME } from './assistant-propose-params'
+import { WILLY_BOT_ID } from './willy-owner-id'
 
 export const WillyDelegationScope = lazyZodSchema(() => {
   const botId = z.uuid()
@@ -94,6 +95,13 @@ export const WillyDelegationScope = lazyZodSchema(() => {
     )
     .min(1)
     .max(8)
+    .refine(
+      (scope) =>
+        scope.every(
+          (entry) => entry.action !== 'bot.soul' || entry.botId.toLowerCase() !== WILLY_BOT_ID
+        ),
+      'Willy’s SOUL cannot be included in a task grant.'
+    )
 })
 
 export type WillyDelegationScope = z.output<typeof WillyDelegationScope>
@@ -113,7 +121,8 @@ export const WillyAuditEntry = lazyZodSchema(() =>
       .regex(/^[a-zA-Z.]+$/)
       .max(80),
     grantId: z.uuid().nullable(),
-    result: z.enum(['started', 'succeeded', 'failed'])
+    ownerDecision: z.enum(['approved', 'declined']).optional(),
+    result: z.enum(['started', 'succeeded', 'failed', 'declined'])
   })
 )
 

@@ -21,6 +21,7 @@ import { RPC_PARAMS_BY_METHOD } from '../../shared/rpc-contract/rpc-params-catal
 import { SPENDING_ASK_RULES } from './assistant-ask-spending'
 import { OUTSIDE_ASK_RULES } from './assistant-outside-turns'
 import { willyAuthority } from './willy-owner-authority'
+import { SOUL_PROPOSAL_METHOD } from './assistant-soul-approval'
 
 /** What a rule may read about the call: who made it, on which host. */
 export type HoldContext = Pick<RpcContext, 'caller'> &
@@ -137,7 +138,11 @@ export async function holdForOwner(
   allowed: typeof alwaysAllows = alwaysAllows
 ): Promise<HeldForOwner | { ranForOwner: unknown } | null> {
   // Its token, or (plan 17, A30) a call with no token that names its chat or comes from its CLI session.
-  if (!assistant || !fromAssistant(request, context, assistant)) {
+  if (
+    request.method === SOUL_PROPOSAL_METHOD ||
+    !assistant ||
+    !fromAssistant(request, context, assistant)
+  ) {
     return null
   }
   const caller = forkCallerOf(context)

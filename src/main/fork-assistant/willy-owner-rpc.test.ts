@@ -1,8 +1,9 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import { mkdir, readFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import * as desktop from '../ipc/ui'
+import { getRuntimeDesktopSurface } from '../runtime/construction/runtime-desktop-surface'
+import { waitingAsks } from './assistant-ask-store'
 import { BotItemsStore } from '../bots/bot-items-store'
 import type { BotItemsRemote } from '../bots/bot-items-ops'
 import { takeWillyCommentMail } from './willy-owner-item-input'
@@ -80,8 +81,10 @@ function botCall(method: string, params: unknown, session = WILLY) {
   return call(method, params, session, undefined, undefined, undefined, 'socket')
 }
 
-it('applies settings and SOUL from verified desktop input without turning the bot into a human', async () => {
+it('applies settings directly and requires the exact trusted approval for each SOUL draft', async () => {
   await sendFromWindow(true)
+  const owner = assistantAskIpc()
+  await owner('writeAlwaysAllow', true, { 'change-bot': { on: true, only: [] } })
   const applied = await botCall('bots.fork.setAssistantLimits', { limits })
   expect(applied, JSON.stringify(applied)).toMatchObject({
     ok: true,
@@ -91,18 +94,34 @@ it('applies settings and SOUL from verified desktop input without turning the bo
     const home = botHomeFolder(bot)
     expect(isPathInsideOrEqual(tmpdir(), home)).toBe(true)
     await mkdir(home, { recursive: true })
-    const written = await botCall('bots.fork.proposeSoul', {
+    const path = join(home, 'SOUL.md')
+    await writeFile(path, 'Before review\n')
+    const queued = await botCall('bots.fork.proposeSoul', {
       botId: bot.id,
       soul: 'Private test instructions'
     })
-    expect(written, JSON.stringify(written)).toMatchObject({ ok: true, result: { previous: null } })
-    expect(await readFile(join(home, 'SOUL.md'), 'utf8')).toBe('Private test instructions\n')
+    expect(queued).toMatchObject({
+      ok: true,
+      result: { heldForOwner: { askId: expect.any(String) } }
+    })
+    const ask = waitingAsks().find(({ method }) => method === 'bots.fork.proposeSoul')!
+    const exact = { id: ask.id, version: ask.fingerprint }
+    expect(await readFile(path, 'utf8')).toBe('Before review\n')
+    expect(await owner('approveAsk', false, exact)).toMatchObject({ ok: false })
+    expect(await owner('approveAsk', true, exact, false)).toMatchObject({ ok: false })
+    expect(await owner('approveAsk', true, { ...exact, version: 'wrong' })).toMatchObject({
+      ok: false
+    })
+    expect(await readFile(path, 'utf8')).toBe('Before review\n')
+    expect(await owner('approveAsk', true, exact)).toMatchObject({ ok: true })
+    expect(await readFile(path, 'utf8')).toBe('Private test instructions\n')
+    expect(await owner('approveAsk', true, exact)).toMatchObject({ ok: false })
   }
   expect(
     await botCall('bots.fork.setAssistantAlwaysAllow', { kind: 'change-bot', on: true })
   ).toMatchObject({ ok: false })
   const audit = readWillyAudit()
-  expect(audit).toHaveLength(3)
+  expect(audit).toHaveLength(5)
   expect(
     audit.every(
       (row) => row.actor === WILLY_BOT_ID && row.grantId === null && row.result === 'succeeded'
@@ -110,6 +129,49 @@ it('applies settings and SOUL from verified desktop input without turning the bo
   ).toBe(true)
   expect(JSON.stringify(audit)).not.toContain('Private test instructions')
   expect(new Set(audit.map(({ request }) => request)).size).toBe(1)
+})
+
+it('rejects a stale or declined SOUL draft without changing the file', async () => {
+  await sendFromWindow(true)
+  const home = botHomeFolder(assistant)
+  expect(isPathInsideOrEqual(tmpdir(), home)).toBe(true)
+  await mkdir(home, { recursive: true })
+  const path = join(home, 'SOUL.md')
+  await writeFile(path, 'Original\n')
+  const owner = assistantAskIpc()
+  const propose = (soul: string) => botCall('bots.fork.proposeSoul', { botId: assistant.id, soul })
+  expect(await propose('Stale draft')).toMatchObject({ ok: true })
+  const stale = waitingAsks().find(({ method }) => method === 'bots.fork.proposeSoul')!
+  await writeFile(path, 'A later edit\n')
+  expect(
+    await owner('approveAsk', true, { id: stale.id, version: stale.fingerprint })
+  ).toMatchObject({ ok: false })
+  expect(await propose('Decline this one')).toMatchObject({ ok: true })
+  const declined = waitingAsks().find(({ method }) => method === 'bots.fork.proposeSoul')!
+  expect(await owner('declineAsk', true, { id: declined.id })).toMatchObject({ ok: true })
+  expect(
+    await owner('approveAsk', true, { id: declined.id, version: declined.fingerprint })
+  ).toMatchObject({ ok: false })
+  expect(await readFile(path, 'utf8')).toBe('A later edit\n')
+})
+
+it('lets verified Willy propose a delegation switch without changing it before owner approval', async () => {
+  const owner = assistantAskIpc()
+  const propose = (session?: typeof WILLY) =>
+    botCall('bots.fork.proposeDelegationControl', { action: 'setEnabled', enabled: false }, session)
+  expect(await propose(FOREMAN)).toMatchObject({ ok: false })
+  await sendFromWindow(true)
+  expect(await propose()).toMatchObject({
+    ok: true,
+    result: { heldForOwner: { askId: expect.any(String) } }
+  })
+  const ask = waitingAsks().find(({ method }) => method === 'bots.fork.proposeDelegationControl')!
+  const approval = { id: ask.id, version: ask.fingerprint }
+  expect(await owner('willyDelegation', true, undefined)).toMatchObject({ enabled: true })
+  expect(await owner('approveAsk', true, approval, false)).toMatchObject({ ok: false })
+  expect(await owner('approveAsk', true, approval)).toMatchObject({ ok: true })
+  expect(await owner('willyDelegation', true, undefined)).toMatchObject({ enabled: false })
+  expect(await owner('approveAsk', true, approval)).toMatchObject({ ok: false })
 })
 
 it('validates model and effort against the provider and keeps compatible launch options', async () => {
@@ -267,6 +329,13 @@ it('requires the grant-bound provider input to apply one delegated SOUL and refu
     })
   ])
   expect(await apply()).toMatchObject({ ok: false })
+  expect(
+    await botCall(
+      'bots.fork.proposeDelegationControl',
+      { action: 'setEnabled', enabled: false },
+      FOREMAN
+    )
+  ).toMatchObject({ ok: false })
 })
 
 it('rejects synthetic desktop replay, paired input, mixed turns, and ordinary bots at an owner gate', async () => {
@@ -298,12 +367,10 @@ it('keeps the delegation control on owner IPC', async () => {
 })
 
 it('sends only a bot-attributed navigation intent to the trusted renderer', async () => {
-  const send = vi.fn()
+  const surface = getRuntimeDesktopSurface()
   // The trusted renderer is the external boundary. The method still performs real RPC admission.
-  vi.spyOn(desktop, 'getTrustedUIRendererWebContents').mockReturnValue(
-    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the handler uses only WebContents.send.
-    { send } as unknown as ReturnType<typeof desktop.getTrustedUIRendererWebContents>
-  )
+  vi.spyOn(surface, 'trustedWindowId').mockReturnValue(42)
+  const send = vi.spyOn(surface, 'sendToWindow').mockReturnValue(true)
   expect(await botCall('computer.openOrcaBotSettings', undefined, FOREMAN)).toMatchObject({
     ok: false
   })
@@ -313,7 +380,7 @@ it('sends only a bot-attributed navigation intent to the trusted renderer', asyn
     ok: true,
     result: { requested: true }
   })
-  expect(send).toHaveBeenCalledExactlyOnceWith('ui:openSettings', {
+  expect(send).toHaveBeenCalledExactlyOnceWith(42, 'ui:openSettings', {
     kind: 'verified-assistant',
     botId: WILLY_BOT_ID
   })

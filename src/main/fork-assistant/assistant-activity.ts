@@ -96,6 +96,9 @@ export async function undoActivity(
     return { ok: false, message: 'There is nothing to undo for that line.' }
   }
   const { path } = entry.undo
+  if (/(?:^|[\\/])soul\.md$/i.test(path)) {
+    return { ok: false, message: 'Review a new SOUL.md proposal to restore an earlier version.' }
+  }
   try {
     const result = undoneText(entry.undo, await readFileBefore(path))
     if ('refused' in result) {

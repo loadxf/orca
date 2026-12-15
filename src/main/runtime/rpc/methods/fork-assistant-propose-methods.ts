@@ -1,14 +1,11 @@
-// Plan 5.2 (A25): write another bot's SOUL.md, or a skill in its own skills folder. Only the owner
-// runs these; the assistant's calls are held as asks and run as the owner once approved. Each change
-// goes on the assistant's activity list with what the file held before (A32).
-import { lstatSync, mkdirSync, realpathSync } from 'node:fs'
-import { mkdir, writeFile } from 'node:fs/promises'
-import { basename, dirname, join } from 'node:path'
+// SOUL changes enter exact owner review. Skill writes keep their separate business authority.
+import { mkdir, realpath, writeFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
 import {
   ForkProposeSkill,
   ForkProposeSoul
 } from '../../../../shared/fork-assistant/assistant-propose-params'
-import { botHomeFolder, botsRootFolder } from '../../../bots/bot-home'
+import { botHomeFolder } from '../../../bots/bot-home'
 import { forkCallerOf } from '../../../fork-bots/fork-caller'
 import { assertForkOwner } from '../../../fork-bots/fork-owner-only'
 import {
@@ -17,69 +14,53 @@ import {
   textHash
 } from '../../../fork-assistant/assistant-activity'
 import { defineMethod, type RpcContext } from '../core'
-import { isDefinitiveAbsence } from '../../../../shared/errors/definitive-filesystem-absence'
-import { writeFileAtomicallyIfUnchanged } from '../../../filesystem/atomic-file-publication'
+import {
+  readRegularFileVersion,
+  replaceScopedLocalFile
+} from '../../../filesystem/scoped-atomic-file-replacement'
+import {
+  canonicalBotHome,
+  queueSoulReview,
+  SOUL_PROPOSAL_METHOD,
+  soulRequestHash
+} from '../../../fork-assistant/assistant-soul-approval'
+import { assistantBotId } from '../../../fork-assistant/assistant-mark'
 import {
   assertWillyAuthorityCurrent,
   willyAuthority
 } from '../../../fork-assistant/willy-owner-authority'
 
-function applyScopedBotFile(
-  home: string,
+async function applyScopedBotFile(
+  bot: ReturnType<typeof botOf>,
   directories: string[],
   name: string,
   text: string,
   caller: ReturnType<typeof forkCallerOf>
 ) {
-  const root = realpathSync(botsRootFolder())
-  const target = realpathSync(home)
-  if (target !== join(root, basename(home))) {
-    throw new Error('bot_file_path_changed: the bot home does not match its registered folder.')
-  }
-  let directory = target
+  let directory = await canonicalBotHome(bot)
   for (const part of directories) {
     directory = join(directory, part)
-    if (!regularEntry(directory)) {
-      assertWillyAuthorityCurrent(caller)
-      mkdirSync(directory)
-    }
-    if (realpathSync(directory) !== directory) {
+    assertWillyAuthorityCurrent(caller)
+    await mkdir(directory, { recursive: true })
+    if ((await realpath(directory)) !== directory) {
       throw new Error('bot_file_path_changed: the skills folder leaves its registered path.')
     }
   }
-  return publishScopedBotFile(join(directory, name), text, caller)
-}
-
-function regularEntry(path: string) {
-  try {
-    return lstatSync(path)
-  } catch (error) {
-    if (!isDefinitiveAbsence(error)) {
-      throw error
-    }
-    return null
-  }
-}
-
-async function publishScopedBotFile(
-  path: string,
-  text: string,
-  caller: ReturnType<typeof forkCallerOf>
-) {
-  const file = regularEntry(path)
-  if (file && !file.isFile()) {
-    throw new Error('bot_file_path_changed: the target is not a regular file.')
-  }
-  const previous = await readFileBefore(path)
+  const path = join(directory, name)
+  const previous = await readRegularFileVersion(path)
   const after = text.endsWith('\n') ? text : `${text}\n`
-  if (realpathSync(dirname(path)) !== dirname(path) || regularEntry(path)?.isSymbolicLink()) {
-    throw new Error('bot_file_path_changed: the target changed before the write.')
-  }
-  assertWillyAuthorityCurrent(caller)
   if (
-    !writeFileAtomicallyIfUnchanged(path, previous, after, {
-      mode: file ? file.mode & 0o777 : undefined
-    })
+    !(await replaceScopedLocalFile(
+      path,
+      previous,
+      after,
+      async () => {
+        if ((await realpath(directory)) !== directory) {
+          throw new Error('bot_file_path_changed: the skills folder changed before the write.')
+        }
+      },
+      () => assertWillyAuthorityCurrent(caller)
+    ))
   ) {
     throw new Error('bot_file_changed: the file changed before the write.')
   }
@@ -112,21 +93,35 @@ const because = (reason: string | undefined) => (reason ? `: ${reason}` : '')
 
 export const FORK_ASSISTANT_PROPOSE_METHODS = [
   defineMethod({
-    name: 'bots.fork.proposeSoul',
+    name: SOUL_PROPOSAL_METHOD,
     permission: 'settings-write',
     params: ForkProposeSoul,
     handler: async (params, context) => {
       const caller = forkCallerOf(context)
-      assertForkOwner(caller, 'a bot’s soul')
-      const bot = botOf(context, params.botId)
-      const path = join(botHomeFolder(bot), 'SOUL.md')
-      if (willyAuthority(caller, 'bots.fork.proposeSoul')) {
-        return applyScopedBotFile(botHomeFolder(bot), [], 'SOUL.md', params.soul, caller)
+      const authority = willyAuthority(caller, SOUL_PROPOSAL_METHOD)
+      if (
+        caller.kind !== 'bot' ||
+        !context.localAgentSocket ||
+        context.caller?.kind !== 'local-cli' ||
+        context.pairedDeviceId !== undefined ||
+        (context.callerScope !== undefined && context.callerScope.kind !== 'owner') ||
+        (!authority && (caller.agent || caller.botId !== assistantBotId()))
+      ) {
+        throw new Error('A SOUL draft requires the assistant’s local chat or an active task grant.')
       }
-      return replaceFile(
-        path,
+      const bot = botOf(context, params.botId)
+      return queueSoulReview(
+        context.runtime,
+        bot,
         params.soul,
-        `Changed ${bot.name}'s SOUL.md${because(params.reason)}`
+        {
+          actor: caller.botId,
+          actorSessionId: caller.sessionId,
+          actorKind: caller.agent ? 'worker' : 'bot',
+          request: soulRequestHash(authority?.request.requestId ?? `draft:${caller.sessionId}`),
+          grantId: authority?.grantId ?? null
+        },
+        () => assertWillyAuthorityCurrent(caller)
       )
     }
   }),
@@ -139,13 +134,7 @@ export const FORK_ASSISTANT_PROPOSE_METHODS = [
       assertForkOwner(caller, 'a bot’s skills')
       const bot = botOf(context, params.botId)
       if (willyAuthority(caller, 'bots.fork.proposeSkill')) {
-        return applyScopedBotFile(
-          botHomeFolder(bot),
-          ['skills', params.skill],
-          'SKILL.md',
-          params.content,
-          caller
-        )
+        return applyScopedBotFile(bot, ['skills', params.skill], 'SKILL.md', params.content, caller)
       }
       return replaceFile(
         join(botHomeFolder(bot), 'skills', params.skill, 'SKILL.md'),
