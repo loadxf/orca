@@ -10,7 +10,7 @@ import { closeWorkspaceBrowserTab } from '@/lib/browser/workspace/workspace-brow
 import { isEditorTabContentType } from '@/store/slices/editor/tabs/editor-tab-content-type'
 import { admitStructuredAgentSession } from '@/lib/agent-session/structured-agent-session-busy'
 import { useRunningTerminalCloseConfirmStore } from '@/store/slices/tabs/closing/running-terminal-close-confirm'
-import { isBotChatTab } from '@/components/bots/bot-workspace'
+import { chatTabRunsForBot, isBotChatTab } from '@/components/bots/bot-workspace'
 
 export function createWorkspaceTabCloseCommands({
   worktreeId,
@@ -65,7 +65,9 @@ export function createWorkspaceTabCloseCommands({
       }
       if (
         !opts?.skipRunningProcessConfirm &&
-        useAppStore.getState().settings?.skipCloseTerminalWithRunningProcessConfirm !== true
+        useAppStore.getState().settings?.skipCloseTerminalWithRunningProcessConfirm !== true &&
+        // A bot's chat keeps working when its tab closes, so there is no agent to stop.
+        !chatTabRunsForBot(item, useAppStore.getState())
       ) {
         void admitStructuredAgentSession(
           worktreeId,

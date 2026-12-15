@@ -127,21 +127,32 @@ export function isBotChatSession(bots: readonly Bot[], sessionId: string): boole
   return bots.some((bot) => bot.chatSessionId === sessionId)
 }
 
-/** Whether `tab` is the locked Home of the bot it belongs to, as its row shows it; with bots off there is no Home. */
-export function isBotChatTab(
-  tab: Pick<Tab, 'contentType' | 'entityId' | 'worktreeId' | 'executionHostId'>,
+function botOfTab(
+  tab: Pick<Tab, 'worktreeId' | 'executionHostId'>,
   ownerState: WorktreeRuntimeOwnerState
-): boolean {
-  return (
-    readBotsEnabled() &&
-    isBotHomeTab(
-      tab,
-      findBotForChatTab(
+): Bot | null {
+  return readBotsEnabled()
+    ? findBotForChatTab(
         readBots(),
         tab.worktreeId,
         tab.executionHostId,
         hostlessChatsAreLocal(ownerState, tab.worktreeId)
       )
-    )
-  )
+    : null
+}
+
+/** Whether `tab` is the locked Home of the bot it belongs to, as its row shows it; with bots off there is no Home. */
+export function isBotChatTab(
+  tab: Pick<Tab, 'contentType' | 'entityId' | 'worktreeId' | 'executionHostId'>,
+  ownerState: WorktreeRuntimeOwnerState
+): boolean {
+  return isBotHomeTab(tab, botOfTab(tab, ownerState))
+}
+
+/** Whether `tab` is a chat in its bot's home: the bot owns its session, so closing the tab leaves its agent running. */
+export function chatTabRunsForBot(
+  tab: Pick<Tab, 'contentType' | 'worktreeId' | 'executionHostId'>,
+  ownerState: WorktreeRuntimeOwnerState
+): boolean {
+  return tab.contentType === 'agent-session' && botOfTab(tab, ownerState) !== null
 }
