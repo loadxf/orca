@@ -8,6 +8,7 @@ import type { RpcContext } from '../runtime/rpc/core'
 import { assistantBotId } from './assistant-mark'
 import { classifyCommand } from './command-classification'
 import { assistantOwnerNeedsApproval, assistantOwnerUsesSharedRoute } from './assistant-owner-turn'
+import { willyAuthority } from './willy-owner-authority'
 
 export const ASSISTANT_NOT_DELETABLE =
   'assistant_not_deletable: the assistant is part of Orca and can’t be deleted. Pause it instead.'
@@ -86,13 +87,17 @@ export function assertAssistantSettingsCaller(
   if (method === 'bots.delete') {
     throw new Error(ASSISTANT_NOT_DELETABLE)
   }
-  if (assistantOwnerUsesSharedRoute(context) || assistantOwnerNeedsApproval(context)) {
+  const caller = forkCallerOf(context)
+  if (
+    willyAuthority(caller, method) ||
+    assistantOwnerUsesSharedRoute(context) ||
+    assistantOwnerNeedsApproval(context)
+  ) {
     return
   }
   if (!GUARDED_KINDS.has(classifyCommand(method).kind) || isOwnerRpcCaller(context.caller)) {
     return
   }
-  const caller = forkCallerOf(context)
   const itself = caller.kind === 'bot' && caller.botId === assistantId && !caller.agent
   // What it can reach, itself included, is an ask (plan 5.1): the hold step takes the call.
   if (itself && (ITS_OWN_THINGS.has(method) || classifyCommand(method).kind === 'bot-reach')) {

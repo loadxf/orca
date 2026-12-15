@@ -17,6 +17,7 @@ export const ORCHESTRATION_WORKER_COMMAND_SPECS: CommandSpec[] = [
       'deps',
       'parent',
       'on',
+      'owner-scope-file',
       'worktree',
       'name',
       'repo',

@@ -73,6 +73,7 @@ export class RuntimeRpcRequestAdmission extends RuntimeRpcBinaryRouting {
             : undefined,
         connectionSignal: context?.signal,
         caller: LOCAL_CLI_RPC_CALLER,
+        localAgentSocket: true,
         callerScope,
         pairingOffers:
           callerScope.kind === 'owner'

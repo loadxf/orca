@@ -13,9 +13,11 @@ import { forkCallerTokens } from '../fork-bots/fork-caller-tokens'
 import type { StructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-host'
 import { runningTurnItems } from '../runtime/rpc/methods/orchestration/federation/sending-bot-turn.test-fixture'
 import {
+  assistantProviderInputHooks,
   bindAssistantProviderLaunch,
   noteAssistantProviderInput,
-  noteAssistantSend
+  noteAssistantSend,
+  usesAssistantProviderCredentials
 } from './assistant-owner-input'
 
 export function assistantOwnerRpcHostFixture(input: {
@@ -33,6 +35,8 @@ export function assistantOwnerRpcHostFixture(input: {
 }): StructuredAgentSessionHost {
   const { sessionId: willySessionId, records, cards, tokens, turn, ownerMessage } = input
   const submissions = new Map<string, AgentJournalSubmission>()
+  const openerBySession = new Map<string, AgentJournalMessageItem>()
+  const ownerReceipts = new Map<string, { sessionId: string; fingerprint: string }>()
   const readRecord = (id: string) => {
     const record = records.get(id)
     return record ? agentSessionConversationView(record) : null
@@ -44,7 +48,24 @@ export function assistantOwnerRpcHostFixture(input: {
       store: {
         getConversation: readRecord,
         getRecord: (id: string) => records.get(id) ?? null,
-        readCommandReceipt: async () => ({ verdict: 'absent' as const }),
+        readCommandReceipt: async (_scope: unknown, id: string) => {
+          const accepted = ownerReceipts.get(id)
+          return accepted
+            ? {
+                verdict: 'readable' as const,
+                receipt: {
+                  status: 'accepted',
+                  sessionId: accepted.sessionId,
+                  method: 'agentSession.send',
+                  result: {
+                    kind: 'journal-row',
+                    ownerInputFingerprint: accepted.fingerprint,
+                    localOwnerInput: true
+                  }
+                }
+              }
+            : { verdict: 'absent' as const }
+        },
         listConversations: () => allRecords().map(agentSessionConversationView),
         listRecords: allRecords,
         requireWritableRecord: (id: string) => {
@@ -66,20 +87,34 @@ export function assistantOwnerRpcHostFixture(input: {
       if (sessionId === willySessionId) {
         turn.opener = params.body
       }
+      const opened = records.get(sessionId)
+      const fenced = opened && usesAssistantProviderCredentials(opened)
+      if (fenced) {
+        openerBySession.set(sessionId, params.body)
+      }
       const queued = params.delivery === 'queue-if-active'
       const submission = journalSubmission({
         clientMessageId: queued ? randomUUID() : clientOperationId,
         ...(queued ? { queuedMessageId: clientOperationId } : {}),
         payloadFingerprint: agentSessionSendBodyFingerprint(sessionId, params.body),
-        providerItemId: sessionId === willySessionId ? 'u1' : 'different-opener',
+        providerItemId: sessionId === willySessionId || fenced ? 'u1' : 'different-opener',
         ...(params.userSend ? PERSON_SEND : {}),
         dispatchState: 'accepted'
       })
       submissions.set(sessionId, submission)
-      if (params.assistantOwnerSend) {
+      if (params.assistantOwnerSend === 'local-owner') {
+        ownerReceipts.set(clientOperationId, {
+          sessionId,
+          fingerprint: agentSessionSendBodyFingerprint(sessionId, params.body)
+        })
+        await assistantProviderInputHooks(host.deps.store).prepareProviderInput?.(
+          sessionId,
+          submission,
+          params.body
+        )
+      } else if (params.assistantOwnerSend) {
         noteAssistantSend(host.deps.store, sessionId, clientOperationId, params.body)
       }
-      const opened = records.get(sessionId)
       if (opened && (sessionId !== willySessionId || turn.newProvider)) {
         const runtimeFence = opened.lease.runtimeFence + 1
         const spawnToken = randomUUID()
@@ -91,7 +126,7 @@ export function assistantOwnerRpcHostFixture(input: {
         const ownerProcess = lease.ownerProcess && { ...lease.ownerProcess, spawnToken }
         const record = { ...opened, lease: { ...lease, ownerProcess } }
         records.set(sessionId, record)
-        if (sessionId === willySessionId) {
+        if (sessionId === willySessionId || fenced) {
           bindAssistantProviderLaunch(record, spawnToken)
           tokens.set(sessionId, forkCallerTokens.envFor(sessionId)[FORK_CALLER_TOKEN_ENV])
           noteAssistantProviderInput(
@@ -117,7 +152,13 @@ export function assistantOwnerRpcHostFixture(input: {
         const items =
           id === willySessionId
             ? runningTurnItems(turn.opener)
-            : runningTurnItems({ ...ownerMessage, origin: 'connector', typedBy: undefined })
+            : runningTurnItems(
+                openerBySession.get(id) ?? {
+                  ...ownerMessage,
+                  origin: 'connector',
+                  typedBy: undefined
+                }
+              )
         if (id === willySessionId && turn.prior) {
           const previous = items.find((item) => item.body.kind === 'turn')
           if (previous) {

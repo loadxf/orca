@@ -1,0 +1,375 @@
+import { beforeEach, expect, it, vi } from 'vitest'
+import { mkdir, readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import * as desktop from '../ipc/ui'
+import { BotItemsStore } from '../bots/bot-items-store'
+import type { BotItemsRemote } from '../bots/bot-items-ops'
+import { takeWillyCommentMail } from './willy-owner-item-input'
+import { botItemMailId, sendBotItemMail } from '../runtime/rpc/methods/bots-items-mail'
+import { resolveBotLaunchSelection } from '../runtime/rpc/methods/bot-launch-selection'
+import { noteWillyDelegatedInput } from './assistant-owner-input'
+import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
+import { willyDelegation } from './willy-delegation'
+import { randomUUID } from 'node:crypto'
+import { isPathInsideOrEqual } from '../../shared/file-access/cross-platform-path'
+import { botHomeFolder } from '../bots/bot-home'
+import { forkCallerTokens } from '../fork-bots/fork-caller-tokens'
+import { installForkSessionBots } from '../fork-bots/fork-session-bot'
+import { DESKTOP_RPC_CALLER } from '../runtime/rpc/callers/rpc-caller-identity'
+import { markAssistant } from './assistant-mark'
+import { readWillyAudit } from './willy-owner-authority'
+import { WILLY_BOT_ID } from './willy-owner-identity'
+import {
+  WILLY,
+  FOREMAN,
+  foreman,
+  willy,
+  runtime,
+  db,
+  profile,
+  store,
+  call,
+  tokens,
+  sendMessage,
+  assistantAskIpc,
+  ownerMessage,
+  turn
+} from './assistant-owner-chat-rpc.test-fixture'
+
+const assistant = { ...willy, id: WILLY_BOT_ID }
+const recipient = { ...foreman, id: 'c6dd104d-0453-41b5-bca3-6b187e401e68' }
+const limits = {
+  level: 'off',
+  quietFrom: 23,
+  quietUntil: 6,
+  messagesPerDay: 0,
+  routineRunsPerDay: 0,
+  reviewRunsPerDay: 0
+}
+
+beforeEach(() => {
+  markAssistant(store, WILLY_BOT_ID)
+  const bots = [assistant, recipient]
+  vi.mocked(runtime.bots.list).mockReturnValue(bots)
+  installForkSessionBots({ bots: () => bots, db: () => runtime.getExistingOrchestrationDb() })
+  forkCallerTokens.revokeSession(WILLY)
+  tokens.set(WILLY, forkCallerTokens.mint({ botId: WILLY_BOT_ID, sessionId: WILLY, agent: false }))
+  forkCallerTokens.revokeSession(FOREMAN)
+  tokens.set(
+    FOREMAN,
+    forkCallerTokens.mint({ botId: recipient.id, sessionId: FOREMAN, agent: false })
+  )
+})
+
+async function sendFromWindow(verified: boolean) {
+  expect(
+    await call(
+      'agentSession.send',
+      sendMessage(WILLY),
+      undefined,
+      DESKTOP_RPC_CALLER,
+      undefined,
+      undefined,
+      verified ? 'window' : undefined
+    )
+  ).toMatchObject({ ok: true, result: { ok: true } })
+}
+
+function botCall(method: string, params: unknown, session = WILLY) {
+  return call(method, params, session, undefined, undefined, undefined, 'socket')
+}
+
+it('applies settings and SOUL from verified desktop input without turning the bot into a human', async () => {
+  await sendFromWindow(true)
+  const applied = await botCall('bots.fork.setAssistantLimits', { limits })
+  expect(applied, JSON.stringify(applied)).toMatchObject({
+    ok: true,
+    result: { limits: { level: 'off' } }
+  })
+  for (const bot of [assistant, recipient]) {
+    const home = botHomeFolder(bot)
+    expect(isPathInsideOrEqual(tmpdir(), home)).toBe(true)
+    await mkdir(home, { recursive: true })
+    const written = await botCall('bots.fork.proposeSoul', {
+      botId: bot.id,
+      soul: 'Private test instructions'
+    })
+    expect(written, JSON.stringify(written)).toMatchObject({ ok: true, result: { previous: null } })
+    expect(await readFile(join(home, 'SOUL.md'), 'utf8')).toBe('Private test instructions\n')
+  }
+  expect(
+    await botCall('bots.fork.setAssistantAlwaysAllow', { kind: 'change-bot', on: true })
+  ).toMatchObject({ ok: false })
+  const audit = readWillyAudit()
+  expect(audit).toHaveLength(3)
+  expect(
+    audit.every(
+      (row) => row.actor === WILLY_BOT_ID && row.grantId === null && row.result === 'succeeded'
+    )
+  ).toBe(true)
+  expect(JSON.stringify(audit)).not.toContain('Private test instructions')
+  expect(new Set(audit.map(({ request }) => request)).size).toBe(1)
+})
+
+it('validates model and effort against the provider and keeps compatible launch options', async () => {
+  const runtimeFixture = {
+    structuredAgentModelCatalog: async () => ({
+      read: async () => ({
+        origin: 'probe' as const,
+        fetchedAt: 1,
+        models: [
+          {
+            id: 'claude-test',
+            label: 'Fixture Claude',
+            isDefault: true,
+            efforts: [{ value: 'high', label: 'High' }]
+          },
+          {
+            id: 'claude-alt',
+            label: 'Fixture alternate',
+            efforts: [{ value: 'low', label: 'Low' }],
+            supportsFastMode: true
+          }
+        ]
+      })
+    })
+  }
+  const bot = { ...recipient, launch: { model: 'claude-test', options: { fastMode: 'true' } } }
+  await expect(
+    resolveBotLaunchSelection(runtimeFixture, bot, { effort: 'high' })
+  ).resolves.toMatchObject({
+    model: 'claude-test',
+    options: { fastMode: 'true', effort: 'high' }
+  })
+  await expect(
+    resolveBotLaunchSelection(
+      runtimeFixture,
+      { ...bot, launch: { ...bot.launch, options: { ...bot.launch.options, effort: 'high' } } },
+      { model: 'claude-alt' }
+    )
+  ).resolves.toEqual({ model: 'claude-alt', options: { fastMode: 'true' } })
+  await expect(
+    resolveBotLaunchSelection(runtimeFixture, bot, { effort: 'invalid' })
+  ).rejects.toThrow(/effort listed/)
+  await expect(
+    resolveBotLaunchSelection(runtimeFixture, bot, { model: 'invalid' })
+  ).rejects.toThrow(/model listed/)
+  expect(
+    await botCall(
+      'bots.update',
+      {
+        botId: recipient.id,
+        updates: {},
+        launchSelection: { effort: 'high' }
+      },
+      FOREMAN
+    )
+  ).toMatchObject({ ok: false })
+  const configured = { ...bot, notifications: { ...bot.notifications, needsPermission: true } }
+  const bots = [assistant, configured]
+  vi.mocked(runtime.bots.list).mockReturnValue(bots)
+  vi.mocked(profile.getBots).mockReturnValue(bots)
+  vi.spyOn(runtime, 'structuredAgentModelCatalog').mockResolvedValue(
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the RPC only reads the provider listing.
+    (await runtimeFixture.structuredAgentModelCatalog()) as NonNullable<
+      Awaited<ReturnType<typeof runtime.structuredAgentModelCatalog>>
+    >
+  )
+  await sendFromWindow(true)
+  const result = await botCall('bots.update', {
+    botId: configured.id,
+    updates: {},
+    launchSelection: { effort: 'high' }
+  })
+  expect(result, JSON.stringify(result)).toMatchObject({
+    ok: true,
+    result: {
+      bot: {
+        notifications: { needsPermission: true },
+        launch: { model: 'claude-test', options: { fastMode: 'true', effort: 'high' } }
+      }
+    }
+  })
+})
+
+it('requires the grant-bound provider input to apply one delegated SOUL and refuses forwarding', async () => {
+  const host = getStructuredAgentSessionHost()
+  const ledger = willyDelegation()
+  if (!host || !ledger) {
+    throw new Error('The fixture must install the structured host and fork store.')
+  }
+  const grant = ledger.create(
+    'test-root',
+    {
+      kind: 'handoff',
+      botId: recipient.id,
+      messageId: 'test-handoff'
+    },
+    'Set this bot’s SOUL.',
+    [{ action: 'bot.soul', botId: recipient.id }]
+  )
+  expect(ledger.attach(grant, FOREMAN, () => true)).toBe(true)
+  const body = {
+    ...ownerMessage,
+    typedBy: undefined,
+    from: { kind: 'agent' as const, label: 'Willy' }
+  }
+  const operationId = randomUUID()
+  noteWillyDelegatedInput(FOREMAN, operationId, body, grant)
+  const delivery = sendMessage(FOREMAN, false, undefined, operationId)
+  await host.send({ callerKey: 'fixture-delivery' }, { ...delivery, body })
+  expect(
+    await botCall(
+      'bots.fork.proposeSoul',
+      {
+        botId: WILLY_BOT_ID,
+        soul: 'Wrong target'
+      },
+      FOREMAN
+    )
+  ).toMatchObject({ ok: false })
+  expect(
+    await botCall(
+      'orchestration.send',
+      {
+        from: `orca_session_id:${FOREMAN}`,
+        to: 'bot:Willy',
+        type: 'handoff',
+        subject: 'Forward',
+        chat: 'new',
+        delegation: [{ action: 'bot.soul', botId: recipient.id }]
+      },
+      FOREMAN
+    )
+  ).toMatchObject({ ok: false })
+  const home = botHomeFolder(recipient)
+  expect(isPathInsideOrEqual(tmpdir(), home)).toBe(true)
+  await mkdir(home, { recursive: true })
+  const apply = () =>
+    botCall(
+      'bots.fork.proposeSoul',
+      {
+        botId: recipient.id,
+        soul: 'Delegated instructions'
+      },
+      FOREMAN
+    )
+  const applied = await apply()
+  expect(applied, JSON.stringify(applied)).toMatchObject({ ok: true })
+  expect(readWillyAudit()).toEqual([
+    expect.objectContaining({
+      grantId: grant.id,
+      actor: recipient.id,
+      result: 'succeeded'
+    })
+  ])
+  expect(await apply()).toMatchObject({ ok: false })
+})
+
+it('rejects synthetic desktop replay, paired input, mixed turns, and ordinary bots at an owner gate', async () => {
+  const edit = () => botCall('bots.fork.setAssistantLimits', { limits })
+  await sendFromWindow(false)
+  expect(await edit()).toMatchObject({ ok: false })
+  await call('agentSession.send', sendMessage(WILLY), undefined, {
+    kind: 'paired-device',
+    deviceId: 'owners-phone'
+  })
+  expect(await edit()).toMatchObject({ ok: false })
+  await sendFromWindow(true)
+  expect(await call('bots.fork.setAssistantLimits', { limits }, WILLY)).toMatchObject({ ok: false })
+  turn.steered = { ...ownerMessage, origin: 'connector', typedBy: undefined }
+  expect(await edit()).toMatchObject({ ok: false })
+  expect(await botCall('bots.fork.setAssistantLimits', { limits }, FOREMAN)).toMatchObject({
+    ok: false
+  })
+  expect(readWillyAudit()).toEqual([])
+})
+
+it('keeps the delegation control on owner IPC', async () => {
+  const invoke = assistantAskIpc()
+  expect(await invoke('willyDelegation', false, false)).toBeNull()
+  expect(await invoke('willyDelegation', true, undefined)).toMatchObject({ enabled: true })
+  expect(await invoke('willyDelegation', true, false)).toMatchObject({ enabled: false })
+  expect(await invoke('willyDelegation', false, true)).toBeNull()
+  expect(await invoke('willyDelegation', true, undefined)).toMatchObject({ enabled: false })
+})
+
+it('sends only a bot-attributed navigation intent to the trusted renderer', async () => {
+  const send = vi.fn()
+  // The trusted renderer is the external boundary. The method still performs real RPC admission.
+  vi.spyOn(desktop, 'getTrustedUIRendererWebContents').mockReturnValue(
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the handler uses only WebContents.send.
+    { send } as ReturnType<typeof desktop.getTrustedUIRendererWebContents>
+  )
+  expect(await botCall('computer.openOrcaBotSettings', undefined, FOREMAN)).toMatchObject({
+    ok: false
+  })
+  expect(send).not.toHaveBeenCalled()
+  await sendFromWindow(true)
+  expect(await botCall('computer.openOrcaBotSettings', undefined)).toMatchObject({
+    ok: true,
+    result: { requested: true }
+  })
+  expect(send).toHaveBeenCalledExactlyOnceWith('ui:openSettings', {
+    kind: 'verified-assistant',
+    botId: WILLY_BOT_ID
+  })
+})
+
+it('attaches proof only to fresh, local owner comment mail and consumes that proof once', async () => {
+  const items = BotItemsStore.open(':memory:')
+  try {
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the owner RPC awaits the same store calls a worker would make.
+    vi.spyOn(runtime.botItems, 'store').mockReturnValue(items as unknown as BotItemsRemote)
+    vi.spyOn(runtime.botItems, 'sendOwedMail').mockResolvedValue()
+    vi.spyOn(runtime.botItems, 'changed').mockImplementation(() => {})
+    const { uid } = items.add(
+      {
+        ownerBotId: WILLY_BOT_ID,
+        chatId: WILLY,
+        source: { kind: 'home', title: null },
+        title: 'Test owner comment',
+        status: 'working',
+        links: []
+      },
+      { kind: 'bot', botId: WILLY_BOT_ID, chatId: WILLY }
+    )
+    for (const verified of [false, true]) {
+      const requestId = verified ? 'verified-comment' : 'synthetic-comment'
+      const posted = await call(
+        'bots.items.owner.comment',
+        { item: uid, text: 'Make the change.', requestId },
+        undefined,
+        DESKTOP_RPC_CALLER,
+        undefined,
+        undefined,
+        verified ? 'window' : undefined
+      )
+      expect(posted, JSON.stringify(posted)).toMatchObject({ ok: true })
+      const mail = items
+        .owedMail(0)
+        .mails.find(({ changes }) => changes.some(({ event }) => event.kind === 'commented'))
+      expect(mail).toBeDefined()
+      if (!mail) {
+        throw new Error('Missing comment mail')
+      }
+      expect(await sendBotItemMail(runtime, mail)).toBe(true)
+      const message = db.getMessageById(botItemMailId(mail.id))
+      expect(message).toBeDefined()
+      if (!message) {
+        throw new Error('Missing stored comment mail')
+      }
+      expect(takeWillyCommentMail(db, message, FOREMAN)).toBeUndefined()
+      if (verified) {
+        expect(takeWillyCommentMail(db, message, WILLY)).toMatchObject({
+          requestId: expect.stringContaining(uid)
+        })
+      }
+      expect(takeWillyCommentMail(db, message, WILLY)).toBeUndefined()
+      items.markMailSent(mail.changes.map(({ event }) => event.id))
+    }
+  } finally {
+    items.dispose()
+  }
+})

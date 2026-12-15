@@ -5,10 +5,30 @@ import type { CommandHandler } from '../dispatch/dispatch'
 import { getOptionalStringFlag, getRequiredStringFlag } from '../arguments/flags'
 import { printResult } from '../output/command-result-output'
 import { callBots, findBot } from '../bots/bot'
+import type { Bot } from '../../shared/bot-types'
+import { RuntimeClientError } from '../runtime/connection/types'
 
 const wrote = (value: { path?: string }) => `Wrote ${value.path ?? 'the file'}.`
 
 export const FORK_BOT_PROPOSE_HANDLERS: Record<string, CommandHandler> = {
+  'bot model set': async ({ flags, client, json }) => {
+    const model = getOptionalStringFlag(flags, 'model')
+    const effort = getOptionalStringFlag(flags, 'effort')
+    if (!model && !effort) {
+      throw new RuntimeClientError('invalid_argument', 'Pass --model, --effort, or both.')
+    }
+    const bot = await findBot(client, getRequiredStringFlag(flags, 'bot'))
+    const result = await callBots<{ bot: Bot }>(client, 'bots.update', {
+      botId: bot.id,
+      updates: {},
+      launchSelection: { model, effort }
+    })
+    const saved = result.result.bot.launch
+    if ((model && saved?.model !== model) || (effort && saved?.options?.effort !== effort)) {
+      throw new RuntimeClientError('invalid_argument', 'Orca did not save that model or effort.')
+    }
+    printResult(result, json, () => `Updated launch defaults for ${bot.name}.`)
+  },
   'bot propose-soul': async ({ flags, client, json }) => {
     const bot = await findBot(client, getRequiredStringFlag(flags, 'bot'))
     const soul = await readFile(getRequiredStringFlag(flags, 'file'), 'utf8')

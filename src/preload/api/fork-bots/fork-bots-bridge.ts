@@ -9,6 +9,7 @@ export const forkBotsApi = {
   declineAsk: (args) => ipcRenderer.invoke('forkBots:declineAsk', args),
   approveAsk: (args) => ipcRenderer.invoke('forkBots:approveAsk', args),
   listActivity: () => ipcRenderer.invoke('forkBots:listActivity'),
+  willyDelegation: (update) => ipcRenderer.invoke('forkBots:willyDelegation', update),
   undoActivity: (args) => ipcRenderer.invoke('forkBots:undoActivity', args),
   readAlwaysAllow: () => ipcRenderer.invoke('forkBots:readAlwaysAllow'),
   writeAlwaysAllow: (settings) => ipcRenderer.invoke('forkBots:writeAlwaysAllow', settings),

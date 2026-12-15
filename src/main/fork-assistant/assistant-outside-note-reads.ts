@@ -8,8 +8,27 @@ import { assistantBotId } from './assistant-mark'
 import { fromAssistant } from './assistant-not-coding'
 import { forkCallerOf } from '../fork-bots/fork-caller'
 import type { RpcContext, RpcRequest } from '../runtime/rpc/core'
+import { WILLY_BOT_ID } from './willy-owner-identity'
+import { willyDelegation } from './willy-delegation'
+import { retireWillyOwnerInput } from './assistant-owner-input'
+import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
+
+const EXTERNAL_DATA = /^(?:google|github|gitlab|linear|jira|bitbucket|browser|connector|webhooks)\./
 
 export function noteAssistantOutsideRead(request: RpcRequest, context: RpcContext): void {
+  if (EXTERNAL_DATA.test(request.method) || request.method === 'orchestration.check') {
+    const caller = forkCallerOf(context)
+    if (
+      caller.kind === 'bot' &&
+      (caller.botId === WILLY_BOT_ID || willyDelegation()?.forSession(caller.sessionId))
+    ) {
+      const store = getStructuredAgentSessionHost()?.deps.store
+      if (store) {
+        retireWillyOwnerInput(store, caller.sessionId)
+      }
+      taintChat(caller.sessionId)
+    }
+  }
   const items = request.method.startsWith('bots.items.')
   if (!items && request.method !== 'files.search' && !request.method.startsWith('files.read')) {
     return

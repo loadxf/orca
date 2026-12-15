@@ -100,9 +100,12 @@ export type MutationCommandReceipt<TValue> = {
 
 function submissionOrDraftReceipt<TValue>(
   clientMessageId: string,
-  ownerInputFingerprint?: string
+  ownerInputFingerprint?: string,
+  localOwnerInput?: true
 ): MutationCommandReceipt<TValue> {
-  const owner = ownerInputFingerprint ? { ownerInputFingerprint } : {}
+  const owner = ownerInputFingerprint
+    ? { ownerInputFingerprint, ...(localOwnerInput ? { localOwnerInput } : {}) }
+    : {}
   const draft = { kind: 'queued-draft' as const, messageId: clientMessageId, ...owner }
   return {
     binding: {
@@ -131,7 +134,7 @@ export function sendPlan(
   params: StructuredAgentSessionSendMutation & {
     retryUnknown?: true
     userSend?: true
-    assistantOwnerSend?: true
+    assistantOwnerSend?: true | 'local-owner'
     /** Host-sent personal text; userSend always implies this. */
     personsMessage?: true
     beforeRun?: () => void | Promise<void>
@@ -147,7 +150,8 @@ export function sendPlan(
       clientMessageId,
       params.assistantOwnerSend
         ? agentSessionSendBodyFingerprint(params.envelope.sessionId, params.body)
-        : undefined
+        : undefined,
+      params.assistantOwnerSend === 'local-owner' ? true : undefined
     ),
     // Control fields affect operation identity; submission echo matching hashes only the body.
     fields: agentSessionSendFields(params),

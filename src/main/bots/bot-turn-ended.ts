@@ -26,6 +26,8 @@ import type { TurnEndedVerdict } from '../native-chat/agent-session-wire/structu
 import type { StructuredAgentSessionRequestFailure } from '../native-chat/agent-session-wire/observations/structured-agent-session-request-failures'
 import { readAgentSessionRecordStore } from '../runtime/orchestration/addressing/session-lineage/structured-session-lineage'
 import { createBotIdleItemChatRouter } from './bot-idle-item-chat'
+import { retireWillyOwnerInput } from '../fork-assistant/assistant-owner-input'
+import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
 
 /** A bot session's turn ended, its work too: settle the request it answered. */
 export function botTurnEnded(
@@ -34,6 +36,10 @@ export function botTurnEnded(
   turnId: string,
   ended?: TurnEndedVerdict
 ): void {
+  const store = getStructuredAgentSessionHost()?.deps.store
+  if (store) {
+    retireWillyOwnerInput(store, sessionId)
+  }
   void import('../runtime/rpc/methods/orchestration/messaging/bot-request-outcome')
     .then(({ settleBotRequestTurn }) => settleBotRequestTurn(runtime, sessionId, turnId, ended))
     .catch((error: unknown) => console.warn('[bots] could not settle a bot request turn', error))

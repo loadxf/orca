@@ -9,6 +9,9 @@ import {
 import { assertTeamAllowsComputerUse } from '../../../../computer/computer-team-policy'
 import { guardOrcaWindow } from '../../../../fork-computer/orca-window-guard'
 import { defineMethod } from '../../core'
+import { forkCallerOf } from '../../../../fork-bots/fork-caller'
+import { willyAuthority } from '../../../../fork-assistant/willy-owner-authority'
+import { getTrustedUIRendererWebContents } from '../../../../ipc/ui'
 import {
   Click,
   ComputerObserveTarget,
@@ -39,6 +42,25 @@ const sidecar = guardOrcaWindow({
 })
 
 export const COMPUTER_METHODS = [
+  defineMethod({
+    name: 'computer.openOrcaBotSettings',
+    permission: 'desktop-control',
+    params: null,
+    handler: (_params, context) => {
+      const caller = forkCallerOf(context)
+      const proof = willyAuthority(caller, 'computer.openOrcaBotSettings')
+      if (caller.kind !== 'bot' || !proof || proof.grantId !== null) {
+        throw new Error('assistant_authority_required: use Willy’s verified local request.')
+      }
+      assertTeamAllowsComputerUse()
+      const renderer = getTrustedUIRendererWebContents()
+      if (!renderer) {
+        throw new Error('runtime_unavailable: no Orca window can receive the settings request.')
+      }
+      renderer.send('ui:openSettings', { kind: 'verified-assistant', botId: caller.botId })
+      return { requested: true as const }
+    }
+  }),
   defineMethod({
     name: 'computer.capabilities',
     permission: 'workspace',

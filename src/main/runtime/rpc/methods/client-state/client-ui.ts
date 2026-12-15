@@ -11,7 +11,9 @@ import {
 } from '../../../../../shared/remote-runtime/pairing/pairing-local-ui-fields'
 import type { PersistedUIState } from '../../../../../shared/orca-profiles/persisted-ui-state-types'
 import { isWorkspaceHostScope } from '../../../../../shared/orcad-migration/orcad-migration-client-state-value-validation'
-import { defineMethod, type RpcContext } from '../../core'
+import { defineMethod, InvalidArgumentError, type RpcContext } from '../../core'
+import { isAgentRpcCaller } from '../../callers/rpc-caller-identity'
+import { botOfSession } from '../../../../bots/bot-session-tabs'
 import { keepSessionPicksOnBot } from '../../../../bots/bot-session-option-picks'
 import { assertTeamAllowsBots, botsBlockedByTeam } from '../../../../bots/bot-team-policy'
 import { withoutSendCheckedEffortPicks } from '../../../../native-chat/agent-session-wire/options/send-checked-effort-picks'
@@ -160,10 +162,19 @@ export const CLIENT_UI_METHODS = [
     name: 'settings.mutateNativeChatSessionOptions',
     permission: 'settings-write',
     params: NativeChatSessionOptionsMutation,
-    handler: async (params, { runtime }) => {
+    handler: async (params, { runtime, caller }) => {
       const mutation = withoutSendCheckedEffortPicks(params)
       if (mutation.type === 'apply-picks' && mutation.picks.length === 0) {
         return { ok: true as const }
+      }
+      if (
+        isAgentRpcCaller(caller) &&
+        mutation.type === 'apply-picks' &&
+        mutation.sessionId &&
+        runtime.bots.enabled() &&
+        botOfSession(runtime.bots, mutation.sessionId)
+      ) {
+        throw new InvalidArgumentError('To change a bot’s launch defaults, use bot model set.')
       }
       if (!(await keepSessionPicksOnBot(runtime.bots, mutation))) {
         runtime.updateClientNativeChatSessionOptions(mutation)

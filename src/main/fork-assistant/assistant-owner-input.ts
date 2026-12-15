@@ -5,7 +5,6 @@ import type {
 } from '../../shared/agent-session/journal/agent-session-journal-types'
 import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/agent-session-record'
 import { agentJournalSubmissionKey } from '../../shared/agent-session/journal/agent-session-journal-item-key'
-import { agentSessionSendBodyFingerprint } from '../../shared/agent-session/requests/structured-agent-session-send-mutation'
 import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
 import { BoundedMap } from '../../shared/collections/bounded-map'
 import { typedInOrcaByOwner } from '../bots/bot-typed-in-orca'
@@ -17,21 +16,33 @@ import type { AgentSessionRecordStore } from '../runtime/agent-session/records/a
 import { assistantChatTainted } from './assistant-always-allow'
 import { recordedAssistantChatKind } from './assistant-chat-kind'
 import { assistantBotId } from './assistant-mark'
+import { WILLY_BOT_ID } from './willy-owner-identity'
+import { willyDelegation } from './willy-delegation'
 
-export type AssistantHandover = { workspaceId: string; instanceId: string; folderId: string }
-type Send = { fingerprint: string; handover?: AssistantHandover }
-type ActiveInput = Send & { operationId: string; fence: number; spawnToken: string }
-type SendStore = Pick<AgentSessionRecordStore, 'requireWritableRecord'>
-type SessionStore = SendStore & Pick<AgentSessionRecordStore, 'getRecord' | 'readCommandReceipt'>
+import {
+  consumeAssistantMailInput,
+  recordedSend,
+  rememberReceiptedOwnerInput,
+  type AssistantInputSend,
+  type AssistantInputStore
+} from './assistant-input-sends'
+export {
+  noteAssistantSend,
+  noteWillyMailInput,
+  noteWillyDelegatedInput,
+  type AssistantHandover
+} from './assistant-input-sends'
 
-const sends = new WeakMap<SendStore, BoundedMap<string, Send>>()
-const providerInputs = new WeakMap<SessionStore, BoundedMap<string, ActiveInput>>()
+type ActiveInput = AssistantInputSend & { operationId: string; fence: number; spawnToken: string }
+
+const consumedOwnerInputs = new BoundedMap<string, true>({ maxEntries: 4096 })
+const providerInputs = new WeakMap<AssistantInputStore, BoundedMap<string, ActiveInput>>()
 const usedProviders = new WeakSet<
   Pick<StructuredAgentSessionProviderChild, 'fence' | 'startedFor'>
 >()
 
 export function assistantProviderInputHooks(
-  store: SessionStore
+  store: AssistantInputStore
 ): Pick<
   StructuredAgentSessionDeliveryLoopDeps,
   'observesProviderInput' | 'recordProviderInput' | 'prepareProviderInput'
@@ -43,29 +54,6 @@ export function assistantProviderInputHooks(
     recordProviderInput: (sessionId, child, next, body) =>
       noteAssistantProviderInput(store, sessionId, child, next, body)
   }
-}
-
-function sendKey(sessionId: string, operationId: string): string {
-  return `${sessionId}:${operationId}`
-}
-
-/** Remember a send whose authority was verified by a receipt or the native handover handler. */
-export function noteAssistantSend(
-  store: SendStore,
-  sessionId: string,
-  operationId: string,
-  body: AgentJournalMessageItem,
-  handover?: AssistantHandover
-): void {
-  let known = sends.get(store)
-  if (!known) {
-    known = new BoundedMap({ maxEntries: 1024 })
-    sends.set(store, known)
-  }
-  known.set(sendKey(sessionId, operationId), {
-    fingerprint: agentSessionSendBodyFingerprint(sessionId, body),
-    handover
-  })
 }
 
 /** Windows Codex has a dedicated app-server. ACP also has to confirm an actual Antigravity spawn. */
@@ -86,8 +74,9 @@ export function usesAssistantProviderCredentials(record: AgentSessionRecord): bo
   const bot = forkBotOfSession(record.sessionId)
   return (
     !!bot &&
-    !bot.agent &&
-    bot.botId === assistantBotId() &&
+    ((!bot.agent && bot.botId === assistantBotId()) ||
+      (record.provider === 'claude' &&
+        willyDelegation()?.forSession(record.sessionId) !== undefined)) &&
     recordedAssistantChatKind(record.sessionId) !== 'outside'
   )
 }
@@ -107,75 +96,8 @@ export function bindAssistantProviderLaunch(record: AgentSessionRecord, spawnTok
   }
 }
 
-function ownerTypedInput(body: AgentJournalMessageItem, operationId: string): boolean {
-  return (
-    body.role === 'user' &&
-    !body.command &&
-    typedInOrcaByOwner({ body, itemId: agentJournalSubmissionKey(operationId) }, () => true)
-  )
-}
-
-/** Send receipts commit with their journal write; the current body must still match that send. */
-async function rememberReceiptedOwnerInput(
-  store: SessionStore,
-  sessionId: string,
-  submission: AgentJournalSubmission,
-  body: AgentJournalMessageItem
-): Promise<void> {
-  const operationId = submission.queuedMessageId ?? submission.clientMessageId
-  if (
-    sends.get(store)?.peek(sendKey(sessionId, operationId)) ||
-    !ownerTypedInput(body, operationId)
-  ) {
-    return
-  }
-  const read = await store.readCommandReceipt({ kind: 'global' }, operationId).catch(() => null)
-  const receipt = read?.verdict === 'readable' ? read.receipt : undefined
-  if (
-    receipt?.status !== 'accepted' ||
-    receipt.sessionId !== sessionId ||
-    receipt.method !== 'agentSession.send'
-  ) {
-    return
-  }
-  const { result } = receipt
-  if (
-    (result.kind === 'journal-row' || result.kind === 'queued-draft') &&
-    result.ownerInputFingerprint === submission.payloadFingerprint &&
-    result.ownerInputFingerprint === agentSessionSendBodyFingerprint(sessionId, body)
-  ) {
-    noteAssistantSend(store, sessionId, operationId, body)
-  }
-}
-
-function recordedSend(
-  store: SessionStore,
-  sessionId: string,
-  submission: AgentJournalSubmission,
-  body: AgentJournalMessageItem
-): Send | undefined {
-  const send = sends
-    .get(store)
-    ?.get(sendKey(sessionId, submission.queuedMessageId ?? submission.clientMessageId))
-  if (
-    !send ||
-    send.fingerprint !== submission.payloadFingerprint ||
-    send.fingerprint !== agentSessionSendBodyFingerprint(sessionId, body) ||
-    body.command
-  ) {
-    return undefined
-  }
-  return (
-    send.handover
-      ? body.origin === 'took-over' && !body.from && !body.automationRun && !body.memorySource
-      : ownerTypedInput(body, submission.clientMessageId)
-  )
-    ? send
-    : undefined
-}
-
 export async function assistantInputNeedsNewProvider(
-  store: SessionStore,
+  store: AssistantInputStore,
   record: AgentSessionRecord,
   child: StructuredAgentSessionProviderChild,
   submission: AgentJournalSubmission,
@@ -197,7 +119,7 @@ export async function assistantInputNeedsNewProvider(
 
 /** A different input takes away any elevated scope before that input goes to the provider. */
 export function noteAssistantProviderInput(
-  store: SessionStore,
+  store: AssistantInputStore,
   sessionId: string,
   child: Pick<StructuredAgentSessionProviderChild, 'fence' | 'startedFor'>,
   submission: AgentJournalSubmission,
@@ -205,7 +127,11 @@ export function noteAssistantProviderInput(
 ): void {
   let inputs = providerInputs.get(store)
   if (body === undefined) {
-    if (inputs?.get(sessionId)?.operationId !== submission.clientMessageId) {
+    const previous = inputs?.get(sessionId)
+    if (previous && previous.operationId !== submission.clientMessageId) {
+      if (previous.grant) {
+        willyDelegation()?.revoke(previous.grant.id)
+      }
       inputs?.delete(sessionId)
     }
     return
@@ -228,6 +154,15 @@ export function noteAssistantProviderInput(
   if (!send || assistantChatTainted(sessionId)) {
     return
   }
+  if (send.localOwner) {
+    if (consumedOwnerInputs.has(send.localOwner.requestId)) {
+      return
+    }
+    consumedOwnerInputs.set(send.localOwner.requestId, true)
+  }
+  if (send.mail) {
+    consumeAssistantMailInput(sessionId, submission.queuedMessageId ?? operationId)
+  }
   if (!inputs) {
     inputs = new BoundedMap({ maxEntries: 256 })
     providerInputs.set(store, inputs)
@@ -236,7 +171,7 @@ export function noteAssistantProviderInput(
 }
 
 export function assistantProviderInput(
-  store: SessionStore,
+  store: AssistantInputStore,
   caller: ForkCallerGrant,
   messages: readonly AgentJournalRenderItem[],
   submissions: readonly AgentJournalSubmission[]
@@ -246,8 +181,7 @@ export function assistantProviderInput(
   if (
     !active ||
     !item ||
-    caller.agent ||
-    caller.botId !== assistantBotId() ||
+    (!active.grant && (caller.agent || caller.botId !== assistantBotId())) ||
     caller.launchFence !== active.fence ||
     !assistantProviderInputCurrent(caller.sessionId, store, active)
   ) {
@@ -261,6 +195,13 @@ export function assistantProviderInput(
   if (submission?.clientMessageId !== active.operationId || item.body.kind !== 'message') {
     return undefined
   }
+  if (active.mail) {
+    return (active.grant || caller.botId === WILLY_BOT_ID) &&
+      item.body.role === 'user' &&
+      item.body.from
+      ? active
+      : undefined
+  }
   return (active.handover ? item.body.origin === 'took-over' : typedInOrcaByOwner(item, () => true))
     ? active
     : undefined
@@ -268,7 +209,7 @@ export function assistantProviderInput(
 
 export function assistantProviderInputCurrent(
   sessionId: string,
-  store: SessionStore,
+  store: AssistantInputStore,
   active: ActiveInput
 ): boolean {
   const lease = store.getRecord(sessionId)?.lease
@@ -278,6 +219,19 @@ export function assistantProviderInputCurrent(
     lease.runtimeFence === active.fence &&
     lease.ownerProcess?.spawnToken === active.spawnToken &&
     forkCallerTokens.provesProviderLaunch(sessionId, active.fence, active.spawnToken) &&
+    (!active.grant || willyDelegation()?.current(active.grant) === true) &&
+    (active.localOwner?.expiresAt === undefined || active.localOwner.expiresAt > Date.now()) &&
     !assistantChatTainted(sessionId)
   )
+}
+
+export function retireWillyOwnerInput(store: AgentSessionRecordStore, sessionId: string): void {
+  const inputs = providerInputs.get(store)
+  const active = inputs?.get(sessionId)
+  if (active?.grant) {
+    willyDelegation()?.revoke(active.grant.id)
+  }
+  if (active?.localOwner || active?.grant) {
+    inputs?.delete(sessionId)
+  }
 }

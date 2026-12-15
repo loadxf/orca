@@ -30,6 +30,9 @@ import { assertNotTypingIntoWorker } from '../orchestration/workers/worker-chat-
 import { resolveStructuredWorkerIdentityForSession } from '../orchestration/terminal-authority/structured-sessions/structured-worker-authority'
 import { noteAssistantOutsideRead } from '../../fork-assistant/assistant-outside-note-reads'
 import { assistantBotId } from '../../fork-assistant/assistant-mark'
+import { willyAuthority, willyBusinessRoute } from '../../fork-assistant/willy-owner-authority'
+import { WILLY_BOT_ID } from '../../fork-assistant/willy-owner-identity'
+import { willyDelegation } from '../../fork-assistant/willy-delegation'
 
 /** A call's context. Handlers see the scope admission checked, which a pinned dispatcher sets for every call. */
 export function rpcCallContext(
@@ -58,15 +61,17 @@ export function guardedRpcCallContext(
     context,
     resolveForkCaller(request.method, request.params, context.caller, request.forkCallerToken)
   )
-  // Before the ask-first hold below, so an agent's call is refused, never queued for approval.
-  assertAssistantOwnSettingsCaller(request.method, context)
   assertAssistantActsAsItself(request, context)
   const caller = forkCallerOf(context)
   const candidate =
     caller.kind === 'bot' &&
-    (ownerTurnRoute(request.method) ||
-      checksAssistantCodingRole(request.method, request.params, caller.botId)) &&
-    caller.botId === assistantBotId()
+    ((caller.botId === assistantBotId() &&
+      (ownerTurnRoute(request.method) ||
+        (caller.botId === WILLY_BOT_ID && willyBusinessRoute(request.method, params)) ||
+        checksAssistantCodingRole(request.method, request.params, caller.botId))) ||
+      (context.localAgentSocket &&
+        (request.method === 'bots.update' || request.method === 'bots.fork.proposeSoul') &&
+        willyDelegation()?.forSession(caller.sessionId) !== undefined))
   if (!candidate) {
     assertAssistantSettingsCaller(request.method, request.params, context)
   }
@@ -88,6 +93,38 @@ function finishAssistantGuards(
   context: RpcContext,
   candidate: boolean
 ): RpcContext {
+  const params = request.params
+  if (
+    (request.method === 'orchestration.send' || request.method === 'orchestration.workerStart') &&
+    typeof params === 'object' &&
+    params !== null &&
+    'delegation' in params &&
+    params.delegation !== undefined
+  ) {
+    const proof = willyAuthority(forkCallerOf(context), request.method)
+    if (!proof || proof.grantId || willyDelegation()?.enabled() !== true) {
+      throw new Error(
+        'assistant_delegation_refused: start from Willy’s verified local owner request.'
+      )
+    }
+    if (
+      request.method === 'orchestration.send' &&
+      (!('type' in params) ||
+        params.type !== 'handoff' ||
+        !('to' in params) ||
+        typeof params.to !== 'string' ||
+        !params.to.startsWith('bot:') ||
+        !('chat' in params) ||
+        params.chat !== 'new' ||
+        ('files' in params && params.files !== undefined))
+    ) {
+      throw new Error(
+        'assistant_delegation_refused: use a local bot handoff to a new chat without attachments.'
+      )
+    }
+  }
+  // Before the ask-first hold, including when no verified request was found.
+  assertAssistantOwnSettingsCaller(request.method, context)
   if (candidate) {
     assertAssistantSettingsCaller(request.method, request.params, context)
   }

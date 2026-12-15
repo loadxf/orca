@@ -27,6 +27,12 @@ import {
   lastProviderCheck
 } from '../../fork-assistant/assistant-provider-check'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import type { WillyDelegationView } from '../../../shared/fork-assistant/willy-delegation-scope'
+import { willyDelegation } from '../../fork-assistant/willy-delegation'
+import { readWillyAudit } from '../../fork-assistant/willy-owner-authority'
+import { assistantBotId } from '../../fork-assistant/assistant-mark'
+import { WILLY_BOT_ID } from '../../fork-assistant/willy-owner-identity'
+import { isTrustedUIRenderer } from '../ui'
 
 type Answer = AssistantAskAnswer
 
@@ -42,6 +48,31 @@ export function registerAssistantAskHandlers(
   ipc: IpcHandleRegistrar,
   runtime: OrcaRuntimeService | undefined
 ): void {
+  ipc.handle(
+    'forkBots:willyDelegation',
+    async (event: IpcMainInvokeEvent, update?: unknown): Promise<WillyDelegationView | null> => {
+      if (
+        !runtime ||
+        !fromMainFrame(event) ||
+        !isTrustedUIRenderer(event.sender) ||
+        assistantBotId() !== WILLY_BOT_ID
+      ) {
+        return null
+      }
+      const ledger = willyDelegation()
+      if (!ledger) {
+        return null
+      }
+      if (typeof update === 'boolean') {
+        await ledger.setEnabled(update)
+      } else if (typeof update === 'string') {
+        ledger.revoke(update)
+      } else if (update !== undefined) {
+        throw new Error('Invalid delegation setting.')
+      }
+      return { enabled: ledger.enabled(), grants: ledger.list(), audit: readWillyAudit() }
+    }
+  )
   ipc.handle('forkBots:listAsks', (event: IpcMainInvokeEvent): AssistantAsk[] =>
     fromMainFrame(event) ? waitingAsks() : []
   )

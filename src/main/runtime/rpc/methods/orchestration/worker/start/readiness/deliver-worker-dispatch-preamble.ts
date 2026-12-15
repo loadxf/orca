@@ -23,6 +23,10 @@ import type { AgentMessageSource } from '../../../../../../../../shared/agent-se
 import type { WorkerTurnStartObservation } from './worker-start-turn-observation'
 import { STRUCTURED_AGENT_SESSION_STARTUP_CEILING_MS } from '../../../../../../../native-chat/agent-session-wire/startup/structured-agent-session-startup-attempt-contract'
 import type { createStructuredWorkerSessionForWorktree } from '../placement/worker-placement-topology'
+import {
+  willyDelegation,
+  willySubjectHash
+} from '../../../../../../../fork-assistant/willy-delegation'
 
 type StructuredSession = Awaited<ReturnType<typeof createStructuredWorkerSessionForWorktree>> | null
 
@@ -91,11 +95,49 @@ export async function deliverWorkerDispatchPreamble(args: {
     if (args.db.getWorkerDispatch(args.dispatchId)?.state !== 'starting') {
       throw new Error('request_aborted')
     }
+    const grant = willyDelegation()?.forRecipient('worker', args.dispatchId)
+    const identity = structuredSession.identity
+    const dispatch = grant ? args.db.getDispatchContextById(args.dispatchId) : undefined
+    const resource = grant ? args.db.getWorkerTerminalResourceByOwner(args.dispatchId) : undefined
+    const delegation =
+      grant?.recipient.kind === 'worker' &&
+      grant.recipient.taskId === args.taskId &&
+      grant.sessionId === identity.sessionId &&
+      dispatch &&
+      resource &&
+      dispatch.process_incarnation === identity.processIncarnation
+        ? {
+            grant,
+            live: () => {
+              const current = args.db.getDispatchContextById(args.dispatchId)
+              const owned = args.db.getWorkerTerminalResourceByOwner(args.dispatchId)
+              const task = args.db.getTask(args.taskId)
+              return (
+                current?.task_id === args.taskId &&
+                current.consumer_generation === dispatch.consumer_generation &&
+                current.process_incarnation === identity.processIncarnation &&
+                current.capability_revoked_at === null &&
+                (current.status === 'pending' || current.status === 'dispatched') &&
+                task !== undefined &&
+                willySubjectHash(task.spec) === grant.subjectHash &&
+                owned?.id === resource.id &&
+                owned.ownership_state === 'owned'
+              )
+            }
+          }
+        : undefined
+    if (grant && !delegation) {
+      throw new OrchestrationError(
+        'assistant_delegation_refused',
+        'The worker did not retain the required local binding.'
+      )
+    }
     const delivery = await sendStructuredWorkerPreamble({
       host: structuredSession.host,
       sessionId: structuredSession.identity.sessionId,
       dispatchId: args.dispatchId,
       preamble,
+      delegation,
       from: workerTaskSource(args),
       ...(args.readinessTimeoutMs === undefined ? {} : { budgetMs: args.readinessTimeoutMs })
     })

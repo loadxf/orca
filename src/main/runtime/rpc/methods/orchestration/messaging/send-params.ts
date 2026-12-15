@@ -14,6 +14,7 @@ import {
 } from '../../../../../../shared/rpc-contract/orchestration/orchestration-params'
 import { lazyZodSchema } from '../../../../../../shared/schema/lazy-zod-schema'
 import { storedSenderName } from '../../../../../../shared/orchestration/mailbox/background-wake-sender'
+import { WillyDelegationScope } from '../../../../../../shared/fork-assistant/willy-delegation-scope'
 
 const SEND_MESSAGE_TYPE_ERROR = [
   `Invalid --type. Expected one of: ${MESSAGE_TYPES.join(', ')}.`,
@@ -52,6 +53,7 @@ export const SendParams = lazyZodSchema(() =>
       // A paired computer's agent: it pulls the mail while connected and decides there (`send --on-client`).
       // Supplied but empty is refused, never read as a local send.
       onClient: z.string().trim().min(1, 'Missing --on-client computer').optional(),
+      delegation: WillyDelegationScope.optional(),
       waitForLifecycleSettlement: OptionalBoolean,
       devMode: OptionalBoolean
     })

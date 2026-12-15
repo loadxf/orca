@@ -70,7 +70,7 @@ export class BotItemsOwner extends BotItemsWrites {
       const item = this.requireItem(uid)
       const made = requestId === undefined ? null : this.ownerCommentByRequest(uid, requestId)
       if (made !== null) {
-        return { uid, eventId: made }
+        return { uid, eventId: made, unchanged: true }
       }
       const current = item.status === 'needs_you' ? item.questionEvent : null
       const question = current !== null ? this.botQuestion(current) : null

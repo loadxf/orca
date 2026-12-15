@@ -6,6 +6,7 @@ import { AssistantAlwaysAllow } from './AssistantAlwaysAllow'
 import { AssistantProviderCheck } from './AssistantProviderCheck'
 import { AssistantLimits } from './AssistantLimits'
 import { AssistantRoutines } from './AssistantRoutines'
+import { AssistantDelegation } from './AssistantDelegation'
 
 export function AssistantSettingsSection(): React.JSX.Element {
   const t = useTranslate()
@@ -30,6 +31,7 @@ export function AssistantSettingsSection(): React.JSX.Element {
       </div>
       <div className="flex flex-col gap-3 rounded-[10px] bg-foreground/[0.035] px-2 py-3 [&>*+*]:border-t [&>*+*]:border-border [&>*+*]:pt-3">
         <AssistantAlwaysAllow />
+        <AssistantDelegation />
         <AssistantProviderCheck />
         <AssistantLimits />
         <AssistantRoutines />

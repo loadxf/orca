@@ -11,6 +11,7 @@ import type {
   AssistantLimits,
   ProviderCheck
 } from '../../../shared/fork-assistant/assistant-asks'
+import type { WillyDelegationView } from '../../../shared/fork-assistant/willy-delegation-scope'
 
 /** Fork-owned bots features: which project each bot chat is filed under. */
 export type ForkBotsApi = {
@@ -26,6 +27,7 @@ export type ForkBotsApi = {
   approveAsk: (args: { id: string }) => Promise<AssistantAskAnswer>
   /** What the assistant did without being asked (plan 5.6), newest first. */
   listActivity: () => Promise<AssistantActivity[]>
+  willyDelegation: (update?: boolean | string) => Promise<WillyDelegationView | null>
   undoActivity: (args: { id: string }) => Promise<AssistantAskAnswer>
   /** Per kind, whether the assistant may act without asking (plan 5.3). */
   readAlwaysAllow: () => Promise<AlwaysAllowSettings>

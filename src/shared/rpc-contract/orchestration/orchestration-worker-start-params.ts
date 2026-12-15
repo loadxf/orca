@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { OptionalFiniteNumber, OptionalString, requiredString } from '../rpc-param-primitives'
 import { CrossStoreParentRefSchema } from '../workspaces/cross-store-parent-params'
+import { WillyDelegationScope } from '../../fork-assistant/willy-delegation-scope'
 
 export const OptionalWorkerLaunchPreference = lazyZodSchema(() =>
   z
@@ -37,6 +38,7 @@ export const WorkerStartParams = lazyZodSchema(() =>
       retryOf: OptionalString,
       timeoutMs: OptionalFiniteNumber,
       devMode: z.boolean().optional(),
+      delegation: WillyDelegationScope.optional(),
       /** What the creator started this worker for (`bot-item:<uid>`), checked by its owner before the
        *  start and kept on the Dispatch; opaque to orchestration. */
       origin: OptionalString,

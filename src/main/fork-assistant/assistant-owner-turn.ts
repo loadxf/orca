@@ -12,6 +12,9 @@ import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire
 import { assignedAssistantWorkspace, setAssistantTaskWorkspace } from './assistant-task-workspace'
 import { assistantProviderInput, assistantProviderInputCurrent } from './assistant-owner-input'
 import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
+import { bindWillyDelegate, bindWillyOwnerRequest, willyAuthority } from './willy-owner-authority'
+import { WILLY_BOT_ID } from './willy-owner-identity'
+import { willyDelegation } from './willy-delegation'
 
 type OwnerAdmission =
   | { kind: 'approval-only' }
@@ -142,11 +145,20 @@ export function resolveAssistantOwnerTurn(
   parsedParams: unknown
 ): Promise<void> | undefined {
   const caller = forkCallerOf(context)
+  const localSocket =
+    context.localAgentSocket &&
+    !context.pairedDeviceId &&
+    (context.callerScope === undefined || context.callerScope.kind === 'owner') &&
+    context.orchestrationCaller?.kind !== 'peer'
+  const delegated =
+    caller.kind === 'bot' && localSocket
+      ? willyDelegation()?.forSession(caller.sessionId)
+      : undefined
   if (
     context.caller?.kind !== 'local-cli' ||
     context.plugin ||
     caller.kind !== 'bot' ||
-    caller.botId !== assistantBotId()
+    (caller.botId !== assistantBotId() && !delegated)
   ) {
     return
   }
@@ -168,7 +180,7 @@ export function resolveAssistantOwnerTurn(
     return
   }
   const workerStart = request.method === 'orchestration.workerStart'
-  if (caller.agent) {
+  if (caller.agent && !delegated) {
     const workspace = workerStart ? assignedAssistantWorkspace(caller, context) : undefined
     if (workspace) {
       setAssistantTaskWorkspace(caller, { id: workspace })
@@ -196,6 +208,12 @@ export function resolveAssistantOwnerTurn(
           : undefined
       if (bound) {
         const current = () => assistantProviderInputCurrent(caller.sessionId, store, bound)
+        if (bound.grant) {
+          if (localSocket && bound.grant === delegated) {
+            bindWillyDelegate(caller, request.method, parsedParams, bound.grant, current)
+          }
+          return
+        }
         if (bound.handover) {
           if (workerStart) {
             setAssistantTaskWorkspace(caller, {
@@ -205,6 +223,20 @@ export function resolveAssistantOwnerTurn(
             })
           }
           return
+        }
+        if (caller.botId === WILLY_BOT_ID) {
+          if (bound.localOwner && localSocket) {
+            bindWillyOwnerRequest(caller, request.method, parsedParams, {
+              requestId: bound.localOwner.requestId,
+              current
+            })
+          }
+          if (!willyAuthority(caller, request.method)) {
+            if (mayAsk) {
+              ownerAdmission.set(caller, { kind: 'approval-only' })
+            }
+            return
+          }
         }
         if (!explicit && (!PROJECT_APPROVAL_ROUTES.has(request.method) || shared)) {
           ownerAdmission.set(caller, { kind: shared ? 'shared-route' : 'owner-turn', current })

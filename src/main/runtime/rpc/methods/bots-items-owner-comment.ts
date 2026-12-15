@@ -15,6 +15,8 @@ import {
 import { defineMethod, type RpcContext } from '../core'
 import { botItemOwnerActor } from './bots-caller-gates'
 import { resolveItem } from './bots-items-write-support'
+import { isLocalOwnerWindow, WILLY_BOT_ID } from '../../../fork-assistant/willy-owner-identity'
+import { noteLocalWillyComment } from '../../../fork-assistant/willy-owner-item-input'
 
 export const BOT_ITEM_OWNER_COMMENT_METHOD = defineMethod({
   name: 'bots.items.owner.comment',
@@ -39,9 +41,10 @@ async function postOwnerComment(
   store: BotItemsRemote,
   item: BotItemRecord,
   params: z.output<typeof BotItemsOwnerComment>,
-  { runtime, caller }: RpcContext,
+  context: RpcContext,
   actor: BotItemOwnerActor
 ): Promise<number | null> {
+  const { runtime, caller } = context
   const hasAttachments =
     params.images?.length || params.text.includes(AGENT_SESSION_ATTACHMENTS_DIR_NAME)
   const requestId = params.requestId
@@ -93,6 +96,16 @@ async function postOwnerComment(
   )
   if (attached.claimed && outcome.eventId !== null) {
     rememberAdmittedCommentClaim(store, outcome.eventId, attached.claimed)
+  }
+  if (
+    outcome.eventId !== null &&
+    !outcome.unchanged &&
+    item.ownerBotId === WILLY_BOT_ID &&
+    isLocalOwnerWindow(context) &&
+    !hasAttachments &&
+    !params.skills?.length
+  ) {
+    noteLocalWillyComment(runtime, item.uid, outcome.eventId)
   }
   return outcome.eventId
 }

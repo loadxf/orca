@@ -33,12 +33,19 @@ export const FORK_BOT_COMMAND_SPECS: CommandSpec[] = [
     ]
   },
   {
+    path: ['bot', 'model', 'set'],
+    summary: 'Set a bot’s default model or reasoning effort for new chats',
+    usage: 'orca bot model set --bot <name or id> [--model <id>] [--effort <level>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'bot', 'model', 'effort'],
+    notes: ['The host validates the selection against the bot’s agent. Pass at least one choice.']
+  },
+  {
     path: ['bot', 'propose-soul'],
-    summary: 'Change another bot’s SOUL.md (the assistant asks your owner first)',
+    summary: 'Change a bot’s SOUL.md',
     usage: 'orca bot propose-soul --bot <name> --file <SOUL.md> [--reason <text>] [--json]',
     allowedFlags: [...GLOBAL_FLAGS, 'bot', 'file', 'reason'],
     notes: [
-      'The file is the whole new SOUL.md. From the assistant it waits for your owner’s OK and is written when they approve; say why with --reason.'
+      'The file is the whole new SOUL.md. An assistant without verified authority asks your owner first.'
     ]
   },
   {

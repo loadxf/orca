@@ -28,12 +28,14 @@ export const commandReceiptResultSchema = lazyZodSchema(() =>
       kind: z.literal('journal-row'),
       epoch: z.string().min(1),
       sequence: z.int().positive(),
-      ownerInputFingerprint: z.string().optional()
+      ownerInputFingerprint: z.string().optional(),
+      localOwnerInput: z.literal(true).optional()
     }),
     z.strictObject({
       kind: z.literal('queued-draft'),
       messageId: z.string().min(1),
-      ownerInputFingerprint: z.string().optional()
+      ownerInputFingerprint: z.string().optional(),
+      localOwnerInput: z.literal(true).optional()
     }),
     // Persist accepted prompt answers so rewinds/revisions cannot change their replay.
     z.strictObject({

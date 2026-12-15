@@ -74,6 +74,7 @@ export type JournalReceiptRowBinding = {
   answer: 'journal-row' | 'prompt-answer' | CommandReceiptResult
   absent?: CommandReceiptResult
   ownerInputFingerprint?: string
+  localOwnerInput?: true
 }
 
 export type JournalWriterEffectResult =
@@ -191,7 +192,8 @@ function boundReceipt(
             sequence: row.seq,
             ...(binding.ownerInputFingerprint
               ? { ownerInputFingerprint: binding.ownerInputFingerprint }
-              : {})
+              : {}),
+            ...(binding.localOwnerInput ? { localOwnerInput: true } : {})
           }
   }
 }

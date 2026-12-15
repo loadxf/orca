@@ -6,6 +6,7 @@ export const ORCHESTRATION_SEND_FLAGS = [
   'file',
   'on',
   'on-client',
+  'owner-scope-file',
   'run',
   'from',
   'subject',

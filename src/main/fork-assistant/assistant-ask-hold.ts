@@ -20,6 +20,7 @@ import { ZodObject } from 'zod'
 import { RPC_PARAMS_BY_METHOD } from '../../shared/rpc-contract/rpc-params-catalog.generated'
 import { SPENDING_ASK_RULES } from './assistant-ask-spending'
 import { OUTSIDE_ASK_RULES } from './assistant-outside-turns'
+import { willyAuthority } from './willy-owner-authority'
 
 /** What a rule may read about the call: who made it, on which host. */
 export type HoldContext = Pick<RpcContext, 'caller'> &
@@ -147,7 +148,7 @@ export async function holdForOwner(
       : typeof named === 'string'
         ? named
         : request.orchestrationCompatibilityEvidence?.agentSessionId
-  if (assistantOwnerUsesSharedRoute(context)) {
+  if (willyAuthority(caller, request.method) || assistantOwnerUsesSharedRoute(context)) {
     return null
   }
   const rule = askFirstRule(request.method)

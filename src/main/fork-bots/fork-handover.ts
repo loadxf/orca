@@ -28,6 +28,7 @@ export type ForkHandoverSend = {
   target: Pick<Bot, 'id' | 'name'>
   purpose: BotRequestPurpose
   chat?: string | null
+  verified?: { rootKey: string; assertCurrent: () => void }
 }
 
 /** A runtime with no Orca store yet, or a profile whose fork store is not loaded, has no filed chats.
@@ -103,7 +104,10 @@ export function forkHandover(
 ): HandoverPlace & { projectId: string | null } {
   const projectId = forkHandoverProject(sender.sessionId, send)
   const place = continuedHandoverPlace(db, sender, read)
-  assertHandoverWithinLimits(db, place, send.purpose)
+  assertHandoverWithinLimits(db, place, send.purpose, {
+    verified: send.verified !== undefined,
+    targetBotId: send.target.id
+  })
   return { ...place, projectId }
 }
 
@@ -118,8 +122,12 @@ export function forkHandoverRecheck(
   reserved: boolean
 ): void {
   forkHandoverProject(sender.sessionId, send)
+  send.verified?.assertCurrent()
   if (!reserved) {
-    assertHandoverWithinLimits(db, continuedHandoverPlace(db, sender, read), send.purpose)
+    assertHandoverWithinLimits(db, continuedHandoverPlace(db, sender, read), send.purpose, {
+      verified: send.verified !== undefined,
+      targetBotId: send.target.id
+    })
   }
 }
 

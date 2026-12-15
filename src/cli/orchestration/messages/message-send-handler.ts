@@ -29,6 +29,7 @@ import {
 import { resolveCallerFilePath } from '../../arguments/caller-file-path'
 import { resolveRecipientReference } from '../../tab-reference/copied-tab-reference'
 import { isBackgroundWakeSender } from '../../../shared/orchestration/mailbox/background-wake-sender'
+import { readOwnerDelegationScope } from '../owner-delegation-scope'
 
 const WORKER_DONE_RETRY_MS = 120_000
 
@@ -145,6 +146,7 @@ export const ORCHESTRATION_SEND_HANDLER: Record<string, CommandHandler> = {
       run: getOptionalStringFlag(flags, 'run'),
       on: getOptionalStringFlag(flags, 'on'),
       onClient: getOptionalStringFlag(flags, 'on-client'),
+      delegation: await readOwnerDelegationScope(flags, cwd),
       subject: getRequiredStringFlag(flags, 'subject'),
       body,
       type,

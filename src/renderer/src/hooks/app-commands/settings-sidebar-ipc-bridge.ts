@@ -22,8 +22,16 @@ function getShortcutPlatform(): NodeJS.Platform {
 
 export function registerSettingsAndSidebarIpcBridge(unsubs: (() => void)[]): void {
   unsubs.push(
-    window.api.ui.onOpenSettings(() => {
-      useAppStore.getState().openSettingsPage()
+    window.api.ui.onOpenSettings((origin) => {
+      const store = useAppStore.getState()
+      if (origin?.kind === 'verified-assistant') {
+        const active = document.activeElement
+        if (active?.closest('input, textarea, [contenteditable="true"], [role="dialog"]')) {
+          return
+        }
+        store.openSettingsTarget({ pane: 'bots', repoId: null })
+      }
+      store.openSettingsPage()
     })
   )
 

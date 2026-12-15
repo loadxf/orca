@@ -16,6 +16,7 @@ import { OrchestrationError } from '../runtime/orchestration/orchestration-error
 export const MAX_HANDOVER_DEPTH = 4
 /** Handoffs and questions under one original request, every bot's together. */
 export const MAX_HANDOVERS_PER_REQUEST = 12
+export const MAX_VERIFIED_HANDOVERS_PER_REQUEST = 48
 
 export const HANDOVER_DEPTH_LIMIT = 'handover_depth_limit'
 export const HANDOVER_BUDGET_LIMIT = 'handover_budget_limit'
@@ -100,7 +101,8 @@ function handoversUnder(db: OrchestrationDb, rootKey: string): number {
 export function assertHandoverWithinLimits(
   db: OrchestrationDb,
   place: HandoverPlace,
-  purpose: BotRequestPurpose
+  purpose: BotRequestPurpose,
+  options?: { verified?: boolean; targetBotId: string }
 ): void {
   if (purpose === 'status') {
     return
@@ -113,10 +115,19 @@ export function assertHandoverWithinLimits(
       `This request is already ${place.depth - 1} handovers deep, Orca's limit for one chain. ${stop}`
     )
   }
-  if (place.rootKey !== null && handoversUnder(db, place.rootKey) >= MAX_HANDOVERS_PER_REQUEST) {
+  const limit = options?.verified ? MAX_VERIFIED_HANDOVERS_PER_REQUEST : MAX_HANDOVERS_PER_REQUEST
+  if (place.rootKey !== null && handoversUnder(db, place.rootKey) >= limit) {
     throw new OrchestrationError(
       HANDOVER_BUDGET_LIMIT,
-      `Your owner's original request has used all ${MAX_HANDOVERS_PER_REQUEST} handovers Orca allows for one request. ${stop}`
+      `Your owner's original request has used all ${limit} handovers Orca allows for one request. ${stop}`
     )
+  }
+  if (purpose === 'handoff' && options && place.rootKey?.startsWith('verified-owner:')) {
+    const seen = db.db
+      .prepare('SELECT 1 FROM bot_requests WHERE root_key = ? AND from_bot_id = ? LIMIT 1')
+      .get(place.rootKey, options.targetBotId)
+    if (seen) {
+      throw new OrchestrationError('handover_loop', `That bot already passed this work on. ${stop}`)
+    }
   }
 }

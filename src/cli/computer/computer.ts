@@ -41,6 +41,10 @@ import {
 import { computerTypeTextTargetUnsupportedMessage } from '../../shared/computer/computer-use-type-text-target'
 
 export const COMPUTER_HANDLERS: Record<string, CommandHandler> = {
+  'computer open-orca-bot-settings': async ({ client, json }) => {
+    const result = await client.call<{ requested: true }>('computer.openOrcaBotSettings')
+    printResult(result, json, () => 'Sent a request to open Bots settings in Orca.')
+  },
   'computer capabilities': async ({ client, json }) => {
     const result = await client.call<ComputerProviderCapabilities>('computer.capabilities', {})
     printResult(result, json, formatComputerCapabilities)

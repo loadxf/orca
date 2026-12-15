@@ -16,6 +16,12 @@ import type { WorkerEffect } from './placement/worker-placement-topology'
 import { forkCallerTokens } from '../../../../../../fork-bots/fork-caller-tokens'
 import { startedForBot } from './worker-keep-open-default'
 import {
+  assertWillyAuthorityCurrent,
+  willyAuthority
+} from '../../../../../../fork-assistant/willy-owner-authority'
+import { willyDelegation } from '../../../../../../fork-assistant/willy-delegation'
+import { OrchestrationError } from '../../../../../orchestration/orchestration-error'
+import {
   assertAssistantWorkerPlacement,
   assistantStarting,
   followsUpOwnWorkerChat
@@ -58,6 +64,29 @@ export function createLocalWorkerStartDispatch(
     launchReceipt: OrchestrationWorkerLaunchReceipt
   }
 ) {
+  const ledger = params.delegation ? willyDelegation() : undefined
+  const owner = forkCaller && willyAuthority(forkCaller, 'orchestration.workerStart')
+  if (forkCaller) {
+    assertWillyAuthorityCurrent(forkCaller)
+  }
+  if (
+    params.delegation &&
+    (!owner ||
+      owner.grantId !== null ||
+      !ledger?.enabled() ||
+      mode.mode !== 'structured' ||
+      agent !== 'claude' ||
+      requestedWorktree !== 'current' ||
+      params.terminal ||
+      existingTask ||
+      followUp)
+  ) {
+    throw new OrchestrationError(
+      'assistant_delegation_refused',
+      'Start new work in a local structured Claude worker in the current workspace.'
+    )
+  }
+  ledger?.requireCapacity()
   // Before any effect, an assistant start outside a verified owner turn stays in its home.
   assertAssistantWorkerPlacement(
     assistantStarting(forkCaller, callerSession, () => runtime.bots.list()),
@@ -178,5 +207,13 @@ export function createLocalWorkerStartDispatch(
     started.dispatch.creator_orca_session_id,
     forkCaller
   )
+  if (ledger && owner && params.delegation) {
+    ledger.create(
+      owner.request.requestId,
+      { kind: 'worker', dispatchId: started.dispatch.id, taskId: started.task.id },
+      started.task.spec,
+      params.delegation
+    )
+  }
   return { run, started, retained, effects }
 }

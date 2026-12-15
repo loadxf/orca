@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { registerAssistantAskHandlers } from '../ipc/fork-bots/assistant-ask-handlers'
+import { clearTrustedUIRendererWebContentsId, setTrustedUIRendererWebContentsId } from '../ipc/ui'
 import type { IpcHandleListener } from '../ipc/lazy-ipc-handle-group'
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -44,6 +45,7 @@ import { createOrchestrationRpcHarness } from '../runtime/rpc/methods/orchestrat
 import { botChat } from '../runtime/rpc/methods/orchestration/federation/sending-bot-turn.test-fixture'
 import { REPO_METHODS } from '../runtime/rpc/methods/projects/repo'
 import { TERMINAL_SEND_METHODS } from '../runtime/rpc/methods/terminal/terminal-send-method'
+import { COMPUTER_METHODS } from '../runtime/rpc/methods/computer/computer'
 import { WORKTREE_METHODS } from '../runtime/rpc/methods/workspaces/worktree'
 import { recordAssistantChatKind } from './assistant-chat-kind'
 import { writeAssistantLimits } from './assistant-limits'
@@ -58,6 +60,7 @@ export const ASSIGNED = 'project::C:/test/assigned'
 export const SIBLING = 'project::C:/test/sibling'
 export const WILLY_ID = 'willy'
 export const FOREMAN_ID = 'foreman'
+const TEST_RENDERER_ID = 42
 export const willy = { ...botChat('Willy', WILLY).bot, id: WILLY_ID }
 const other = botChat('Foreman', FOREMAN)
 export const foreman = { ...other.bot, id: FOREMAN_ID, folderWorkspaceId: 'foreman-home' }
@@ -164,6 +167,7 @@ beforeEach(async () => {
       ...AGENT_LAUNCH_METHODS,
       ...AUTOMATION_METHODS,
       ...BOT_RPC_METHODS,
+      ...COMPUTER_METHODS,
       ...ORCHESTRATION_METHODS,
       ...REPO_METHODS,
       ...STRUCTURED_AGENT_SESSION_METHODS,
@@ -178,6 +182,7 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
+  clearTrustedUIRendererWebContentsId(TEST_RENDERER_ID)
   for (const sessionId of tokens.keys()) {
     forkCallerTokens.revokeSession(sessionId)
   }
@@ -211,7 +216,8 @@ export function call(
   sessionId?: string,
   caller?: RpcCallerIdentity,
   acting?: string,
-  originalToken = sessionId ? tokens.get(sessionId) : undefined
+  originalToken = sessionId ? tokens.get(sessionId) : undefined,
+  ingress?: 'window' | 'socket'
 ) {
   return dispatcher.dispatch(
     {
@@ -233,8 +239,12 @@ export function call(
             AGENT_SESSION_ACCEPTED_SEND_RUNTIME_CAPABILITY
           ]
         }
-      : caller
-        ? { caller }
+      : caller || ingress
+        ? {
+            caller,
+            ...(ingress === 'window' ? { localOwnerWindow: true as const } : {}),
+            ...(ingress === 'socket' ? { localAgentSocket: true as const } : {})
+          }
         : undefined
   )
 }
@@ -242,13 +252,22 @@ export function call(
 export function assistantAskIpc() {
   const handlers = new Map<string, IpcHandleListener>()
   registerAssistantAskHandlers({ handle: (key, handler) => handlers.set(key, handler) }, runtime)
+  setTrustedUIRendererWebContentsId(TEST_RENDERER_ID)
   return (key: string, main: boolean, params: unknown) => {
     const mainFrame = {}
     const handler = handlers.get(`forkBots:${key}`)
     if (!handler) {
       throw new Error(`Missing handler: ${key}`)
     }
-    const frames = { sender: { mainFrame }, senderFrame: main ? mainFrame : {} }
+    const frames = {
+      sender: {
+        mainFrame,
+        id: TEST_RENDERER_ID,
+        isDestroyed: () => false,
+        getType: () => 'window'
+      },
+      senderFrame: main ? mainFrame : {}
+    }
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: these handlers only compare sender and main frame identity.
     const event = frames as Parameters<IpcHandleListener>[0]
     return handler(event, params)

@@ -1,0 +1,206 @@
+import { createHash, randomUUID } from 'node:crypto'
+import type { WillyDelegationScope } from '../../shared/fork-assistant/willy-delegation-scope'
+import { getActiveForkStore, type ForkStore } from '../fork-store/fork-store'
+import { WILLY_BOT_ID } from './willy-owner-identity'
+
+type Recipient =
+  | { kind: 'handoff'; botId: string; messageId: string }
+  | { kind: 'worker'; dispatchId: string; taskId: string }
+
+type Grant = {
+  id: string
+  requestId: string
+  recipient: Recipient
+  subjectHash: string
+  scope: WillyDelegationScope
+  expiresAt: number
+  sessionId?: string
+  operationId?: string
+  live?: () => boolean
+  used?: Set<string>
+}
+
+const SETTINGS = 'assistant.delegation'
+const LIFETIME_MS = 30 * 60_000
+const MAX_GRANTS = 256
+
+export function willySubjectHash(subject: string): string {
+  return createHash('sha256').update(subject).digest('hex')
+}
+
+export class WillyDelegationLedger {
+  private readonly grants = new Map<string, Grant>()
+  private switches = Promise.resolve()
+  private switchRevision = 0
+  private available: boolean
+
+  constructor(
+    private readonly store: ForkStore,
+    private readonly now = Date.now
+  ) {
+    this.available = this.store.read(SETTINGS, 'enabled') !== false
+  }
+
+  enabled(): boolean {
+    return this.available
+  }
+
+  setEnabled(enabled: boolean): Promise<void> {
+    const revision = ++this.switchRevision
+    if (!enabled) {
+      this.available = false
+      this.grants.clear()
+    }
+    const persist = async () => {
+      this.store.write(SETTINGS, 'enabled', enabled)
+      await this.store.flush()
+      if (revision === this.switchRevision) {
+        this.available = enabled
+      }
+    }
+    this.switches = this.switches.then(persist, persist)
+    return this.switches
+  }
+
+  requireCapacity(): void {
+    for (const [id, grant] of this.grants) {
+      if (!this.current(grant)) {
+        this.grants.delete(id)
+      }
+    }
+    if (!this.enabled() || this.grants.size >= MAX_GRANTS) {
+      throw new Error(
+        'assistant_delegation_unavailable: delegation is off or has too many active grants.'
+      )
+    }
+  }
+
+  create(
+    requestId: string,
+    recipient: Recipient,
+    subject: string,
+    scope: WillyDelegationScope
+  ): Grant {
+    this.requireCapacity()
+    const grant = {
+      id: randomUUID(),
+      requestId,
+      recipient,
+      subjectHash: willySubjectHash(subject),
+      scope: structuredClone(scope),
+      expiresAt: this.now() + LIFETIME_MS
+    }
+    this.grants.set(grant.id, grant)
+    return grant
+  }
+
+  attach(grant: Grant, sessionId: string, live: () => boolean): boolean {
+    if (!this.current(grant) || grant.sessionId !== undefined) {
+      return false
+    }
+    grant.sessionId = sessionId
+    grant.live = live
+    return true
+  }
+
+  bind(grant: Grant, sessionId: string, operationId: string, live?: () => boolean): boolean {
+    if (!this.current(grant) || grant.sessionId !== sessionId || grant.operationId !== undefined) {
+      return false
+    }
+    grant.operationId = operationId
+    if (live) {
+      const attached = grant.live
+      grant.live = () => (attached?.() ?? true) && live()
+    }
+    return true
+  }
+
+  consume(grant: Grant, action: string): boolean {
+    if (!this.current(grant) || grant.used?.has(action)) {
+      return false
+    }
+    const used = (grant.used ??= new Set())
+    used.add(action)
+    return true
+  }
+
+  current(grant: Grant): boolean {
+    return (
+      this.enabled() &&
+      this.grants.get(grant.id) === grant &&
+      this.now() < grant.expiresAt &&
+      (grant.live?.() ?? true)
+    )
+  }
+
+  forRecipient(kind: Recipient['kind'], id: string): Grant | undefined {
+    return [...this.grants.values()].find(
+      (grant) =>
+        this.current(grant) &&
+        (grant.recipient.kind === 'worker'
+          ? kind === 'worker' && grant.recipient.dispatchId === id
+          : kind === 'handoff' && grant.recipient.messageId === id)
+    )
+  }
+
+  forSession(sessionId: string): Grant | undefined {
+    return [...this.grants.values()].find(
+      (grant) => grant.sessionId === sessionId && this.current(grant)
+    )
+  }
+
+  revoke(id: string): boolean {
+    return this.grants.delete(id)
+  }
+
+  list() {
+    return [...this.grants.values()]
+      .filter((grant) => this.current(grant))
+      .map(({ id, recipient, expiresAt }) => ({ id, recipient, expiresAt }))
+  }
+}
+
+export type WillyGrant = ReturnType<WillyDelegationLedger['create']>
+const ledgers = new WeakMap<ForkStore, WillyDelegationLedger>()
+
+export function willyDelegation(): WillyDelegationLedger | undefined {
+  let store: ForkStore
+  try {
+    store = getActiveForkStore()
+  } catch {
+    return undefined
+  }
+  let ledger = ledgers.get(store)
+  if (!ledger) {
+    ledger = new WillyDelegationLedger(store)
+    ledgers.set(store, ledger)
+  }
+  return ledger
+}
+
+export function willyGrantAllows(
+  grant: WillyGrant,
+  actor: { botId: string; agent: boolean; sessionId: string },
+  method: string,
+  params: unknown
+): boolean {
+  const worker = grant.recipient.kind === 'worker'
+  if (
+    !grant.operationId ||
+    actor.agent !== worker ||
+    actor.sessionId !== grant.sessionId ||
+    actor.botId !== (grant.recipient.kind === 'handoff' ? grant.recipient.botId : WILLY_BOT_ID) ||
+    typeof params !== 'object' ||
+    params === null ||
+    !('botId' in params)
+  ) {
+    return false
+  }
+  const action =
+    method === 'bots.fork.proposeSoul'
+      ? 'bot.soul'
+      : method === 'bots.update' && 'launchSelection' in params && params.launchSelection
+        ? 'bot.launch'
+        : undefined
+  return grant.scope.some((entry) => entry.action === action && entry.botId === params.botId)
+}

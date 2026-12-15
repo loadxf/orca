@@ -20,6 +20,12 @@ const COMPUTER_ACTION_FLAGS = [...COMPUTER_OBSERVE_FLAGS, 'full-tree']
 
 export const COMPUTER_COMMAND_SPECS: CommandSpec[] = [
   {
+    path: ['computer', 'open-orca-bot-settings'],
+    summary: 'Open Bots settings from Willy’s verified local request',
+    usage: 'orca computer open-orca-bot-settings [--json]',
+    allowedFlags: [...GLOBAL_FLAGS]
+  },
+  {
     path: ['computer', 'capabilities'],
     summary: 'Show computer-use provider capabilities',
     usage: 'orca computer capabilities [--json]',

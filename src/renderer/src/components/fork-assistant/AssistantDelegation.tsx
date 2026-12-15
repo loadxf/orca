@@ -1,0 +1,82 @@
+import { useEffect, useState } from 'react'
+import { Button } from '@/components/ui/button'
+import { Switch } from '@/components/ui/switch'
+import { getIntlLocale } from '@/i18n/i18n'
+import { useTranslate } from '@/i18n/use-translate'
+import type { WillyDelegationView } from '../../../../shared/fork-assistant/willy-delegation-scope'
+
+export function AssistantDelegation(): React.JSX.Element | null {
+  const t = useTranslate()
+  const [view, setView] = useState<WillyDelegationView | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    void window.api.forkBots?.willyDelegation().then(setView, () => setFailed(true))
+  }, [])
+  if (!view && !failed) {
+    return null
+  }
+  const update = (change?: boolean | string): void => {
+    setSaving(true)
+    setFailed(false)
+    void window.api.forkBots
+      .willyDelegation(change)
+      .then(setView, () => setFailed(true))
+      .finally(() => setSaving(false))
+  }
+  return (
+    <section className="flex flex-col gap-2 px-1">
+      <h3 className="text-xs font-semibold text-muted-foreground">
+        {t('fork.assistant.delegation.title', 'Task delegation')}
+      </h3>
+      {view ? (
+        <>
+          <label className="flex items-center justify-between gap-2 text-xs">
+            <span>
+              {t('fork.assistant.delegation.toggle', 'Allow Willy to delegate verified requests')}
+            </span>
+            <Switch checked={view.enabled} disabled={saving} onCheckedChange={update} />
+          </label>
+          {view.grants.map(({ id, recipient }) => (
+            <div className="flex items-center justify-between gap-2 text-xs" key={id}>
+              <code className="min-w-0 truncate">
+                {recipient.kind === 'worker' ? recipient.dispatchId : recipient.messageId}
+              </code>
+              <Button size="sm" variant="outline" disabled={saving} onClick={() => update(id)}>
+                {t('fork.assistant.delegation.revoke', 'Revoke')}
+              </Button>
+            </div>
+          ))}
+          <details className="text-xs">
+            <summary className="cursor-pointer">
+              {t('fork.assistant.delegation.audit', 'Verified request activity')}
+            </summary>
+            <ul className="my-2 flex max-h-64 flex-col gap-2 overflow-auto scrollbar-sleek">
+              {view.audit.map((entry) => (
+                <li key={entry.id} className="grid gap-1 border-b border-border pb-2">
+                  <span>
+                    {entry.command} · {entry.result} ·{' '}
+                    {new Date(entry.at).toLocaleString(getIntlLocale())}
+                  </span>
+                  <code className="break-all">{entry.request}</code>
+                  <code className="break-all">
+                    {entry.actor}
+                    {entry.grantId ? ` / ${entry.grantId}` : ''}
+                  </code>
+                </li>
+              ))}
+            </ul>
+            <Button size="sm" variant="outline" disabled={saving} onClick={() => update()}>
+              {t('fork.assistant.delegation.refresh', 'Refresh activity')}
+            </Button>
+          </details>
+        </>
+      ) : null}
+      {failed ? (
+        <p role="alert" className="text-xs text-destructive">
+          {t('fork.assistant.delegation.error', 'Could not read or update delegation.')}
+        </p>
+      ) : null}
+    </section>
+  )
+}

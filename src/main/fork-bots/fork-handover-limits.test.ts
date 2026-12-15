@@ -93,6 +93,35 @@ function admit(
 }
 
 describe('handover limits', () => {
+  it('gives a verified root forty-eight slots without weakening ordinary, depth, or cycle limits', () => {
+    const db = new OrchestrationDb(':memory:')
+    databases.push(db)
+    const root = { depth: 1, rootKey: 'verified-owner:root' }
+    const verified = { verified: true, targetBotId: 'receiver' }
+    for (let sent = 0; sent < 48; sent += 1) {
+      expect(refusal(() => assertHandoverWithinLimits(db, root, 'handoff', verified))).toBeNull()
+      admit(db, CHAT[0]!, CHAT[1]!, root, `part ${sent}`)
+      if (sent === 11) {
+        expect(refusal(() => assertHandoverWithinLimits(db, root, 'handoff'))).toBe(
+          HANDOVER_BUDGET_LIMIT
+        )
+        expect(
+          refusal(() =>
+            assertHandoverWithinLimits(db, root, 'handoff', {
+              verified: true,
+              targetBotId: 'sender'
+            })
+          )
+        ).toBe('handover_loop')
+      }
+    }
+    expect(refusal(() => assertHandoverWithinLimits(db, root, 'handoff', verified))).toBe(
+      HANDOVER_BUDGET_LIMIT
+    )
+    expect(
+      refusal(() => assertHandoverWithinLimits(db, { ...root, depth: 5 }, 'handoff', verified))
+    ).toBe(HANDOVER_DEPTH_LIMIT)
+  })
   it('stops a chain past four hops', () => {
     const db = new OrchestrationDb(':memory:')
     databases.push(db)

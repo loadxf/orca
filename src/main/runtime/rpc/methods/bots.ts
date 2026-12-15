@@ -8,8 +8,7 @@ import {
   BotSessionStart,
   BotSkillProjectsScan,
   BotUpdate,
-  type BotChatResetParams,
-  type BotUpdateParams
+  type BotChatResetParams
 } from '../../../../shared/rpc-contract/bots-params'
 import {
   BotList,
@@ -27,7 +26,6 @@ import { botOfSession } from '../../../bots/bot-session-tabs'
 import { openEmptyBotChat, runtimeBotChatTreeHost } from '../../../bots/bot-chat-tree-host'
 import { forgetDeletedBotTools } from './bots-tools'
 import { composioBotsOf } from './bots-composio'
-import { ownerOnly } from './bots-caller-gates'
 import { BOT_CREATE_METHOD } from './bots-create'
 import { BOT_AGENT_CHOICES_METHOD } from './bots-agent-choices'
 import { BOT_CHATS_METHODS, botChatsSummary, readBotChats } from './bots-chats'
@@ -41,10 +39,9 @@ import { BOT_KICKOFF_METHODS } from './bots-kickoff'
 import { namedOrCallerBot } from './bots-caller-bot'
 import { releaseDeletedBotLinks } from './bots-home-release'
 import { dropUnreadBotRequests } from './orchestration/messaging/bot-request-outcome'
-import { releaseHeldBotMail } from '../../../bots/bot-paused-mail'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
-import { botSkillProjectViews, relinkBotSkills } from '../../../bots/bot-skill-projects'
-import { botOwnSkillsView, linkBotOwnSkills } from '../../../bots/bot-own-skills'
+import { botSkillProjectViews } from '../../../bots/bot-skill-projects'
+import { botOwnSkillsView } from '../../../bots/bot-own-skills'
 import { botHomeFolder } from '../../../bots/bot-home'
 import { listedBotsFacts } from './bots-list-facts'
 import { normalizeBotSidebarView } from '../../../../shared/bots/bot-sidebar-view'
@@ -54,47 +51,7 @@ import { refuseUnsavedFolderDrafts } from '../../repositories/folder-workspace-d
 import { isOwnerRpcCaller } from '../../../fork-pairing/owner-caller'
 import { isAssistantOutsideChat } from '../../../fork-assistant/assistant-chat-kind'
 import { showBotChatToCaller } from '../../../bots/bot-chat-caller-tab'
-import { humanBotUpdate } from '../../../fork-assistant/assistant-explicit-approval'
-
-async function updateBot(params: BotUpdateParams, context: RpcContext) {
-  const human = humanBotUpdate(params.updates)
-  if (human) {
-    ownerOnly(context, human)
-  }
-  assertForkBotAgentFenceable(params.botId, params.updates.agent)
-  const bot = await context.runtime.bots.update(params.botId, params.updates)
-  if (params.updates.skillProjects !== undefined) {
-    // Replies after the links and caches change, so a `/` menu opened next lists them.
-    await relinkBotSkills(bot, context.runtime.listRepos())
-  }
-  if (params.updates.agent !== undefined) {
-    void linkBotOwnSkills(botHomeFolder(bot)).catch(() => {})
-  }
-  if (params.updates.paused === true) {
-    await dropUnreadBotRequests(context.runtime, bot.id, 'paused')
-  } else if (params.updates.paused === false && !bot.paused) {
-    // Every resume, not only a seen transition: a pause still being saved reads as unpaused here.
-    releaseHeldBotMail(context.runtime, bot)
-  }
-  const { removeMember, removeMembers = [], addMembers = [] } = params.updates
-  // Who can ask decides who may make this host run commands, so the device that changed it is kept on record.
-  const changes = [
-    ...[...(removeMember ? [removeMember] : []), ...removeMembers].map((key) => ({
-      change: 'removed',
-      key
-    })),
-    ...addMembers.map((member) => ({ change: 'added', key: member }))
-  ]
-  for (const { change, key } of changes) {
-    console.info(`[bots] person ${change} ${change === 'added' ? 'to' : 'from'} Who can ask`, {
-      botId: params.botId,
-      source: key.source ?? 'slack',
-      memberId: key.id,
-      deviceId: context.pairedDeviceId ?? null
-    })
-  }
-  return { bot }
-}
+import { updateBot } from './bot-update'
 
 /** New Home Chat: from Orca, a script, or the bot's own Home Chat, whatever started its turn. */
 async function newHomeChat(params: BotChatResetParams, context: RpcContext) {

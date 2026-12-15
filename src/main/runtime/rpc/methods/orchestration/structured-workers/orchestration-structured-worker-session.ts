@@ -6,6 +6,8 @@ import {
  * Open dispatches retain agents through the idle sweep; settled workers rest and restart on mail. The preamble is a turn, never keystrokes. */
 
 import { randomUUID } from 'node:crypto'
+import { willyDelegation, type WillyGrant } from '../../../../../fork-assistant/willy-delegation'
+import { noteWillyDelegatedInput } from '../../../../../fork-assistant/assistant-owner-input'
 import { isDefinitiveAgentSessionCreateRefusal } from '../../../../../../shared/agent-session/failures/agent-session-definitive-refusal'
 import type { AgentMessageSource } from '../../../../../../shared/agent-session/journal/agent-session-message-source'
 import { readAgentSessionFailureFact } from '../../../../../../shared/agent-session/failures/agent-session-failure'
@@ -134,6 +136,15 @@ export async function createStructuredWorkerSession(args: {
 }> {
   const sessionId = randomUUID()
   grantDispatchWorker(args.dispatchId, sessionId)
+  const ledger = willyDelegation()
+  const grant = ledger?.forRecipient('worker', args.dispatchId)
+  if (grant && args.agent === 'claude') {
+    const db = args.runtime.getOrchestrationDb()
+    ledger?.attach(grant, sessionId, () => {
+      const worker = db.getWorkerDispatch(args.dispatchId)
+      return worker?.state === 'starting' || worker?.state === 'ready'
+    })
+  }
   // Register before attach builds child env or missing ORCA_TERMINAL_HANDLE can misroute orchestration to the coordinator.
   // Assert the provisional local scope against the created record; discard non-local sessions.
   const identity = structuredWorkerIdentities.register({
@@ -253,6 +264,7 @@ export async function sendStructuredWorkerPreamble(args: {
   from: AgentMessageSource
   /** The worker start's readiness budget, which the agent's start counts against. */
   budgetMs?: number
+  delegation?: { grant: WillyGrant; live: () => boolean }
 }): Promise<'accepted' | 'pending' | 'starting'> {
   const body: AgentJournalMessageItem = {
     kind: 'message',
@@ -264,6 +276,16 @@ export async function sendStructuredWorkerPreamble(args: {
     throw new Error('The structured worker session has no durable record to dispatch into.')
   }
   const fence = args.host.deps.store.requireWritableRecord(args.sessionId).lease.runtimeFence
+  const operationId = mintAgentSessionOperationId(Date.now())
+  if (args.delegation) {
+    noteWillyDelegatedInput(
+      args.sessionId,
+      operationId,
+      body,
+      args.delegation.grant,
+      args.delegation.live
+    )
+  }
   const outcome = await sendAgentTurn({
     kind: 'structured-session',
     host: args.host,
@@ -273,7 +295,7 @@ export async function sendStructuredWorkerPreamble(args: {
     turn: {
       body,
       delivery: 'now',
-      operationId: mintAgentSessionOperationId(Date.now()),
+      operationId,
       expectedRuntimeFence: fence
     }
   })

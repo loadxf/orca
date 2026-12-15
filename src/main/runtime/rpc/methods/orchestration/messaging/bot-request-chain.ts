@@ -37,7 +37,7 @@ export function botRequestChain(
   })
   const read =
     parents.length === 0
-      ? { depth: 1, rootKey: turnKey }
+      ? { depth: 1, rootKey: handover?.verified?.rootKey ?? turnKey }
       : { depth: Math.max(...parents.map((row) => row.depth)) + 1, rootKey: parents[0].root_key }
   return {
     turnKey,

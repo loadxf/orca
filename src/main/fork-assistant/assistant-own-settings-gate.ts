@@ -7,6 +7,8 @@
 // assistant can never queue a change to its own powers for approval either.
 import type { RpcContext } from '../runtime/rpc/core'
 import { isYourDevice, windowOwnerRuleOn } from '../fork-pairing/owner-rule'
+import { forkCallerOf } from '../fork-bots/fork-caller'
+import { WILLY_ASSISTANT_BUSINESS_SETTINGS, willyAuthority } from './willy-owner-authority'
 
 export const ASSISTANT_OWN_SETTINGS_METHODS: ReadonlySet<string> = new Set([
   'bots.fork.assistantSettings',
@@ -48,7 +50,10 @@ export function assertAssistantOwnSettingsCaller(method: string, context: GateCo
   if (
     ASSISTANT_OWN_SETTINGS_METHODS.has(method) &&
     !fromWindow(context) &&
-    !fromMarkedPhone(context)
+    !fromMarkedPhone(context) &&
+    !(
+      WILLY_ASSISTANT_BUSINESS_SETTINGS.has(method) && willyAuthority(forkCallerOf(context), method)
+    )
   ) {
     throw new Error(ASSISTANT_OWN_SETTINGS_OWNER_ONLY)
   }

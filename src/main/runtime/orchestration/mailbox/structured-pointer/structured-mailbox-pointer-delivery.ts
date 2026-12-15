@@ -11,9 +11,9 @@ import { completionReportFollowUp } from '../../workers/reports/report-follow-up
 import { StructuredMailBurstWait } from '../structured-mail/structured-mail-coalesce'
 import {
   admitStructuredMailBatch,
-  resendStructuredMailCards,
-  type StructuredMailCardAdmission
-} from './structured-mail-card-admission'
+  resendStructuredMailCards
+} from './structured-mail-batch-admission'
+import type { StructuredMailCardAdmission } from './structured-mail-card-admission'
 import type { QueuedMessageOwed } from '../../../../native-chat/agent-session-journal/queued-messages/queued-message-consume-error'
 import {
   orchestrationMailNotice,

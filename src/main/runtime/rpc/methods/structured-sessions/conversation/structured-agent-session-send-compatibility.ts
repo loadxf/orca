@@ -16,6 +16,10 @@ import { typedByOf } from '../../../callers/rpc-caller-typed-by'
 import { isOwnerRpcCaller } from '../../../../../fork-pairing/owner-caller'
 import { assistantBotId } from '../../../../../fork-assistant/assistant-mark'
 import { forkBotOfSession } from '../../../../../fork-bots/fork-session-bot'
+import {
+  isLocalOwnerWindow,
+  WILLY_BOT_ID
+} from '../../../../../fork-assistant/willy-owner-identity'
 
 /** Older clients wait past acceptance until handoff/rejection because they cannot show later failure.
  * Command-queued replies avoid request timeout; clients predating pending replies still wait for provider response. */
@@ -38,7 +42,14 @@ export async function sendStructuredAgentSessionForClient(
     ...params,
     body,
     userSend: true,
-    assistantOwnerSend: assistantOwnerSend ? true : undefined,
+    assistantOwnerSend:
+      assistantOwnerSend && bot.botId === WILLY_BOT_ID
+        ? isLocalOwnerWindow(context) && typedBy?.by === 'host'
+          ? 'local-owner'
+          : undefined
+        : assistantOwnerSend
+          ? true
+          : undefined,
     queuedImageCards: readsQueuedImageCards(context)
   })
   recordMobileChatSend(context.clientKind, host.sessionAgent(params.envelope.sessionId), result)

@@ -4,6 +4,7 @@
 import type { Bot } from '../../../../shared/bot-types'
 import { botItemEventId, type BotItemActor } from '../../../../shared/bots/bot-items'
 import { BOT_ITEM_MAIL_ID_PREFIX } from '../../../../shared/bots/bot-item-note-runs'
+import { noteWillyCommentMail } from '../../../fork-assistant/willy-owner-item-input'
 import { BOT_ITEM_MAIL_SENDER } from '../../../../shared/bots/bot-item-mail-sender'
 import { botMailSession, botMailSessionStillCurrent } from '../../../bots/bot-mail-chat'
 import { ownerCommentAttachmentBody } from '../../../bots/bot-item-comment-attachment-body'
@@ -212,6 +213,7 @@ export async function sendBotItemMail(
       payload,
       orcaAuthored: 'item-mail'
     })
+    noteWillyCommentMail(runtime, db, owed, id)
     runtime.notifyMessageArrived(to, 'status')
   }
   // The chat shows the change itself, naming who made it; the mail row stays hidden there. A change
