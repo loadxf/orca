@@ -12,26 +12,30 @@ import {
 
 const launches = new BoundedMap<string, { token: string; taint: number }>({ maxEntries: 256 })
 
-export function isStandaloneWillyRequest(blocks: AgentJournalMessageItem['blocks']): boolean {
+export function willyComposerRequest(
+  blocks: AgentJournalMessageItem['blocks']
+): 'standalone' | 'confirmation' | undefined {
   if (!blocks.every((block) => block.type === 'text')) {
-    return false
+    return undefined
   }
   const words = blocks
     .map(({ text }) => text)
     .join(' ')
     .trim()
+  if (!/[\p{L}\p{N}]/u.test(words)) {
+    return undefined
+  }
   const clauses = words
     .split(/[.!?,;]+/)
     .map((part) => part.trim())
     .filter(Boolean)
-  return (
-    /[\p{L}\p{N}]/u.test(words) &&
-    !clauses.every((part) =>
-      /^(?:please\s+)?(?:yes|yeah|yep|ok(?:ay)?|sure|agreed|approved?|confirm(?:ed)?|continue|go ahead|do it|proceed)$/i.test(
-        part
-      )
+  return clauses.every((part) =>
+    /^(?:please\s+)?(?:yes|yeah|yep|ok(?:ay)?|sure|agreed|approved?|confirm(?:ed)?|continue|go ahead|do it|proceed)$/i.test(
+      part
     )
   )
+    ? 'confirmation'
+    : 'standalone'
 }
 
 export async function taintedOwnerOpening(

@@ -200,7 +200,7 @@ export async function scenario() {
       outcome: 'success',
       completedAt: Date.now()
     })
-    await eventually(async () => expect(await readHostedRunningTurn(rig.host, WILLY)).toBeNull())
+    await rig.host.flushStreamedEvents(WILLY)
   }
   return { rig, delivered, finishWillyTurn }
 }
@@ -249,21 +249,36 @@ export async function comment() {
 }
 
 export async function ownerChat(rig: QueuedMessageTestRig, verified = true, composer = verified) {
+  const id = await sendOwnerChat(rig, { verified, composer })
+  await waitForOwnerChat(rig, id)
+  return `chat:${WILLY}:${id}`
+}
+
+export async function sendOwnerChat(
+  rig: QueuedMessageTestRig,
+  {
+    verified = true,
+    composer = verified,
+    words
+  }: { verified?: boolean; composer?: boolean; words?: string } = {}
+) {
   const message = sendMessage(
     WILLY,
     false,
     rig.store.requireWritableRecord(WILLY).lease.runtimeFence,
-    mintAgentSessionOperationId(Date.now())
+    mintAgentSessionOperationId(Date.now()),
+    words
   )
   expect(await rendererCall('agentSession.send', message, verified, composer)).toMatchObject({
     ok: true,
     result: { ok: true }
   })
+  return message.envelope.clientOperationId
+}
+
+export async function waitForOwnerChat(rig: QueuedMessageTestRig, id: string) {
   await eventually(async () => {
     const running = await readHostedRunningTurn(rig.host, WILLY)
-    expect(running?.messages.map(({ itemId }) => itemId)).toEqual([
-      agentJournalSubmissionKey(message.envelope.clientOperationId)
-    ])
+    expect(running?.messages.map(({ itemId }) => itemId)).toEqual([agentJournalSubmissionKey(id)])
   })
-  return `chat:${WILLY}:${message.envelope.clientOperationId}`
 }

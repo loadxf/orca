@@ -77,6 +77,15 @@ describe('BotController', () => {
     rmSync(osHome.dir, { recursive: true, force: true })
   })
 
+  it('refuses creation before writing a bot home when approval storage cannot be opened', async () => {
+    writeFileSync(forkStoreFile('bot-avatar-fixture'), '{')
+    await loadActiveForkStore('bot-avatar-fixture')
+
+    await expect(bots.create({ name: 'Fixture' })).rejects.toThrow()
+    expect(bots.list()).toEqual([])
+    expect(existsSync(botsRoot())).toBe(false)
+  })
+
   describe('avatar revision', () => {
     it('moves an earlier Willy default to F16 once, even after an interrupted profile save', async () => {
       const bot = await bots.create({ name: 'Willy', avatar: mascotAvatar('F06') })

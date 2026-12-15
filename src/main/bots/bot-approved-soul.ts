@@ -123,9 +123,20 @@ function decodeSoul(file: Awaited<ReturnType<typeof readRegisteredSoul>>): strin
   return text
 }
 
-export async function registerSeededBotSoul(botId: string, text: string): Promise<void> {
+export function requireBotSoulStore(): ForkStore {
   const store = getActiveForkStore()
-  if (store && !soulState(store, botId)) {
+  if (uncommittedStartup.has(store)) {
+    throw new Error('The approved SOUL store is unavailable. Retry in Soul settings.')
+  }
+  return store
+}
+
+export async function registerSeededBotSoul(
+  botId: string,
+  text: string,
+  store = requireBotSoulStore()
+): Promise<void> {
+  if (!soulState(store, botId)) {
     store.write(KIND, botId, { approved: { revision: randomUUID(), text } })
     await store.flush()
   }
@@ -172,10 +183,12 @@ export function saveApprovedBotSoul(options: {
   assertStillRegistered: () => void
 }): Promise<boolean> {
   const { bot, home, text, expectedRevision, matchesDisk, assertStillRegistered } = options
-  const store = getActiveForkStore()
+  const store = requireBotSoulStore()
   return runKeyedSerializedOperation(queues, bot.id, async () => {
+    if (requireBotSoulStore() !== store) {
+      throw new Error('The approved SOUL store changed. Retry in Soul settings.')
+    }
     if (
-      uncommittedStartup.has(store) ||
       (await canonicalBotHome(bot)) !== home ||
       approvedSoulRevision(bot.id, store) !== expectedRevision
     ) {

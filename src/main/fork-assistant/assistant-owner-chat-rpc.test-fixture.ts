@@ -201,14 +201,19 @@ export function sendMessage(
   sessionId: string,
   queued = false,
   fence = records.get(sessionId)?.lease.runtimeFence ?? 1,
-  operationId: string = randomUUID()
+  operationId: string = randomUUID(),
+  words?: string
 ) {
   return structuredAgentSessionMessageSendMutation({
     sessionId,
     clientOperationId: operationId,
     expectedRuntimeFence: fence,
     ...(queued ? { delivery: 'queue-if-active' } : {}),
-    body: { kind: 'message', role: 'user', blocks: ownerMessage.blocks }
+    body: {
+      kind: 'message',
+      role: 'user',
+      blocks: words === undefined ? ownerMessage.blocks : [{ type: 'text', text: words }]
+    }
   })
 }
 

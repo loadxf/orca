@@ -165,7 +165,7 @@ export function BotSoulEditor({
             disabled={saving}
             onChange={(event) => setDraft({ ...draft, text: event.target.value })}
           />
-          {(stale || saveError) && (
+          {view?.storeAvailable !== false && (stale || saveError) && (
             <p role="alert" className="text-xs text-destructive">
               {t(
                 'bots.soul.saveConflict',
@@ -197,6 +197,11 @@ export function BotSoulEditor({
             >
               {t('bots.soul.discardReview', 'Discard review')}
             </Button>
+            {local && view?.storeAvailable === false && (
+              <Button type="button" size="sm" variant="ghost" onClick={() => void refresh(true)}>
+                {t('settings.bots.retry', 'Retry')}
+              </Button>
+            )}
           </div>
         </div>
       ) : (

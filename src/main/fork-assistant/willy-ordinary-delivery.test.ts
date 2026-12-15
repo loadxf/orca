@@ -3,8 +3,9 @@ import { testState } from '../persistence/persistence-test-harness'
 import { expect, it, vi } from 'vitest'
 import { formatOrcaSessionAddress } from '../../shared/agent-session/identity/orca-session-address'
 import { activeProviderContext } from '../../shared/agent-session/conversation-context/agent-session-provider-context'
-import { isStandaloneWillyRequest } from './willy-clean-provider-context'
+import { willyComposerRequest } from './willy-clean-provider-context'
 import { assistantChatTaintTime } from './assistant-always-allow'
+import { eventually } from '../native-chat/agent-session-wire/host/testing/structured-agent-session-queued-message-rig-provider.test-fixture'
 import { RPC_PARAMS_BY_METHOD } from '../../shared/rpc-contract/rpc-params-catalog.generated'
 import { getMainHttpClient, setMainHttpClient } from '../network/http-client'
 import {
@@ -23,7 +24,9 @@ import {
   CODER,
   ownerChat,
   recipient,
-  scenario
+  scenario,
+  sendOwnerChat,
+  waitForOwnerChat
 } from './willy-owner-delivery.test-fixture'
 import { localCall } from './willy-owner-rpc-ingress.test-fixture'
 import { WILLY_ORDINARY_OPERATIONS } from './willy-ordinary-catalog'
@@ -33,14 +36,17 @@ vi.mock('../claude/agent-view/agent-view-service', () => ({
 }))
 
 it('does not turn a bare confirmation into a new authority-bearing request', () => {
-  expect(isStandaloneWillyRequest([{ type: 'text', text: 'Yes, please go ahead.' }])).toBe(false)
-  expect(isStandaloneWillyRequest([{ type: 'text', text: 'Set the branch prefix to none.' }])).toBe(
-    true
+  expect(willyComposerRequest([{ type: 'text', text: 'Yes, please go ahead.' }])).toBe(
+    'confirmation'
   )
+  expect(willyComposerRequest([{ type: 'text', text: 'Set the branch prefix to none.' }])).toBe(
+    'standalone'
+  )
+  expect(willyComposerRequest([{ type: 'text', text: '…' }])).toBeUndefined()
 })
 
 it.skipIf(process.platform !== 'win32')(
-  'gives the next verified owner request a new provider context in the same tainted chat',
+  'queues a verified mid-turn request until it can open a separate clean context',
   async () => {
     const { rig, finishWillyTurn } = await scenario()
     try {
@@ -53,22 +59,84 @@ it.skipIf(process.platform !== 'win32')(
       })
       expect(Number.isFinite(assistantChatTaintTime(WILLY))).toBe(true)
       await finishWillyTurn(opened)
-      const request = await ownerChat(rig)
+      const first = await sendOwnerChat(rig)
+      await waitForOwnerChat(rig, first)
       const newer = rig.store.requireWritableRecord(WILLY)
+      const firstThread = activeProviderContext(newer).head?.handle.nativeId
       expect(newer.sessionId).toBe(WILLY)
-      expect(activeProviderContext(newer).head?.handle.nativeId).not.toBe(before)
+      expect(firstThread).not.toBe(before)
       expect((await rig.submission(opened))?.dispatchState).toBe('accepted')
-      expect(await localCall('settings.update', { branchPrefix: 'none' })).toMatchObject({
+      const dispatched = rig.dispatch.mock.calls.length
+      const next = await sendOwnerChat(rig, { words: 'Set the branch prefix to none.' })
+      await rig.host.collaboratorsForTests().conversationDelivery.loop.wake(WILLY)
+      const change = () => localCall('settings.update', { branchPrefix: 'none' })
+      expect(await change()).toMatchObject({ ok: true })
+      const auditKey = (id: string) =>
+        createHash('sha256').update(`chat:${WILLY}:${id}`).digest('hex')
+      expect(readWillyAudit().filter(({ command }) => command === 'settings.update')).toEqual([
+        expect.objectContaining({ request: auditKey(first), result: 'succeeded' })
+      ])
+      expect(rig.dispatch.mock.calls).toHaveLength(dispatched)
+      expect((await rig.handoff(next))?.dispatchState).toBe('pending')
+      await finishWillyTurn(first)
+      await eventually(async () =>
+        expect((await rig.handoff(next))?.dispatchState).toBe('accepted')
+      )
+      await waitForOwnerChat(rig, await rig.handoffId(next))
+      expect(
+        activeProviderContext(rig.store.requireWritableRecord(WILLY)).head?.handle.nativeId
+      ).not.toBe(firstThread)
+      expect(rig.dispatch.mock.calls).toHaveLength(dispatched + 1)
+      expect(await change()).toMatchObject({
         ok: true,
         result: { settings: { branchPrefix: 'none' } }
       })
       expect(readWillyAudit()).toContainEqual(
         expect.objectContaining({
-          request: createHash('sha256').update(request).digest('hex'),
+          request: auditKey(next),
           command: 'settings.update',
           result: 'succeeded'
         })
       )
+    } finally {
+      await rig.dispose()
+    }
+  }
+)
+
+it.skipIf(process.platform !== 'win32').each([
+  ['trusted composer', true, false, true],
+  ['programmatic renderer', false, false, false],
+  ['tainted composer', true, true, false]
+] as const)(
+  'keeps a bare confirmation on legacy routes only (%s)',
+  async (_label, composer, tainted, shared) => {
+    const { rig } = await scenario()
+    try {
+      if (tainted) {
+        expect(await localCall('orchestration.check', { peek: true, unread: false })).toMatchObject(
+          { ok: true }
+        )
+      }
+      const id = await sendOwnerChat(rig, { composer, words: 'Yes, go ahead.' })
+      await waitForOwnerChat(rig, id)
+      const add = vi.spyOn(runtime, 'addRepo').mockResolvedValue({
+        id: 'confirmation-repo',
+        kind: 'folder',
+        path: testState.dir,
+        displayName: 'Fixture',
+        badgeColor: '',
+        addedAt: 1
+      })
+      const repo = await localCall('repo.add', { path: testState.dir, kind: 'folder' })
+      if (shared) {
+        expect(repo).toMatchObject({ ok: true, result: { repo: { id: 'confirmation-repo' } } })
+        expect(add).toHaveBeenCalledOnce()
+      } else {
+        expect(add).not.toHaveBeenCalled()
+      }
+      expect(await localCall('bots.fork.assistantSettings', undefined)).toMatchObject({ ok: false })
+      expect(readWillyAudit()).toEqual([])
     } finally {
       await rig.dispose()
     }

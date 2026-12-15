@@ -175,6 +175,24 @@ it('lets the trusted SOUL editor commit the submitted text and invalidates an ea
   expect(await readFile(join(folder, 'SOUL.md'), 'utf8')).toBe('Original\n')
 })
 
+it('reports unavailable approval storage before checking an editor write against disk', async () => {
+  const folder = botHomeFolder(assistant)
+  expect(isPathInsideOrEqual(tmpdir(), folder)).toBe(true)
+  await mkdir(folder, { recursive: true })
+  const file = join(folder, 'SOUL.md')
+  await writeFile(file, 'Original\n')
+  const flush = vi
+    .spyOn(store, 'flush')
+    .mockRejectedValueOnce(new Error('Synthetic storage failure'))
+  await expect(establishApprovedBotSouls([assistant])).rejects.toThrow('Synthetic storage failure')
+  const owner = assistantAskIpc()
+  const edit = { botId: assistant.id, content: 'Reviewed\n', revision: null, diskSignature: null }
+  await expect(owner('saveSoul', true, edit)).rejects.toThrow('approved SOUL store is unavailable')
+  expect(await readFile(file, 'utf8')).toBe('Original\n')
+  flush.mockRestore()
+  await establishApprovedBotSouls([assistant])
+})
+
 it('presents the active SOUL separately from a disk draft and refuses stale reviewed revisions', async () => {
   const folder = botHomeFolder(assistant)
   const file = join(folder, 'SOUL.md')

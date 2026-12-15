@@ -20,7 +20,7 @@ import {
   isLocalOwnerWindow,
   WILLY_BOT_ID
 } from '../../../../../fork-assistant/willy-owner-identity'
-import { isStandaloneWillyRequest } from '../../../../../fork-assistant/willy-clean-provider-context'
+import { willyComposerRequest } from '../../../../../fork-assistant/willy-clean-provider-context'
 
 /** Older clients wait past acceptance until handoff/rejection because they cannot show later failure.
  * Command-queued replies avoid request timeout; clients predating pending replies still wait for provider response. */
@@ -46,15 +46,16 @@ export async function sendStructuredAgentSessionForClient(
     !params.usageLimitContinuationOfTurnItemId
   const richInput =
     !!params.body.skills?.length || params.body.blocks.some(({ type }) => type !== 'text')
+  const request = ownerComposer && !richInput ? willyComposerRequest(params.body.blocks) : undefined
   const result = await host.send(structuredCallerFor(context), {
     ...params,
     body,
     userSend: true,
     assistantOwnerSend:
       assistantOwnerSend && bot.botId === WILLY_BOT_ID
-        ? ownerComposer && !richInput && isStandaloneWillyRequest(params.body.blocks)
+        ? request === 'standalone'
           ? 'local-owner'
-          : typedBy?.by === 'device' || (ownerComposer && richInput)
+          : typedBy?.by === 'device' || request === 'confirmation' || (ownerComposer && richInput)
             ? true
             : undefined
         : assistantOwnerSend

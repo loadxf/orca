@@ -19,7 +19,7 @@ import { recordedAssistantChatKind } from './assistant-chat-kind'
 import { assistantBotId } from './assistant-mark'
 import { WILLY_BOT_ID } from './willy-owner-identity'
 import { willyDelegation } from './willy-delegation'
-import { cleanWillyLaunch } from './willy-clean-provider-context'
+import { cleanWillyLaunch, taintedOwnerOpening } from './willy-clean-provider-context'
 
 import {
   consumeAssistantMailInput,
@@ -61,20 +61,19 @@ export function assistantProviderInputHooks(
     recordProviderInput: (sessionId, child, next, body, fresh = false) =>
       noteAssistantProviderInput(store, sessionId, child, next, body, fresh),
     holdsForCleanProvider: async (sessionId, child, next, readBody) => {
-      const taint = assistantChatTaintTime(sessionId)
       const record = store.getRecord(sessionId)
       if (
-        !Number.isFinite(taint) ||
+        !Number.isFinite(assistantChatTaintTime(sessionId)) ||
         !record ||
-        !usesAssistantProviderCredentials(record) ||
-        cleanWillyLaunch(sessionId, record.lease.ownerProcess?.spawnToken) === taint
+        child.startedFor === next.clientMessageId ||
+        !usesAssistantProviderCredentials(record)
       ) {
         return false
       }
       const body = await readBody()
       return (
         body?.kind === 'message' &&
-        (await assistantInputNeedsNewProvider(store, record, child, next, body))
+        (await taintedOwnerOpening(store, sessionId, next, body)) !== undefined
       )
     }
   }

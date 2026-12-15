@@ -8,7 +8,7 @@ import {
 // The bots on this computer, each homed in a folder workspace of the hidden Bots project group.
 import { BOT_IMPORT_REPLY_FILE } from '../../shared/bots/bot-import'
 import { starterSoul } from '../../shared/bot-soul'
-import { approvedBotRoster, registerSeededBotSoul } from './bot-approved-soul'
+import { approvedBotRoster, registerSeededBotSoul, requireBotSoulStore } from './bot-approved-soul'
 import { join } from 'node:path'
 import type { BotPictureRevision } from '../../shared/bot-avatar'
 import { type Bot, botFolderName } from '../../shared/bot-types'
@@ -171,6 +171,7 @@ export class BotController {
     origin: BotOrigin = {},
     beforeCreate?: () => void
   ): Promise<Bot> {
+    const approvalStore = requireBotSoulStore()
     const name = freeBotName(store.getBots(), input.name)
     const { reviewedSoul, ...source } = origin
     const soul = reviewedSoul ?? (input.seed ? proposalSoul(name, input.seed) : starterSoul(name))
@@ -193,7 +194,7 @@ export class BotController {
           )
       ))
     }
-    await registerSeededBotSoul(bot.id, soul)
+    await registerSeededBotSoul(bot.id, soul, approvalStore)
     const reply = input.importFrom?.reply?.trim()
     if (reply) {
       // The old bot's own words: read as data by the import, never sent as a turn.
