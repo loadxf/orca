@@ -1,6 +1,18 @@
 import { expect, it } from 'vitest'
 import { ConnectorPostAttempts } from './connector-post-attempts'
 
+it('confirms only the recorded account, thread and original delivery after posting', () => {
+  const attempts = new ConnectorPostAttempts(() => 20)
+  attempts.attempted('chat', 'post-1', 'thread-a')
+  expect(attempts.confirmedReply('chat', 'account-a', 'thread-a', 'delivery-a', 10)).toBe(false)
+  attempts.confirmed('chat', 'post-1', 'account-a', 'delivery-a')
+  expect(attempts.confirmedReply('chat', 'account-a', 'thread-a', 'delivery-a', 10)).toBe(true)
+  expect(attempts.confirmedReply('chat', 'account-a', 'thread-a', 'delivery-b', 10)).toBe(false)
+  expect(attempts.confirmedReply('chat', 'account-b', 'thread-a', 'delivery-a', 10)).toBe(false)
+  attempts.attempted('chat', 'post-1', 'thread-a')()
+  expect(attempts.confirmedReply('chat', 'account-a', 'thread-a', 'delivery-a', 10)).toBe(true)
+})
+
 // A refused post never stands as the chat's own answer, and taking it back never erases a later one.
 it('takes back only a refused attempt, leaving earlier and later ones', () => {
   let now = 10

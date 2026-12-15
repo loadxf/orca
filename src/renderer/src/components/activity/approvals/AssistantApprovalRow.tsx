@@ -34,7 +34,7 @@ export function AssistantApprovalRow({
         avatar={<ShieldCheck className="size-4" />}
         title={title}
         timestamp={ask.createdAt}
-        line={ask.draftReview?.destination ?? ask.summary}
+        line={ask.decisionUnavailable ?? ask.draftReview?.destination ?? ask.summary}
         contextIcon={null}
         context={t('bots.accessRequest.review', 'Review')}
         selected={open}

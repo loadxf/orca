@@ -21,6 +21,10 @@ import type { ConnectorResult } from './connector-cloud-request'
 import { capAnswer } from './connector-snapshot'
 import { outcomeSentence } from './connector-reply-outcome-sentence'
 import type { ConnectorReplyBody } from './connector-replies'
+import {
+  holdsConnectorDraft,
+  recordHeldConnectorForm
+} from '../fork-assistant/assistant-outside-connector-form'
 
 export type ConnectorReplyJournal = {
   read(sessionId?: string): Promise<JournalConnectorReplyRow[]>
@@ -83,13 +87,21 @@ type Filled = JournalConnectorReplyRow & { fill: NonNullable<JournalConnectorRep
 
 // A prose an older build kept whole is cut to the cap, with the note a cut answer carries, so one
 // huge answer still fits its event and holds back nothing behind it.
-const fitted = (row: Filled): Filled =>
-  row.fill.prose === undefined
-    ? row
-    : {
-        ...row,
-        fill: { ...row.fill, prose: capAnswer(row.fill.prose, JOURNAL_CONNECTOR_REPLY_PROSE_BYTES) }
-      }
+function fitted(row: Filled): Filled {
+  const { prose } = row.fill
+  if (prose === undefined) {
+    return row
+  }
+  // Older builds may have filled this row before shutting down, without sending it yet.
+  if (holdsConnectorDraft(row.sessionId, prose)) {
+    recordHeldConnectorForm(row.sessionId, prose)
+    return { ...row, fill: { ...row.fill, outcome: 'quiet', prose: undefined, links: undefined } }
+  }
+  return {
+    ...row,
+    fill: { ...row.fill, prose: capAnswer(prose, JOURNAL_CONNECTOR_REPLY_PROSE_BYTES) }
+  }
+}
 
 /** One event per conversation and answer, at most the contract's ids each. */
 export function replyEventsOf(rows: readonly Filled[]): ConnectorReplyEvent[] {

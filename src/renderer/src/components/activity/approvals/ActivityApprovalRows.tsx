@@ -122,7 +122,7 @@ export function ActivityApprovalRows({
   return (
     <>
       {approvals.assistant.map(({ ask, scope, phase }) =>
-        phase === 'waiting' ? (
+        phase === 'waiting' || phase === 'blocked' ? (
           <AssistantApprovalRow
             key={ask.id}
             ask={ask}

@@ -33,9 +33,9 @@ it('scopes identical asks and keeps unbound legacy drafts from sending', async (
     [OUTSIDE, outside],
     [FOREMAN, otherBot]
   ] as const) {
-    expect(invoke('listAsks', true, scopeFor(sessionId))).toMatchObject([{ id: ask.id }])
+    expect(await invoke('listAsks', true, scopeFor(sessionId))).toMatchObject([{ id: ask.id }])
   }
-  expect(invoke('listAsks', true, { ...scopeFor(OUTSIDE), botId: WILLY_ID })).toEqual([])
+  expect(await invoke('listAsks', true, { ...scopeFor(OUTSIDE), botId: WILLY_ID })).toEqual([])
   await expect(
     invoke('approveAsk', true, { id: outside.id, scope: scopeFor(OUTSIDE), version: 'stale' })
   ).resolves.toMatchObject({ ok: false })
@@ -45,7 +45,7 @@ it('scopes identical asks and keeps unbound legacy drafts from sending', async (
   expect(invoke('declineAsk', true, { id: outside.id, scope: scopeFor(OUTSIDE) })).toEqual({
     ok: true
   })
-  expect(invoke('listAsks', true, scopeFor(FOREMAN))).toEqual([])
+  expect(await invoke('listAsks', true, scopeFor(FOREMAN))).toEqual([])
   const legacy = queueAsk(
     {
       method: 'assistant.outsideReply',
@@ -57,8 +57,8 @@ it('scopes identical asks and keeps unbound legacy drafts from sending', async (
     store
   ).ask
   const homeScope = { hostId: 'local', botId: WILLY_ID }
-  expect(invoke('listAsks', true, scopeFor(OUTSIDE))).toEqual([])
-  expect(invoke('listAsks', true, homeScope)).toMatchObject([
+  expect(await invoke('listAsks', true, scopeFor(OUTSIDE))).toEqual([])
+  expect(await invoke('listAsks', true, homeScope)).toMatchObject([
     { id: legacy.id, approvalUnavailable: expect.stringContaining('Check the original') }
   ])
   await expect(

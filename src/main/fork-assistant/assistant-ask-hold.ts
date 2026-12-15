@@ -42,7 +42,12 @@ export type AskFirstRule = {
   /** Who the call reaches, for narrowing "always allow" by person; absent: it names no recipients. */
   recipients?: (params: unknown, snapshot: unknown) => string[]
   /** Carries out an approved ask itself, instead of running the stored command as the owner. */
-  run?: (ask: AssistantAsk) => Promise<{ ok: true; line: string } | { ok: false; message: string }>
+  run?: (
+    ask: AssistantAsk
+  ) => Promise<
+    | { ok: true; line: string }
+    | { ok: false; message: string; preEffect?: 'retry' | 'refused'; uncertain?: true }
+  >
 }
 
 const RULES = new Map<string, AskFirstRule>()

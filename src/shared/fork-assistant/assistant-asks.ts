@@ -1,7 +1,14 @@
 // Plan 5.2 and 17 (A19): an ask is a command the assistant made that waits for the owner's OK. Orca
 // keeps a copy of exactly what would be done; the assistant hears "queued for your owner".
 
-export type AssistantAskStatus = 'waiting' | 'running' | 'done' | 'failed' | 'declined' | 'stale'
+export type AssistantAskStatus =
+  | 'waiting'
+  | 'running'
+  | 'interrupted'
+  | 'done'
+  | 'failed'
+  | 'declined'
+  | 'stale'
 
 export type AssistantAskOrigin = {
   hostId: 'local'
@@ -37,6 +44,8 @@ export type AssistantAsk = {
   outcome?: string
   /** Desktop read projection. A draft without send proof can still be declined. */
   approvalUnavailable?: string
+  /** No decision is safe while another claim owns the effect or its result is unknown. */
+  decisionUnavailable?: string
 }
 
 /** A line of the assistant's activity list (plan 5.6). */
@@ -45,6 +54,7 @@ export type AssistantActivity = {
   at: number
   /** What happened and why, in one line. */
   line: string
+  sourceKey?: string
   /** A file it changed, and what it held before (null: it didn't exist). `added`: the text it
    *  appended, the only thing undo removes; `afterHash`: the file right after a whole-file change,
    *  so undo refuses once anything else changed it. */

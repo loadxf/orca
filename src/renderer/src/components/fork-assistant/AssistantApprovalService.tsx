@@ -12,7 +12,7 @@ import { useAssistantAsks, type AssistantAskChoice } from './use-assistant-asks'
 type Observation = {
   scope: Extract<AssistantAskScope, { botId: string }>
   ask: AssistantAsk
-  phase: 'waiting' | 'unconfirmed' | AssistantAskChoice
+  phase: 'waiting' | 'blocked' | 'unconfirmed' | AssistantAskChoice
 }
 const EMPTY: readonly Observation[] = []
 const AssistantApprovals = createContext(EMPTY)
@@ -28,7 +28,11 @@ function BotApprovalObservation({
   const rows = useMemo(() => {
     const scope = { hostId: 'local' as const, botId }
     return [
-      ...asks.map((ask) => ({ scope, ask, phase: 'waiting' as const })),
+      ...asks.map((ask) => ({
+        scope,
+        ask,
+        phase: ask.decisionUnavailable ? ('blocked' as const) : ('waiting' as const)
+      })),
       ...inFlight.map(({ ask, choice }) => ({ scope, ask, phase: choice })),
       ...unconfirmed.map((ask) => ({ scope, ask, phase: 'unconfirmed' as const }))
     ]

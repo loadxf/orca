@@ -199,19 +199,23 @@ export default function ActivityInbox({
       recomputeOn([seenVersion], () => {
         const all: ActivityInboxEntry[] = [...agentEntries]
         for (const [botKey, botState] of itemsByBot) {
-          const { items } = botState
+          const { items, seen } = botState
           const bot = countedBotsByKey.get(botKey)
           if (!bot) {
             continue
           }
           for (const item of items ?? []) {
+            const key = itemEntryKey(bot, item)
+            if (!isNewToYou(bot, item, seen) && opened?.key !== key) {
+              continue
+            }
             all.push({
               kind: 'item',
-              key: itemEntryKey(bot, item),
+              key,
               at: item.lastActivityAt,
               bot,
               item,
-              todo: true
+              ...(seen === null ? { todo: true as const } : {})
             })
           }
         }

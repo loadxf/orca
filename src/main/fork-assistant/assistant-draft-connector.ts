@@ -7,15 +7,13 @@ import { SIGNED_OUT } from '../connector-cloud/connector-cloud-request'
 import type { ConnectorTransport } from '../connector-cloud/connector-machine'
 import { chatPaneKey } from '../external-conversations/external-conversation-chat'
 import { connectorPostAttempts } from '../external-conversations/connector-post-attempts'
-import { forkBotHomeChat } from '../fork-bots/fork-session-bot'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
-import { isAssistantOutsideChat } from './assistant-chat-kind'
-import { assistantBotId } from './assistant-mark'
 import { ownerCall, type AskCall } from './assistant-owner-call'
-import { readOutsideForm } from './assistant-outside-form'
 
 // Local connector post attempts are only observable during this host process.
 export const connectorDraftProcess = randomUUID()
+export const OUTSIDE_CONNECTOR_REPLY_SENT =
+  'A reply to the original connector request was already posted.'
 
 type Delivery = Omit<AgentJournalConnectorDelivery, 'carried'>
 export type OutsideConnectorTarget = Delivery & { openedAt: number }
@@ -28,15 +26,6 @@ type ApprovedConnectorDraft = OutsideConnectorTarget & { sessionId: string; botI
 export const approvedOutsideConnector = new AsyncLocalStorage<
   ApprovedConnectorDraft & { isLatest: () => Promise<boolean> }
 >()
-
-export function holdsConnectorDraft(sessionId: string, prose: string): boolean {
-  const assistant = assistantBotId()
-  const home = assistant ? forkBotHomeChat(assistant) : null
-  return (
-    isAssistantOutsideChat(sessionId, undefined, (id) => id === home) &&
-    Boolean(readOutsideForm(prose).reply)
-  )
-}
 
 export function connectorDraftTransport(
   cloud: ConnectorCloud,
@@ -67,10 +56,23 @@ export function outsideConnectorDraftRefusal(
     target.bot?.botId !== draft.botId ||
     target.key.source !== source ||
     target.key.externalId !== externalId ||
-    runtime.getConnectorCloud()?.signedInAccount() !== draft.account ||
-    (target.turnId !== null && target.answerDeliveryId !== draft.deliveryId)
+    runtime.getConnectorCloud()?.signedInAccount() !== draft.account
   ) {
     return 'Orca could not verify the original connector thread. Check that thread before replying manually.'
+  }
+  if (
+    connectorPostAttempts.confirmedReply(
+      paneKey,
+      draft.account,
+      externalId,
+      draft.deliveryId,
+      draft.openedAt
+    )
+  ) {
+    return OUTSIDE_CONNECTOR_REPLY_SENT
+  }
+  if (target.turnId !== null && target.answerDeliveryId !== draft.deliveryId) {
+    return 'The original connector request has changed. Check the thread before replying.'
   }
   return connectorPostAttempts.since(paneKey, draft.openedAt, undefined, externalId)
     ? 'A reply may have been posted already. Check the original connector thread before replying.'
@@ -86,7 +88,7 @@ export async function runApprovedOutsideConnector(
 ) {
   const refusal = outsideConnectorDraftRefusal(runtime, draft)
   if (refusal) {
-    return { ok: false as const, message: refusal }
+    return { ok: false as const, message: refusal, preEffect: 'refused' as const }
   }
   const response = await approvedOutsideConnector.run({ ...draft, isLatest }, () =>
     call('connector.act', {
@@ -96,12 +98,20 @@ export async function runApprovedOutsideConnector(
     })
   )
   if (!response.ok) {
-    return response
+    return { ...response, uncertain: true as const }
   }
   const { data } = ConnectorActionResponse.safeParse(response.result)
   if (!data?.ok) {
+    if (data?.refusal && data.refusal !== 'post_uncertain') {
+      return {
+        ok: false as const,
+        message: data.message ?? 'The connector did not accept the reply.',
+        preEffect: data.refusal === 'not_connected' ? ('retry' as const) : ('refused' as const)
+      }
+    }
     return {
       ok: false as const,
+      uncertain: true as const,
       message:
         data?.message ??
         'Orca could not confirm the reply. Check the connector thread before trying again.'

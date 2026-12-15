@@ -19,12 +19,20 @@ import { ownerCall } from './assistant-owner-call'
 import {
   connectorDraftKey,
   connectorDraftProcess,
+  outsideConnectorDraftRefusal,
+  type OutsideConnectorTarget,
   runApprovedOutsideConnector
 } from './assistant-draft-connector'
 
 export const OUTSIDE_DRAFT_RECOVERY =
   'Orca could not verify where to send this draft. Check the original request or thread, then send the reply manually if it still needs an answer.'
 export const OUTSIDE_REPLY_ALREADY_SENT = 'A reply to this request was already sent.'
+export const OUTSIDE_DRAFT_HOST_UNAVAILABLE = {
+  ok: false,
+  message:
+    'Orca could not open the original chat yet. Nothing was sent. Review it again when the host is available.',
+  preEffect: 'retry'
+} as const
 
 export type OutsideMailTarget = { id: string; mailbox: string; peerConversationId?: string }
 export type OutsideMailAction = OutsideMailTarget & { kind: 'mail'; text: string }
@@ -94,89 +102,153 @@ export function outsideMailDraftRefusal(
   return null
 }
 
-export async function runApprovedOutsideReply(
+type ReplyRefusal = { ok: false; message: string; preEffect: 'retry' | 'refused' }
+type CheckedReply = { ok: true; text: string } & (
+  | { kind: 'mail'; draft: ApprovedDraft }
+  | {
+      kind: 'connector'
+      draft: OutsideConnectorTarget & { sessionId: string; botId: string }
+      isLatest: () => Promise<boolean>
+    }
+)
+
+const refuseReply = (
+  message: string,
+  preEffect: ReplyRefusal['preEffect'] = 'refused'
+): ReplyRefusal => ({ ok: false, message, preEffect })
+
+/** Owner-visible eligibility and execution use the same journal and route checks. */
+export async function checkOutsideReply(
   runtime: OrcaRuntimeService,
-  { id, params, origin, draftTurn }: AssistantAsk
-) {
+  { params, origin, draftTurn }: AssistantAsk
+): Promise<CheckedReply | ReplyRefusal> {
   const sessionId = origin?.sessionId
-  const isHome = (sessionId: string) =>
-    runtime.bots.list().some((bot) => bot.chatSessionId === sessionId)
+  const isHome = (id: string) => runtime.bots.list().some((bot) => bot.chatSessionId === id)
   if (
     !origin ||
     !sessionId ||
     !draftTurn ||
     !isAssistantOutsideChat(sessionId, undefined, isHome) ||
-    forkBotOfSession(sessionId)?.botId !== origin.botId
-  ) {
-    return { ok: false as const, message: 'Orca could not verify this draft’s original chat.' }
-  }
-  const reads = await getStructuredAgentSessionHost()?.journalReads(sessionId)
-  const proposal = reads && (await readOutsideTurnForm(reads, draftTurn.turnId, draftTurn))
-  const mail = proposal?.mail
-  const text = proposal?.form.reply
-  if (
-    !proposal ||
-    !text ||
+    forkBotOfSession(sessionId)?.botId !== origin.botId ||
     !params ||
     typeof params !== 'object' ||
-    !('text' in params) ||
-    params.text !== text ||
     !('kind' in params)
   ) {
-    return {
-      ok: false as const,
-      message: 'The original draft turn is no longer available in this chat.'
-    }
+    return refuseReply(OUTSIDE_DRAFT_RECOVERY)
   }
-  if (params.kind === 'connector') {
-    const connector = proposal.connector
-    if (
-      !connector ||
-      !('processId' in params) ||
-      params.processId !== connectorDraftProcess ||
-      !('deliveryId' in params) ||
-      params.deliveryId !== connector.deliveryId ||
-      connectorDraftKey(connector) !== draftTurn.destinationKey
-    ) {
-      return { ok: false as const, message: OUTSIDE_DRAFT_RECOVERY }
+  try {
+    // A resolved mail reply stays hidden even after its original journal has gone away.
+    const mailRoute =
+      params.kind === 'mail' ? outsideMailReviewRoute(runtime, { params, origin, draftTurn }) : null
+    if (mailRoute?.refusal) {
+      return refuseReply(mailRoute.refusal)
     }
-    return runApprovedOutsideConnector(
-      runtime,
-      { ...connector, sessionId, botId: origin.botId },
-      text,
-      async () => (await reads?.promptItem('last'))?.itemId === proposal.openerItemId
+    if (!getStructuredAgentSessionHost()) {
+      await runtime.ensureStructuredAgentSessionHost()
+    }
+    const reads = await getStructuredAgentSessionHost()?.journalReads(sessionId)
+    if (!reads) {
+      return OUTSIDE_DRAFT_HOST_UNAVAILABLE
+    }
+    const proposal = await readOutsideTurnForm(reads, draftTurn.turnId, draftTurn)
+    const text = proposal?.form.reply
+    if (!proposal || !text || !('text' in params) || params.text !== text) {
+      return refuseReply('The exact original draft is no longer available. Nothing was sent.')
+    }
+    if (params.kind === 'connector') {
+      const connector = proposal.connector
+      if (
+        !connector ||
+        !('processId' in params) ||
+        params.processId !== connectorDraftProcess ||
+        !('deliveryId' in params) ||
+        params.deliveryId !== connector.deliveryId ||
+        connectorDraftKey(connector) !== draftTurn.destinationKey
+      ) {
+        return refuseReply(OUTSIDE_DRAFT_RECOVERY)
+      }
+      const draft = { ...connector, sessionId, botId: origin.botId }
+      const refusal = outsideConnectorDraftRefusal(runtime, draft)
+      if (refusal) {
+        return refuseReply(refusal)
+      }
+      const isLatest = async () =>
+        (await reads.promptItem('last'))?.itemId === proposal.openerItemId
+      return (await isLatest())
+        ? { ok: true, kind: 'connector', text, draft, isLatest }
+        : refuseReply(
+            'The original request is no longer the latest in this chat. Check the thread before replying.'
+          )
+    }
+    if (
+      !mailRoute ||
+      !proposal.mail ||
+      proposal.mail.id !== mailRoute.draft.id ||
+      proposal.mail.mailbox !== mailRoute.draft.mailbox
+    ) {
+      return refuseReply(OUTSIDE_DRAFT_RECOVERY)
+    }
+    return { ok: true, kind: 'mail', text, draft: mailRoute.draft }
+  } catch {
+    return refuseReply(
+      'Orca could not verify the original draft yet. Nothing was sent. Review it again when the host is available.',
+      'retry'
     )
   }
+}
+
+function outsideMailReviewRoute(
+  runtime: OrcaRuntimeService,
+  { params, origin, draftTurn }: Pick<AssistantAsk, 'params' | 'origin' | 'draftTurn'>
+): { draft: ApprovedDraft; refusal: string | null } | null {
   if (
+    !draftTurn ||
+    !origin ||
+    !params ||
+    typeof params !== 'object' ||
+    !('kind' in params) ||
     params.kind !== 'mail' ||
-    !mail ||
-    mail.id !== draftTurn.destinationKey ||
     !('id' in params) ||
-    params.id !== mail.id ||
+    params.id !== draftTurn.destinationKey ||
     !('mailbox' in params) ||
-    params.mailbox !== mail.mailbox
+    typeof params.mailbox !== 'string'
   ) {
-    return { ok: false as const, message: OUTSIDE_DRAFT_RECOVERY }
+    return null
   }
-  const db = runtime.getOrchestrationDb()
   const peerConversationId = 'peerConversationId' in params ? params.peerConversationId : undefined
   if (peerConversationId !== undefined && typeof peerConversationId !== 'string') {
-    return { ok: false as const, message: 'Orca could not verify the original mail route.' }
+    return null
   }
-  const draft = { ...mail, botId: origin.botId, sessionId, peerConversationId }
-  const refusal = outsideMailDraftRefusal(db, db.getMessageById(draft.id), draft)
-  if (refusal) {
-    return { ok: false as const, message: refusal }
+  const { destinationKey: id } = draftTurn
+  const draft = {
+    id,
+    mailbox: params.mailbox,
+    peerConversationId,
+    botId: origin.botId,
+    sessionId: origin.sessionId ?? undefined
   }
+  const db = runtime.getOrchestrationDb()
+  return { draft, refusal: outsideMailDraftRefusal(db, db.getMessageById(id), draft) }
+}
+
+export async function runApprovedOutsideReply(runtime: OrcaRuntimeService, ask: AssistantAsk) {
+  const checked = await checkOutsideReply(runtime, ask)
+  if (!checked.ok) {
+    return checked
+  }
+  if (checked.kind === 'connector') {
+    return runApprovedOutsideConnector(runtime, checked.draft, checked.text, checked.isLatest)
+  }
+  const { draft, text } = checked
   const result = await approvedOutsideMail.run(draft, () =>
-    ownerCall(runtime, sessionId)('orchestration.reply', { id: mail.id, body: text })
+    ownerCall(runtime, draft.sessionId)('orchestration.reply', { id: draft.id, body: text })
   )
   return result.ok
     ? {
         ok: true as const,
-        line: peerConversationId
-          ? `Your owner approved ${id}; Orca queued the reply for the paired Orca.`
-          : `Your owner approved ${id}; the reply was sent.`
+        line: draft.peerConversationId
+          ? `Your owner approved ${ask.id}; Orca queued the reply for the paired Orca.`
+          : `Your owner approved ${ask.id}; the reply was sent.`
       }
-    : result
+    : { ...result, uncertain: true as const }
 }

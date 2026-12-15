@@ -16,7 +16,7 @@ import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire
 import { writeInChat } from '../bots/bot-chat-status-line'
 import { getActiveForkStore } from '../fork-store/fork-store'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
-import { queueAsk } from './assistant-ask-store'
+import { heldMessage, queueAsk } from './assistant-ask-store'
 import { runtimeAskAnnouncer } from './assistant-ask-announce'
 import type { AskFirstRule } from './assistant-ask-hold'
 import { ownerCall } from './assistant-owner-call'
@@ -30,6 +30,7 @@ import { ownerCalendarToday } from './assistant-owner-calendar'
 import { readOutsideTurnForm } from './assistant-outside-turn-form'
 import {
   OUTSIDE_DRAFT_RECOVERY,
+  OUTSIDE_DRAFT_HOST_UNAVAILABLE,
   OUTSIDE_REPLY_ALREADY_SENT,
   type OutsideMailAction,
   outsideMailDraftRefusal,
@@ -129,7 +130,9 @@ export async function actOnOutsideForm(
     if (queued.repeat === null) {
       announce(queued.ask)
     }
-    if (queued.repeat !== 'declined' && queued.ask.origin?.sessionId === sessionId) {
+    if (queued.repeat === 'interrupted' || queued.repeat === 'declined') {
+      done.push(heldMessage(queued))
+    } else if (queued.ask.origin?.sessionId === sessionId) {
       done.push(`asked you: ${queued.ask.id}`)
     }
   }
@@ -295,15 +298,13 @@ export const OUTSIDE_ASK_RULES: Readonly<Record<string, AskFirstRule>> = {
   [OUTSIDE_REPLY]: {
     summary: () => '',
     run: async (ask) =>
-      active
-        ? runApprovedOutsideReply(active, ask)
-        : { ok: false, message: 'Orca is not ready to send yet.' }
+      active ? runApprovedOutsideReply(active, ask) : OUTSIDE_DRAFT_HOST_UNAVAILABLE
   },
   [OUTSIDE_HANDOFF]: {
     summary: () => '',
     run: async (ask) => {
       if (!active) {
-        return { ok: false, message: 'Orca is not ready to send yet.' }
+        return OUTSIDE_DRAFT_HOST_UNAVAILABLE
       }
       const params = strings(ask.params)
       const result = await ownerCall(active)('orchestration.send', {

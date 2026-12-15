@@ -7,11 +7,16 @@
 // Chats kept; past this many, the longest idle goes first. Each keeps its newest posts only.
 const MAX_CHATS = 1000
 const MAX_ATTEMPTS = 32
+type PostAttempt = {
+  at: number
+  conversation?: string
+  confirmed?: { account: string; deliveryId: string }
+}
 
 export class ConnectorPostAttempts {
   /** Per chat, each post (by its id; a check of a queued post sends the same one): when it was first
    *  tried, and the thread (external id) it went to. */
-  private readonly attempts = new Map<string, Map<unknown, { at: number; conversation?: string }>>()
+  private readonly attempts = new Map<string, Map<unknown, PostAttempt>>()
 
   constructor(private readonly now: () => number = Date.now) {}
 
@@ -19,8 +24,7 @@ export class ConnectorPostAttempts {
    *  outright. */
   attempted(paneKey: string, postId?: string, conversation?: string): () => void {
     const key = postId ?? {}
-    const chat =
-      this.attempts.get(paneKey) ?? new Map<unknown, { at: number; conversation?: string }>()
+    const chat = this.attempts.get(paneKey) ?? new Map<unknown, PostAttempt>()
     this.attempts.delete(paneKey)
     this.attempts.set(paneKey, chat)
     if (!chat.has(key)) {
@@ -33,8 +37,37 @@ export class ConnectorPostAttempts {
       this.attempts.delete(this.attempts.keys().next().value!)
     }
     return () => {
-      chat.delete(key)
+      if (!chat.get(key)?.confirmed) {
+        chat.delete(key)
+      }
     }
+  }
+
+  confirmed(paneKey: string, postId: string, account: string, deliveryId: string): void {
+    const tried = this.attempts.get(paneKey)?.get(postId)
+    if (tried) {
+      tried.confirmed = { account, deliveryId }
+    }
+  }
+
+  confirmedReply(
+    paneKey: string,
+    account: string,
+    conversation: string,
+    deliveryId: string,
+    at: number
+  ): boolean {
+    for (const tried of this.attempts.get(paneKey)?.values() ?? []) {
+      if (
+        tried.at >= at &&
+        tried.conversation === conversation &&
+        tried.confirmed?.account === account &&
+        tried.confirmed.deliveryId === deliveryId
+      ) {
+        return true
+      }
+    }
+    return false
   }
 
   /** Whether the chat tried a post, not taken back, from `at` to `until` (its turn's start and end),

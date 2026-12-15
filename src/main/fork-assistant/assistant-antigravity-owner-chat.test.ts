@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import { setStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { FakeAcpChild } from '../acp/process/testing/acp-scripted-connection.test-fixture'
 import { eventually } from '../native-chat/agent-session-wire/host/testing/structured-agent-session-queued-message-rig-provider.test-fixture'
 import {
@@ -319,7 +320,7 @@ it('publishes an outside draft and rejects it after a direct reply from the veri
     })
     const invoke = assistantAskIpc()
     const scope = { hostId: 'local', sessionId: OUTSIDE }
-    expect(invoke('listAsks', true, scope)).toMatchObject([{ id: draft.id }])
+    expect(await invoke('listAsks', true, scope)).toMatchObject([{ id: draft.id }])
     const owner = await chat.opened(
       1,
       await chat.send(DESKTOP_RPC_CALLER, false, false, 'Reply that pickup was rescheduled.')
@@ -338,7 +339,7 @@ it('publishes an outside draft and rejects it after a direct reply from the veri
     respond(owner.child, 1, 'BEGIN REPLY\nA second reply was never requested.\nEND REPLY')
     owner.finish()
     await marker.promise
-    expect(invoke('listAsks', true, scope)).toEqual([])
+    expect(await invoke('listAsks', true, scope)).toEqual([])
     await expect(
       invoke('approveAsk', true, { id: draft.id, version: draft.fingerprint, scope })
     ).resolves.toMatchObject({ ok: false })
@@ -430,12 +431,20 @@ it('sends the exact fenced draft once and tells the next owner turn it was sent'
     const invoke = assistantAskIpc()
     const scope = { hostId: 'local', sessionId: OUTSIDE }
     const [draft] = waitingAsks(store)
-    expect(invoke('listAsks', true, scope)).toMatchObject([{ params: { text: answer } }])
-    const approved = await invoke('approveAsk', true, {
+    expect(await invoke('listAsks', true, scope)).toMatchObject([{ params: { text: answer } }])
+    const request = {
       id: draft.id,
       version: draft.fingerprint,
       scope
-    })
+    }
+    setStructuredAgentSessionHost(null)
+    await expect(invoke('approveAsk', true, request)).resolves.toMatchObject({ ok: false })
+    expect(waitingAsks(store)).toMatchObject([{ id: draft.id, status: 'waiting' }])
+    expect(
+      db.db.prepare('SELECT body FROM messages WHERE reply_to = ?').all(question.message.id)
+    ).toEqual([])
+    setStructuredAgentSessionHost(chat.rig.host)
+    const approved = await invoke('approveAsk', true, request)
     expect(approved, JSON.stringify(approved)).toMatchObject({ ok: true })
     expect(
       db.db.prepare('SELECT body FROM messages WHERE reply_to = ?').all(question.message.id)
@@ -449,6 +458,26 @@ it('sends the exact fenced draft once and tells the next owner turn it was sent'
     expect(context).toContain('explicitly requests a new follow-up')
     expect(context).toContain('  echo ready')
     owner.finish()
+    await outsideTurnSettled(chat)
+    const followUp = await chat.opened(
+      2,
+      await chat.send(DESKTOP_RPC_CALLER, false, false, 'Send a new reply asking for confirmation.')
+    )
+    const requestedReply = 'Can you confirm?'
+    await expect(
+      call(
+        'orchestration.reply',
+        { id: question.message.id, body: requestedReply },
+        OUTSIDE,
+        LOCAL_CLI_RPC_CALLER,
+        OUTSIDE,
+        followUp.token
+      )
+    ).resolves.toMatchObject({ ok: true, result: { message: { body: requestedReply } } })
+    expect(
+      db.db.prepare('SELECT body FROM messages WHERE reply_to = ?').all(question.message.id)
+    ).toEqual(expect.arrayContaining([{ body: answer }, { body: requestedReply }]))
+    followUp.finish()
     await outsideTurnSettled(chat)
   } finally {
     unsubscribe()

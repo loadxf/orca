@@ -182,7 +182,7 @@ it('refuses a changed thread or nested connector refusal and never sends a draft
     ok: true,
     value: { ok: false, refusal: 'not_connected', message: 'Connection unavailable' }
   })
-  await expect(approve()).resolves.toEqual({ ok: false, message: 'Connection unavailable' })
+  await expect(approve()).resolves.toMatchObject({ ok: false, preEffect: 'retry' })
   postConnectorAction.mockResolvedValueOnce({
     ok: true,
     value: { ok: true, result: { queued: true } }

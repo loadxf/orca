@@ -10,6 +10,7 @@ import { publishBots } from '@/lib/bot-catalog-snapshot'
 import { Toaster } from '@/components/ui/sonner'
 import { NativeChatComposer } from '@/components/native-chat/composer/NativeChatComposer'
 import type { NativeChatComposerHandle } from '@/components/native-chat/composer/native-chat-composer-types'
+import type { NativeChatStructuredComposerTransport } from '@/components/native-chat/composer/submit/native-chat-structured-composer-transport'
 import {
   askMatchesScope,
   type AssistantAsk,
@@ -42,6 +43,22 @@ const CHAT = 'fixture-outside-chat'
 const DRAFT =
   'The pickup moved to 3:30 PM at the north gate. Please confirm whether the crew can meet the revised time.\n\nThe loading instructions are unchanged.'
 const RECIPIENT = 'orca_session_id:8e4ffa74-7bc6-4bb0-884c-eb5215556cf4'
+const COMPOSER: NativeChatStructuredComposerTransport = {
+  capturePresentation: () => () => true,
+  send: () => false,
+  dispatchCommand: async () => ({ handled: false, accepted: false, error: null }),
+  optionsSurface: {
+    getSnapshot: () => [],
+    setOption: async () => ({ snapshot: [] }),
+    invokeAction: async () => ({ snapshot: [] }),
+    subscribe: () => () => {}
+  },
+  optionSnapshot: [],
+  onError: () => {},
+  runtime: 'local',
+  sessionId: CHAT,
+  runtimeEnvironmentId: null
+}
 
 function setup(): void {
   useAppStore.setState((state) => ({
@@ -161,7 +178,7 @@ function NeedsYou(): React.JSX.Element {
   const [query, setQuery] = useState('')
   return (
     <>
-      <span ref={setTooltip} />
+      <span ref={setTooltip} className="sr-only" />
       <SidebarAgentsList
         readFilter="all"
         setReadFilter={() => {}}
@@ -207,6 +224,7 @@ function ApprovalSurfaces({ narrow = false }: { narrow?: boolean }): React.JSX.E
                       paneKey={`tab:${CHAT}`}
                       targetPtyId={null}
                       agent="claude"
+                      structuredTransport={COMPOSER}
                     />
                   </div>
                 </section>

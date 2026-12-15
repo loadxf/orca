@@ -11,6 +11,10 @@ import { getActiveForkStore, type ForkStore } from '../fork-store/fork-store'
 import { recordActivity } from './assistant-activity'
 
 const ASK = 'assistant.ask'
+const activeClaims = new WeakMap<ForkStore, Set<string>>()
+export const ASK_CHECK_OUTCOME =
+  'Orca could not confirm whether this request took effect. Check the original destination before taking another action.'
+const ASK_ALREADY_RUNNING = 'An equivalent request is in progress.'
 
 function stable(value: unknown): string {
   if (Array.isArray(value)) {
@@ -34,21 +38,59 @@ function isAsk(value: unknown): value is AssistantAsk {
 }
 
 export function readAsks(store: ForkStore = getActiveForkStore()): AssistantAsk[] {
-  return store
+  const asks = store
     .list(ASK)
     .map((record) => record.value)
     .filter(isAsk)
+  return asks.map((ask) => {
+    if (ask.status !== 'running' || activeClaims.get(store)?.has(ask.id)) {
+      return ask
+    }
+    const interrupted = { ...ask, status: 'interrupted' as const, outcome: ASK_CHECK_OUTCOME }
+    store.write(ASK, ask.id, interrupted)
+    return interrupted
+  })
 }
 
-export type QueuedAsk = { ask: AssistantAsk; repeat: 'waiting' | 'running' | 'declined' | null }
+export type QueuedAsk = {
+  ask: AssistantAsk
+  repeat: 'waiting' | 'running' | 'interrupted' | 'declined' | null
+}
 
 function sameOrigin(a: AssistantAsk['origin'], b: AssistantAsk['origin']): boolean {
   return a?.hostId === b?.hostId && a?.botId === b?.botId && a?.sessionId === b?.sessionId
 }
 
+function sameEffect(
+  a: Pick<AssistantAsk, 'draftTurn' | 'method' | 'fingerprint'>,
+  b: AssistantAsk
+): boolean {
+  return a.draftTurn || b.draftTurn
+    ? a.method === b.method && a.draftTurn?.destinationKey === b.draftTurn?.destinationKey
+    : a.fingerprint === b.fingerprint
+}
+
+function exactVersion(ask: Pick<AssistantAsk, 'method' | 'draftTurn' | 'params'>): string {
+  const { params } = ask
+  return askFingerprint(
+    ask.method,
+    ask.draftTurn
+      ? [
+          ask.draftTurn.destinationKey,
+          params && typeof params === 'object' && 'text' in params ? params.text : params
+        ]
+      : params
+  )
+}
+
 function closeWaitingCopies(store: ForkStore, ask: AssistantAsk, outcome: string): void {
   for (const copy of readAsks(store)) {
-    if (copy.id !== ask.id && copy.fingerprint === ask.fingerprint && copy.status === 'waiting') {
+    if (
+      copy.id !== ask.id &&
+      copy.status === 'waiting' &&
+      sameEffect(ask, copy) &&
+      (ask.status !== 'declined' || exactVersion(ask) === exactVersion(copy))
+    ) {
       store.write(ASK, copy.id, { ...copy, status: 'stale', outcome })
     }
   }
@@ -63,6 +105,9 @@ export function heldMessage({ ask, repeat }: QueuedAsk): string {
   }
   if (repeat === 'running') {
     return `Your owner already approved ${ask.id}. Orca is handling it. Don't retry it.`
+  }
+  if (repeat === 'interrupted') {
+    return `${ASK_CHECK_OUTCOME} Do not repeat ${ask.id} or do it another way.`
   }
   return `Not done yet: your owner approves this first. Orca queued it as ${ask.id} ("${ask.summary}") and will note their answer in this chat. Don't retry it or do it another way.`
 }
@@ -84,13 +129,20 @@ export function queueAsk(
   store: ForkStore = getActiveForkStore(),
   now = Date.now()
 ): QueuedAsk {
-  const fingerprint = askFingerprint(input.method, input.draftTurn?.destinationKey ?? input.params)
-  const same = readAsks(store).filter((ask) => ask.fingerprint === fingerprint)
-  const running = same.find(
-    (ask) => ask.status === 'running' && (input.draftTurn || sameOrigin(ask.origin, input.origin))
-  )
+  const fingerprint = exactVersion(input)
+  const same = readAsks(store).filter((ask) => sameEffect({ ...input, fingerprint }, ask))
+  const running = same.find((ask) => ask.status === 'running' || ask.status === 'interrupted')
   if (running) {
-    return { ask: running, repeat: 'running' }
+    return { ask: running, repeat: running.status === 'running' ? 'running' : 'interrupted' }
+  }
+  const declined = same.find(
+    (ask) =>
+      ask.status === 'declined' &&
+      now - (ask.answeredAt ?? 0) < ASSISTANT_ASK_DECLINE_MEMORY_MS &&
+      exactVersion(ask) === fingerprint
+  )
+  if (declined) {
+    return { ask: declined, repeat: 'declined' }
   }
   const waiting = same.find(
     (ask) =>
@@ -113,13 +165,6 @@ export function queueAsk(
     }
     store.write(ASK, waiting.id, { ...waiting, status: 'stale' })
   }
-  const declined = same.find(
-    (ask) =>
-      ask.status === 'declined' && now - (ask.answeredAt ?? 0) < ASSISTANT_ASK_DECLINE_MEMORY_MS
-  )
-  if (declined) {
-    return { ask: declined, repeat: 'declined' }
-  }
   const ask: AssistantAsk = {
     ...input,
     id: `ask-${randomUUID().slice(0, 8)}`,
@@ -130,6 +175,23 @@ export function queueAsk(
   store.write(ASK, ask.id, ask)
   recordActivity({ line: `Asked you first (${ask.id}): ${ask.summary}` }, store, now)
   return { ask, repeat: null }
+}
+
+/** Interrupted claims stay visible for verification without offering to repeat the effect. */
+export function reviewAsks(store: ForkStore = getActiveForkStore()): AssistantAsk[] {
+  const all = readAsks(store)
+  const waiting = waitingAsks(store)
+  const blocked = all.filter((ask) => ask.status === 'running' || ask.status === 'interrupted')
+  return [...waiting, ...blocked].map((ask) => {
+    const claim = blocked.find((candidate) => sameEffect(ask, candidate))
+    return claim
+      ? {
+          ...ask,
+          decisionUnavailable:
+            claim.status === 'interrupted' ? ASK_CHECK_OUTCOME : ASK_ALREADY_RUNNING
+        }
+      : ask
+  })
 }
 
 /** The asks waiting for an answer, oldest first; an unanswered one past a week goes stale. */
@@ -167,13 +229,22 @@ export function claimAsk(
     ask.method === 'bots.createOffer' ||
     now - ask.createdAt >= ASSISTANT_ASK_STALE_MS ||
     readAsks(store).some(
-      (copy) => copy.status === 'running' && copy.fingerprint === ask.fingerprint
+      (copy) =>
+        (copy.status === 'running' || copy.status === 'interrupted') && sameEffect(ask, copy)
     )
   ) {
     return null
   }
   const status: AssistantAskStatus = answer === 'approve' ? 'running' : 'declined'
   const claimed = { ...ask, status, answeredAt: now }
+  if (status === 'running') {
+    let ids = activeClaims.get(store)
+    if (!ids) {
+      ids = new Set()
+      activeClaims.set(store, ids)
+    }
+    ids.add(id)
+  }
   store.write(ASK, id, claimed)
   if (answer === 'decline') {
     closeWaitingCopies(store, claimed, 'An identical request was declined.')
@@ -184,20 +255,17 @@ export function claimAsk(
 
 export function finishAsk(
   id: string,
-  status: Extract<AssistantAskStatus, 'done' | 'failed'>,
+  status: Extract<AssistantAskStatus, 'done' | 'failed' | 'interrupted' | 'waiting'>,
   outcome: string,
   store: ForkStore = getActiveForkStore(),
   mayHaveActed = true
 ): void {
   const ask = store.read(ASK, id)
-  if (isAsk(ask)) {
+  if (isAsk(ask) && ask.status === 'running' && activeClaims.get(store)?.delete(id)) {
     store.write(ASK, id, { ...ask, status, outcome })
-    if (mayHaveActed) {
+    if (mayHaveActed && (status === 'done' || status === 'failed')) {
       closeWaitingCopies(store, ask, 'An identical request was approved.')
     }
-    recordActivity(
-      { line: `You approved ${id}: ${status === 'done' ? 'done' : `not done (${outcome})`}` },
-      store
-    )
+    recordActivity({ line: `You approved ${id}: ${status === 'done' ? 'done' : outcome}` }, store)
   }
 }

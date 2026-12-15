@@ -57,8 +57,10 @@ export function AssistantAskReview({
       ) : (
         <p className="wrap-anywhere text-sm text-foreground">{ask.summary}</p>
       )}
-      {ask.approvalUnavailable ? (
-        <p className="text-xs text-muted-foreground">{ask.approvalUnavailable}</p>
+      {ask.decisionUnavailable || ask.approvalUnavailable ? (
+        <p className="text-xs text-muted-foreground">
+          {ask.decisionUnavailable ?? ask.approvalUnavailable}
+        </p>
       ) : null}
       <details className="text-xs text-muted-foreground">
         <summary className="w-fit cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground">
@@ -68,26 +70,28 @@ export function AssistantAskReview({
           {`${ask.method}\n${JSON.stringify(ask.params, null, 2)}`}
         </pre>
       </details>
-      <div className="flex flex-wrap justify-end gap-1.5">
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          className="h-auto min-h-8 min-w-0 max-w-full whitespace-normal wrap-anywhere focus-visible:ring-foreground"
-          onClick={() => onAnswer('decline')}
-        >
-          {t('fork.assistant.asks.decline', 'Decline')}
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          className="h-auto min-h-8 min-w-0 max-w-full whitespace-normal wrap-anywhere focus-visible:ring-foreground"
-          disabled={Boolean(ask.approvalUnavailable)}
-          onClick={() => onAnswer('approve')}
-        >
-          {t('fork.assistant.asks.approve', 'Approve')}
-        </Button>
-      </div>
+      {!ask.decisionUnavailable ? (
+        <div className="flex flex-wrap justify-end gap-1.5">
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="h-auto min-h-8 min-w-0 max-w-full whitespace-normal wrap-anywhere focus-visible:ring-foreground"
+            onClick={() => onAnswer('decline')}
+          >
+            {t('fork.assistant.asks.decline', 'Decline')}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            className="h-auto min-h-8 min-w-0 max-w-full whitespace-normal wrap-anywhere focus-visible:ring-foreground"
+            disabled={Boolean(ask.approvalUnavailable)}
+            onClick={() => onAnswer('approve')}
+          >
+            {t('fork.assistant.asks.approve', 'Approve')}
+          </Button>
+        </div>
+      ) : null}
     </div>
   )
 }
@@ -114,7 +118,7 @@ export function AssistantAsksSection({
         className={cn('min-w-0 rounded-md border bg-card', className)}
       >
         <h3 id={headingId} className="px-3 py-2 text-sm font-medium">
-          {asks.length
+          {asks.some((ask) => !ask.decisionUnavailable)
             ? t('fork.assistant.asks.title', 'Waiting for your OK')
             : t('fork.assistant.asks.decisionTitle', 'Approval decisions')}
         </h3>
@@ -126,7 +130,12 @@ export function AssistantAsksSection({
             </Button>
           </div>
         ) : null}
-        <ul className="max-h-64 divide-y divide-border overflow-y-auto scrollbar-sleek">
+        <ul
+          className={cn(
+            'divide-y divide-border',
+            asks.length > 1 && 'max-h-80 overflow-y-auto scrollbar-sleek'
+          )}
+        >
           {asks.map((ask) => (
             <li key={ask.id} className="min-w-0 space-y-2 px-3 py-2">
               <h4 className="text-sm font-medium">{assistantAskTitle(ask)}</h4>

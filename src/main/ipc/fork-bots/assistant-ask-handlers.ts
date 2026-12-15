@@ -7,7 +7,7 @@ import {
   type AssistantAskAnswer
 } from '../../../shared/fork-assistant/assistant-asks'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
-import { claimAsk, readAsks, waitingAsks } from '../../fork-assistant/assistant-ask-store'
+import { claimAsk, readAsks } from '../../fork-assistant/assistant-ask-store'
 import { noteAskInChat } from '../../fork-assistant/assistant-ask-announce'
 import { notifyForkBotsChanged } from '../../fork-bots/fork-bots-changed'
 import { runApprovedAsk } from '../../fork-assistant/assistant-ask-run'
@@ -28,14 +28,9 @@ import {
   lastProviderCheck
 } from '../../fork-assistant/assistant-provider-check'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
-import {
-  OUTSIDE_DRAFT_RECOVERY,
-  OUTSIDE_REPLY_ALREADY_SENT,
-  outsideMailDraftRefusal
-} from '../../fork-assistant/assistant-draft-mail'
-import { connectorDraftProcess } from '../../fork-assistant/assistant-draft-connector'
+import { OUTSIDE_DRAFT_RECOVERY } from '../../fork-assistant/assistant-draft-mail'
+import { assistantAskReviews, unboundOutsideDraft } from '../../fork-assistant/assistant-ask-review'
 import { assistantBotId } from '../../fork-assistant/assistant-mark'
-import { OUTSIDE_REPLY } from '../../fork-assistant/assistant-outside-turns'
 import { forkBotOfSession } from '../../fork-bots/fork-session-bot'
 import { isTrustedUIRenderer } from '../ui'
 import { readAgentSessionRecordStore } from '../../runtime/orchestration/addressing/session-lineage/structured-session-lineage'
@@ -79,73 +74,17 @@ function askScope(runtime: OrcaRuntimeService, raw: unknown) {
     askMatchesScope(ask, { botId: bot.id, sessionId }, bot.chatSessionId ?? null, assistantBotId())
 }
 
-function unboundDraft(ask: AssistantAsk): boolean {
-  if (ask.method !== OUTSIDE_REPLY) {
-    return false
-  }
-  const { params } = ask
-  return (
-    !ask.origin?.sessionId ||
-    !ask.draftTurn ||
-    !params ||
-    typeof params !== 'object' ||
-    !('kind' in params) ||
-    (params.kind === 'connector'
-      ? !('processId' in params) || params.processId !== connectorDraftProcess
-      : params.kind !== 'mail' || !('mailbox' in params) || typeof params.mailbox !== 'string')
-  )
-}
-
-function draftMailRefusal(runtime: OrcaRuntimeService, ask: AssistantAsk): string | null {
-  const { params } = ask
-  if (
-    ask.method !== OUTSIDE_REPLY ||
-    !ask.draftTurn ||
-    !ask.origin ||
-    !params ||
-    typeof params !== 'object' ||
-    !('kind' in params) ||
-    params.kind !== 'mail' ||
-    !('mailbox' in params) ||
-    typeof params.mailbox !== 'string'
-  ) {
-    return null
-  }
-  const id = ask.draftTurn.destinationKey
-  const db = runtime.getOrchestrationDb()
-  const original = db.getMessageById(id)
-  return outsideMailDraftRefusal(db, original, {
-    id,
-    botId: ask.origin.botId,
-    sessionId: ask.origin.sessionId ?? undefined,
-    mailbox: params.mailbox,
-    ...('peerConversationId' in params && typeof params.peerConversationId === 'string'
-      ? { peerConversationId: params.peerConversationId }
-      : {})
-  })
-}
-
 export function registerAssistantAskHandlers(
   ipc: IpcHandleRegistrar,
   runtime: OrcaRuntimeService | undefined
 ): void {
-  ipc.handle('forkBots:listAsks', (event: IpcMainInvokeEvent, scope: unknown): AssistantAsk[] => {
-    const matches = runtime && fromOwnerWindow(event) ? askScope(runtime, scope) : null
-    return runtime && matches
-      ? waitingAsks().flatMap((ask) => {
-          if (!matches(ask)) {
-            return []
-          }
-          const refusal = unboundDraft(ask)
-            ? OUTSIDE_DRAFT_RECOVERY
-            : draftMailRefusal(runtime, ask)
-          if (refusal === OUTSIDE_REPLY_ALREADY_SENT) {
-            return []
-          }
-          return [refusal ? { ...ask, approvalUnavailable: refusal } : ask]
-        })
-      : []
-  })
+  ipc.handle(
+    'forkBots:listAsks',
+    async (event: IpcMainInvokeEvent, scope: unknown): Promise<AssistantAsk[]> => {
+      const matches = runtime && fromOwnerWindow(event) ? askScope(runtime, scope) : null
+      return runtime && matches ? assistantAskReviews(runtime, matches) : []
+    }
+  )
   ipc.handle('forkBots:listActivity', (event: IpcMainInvokeEvent) =>
     fromMainFrame(event) ? readActivity().slice(0, 50) : []
   )
@@ -254,7 +193,7 @@ export function registerAssistantAskHandlers(
     if (
       choice === 'approve' &&
       matches &&
-      readAsks().some((row) => row.id === id && matches(row) && unboundDraft(row))
+      readAsks().some((row) => row.id === id && matches(row) && unboundOutsideDraft(row))
     ) {
       return { ok: false, message: OUTSIDE_DRAFT_RECOVERY }
     }
@@ -281,7 +220,7 @@ export function registerAssistantAskHandlers(
       .then((line): Answer => {
         noteAskInChat(ask, line)
         const ran = readAsks().find((entry) => entry.id === ask.id)
-        return ran?.status === 'failed' ? { ok: false, message: line } : { ok: true }
+        return ran?.status === 'done' ? { ok: true } : { ok: false, message: line }
       })
       .finally(notifyForkBotsChanged)
   }

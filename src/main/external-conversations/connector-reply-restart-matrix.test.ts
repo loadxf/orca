@@ -3,9 +3,15 @@ import type { AgentJournalConnectorClaim } from '../../shared/agent-session/jour
 import { agentJournalSubmissionKey } from '../../shared/agent-session/journal/agent-session-journal-item-key'
 import type { AgentJournalMessageItem } from '../../shared/agent-session/journal/agent-session-journal-types'
 
-import type { ConnectorReplyCutJournal } from '../connector-cloud/connector-reply-outbox'
+import type {
+  ConnectorReplyCutJournal,
+  ConnectorReplyEvent
+} from '../connector-cloud/connector-reply-outbox'
 import { conversationReplyFill } from './external-conversation-reply-fill'
 import * as assistantChatKind from '../fork-assistant/assistant-chat-kind'
+import * as forkStore from '../fork-store/fork-store'
+import { ForkStore } from '../fork-store/fork-store'
+import { readActivity } from '../fork-assistant/assistant-activity'
 
 import { connectorReplyTurnStamps } from '../../shared/agent-session/journal/journal-connector-reply-turn'
 import { ConnectorReplyOutbox, replyEventsOf } from '../connector-cloud/connector-reply-outbox'
@@ -26,6 +32,106 @@ import {
 // admission writer, recovery and fill, a fake clock. Each case asserts the rows' durable outcome.
 
 installReplyMatrix()
+
+it.each([
+  ['open reply', 'BEGIN REPLY\nprivate text'],
+  ['two replies', 'BEGIN REPLY\nprivate one\nEND REPLY\nBEGIN REPLY\nprivate two\nEND REPLY'],
+  ['labeled reply', 'BEGIN REPLY to Dispatch\nprivate text\nEND REPLY'],
+  ['stray closing marker', 'END REPLY\nprivate text'],
+  ['oversized reply', `BEGIN REPLY\n${'x'.repeat(12_001)}\nEND REPLY`],
+  [
+    'owner-only material',
+    'BEGIN NOTE\nprivate detail\nEND NOTE\nBEGIN TASK\ninternal reminder\nEND TASK'
+  ],
+  ['nested form', 'BEGIN NOTE\nBEGIN REPLY\nprivate text\nEND REPLY\nEND NOTE']
+])('keeps %s private in live fill and restart recovery', async (_label, prose) => {
+  const outside = vi.spyOn(assistantChatKind, 'isAssistantOutsideChat').mockReturnValue(true)
+  const store = ForkStore.inMemory()
+  const installed = vi.spyOn(forkStore, 'getActiveForkStore').mockReturnValue(store)
+  try {
+    const p = start({ bot: true })
+    admit(p.db, 'live-form', asked('live'))
+    admit(p.db, 'recovered-form', asked('recovered'))
+    await p.fillTurn({
+      sessionId: 'chat-1',
+      turnItemId: 'item:live',
+      stamps: [stampOf('live')],
+      outcome: 'success',
+      prose,
+      bot: true,
+      links: []
+    })
+    p.show([
+      p.message('recovered-form'),
+      ...p.turn('item:recovered', 'recovered-form', 'completed', prose)
+    ])
+    await p.recovery.boot()
+    expect(p.outcomes()).toEqual({
+      live: { outcome: 'quiet', head: 'live' },
+      recovered: { outcome: 'quiet', head: 'recovered' }
+    })
+    const [notice, duplicate] = readActivity(store)
+    expect(notice.line).toMatch(/check the original thread/i)
+    expect(notice.line).not.toContain('private detail')
+    expect(duplicate).toBeUndefined()
+  } finally {
+    installed.mockRestore()
+    outside.mockRestore()
+  }
+})
+
+it.each([true, false])(
+  'withholds a stored pre-upgrade form when the outbox feature is %s',
+  async (outbox) => {
+    const outside = vi.spyOn(assistantChatKind, 'isAssistantOutsideChat').mockReturnValue(true)
+    const store = ForkStore.inMemory()
+    const installed = vi.spyOn(forkStore, 'getActiveForkStore').mockReturnValue(store)
+    try {
+      const before = start()
+      admit(before.db, 'legacy-send', asked('legacy-outbox'))
+      await before.journal.fillOutcomes([
+        {
+          account: 'account-a',
+          deliveryId: 'legacy-outbox',
+          answerDeliveryId: 'legacy-outbox',
+          outcome: 'answered',
+          prose: 'BEGIN NOTE\nOwner-only material.\nEND NOTE'
+        }
+      ])
+      before.db.close()
+      const after = start()
+      const events: ConnectorReplyEvent[] = []
+      const posts: ConnectorReplyBody[] = []
+      const sender = new ConnectorReplyOutbox('account-a', () => after.journal, {
+        owed: () => {},
+        wake: () => {},
+        route: () => ({
+          outbox,
+          client: {
+            hostName: () => 'synthetic-host',
+            push: (pushed) => {
+              events.push(...pushed)
+            },
+            post: async (body) => {
+              posts.push(body)
+              return { ok: true, value: {} }
+            }
+          }
+        })
+      })
+      await sender.drain()
+      sender.retire()
+      expect(posts).toEqual([])
+      expect(events.map(({ outcome, prose }) => ({ outcome, prose }))).toEqual(
+        outbox ? [{ outcome: 'quiet', prose: undefined }] : []
+      )
+      expect(readActivity(store)).toHaveLength(1)
+    } finally {
+      installed.mockRestore()
+      outside.mockRestore()
+    }
+  }
+)
 
 it('keeps a recovered outside draft out of the automatic connector outbox', async () => {
   const outside = vi.spyOn(assistantChatKind, 'isAssistantOutsideChat').mockReturnValue(true)

@@ -3,7 +3,7 @@
 // acted on; the assistant can ask again.
 import type { AssistantAsk } from '../../shared/fork-assistant/assistant-asks'
 import { askFirstRule } from './assistant-ask-hold'
-import { finishAsk } from './assistant-ask-store'
+import { ASK_CHECK_OUTCOME, finishAsk } from './assistant-ask-store'
 import type { AskCall } from './assistant-owner-call'
 import { getActiveForkStore, type ForkStore } from '../fork-store/fork-store'
 
@@ -13,18 +13,49 @@ export async function runApprovedAsk(
   call: AskCall,
   store: ForkStore = getActiveForkStore()
 ): Promise<string> {
+  try {
+    // A restarted host must know that this effect could have started.
+    await store.flush()
+  } catch {
+    const line =
+      'Orca could not save the approval. Nothing was sent or run. Review the request again.'
+    finishAsk(ask.id, 'waiting', line, store, false)
+    return line
+  }
   const rule = askFirstRule(ask.method)
-  const changed = await rule
-    ?.recheck?.(ask, call)
-    .catch((error: unknown) => `Orca couldn't check it: ${String(error)}`)
+  let changed: string | null | undefined
+  try {
+    changed = await rule?.recheck?.(ask, call)
+  } catch {
+    const line =
+      'Orca could not check the request. Nothing was sent or run. Review it again when the host is available.'
+    finishAsk(ask.id, 'waiting', line, store, false)
+    return line
+  }
   if (changed) {
     finishAsk(ask.id, 'failed', changed, store, false)
     return `Your owner approved ${ask.id}, but ${changed} It was not done; ask again if it still matters.`
   }
-  const result = await (rule?.run ? rule.run(ask) : call(ask.method, ask.params)).catch(
-    (error: unknown) => ({ ok: false as const, message: String(error) })
-  )
+  const result = await (rule?.run ? rule.run(ask) : call(ask.method, ask.params)).catch(() => ({
+    ok: false as const,
+    message: ASK_CHECK_OUTCOME,
+    uncertain: true as const
+  }))
   if (!result.ok) {
+    if ('preEffect' in result && result.preEffect) {
+      finishAsk(
+        ask.id,
+        result.preEffect === 'retry' ? 'waiting' : 'failed',
+        result.message,
+        store,
+        false
+      )
+      return result.message
+    }
+    if ('uncertain' in result && result.uncertain) {
+      finishAsk(ask.id, 'interrupted', result.message, store, false)
+      return result.message
+    }
     finishAsk(ask.id, 'failed', result.message, store)
     return `Your owner approved ${ask.id} (${ask.summary}), but it failed: ${result.message}`
   }

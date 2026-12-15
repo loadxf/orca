@@ -19,7 +19,10 @@ import type { ConnectorWorkLink } from '../../shared/connector-work-link-contrac
 import { connectorReplyWords } from '../../shared/agent-session/journal/journal-connector-reply-turn'
 import { isSlackDirectMessage } from '../../shared/connectors/slack-direct-message'
 import type { TurnLeave } from './external-conversation-thread-leaves'
-import { holdsConnectorDraft } from '../fork-assistant/assistant-draft-connector'
+import {
+  holdsConnectorDraft,
+  recordHeldConnectorForm
+} from '../fork-assistant/assistant-outside-connector-form'
 export type { SlackMirrorTurn } from './slack-mirror'
 
 export type ChatTurnEnd = {
@@ -85,7 +88,9 @@ export function endMirroredTurn(end: ChatTurnEnd, mirrored: SlackMirrorTurn): vo
       ...end.turnFor(read),
       origin: 'local',
       mirror: true,
-      ...(message && !isQuietBotResult(message) ? { lastAssistantMessage: message } : {}),
+      ...(message && !isQuietBotResult(message) && !heldConnectorForm(end.news.sessionId, read)
+        ? { lastAssistantMessage: message }
+        : {}),
       ...(end.news.outcome === 'failure'
         ? { failure: connectorFailure(read.failure, end.agent) }
         : {})
@@ -214,6 +219,9 @@ export function legacyTurnWords(
   replied: Exclude<RepliedTurnEnd, 'told'>,
   reply: string | undefined
 ): string | null {
+  if (heldConnectorForm(link.sessionId, turn)) {
+    return null
+  }
   const message = turn.lastAssistantMessage
   const words =
     replied === 'not-covered' && message && ownerDmAnswer(link, turn)
@@ -267,17 +275,23 @@ function ownerDmAnswer(link: ExternalConversationLink, turn: EndedChatTurn): boo
 /** The words a turn's end carries: a bot's quiet marker carries none, however many turns it ended. */
 export function turnReply(link: ExternalConversationLink, turn: EndedChatTurn): string | undefined {
   const message = turn.lastAssistantMessage
+  if (heldConnectorForm(link.sessionId, turn)) {
+    return undefined
+  }
   if (!link.bot || !message) {
     return message
   }
-  const opener = turn.opener?.body
-  const draft =
-    !turn.turnToolsRan &&
-    opener?.kind === 'message' &&
-    opener.origin === 'connector' &&
-    opener.asker?.role !== 'owner' &&
-    holdsConnectorDraft(link.sessionId, turn.turnBotProse ?? message)
-  return draft || isQuietBotResult(message) ? undefined : message
+  return isQuietBotResult(message) ? undefined : message
+}
+
+function heldConnectorForm(sessionId: string, turn: EndedChatTurn): boolean {
+  const text = [turn.turnBotProse, turn.lastAssistantMessage].find(
+    (prose) => typeof prose === 'string' && holdsConnectorDraft(sessionId, prose)
+  )
+  if (text) {
+    recordHeldConnectorForm(sessionId, text)
+  }
+  return Boolean(text)
 }
 
 /** How a retry of the turn is asked, only when one request opened it (or a continuation of one cut
