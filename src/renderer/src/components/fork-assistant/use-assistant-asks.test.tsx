@@ -25,6 +25,7 @@ it('drops an expired review across read failure and reconnect', async () => {
     kind: 'send-outside',
     summary: 'Review a reply',
     params: { text: 'Thanks for the update.' },
+    chatSessionId: 'chat-a',
     origin: { ...scope, sessionId: 'chat-a' },
     fingerprint: 'reviewed-reply',
     createdAt: now,
