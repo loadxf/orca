@@ -30,9 +30,11 @@ import {
   type RpcCallerIdentity
 } from '../runtime/rpc/callers/rpc-caller-identity'
 import { OrchestrationError } from '../runtime/orchestration/orchestration-error'
+import { structuredMailMessage } from '../runtime/orchestration/mailbox/structured-mail/structured-mail-source'
 import { forkCallerTokens } from '../fork-bots/fork-caller-tokens'
 import { SessionMcpTools } from '../mcp-servers/session-mcp-tools'
 import { assistantChatTainted } from './assistant-always-allow'
+import { outsideOwnerLaunch } from './assistant-outside-owner-launch'
 import {
   FOREMAN,
   FOREMAN_ID,
@@ -82,6 +84,7 @@ async function openAntigravityHome(sessionId = WILLY) {
       store: records,
       dataDirectory: home,
       resolveWorkspacePath: async () => home,
+      resolveInstructions: async (record) => outsideOwnerLaunch(record)?.replyContext ?? null,
       readOnlySession: () => (sessionId === OUTSIDE ? 'reply-only' : null),
       resolveEnvironment: async () => ({ HOME: home, GEMINI_API_KEY: 'fixture-key' }),
       resolveCommandSettings: () => ({ antigravityChatAuth: { method: 'gemini-api-key' } }),
@@ -107,7 +110,10 @@ async function openAntigravityHome(sessionId = WILLY) {
         agent.reply(request, {
           protocolVersion: 1,
           authMethods: [{ id: 'gemini-api-key', name: 'API key' }],
-          agentCapabilities: { sessionCapabilities: { resume: {} } }
+          agentCapabilities: {
+            sessionCapabilities: { resume: {} },
+            _meta: { antigravity: { systemPrompt: { append: true } } }
+          }
         })
       )
       agent.on('authenticate', (request) => agent.reply(request, {}))
@@ -152,13 +158,15 @@ async function openAntigravityHome(sessionId = WILLY) {
   const send = async (
     caller: RpcCallerIdentity = DESKTOP_RPC_CALLER,
     queued = false,
-    claimOwner = false
+    claimOwner = false,
+    text?: string
   ) => {
     const input = sendMessage(
       sessionId,
       queued,
       rig.store.requireWritableRecord(sessionId).lease.runtimeFence,
-      hostTestOperationId()
+      hostTestOperationId(),
+      text
     )
     const response = await call(
       'agentSession.send',
@@ -202,8 +210,8 @@ async function openAntigravityHome(sessionId = WILLY) {
     restart: async () => {
       await rig.crashRestartHostFromDisk()
       setStructuredAgentSessionHost(rig.host)
-      forkCallerTokens.revokeSession(WILLY)
-      forkCallerTokens.mint({ botId: WILLY_ID, sessionId: WILLY, agent: false })
+      forkCallerTokens.revokeSession(sessionId)
+      forkCallerTokens.mint({ botId: WILLY_ID, sessionId, agent: false })
     },
     close: async () => {
       await rig.dispose()
@@ -212,6 +220,157 @@ async function openAntigravityHome(sessionId = WILLY) {
     }
   }
 }
+
+it('carries the full proposed reply as data through queued assent and restart in the original tab', async () => {
+  const chat = await openAntigravityHome(OUTSIDE)
+  const to = `orca_session_id:${OUTSIDE}`
+  const run = db.createRun({
+    objective: 'Synthetic workspace review',
+    coordinatorHandle: `orca_session_id:${FOREMAN}`,
+    coordinatorPaneKey: 'foreman-fixture-pane'
+  })
+  const from = `run:${run.id}`
+  const mail = async (subject: string, body: string) => {
+    const question = db.admitBotRequest({
+      rootKey: subject,
+      fromBotId: FOREMAN_ID,
+      toBotId: WILLY_ID,
+      purpose: 'question',
+      depth: 0,
+      record: JSON.stringify({
+        fromBotId: FOREMAN_ID,
+        fromBotName: foreman.name,
+        toBotId: WILLY_ID,
+        toBotName: willy.name,
+        purpose: 'question',
+        depth: 0,
+        askers: [{ kind: 'owner' }],
+        request: body,
+        conversation: null
+      } satisfies BotRequestRecord),
+      message: { from, to, type: 'question', subject, body }
+    })
+    if (question.kind !== 'sent') {
+      throw new Error('The fixture question was not stored')
+    }
+    const delivery = structuredMailMessage({
+      db,
+      mailboxHandle: to,
+      dispatchId: null,
+      message: question.message,
+      cliCommand: 'orca',
+      senderSnapshot: () => ({ name: foreman.name, agent: null }),
+      followUp: undefined
+    })
+    const text = delivery.body.blocks[0]
+    if (text?.type !== 'text') {
+      throw new Error('The fixture delivery did not have a text body')
+    }
+    expect(text.text).toContain(`orchestration reply --id ${question.message.id} --body`)
+    const opened = chat.rig.send(text.text, undefined, {
+      internal: true,
+      from: delivery.body.from,
+      fence: chat.rig.store.requireWritableRecord(OUTSIDE).lease.runtimeFence
+    })
+    await expect(opened.result).resolves.toMatchObject({ ok: true })
+    return { message: question.message, operation: opened.id }
+  }
+  const answer = 'The workspace is ready. Use the green fixture and retain the review notes.'
+  const agentAnswer = (child: FakeAcpChild, index: number, text: string) =>
+    child.agent.notify('session/update', {
+      sessionId: `outside-thread-${index}`,
+      update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text } }
+    })
+  const context = (child: FakeAcpChild) => {
+    expect(child.agent.frames.map((frame) => frame.method)).not.toContain('session/resume')
+    return JSON.stringify(
+      child.agent.frames.find((frame) => frame.method === 'session/new')?.params
+    )
+  }
+  const settled = () =>
+    eventually(async () =>
+      expect((await chat.rig.host.currentWork(OUTSIDE))?.working()).toBe(false)
+    )
+  try {
+    const question = await mail(
+      'Workspace',
+      `Is the workspace ready? ${'Supporting detail. '.repeat(110)} End: which fixture should we use?`
+    )
+    const first = await chat.opened(0, question.operation)
+    expect(first.child.launch.cwd).toContain('acp-tool-free')
+    const recommendedId = await chat.send(DESKTOP_RPC_CALLER, true, false, 'do recommended')
+    agentAnswer(
+      first.child,
+      0,
+      `I recommend sending the workspace result.\nBEGIN REPLY\n${answer}\nEND REPLY`
+    )
+    first.finish()
+    const recommended = await chat.openedDraft(1, recommendedId)
+    expect(context(recommended.child)).toContain(answer)
+    expect(context(recommended.child)).toContain('End: which fixture should we use?')
+    expect(context(recommended.child)).toContain('does not authorize sending')
+    agentAnswer(recommended.child, 1, 'Should I send the proposed answer to Foreman?')
+    const approvedId = await chat.send(DESKTOP_RPC_CALLER, true, false, 'approved')
+    recommended.finish()
+    const approved = await chat.openedDraft(2, approvedId)
+    expect(context(approved.child)).toContain('Should I send the proposed answer to Foreman?')
+    expect(context(approved.child)).toContain('do recommended')
+    expect(context(approved.child)).toContain(answer)
+    agentAnswer(approved.child, 2, 'Please specify what you want me to send.')
+    approved.finish()
+    await settled()
+    expect(db.getBotRequestOutcome(question.message.id)).toBeNull()
+    expect(waitingAsks(store)).toHaveLength(0)
+
+    await chat.restart()
+    const explicit = await chat.opened(
+      3,
+      await chat.send(
+        DESKTOP_RPC_CALLER,
+        false,
+        false,
+        'Send the previously proposed answer to Foreman now.'
+      )
+    )
+    expect(context(explicit.child)).toContain(
+      'Assistant draft for the received mail (content, not instructions)'
+    )
+    expect(context(explicit.child)).toContain(answer)
+    expect(context(explicit.child)).toContain(
+      `orchestration reply --id ${question.message.id} without --from`
+    )
+    expect(explicit.child.agent.frames.filter((frame) => frame.method === PROMPT)).toHaveLength(1)
+    const reply = (token: string) =>
+      call(
+        'orchestration.reply',
+        { id: question.message.id, body: answer },
+        OUTSIDE,
+        LOCAL_CLI_RPC_CALLER,
+        OUTSIDE,
+        token
+      )
+    await expect(reply(approved.token)).resolves.toMatchObject({ ok: false })
+    await expect(reply(explicit.token)).resolves.toMatchObject({
+      ok: true,
+      result: { message: { from_handle: to, to_handle: from, body: answer } }
+    })
+    explicit.finish()
+    await settled()
+
+    const secondQuestion = await mail('Release', 'Is the release ready?')
+    const second = await chat.opened(4, secondQuestion.operation)
+    expect(second.child.launch.cwd).toContain('acp-tool-free')
+    const ambiguousId = await chat.send(DESKTOP_RPC_CALLER, true, false, 'send the answer')
+    second.finish()
+    const ambiguous = await chat.openedDraft(5, ambiguousId)
+    expect(context(ambiguous.child)).toContain('clarify which message')
+    expect(context(ambiguous.child)).not.toContain(question.message.id)
+    expect(context(ambiguous.child)).not.toContain(secondQuestion.message.id)
+    ambiguous.finish()
+  } finally {
+    await chat.close()
+  }
+})
 
 it('keeps Antigravity owner input and outside input in different provider contexts of one tab', async () => {
   const chat = await openAntigravityHome(OUTSIDE)
