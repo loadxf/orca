@@ -6,6 +6,8 @@ import type * as osModule from 'node:os'
 import { join, relative } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
+import { formatOrcaSessionAddress } from '../../shared/agent-session/identity/orca-session-address'
+import { googleSignInScopes } from '../../shared/google/google-scopes'
 import type { ProviderCheckTarget } from '../../shared/rpc-contract/provider-check-params'
 import { _resetSecretStoreForTests, setSecretStore } from '../../shared/secure-storage/secret-store'
 import { botHomeFolder } from '../bots/bot-home'
@@ -26,10 +28,17 @@ import { installOrcaServerSignIn, OrcaServerSignIn } from '../orca-profiles/orca
 import { testState } from '../persistence/persistence-test-harness'
 import { RpcDispatcher } from '../runtime/rpc/dispatcher'
 import { WILLY_PROVIDER_CHECK_METHODS } from '../runtime/rpc/methods/willy-provider-checks'
-import { FOREMAN, runtime, WILLY } from './assistant-owner-chat-rpc.test-fixture'
+import { assistantAskIpc, FOREMAN, runtime, WILLY } from './assistant-owner-chat-rpc.test-fixture'
 import { readAsks } from './assistant-ask-store'
 import { readWillyAudit } from './willy-owner-authority'
-import { assistant, CODER, comment, ownerChat, scenario } from './willy-owner-delivery.test-fixture'
+import {
+  assistant,
+  CODER,
+  comment,
+  ownerChat,
+  recipient,
+  scenario
+} from './willy-owner-delivery.test-fixture'
 import { localCall } from './willy-owner-rpc-ingress.test-fixture'
 
 const Status = z.strictObject({
@@ -102,7 +111,7 @@ async function freeLoopbackPort() {
   return address.port
 }
 
-async function toolFixture(provider: 'bot-tool' | 'mcp-server') {
+async function toolFixture(provider: 'bot-tool' | 'mcp-server', firstEnrollment = false) {
   initOrcaProfilePaths()
   const folder = provider === 'bot-tool' ? botHomeFolder(assistant) : mcpHostListFolder()
   expect(relative(testState.dir, folder)).toMatch(/^(?:bots|mcp-servers)\b/)
@@ -120,19 +129,21 @@ async function toolFixture(provider: 'bot-tool' | 'mcp-server') {
   commitBotToolOAuth(folder, credential, () => ({
     url: resource,
     grant: 1,
-    record: {
-      issuer,
-      resource,
-      client: { client_id: 'fixture-app' },
-      redirectUri: `http://127.0.0.1:${port}/callback`,
-      scope: 'read offline_access',
-      tokens: { access_token: randomUUID(), token_type: 'Bearer' }
-    }
+    record: firstEnrollment
+      ? { resource }
+      : {
+          issuer,
+          resource,
+          client: { client_id: 'fixture-app' },
+          redirectUri: `http://127.0.0.1:${port}/callback`,
+          scope: 'read offline_access',
+          tokens: { access_token: randomUUID(), token_type: 'Bearer' }
+        }
   }))
   await (provider === 'bot-tool'
     ? writeBotToolServers(folder, [server])
     : changeHostEntries(folder, () => [{ id, server, extras: { id } }]))
-  const fetch = vi.fn(async (input: string | URL) => {
+  const fetch = vi.fn(async (input: string | URL, init?: RequestInit) => {
     switch (String(input)) {
       case resource:
         return new Response(null, {
@@ -151,11 +162,27 @@ async function toolFixture(provider: 'bot-tool' | 'mcp-server') {
           registration_endpoint: `${issuer}/register`,
           response_types_supported: ['code'],
           code_challenge_methods_supported: ['S256'],
+          token_endpoint_auth_methods_supported: ['none'],
           authorization_response_iss_parameter_supported: true
         })
+      case `${issuer}/register`:
+        if (firstEnrollment) {
+          const metadata: unknown = JSON.parse(String(init?.body))
+          if (typeof metadata !== 'object' || metadata === null) {
+            throw new Error('Missing OAuth client registration metadata.')
+          }
+          return Response.json({ ...metadata, client_id: 'fixture-app' }, { status: 201 })
+        }
+        break
+      case `${issuer}/token`:
+        if (firstEnrollment) {
+          return Response.json({ access_token: randomUUID(), token_type: 'Bearer', scope: 'read' })
+        }
+        break
       default:
-        throw new Error('Unexpected request from an OAuth check.')
+        break
     }
+    throw new Error('Unexpected request from an OAuth check.')
   })
   setBotToolOAuthDeps({ fetch, lookup: async () => ['93.184.216.34'] })
   return {
@@ -178,6 +205,203 @@ afterEach(() => {
 })
 
 describe.skipIf(process.platform !== 'win32')('Willy provider browser checks', () => {
+  it.each(['direct', 'grant', 'revoked'] as const)(
+    'authorizes the actual first tool enrollment at the credential write (%s)',
+    async (variant) => {
+      const { rig, delivered } = await scenario()
+      try {
+        const provider = variant === 'direct' ? 'bot-tool' : 'mcp-server'
+        const fake = await toolFixture(provider, true)
+        const namespace = provider === 'bot-tool' ? 'bots.tools.signIn' : 'mcpServers.signIn'
+        const params = {
+          ...(provider === 'bot-tool'
+            ? { botId: assistant.id, name: fake.target }
+            : { id: fake.target }),
+          mode: 'routed',
+          enrollment: { url: resource, issuer, resource, scope: ['read'] }
+        }
+        const tab = browser()
+        await ownerChat(rig)
+        const session = variant === 'direct' ? WILLY : FOREMAN
+        if (variant !== 'direct') {
+          expect(
+            await localCall('orchestration.send', {
+              from: formatOrcaSessionAddress(WILLY),
+              to: 'bot:Foreman',
+              chat: FOREMAN,
+              type: 'handoff',
+              subject: 'Enroll the exact configured test tool',
+              delegation: [{ action: `${namespace}.start`, args: params }]
+            })
+          ).toMatchObject({ ok: true })
+          await delivered(FOREMAN, formatOrcaSessionAddress(FOREMAN))
+          expect(
+            await localCall(
+              `${namespace}.start`,
+              { ...params, enrollment: { ...params.enrollment, scope: ['write'] } },
+              FOREMAN
+            )
+          ).toMatchObject({ ok: false })
+        }
+        const started = await localCall(`${namespace}.start`, params, session)
+        expect(started).toMatchObject({ ok: true, result: { state: 'waiting', hostBrowser: true } })
+        const flow = z
+          .strictObject({
+            flowId: z.string(),
+            revision: z.number(),
+            expiresAt: z.number(),
+            state: z.string(),
+            hostBrowser: z.literal(true)
+          })
+          .parse(started.ok && started.result)
+        const url = await tab.opened
+        expect(url.searchParams.get('scope')).toBe('read')
+        expect((await fake.read()).credential?.record.tokens).toBeUndefined()
+        expect(
+          await returnFromBrowser(url, { state: randomUUID(), code: randomUUID(), iss: issuer })
+        ).toBe(400)
+        expect(
+          await localCall(
+            `${namespace}.finish`,
+            { flowId: flow.flowId, query: `code=${randomUUID()}&state=invalid` },
+            session
+          )
+        ).toMatchObject({ ok: false })
+        expect(await localCall(`${namespace}.wait`, { flowId: flow.flowId }, CODER)).toMatchObject({
+          ok: false
+        })
+        if (variant === 'revoked') {
+          const owner = assistantAskIpc()
+          const ownerView = z
+            .object({ grants: z.array(z.object({ id: z.string() })) })
+            .parse(await owner('willyDelegation', true, undefined))
+          expect(await owner('willyDelegation', true, ownerView.grants[0]?.id)).toMatchObject({
+            grants: []
+          })
+        }
+        await returnFromBrowser(url, { code: randomUUID(), iss: issuer })
+        const wanted = variant === 'revoked' ? 'failed' : 'done'
+        expect(
+          await localCall(`${namespace}.wait`, { flowId: flow.flowId }, session)
+        ).toMatchObject({ ok: true, result: { state: wanted } })
+        expect(Boolean((await fake.read()).credential?.record.tokens)).toBe(variant !== 'revoked')
+        expect(fake.fetch.mock.calls.some(([path]) => String(path) === `${issuer}/token`)).toBe(
+          variant !== 'revoked'
+        )
+        expect(readWillyAudit()).toContainEqual(
+          expect.objectContaining({
+            actor: variant === 'direct' ? assistant.id : recipient.id,
+            command: `${namespace}.start`,
+            grantId: variant === 'direct' ? null : expect.any(String),
+            result: variant === 'revoked' ? 'failed' : 'succeeded'
+          })
+        )
+        expect(readAsks()).toHaveLength(0)
+      } finally {
+        await rig.dispose()
+      }
+    }
+  )
+
+  it.each([
+    ['direct', 'match'],
+    ['grant', 'match'],
+    ['direct', 'mismatch'],
+    ['direct', 'denied']
+  ] as const)(
+    'enrolls the named Google account only after the provider exchange (%s, %s)',
+    async (variant, outcome) => {
+      const { rig, delivered } = await scenario()
+      const email = `enroll-${variant}-${outcome}@example.test`
+      try {
+        const tab = browser()
+        const clientSecret = randomUUID()
+        const scopes = googleSignInScopes(['files'])
+        const tokens = {
+          access_token: randomUUID(),
+          refresh_token: randomUUID(),
+          expires_in: 3600,
+          scope: scopes.join(' '),
+          id_token: `e30.${Buffer.from(JSON.stringify({ sub: 'fixture-account', email: outcome === 'match' ? email : 'mismatch@example.test', email_verified: true })).toString('base64url')}.fixture`
+        }
+        const http = vi.fn(async (input: string | URL | Request) =>
+          String(input) === 'https://oauth2.googleapis.com/token'
+            ? Response.json(tokens)
+            : Response.json({})
+        )
+        installGoogleConnect(
+          new GoogleConnect({
+            http,
+            openBrowser: tab.open,
+            client: () => ({
+              clientId: 'fixture-app',
+              clientSecret,
+              savedAt: 1,
+              source: 'imported'
+            })
+          })
+        )
+        await ownerChat(rig)
+        const args = {
+          account: email,
+          services: ['files'],
+          enrollment: { clientId: 'fixture-app' }
+        }
+        const session = variant === 'grant' ? FOREMAN : WILLY
+        if (variant === 'grant') {
+          expect(
+            await localCall('orchestration.send', {
+              from: formatOrcaSessionAddress(WILLY),
+              to: 'bot:Foreman',
+              chat: FOREMAN,
+              type: 'handoff',
+              subject: 'Enroll one Google account for files',
+              delegation: [{ action: 'google.signIn.start', args }]
+            })
+          ).toMatchObject({ ok: true })
+          await delivered(FOREMAN, formatOrcaSessionAddress(FOREMAN))
+          expect(
+            await localCall('google.signIn.start', { ...args, services: ['gmail'] }, FOREMAN)
+          ).toMatchObject({ ok: false })
+        }
+        const started = await localCall('google.signIn.start', args, session)
+        expect(started).toMatchObject({ ok: true, result: { providerCheck: true } })
+        const { flowId } = z.object({ flowId: z.string() }).parse(started.ok && started.result)
+        const url = await tab.opened
+        expect(await readGoogleAccount(email)).toBeNull()
+        expect(url.searchParams.get('scope')?.split(' ')).toEqual(scopes)
+        await returnFromBrowser(
+          url,
+          outcome === 'denied' ? { error: 'access_denied' } : { code: randomUUID() }
+        )
+        await vi.waitFor(async () => {
+          expect(await localCall('google.signIn.wait', { flowId }, session)).toMatchObject({
+            ok: true,
+            result: { phase: outcome === 'match' ? 'signedIn' : 'failed' }
+          })
+        })
+        expect(Boolean(await readGoogleAccount(email))).toBe(outcome === 'match')
+        expect(await readGoogleAccount('mismatch@example.test')).toBeNull()
+        if (outcome === 'denied') {
+          expect(http).not.toHaveBeenCalled()
+        }
+        expect(readWillyAudit()).toContainEqual(
+          expect.objectContaining({
+            command: 'google.signIn.start',
+            actor: variant === 'grant' ? recipient.id : assistant.id,
+            grantId: variant === 'grant' ? expect.any(String) : null,
+            result: outcome === 'match' ? 'succeeded' : 'failed',
+            providerOutcome:
+              outcome === 'match' ? 'verified' : outcome === 'denied' ? 'denied' : 'failed'
+          })
+        )
+        expect(JSON.stringify(readWillyAudit())).not.toContain(tokens.refresh_token)
+        expect(readAsks()).toHaveLength(0)
+      } finally {
+        await rig.dispose()
+      }
+    }
+  )
   it.each([
     ['bot-tool', 'returned'],
     ['mcp-server', 'denied']

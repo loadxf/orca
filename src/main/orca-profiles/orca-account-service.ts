@@ -122,12 +122,12 @@ export class OrcaAccountService {
     code: OrcaCloudAuthorizationCode,
     guards: Pick<
       CloudSessionCommitGuards,
-      'signal' | 'requireSealedStorage' | 'expectedLinkEpoch'
+      'signal' | 'requireSealedStorage' | 'expectedLinkEpoch' | 'mayCommit'
     > = {}
   ): Promise<ConnectCurrentOrcaProfileResult> {
     const result = await signInCurrentOrcaProfileWithCode(this.userDataPath(), config, code, {
       ...guards,
-      mayCommit: this.mayCommit
+      mayCommit: (transition) => guards.mayCommit?.(transition) ?? this.mayCommit(transition)
     })
     if (result.status === 'connected') {
       this.hooks.onAuthMutation?.()

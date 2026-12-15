@@ -1,6 +1,7 @@
 // `bots.slack.*`, `bots.linear.*`, `bots.github.*` and `bots.connect.*`: a host's Slack, Linear and
 // GitHub setup, run as that host's own Orca account for whichever client asks.
 import * as z from 'zod'
+import { SlackInstalledTarget } from '../fork-assistant/willy-provider-enrollment'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import {
   SLACK_CONFIG_REFRESH_TOKEN_MAX_LENGTH,
@@ -25,6 +26,9 @@ export const BotSlackTeam = lazyZodSchema(() => z.object({ teamId: Id }))
 /** Without a team, the bot's first workspace (remove: every workspace). */
 export const BotSlackBot = lazyZodSchema(() => z.object({ botId: Id, teamId: Id.optional() }))
 export const BotSlackSetUp = lazyZodSchema(() => z.object({ botId: Id, teamId: Id }))
+export const BotSlackAdopt = lazyZodSchema(() =>
+  BotSlackSetUp.extend({ enrollment: SlackInstalledTarget.optional() })
+)
 export const BotSlackMembers = lazyZodSchema(() =>
   z.object({ botId: Id, query: Query, teamId: Id.optional() })
 )

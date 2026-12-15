@@ -8,6 +8,7 @@ import {
 } from '../../shared/google/google-connect-types'
 import { googleSignInScopes, type GoogleServiceChoice } from '../../shared/google/google-scopes'
 import type { GoogleClientConfig } from '../../shared/google/google-client-config'
+import type { ProviderCheckOutcome } from '../../shared/rpc-contract/provider-check-params'
 import type { CallerOwnedSignInChannel } from '../runtime/caller-owned-sign-in-contract'
 import {
   serveHeldLoopbackCallback,
@@ -56,7 +57,13 @@ export type GoogleSignInOptions = {
   providerCheck?: {
     account: GoogleAccountRecord
     beforeOpen: () => void
-    settled: (result: 'succeeded' | 'failed') => Promise<void>
+    settled: (result: 'succeeded' | 'failed', outcome?: ProviderCheckOutcome) => Promise<void>
+  }
+  enrollment?: {
+    email: string
+    clientId: string
+    current: () => void
+    settled: (result: 'succeeded' | 'failed', outcome?: ProviderCheckOutcome) => Promise<void>
   }
 }
 
@@ -133,6 +140,10 @@ export async function runGoogleSignIn(
   if (!client) {
     throw new Error(NO_GOOGLE_CLIENT)
   }
+  const { enrollment } = options
+  if (enrollment && client.clientId !== enrollment.clientId) {
+    throw new Error('The Google enrollment app changed.')
+  }
   channel.signal.throwIfAborted()
   const { codeVerifier, codeChallenge, state } = createOrcaCloudPkceSecrets()
   const expiresAt = deps.now() + GOOGLE_SIGN_IN_TTL_MS
@@ -149,15 +160,18 @@ export async function runGoogleSignIn(
       state,
       codeChallenge,
       choices: options.choices,
-      existingScopes: options.providerCheck?.account.grantedScopes,
+      existingScopes: enrollment
+        ? googleSignInScopes(options.choices)
+        : options.providerCheck?.account.grantedScopes,
       ...(options.loginHint ? { loginHint: options.loginHint } : {})
     })
     const opener = options.openBrowser ? deps.openBrowser : undefined
-    if (options.providerCheck) {
+    if (options.providerCheck || enrollment) {
       if (!opener) {
         throw new Error('This host cannot open the browser for the Google check.')
       }
-      options.providerCheck.beforeOpen()
+      options.providerCheck?.beforeOpen()
+      enrollment?.current()
       await opener(url)
       channel.onPrompt({ authorizeUrl: url, redirectUri, expiresAt, browserOpened: true })
       return
@@ -221,7 +235,7 @@ export async function runGoogleSignIn(
         return held.value
       })
       query = await Promise.race(
-        options.providerCheck ? [returned, expired] : [returned, pasted, expired]
+        options.providerCheck || enrollment ? [returned, expired] : [returned, pasted, expired]
       )
     }
   } finally {
@@ -244,7 +258,8 @@ export async function runGoogleSignIn(
       redirectUri: expectation.redirectUri,
       signal: channel.signal,
       stopped: channel.stopped,
-      pinnedAccount: options.providerCheck?.account
+      pinnedAccount: options.providerCheck?.account,
+      enrollment
     })
     tab.held?.answer(GOOGLE_RETURN_PAGES.signedIn)
     return record

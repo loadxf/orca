@@ -1,4 +1,8 @@
-import { inCredentialFileOrder, credentialFileExists } from '../credentials/credential-file-io'
+import {
+  inCredentialFileOrder,
+  credentialFileExists,
+  stageCredentialFile
+} from '../credentials/credential-file-io'
 // This host's Google client and each Google account signed in on it, in Orca's encrypted credential
 // files (an owner-only file where the OS keyring is missing, as for Linear). Never sent to Orca Cloud,
 // a paired phone or an SSH target.
@@ -17,6 +21,7 @@ import {
   readStoredCredentialToken,
   writeEncryptedCredential
 } from '../credentials/integration-credential-file'
+import { getSecretStore } from '../../shared/secure-storage/secret-store'
 
 const ServiceReadinessSchema = lazyZodSchema(() =>
   z.object({
@@ -134,6 +139,37 @@ export async function saveGoogleAccount(
     await mkdir(accountsDir(), { recursive: true, mode: 0o700 })
     beforeReplacing?.(current)
     await writeEncryptedCredential('Google', accountPath(record.email), JSON.stringify(record))
+  })
+}
+
+/** The verified enrollment can publish a sealed new credential, never replace an existing file. */
+export function enrollGoogleAccount(
+  record: GoogleAccountRecord,
+  beforePublish: () => Promise<void>
+): Promise<void> {
+  return inCredentialFileOrder(`${accountsDir()}.mutation`, async () => {
+    const path = accountPath(record.email)
+    const store = getSecretStore()
+    if (!store.isEncryptionAvailable() || (await credentialFileExists(path))) {
+      throw new Error('Google enrollment needs sealed storage and an unconnected account.')
+    }
+    await mkdir(accountsDir(), { recursive: true, mode: 0o700 })
+    const sealed = store.encryptString(JSON.stringify(record))
+    if (
+      !(await stageCredentialFile(path, sealed, {
+        syncFile: true,
+        requirePrivateWindowsFile: true,
+        shouldPublish: async () => {
+          if (await credentialFileExists(path)) {
+            return false
+          }
+          await beforePublish()
+          return true
+        }
+      }))
+    ) {
+      throw new Error('The Google enrollment could not be saved.')
+    }
   })
 }
 

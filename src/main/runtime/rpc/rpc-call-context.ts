@@ -40,6 +40,8 @@ import { WILLY_BOT_ID } from '../../fork-assistant/willy-owner-identity'
 import { willyDelegation } from '../../fork-assistant/willy-delegation'
 import { hasWillyTaskInput } from '../../fork-assistant/assistant-owner-input'
 import { googleProviderCheckOwner } from '../../fork-assistant/willy-provider-check'
+import { enrollmentFlowOwner } from './methods/verified-enrollment'
+import { isHostedToolEnrollment } from '../../bots/tool-oauth/bot-tool-sign-in-attempts'
 
 /** A call's context. Handlers see the scope admission checked, which a pinned dispatcher sets for every call. */
 export function rpcCallContext(
@@ -70,8 +72,36 @@ export function guardedRpcCallContext(
   )
   assertAssistantActsAsItself(request, context)
   const caller = forkCallerOf(context)
-  if (request.method === 'google.finishSignIn' && googleProviderCheckOwner(context)) {
+  const googleFlow =
+    typeof params === 'object' &&
+    params !== null &&
+    'flowId' in params &&
+    typeof params.flowId === 'string' &&
+    ['google.finishSignIn', 'google.signIn.wait', 'google.signIn.cancel'].includes(request.method)
+      ? enrollmentFlowOwner(context, 'google.signIn.start', params.flowId)
+      : undefined
+  if (
+    request.method === 'google.finishSignIn' &&
+    (googleFlow || googleProviderCheckOwner(context))
+  ) {
     throw new Error('Finish the provider check in the Google browser tab.')
+  }
+  if (
+    typeof params === 'object' &&
+    params !== null &&
+    'flowId' in params &&
+    typeof params.flowId === 'string'
+  ) {
+    const manualOrcaReturn =
+      request.method === 'orcaAccount.signIn.complete' &&
+      enrollmentFlowOwner(context, 'orcaAccount.signIn.start', params.flowId)
+    const manualToolReturn =
+      (request.method === 'bots.tools.signIn.finish' ||
+        request.method === 'mcpServers.signIn.finish') &&
+      isHostedToolEnrollment(params.flowId)
+    if (manualOrcaReturn || manualToolReturn) {
+      throw new Error('Finish provider enrollment in the browser on this computer.')
+    }
   }
   const scopedIntegrationTask =
     caller.kind === 'bot' &&
@@ -96,7 +126,7 @@ export function guardedRpcCallContext(
   const waitForIntegrationAdmission = candidate && isWillyIntegrationAction(request.method)
   const privateProviderPoll =
     (request.method === 'google.signIn.wait' || request.method === 'google.signIn.cancel') &&
-    googleProviderCheckOwner(context) !== undefined
+    (googleFlow !== undefined || googleProviderCheckOwner(context) !== undefined)
   if (!waitForIntegrationAdmission && !privateProviderPoll) {
     noteAssistantOutsideRead(request, context)
   }

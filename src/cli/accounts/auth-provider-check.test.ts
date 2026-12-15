@@ -53,3 +53,66 @@ it('dispatches exact provider targets and a status ID without accepting provider
     ['bots.providerCheck.wait', { flowId, afterRevision: 0 }]
   ])
 })
+
+it('passes only declared enrollment arguments and strips provider data from output', async () => {
+  const client = new RuntimeClient('/unused', 5_000, null, null, 'orca')
+  const flowId = randomUUID()
+  const internal = randomUUID()
+  const call = vi.spyOn(client, 'call').mockResolvedValue({
+    id: 'request',
+    ok: true,
+    result: { flowId, phase: 'waiting', callback: internal },
+    _meta: { runtimeId: 'host' }
+  })
+  const write = vi.spyOn(console, 'log').mockImplementation(() => {})
+  const run = async (...argv: string[]) => {
+    const parsed = parseArgs(
+      ['auth', ...argv],
+      AUTH_COMMAND_SPECS.map(({ path }) => path),
+      AUTH_COMMAND_SPECS
+    )
+    validateCommandAndFlags(AUTH_COMMAND_SPECS, parsed)
+    await dispatch(parsed.commandPath, { client, flags: parsed.flags, cwd: '/unused', json: true })
+  }
+  const target = [
+    'enroll',
+    '--provider',
+    'orca',
+    '--profile',
+    'fixture-profile',
+    '--user',
+    'fixture-user',
+    '--origin',
+    'https://auth.example.test',
+    '--client-id',
+    'desktop',
+    '--server-client-id',
+    'server',
+    '--scopes',
+    'profile,openid'
+  ]
+  await run(...target)
+  await run('enrollment-status', '--provider', 'orca', '--flow', flowId)
+  await expect(run(...target, '--code', internal)).rejects.toThrow()
+  expect(call.mock.calls).toEqual([
+    [
+      'orcaAccount.signIn.start',
+      {
+        approveInBrowser: true,
+        switchAccount: false,
+        enrollment: {
+          profileId: 'fixture-profile',
+          userId: 'fixture-user',
+          origin: 'https://auth.example.test',
+          clientId: 'desktop',
+          serverClientId: 'server',
+          scopes: ['openid', 'profile']
+        }
+      }
+    ],
+    ['orcaAccount.signIn.wait', { flowId, afterRevision: 0 }]
+  ])
+  const printed = write.mock.calls.flat().join(' ')
+  expect(printed).toContain('waiting')
+  expect(printed).not.toContain(internal)
+})

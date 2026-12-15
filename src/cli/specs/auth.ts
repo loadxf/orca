@@ -4,6 +4,47 @@ import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-
 // Separate from `orca account` (agent accounts): this is the host's own Orca account.
 export const AUTH_COMMAND_SPECS: CommandSpec[] = [
   {
+    path: ['auth', 'enroll'],
+    summary: 'Enroll an exact provider target from a verified local request or grant',
+    usage: 'orca auth enroll --provider <orca|google|bot-tool|mcp-server> <target flags>',
+    allowedFlags: [
+      ...GLOBAL_FLAGS,
+      'provider',
+      'profile',
+      'user',
+      'origin',
+      'server-client-id',
+      'switch',
+      'email',
+      'services',
+      'client-id',
+      'bot',
+      'name',
+      'server',
+      'url',
+      'issuer',
+      'resource',
+      'scopes'
+    ],
+    booleanFlags: ['switch'],
+    notes: [
+      'Orca needs --profile, --user, --origin, --client-id, --server-client-id and --scopes. Add --switch only for an explicit account switch.',
+      'Google needs --email, --client-id and comma-separated --services (gmail,calendar,files).',
+      'Bot tools need --bot and --name. MCP needs --server. Both need the configured --url, --issuer, --resource and comma-separated --scopes.',
+      'The host browser handles provider verification. Use the returned flow ID to check actual completion.'
+    ],
+    examples: [
+      'orca auth enroll --provider google --email name@example.test --client-id <id> --services files'
+    ]
+  },
+  {
+    path: ['auth', 'enrollment-status'],
+    summary: 'Read an enrollment result from the local session that started it',
+    usage: 'orca auth enrollment-status --provider <orca|google|bot-tool|mcp-server> --flow <id>',
+    allowedFlags: [...GLOBAL_FLAGS, 'provider', 'flow'],
+    examples: ['orca auth enrollment-status --provider google --flow <id>']
+  },
+  {
     path: ['auth', 'login'],
     summary: "Sign this host's Orca in to your Orca account",
     usage: 'orca auth login [--org <id|name>] [--switch] [--json]',

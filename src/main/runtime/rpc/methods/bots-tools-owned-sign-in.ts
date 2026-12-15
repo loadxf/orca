@@ -1,7 +1,6 @@
 // bots.tools.signIn.*: Orca's own sign-in to a bot's app, run on the bot's host for the device that
 // asks. The app returns to this host's listener (a routed page) or the device pastes the returned
 // query; only that device may wait on, finish or cancel it, and the bot itself never signs in.
-import type { BotToolSignInAttemptView } from '../../../../shared/bot-tool-sign-in'
 import {
   BotToolSignInFinish,
   BotToolSignInFlow,
@@ -18,12 +17,18 @@ import {
 import {
   cancelBotToolSignInAttempt,
   finishBotToolSignInAttempt,
+  isHostedToolEnrollment,
   startBotToolSignInAttempt,
   waitBotToolSignInAttempt
 } from '../../../bots/tool-oauth/bot-tool-sign-in-attempts'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
 import { rpcCallerOperationKey } from '../callers/rpc-caller-identity'
 import { targetBot } from './bots-tools-target'
+import { ownToolProviderCheckTarget } from '../../../bots/tool-oauth/bot-tool-provider-check'
+import { prepareVerifiedToolEnrollment, privateEnrollmentStatus } from './verified-tool-enrollment'
+import { localEnrollmentOwner } from './verified-enrollment'
+
+const toolStart = 'bots.tools.signIn.start'
 
 /** The device asking, by the identity its connection proved; the bot's own chat and runs are refused. */
 function signInOwner(callerSessionId: string | undefined, context: RpcContext): string {
@@ -51,15 +56,23 @@ export const BOT_TOOLS_OWNED_SIGN_IN_METHODS = [
     name: 'bots.tools.signIn.start',
     permission: 'workspace',
     params: BotToolSignInStart,
-    handler: async (params, context): Promise<BotToolSignInAttemptView> => {
-      const owner = signInOwner(params.callerSessionId, context)
-      const folder = botHomeFolder(targetBot(params, context))
+    handler: async (params, context) => {
+      const resolveFolder = () => botHomeFolder(targetBot(params, context))
+      const enrollment = params.enrollment
+        ? await prepareVerifiedToolEnrollment(context, toolStart, params, params.enrollment, () =>
+            ownToolProviderCheckTarget(resolveFolder(), params.name)
+          )
+        : undefined
+      const owner = enrollment?.owner ?? signInOwner(params.callerSessionId, context)
       return inHostWords(async () => {
-        const key = await ownedSignInKey(folder, params.name, { signal: context.signal })
+        const key =
+          enrollment?.key ??
+          (await ownedSignInKey(resolveFolder(), params.name, { signal: context.signal }))
         if (!key) {
           throw new InvalidArgumentError('Orca doesn’t sign in to this tool.')
         }
-        return startBotToolSignInAttempt(owner, key, params.mode)
+        const view = await startBotToolSignInAttempt(owner, key, params.mode, enrollment?.hosted)
+        return enrollment ? privateEnrollmentStatus(view) : view
       })
     }
   }),
@@ -67,13 +80,18 @@ export const BOT_TOOLS_OWNED_SIGN_IN_METHODS = [
     name: 'bots.tools.signIn.wait',
     permission: 'workspace',
     params: BotToolSignInWait,
-    handler: (params, context) =>
-      waitBotToolSignInAttempt(
-        signInOwner(params.callerSessionId, context),
+    handler: async (params, context) => {
+      const owner = isHostedToolEnrollment(params.flowId)
+        ? localEnrollmentOwner(context, toolStart)
+        : undefined
+      const view = await waitBotToolSignInAttempt(
+        owner ?? signInOwner(params.callerSessionId, context),
         params.flowId,
         params.afterRevision,
         context.signal
       )
+      return owner ? privateEnrollmentStatus(view) : view
+    }
   }),
   defineMethod({
     name: 'bots.tools.signIn.finish',
@@ -88,7 +106,15 @@ export const BOT_TOOLS_OWNED_SIGN_IN_METHODS = [
     name: 'bots.tools.signIn.cancel',
     permission: 'workspace',
     params: BotToolSignInFlow,
-    handler: (params, context) =>
-      cancelBotToolSignInAttempt(signInOwner(params.callerSessionId, context), params.flowId)
+    handler: (params, context) => {
+      const owner = isHostedToolEnrollment(params.flowId)
+        ? localEnrollmentOwner(context, toolStart)
+        : undefined
+      const view = cancelBotToolSignInAttempt(
+        owner ?? signInOwner(params.callerSessionId, context),
+        params.flowId
+      )
+      return owner ? privateEnrollmentStatus(view) : view
+    }
   })
 ]

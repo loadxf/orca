@@ -36,7 +36,8 @@ export const GoogleSignInStartParams = lazyZodSchema(() =>
     /** Gmail, Calendar, Files; absent: what the account already has, else all. Always adds to what it has. */
     services: z.array(z.enum(GOOGLE_SERVICE_CHOICES)).min(1).max(3).optional(),
     /** A saved account signs in through this computer's app, not its own (a setup that just made it). */
-    currentApp: z.boolean().optional()
+    currentApp: z.boolean().optional(),
+    enrollment: z.strictObject({ clientId: z.string().min(1).max(256) }).optional()
   })
 )
 

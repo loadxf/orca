@@ -14,6 +14,12 @@ import {
   refuseGoogleSettingsFromBot
 } from '../google-caller-api'
 import { forkCallerOf } from '../../../fork-bots/fork-caller'
+import { willyEnrollmentArgs } from '../../../../shared/fork-assistant/willy-provider-enrollment'
+import {
+  enrollmentFlowOwner,
+  keepEnrollmentFlow,
+  localEnrollmentOwner
+} from './verified-enrollment'
 import {
   assertWillyAuthorityCurrent,
   willyAuthority,
@@ -68,6 +74,32 @@ export const GOOGLE_SIGN_IN_METHODS = [
     handler: async (params, ctx) => {
       const { botToken, callerLoopbackPort, account, services, currentApp } = params
       const actor = forkCallerOf(ctx)
+      if (params.enrollment) {
+        const owner = localEnrollmentOwner(ctx, GOOGLE_PROVIDER_CHECK)
+        const args = willyEnrollmentArgs(GOOGLE_PROVIDER_CHECK, params)
+        const effect = args && willyEffectGuard(actor, GOOGLE_PROVIDER_CHECK, args)
+        if (!owner || !effect || !account || !services) {
+          throw new InvalidArgumentError(
+            'Name the Google account, services and app in a verified local request or grant.'
+          )
+        }
+        const connect = await requireGoogleConnect()
+        effect()
+        const status = await connect.startSignIn(owner, {
+          loginHint: account,
+          services,
+          currentApp: true,
+          openBrowser: true,
+          enrollment: {
+            email: account,
+            clientId: params.enrollment.clientId,
+            current: effect,
+            settled: willyProviderCompletion(actor, GOOGLE_PROVIDER_CHECK)
+          }
+        })
+        keepEnrollmentFlow(ctx, status.flowId, owner)
+        return providerCheckStatus(status)
+      }
       if (willyAuthority(actor, GOOGLE_PROVIDER_CHECK)) {
         const owner = googleProviderCheckOwner(ctx)
         const args = willyProviderCheckArgs(GOOGLE_PROVIDER_CHECK, params)
@@ -113,7 +145,8 @@ export const GOOGLE_SIGN_IN_METHODS = [
     permission: 'workspace',
     params: GoogleSignInWaitParams,
     handler: async ({ flowId, afterRevision }, ctx) => {
-      const owner = googleProviderCheckOwner(ctx)
+      const owner =
+        enrollmentFlowOwner(ctx, GOOGLE_PROVIDER_CHECK, flowId) ?? googleProviderCheckOwner(ctx)
       const status = await (
         await requireGoogleConnect()
       ).waitSignIn(owner ?? flowOwner(ctx), flowId, afterRevision, ctx.signal)
@@ -125,7 +158,10 @@ export const GOOGLE_SIGN_IN_METHODS = [
     permission: 'workspace',
     params: GoogleFinishSignInParams,
     handler: async ({ flowId, address }, ctx) => {
-      if (googleProviderCheckOwner(ctx)) {
+      if (
+        enrollmentFlowOwner(ctx, GOOGLE_PROVIDER_CHECK, flowId) ||
+        googleProviderCheckOwner(ctx)
+      ) {
         throw new InvalidArgumentError('Finish the provider check in the Google browser tab.')
       }
       return (await requireGoogleConnect()).finishSignIn(flowOwner(ctx), flowId, address)
@@ -136,7 +172,8 @@ export const GOOGLE_SIGN_IN_METHODS = [
     permission: 'workspace',
     params: GoogleSignInFlowParams,
     handler: async ({ flowId }, ctx) => {
-      const owner = googleProviderCheckOwner(ctx)
+      const owner =
+        enrollmentFlowOwner(ctx, GOOGLE_PROVIDER_CHECK, flowId) ?? googleProviderCheckOwner(ctx)
       const status = await (
         await requireGoogleConnect()
       ).cancelSignIn(owner ?? flowOwner(ctx), flowId)

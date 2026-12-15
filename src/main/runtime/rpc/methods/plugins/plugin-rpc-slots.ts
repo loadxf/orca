@@ -1,11 +1,12 @@
 import type { Store } from '../../../../persistence/loading-store/store'
 import type { PluginConsentRequest } from '../../../../../shared/plugins/approval/plugin-consent-request'
+import type { PluginConsentWrite } from '../../../../plugins/cli/plugin-cli-approval'
 import type { PluginService } from '../../../../plugins/plugin-service'
 import type { PluginCliCatalogs } from '../../../../plugins/cli/plugin-cli-catalog-candidates'
 import type { PluginViewDesktop } from '../../../../plugins/view/plugin-view-desktop'
 
 export type PluginServiceRpcWrites = {
-  applyConsent: (request: PluginConsentRequest) => Promise<void>
+  applyConsent: (request: PluginConsentWrite) => Promise<void>
   applyEnablement: (pluginKey: string, enabled: boolean) => Promise<void>
   setDevPluginPaths?: (paths: string[]) => void
   setPluginSystemEnabled?: (enabled: boolean) => void

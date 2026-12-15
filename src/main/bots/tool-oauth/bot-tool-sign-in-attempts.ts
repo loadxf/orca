@@ -10,6 +10,7 @@ import type {
 import { readBotToolOAuth } from '../bot-tool-credentials'
 import { BotToolSignInError, now, type BotToolOAuthKey } from './bot-tool-oauth'
 import type { BotToolSignInAttempt } from './bot-tool-oauth-sign-in'
+import type { BotToolEnrollment } from './bot-tool-enrollment-policy'
 import {
   BOT_TOOL_CALLBACK_PATH,
   beginFlowSignIn,
@@ -24,6 +25,11 @@ import {
 
 /** `routed`: this host listens for the return; `paste`: the device sends back the returned query. */
 export type BotToolSignInMode = 'routed' | 'paste'
+export type HostedToolEnrollment = {
+  authorization: BotToolEnrollment
+  open: (url: string) => Promise<void>
+  settled: (failure: BotToolSignInFailure | null) => Promise<void>
+}
 
 // Keep long polls inside typical RPC deadlines.
 const WAIT_MS = 20_000
@@ -43,6 +49,7 @@ type Pending = {
   view: BotToolSignInAttemptView
   listeners: Set<() => void>
   expiry?: ReturnType<typeof setTimeout>
+  hosted?: HostedToolEnrollment
 }
 
 const attempts = new Map<string, Pending>()
@@ -74,7 +81,10 @@ function change(pending: Pending, next: BotToolSignInAttemptView): void {
   }
 }
 
-function settle(pending: Pending, outcome: { code: BotToolSignInFailure } | null): void {
+async function settle(
+  pending: Pending,
+  outcome: { code: BotToolSignInFailure } | null
+): Promise<void> {
   const { flowId, expiresAt, state } = pending.view
   if (state === 'done' || state === 'failed') {
     return
@@ -88,6 +98,7 @@ function settle(pending: Pending, outcome: { code: BotToolSignInFailure } | null
       : { flowId, revision: 0, expiresAt, state: 'done' }
   )
   setTimeout(() => attempts.delete(flowId), KEEP_SETTLED_MS).unref?.()
+  await pending.hosted?.settled(outcome?.code ?? null)
 }
 
 /**
@@ -98,13 +109,19 @@ function settle(pending: Pending, outcome: { code: BotToolSignInFailure } | null
 export async function startBotToolSignInAttempt(
   owner: string,
   key: BotToolOAuthKey,
-  mode: BotToolSignInMode
+  mode: BotToolSignInMode,
+  hosted?: HostedToolEnrollment
 ): Promise<BotToolSignInAttemptView> {
   const entry = readBotToolOAuth(key.folder, key.credentialId)
   if (!entry) {
     throw new BotToolSignInError('no-tool')
   }
-  const flow = claimBotToolSignIn(key)
+  if (hosted && (entry.record.tokens || entry.url !== hosted.authorization.target.url)) {
+    throw new BotToolSignInError('refused')
+  }
+  hosted?.authorization.current()
+  const flow = claimBotToolSignIn(key, hosted === undefined)
+  flow.enrollment = hosted?.authorization
   let pending: Pending | null = null
   let attempt: BotToolSignInAttempt
   try {
@@ -123,8 +140,12 @@ export async function startBotToolSignInAttempt(
       state: 'failed' as const,
       code: failureOf(error)
     }
-    attempts.set(flowId, { owner, flow, attempt: null, view, listeners: new Set() })
+    if (hosted) {
+      flow.progress = { state: 'failed', code: view.code }
+    }
+    attempts.set(flowId, { owner, flow, attempt: null, view, listeners: new Set(), hosted })
     setTimeout(() => attempts.delete(flowId), KEEP_SETTLED_MS).unref?.()
+    await hosted?.settled(view.code)
     return view
   }
   const { signal } = flow.controller
@@ -140,7 +161,8 @@ export async function startBotToolSignInAttempt(
       authorizationUrl: attempt.authorizationUrl,
       redirectUri: attempt.redirectUri
     },
-    listeners: new Set()
+    listeners: new Set(),
+    hosted
   }
   pending = started
   attempts.set(attempt.id, started)
@@ -151,7 +173,9 @@ export async function startBotToolSignInAttempt(
     () => {
       attempt.cancel()
       if (!flow.completing) {
-        settle(started, { code: endedBy(signal) })
+        void settle(started, { code: endedBy(signal) }).catch(() => {
+          console.warn('Could not record the provider enrollment result.')
+        })
       }
     },
     { once: true }
@@ -165,6 +189,14 @@ export async function startBotToolSignInAttempt(
     Math.max(0, attempt.expiresAt - now())
   )
   started.expiry.unref?.()
+  if (hosted) {
+    try {
+      await hosted.authorization.assertTarget()
+      await hosted.open(attempt.authorizationUrl)
+    } catch {
+      flow.controller.abort(new BotToolSignInError('refused'))
+    }
+  }
   return started.view
 }
 
@@ -184,7 +216,7 @@ async function finishPending(
     state: 'finishing'
   })
   const failure = await completeFlowSignIn(flow, attempt, query)
-  settle(pending, failure ? { code: failure } : null)
+  await settle(pending, failure ? { code: failure } : null)
   return failure
 }
 
@@ -194,6 +226,10 @@ function own(owner: string, flowId: string): Pending {
     throw new Error(NOT_ACTIVE)
   }
   return pending
+}
+
+export function isHostedToolEnrollment(flowId: string): boolean {
+  return attempts.get(flowId)?.hosted !== undefined
 }
 
 /** The attempt as it stands once its revision passes `afterRevision`, it settles, or a while passes. */
@@ -234,6 +270,9 @@ export async function finishBotToolSignInAttempt(
 ): Promise<BotToolSignInAttemptView> {
   const pending = own(owner, flowId)
   const { view } = pending
+  if (pending.hosted) {
+    throw new Error('Complete this enrollment in the provider browser on this computer.')
+  }
   if (view.state === 'failed') {
     throw new BotToolSignInError(view.code)
   }
@@ -255,7 +294,7 @@ export function cancelBotToolSignInAttempt(
 ): BotToolSignInAttemptView {
   const pending = own(owner, flowId)
   const { state } = pending.view
-  if (state !== 'done' && state !== 'failed' && !pending.flow.completing) {
+  if (state !== 'done' && state !== 'failed' && (pending.hosted || !pending.flow.completing)) {
     pending.flow.controller.abort(new BotToolSignInError('cancelled'))
   }
   return pending.view

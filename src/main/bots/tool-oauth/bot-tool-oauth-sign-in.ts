@@ -29,6 +29,7 @@ import {
   type BotToolOAuthKey
 } from './bot-tool-oauth'
 import { revokeTokens } from './bot-tool-oauth-revoke'
+import { assertEnrollmentProvider, type BotToolEnrollment } from './bot-tool-enrollment-policy'
 
 /**
  * One sign-in waiting for the browser. The caller that started it owns it: the callback that
@@ -102,18 +103,30 @@ function withProviderOfflineAccess(url: URL): URL {
  */
 export async function beginBotToolSignIn(
   key: BotToolOAuthKey,
-  { redirectUri, signal }: { redirectUri: string; signal?: AbortSignal }
+  {
+    redirectUri,
+    signal,
+    enrollment
+  }: { redirectUri: string; signal?: AbortSignal; enrollment?: BotToolEnrollment }
 ): Promise<BotToolSignInAttempt> {
   const entry = readBotToolOAuth(key.folder, key.credentialId)
   if (!entry) {
     throw new BotToolSignInError('no-tool')
   }
+  if (enrollment && (entry.url !== enrollment.target.url || entry.record.tokens)) {
+    throw new BotToolSignInError('refused')
+  }
+  enrollment?.current()
   const need = await discoverBotToolAuth(entry.url, discoveryOptions(signal))
   if (need.kind === 'unavailable') {
     throw new BotToolSignInError('unavailable')
   }
   if (need.kind !== 'oauth') {
     throw new BotToolSignInError('unsupported')
+  }
+  const scope = requestedScope(need)
+  if (enrollment) {
+    await assertEnrollmentProvider(enrollment, need, scope)
   }
   const fetchFn = fetchFor(entry.url, signal)
   const stored = entry.record
@@ -128,6 +141,7 @@ export async function beginBotToolSignIn(
   const { registerClient, startAuthorization } =
     await import('@modelcontextprotocol/sdk/client/auth.js')
   if (!client) {
+    enrollment?.current()
     try {
       client = await registerClient(need.issuer, {
         metadata: need.metadata,
@@ -139,7 +153,6 @@ export async function beginBotToolSignIn(
     }
   }
   const state = randomBytes(32).toString('base64url')
-  const scope = requestedScope(need)
   let started: Awaited<ReturnType<typeof StartAuthorizationFn>>
   try {
     started = await startAuthorization(need.issuer, {
@@ -165,7 +178,8 @@ export async function beginBotToolSignIn(
     redirectUri,
     codeVerifier: started.codeVerifier,
     authorizationUrl: authorizationUrl.href,
-    ...(scope ? { scope } : {})
+    ...(scope ? { scope } : {}),
+    enrollment
   })
 }
 
@@ -180,6 +194,7 @@ function makeAttempt(
     codeVerifier: string
     authorizationUrl: string
     scope?: string
+    enrollment?: BotToolEnrollment
   }
 ): BotToolSignInAttempt {
   const controller = new AbortController()
@@ -212,9 +227,12 @@ function makeAttempt(
         throw new BotToolSignInError('issuer-mismatch')
       }
       const deadline = AbortSignal.any([controller.signal, AbortSignal.timeout(TOKEN_DEADLINE_MS)])
+      const enrollment = started.enrollment
       let tokens: OAuthTokens
       try {
+        await enrollment?.assertTarget()
         const { exchangeAuthorization } = await import('@modelcontextprotocol/sdk/client/auth.js')
+        enrollment?.current()
         tokens = await exchangeAuthorization(server.issuer, {
           metadata: server.metadata,
           clientInformation: started.client,
@@ -227,6 +245,13 @@ function makeAttempt(
       } catch {
         throw new BotToolSignInError(controller.signal.aborted ? 'cancelled' : 'refused')
       }
+      if (enrollment) {
+        const granted = [...new Set((tokens.scope ?? started.scope ?? '').split(/\s+/))].sort()
+        if (JSON.stringify(granted) !== JSON.stringify(enrollment.target.scope)) {
+          throw new BotToolSignInError('refused')
+        }
+      }
+      await enrollment?.assertTarget()
       const record: BotToolOAuthRecord = {
         resource: server.resource,
         issuer: server.issuer,
@@ -240,12 +265,14 @@ function makeAttempt(
       const seen: { replaced?: BotToolOAuthRecord; removed?: boolean } = {}
       const committed = await inTransaction(key, () =>
         commitBotToolOAuth(key.folder, key.credentialId, (current) => {
+          enrollment?.current()
           seen.removed = !current || current.url !== entry.url
           // Removed, signed out, re-pointed or signed in again since this attempt began: not ours.
           if (
             !current ||
             controller.signal.aborted ||
             seen.removed ||
+            (enrollment && current.record.tokens) ||
             current.grant !== entry.grant
           ) {
             return undefined

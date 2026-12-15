@@ -4,7 +4,8 @@ import type { PluginFrameEntry } from '../../../../../shared/plugins/frames/plug
 import { listPluginsForClients } from '../../../../plugins/discovery/plugin-client-list'
 import type { PluginHostListEntry } from '../../../../../shared/plugins/plugin-list-entry'
 import type { PluginService } from '../../../../plugins/plugin-service'
-import type { PluginConsentRequest } from '../../../../../shared/plugins/approval/plugin-consent-request'
+import type { PluginConsentWrite } from '../../../../plugins/cli/plugin-cli-approval'
+import { applyPluginConsentRpc, approveVerifiedPlugin } from './verified-plugin-consent'
 import {
   PluginDevInspectParams,
   PluginDevLoadParams,
@@ -18,11 +19,7 @@ import {
   PluginSetSystemEnabledParams,
   PluginsPanelActionParams
 } from '../../../../../shared/rpc-contract/plugins/plugins-params'
-import {
-  approvePluginFromCli,
-  pluginCliApprovalRequest
-} from '../../../../plugins/cli/plugin-cli-approval'
-import { PluginApprovalRequiredError } from '../../../../../shared/plugins/approval/plugin-cli-approval'
+import { approvePluginFromCli } from '../../../../plugins/cli/plugin-cli-approval'
 import {
   loadPluginDevFolder,
   unloadPluginDevFolder
@@ -46,7 +43,7 @@ export function requirePluginService(): PluginService {
   return service
 }
 
-function requireConsentWrite(): (request: PluginConsentRequest) => Promise<void> {
+function requireConsentWrite(): (request: PluginConsentWrite) => Promise<void> {
   const applyConsent = getPluginServiceWritesForRpc()?.applyConsent
   if (!applyConsent) {
     throw new Error('Plugin consent is not available on this runtime')
@@ -99,32 +96,10 @@ export const PLUGIN_METHODS = [
     handler: async (params, context) => {
       const service = requirePluginService()
       await service.whenReady()
-      const applyConsent = requireConsentWrite()
-      if (params.decision === 'keep-disabled') {
-        await applyConsent({
-          pluginKey: params.pluginKey,
-          reviewedFingerprint: params.reviewedFingerprint ?? '',
-          decision: 'keep-disabled'
-        })
-        return listForRpc()
-      }
-      const plugin = service.findValidPlugin(params.pluginKey)
-      if (
-        plugin &&
-        params.reviewedFingerprint !== undefined &&
-        params.reviewedFingerprint !== plugin.consentFingerprint
-      ) {
-        throw new PluginApprovalRequiredError(pluginCliApprovalRequest(plugin, 'enable'), true)
-      }
-      await approvePluginFromCli({
-        service,
-        applyConsent,
-        pluginKey: params.pluginKey,
-        approvalFingerprint: params.approvalFingerprint,
-        action: 'enable',
-        caller: context.caller
-      })
-      return listForRpc()
+      return (
+        (await applyPluginConsentRpc(service, requireConsentWrite(), params, context)) ??
+        listForRpc()
+      )
     }
   }),
   defineMethod({
@@ -142,6 +117,16 @@ export const PLUGIN_METHODS = [
       if (!params.enabled) {
         await applyEnablement(params.pluginKey, false)
         return listForRpc()
+      }
+      const verified = await approveVerifiedPlugin(
+        service,
+        requireConsentWrite(),
+        'plugins.setEnabled',
+        params,
+        context
+      )
+      if (verified) {
+        return verified
       }
       // Enabling grants whatever consent is missing, so it goes through the same approve flag.
       await approvePluginFromCli({

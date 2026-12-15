@@ -5,6 +5,7 @@ import {
   type BotSlackResult
 } from '../../../../shared/connector-bot-slack-contract'
 import {
+  BotSlackAdopt,
   BotSlackBot,
   BotSlackGrant,
   BotSlackMembers,
@@ -16,17 +17,15 @@ import {
   withBotsCloudClient,
   type BotsCloudClient
 } from '../../../connector-cloud/bots-cloud-client'
-import {
-  botSlackApps,
-  type Bot,
-  type BotSlackApp,
-  type BotSlackLink
-} from '../../../../shared/bot-types'
+import { botSlackApps, type Bot, type BotSlackLink } from '../../../../shared/bot-types'
 import { CONNECT_ACCOUNT_CHANGED } from '../../../connector-cloud/connector-connect'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import { defineMethod, type RpcContext } from '../core'
+import { forkCallerOf } from '../../../fork-bots/fork-caller'
+import { willyEnrollmentArgs } from '../../../../shared/fork-assistant/willy-provider-enrollment'
+import { willyEffectGuard } from '../../../fork-assistant/willy-owner-authority'
 
-function nextSlackApps(bot: Pick<Bot, 'slack' | 'slackApps'>, set: BotSlackApp): BotSlackApp[] {
+function nextSlackApps(bot: Pick<Bot, 'slack' | 'slackApps'>, set: BotSlackLink): BotSlackLink[] {
   const apps = botSlackApps(bot)
   return apps.some((app) => app.teamId === set.teamId)
     ? apps.map((app) => (app.teamId === set.teamId ? { ...app, ...set } : app))
@@ -43,7 +42,7 @@ export function withHostCloudClient<T>(
 }
 
 type SlackRecordChange =
-  | { set: BotSlackApp }
+  | { set: BotSlackLink; beforeWrite?: () => void }
   | {
       remove: string | undefined
       expected: readonly BotSlackLink[]
@@ -82,10 +81,13 @@ async function recordSlack(
         })
         return next.length === apps.length ? null : { slackApps: next }
       }
+      change.beforeWrite?.()
       return { slackApps: nextSlackApps(bot, change.set) }
     })
   } catch (cause) {
-    if (!(cause instanceof Error && cause.message === 'bot_not_found')) {
+    if ('set' in change && change.beforeWrite) {
+      error = BOT_SLACK_DESKTOP_ERRORS.failed
+    } else if (!(cause instanceof Error && cause.message === 'bot_not_found')) {
       console.error('Failed to record the bot’s Slack app:', cause)
       error = BOT_SLACK_DESKTOP_ERRORS.failed
     }
@@ -158,8 +160,40 @@ export const BOT_SLACK_METHODS = [
   defineMethod({
     name: 'bots.slack.adoptApp',
     permission: 'accounts-admin',
-    params: BotSlackSetUp,
-    handler: async ({ botId, teamId }, context) => {
+    params: BotSlackAdopt,
+    handler: async (params, context) => {
+      const { botId, teamId, enrollment } = params
+      if (enrollment) {
+        const actor = forkCallerOf(context)
+        const args = willyEnrollmentArgs('bots.slack.adoptApp', params)
+        const current = args && willyEffectGuard(actor, 'bots.slack.adoptApp', args)
+        const cloud = context.runtime.getConnectorCloud()
+        if (!current || !cloud) {
+          return { ok: false as const, error: BOT_SLACK_DESKTOP_ERRORS.failed }
+        }
+        const beforeWrite = () => {
+          current()
+          if (cloud.signedInAccount() !== enrollment.account) {
+            throw new Error(CONNECT_ACCOUNT_CHANGED)
+          }
+        }
+        beforeWrite()
+        const status = await withHostCloudClient(context, (client) =>
+          client.slackState(botId, teamId)
+        )
+        if (
+          !status.ok ||
+          status.value.state !== 'installed' ||
+          status.value.appId !== enrollment.appId ||
+          status.value.teamId !== teamId
+        ) {
+          return { ok: false as const, error: BOT_SLACK_DESKTOP_ERRORS.failed }
+        }
+        return recordSlack(context.runtime, botId, {
+          set: { appId: enrollment.appId, teamId, ownerUserId: enrollment.account },
+          beforeWrite
+        })
+      }
       const state = await withHostCloudClient(context, (client) => client.slackState(botId, teamId))
       if (!state.ok) {
         return state

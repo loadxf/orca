@@ -36,6 +36,7 @@ import { checkGoogleServices } from './google-readiness'
 import {
   googleCallbackQuery,
   googlePromptExpectation,
+  googleSignInFailureOutcome,
   googleSignInStatus
 } from './google-sign-in-return'
 import {
@@ -94,16 +95,20 @@ export class GoogleConnect {
           throw new Error('The Google sign-in did not start.')
         }
         // Kept before a reconnect saves a newer connectedAt, and after a first account is saved.
-        await resolveGoogleDefaultAccount()
+        const refreshDefault = options.enrollment ? null : resolveGoogleDefaultAccount
+        await refreshDefault?.()
         let record: GoogleAccountRecord
         try {
           record = await runGoogleSignIn(this.deps, options, channel)
         } catch (error) {
-          await options.providerCheck?.settled('failed')
+          await (options.enrollment ?? options.providerCheck)?.settled(
+            'failed',
+            googleSignInFailureOutcome(error)
+          )
           throw error
         }
-        await options.providerCheck?.settled('succeeded')
-        await resolveGoogleDefaultAccount()
+        await (options.enrollment ?? options.providerCheck)?.settled('succeeded', 'verified')
+        await refreshDefault?.()
         return { account: googleAccountView(record) }
       },
       {
@@ -252,6 +257,9 @@ export class GoogleConnect {
   ): Promise<GoogleSignInStatus> {
     const { services, providerCheck, ...rest } = request
     const existing = rest.loginHint ? await readGoogleAccount(rest.loginHint) : null
+    if (rest.enrollment && (existing || this.flows.activeFlow())) {
+      throw new Error('Google enrollment requires an unconnected account and an idle sign-in flow.')
+    }
     const had = existing ? (existing.choices ?? grantedGoogleChoices(existing.grantedScopes)) : []
     if (
       providerCheck &&

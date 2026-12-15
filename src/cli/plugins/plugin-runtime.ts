@@ -179,12 +179,18 @@ export function requirePluginKey(ctx: HandlerContext): string {
 
 async function setEnabled(ctx: HandlerContext, enabled: boolean): Promise<void> {
   const pluginKey = requirePluginKey(ctx)
-  const list = await callPlugins<PluginHostListEntry[]>(ctx, 'plugins.setEnabled', {
-    pluginKey,
-    enabled,
-    ...(enabled ? { approvalFingerprint: stringFlag(ctx, 'approve') } : {})
-  })
-  const plugin = list.find((entry) => entry.pluginKey === pluginKey) ?? null
+  const list = await callPlugins<PluginHostListEntry[] | { pluginKey: string; state: 'approved' }>(
+    ctx,
+    'plugins.setEnabled',
+    {
+      pluginKey,
+      enabled,
+      ...(enabled ? { approvalFingerprint: stringFlag(ctx, 'approve') } : {})
+    }
+  )
+  const plugin = Array.isArray(list)
+    ? (list.find((entry) => entry.pluginKey === pluginKey) ?? null)
+    : null
   printPluginResult(
     ctx,
     { pluginKey, enabled, plugin },

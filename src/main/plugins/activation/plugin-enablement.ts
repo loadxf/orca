@@ -6,6 +6,7 @@ import type { Store } from '../../persistence/loading-store/store'
 import type { PluginService } from '../plugin-service'
 import type { PluginConsentRequest } from '../../../shared/plugins/approval/plugin-consent-request'
 import { verifyDeclarativePluginContent } from '../artifacts/plugin-declarative-content-integrity'
+import { verifyHashAddressedPluginContent } from '../artifacts/plugin-content-integrity'
 import { isRequiredTeamPluginInstall } from '../installation/plugin-team-install-policy'
 
 // Desktop and headless writes share qualified-key consent; capability or worker-tier expansion requires reapproval.
@@ -18,6 +19,7 @@ export async function applyPluginConsent(input: {
   reviewedFingerprint: PluginConsentRequest['reviewedFingerprint']
   decision: PluginConsentRequest['decision']
   teamRequirementStillApplies?: () => boolean
+  beforeCommit?: () => void
 }): Promise<void> {
   const { store, pluginService, pluginKey } = input
   const plugin = pluginService.findValidPlugin(pluginKey)
@@ -32,10 +34,14 @@ export async function applyPluginConsent(input: {
     // Why: IPC and serve callers can bypass the renderer dialog, so main must
     // prove every declarative byte is still reviewable before enabling it.
     await verifyDeclarativePluginContent(plugin)
+    if (input.beforeCommit && !(await verifyHashAddressedPluginContent(plugin)).ok) {
+      throw new Error('The installed plugin no longer matches its authorized content.')
+    }
   }
   if (input.teamRequirementStillApplies?.() === false) {
     return
   }
+  input.beforeCommit?.()
   const settings = store.getSettings()
   const disabled = new Set(normalizePluginIdList(settings.disabledPlugins))
   const consents = normalizePluginConsents(settings.pluginConsents)

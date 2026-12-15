@@ -1,4 +1,5 @@
 import * as z from 'zod'
+import { EnrollmentOAuthTarget } from '../fork-assistant/willy-provider-enrollment'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import { BOT_TOOL_NAME_PATTERN, BotToolInputSchema } from '../bot-tools'
 import {
@@ -68,7 +69,11 @@ export const McpServerProblemsCancel = lazyZodSchema(() =>
 // browser's return (the desktop on this computer, or a page routed to it); `paste`: the device sends
 // back the query of the address its browser ended on.
 export const McpServerSignInStart = lazyZodSchema(() =>
-  z.object({ id: ServerId, mode: z.enum(['routed', 'paste']) })
+  z.object({
+    id: ServerId,
+    mode: z.enum(['routed', 'paste']),
+    enrollment: EnrollmentOAuthTarget.optional()
+  })
 )
 const signInFlow = () => ({ flowId: z.string().min(1).max(64) })
 export const McpServerSignInFlow = lazyZodSchema(() => z.object(signInFlow()))

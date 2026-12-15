@@ -4,6 +4,8 @@ import {
 } from '../../../shared/network/cloud-service-url'
 import { resolvePushGatewayOrigin } from '../../runtime/push/push-gateway-origin'
 import { getAppEnvironment, hasAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
+import type { OrcaAccountTarget } from '../../../shared/fork-assistant/willy-provider-enrollment'
+import type { z } from 'zod'
 
 export type OrcaCloudAuthConfig = {
   apiBaseUrl: string
@@ -19,6 +21,21 @@ export type OrcaCloudAuthConfig = {
   relayDirectorUrl: string
   clientId: string
   scope: string
+}
+
+export function matchesOrcaEnrollmentTarget(
+  target: z.infer<typeof OrcaAccountTarget>,
+  config: OrcaCloudAuthConfig,
+  serverClientId: string
+): boolean {
+  return (
+    config.clientId === target.clientId &&
+    serverClientId === target.serverClientId &&
+    [config.apiBaseUrl, config.authorizeEndpoint, config.sessionEndpoint].every(
+      (address) => new URL(address).origin === target.origin
+    ) &&
+    JSON.stringify([...new Set(config.scope.split(/\s+/))].sort()) === JSON.stringify(target.scopes)
+  )
 }
 
 const DEFAULT_SCOPE = 'openid profile email offline_access'

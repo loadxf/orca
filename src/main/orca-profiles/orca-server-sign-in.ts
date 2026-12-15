@@ -11,12 +11,14 @@ import { onOrcaCloudSessionInvalidated } from './cloud-session/profile-cloud-ses
 import {
   intentOf,
   runServerSignIn,
-  verifyServerSignIn,
+  type OrcaBrowserEnrollment,
   type OrcaServerSignInDeps,
   type SignInCode,
   type SignInProvider,
   type SignInResult
 } from './orca-server-sign-in-run'
+import { ServerSignInApprovalError } from './orca-server-sign-in-approval'
+import { verifyServerSignIn } from './orca-server-provider-check'
 import type { ProviderBrowserCheck } from '../runtime/provider-browser-check'
 
 export type { OrcaServerSignInDeps } from './orca-server-sign-in-run'
@@ -31,7 +33,8 @@ export class OrcaServerSignIn {
     SignInProvider,
     OrcaAccountSignInPrompt,
     SignInCode,
-    SignInResult
+    SignInResult,
+    OrcaBrowserEnrollment
   >
   private readonly listeners = new Set<(status: OrcaAccountServerStatus) => void>()
   private readonly stopInvalidation: () => void
@@ -39,7 +42,25 @@ export class OrcaServerSignIn {
 
   constructor(private readonly deps: OrcaServerSignInDeps) {
     this.flows = new CallerOwnedSignInFlows(
-      (provider, channel) => runServerSignIn(this.deps, provider, channel, () => this.publish()),
+      async (provider, channel, enrollment) => {
+        try {
+          const result = await runServerSignIn(
+            this.deps,
+            provider,
+            channel,
+            () => this.publish(),
+            enrollment
+          )
+          await enrollment?.settled('succeeded', 'verified')
+          return result
+        } catch (error) {
+          await enrollment?.settled(
+            'failed',
+            error instanceof ServerSignInApprovalError ? error.outcome : 'failed'
+          )
+          throw error
+        }
+      },
       {
         acceptsPrompt: () => true,
         // An approve-in-browser flow finishes from Orca Cloud; nothing is pasted into it.
@@ -86,6 +107,17 @@ export class OrcaServerSignIn {
 
   verifyInBrowser(check: ProviderBrowserCheck) {
     return verifyServerSignIn(this.deps, check)
+  }
+
+  startEnrollment(
+    owner: string,
+    intent: OrcaAccountSignInIntent,
+    enrollment: OrcaBrowserEnrollment
+  ) {
+    if (this.flows.activeFlow()) {
+      throw new Error('Another sign-in is already running on this host.')
+    }
+    return toWire(this.flows.start(owner, `${intent}:enroll`, enrollment))
   }
 
   async waitSignIn(

@@ -1,6 +1,5 @@
 // mcpServers.signIn.* and signOut: Orca's own sign-in to a server in the host's list, run on the
 // host for the device that asks; only that device may wait on, finish or cancel it.
-import type { BotToolSignInAttemptView } from '../../../../shared/bot-tool-sign-in'
 import {
   McpServerSignInFinish,
   McpServerSignInFlow,
@@ -11,11 +10,13 @@ import {
 import {
   cancelBotToolSignInAttempt,
   finishBotToolSignInAttempt,
+  isHostedToolEnrollment,
   startBotToolSignInAttempt,
   waitBotToolSignInAttempt
 } from '../../../bots/tool-oauth/bot-tool-sign-in-attempts'
 import {
   mcpServerSignInKey,
+  mcpServerProviderCheckTarget,
   noSignIn,
   signOutMcpServer
 } from '../../../mcp-servers/mcp-host-list-sign-in'
@@ -23,6 +24,10 @@ import { rpcCallerOperationKey } from '../callers/rpc-caller-identity'
 import { defineMethod, type RpcContext } from '../core'
 import { inHostWords } from './bots-tools-owned-sign-in'
 import { changed, onHost } from './mcp-servers'
+import { prepareVerifiedToolEnrollment, privateEnrollmentStatus } from './verified-tool-enrollment'
+import { localEnrollmentOwner } from './verified-enrollment'
+
+const mcpStart = 'mcpServers.signIn.start'
 
 /** The device asking, by the identity its connection proved; only it may wait on, finish or cancel. */
 function signInOwner(context: RpcContext): string {
@@ -37,15 +42,23 @@ export const MCP_SERVER_SIGN_IN_METHODS = [
     name: 'mcpServers.signIn.start',
     permission: 'workspace',
     params: McpServerSignInStart,
-    handler: (params, context): Promise<BotToolSignInAttemptView> =>
+    handler: (params, context) =>
       onHost(context, async () => {
-        const owner = signInOwner(context)
+        const enrollment = params.enrollment
+          ? await prepareVerifiedToolEnrollment(context, mcpStart, params, params.enrollment, () =>
+              mcpServerProviderCheckTarget(params.id)
+            )
+          : undefined
+        const owner = enrollment?.owner ?? signInOwner(context)
         return inHostWords(async () => {
-          const key = await mcpServerSignInKey(params.id, undefined, { signal: context.signal })
+          const key =
+            enrollment?.key ??
+            (await mcpServerSignInKey(params.id, undefined, { signal: context.signal }))
           if (!key) {
             throw noSignIn()
           }
-          return startBotToolSignInAttempt(owner, key, params.mode)
+          const view = await startBotToolSignInAttempt(owner, key, params.mode, enrollment?.hosted)
+          return enrollment ? privateEnrollmentStatus(view) : view
         })
       })
   }),
@@ -62,14 +75,18 @@ export const MCP_SERVER_SIGN_IN_METHODS = [
     permission: 'workspace',
     params: McpServerSignInWait,
     handler: (params, context) =>
-      onHost(context, () =>
-        waitBotToolSignInAttempt(
-          signInOwner(context),
+      onHost(context, async () => {
+        const owner = isHostedToolEnrollment(params.flowId)
+          ? localEnrollmentOwner(context, mcpStart)
+          : undefined
+        const view = await waitBotToolSignInAttempt(
+          owner ?? signInOwner(context),
           params.flowId,
           params.afterRevision,
           context.signal
         )
-      )
+        return owner ? privateEnrollmentStatus(view) : view
+      })
   }),
   defineMethod({
     name: 'mcpServers.signIn.finish',
@@ -86,6 +103,12 @@ export const MCP_SERVER_SIGN_IN_METHODS = [
     permission: 'workspace',
     params: McpServerSignInFlow,
     handler: (params, context) =>
-      onHost(context, async () => cancelBotToolSignInAttempt(signInOwner(context), params.flowId))
+      onHost(context, async () => {
+        const owner = isHostedToolEnrollment(params.flowId)
+          ? localEnrollmentOwner(context, mcpStart)
+          : undefined
+        const view = cancelBotToolSignInAttempt(owner ?? signInOwner(context), params.flowId)
+        return owner ? privateEnrollmentStatus(view) : view
+      })
   })
 ]

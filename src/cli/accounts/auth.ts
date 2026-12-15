@@ -13,6 +13,7 @@ import {
 } from '../../shared/orca-account-server-sign-in'
 import { type AuthInterruptSource, processInterrupts } from './auth-interrupts'
 import { assertHostCapability, driveHostSignIn } from './host-sign-in-driver'
+import { AUTH_ENROLLMENT_HANDLERS } from './auth-enrollment'
 import {
   ProviderCheckStart,
   ProviderCheckWait,
@@ -163,6 +164,7 @@ export async function runAuthLogin(
 }
 
 export const AUTH_HANDLERS: Record<string, CommandHandler> = {
+  ...AUTH_ENROLLMENT_HANDLERS,
   'auth login': (ctx) => runAuthLogin(ctx),
   'auth check': async (ctx) => {
     rejectRemoteFlags(ctx, 'orca auth check')

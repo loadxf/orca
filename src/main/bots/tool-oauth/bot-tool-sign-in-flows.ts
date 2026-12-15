@@ -21,6 +21,7 @@ import {
   type BotToolOAuthKey
 } from './bot-tool-oauth'
 import { beginBotToolSignIn, type BotToolSignInAttempt } from './bot-tool-oauth-sign-in'
+import type { BotToolEnrollment } from './bot-tool-enrollment-policy'
 import { getBotToolSignInBrowser, setBotToolSignInBrowser } from './bot-tool-sign-in-browser-slot'
 
 export { setBotToolSignInBrowser }
@@ -32,6 +33,7 @@ export type BotToolSignInFlow = {
   progress: BotToolSignInProgress
   /** The code exchange is running: the commit it makes ends the old sign-in, not this attempt. */
   completing: boolean
+  enrollment?: BotToolEnrollment
 }
 
 // The latest Connect per bot and tool, kept after it ends so a row can show how it went.
@@ -49,9 +51,18 @@ onBotToolCredentialEnded((ended) => {
 })
 
 /** The tool's one open sign-in, from this computer or any device: the newest start ends the last. */
-export function claimBotToolSignIn(key: BotToolOAuthKey): BotToolSignInFlow {
+export function claimBotToolSignIn(key: BotToolOAuthKey, supersede = true): BotToolSignInFlow {
   const id = flowKey(key)
-  flows.get(id)?.controller.abort(new BotToolSignInError('superseded'))
+  const previous = flows.get(id)
+  if (
+    !supersede &&
+    previous &&
+    !previous.controller.signal.aborted &&
+    (previous.progress.state === 'idle' || previous.progress.state === 'waiting')
+  ) {
+    throw new BotToolSignInError('refused')
+  }
+  previous?.controller.abort(new BotToolSignInError('superseded'))
   const flow: BotToolSignInFlow = {
     controller: new AbortController(),
     progress: { state: 'idle' },
@@ -168,16 +179,20 @@ export async function beginFlowSignIn(
   redirectUri: string
 ): Promise<BotToolSignInAttempt> {
   const { signal } = flow.controller
-  const attempt = await beginBotToolSignIn(key, { redirectUri, signal }).catch(
-    async (error: unknown) => {
-      const code = signal.aborted ? endedBy(signal) : failureOf(error)
-      if (code === 'unsupported' || code === 'unavailable') {
-        await keepProblem(key, flow, begun, code === 'unsupported' ? 'unsupported' : 'unreachable')
-      }
-      throw new BotToolSignInError(code)
+  const attempt = await beginBotToolSignIn(key, {
+    redirectUri,
+    signal,
+    enrollment: flow.enrollment
+  }).catch(async (error: unknown) => {
+    const code = signal.aborted ? endedBy(signal) : failureOf(error)
+    if (!flow.enrollment && (code === 'unsupported' || code === 'unavailable')) {
+      await keepProblem(key, flow, begun, code === 'unsupported' ? 'unsupported' : 'unreachable')
     }
-  )
-  await keepProblem(key, flow, begun, undefined)
+    throw new BotToolSignInError(code)
+  })
+  if (!flow.enrollment) {
+    await keepProblem(key, flow, begun, undefined)
+  }
   if (signal.aborted) {
     attempt.cancel()
     throw new BotToolSignInError(endedBy(signal))

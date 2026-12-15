@@ -8,11 +8,19 @@ import {
   willyAccountSelection
 } from '../../shared/fork-assistant/willy-account-selection'
 import { isWillyArtifactAction, willyArtifactArgs } from './willy-artifact-action'
-import { isWillyProviderCheck, willyProviderCheckArgs } from './willy-provider-check'
+import {
+  GOOGLE_PROVIDER_CHECK,
+  isWillyProviderCheck,
+  willyProviderCheckArgs
+} from './willy-provider-check'
 import { willySlackPostArgs } from '../../shared/fork-assistant/willy-slack-action'
 import { WillyJiraComment } from '../../shared/fork-assistant/willy-jira-comment'
 import { WillyWebhookCall } from '../../shared/fork-assistant/willy-webhook-call'
 import { WillyLinearComment } from '../../shared/fork-assistant/willy-linear-comment'
+import {
+  isWillyEnrollmentMethod,
+  willyEnrollmentArgs
+} from '../../shared/fork-assistant/willy-provider-enrollment'
 
 export const WILLY_ASSISTANT_BUSINESS_SETTINGS: ReadonlySet<string> = new Set([
   'bots.fork.assistantSettings',
@@ -97,6 +105,7 @@ export function isWillyIntegrationAction(method: string): boolean {
     isWillyAccountSelection(method) ||
     isWillyArtifactAction(method) ||
     isWillyProviderCheck(method) ||
+    isWillyEnrollmentMethod(method) ||
     method === 'connector.act' ||
     method === 'jira.addIssueComment' ||
     method === 'webhooks.call' ||
@@ -105,6 +114,12 @@ export function isWillyIntegrationAction(method: string): boolean {
 }
 
 export function willyIntegrationArgs(method: string, params: unknown) {
+  if (isWillyEnrollmentMethod(method)) {
+    return (
+      willyEnrollmentArgs(method, params) ??
+      (method === GOOGLE_PROVIDER_CHECK ? willyProviderCheckArgs(method, params) : undefined)
+    )
+  }
   if (method === 'jira.addIssueComment') {
     return WillyJiraComment.safeParse(params).data
   }

@@ -8,9 +8,12 @@ import type {
 import type { CallerOwnedSignInChannel } from '../runtime/caller-owned-sign-in-contract'
 import type { ProviderBrowserCheck } from '../runtime/provider-browser-check'
 import type { ProviderCheckOutcome } from '../../shared/rpc-contract/provider-check-params'
+import type { OrcaAccountTarget } from '../../shared/fork-assistant/willy-provider-enrollment'
+import type { z } from 'zod'
 import type { OrcaAccountService } from './orca-account-service'
 import {
   getOrcaCloudAuthConfig,
+  matchesOrcaEnrollmentTarget,
   type OrcaCloudAuthConfig
 } from './cloud-auth/profile-cloud-auth-config'
 import { createOrcaCloudPkceSecrets } from './cloud-auth/profile-cloud-pkce'
@@ -29,7 +32,6 @@ import {
 import {
   ACCOUNT_CHANGED,
   awaitServerSignInApproval,
-  ServerSignInApprovalError,
   type ServerSignInApprovalDeps
 } from './orca-server-sign-in-approval'
 
@@ -41,8 +43,16 @@ const FLOW_TTL_MS = 10 * 60 * 1000
 export type SignInCode = { code: string; state: string; redirectUri: string }
 export type SignInResult = { account: OrcaAccountServerStatus }
 // The flow's kind stays on the host; clients still see only the intent.
-export type SignInProvider = OrcaAccountSignInIntent | `${OrcaAccountSignInIntent}:approve`
+export type SignInProvider =
+  | OrcaAccountSignInIntent
+  | `${OrcaAccountSignInIntent}:approve`
+  | `${OrcaAccountSignInIntent}:enroll`
 type SignInChannel = CallerOwnedSignInChannel<OrcaAccountSignInPrompt, SignInCode>
+
+export type OrcaBrowserEnrollment = Omit<ProviderBrowserCheck, 'signal'> &
+  z.infer<typeof OrcaAccountTarget> & {
+    settled: (result: 'succeeded' | 'failed', outcome?: ProviderCheckOutcome) => Promise<void>
+  }
 
 export type OrcaServerSignInDeps = {
   account: Pick<
@@ -66,7 +76,8 @@ export async function runServerSignIn(
   deps: OrcaServerSignInDeps,
   provider: SignInProvider,
   channel: SignInChannel,
-  publish: () => OrcaAccountServerStatus
+  publish: () => OrcaAccountServerStatus,
+  enrollment?: OrcaBrowserEnrollment
 ): Promise<SignInResult> {
   // Bound before any await: a sign-out or another sign-in after this point makes this one stale.
   const epoch = cloudConnectLinkEpoch()
@@ -76,17 +87,24 @@ export async function runServerSignIn(
     throw new Error(configState.setupMessage)
   }
   const config = configState.config
+  if (enrollment && !matchesOrcaEnrollmentTarget(enrollment, config, serverClientId(deps))) {
+    throw new Error('The Orca provider or requested permissions changed.')
+  }
   const storage = readOrcaAccountStorage()
   if (storage.kind === 'refused') {
     throw new Error(`Orca can't save your sign-in on this server: ${storage.reason}`)
   }
   assertMayStart(deps, intentOf(provider))
+  enrollment?.beforeEffect()
   const { binding, pkce } = await serverSignInBinding(deps, config)
   const authorizeOrigin = new URL(config.authorizeEndpoint).origin
   const hostedCodePageUrl = `${authorizeOrigin}${HOSTED_CODE_PAGE_PATH}`
   let reply: { code: string; redirectUri: string }
-  if (provider.endsWith(':approve')) {
-    reply = await awaitApproval(deps, config, binding, channel, isSuperseded)
+  if (enrollment && (binding.localProfileId !== enrollment.profileId || isSuperseded())) {
+    throw new Error(ACCOUNT_CHANGED)
+  }
+  if (provider.endsWith(':approve') || enrollment) {
+    reply = await awaitApproval(deps, config, binding, channel, isSuperseded, enrollment)
   } else {
     channel.onPrompt({
       ...binding,
@@ -104,6 +122,7 @@ export async function runServerSignIn(
   if (isSuperseded()) {
     throw new Error(ACCOUNT_CHANGED)
   }
+  enrollment?.beforeEffect()
   // The account service checks link ownership against the exchanged identity at commit, and the
   // commit refuses if the epoch moved while the code was being exchanged.
   const result = await deps.account.signInWithCode(
@@ -115,7 +134,21 @@ export async function runServerSignIn(
       redirectUri: reply.redirectUri,
       state: pkce.state
     },
-    { signal: channel.signal, requireSealedStorage: true, expectedLinkEpoch: epoch }
+    {
+      signal: channel.signal,
+      requireSealedStorage: true,
+      expectedLinkEpoch: epoch,
+      ...(enrollment
+        ? {
+            mayCommit: ({ profileId, nextUserId }) => {
+              enrollment.beforeEffect()
+              return profileId === enrollment.profileId && nextUserId === enrollment.userId
+                ? null
+                : 'The returned Orca account differs from the authorized account.'
+            }
+          }
+        : {})
+    }
   )
   if (result.status !== 'connected') {
     throw new Error(
@@ -128,8 +161,12 @@ export async function runServerSignIn(
   return { account: publish() }
 }
 
-async function serverSignInBinding(deps: OrcaServerSignInDeps, config: OrcaCloudAuthConfig) {
-  const clientId = deps.env?.ORCA_CLOUD_SERVER_CLIENT_ID?.trim() || DEFAULT_SERVER_CLIENT_ID
+function serverClientId(deps: OrcaServerSignInDeps): string {
+  return deps.env?.ORCA_CLOUD_SERVER_CLIENT_ID?.trim() || DEFAULT_SERVER_CLIENT_ID
+}
+
+export async function serverSignInBinding(deps: OrcaServerSignInDeps, config: OrcaCloudAuthConfig) {
+  const clientId = serverClientId(deps)
   const probe = deps.probe ?? probeOrcaServerSignIn
   if (!(await probe(config, clientId))) {
     throw new Error("Orca Cloud doesn't support server sign-in yet.")
@@ -151,73 +188,17 @@ async function serverSignInBinding(deps: OrcaServerSignInDeps, config: OrcaCloud
   }
 }
 
-/** Lets the cloud finish its approval check, then discards the code before an account exchange. */
-export async function verifyServerSignIn(
-  deps: OrcaServerSignInDeps,
-  check: ProviderBrowserCheck
-): Promise<ProviderCheckOutcome> {
-  const state = getOrcaCloudAuthConfig(deps.env)
-  if (!state.configured || !deps.showVerificationCode) {
-    return 'failed'
-  }
-  const epoch = cloudConnectLinkEpoch()
-  const { config } = state
-  if (!config.scope.split(/\s+/).includes('openid')) {
-    return 'failed'
-  }
-  check.beforeEffect()
-  const { binding } = await serverSignInBinding(deps, config)
-  const isSuperseded = () =>
-    cloudConnectLinkEpoch() !== epoch ||
-    deps.account.getAuthStatus().activeProfileId !== binding.localProfileId
-  if (isSuperseded()) {
-    return 'failed'
-  }
-  check.beforeEffect()
-  const request = await (deps.startRequest ?? startServerSignInRequest)(
-    config,
-    { ...binding, scope: 'openid' },
-    check.signal
-  )
-  try {
-    if (
-      !isOnOrigin(request.verificationUrl, new URL(config.authorizeEndpoint).origin) ||
-      isSuperseded()
-    ) {
-      return 'failed'
-    }
-    check.beforeEffect()
-    if (!deps.showVerificationCode(request.userCode)) {
-      return 'failed'
-    }
-    await check.open(request.verificationUrl)
-    await awaitServerSignInApproval({
-      config,
-      request,
-      signal: check.signal,
-      isSuperseded,
-      deps: deps.approval
-    })
-    return 'returned'
-  } catch (error) {
-    if (error instanceof ServerSignInApprovalError) {
-      return error.outcome
-    }
-    return 'failed'
-  } finally {
-    await (deps.closeRequest ?? closeServerSignInRequest)(config, request)
-  }
-}
-
 /** Starts an Orca Cloud sign-in request and waits for the person to approve it in a browser. */
 async function awaitApproval(
   deps: OrcaServerSignInDeps,
   config: OrcaCloudAuthConfig,
   binding: ServerSignInRequestBody,
   channel: SignInChannel,
-  isSuperseded: () => boolean
+  isSuperseded: () => boolean,
+  enrollment?: OrcaBrowserEnrollment
 ): Promise<{ code: string; redirectUri: string }> {
   const now = deps.approval?.now ?? Date.now
+  enrollment?.beforeEffect()
   const request = await (deps.startRequest ?? startServerSignInRequest)(
     config,
     binding,
@@ -228,14 +209,22 @@ async function awaitApproval(
   if (!isOnOrigin(request.verificationUrl, new URL(config.authorizeEndpoint).origin)) {
     throw new Error('Orca Cloud sent a sign-in link for another site. Start again.')
   }
-  channel.onPrompt({
+  const prompt: OrcaAccountSignInPrompt = {
     kind: 'approve-in-browser',
     verificationUrl: request.verificationUrl,
     userCode: request.userCode,
     machineLabel: binding.machineLabel,
     expiresAt: now() + request.expiresInSeconds * 1000
-  })
+  }
   try {
+    if (enrollment) {
+      enrollment.beforeEffect()
+      if (isSuperseded() || !deps.showVerificationCode?.(request.userCode)) {
+        throw new Error('The device comparison code could not be shown on this computer.')
+      }
+      await enrollment.open(request.verificationUrl)
+    }
+    channel.onPrompt(prompt)
     return await awaitServerSignInApproval({
       config,
       request,
@@ -245,7 +234,7 @@ async function awaitApproval(
     })
   } catch (error) {
     // Cancelled or replaced: the page in the browser says so instead of waiting to expire.
-    if (channel.signal.aborted) {
+    if (channel.signal.aborted || enrollment) {
       void (deps.closeRequest ?? closeServerSignInRequest)(config, request)
     }
     throw error
@@ -285,7 +274,7 @@ export function intentOf(provider: SignInProvider): OrcaAccountSignInIntent {
   return provider.startsWith('switch-account') ? 'switch-account' : 'sign-in'
 }
 
-function isOnOrigin(url: string, origin: string): boolean {
+export function isOnOrigin(url: string, origin: string): boolean {
   try {
     return new URL(url).origin === origin
   } catch {

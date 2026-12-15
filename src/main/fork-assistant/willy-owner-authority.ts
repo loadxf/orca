@@ -13,6 +13,7 @@ import {
 import { isWillyArtifactAction } from './willy-artifact-action'
 import { isWillyProviderCheck } from './willy-provider-check'
 import type { ProviderCheckOutcome } from '../../shared/rpc-contract/provider-check-params'
+import { isWillyEnrollmentMethod } from '../../shared/fork-assistant/willy-provider-enrollment'
 
 const AUDIT = 'assistant.ownerAction'
 
@@ -162,7 +163,11 @@ function auditEvent(caller: Extract<ForkCaller, { kind: 'bot' }>, admission: Adm
 
 export function willyProviderCompletion(caller: ForkCaller, method: string) {
   const admission = willyAuthority(caller, method)
-  if (!admission || admission.grantId || caller.kind !== 'bot') {
+  if (
+    !admission ||
+    (admission.grantId && !isWillyEnrollmentMethod(method)) ||
+    caller.kind !== 'bot'
+  ) {
     throw new Error('A provider check requires Willy’s verified local owner request.')
   }
   const event = auditEvent(caller, admission)
@@ -179,6 +184,17 @@ function actionResult(method: string, value: unknown): 'pending' | 'succeeded' |
   }
   if (typeof value !== 'object' || value === null) {
     return 'succeeded'
+  }
+  if (isWillyEnrollmentMethod(method) && 'state' in value) {
+    if (value.state === 'starting' || value.state === 'waiting' || value.state === 'pending') {
+      return 'pending'
+    }
+    if (value.state === 'failed') {
+      return 'failed'
+    }
+  }
+  if (method === 'orcaAccount.signIn.start' && 'phase' in value) {
+    return value.phase === 'failed' || value.phase === 'cancelled' ? 'failed' : 'pending'
   }
   if (method === 'orchestration.workerStart' && 'state' in value) {
     return value.state === 'failed' || value.state === 'outcome_unknown' ? 'failed' : 'succeeded'

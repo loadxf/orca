@@ -1,9 +1,10 @@
 // What comes back from Google's page: the address the browser returns to, the checks it must pass
 // before a sign-in takes it, and the page its tab shows. Nothing here fetches a returned address.
 import { HOST_ACCOUNT_SIGN_IN_FAILURE_COPY } from '../../shared/agent-accounts/host-account-sign-in-types'
-import type {
-  GoogleSignInPrompt,
-  GoogleSignInStatus
+import {
+  GOOGLE_SIGN_IN_EXPIRED,
+  type GoogleSignInPrompt,
+  type GoogleSignInStatus
 } from '../../shared/google/google-connect-types'
 import type { LoopbackCallbackHold } from '../orca-profiles/cloud-auth/loopback-callback'
 import type { SignInFlowStop } from '../runtime/caller-owned-sign-in-contract'
@@ -99,6 +100,15 @@ const GOOGLE_REFUSALS: Record<string, string> = {
     'This Google app is limited to its own company. Sign in with an account from that company.'
 }
 
+class GoogleSignInDeclined extends Error {}
+
+export function googleSignInFailureOutcome(error: unknown): 'denied' | 'expired' | 'failed' {
+  if (error instanceof GoogleSignInDeclined) {
+    return 'denied'
+  }
+  return error instanceof Error && error.message === GOOGLE_SIGN_IN_EXPIRED ? 'expired' : 'failed'
+}
+
 /**
  * The query of an address Google sent the browser back to, once it is proven to be this sign-in's:
  * the only part of a returned address the sign-in keeps. Nothing here fetches the address.
@@ -134,7 +144,7 @@ export function readGoogleCallback(url: URL, expected: GoogleSignInExpectation):
   }
   const refused = url.searchParams.get('error')
   if (refused) {
-    throw new Error(
+    throw new GoogleSignInDeclined(
       GOOGLE_REFUSALS[refused] ?? `Google refused the sign-in (${refused.slice(0, 64)}).`
     )
   }

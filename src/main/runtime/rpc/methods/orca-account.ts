@@ -1,4 +1,17 @@
-import { defineMethod, defineStreamingMethod, type RpcContext } from '../core'
+import { defineMethod, defineStreamingMethod, InvalidArgumentError, type RpcContext } from '../core'
+import type { OrcaAccountSignInStatus } from '../../../../shared/orca-account-server-sign-in'
+import { forkCallerOf } from '../../../fork-bots/fork-caller'
+import {
+  willyEffectGuard,
+  willyProviderCompletion
+} from '../../../fork-assistant/willy-owner-authority'
+import { willyEnrollmentArgs } from '../../../../shared/fork-assistant/willy-provider-enrollment'
+import {
+  enrollmentFlowOwner,
+  keepEnrollmentFlow,
+  localEnrollmentOwner,
+  trustedEnrollmentBrowser
+} from './verified-enrollment'
 import { rpcCallerOperationKey } from '../callers/rpc-caller-identity'
 import type { OrcaServerSignIn } from '../../../orca-profiles/orca-server-sign-in'
 import { resolveOrcaServerSignIn } from '../../../orca-profiles/orca-server-sign-in-slot'
@@ -13,6 +26,11 @@ import {
 
 // Per-process counter: same-millisecond subscriptions must not evict each other's cleanup.
 let subscriptionSeq = 0
+const startMethod = 'orcaAccount.signIn.start'
+
+function enrollmentStatus({ flowId, provider, revision, phase }: OrcaAccountSignInStatus) {
+  return { flowId, provider, revision, phase, hostBrowser: true as const }
+}
 
 async function server(): Promise<OrcaServerSignIn> {
   const installed = await resolveOrcaServerSignIn()
@@ -41,30 +59,67 @@ export const ORCA_ACCOUNT_METHODS = [
     name: 'orcaAccount.signIn.start',
     permission: 'workspace',
     params: OrcaAccountSignInStartParams,
-    handler: async ({ switchAccount, approveInBrowser }, ctx) =>
-      (await server()).startSignIn(flowOwner(ctx), switchAccount ? 'switch-account' : 'sign-in', {
-        approveInBrowser
+    handler: async (params, ctx) => {
+      const intent = params.switchAccount ? 'switch-account' : 'sign-in'
+      if (!params.enrollment) {
+        return (await server()).startSignIn(flowOwner(ctx), intent, {
+          approveInBrowser: params.approveInBrowser
+        })
+      }
+      const actor = forkCallerOf(ctx)
+      const args = willyEnrollmentArgs(startMethod, params)
+      const owner = localEnrollmentOwner(ctx, startMethod)
+      const beforeEffect = args && willyEffectGuard(actor, startMethod, args)
+      if (!owner || !beforeEffect) {
+        throw new InvalidArgumentError(
+          'Account enrollment requires a verified local request with an exact profile and user.'
+        )
+      }
+      const open = trustedEnrollmentBrowser()
+      const account = await server()
+      beforeEffect()
+      const flow = account.startEnrollment(owner, intent, {
+        ...params.enrollment,
+        beforeEffect,
+        open,
+        settled: willyProviderCompletion(actor, startMethod)
       })
+      keepEnrollmentFlow(ctx, flow.flowId, owner)
+      return enrollmentStatus(flow)
+    }
   }),
   defineMethod({
     name: 'orcaAccount.signIn.wait',
     permission: 'workspace',
     params: OrcaAccountSignInWaitParams,
-    handler: async ({ flowId, afterRevision }, ctx) =>
-      (await server()).waitSignIn(flowOwner(ctx), flowId, afterRevision, ctx.signal)
+    handler: async ({ flowId, afterRevision }, ctx) => {
+      const owner = enrollmentFlowOwner(ctx, startMethod, flowId)
+      const status = await (
+        await server()
+      ).waitSignIn(owner ?? flowOwner(ctx), flowId, afterRevision, ctx.signal)
+      return owner ? enrollmentStatus(status) : status
+    }
   }),
   defineMethod({
     name: 'orcaAccount.signIn.complete',
     permission: 'workspace',
     params: OrcaAccountSignInCompleteParams,
-    handler: async ({ flowId, code, state, redirectUri }, ctx) =>
-      (await server()).completeSignIn(flowOwner(ctx), flowId, { code, state, redirectUri })
+    handler: async ({ flowId, code, state, redirectUri }, ctx) => {
+      if (enrollmentFlowOwner(ctx, startMethod, flowId)) {
+        throw new InvalidArgumentError('Complete this enrollment in the provider browser.')
+      }
+      return (await server()).completeSignIn(flowOwner(ctx), flowId, { code, state, redirectUri })
+    }
   }),
   defineMethod({
     name: 'orcaAccount.signIn.cancel',
     permission: 'workspace',
     params: OrcaAccountSignInFlowParams,
-    handler: async ({ flowId }, ctx) => (await server()).cancelSignIn(flowOwner(ctx), flowId)
+    handler: async ({ flowId }, ctx) => {
+      const owner = enrollmentFlowOwner(ctx, startMethod, flowId)
+      const status = await (await server()).cancelSignIn(owner ?? flowOwner(ctx), flowId)
+      return owner ? enrollmentStatus(status) : status
+    }
   }),
   defineMethod({
     name: 'orcaAccount.selectOrg',

@@ -13,6 +13,7 @@ import { WillyJiraCommentScope } from './willy-jira-comment'
 import { WillyWebhookCallScope } from './willy-webhook-call'
 import { WillyLinearCommentScope } from './willy-linear-comment'
 import { PROVIDER_CHECK_OUTCOMES } from '../rpc-contract/provider-check-params'
+import { WillyEnrollmentScopes } from './willy-provider-enrollment'
 
 export const WillyDelegationScope = lazyZodSchema(() => {
   const botId = z.uuid()
@@ -43,6 +44,7 @@ export const WillyDelegationScope = lazyZodSchema(() => {
         WillyJiraCommentScope,
         WillyWebhookCallScope,
         WillyLinearCommentScope,
+        ...WillyEnrollmentScopes,
         z.strictObject({ action: z.literal('bot.launch'), botId }),
         z.strictObject({ action: z.literal('bot.soul'), botId }),
         z.strictObject({ action: z.literal('bot.pause'), botId, paused: z.boolean() }),

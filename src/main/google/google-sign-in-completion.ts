@@ -1,18 +1,24 @@
 import type { GoogleSignInPrompt } from '../../shared/google/google-connect-types'
 import {
   googleChoices,
+  googleSignInScopes,
   grantedGoogleChoices,
   type GoogleServiceChoice
 } from '../../shared/google/google-scopes'
 import type { CallerOwnedSignInChannel } from '../runtime/caller-owned-sign-in-contract'
 import {
   readGoogleAccount,
+  enrollGoogleAccount,
   saveGoogleAccount,
   type GoogleAccountRecord
 } from './google-credential-store'
 import { checkGoogleServices } from './google-readiness'
 import { exchangeFailureCategory, signInFailure } from './google-sign-in-failures'
-import type { GoogleSignInClient, GoogleSignInDeps } from './google-sign-in-run'
+import type {
+  GoogleSignInClient,
+  GoogleSignInDeps,
+  GoogleSignInOptions
+} from './google-sign-in-run'
 import { accountFromIdToken, exchangeGoogleCode } from './google-token-endpoint'
 
 export async function finishGoogleSignIn(
@@ -26,8 +32,11 @@ export async function finishGoogleSignIn(
     signal: AbortSignal
     stopped: CallerOwnedSignInChannel<GoogleSignInPrompt, string>['stopped']
     pinnedAccount?: GoogleAccountRecord
+    enrollment?: GoogleSignInOptions['enrollment']
   }
 ): Promise<GoogleAccountRecord> {
+  const enrollment = args.enrollment
+  enrollment?.current()
   const tokens = await exchangeGoogleCode(deps.http, client, args, args.signal).catch(
     (error: unknown) => {
       // A cancel aborts the request too; it is not a failure to explain.
@@ -40,7 +49,7 @@ export async function finishGoogleSignIn(
       )
     }
   )
-  const account = accountFromIdToken(tokens.idToken)
+  const account = accountFromIdToken(tokens.idToken, Boolean(enrollment))
   if (!account) {
     throw signInFailure('account', 'no_account')
   }
@@ -48,6 +57,23 @@ export async function finishGoogleSignIn(
     throw signInFailure('account', 'no_refresh_token')
   }
   const grantedScopes = tokens.scope?.split(' ') ?? []
+  if (enrollment) {
+    const granted = new Set(
+      grantedScopes.map((scope) =>
+        scope === 'https://www.googleapis.com/auth/userinfo.email' ? 'email' : scope
+      )
+    )
+    const authorized = googleSignInScopes(asked)
+    if (
+      account.email !== enrollment.email.toLowerCase() ||
+      granted.size !== authorized.length ||
+      authorized.some((scope) => !granted.has(scope))
+    ) {
+      throw new Error('Google did not return the named account and authorized services.')
+    }
+    args.signal.throwIfAborted()
+    enrollment.current()
+  }
   const pinned = args.pinnedAccount
   if (
     pinned &&
@@ -85,6 +111,20 @@ export async function finishGoogleSignIn(
     services,
     checkedAt: now,
     connectedAt: now
+  }
+  if (enrollment) {
+    await enrollGoogleAccount(record, async () => {
+      const activeClient = await deps.client()
+      args.signal.throwIfAborted()
+      if (
+        activeClient?.clientId !== client.clientId ||
+        activeClient.clientSecret !== client.clientSecret
+      ) {
+        throw new Error('The Google enrollment app changed.')
+      }
+      enrollment.current()
+    })
+    return record
   }
   await saveGoogleAccount(
     record,

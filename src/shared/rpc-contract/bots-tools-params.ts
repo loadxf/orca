@@ -1,4 +1,5 @@
 import * as z from 'zod'
+import { EnrollmentOAuthTarget } from '../fork-assistant/willy-provider-enrollment'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import { BOT_TOOL_NAME_PATTERN, BotToolInputSchema } from '../bot-tools'
 import { OptionalString } from './rpc-param-primitives'
@@ -59,7 +60,8 @@ export const BotToolSignInStart = lazyZodSchema(() =>
   z.object({
     ...Target,
     name: ToolName,
-    mode: z.enum(['routed', 'paste'])
+    mode: z.enum(['routed', 'paste']),
+    enrollment: EnrollmentOAuthTarget.optional()
   })
 )
 const SignInFlow = { callerSessionId: OptionalString, flowId: z.string().min(1).max(64) }

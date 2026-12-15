@@ -21,6 +21,7 @@ export function willyProviderCheckArgs(method: string, raw: unknown) {
   const params = GoogleSignInStartParams.safeParse(raw).data
   if (
     params?.account &&
+    !params.enrollment &&
     !params.services &&
     !params.currentApp &&
     params.callerLoopbackPort === undefined

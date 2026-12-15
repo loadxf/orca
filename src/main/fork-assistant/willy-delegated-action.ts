@@ -8,6 +8,7 @@ import { willySlackPostArgs } from '../../shared/fork-assistant/willy-slack-acti
 import { WillyJiraComment } from '../../shared/fork-assistant/willy-jira-comment'
 import { WillyWebhookCall } from '../../shared/fork-assistant/willy-webhook-call'
 import { WillyLinearComment } from '../../shared/fork-assistant/willy-linear-comment'
+import { willyEnrollmentArgs } from '../../shared/fork-assistant/willy-provider-enrollment'
 
 type Scope = WillyDelegationScope[number]
 
@@ -16,6 +17,13 @@ const methods = {
   'jira.addIssueComment': 'jira.addIssueComment',
   'webhooks.call': 'webhooks.call',
   'linear.addIssueComment': 'linear.addIssueComment',
+  'bots.tools.signIn.start': 'bots.tools.signIn.start',
+  'mcpServers.signIn.start': 'mcpServers.signIn.start',
+  'plugins.consent': 'plugins.consent',
+  'google.signIn.start': 'google.signIn.start',
+  'orcaAccount.signIn.start': 'orcaAccount.signIn.start',
+  'bots.slack.adoptApp': 'bots.slack.adoptApp',
+  'plugins.setEnabled': 'plugins.setEnabled',
   'google.calendar.create': 'google.calendar.create',
   'google.calendar.delete': 'google.calendar.delete',
   'google.drive.share': 'google.drive.share',
@@ -58,6 +66,14 @@ function permits(scope: Scope, params: unknown): boolean {
     return false
   }
   switch (scope.action) {
+    case 'bots.tools.signIn.start':
+    case 'mcpServers.signIn.start':
+    case 'plugins.consent':
+    case 'google.signIn.start':
+    case 'orcaAccount.signIn.start':
+    case 'bots.slack.adoptApp':
+    case 'plugins.setEnabled':
+      return isDeepStrictEqual(scope.args, willyEnrollmentArgs(scope.action, params))
     case 'slack.post':
       return isDeepStrictEqual(scope.args, willySlackPostArgs('connector.act', params))
     case 'jira.addIssueComment':

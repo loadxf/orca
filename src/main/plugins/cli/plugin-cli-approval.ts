@@ -20,7 +20,13 @@ export type PluginCliApprovalService = {
   recordApprovalAudit: (entry: PluginAuditEntry) => Promise<void>
 }
 
-export type PluginCliApprovalOutcome = 'content-only' | 'approve-flag' | 'already-approved'
+export type PluginCliApprovalOutcome =
+  | 'content-only'
+  | 'approve-flag'
+  | 'already-approved'
+  | 'verified-request'
+
+export type PluginConsentWrite = PluginConsentRequest & { beforeCommit?: () => void }
 
 function contentIdentity(plugin: ValidDiscoveredPlugin): string {
   return plugin.contentHash ?? plugin.consentContentHash ?? `dev:${plugin.rootDir}`
@@ -63,16 +69,32 @@ export function pluginCliAuditActor(caller: RpcCallerIdentity | undefined): `cli
  */
 export async function approvePluginFromCli(input: {
   service: PluginCliApprovalService
-  applyConsent: (request: PluginConsentRequest) => Promise<void>
+  applyConsent: (request: PluginConsentWrite) => Promise<void>
   pluginKey: string
   approvalFingerprint?: string
   action: PluginApprovalAction
   caller: RpcCallerIdentity | undefined
+  verified?: { actor: `cli:${string}`; current: () => void }
 }): Promise<PluginCliApprovalOutcome> {
   const plugin = input.service.findValidPlugin(input.pluginKey)
   if (!plugin) {
     throw new PluginNotFoundError(input.pluginKey)
   }
+  const verify =
+    input.verified &&
+    (() => {
+      input.verified?.current()
+      const active = input.service.findValidPlugin(input.pluginKey)
+      if (
+        !active ||
+        active.isDev ||
+        !active.contentHash ||
+        input.approvalFingerprint !== pluginApprovalFingerprint(subject(active))
+      ) {
+        throw new Error('The plugin does not match the verified consent target.')
+      }
+    })
+  verify?.()
   const consented =
     input.service.options.getPluginConsents()[plugin.pluginKey] === plugin.consentFingerprint
   const disabled = input.service.options.getDisabledPlugins().includes(plugin.pluginKey)
@@ -80,7 +102,7 @@ export async function approvePluginFromCli(input: {
     return 'already-approved'
   }
   const needsFlag = pluginNeedsCliApproval(plugin.manifest)
-  if (needsFlag) {
+  if (needsFlag && !verify) {
     const request = pluginCliApprovalRequest(plugin, input.action)
     if (input.approvalFingerprint === undefined) {
       throw new PluginApprovalRequiredError(request)
@@ -89,10 +111,12 @@ export async function approvePluginFromCli(input: {
       throw new PluginApprovalRequiredError(request, true)
     }
   }
-  const actor = pluginCliAuditActor(input.caller)
-  const summary = needsFlag
-    ? `${plugin.pluginKey}@${plugin.manifest.version} approved via CLI --approve ${input.approvalFingerprint} (${input.action})`
-    : `${plugin.pluginKey}@${plugin.manifest.version} content-only plugin enabled via CLI (${input.action})`
+  const actor = input.verified?.actor ?? pluginCliAuditActor(input.caller)
+  const summary = verify
+    ? 'Plugin consent for the exact fingerprint named by a verified request'
+    : needsFlag
+      ? `${plugin.pluginKey}@${plugin.manifest.version} approved via CLI --approve ${input.approvalFingerprint} (${input.action})`
+      : `${plugin.pluginKey}@${plugin.manifest.version} content-only plugin enabled via CLI (${input.action})`
   // Why before the write: a failed audit append must not leave an unlogged grant.
   await input.service.recordApprovalAudit({
     ts: Date.now(),
@@ -105,7 +129,8 @@ export async function approvePluginFromCli(input: {
     await input.applyConsent({
       pluginKey: plugin.pluginKey,
       reviewedFingerprint: plugin.consentFingerprint,
-      decision: 'approve'
+      decision: 'approve',
+      beforeCommit: verify
     })
   } catch (error) {
     await input.service
@@ -126,5 +151,5 @@ export async function approvePluginFromCli(input: {
     summary,
     outcome: 'ok'
   })
-  return needsFlag ? 'approve-flag' : 'content-only'
+  return verify ? 'verified-request' : needsFlag ? 'approve-flag' : 'content-only'
 }

@@ -1,11 +1,13 @@
 import * as z from 'zod'
+import { OrcaAccountTarget } from '../fork-assistant/willy-provider-enrollment'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 
 export const OrcaAccountSignInStartParams = lazyZodSchema(() =>
   z.object({
     switchAccount: z.boolean().optional(),
     /** The person approves in a browser and the host finishes on its own; no code is relayed. */
-    approveInBrowser: z.boolean().optional()
+    approveInBrowser: z.boolean().optional(),
+    enrollment: OrcaAccountTarget.optional()
   })
 )
 
