@@ -4,8 +4,10 @@ import { inCredentialFileOrder } from '../../credentials/credential-file-io'
 import { readFile, unlink } from 'node:fs/promises'
 import {
   readStoredCredentialToken,
+  writeCredentialFileAtomic,
   writeEncryptedCredential
 } from '../../credentials/integration-credential-file'
+import { getSecretStore } from '../../../shared/secure-storage/secret-store'
 import {
   ConnectLoginSchema,
   type ConnectLogin
@@ -40,7 +42,8 @@ async function refreshTokenOnDisk(workspaceId: string): Promise<string | undefin
 export async function saveWorkspaceLogin(
   workspaceId: string,
   login: LinearLogin,
-  expectedRefreshToken?: string
+  expectedRefreshToken?: string,
+  beforePublish?: () => void
 ): Promise<void> {
   return inCredentialFileOrder(`${getWorkspaceLoginPath(workspaceId)}.mutation`, async () => {
     if (
@@ -51,11 +54,25 @@ export async function saveWorkspaceLogin(
     }
     await ensureOrcaDir()
     await ensureWorkspaceTokenDir()
-    await writeEncryptedCredential(
-      'Linear',
-      getWorkspaceLoginPath(workspaceId),
-      JSON.stringify(login)
-    )
+    const path = getWorkspaceLoginPath(workspaceId)
+    const content = JSON.stringify(login)
+    if (beforePublish) {
+      const store = getSecretStore()
+      if (!store.isEncryptionAvailable()) {
+        throw new Error('Linear setup requires secure storage.')
+      }
+      await writeCredentialFileAtomic(
+        path,
+        store.encryptString(content),
+        () => {
+          beforePublish()
+          return true
+        },
+        true
+      )
+    } else {
+      await writeEncryptedCredential('Linear', path, content)
+    }
     workspaceLoginFileCache.forget(workspaceId)
   })
 }
@@ -100,14 +117,15 @@ export async function clearWorkspaceLogin(
 /** Keeps the login Connect Linear handed over, for the workspace the person signed in to. */
 export async function keepConnectedLinearLogin(
   login: LinearLogin,
-  linked: Pick<ConnectorConnectRedeem, 'identity' | 'workspace'>
+  linked: Pick<ConnectorConnectRedeem, 'identity' | 'workspace'>,
+  beforePublish?: () => void
 ): Promise<void> {
   const { workspace, identity } = linked
   if (!workspace) {
     return
   }
   await inWorkspaceRegistryOrder(async (upsert) => {
-    await saveWorkspaceLogin(workspace.id, login)
+    await saveWorkspaceLogin(workspace.id, login, undefined, beforePublish)
     if ((await getWorkspaceFile()).workspaces.some((entry) => entry.id === workspace.id)) {
       return
     }

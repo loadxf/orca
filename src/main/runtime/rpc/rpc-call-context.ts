@@ -39,8 +39,13 @@ import { isWillyDelegatedMethod } from '../../fork-assistant/willy-delegated-act
 import { WILLY_BOT_ID } from '../../fork-assistant/willy-owner-identity'
 import { willyDelegation } from '../../fork-assistant/willy-delegation'
 import { hasWillyTaskInput } from '../../fork-assistant/assistant-owner-input'
+import {
+  isWillyHostedSetupMethod,
+  willyHostedSetupArgs
+} from '../../../shared/fork-assistant/willy-hosted-setup'
 import { googleProviderCheckOwner } from '../../fork-assistant/willy-provider-check'
 import { enrollmentFlowOwner } from './methods/verified-enrollment'
+import { verifiedHostedSetupStatus } from './methods/verified-hosted-setup'
 import { isHostedToolEnrollment } from '../../bots/tool-oauth/bot-tool-sign-in-attempts'
 
 /** A call's context. Handlers see the scope admission checked, which a pinned dispatcher sets for every call. */
@@ -71,6 +76,16 @@ export function guardedRpcCallContext(
     resolveForkCaller(request.method, request.params, context.caller, request.forkCallerToken)
   )
   assertAssistantActsAsItself(request, context)
+  if (
+    isWillyHostedSetupMethod(request.method) &&
+    typeof params === 'object' &&
+    params &&
+    'ownerBrowser' in params &&
+    params.ownerBrowser === true &&
+    !willyHostedSetupArgs(request.method, request.params)
+  ) {
+    throw new Error('The hosted setup contains unsupported target fields.')
+  }
   const caller = forkCallerOf(context)
   const googleFlow =
     typeof params === 'object' &&
@@ -124,9 +139,17 @@ export function guardedRpcCallContext(
     runtime.bots.list().some((bot) => bot.chatSessionId === id)
   )
   const waitForIntegrationAdmission = candidate && isWillyIntegrationAction(request.method)
+  const privateHostedPoll =
+    request.method === 'bots.connect.wait' &&
+    typeof params === 'object' &&
+    params &&
+    'tripId' in params &&
+    typeof params.tripId === 'string' &&
+    verifiedHostedSetupStatus(context, params.tripId)
   const privateProviderPoll =
-    (request.method === 'google.signIn.wait' || request.method === 'google.signIn.cancel') &&
-    (googleFlow !== undefined || googleProviderCheckOwner(context) !== undefined)
+    privateHostedPoll ||
+    ((request.method === 'google.signIn.wait' || request.method === 'google.signIn.cancel') &&
+      (googleFlow !== undefined || googleProviderCheckOwner(context) !== undefined))
   if (!waitForIntegrationAdmission && !privateProviderPoll) {
     noteAssistantOutsideRead(request, context)
   }

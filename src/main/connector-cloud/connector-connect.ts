@@ -2,7 +2,11 @@
 // through sign-in (and install), then redeem the one-time result it hands back to this computer.
 import { randomBytes } from 'node:crypto'
 import { serveLoopbackCallback } from '../orca-profiles/cloud-auth/loopback-callback'
-import { orcaCallbackSuccessPage } from '../orca-profiles/cloud-auth/profile-cloud-callback-page'
+import {
+  orcaCallbackOutcome,
+  orcaCallbackReceivedPage,
+  orcaCallbackSuccessPage
+} from '../orca-profiles/cloud-auth/profile-cloud-callback-page'
 import type { BotSlackResult } from '../../shared/connector-bot-slack-contract'
 import type { ConnectorConnectSource } from '../../shared/connectors/connector-cloud-contract'
 import {
@@ -30,6 +34,13 @@ const SOURCE_LABELS: Record<ConnectorConnectSource, string> = {
 }
 
 const EXPIRED: ConnectorConnectError = 'expired'
+const HOSTED_RETURN_PAGE =
+  orcaCallbackReceivedPage() +
+  orcaCallbackOutcome({
+    ok: null,
+    heading: 'Provider return received',
+    line: 'Check setup status in Orca.'
+  })
 
 const FLOW_ERRORS = {
   timeout: EXPIRED,
@@ -50,6 +61,7 @@ export type KeepConnectLogin = (
 ) => void | Promise<void>
 
 const running = new Map<ConnectorConnectSource, AbortController>()
+const hostedRunning = new Set<ConnectorConnectSource>()
 // When a trip that ended at "Open Orca" stops accepting its deep link, and the key its login is
 // sealed to; only such a trip redeems one.
 const fallbacks = new Map<ConnectorConnectSource, { until: number; loginKey: LoginKey | null }>()
@@ -59,6 +71,9 @@ export const CONNECT_ACCOUNT_CHANGED = 'account_changed'
 
 /** Stops a trip still waiting on the browser; its listener closes and its "Open Orca" link is refused. */
 export function cancelConnectorConnect(source: ConnectorConnectSource): void {
+  if (hostedRunning.has(source)) {
+    return
+  }
   running.get(source)?.abort()
   fallbacks.delete(source)
 }
@@ -76,7 +91,8 @@ export function cancelConnectorConnectsForAccountChange(): void {
 async function keptLogin(
   redeemed: BotSlackResult<ConnectorConnectRedeem>,
   loginKey: LoginKey | null,
-  keepLogin: KeepConnectLogin | undefined
+  keepLogin: KeepConnectLogin | undefined,
+  hosted = false
 ): Promise<BotSlackResult<ConnectorConnectRedeem>> {
   if (!redeemed.ok) {
     return redeemed
@@ -88,6 +104,9 @@ async function keptLogin(
       // Saved before the redeem reports success: an immediate status read or a quit must find it.
       await keepLogin(login, linked)
     } catch (error) {
+      if (hosted) {
+        throw new Error(FLOW_ERRORS.failed)
+      }
       console.warn('[connector] could not save the Linear login', error)
     }
   }
@@ -137,12 +156,25 @@ export async function connectConnector(
     keepLogin?: KeepConnectLogin
     addAccess?: ConnectAddAccess
     returnTo?: ConnectReturnTo
+    hosted?: { beforeEffect: () => void; signal: AbortSignal }
   }
 ): Promise<BotSlackResult<ConnectorConnectRedeem | null>> {
+  const { hosted } = options
+  if (
+    hostedRunning.has(source) ||
+    (hosted && (running.has(source) || (fallbacks.get(source)?.until ?? 0) > Date.now()))
+  ) {
+    return { ok: false, error: 'connect_in_progress' }
+  }
   running.get(source)?.abort()
   fallbacks.delete(source)
   const controller = new AbortController()
   running.set(source, controller)
+  if (hosted) {
+    hostedRunning.add(source)
+  }
+  const signal = hosted ? AbortSignal.any([controller.signal, hosted.signal]) : controller.signal
+  const request = hosted ? { beforeSend: hosted.beforeEffect, signal } : undefined
   const nonce = base64Url(randomBytes(32))
   const loginKey = options.keepLogin ? createConnectLoginKey() : null
   let listening = false
@@ -154,23 +186,28 @@ export async function connectConnector(
   }
 
   const start = async (loopback: { port: number; nonce: string } | null): Promise<void> => {
-    const started = await client.startConnect(source, {
-      loopback,
-      switchAccount: options.switchAccount,
-      ...(loginKey ? { loginKey: loginKey.publicKey } : {}),
-      ...(options.addAccess ? { addAccess: options.addAccess } : {})
-    })
+    const started = await client.startConnect(
+      source,
+      {
+        loopback,
+        switchAccount: options.switchAccount,
+        ...(loginKey ? { loginKey: loginKey.publicKey } : {}),
+        ...(options.addAccess ? { addAccess: options.addAccess } : {})
+      },
+      request
+    )
     if (!started.ok) {
       throw new Error(started.error)
     }
     // Cancelled while the cloud answered: no browser for a trip nobody waits on.
-    if (controller.signal.aborted) {
+    if (signal.aborted) {
       throw new Error(FLOW_ERRORS.cancelled)
     }
     if (loopback === null) {
       fallback = { until: Date.now() + CONNECT_TIMEOUT_MS, loginKey }
       fallbacks.set(source, fallback)
     }
+    hosted?.beforeEffect()
     await options.openExternal(started.value.authorizeUrl)
   }
 
@@ -192,13 +229,18 @@ export async function connectConnector(
     const result = await serveLoopbackCallback<string>({
       path: CONNECTOR_CONNECT_LOOPBACK_PATH,
       timeoutMs: CONNECT_TIMEOUT_MS,
-      signal: controller.signal,
-      successPage: orcaCallbackSuccessPage(`Signed in to ${SOURCE_LABELS[source]}`),
+      signal,
+      successPage: hosted
+        ? HOSTED_RETURN_PAGE
+        : orcaCallbackSuccessPage(`Signed in to ${SOURCE_LABELS[source]}`),
       errors: FLOW_ERRORS,
       read: (url) => {
         const code = url.searchParams.get('r')
         // Only this trip's nonce counts; probes and stale tabs leave the trip waiting.
         return url.searchParams.get('n') === nonce &&
+          (!hosted ||
+            (url.searchParams.getAll('n').length === 1 &&
+              url.searchParams.getAll('r').length === 1)) &&
           code !== null &&
           CONNECTOR_CONNECT_CODE_PATTERN.test(code)
           ? { kind: 'accept', value: code }
@@ -212,12 +254,18 @@ export async function connectConnector(
         return start({ port, nonce })
       }
     })
-    return await keptLogin(await client.redeemConnect(source, result), loginKey, options.keepLogin)
+    hosted?.beforeEffect()
+    return await keptLogin(
+      await client.redeemConnect(source, result, request),
+      loginKey,
+      options.keepLogin,
+      Boolean(hosted)
+    )
   } catch (error) {
     if (controller.signal.reason === CONNECT_ACCOUNT_CHANGED) {
       return { ok: false, error: CONNECT_ACCOUNT_CHANGED }
     }
-    if (!listening && !controller.signal.aborted) {
+    if (!hosted && !listening && !controller.signal.aborted) {
       // No port on this computer: the trip ends at "Open Orca", whose link comes back as a deep link.
       try {
         await start(null)
@@ -231,6 +279,7 @@ export async function connectConnector(
   } finally {
     if (running.get(source) === controller) {
       running.delete(source)
+      hostedRunning.delete(source)
     }
   }
 }

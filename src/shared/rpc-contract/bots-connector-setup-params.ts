@@ -26,6 +26,9 @@ export const BotSlackTeam = lazyZodSchema(() => z.object({ teamId: Id }))
 /** Without a team, the bot's first workspace (remove: every workspace). */
 export const BotSlackBot = lazyZodSchema(() => z.object({ botId: Id, teamId: Id.optional() }))
 export const BotSlackSetUp = lazyZodSchema(() => z.object({ botId: Id, teamId: Id }))
+export const BotSlackSetUpApp = lazyZodSchema(() =>
+  BotSlackSetUp.extend({ ownerBrowser: z.literal(true).optional() })
+)
 export const BotSlackAdopt = lazyZodSchema(() =>
   BotSlackSetUp.extend({ enrollment: SlackInstalledTarget.optional() })
 )
@@ -64,6 +67,7 @@ const Source = lazyZodSchema(() => z.enum(CONNECTOR_CONNECT_SOURCES))
  *  the trip adds access, for `workspace` if named; a host that has it answers `addAccess: true`. */
 export const ConnectorConnectStart = lazyZodSchema(() =>
   z.object({
+    ownerBrowser: z.literal(true).optional(),
     source: Source,
     switchAccount: z.boolean(),
     addAccess: z

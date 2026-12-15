@@ -15,9 +15,22 @@ import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire
 
 const EXTERNAL_DATA =
   /^(?:google|github|gitlab|linear|jira|bitbucket|browser|connector|webhooks|artifacts)\./
+const HOSTED_PROVIDER_DATA = new Set([
+  'bots.connect.wait',
+  'bots.connect.redeem',
+  'bots.slack.state',
+  'bots.composio.apps',
+  'bots.composio.app',
+  'bots.composio.connections',
+  'bots.composio.setup'
+])
 
 export function noteAssistantOutsideRead(request: RpcRequest, context: RpcContext): void {
-  if (EXTERNAL_DATA.test(request.method) || request.method === 'orchestration.check') {
+  if (
+    EXTERNAL_DATA.test(request.method) ||
+    HOSTED_PROVIDER_DATA.has(request.method) ||
+    request.method === 'orchestration.check'
+  ) {
     const caller = forkCallerOf(context)
     if (
       caller.kind === 'bot' &&

@@ -19,6 +19,7 @@ import { isWillyIntegrationAction } from '../../../fork-assistant/willy-business
 import { noteAssistantOutsideRead } from '../../../fork-assistant/assistant-outside-note-reads'
 import { isWillyProviderCheck } from '../../../fork-assistant/willy-provider-check'
 import { isWillyEnrollmentMethod } from '../../../../shared/fork-assistant/willy-provider-enrollment'
+import { isWillyHostedSetupMethod } from '../../../../shared/fork-assistant/willy-hosted-setup'
 
 type AdmittedUnaryCall = {
   request: RpcRequest
@@ -42,6 +43,7 @@ export async function invokeUnary(
     const taintResult =
       !isWillyProviderCheck(request.method) &&
       !isWillyEnrollmentMethod(request.method) &&
+      !isWillyHostedSetupMethod(request.method) &&
       isWillyIntegrationAction(request.method) &&
       willyAuthority(actor, request.method)
     try {

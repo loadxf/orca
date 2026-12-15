@@ -27,6 +27,7 @@ import {
   type ComposioWebhookSubscription
 } from './composio-api-answers'
 import { getMainHttpClient, type MainHttpClient } from '../network/http-client'
+import type { ProviderBrowserCheck } from '../runtime/provider-browser-check'
 
 const API = 'https://backend.composio.dev/api/v3.1'
 // The bot connects apps only through Orca's Connect card, so Composio never hands it a raw link.
@@ -68,6 +69,14 @@ export class ComposioApi {
     private readonly key: string,
     private readonly fetchImpl: Fetch = mainClientFetch
   ) {}
+
+  forHostedSetup({ beforeEffect, signal }: ProviderBrowserCheck): ComposioApi {
+    return new ComposioApi(this.key, (url, init) => {
+      beforeEffect()
+      const requestSignal = init?.signal ? AbortSignal.any([signal, init.signal]) : signal
+      return this.fetchImpl(url, { ...init, signal: requestSignal })
+    })
+  }
 
   private async call<T>(
     path: string,
@@ -271,10 +280,12 @@ export class ComposioApi {
     throw new ComposioUnavailableError('Composio’s list didn’t end.')
   }
 
-  async connection(accountId: string): Promise<ComposioConnection> {
-    return connectionOf(
-      await this.call(`/connected_accounts/${encodeURIComponent(accountId)}`, Account)
-    )
+  async connection(accountId: string, userId?: string): Promise<ComposioConnection> {
+    const row = await this.call(`/connected_accounts/${encodeURIComponent(accountId)}`, Account)
+    if (userId !== undefined && (row.id !== accountId || row.user_id !== userId)) {
+      throw new ComposioUnavailableError('Composio returned a different account.')
+    }
+    return connectionOf(row)
   }
 
   /** Where the project sends its trigger events; Composio keeps one subscription per project. */

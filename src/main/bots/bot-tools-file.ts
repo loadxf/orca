@@ -169,9 +169,9 @@ function writeServers(
 }
 
 /** The file as it stands; header values an older Orca left inline move to the credential store first. */
-async function readMigratedSnapshot(folder: string): Promise<BotToolsSnapshot> {
+async function readMigratedSnapshot(folder: string, migrate = true): Promise<BotToolsSnapshot> {
   const snapshot = await readRawSnapshot(folder)
-  if (!snapshot.servers.some(hasInlineHeaders)) {
+  if (!migrate || !snapshot.servers.some(hasInlineHeaders)) {
     return snapshot
   }
   await mkdir(dirname(botToolsPath(folder)), { recursive: true })
@@ -196,12 +196,14 @@ export function changeBotToolServers(
   change: (servers: BotToolServer[]) => BotToolServer[],
   expectedVersion?: string,
   rename?: { from: string; to: string },
-  credentials?: ReadonlyMap<string, BotToolNewCredential>
+  credentials?: ReadonlyMap<string, BotToolNewCredential>,
+  beforePublish?: ChangeOptions['beforePublish']
 ): Promise<void> {
   // Each server's extras carry over from its previous entry inside the write.
   const changeServers = (snapshot: BotToolsSnapshot) =>
     change([...snapshot.servers]).map((server) => ({ server }))
-  return changeSnapshot(folder, changeServers, { expectedVersion, rename, credentials })
+  const options = { expectedVersion, rename, credentials, beforePublish }
+  return changeSnapshot(folder, changeServers, options)
 }
 
 /** A server to write; with `extras`, they replace the ones its entry kept. */
@@ -213,6 +215,7 @@ type ChangeOptions = {
   credentials?: ReadonlyMap<string, BotToolNewCredential>
   topLevel?: (file: Readonly<Record<string, unknown>>) => Record<string, unknown>
   replaceSignInWithHeaders?: boolean
+  beforePublish?: () => void | Promise<void>
 }
 
 /** As `changeBotToolServers`; the change can also set each server's extra keys, and `topLevel`
@@ -228,10 +231,18 @@ export function changeBotToolEntries(
 function changeSnapshot(
   folder: string,
   change: (snapshot: BotToolsSnapshot) => BotToolChange[],
-  { expectedVersion, rename, credentials, topLevel, replaceSignInWithHeaders }: ChangeOptions
+  options: ChangeOptions
 ): Promise<void> {
+  const {
+    expectedVersion,
+    rename,
+    credentials,
+    topLevel,
+    replaceSignInWithHeaders,
+    beforePublish
+  } = options
   return botToolCredentialsTransaction(folder, async () => {
-    const snapshot = await readMigratedSnapshot(folder)
+    const snapshot = await readMigratedSnapshot(folder, !beforePublish)
     if (expectedVersion !== undefined && expectedVersion !== snapshot.version) {
       throw stale()
     }
@@ -240,6 +251,9 @@ function changeSnapshot(
       ? { ...topLevel(snapshot.file), servers: snapshot.file.servers }
       : undefined
     await mkdir(dirname(botToolsPath(folder)), { recursive: true })
+    if (beforePublish) {
+      await beforePublish()
+    }
     if (
       writeServers(folder, snapshot, entries, {
         rename,

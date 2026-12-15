@@ -4,6 +4,26 @@ import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-
 // Separate from `orca account` (agent accounts): this is the host's own Orca account.
 export const AUTH_COMMAND_SPECS: CommandSpec[] = [
   {
+    path: ['auth', 'setup'],
+    summary: 'Open hosted provider setup from a verified direct request',
+    usage: 'orca auth setup --provider <github|linear|slack|slack-app|composio> [target flags]',
+    allowedFlags: [...GLOBAL_FLAGS, 'provider', 'bot', 'team', 'app', 'switch', 'add-access'],
+    booleanFlags: ['switch', 'add-access'],
+    notes: [
+      'GitHub --add-access asks the provider to open its installation selector.',
+      'Slack app setup needs --bot <uuid> and --team <id>. Composio needs --bot <uuid> and --app <slug>.',
+      'Finish sign-in or installation in the provider browser on this computer.'
+    ],
+    examples: ['orca auth setup --provider github --add-access']
+  },
+  {
+    path: ['auth', 'setup-status'],
+    summary: 'Read hosted setup status from the local session that started it',
+    usage: 'orca auth setup-status --flow <id>',
+    allowedFlags: [...GLOBAL_FLAGS, 'flow'],
+    examples: ['orca auth setup-status --flow <id>']
+  },
+  {
     path: ['auth', 'enroll'],
     summary: 'Enroll an exact provider target from a verified local request or grant',
     usage: 'orca auth enroll --provider <orca|google|bot-tool|mcp-server> <target flags>',

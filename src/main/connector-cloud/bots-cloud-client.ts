@@ -42,6 +42,7 @@ import {
 } from '../../../cloud/packages/connector-contract/src/connect-messages'
 import type { ConnectorCloud } from './connector-cloud'
 import type { ConnectorResult } from './connector-cloud-request'
+import type { ConnectorCallOptions } from './connector-transport'
 
 // Creating an app makes several Slack calls in a row.
 const APP_SETUP_TIMEOUT_MS = 30_000
@@ -72,12 +73,6 @@ const SOURCE_ANSWERS: Record<
   ConnectorConnectSource,
   <T>(result: ConnectorResult<T>) => BotSlackResult<T>
 > = { linear: linearAnswer, github: gitHubAnswer, slack: offAnswer(BOT_SLACK_SIGN_IN_OFF) }
-
-function sourceAnswer(
-  source: ConnectorConnectSource
-): <T>(result: ConnectorResult<T>) => BotSlackResult<T> {
-  return SOURCE_ANSWERS[source]
-}
 
 /** A cloud with bots off, or from before access requests, has none to list. */
 function accessListAnswer(
@@ -113,14 +108,15 @@ export function botsCloudClient(cloud: Pick<ConnectorCloud, 'call'>) {
         )
       ),
     /** Creates or resumes the bot's app; the link installs it. */
-    setUpSlackApp: async (botId: string, teamId: string) =>
+    setUpSlackApp: async (botId: string, teamId: string, options?: ConnectorCallOptions) =>
       answer(
         await cloud.call(
           `${botSlack(botId)}/apps`,
           { v: 1, teamId },
           ConnectorBotSlackAppResponse,
           {
-            timeoutMs: APP_SETUP_TIMEOUT_MS
+            timeoutMs: APP_SETUP_TIMEOUT_MS,
+            ...options
           }
         )
       ),
@@ -227,9 +223,10 @@ export function botsCloudClient(cloud: Pick<ConnectorCloud, 'call'>) {
         switchAccount: boolean
         loginKey?: string
         addAccess?: { workspace?: string }
-      }
+      },
+      request?: ConnectorCallOptions
     ) =>
-      sourceAnswer(source)(
+      SOURCE_ANSWERS[source](
         await cloud.call(
           `${CONNECTOR_PATHS[source]}/connect`,
           // The contract's own check: a loopback whole or not at all, switchAccount only when set.
@@ -242,16 +239,22 @@ export function botsCloudClient(cloud: Pick<ConnectorCloud, 'call'>) {
             ...(options.loginKey ? { loginKey: options.loginKey } : {}),
             ...(options.addAccess ? { addAccess: options.addAccess } : {})
           }),
-          ConnectorConnectStartSchema
+          ConnectorConnectStartSchema,
+          request
         )
       ),
     /** Spends the trip's one-time result and links its account, in one step. */
-    redeemConnect: async (source: ConnectorConnectSource, result: string) =>
-      sourceAnswer(source)(
+    redeemConnect: async (
+      source: ConnectorConnectSource,
+      result: string,
+      request?: ConnectorCallOptions
+    ) =>
+      SOURCE_ANSWERS[source](
         await cloud.call(
           `${CONNECTOR_PATHS[source]}/connect/redeem`,
           ConnectorConnectRedeemRequestSchema.parse({ v: 1, result }),
-          ConnectorConnectRedeemSchema
+          ConnectorConnectRedeemSchema,
+          request
         )
       ),
     /** The account's pending access requests, newest first. */

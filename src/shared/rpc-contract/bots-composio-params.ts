@@ -31,6 +31,7 @@ export const ComposioApp = lazyZodSchema(() => z.object({ botId: BotId, app: App
  *  expiry's, the bot hears. */
 export const ComposioConnect = lazyZodSchema(() =>
   ComposioApp.extend({
+    ownerBrowser: z.literal(true).optional(),
     card: z.object({ name: Text(100), reason: z.literal('expired').optional() }).optional()
   })
 )
@@ -40,16 +41,17 @@ export const ComposioDisconnect = lazyZodSchema(() =>
 
 /** Where the owner started a setup from, for the chat's first line. */
 export const COMPOSIO_SETUP_STARTED_FROM = ['add-connector', 'tools'] as const
-export const ComposioStartSetup = lazyZodSchema(() =>
-  z.object({
-    botId: BotId,
-    from: z.enum(COMPOSIO_SETUP_STARTED_FROM),
-    app: ComposioSetupAppSchema.optional()
-  })
-)
+export const ComposioStartSetup = lazyZodSchema(() => {
+  const target = { botId: BotId, from: z.enum(COMPOSIO_SETUP_STARTED_FROM) }
+  return z.union([
+    z.object({ ...target, ownerBrowser: z.literal(true), app: ComposioSetupAppSchema }),
+    z.object({ ...target, ownerBrowser: z.undefined(), app: ComposioSetupAppSchema.optional() })
+  ])
+})
 /** A bot asks for its next setup card from its chat. */
 export const ComposioSetupCard = lazyZodSchema(() =>
   z.object({
+    ownerBrowser: z.literal(true).optional(),
     callerSessionId: Text(200).optional(),
     botId: BotId.optional(),
     app: AppSlug.optional(),

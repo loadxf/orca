@@ -8,6 +8,8 @@ export const AUTH_HANDLER_GROUP: HandlerGroup = {
     'auth check-status',
     'auth enroll',
     'auth enrollment-status',
+    'auth setup',
+    'auth setup-status',
     'auth status',
     'auth logout'
   ],

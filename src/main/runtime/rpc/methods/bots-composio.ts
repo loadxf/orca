@@ -2,7 +2,6 @@
 // owner's key on the bot's host; the key itself is set only from the owner's Orca.
 import { randomUUID } from 'node:crypto'
 import { composioSetupCardBody } from '../../../../shared/composio/composio-setup-card'
-import { composioAppName } from '../../../../shared/composio/composio-curated-apps'
 import {
   ComposioApp,
   ComposioApps,
@@ -11,9 +10,7 @@ import {
   ComposioDisconnect,
   ComposioKeyDeclined,
   ComposioRemoveKey,
-  ComposioSetKey,
-  ComposioSetupCard,
-  ComposioStartSetup
+  ComposioSetKey
 } from '../../../../shared/rpc-contract/bots-composio-params'
 import { botOfCaller } from '../../../bots/bot-of-caller'
 import { runtimeBotChats } from '../../../bots/bot-chat-session'
@@ -32,6 +29,8 @@ import type { OrcaRuntimeService } from '../../orca-runtime'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
 import { ownerOnly } from './bots-caller-gates'
 import { botToolsHome } from './bots-tools'
+import { startVerifiedHostedSetup } from './verified-hosted-setup'
+import { composioSetupMethods } from './bots-composio-setup'
 
 const instances = new WeakMap<
   OrcaRuntimeService,
@@ -231,8 +230,12 @@ export const BOT_COMPOSIO_METHODS = [
     name: 'bots.composio.connect',
     permission: 'workspace',
     params: ComposioConnect,
-    handler: ({ botId, app, card }, context) =>
-      composio(context, botId).connect(botId, app, card ?? null)
+    handler: (params, context) =>
+      params.ownerBrowser
+        ? startVerifiedHostedSetup(context, 'bots.composio.connect', params, (effect) =>
+            composio(context, params.botId).hostedSetup(params.botId, params.app, effect)
+          )
+        : composio(context, params.botId).connect(params.botId, params.app, params.card ?? null)
   }),
   defineMethod({
     name: 'bots.composio.cancelConnect',
@@ -270,30 +273,10 @@ export const BOT_COMPOSIO_METHODS = [
       return { removed: true }
     }
   }),
-  defineMethod({
-    name: 'bots.composio.startSetup',
-    permission: 'workspace',
-    params: ComposioStartSetup,
-    handler: async ({ botId, from, app }, context) => {
-      ownerOnly(context, 'Your owner starts Composio setup from Orca.')
-      composio(context, botId)
-      await instanceOf(context.runtime).setup.start(botId, from, app)
-      return { started: true }
-    }
-  }),
-  defineMethod({
-    name: 'bots.composio.setup',
-    permission: 'workspace',
-    params: ComposioSetupCard,
-    handler: async (params, context) => {
-      const bot = setupBot(params, context)
-      composio(context)
-      const app = params.app
-        ? { slug: params.app, name: params.name ?? composioAppName(params.app) }
-        : undefined
-      const { card, message } = await instanceOf(context.runtime).setup.card(bot.id, app)
-      return { card: card?.card ?? null, message }
-    }
+  ...composioSetupMethods({
+    bots: composio,
+    setup: (ctx) => instanceOf(ctx.runtime).setup,
+    resolveBot: setupBot
   }),
   defineMethod({
     name: 'bots.composio.declineKey',

@@ -26,6 +26,7 @@ import {
   changeBotToolServers,
   type BotToolNewCredential
 } from './bot-tools-file'
+import { readBotToolsDocument } from './bot-tools-snapshot'
 import { resolveBotToolInput, withSavedBotToolHeaders } from './bot-tool-details'
 import { claudeBotToolProblems } from './bot-tools-claude-check'
 import { acpLaunchSpecFor } from '../acp/launch/acp-launch-registry'
@@ -233,10 +234,13 @@ export async function botToolProblems(
 export async function botToolNameTaken(
   cli: BotToolsHome,
   name: string,
-  editingName?: string
+  editingName?: string,
+  migrate = true
 ): Promise<BotFailureError | null> {
   const [servers, inherited] = await Promise.all([
-    readBotToolServers(cli.folder),
+    migrate
+      ? readBotToolServers(cli.folder)
+      : readBotToolsDocument(cli.folder).then(({ servers }) => servers),
     inheritedTools(cli)
   ])
   if (servers.some((server) => server.name === name && server.name !== editingName)) {
@@ -251,9 +255,10 @@ export async function botToolNameTaken(
 export async function addBotTool(
   cli: BotToolsHome,
   server: BotToolServer,
-  credentials?: ReadonlyMap<string, BotToolNewCredential>
+  credentials?: ReadonlyMap<string, BotToolNewCredential>,
+  beforePublish?: () => void | Promise<void>
 ): Promise<void> {
-  const taken = await botToolNameTaken(cli, server.name)
+  const taken = await botToolNameTaken(cli, server.name, undefined, !beforePublish)
   if (taken) {
     throw taken
   }
@@ -267,7 +272,8 @@ export async function addBotTool(
     },
     undefined,
     undefined,
-    credentials
+    credentials,
+    beforePublish
   )
 }
 

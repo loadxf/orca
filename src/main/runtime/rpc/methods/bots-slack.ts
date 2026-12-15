@@ -11,6 +11,7 @@ import {
   BotSlackMembers,
   BotSlackPostAs,
   BotSlackSetUp,
+  BotSlackSetUpApp,
   BotSlackTeam
 } from '../../../../shared/rpc-contract/bots-connector-setup-params'
 import {
@@ -24,6 +25,7 @@ import { defineMethod, type RpcContext } from '../core'
 import { forkCallerOf } from '../../../fork-bots/fork-caller'
 import { willyEnrollmentArgs } from '../../../../shared/fork-assistant/willy-provider-enrollment'
 import { willyEffectGuard } from '../../../fork-assistant/willy-owner-authority'
+import { startHostedSlackSetup } from './hosted-slack-setup'
 
 function nextSlackApps(bot: Pick<Bot, 'slack' | 'slackApps'>, set: BotSlackLink): BotSlackLink[] {
   const apps = botSlackApps(bot)
@@ -121,9 +123,15 @@ export const BOT_SLACK_METHODS = [
   defineMethod({
     name: 'bots.slack.setUpApp',
     permission: 'accounts-admin',
-    params: BotSlackSetUp,
-    handler: async ({ botId, teamId }, context) => {
+    params: BotSlackSetUpApp,
+    handler: async (params, context) => {
+      const { botId, teamId } = params
       const { runtime } = context
+      if (params.ownerBrowser) {
+        return startHostedSlackSetup(context, params, (set, beforeWrite) =>
+          recordSlack(runtime, botId, { set, beforeWrite })
+        )
+      }
       const cloud = runtime.getConnectorCloud()
       const setUp = async () => {
         // A set-up answered after the host's account changed belongs to the old account: not recorded.

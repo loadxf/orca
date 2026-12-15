@@ -17,6 +17,8 @@ import { ComposioConnectWaits, type ComposioConnectCard } from './composio-conne
 import { ComposioKeyAccess, type ComposioKeyStore } from './composio-key-access'
 export type { ComposioKeyStore } from './composio-key-access'
 import { composioServerOf, ensureComposioTool, sessionIdOf } from './composio-bot-tool'
+import { runComposioHostedSetup } from './composio-hosted-setup'
+import type { HostedSetupOutcome, ProviderBrowserCheck } from '../runtime/provider-browser-check'
 import { ComposioAppNames } from './composio-app-names'
 import {
   appsWithOwnerSetUp,
@@ -58,6 +60,7 @@ export class ComposioBots extends ComposioKeyAccess {
   private readonly waits: ComposioConnectWaits
   private readonly names = new ComposioAppNames()
   private readonly ensuring = new Map<string, Promise<string>>()
+  private readonly hostedSetups = new Set<string>()
   private readonly now: () => number
 
   constructor(private readonly deps: ComposioBotsDeps) {
@@ -203,6 +206,39 @@ export class ComposioBots extends ComposioKeyAccess {
     this.waits.cancel(botId, app)
   }
 
+  async hostedSetup(
+    botId: string,
+    app: string,
+    effect: ProviderBrowserCheck
+  ): Promise<HostedSetupOutcome> {
+    if (
+      this.hostedSetups.has(botId) ||
+      this.ensuring.has(botId) ||
+      this.waits.of(botId).length > 0
+    ) {
+      return 'failed'
+    }
+    this.hostedSetups.add(botId)
+    try {
+      const outcome = await this.withKey((api, credential) =>
+        runComposioHostedSetup({
+          botId,
+          app,
+          api,
+          effect,
+          cli: () => this.deps.cliOf(botId),
+          currentProject: async () => (await this.project()) === credential.project
+        })
+      )
+      if (outcome === 'connected') {
+        this.deps.onChange()
+      }
+      return outcome
+    } finally {
+      this.hostedSetups.delete(botId)
+    }
+  }
+
   /** Signs the app out at Composio; only one of this bot's own sign-ins. */
   async disconnect(botId: string, accountId: string): Promise<void> {
     await this.withKey(async (api) => {
@@ -218,6 +254,9 @@ export class ComposioBots extends ComposioKeyAccess {
   /** The bot's Composio tool; made, with a session for the bot's user, when it has none. One at a
    *  time per bot, so two Connects at once share one session. */
   ensureTool(botId: string): Promise<string> {
+    if (this.hostedSetups.has(botId)) {
+      return Promise.reject(new Error('Composio setup is already in progress for this bot.'))
+    }
     const previous = this.ensuring.get(botId) ?? Promise.resolve('')
     const next = previous.catch(() => '').then(() => this.ensureToolNow(botId))
     this.ensuring.set(botId, next)

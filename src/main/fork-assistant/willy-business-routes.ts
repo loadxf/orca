@@ -21,6 +21,10 @@ import {
   isWillyEnrollmentMethod,
   willyEnrollmentArgs
 } from '../../shared/fork-assistant/willy-provider-enrollment'
+import {
+  isWillyHostedSetupMethod,
+  willyHostedSetupArgs
+} from '../../shared/fork-assistant/willy-hosted-setup'
 
 export const WILLY_ASSISTANT_BUSINESS_SETTINGS: ReadonlySet<string> = new Set([
   'bots.fork.assistantSettings',
@@ -106,6 +110,7 @@ export function isWillyIntegrationAction(method: string): boolean {
     isWillyArtifactAction(method) ||
     isWillyProviderCheck(method) ||
     isWillyEnrollmentMethod(method) ||
+    isWillyHostedSetupMethod(method) ||
     method === 'connector.act' ||
     method === 'jira.addIssueComment' ||
     method === 'webhooks.call' ||
@@ -114,6 +119,9 @@ export function isWillyIntegrationAction(method: string): boolean {
 }
 
 export function willyIntegrationArgs(method: string, params: unknown) {
+  if (isWillyHostedSetupMethod(method)) {
+    return willyHostedSetupArgs(method, params)
+  }
   if (isWillyEnrollmentMethod(method)) {
     return (
       willyEnrollmentArgs(method, params) ??

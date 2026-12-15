@@ -14,6 +14,7 @@ import { isWillyArtifactAction } from './willy-artifact-action'
 import { isWillyProviderCheck } from './willy-provider-check'
 import type { ProviderCheckOutcome } from '../../shared/rpc-contract/provider-check-params'
 import { isWillyEnrollmentMethod } from '../../shared/fork-assistant/willy-provider-enrollment'
+import { isWillyHostedSetupMethod } from '../../shared/fork-assistant/willy-hosted-setup'
 
 const AUDIT = 'assistant.ownerAction'
 
@@ -172,7 +173,10 @@ export function willyProviderCompletion(caller: ForkCaller, method: string) {
   }
   const event = auditEvent(caller, admission)
   const store = getActiveForkStore()
-  return async (result: 'succeeded' | 'failed', providerOutcome?: ProviderCheckOutcome) => {
+  return async (
+    result: 'succeeded' | 'failed' | 'pending',
+    providerOutcome?: ProviderCheckOutcome
+  ) => {
     store.write(AUDIT, randomUUID(), { ...event, at: Date.now(), result, providerOutcome })
     await store.flush()
   }
@@ -184,6 +188,12 @@ function actionResult(method: string, value: unknown): 'pending' | 'succeeded' |
   }
   if (typeof value !== 'object' || value === null) {
     return 'succeeded'
+  }
+  if (isWillyHostedSetupMethod(method)) {
+    const view = 'value' in value ? value.value : value
+    if (typeof view === 'object' && view && 'state' in view && view.state === 'waiting') {
+      return 'pending'
+    }
   }
   if (isWillyEnrollmentMethod(method) && 'state' in value) {
     if (value.state === 'starting' || value.state === 'waiting' || value.state === 'pending') {

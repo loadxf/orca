@@ -9,6 +9,8 @@ import {
 import { freeBotToolName, type BotToolServer } from '../../shared/bot-tools'
 import { addBotTool, inheritedTools, type BotToolsHome } from '../bots/bot-tools-host'
 import { changeBotToolServers, readBotToolServers } from '../bots/bot-tools-file'
+import { hasInlineHeaders, readBotToolsDocument } from '../bots/bot-tools-snapshot'
+import { readBotToolCredentialsReader } from '../bots/bot-tool-credentials-async'
 import {
   newBotToolCredentialId,
   readBotToolCredential,
@@ -28,6 +30,21 @@ const sourced = (url: string): BotToolCredential => ({
   headers: {},
   source: COMPOSIO_HEADER_SOURCE
 })
+
+export async function composioHostedSlotAvailable(folder: string): Promise<boolean> {
+  const { servers } = await readBotToolsDocument(folder)
+  if (composioServerOf(servers) || servers.some(hasInlineHeaders)) {
+    return false
+  }
+  const saved = await readBotToolCredentialsReader(folder, servers)
+  return !servers.some(
+    (server) =>
+      'url' in server &&
+      server.credential &&
+      (saved.unreadable(server.credential) ||
+        saved.credential(server.credential)?.source === COMPOSIO_HEADER_SOURCE)
+  )
+}
 
 /** The bot's Composio tool as the host saved it: the session in the host's own credential is the
  *  authority, since the bot can edit the URL in its tools file. */
@@ -90,22 +107,44 @@ export async function ensureComposioTool({
   if (!session) {
     throw new Error('Composio didn’t make a session.')
   }
+  await installComposioSession(cli, session.mcpUrl)
+  return { sessionId: session.id, changed: true }
+}
+
+export async function installComposioSession(
+  cli: BotToolsHome,
+  url: string,
+  beforePublish?: () => void | Promise<void>
+): Promise<void> {
   // Names the owner's own config uses would shadow it, so they count as taken too.
-  const [own, inherited] = await Promise.all([readBotToolServers(cli.folder), inheritedTools(cli)])
+  const [own, inherited] = await Promise.all([
+    beforePublish
+      ? readBotToolsDocument(cli.folder).then(({ servers }) => servers)
+      : readBotToolServers(cli.folder),
+    inheritedTools(cli)
+  ])
   const taken = new Set([
     ...own.map((server) => server.name),
     ...inherited.filter((tool) => !tool.plugin).map((tool) => tool.name)
   ])
   const id = newBotToolCredentialId()
-  await addBotTool(
+  const server: BotToolServer = {
+    name: freeBotToolName(COMPOSIO_TOOL_NAME, taken),
+    url,
+    transport: 'http',
+    credential: id
+  }
+  const credentials = new Map([[id, sourced(url)]])
+  return addBotTool(
     cli,
-    {
-      name: freeBotToolName(COMPOSIO_TOOL_NAME, taken),
-      url: session.mcpUrl,
-      transport: 'http',
-      credential: id
-    },
-    new Map([[id, sourced(session.mcpUrl)]])
+    server,
+    credentials,
+    beforePublish &&
+      (async () => {
+        if (!(await composioHostedSlotAvailable(cli.folder))) {
+          throw new Error('The target bot’s Composio tools changed during setup.')
+        }
+        await beforePublish()
+      })
   )
-  return { sessionId: session.id, changed: true }
 }

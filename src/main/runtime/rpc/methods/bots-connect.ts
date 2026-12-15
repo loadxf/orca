@@ -9,6 +9,7 @@ import {
 } from '../../../../shared/rpc-contract/bots-connector-setup-params'
 import {
   cancelConnectorConnect,
+  connectConnector,
   redeemConnectorFallback
 } from '../../../connector-cloud/connector-connect'
 import {
@@ -20,6 +21,9 @@ import { CONNECTOR_CONNECT_CODE_PATTERN } from '../../../../../cloud/packages/co
 import type { ConnectorConnectSource } from '../../../../shared/connectors/connector-cloud-contract'
 import { defineMethod, InvalidArgumentError } from '../core'
 import { withHostCloudClient } from './bots-slack'
+import { getSecretStore } from '../../../../shared/secure-storage/secret-store'
+import { startVerifiedHostedSetup, verifiedHostedSetupStatus } from './verified-hosted-setup'
+import { CONNECT_ACCOUNT_CHANGED } from '../../../connector-cloud/connector-connect'
 
 // Linear's link hands the linked user's own sign-in to this host, which keeps it.
 const keepLogin = (source: ConnectorConnectSource) =>
@@ -30,8 +34,52 @@ export const BOT_CONNECT_METHODS = [
     name: 'bots.connect.start',
     permission: 'accounts-admin',
     params: ConnectorConnectStart,
-    handler: async ({ source, switchAccount, addAccess, returnTo }, context) =>
-      withHostCloudClient(context, (client) =>
+    handler: async (params, context) => {
+      const { source, switchAccount, addAccess, returnTo } = params
+      if (params.ownerBrowser) {
+        const flow = startVerifiedHostedSetup(
+          context,
+          'bots.connect.start',
+          params,
+          async (effect) => {
+            const cloud = context.runtime.getConnectorCloud()
+            const owner = cloud?.signedInAccount()
+            if (!owner || (source === 'linear' && !getSecretStore().isEncryptionAvailable())) {
+              return 'failed'
+            }
+            const beforeEffect = () => {
+              effect.beforeEffect()
+              if (cloud?.signedInAccount() !== owner) {
+                throw new Error(CONNECT_ACCOUNT_CHANGED)
+              }
+            }
+            const linked = await withHostCloudClient(context, (client) =>
+              connectConnector(source, client, {
+                switchAccount,
+                addAccess,
+                openExternal: effect.open,
+                hosted: { beforeEffect, signal: effect.signal },
+                ...(source === 'linear'
+                  ? {
+                      keepLogin: (login, link) =>
+                        keepConnectedLinearLogin(login, link, beforeEffect)
+                    }
+                  : {})
+              })
+            )
+            if (!linked.ok || !linked.value) {
+              return !linked.ok && linked.error === 'expired' ? 'expired' : 'failed'
+            }
+            const { install } = linked.value
+            if (install === 'requested' || install === 'needs_admin') {
+              return 'provider_approval_required'
+            }
+            return addAccess && install !== 'installed' ? 'linked_without_install' : 'connected'
+          }
+        )
+        return { ok: true as const, value: { tripId: flow.flowId, state: flow.state } }
+      }
+      return withHostCloudClient(context, (client) =>
         startConnectorTrip(source, client, {
           switchAccount,
           keepLogin: keepLogin(source),
@@ -39,12 +87,14 @@ export const BOT_CONNECT_METHODS = [
           ...(returnTo ? { returnTo } : {})
         })
       )
+    }
   }),
   defineMethod({
     name: 'bots.connect.wait',
     permission: 'accounts-admin',
     params: ConnectorConnectWait,
-    handler: async ({ tripId }, context) => waitConnectorTrip(tripId, context.signal)
+    handler: async ({ tripId }, context) =>
+      verifiedHostedSetupStatus(context, tripId) ?? waitConnectorTrip(tripId, context.signal)
   }),
   defineMethod({
     name: 'bots.connect.cancel',
