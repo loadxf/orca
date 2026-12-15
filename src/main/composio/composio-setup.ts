@@ -177,8 +177,11 @@ export class ComposioSetup {
   /** Owner: Not now on the key card. */
   async keyDeclined(botId: string, beforeEffect?: () => void, expected?: string): Promise<void> {
     const current = this.credentialPrompt(botId)
-    if ((beforeEffect && !current) || (expected !== undefined && expected !== current)) {
+    if (beforeEffect && (!current || (expected !== undefined && expected !== current))) {
       throw new Error('The selected bot has no pending credential prompt.')
+    }
+    if (expected !== undefined && expected !== current) {
+      return
     }
     beforeEffect?.()
     if (current) {

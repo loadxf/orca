@@ -1,11 +1,13 @@
 import { createHash, randomUUID } from 'node:crypto'
-import {
-  WillyAuditEntry,
-  WillyDelegationScope
-} from '../../shared/fork-assistant/willy-delegation-scope'
+import { WillyDelegationScope } from '../../shared/fork-assistant/willy-delegation-scope'
 import { getActiveForkStore, type ForkStore } from '../fork-store/fork-store'
 import { WILLY_BOT_ID } from './willy-owner-identity'
 import { willyDelegatedAction } from './willy-delegated-action'
+import {
+  recordRestartedWillyGrants,
+  WILLY_ACTION_AUDIT,
+  WILLY_OPEN_GRANTS
+} from './willy-grant-lifecycle-audit'
 
 type Recipient =
   | { kind: 'handoff'; botId: string; messageId: string; sessionId: string }
@@ -28,33 +30,6 @@ type Grant = {
 const SETTINGS = 'assistant.delegation'
 const LIFETIME_MS = 30 * 60_000
 const MAX_GRANTS = 256
-const AUDIT = 'assistant.ownerAction'
-
-function restartAudit(store: ForkStore, now: number): void {
-  const issued = new Map<string, typeof WillyAuditEntry._output>()
-  const ended = new Set<string>()
-  for (const { value } of store.list(AUDIT)) {
-    const row = WillyAuditEntry.safeParse(value).data
-    if (!row?.grantId || !row.delegation) {
-      continue
-    }
-    if (row.delegation.event === 'issued') {
-      issued.set(row.grantId, row)
-    } else if (row.delegation.event !== 'attached') {
-      ended.add(row.grantId)
-    }
-  }
-  for (const [id, row] of issued) {
-    if (!ended.has(id)) {
-      store.write(AUDIT, randomUUID(), {
-        ...row,
-        at: now,
-        command: 'delegation.restart',
-        delegation: { ...row.delegation, event: 'restart' }
-      })
-    }
-  }
-}
 
 export function willySubjectHash(subject: string): string {
   return createHash('sha256').update(subject).digest('hex')
@@ -74,16 +49,16 @@ export class WillyDelegationLedger {
     private readonly now = Date.now
   ) {
     this.available = this.store.read(SETTINGS, 'enabled') !== false
-    restartAudit(store, this.now())
+    recordRestartedWillyGrants(store, this.now())
   }
 
   private auditGrant(
     grant: Grant,
     event: 'issued' | 'attached' | 'revoked' | 'expired' | 'switch-off',
-    actor: 'owner' | typeof WILLY_BOT_ID = WILLY_BOT_ID
+    actor: 'owner' | 'system' | typeof WILLY_BOT_ID = WILLY_BOT_ID
   ) {
     const receiver = grant.recipient
-    this.store.write(AUDIT, randomUUID(), {
+    const row = {
       at: this.now(),
       request: willySubjectHash(grant.requestId),
       actor,
@@ -103,7 +78,13 @@ export class WillyDelegationLedger {
           ? { dispatchId: receiver.dispatchId, taskId: receiver.taskId }
           : {})
       }
-    })
+    }
+    this.store.write(WILLY_ACTION_AUDIT, randomUUID(), row)
+    if (event === 'issued' || event === 'attached') {
+      this.store.write(WILLY_OPEN_GRANTS, grant.id, row)
+    } else {
+      this.store.delete(WILLY_OPEN_GRANTS, grant.id)
+    }
   }
 
   enabled(): boolean {
@@ -124,7 +105,7 @@ export class WillyDelegationLedger {
     }
     const persist = async () => {
       this.store.write(SETTINGS, 'enabled', enabled)
-      this.store.write(AUDIT, randomUUID(), {
+      this.store.write(WILLY_ACTION_AUDIT, randomUUID(), {
         at: this.now(),
         request: willySubjectHash(this.policyVersion()),
         actor: 'owner',
@@ -265,7 +246,11 @@ export class WillyDelegationLedger {
     return revoked
   }
 
-  private end(id: string, event: 'revoked' | 'expired' | 'switch-off', actor?: 'owner'): boolean {
+  private end(
+    id: string,
+    event: 'revoked' | 'expired' | 'switch-off',
+    actor: 'owner' | 'system' = 'system'
+  ): boolean {
     const grant = this.grants.get(id)
     if (grant) {
       this.grants.delete(id)

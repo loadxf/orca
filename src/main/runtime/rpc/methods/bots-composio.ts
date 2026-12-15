@@ -176,12 +176,7 @@ export const BOT_COMPOSIO_METHODS = [
       const bots = composio(context, botId)
       const { events, setup } = instanceOf(context.runtime)
       // In the events lane, so no events setup or upkeep is part way through on the old key.
-      await events.exclusive(() => {
-        if (promptId && (!botId || setup.credentialPrompt(botId) !== promptId)) {
-          throw new Error('The Composio credential prompt changed.')
-        }
-        return bots.setKey(key)
-      })
+      await events.exclusive(() => bots.setKey(key))
       if (botId) {
         if (!promptId || setup.credentialPrompt(botId) === promptId) {
           await finishComposioCredential(context, botId, bots, promptId)

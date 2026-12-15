@@ -7,7 +7,7 @@ import {
 import type { ProviderCheckOutcome } from '../../../../shared/rpc-contract/provider-check-params'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import type { ProviderAccountObservation } from '../../provider-browser-check'
-import { deliverProviderNotice } from './provider-reconciliation-notices'
+import { queueProviderNotice, recoverProviderNotices } from './provider-reconciliation-notices'
 
 type ReconciliationScope = {
   source?: string
@@ -59,7 +59,9 @@ export function providerReconciliationAudit(
     reconciliation?: ProviderAccountReconciliation
   ) => Promise<void>
 ) {
-  const db = originSessionId ? runtime.getOrchestrationDb() : undefined
+  if (originSessionId) {
+    runtime.getOrchestrationDb()
+  }
   let observation: ProviderAccountObservation = { credential: 'not_attempted' }
   let observedAt: number | undefined
   let readAtCutoff: (() => Promise<ProviderAccountObservation | undefined>) | undefined
@@ -121,10 +123,13 @@ export function providerReconciliationAudit(
         ? { credential: 'unknown' as const, lastKnownCredential: previous }
         : {})
     } satisfies ProviderAccountReconciliation
-    await save(result, outcome, entry)
-    if (db) {
-      deliverProviderNotice(runtime, db, entry)
-    }
+    queueProviderNotice(entry)
+    await save(
+      result,
+      outcome === 'verified' && account === 'unverified' ? 'returned' : outcome,
+      entry
+    )
+    recoverProviderNotices(runtime)
   }
   return { providerStarted, observe, record, checkAtCutoff }
 }

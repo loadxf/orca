@@ -595,6 +595,7 @@ describe.skipIf(process.platform !== 'win32')('verified local account enrollment
             actor: delegated ? recipient.id : assistant.id,
             ...(grantId ? { grantId } : {}),
             result: 'succeeded',
+            providerOutcome: 'returned',
             reconciliation: expect.objectContaining({
               flowId,
               provider,

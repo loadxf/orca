@@ -136,7 +136,7 @@ export const WillyAuditEntry = lazyZodSchema(() =>
   z.strictObject({
     at: z.number().finite(),
     request: z.string().regex(/^[a-f0-9]{64}$/),
-    actor: z.union([z.uuid(), z.literal('owner')]),
+    actor: z.union([z.uuid(), z.literal('owner'), z.literal('system')]),
     actorSessionId: z
       .string()
       .regex(/^[a-zA-Z0-9_-]{1,128}$/)

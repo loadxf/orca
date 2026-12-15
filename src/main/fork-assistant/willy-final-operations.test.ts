@@ -208,11 +208,12 @@ it.skipIf(process.platform !== 'win32')(
           { ...args, promptId: randomUUID(), key: credential },
           true
         )
-      ).toMatchObject({ ok: false })
-      expect(saveKey).not.toHaveBeenCalled()
+      ).toMatchObject({ ok: true })
+      expect(saveKey).toHaveBeenCalledOnce()
+      expect(add).not.toHaveBeenCalled()
       await assistantAskIpc()('willyDelegation', true, id)
       await rendererCall('bots.composio.setKey', { ...args, promptId, key: credential }, true)
-      expect(saveKey).toHaveBeenCalledOnce()
+      expect(saveKey).toHaveBeenCalledTimes(2)
       expect(add).not.toHaveBeenCalled()
       expect(readWillyAudit()).toContainEqual(
         expect.objectContaining({

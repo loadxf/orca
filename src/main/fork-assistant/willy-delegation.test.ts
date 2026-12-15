@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { ForkStore } from '../fork-store/fork-store'
 import { WillyDelegationLedger, willyGrantAction } from './willy-delegation'
 import { WILLY_BOT_ID } from './willy-owner-identity'
@@ -31,7 +31,9 @@ it('records issuance, expiry, owner revocation and process restart without retai
     const abandoned = issue('restarted')
     await store.flush()
     const restarted = await ForkStore.load(file)
+    const reads = vi.spyOn(restarted, 'list')
     const after = new WillyDelegationLedger(restarted, () => now)
+    expect(reads.mock.calls).toEqual([['assistant.openGrantAudit']])
     expect(after.current(abandoned)).toBe(false)
     await after.setEnabled(false)
     const events = restarted
@@ -41,6 +43,7 @@ it('records issuance, expiry, owner revocation and process restart without retai
       expect.arrayContaining([
         expect.objectContaining({
           grantId: expired.id,
+          actor: 'system',
           delegation: expect.objectContaining({ event: 'expired' })
         }),
         expect.objectContaining({
@@ -50,6 +53,7 @@ it('records issuance, expiry, owner revocation and process restart without retai
         }),
         expect.objectContaining({
           grantId: abandoned.id,
+          actor: 'system',
           delegation: expect.objectContaining({
             event: 'restart',
             recipientBotId: TARGET,

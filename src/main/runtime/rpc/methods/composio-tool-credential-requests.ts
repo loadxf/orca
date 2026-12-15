@@ -150,7 +150,9 @@ export function composioDeclineKeyMethod(
       const setup = resolveSetup(context)
       const prompt = setup.credentialPrompt(botId)
       await setup.keyDeclined(botId, currentWillyBusinessEffect(), promptId)
-      await finishComposioCredential(context, botId, bots, prompt, true)
+      if (!promptId || promptId === prompt) {
+        await finishComposioCredential(context, botId, bots, prompt, true)
+      }
       return { declined: true }
     }
   })

@@ -3,20 +3,48 @@ import {
   formatOrcaSessionAddress,
   isOrcaSessionId
 } from '../../../../shared/agent-session/identity/orca-session-address'
-import type { ProviderAccountReconciliation } from '../../../../shared/fork-assistant/provider-account-reconciliation'
+import { ProviderAccountReconciliation } from '../../../../shared/fork-assistant/provider-account-reconciliation'
 import { PROVIDER_RECONCILIATION_SENDER } from '../../orchestration/db/messages/message-orca-provenance'
 import type { OrcaRuntimeService } from '../../orca-runtime'
+import { loadedForkStore } from '../../../fork-store/fork-store'
+import { readWillyAudit } from '../../../fork-assistant/willy-owner-authority'
+import { lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
+
+const OUTBOX = 'assistant.providerNotices'
+const Notice = lazyZodSchema(() =>
+  ProviderAccountReconciliation.pick({
+    flowId: true,
+    account: true,
+    provider: true,
+    noticeSessionId: true
+  })
+)
+type Notice = Pick<
+  ProviderAccountReconciliation,
+  'flowId' | 'account' | 'provider' | 'noticeSessionId'
+>
+
+function noticeId({ flowId, account }: Notice): string {
+  return `msg_pra_${createHash('sha256').update(`${flowId}:${account}`).digest('hex').slice(0, 24)}`
+}
+
+export function queueProviderNotice({ flowId, account, provider, noticeSessionId }: Notice): void {
+  if (noticeSessionId && isOrcaSessionId(noticeSessionId)) {
+    const notice = { flowId, account, provider, noticeSessionId }
+    loadedForkStore()?.write(OUTBOX, noticeId(notice), notice)
+  }
+}
 
 export function deliverProviderNotice(
   runtime: OrcaRuntimeService,
   db: ReturnType<OrcaRuntimeService['getOrchestrationDb']>,
-  entry: ProviderAccountReconciliation
+  entry: Notice
 ): void {
   const { noticeSessionId, flowId, account, provider } = entry
   if (!noticeSessionId || !isOrcaSessionId(noticeSessionId)) {
     return
   }
-  const id = `msg_pra_${createHash('sha256').update(`${flowId}:${account}`).digest('hex').slice(0, 24)}`
+  const id = noticeId({ noticeSessionId, flowId, account, provider })
   if (db.getMessageById(id)) {
     return
   }
@@ -34,22 +62,31 @@ export function deliverProviderNotice(
 
 export function recoverProviderNotices(
   runtime: OrcaRuntimeService,
-  entries: readonly { reconciliation?: ProviderAccountReconciliation }[]
+  entries?: readonly { reconciliation?: ProviderAccountReconciliation }[]
 ): void {
   try {
+    const store = loadedForkStore()
     const db = runtime.getExistingOrchestrationDb()
-    if (!db) {
+    if (!db || !store) {
       return
     }
-    for (const { reconciliation } of entries) {
-      if (reconciliation?.noticeSessionId) {
-        try {
-          deliverProviderNotice(runtime, db, reconciliation)
-        } catch {
-          console.warn(
-            '[bots] A provider reconciliation notice was deferred. It remains in the owner audit.'
-          )
+    if (store.read(OUTBOX, '@indexed') !== true) {
+      for (const { reconciliation } of entries ?? readWillyAudit()) {
+        if (reconciliation?.noticeSessionId) {
+          queueProviderNotice(reconciliation)
         }
+      }
+      store.write(OUTBOX, '@indexed', true)
+    }
+    for (const { key, value } of store.list(OUTBOX)) {
+      if (key === '@indexed') {
+        continue
+      }
+      try {
+        deliverProviderNotice(runtime, db, Notice.parse(value))
+        store.delete(OUTBOX, key)
+      } catch {
+        console.warn('[bots] A provider reconciliation notice was deferred.')
       }
     }
   } catch {
@@ -57,4 +94,8 @@ export function recoverProviderNotices(
       '[bots] The reconciliation mailbox was unavailable. A later audit read retries delivery.'
     )
   }
+}
+
+export function recoverProviderNoticesOnStartup(runtime: OrcaRuntimeService): void {
+  recoverProviderNotices(runtime)
 }

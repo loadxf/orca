@@ -15,11 +15,20 @@ import { fakeMachine } from '../connector-cloud/fake-connector-seam.test-fixture
 import { readWorkspaceLogin } from '../linear/accounts/linear-login-store'
 import { setMainHttpClient } from '../network/http-client'
 import { initOrcaProfilePaths } from '../orca-profiles/profile-storage-paths'
+import { loadActiveForkStore } from '../fork-store/fork-store'
 import { testState } from '../persistence/persistence-test-harness'
 import { RpcDispatcher } from '../runtime/rpc/dispatcher'
 import { BOT_CONNECT_METHODS } from '../runtime/rpc/methods/bots-connect'
+import { providerReconciliationAudit } from '../runtime/rpc/methods/provider-reconciliation-audit'
+import { recoverProviderNoticesOnStartup } from '../runtime/rpc/methods/provider-reconciliation-notices'
 import { retireWillyOwnerInput } from './assistant-owner-input'
-import { assistantAskIpc, FOREMAN, runtime, WILLY } from './assistant-owner-chat-rpc.test-fixture'
+import {
+  assistantAskIpc,
+  FOREMAN,
+  runtime,
+  store,
+  WILLY
+} from './assistant-owner-chat-rpc.test-fixture'
 import { readAsks } from './assistant-ask-store'
 import { readWillyAudit } from './willy-owner-authority'
 import { assistant, ownerChat, recipient, scenario } from './willy-owner-delivery.test-fixture'
@@ -107,6 +116,34 @@ afterEach(() => {
   setBotToolSignInBrowser(null)
   setMainHttpClient(null)
   _resetSecretStoreForTests()
+})
+
+it('recovers one redacted reconciliation notice after an unavailable mailbox', async () => {
+  const unavailable = vi.spyOn(runtime, 'getExistingOrchestrationDb').mockReturnValue(null)
+  const flowId = randomUUID()
+  const result = vi.fn(
+    async (..._entry: Parameters<Parameters<typeof providerReconciliationAudit>[4]>) =>
+      store.flush()
+  )
+  const audit = providerReconciliationAudit(
+    runtime,
+    flowId,
+    { provider: 'composio', intended: 'private-intended-account' },
+    WILLY,
+    result
+  )
+  audit.providerStarted()
+  await audit.record('finished', 'succeeded', 'verified')
+  expect(result.mock.calls).toEqual([
+    ['succeeded', 'returned', expect.objectContaining({ account: 'unverified', flowId })]
+  ])
+  expect(reconciliationNotices()).toEqual([])
+  unavailable.mockRestore()
+  await loadActiveForkStore('assistant-owner-rpc-fixture')
+  recoverProviderNoticesOnStartup(runtime)
+  recoverProviderNoticesOnStartup(runtime)
+  expect(reconciliationNotices()).toEqual([expect.objectContaining({ type: 'status' })])
+  expect(reconciliationNotices()[0].body).not.toContain('private-intended-account')
 })
 
 describe.skipIf(process.platform !== 'win32')(
