@@ -1,8 +1,8 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { HELD_BOT_RULES, TAKEN } from './bot-turn-rules.test-fixture'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import type {
   AgentJournalItemBody,
   AgentJournalMessageItem,
@@ -10,12 +10,22 @@ import type {
 } from '../../shared/agent-session/journal/agent-session-journal-types'
 import { parseBotMemoryFacts } from '../../shared/bot-memory-lines'
 import { botMemorySourcesOf } from '../../shared/bots/bot-memory-source'
+import { loadActiveForkStore } from '../fork-store/fork-store'
+import { getOrcaProfileDirectory } from '../orca-profiles/profile-storage-paths'
+import { registerSeededBotSoul } from './bot-approved-soul'
 import { localBotHomeFilesystem } from './bot-home'
 import { createBotMemoryRecord } from './bot-memory-record'
 import { createBotTurnContext } from './bot-turn-context'
 
 const FOLDER = '/home/me/.orca/bots/scout'
 const MEMORY = join(FOLDER, 'MEMORY.md')
+
+beforeEach(async () => {
+  const profile = 'bot-memory-provenance-fixture'
+  mkdirSync(getOrcaProfileDirectory(profile), { recursive: true })
+  await loadActiveForkStore(profile)
+  await registerSeededBotSoul('bot-1', 'Be brief.')
+})
 
 const said = (
   text: string,
@@ -431,7 +441,7 @@ describe('a chat hears of MEMORY.md edited outside it', () => {
   it("not after the bot's own shell append, from its first turn on", async () => {
     const { conversation, read, write } = bot(OLD)
     const chat = conversation('s1')
-    expect(await chat.started()).not.toContain('MEMORY.md')
+    expect(await chat.started()).toBeNull()
     write(`${read()}${ADDED}\n`)
     await chat.ended(said('remember the Friday freeze'), shellAppend)
     expect(await chat.started()).toBeNull()
