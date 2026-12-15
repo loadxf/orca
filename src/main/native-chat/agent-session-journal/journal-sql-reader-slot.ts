@@ -7,6 +7,7 @@ import { spawnJournalSqlReader, type JournalSqlReaderWorker } from './journal-sq
 import { restoreJournalSqlFailure } from './journal-sql-failure'
 import { AgentSessionJournalError } from './writing/journal-write-guards'
 import { waitForPromiseWithSignal } from '../../../shared/concurrency/abort-signal-reason'
+import { withTimeout } from '../../../shared/concurrency/promise-timeout-fallback'
 import {
   claimJournalReaderRecord,
   describeJournalReaderOperation,
@@ -267,11 +268,29 @@ export class ReaderSlot {
     releaseJournalReaderRecord(this)
     this.running.release()
     return (this.closing ??= Promise.resolve()
-      .then(() => {
+      .then(async () => {
         const error = new AgentSessionJournalError('journal_closed', 'journal SQL reader is closed')
         this.ready.reject(error)
         this.rejectPending(error)
-        return this.worker.terminate()
+        this.worker.ref()
+        try {
+          this.worker.postMessage({
+            id: 0,
+            operation: { kind: 'close' }
+          } satisfies JournalSqlReaderRequest)
+          if (
+            await withTimeout(
+              this.exited.promise.then(() => true),
+              2_000,
+              false
+            )
+          ) {
+            return
+          }
+        } catch {
+          // The worker may have exited before receiving the close request.
+        }
+        await this.worker.terminate()
       })
       .then(() => this.exited.promise))
   }

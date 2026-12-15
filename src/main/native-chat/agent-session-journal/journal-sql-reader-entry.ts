@@ -1,3 +1,4 @@
+import { prepareEmptyConversion } from './journal-empty-conversion'
 import { legacyProofReply } from './journal-legacy-proof-reply'
 import { measureJournalConversionStorage } from './journal-conversion-storage'
 import { JournalForkPreparation } from './journal-fork-preparation'
@@ -120,7 +121,7 @@ port.on('message', ({ id, operation }: JournalSqlReaderRequest) => {
   pendingCount += 1
   idleShrink.clear()
   requests = requests
-    .then(() => handle(id, operation))
+    .then(() => (operation.kind === 'close' ? closeReader() : handle(id, operation)))
     .catch(() => {})
     .finally(() => {
       pendingCount -= 1
@@ -133,7 +134,27 @@ port.on('message', ({ id, operation }: JournalSqlReaderRequest) => {
 })
 port.on('close', () => idleShrink.clear())
 
-async function handle(id: number, operation: JournalSqlReaderRequest['operation']): Promise<void> {
+function closeReader(): void {
+  try {
+    fork?.preparation.close()
+  } finally {
+    try {
+      original?.close()
+    } finally {
+      try {
+        db?.close()
+      } finally {
+        db = undefined
+        port.close()
+      }
+    }
+  }
+}
+
+async function handle(
+  id: number,
+  operation: Exclude<JournalSqlReaderRequest['operation'], { kind: 'close' }>
+): Promise<void> {
   try {
     if (!db) {
       throw new Error('journal SQL reader is unavailable')
@@ -275,41 +296,4 @@ function openOriginal(): Database.Database | undefined {
     original = LegacySource.openJournalLegacySource(workerData.originalFilename, { timeout: 5000 })
   }
   return original
-}
-
-/** Preserve empty saved epochs independently of legacy-source retirement. */
-function prepareEmptyConversion(
-  source: Database.Database,
-  sessionId: string
-): JournalDomainImport | null {
-  const session = source
-    .prepare('SELECT workspace_id,epoch FROM journal_sessions WHERE session_id=?')
-    .get(sessionId)
-  if (!session) {
-    return null
-  }
-  for (const table of ['journal_rows', 'queued_messages', 'journal_outcome_epochs']) {
-    if (source.prepare(`SELECT 1 FROM ${table} WHERE session_id=? LIMIT 1`).get(sessionId)) {
-      return null
-    }
-  }
-  return {
-    sessionId,
-    workspaceId: String(session.workspace_id),
-    epoch: String(session.epoch),
-    sourceRevision: LegacySource.journalLegacyChatRevision(source, sessionId),
-    head: {
-      lastSequence: 0,
-      highestFence: 0,
-      contextBoundary: 0,
-      lastActivityAt: 0,
-      derivedTurnItemId: null,
-      historyOrigin: null,
-      queueFailureBoundary: 0,
-      queuePauseMarks: { latestStop: null, resumedSequence: 0, reopenedSequence: 0 }
-    },
-    pages: (function* () {
-      yield* []
-    })()
-  }
 }
