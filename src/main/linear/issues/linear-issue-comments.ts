@@ -18,28 +18,36 @@ import {
   confirmLinearWrite,
   mapRawAttachmentWriteRecord,
   mapRawCommentWriteRecord,
+  recheckLinearApiKey,
   runLinearWrite,
   type LinearAttachmentWriteRecord,
   type LinearCommentWriteRecord
 } from './linear-issue-write-support'
 
+export type LinearCommentFence = { credentialRevision: number; authorize?: () => void }
+
 export async function addIssueComment(
   issueId: string,
   body: string,
   workspaceId?: string | null,
-  options?: { id?: string; parentId?: string | null }
+  options?: { id?: string; parentId?: string | null; fence?: LinearCommentFence }
 ): Promise<
   | { ok: true; id: string; url?: string | null; parentId?: string | null }
   | { ok: false; error: string }
 > {
-  const entry = (await getClients(workspaceId))[0]
+  const entry = (await getClients(workspaceId, undefined, !!options?.fence))[0]
   if (!entry) {
     return taskProviderFailure('linear.notConnected', 'Not connected to Linear')
   }
 
   await acquire()
   try {
-    const result = await entry.client.createComment({
+    const fence = options?.fence
+    const client = fence
+      ? await recheckLinearApiKey(entry, workspaceId, fence.credentialRevision)
+      : entry.client
+    fence?.authorize?.()
+    const result = await client.createComment({
       ...(options?.id ? { id: options.id } : {}),
       issueId,
       body,
@@ -47,6 +55,14 @@ export async function addIssueComment(
     })
     if (!result.success) {
       return taskProviderFailure('linear.commentFailed', 'Failed to create comment')
+    }
+    if (fence) {
+      return result.commentId
+        ? { ok: true, id: result.commentId }
+        : taskProviderFailure(
+            'linear.commentFailed',
+            'Linear did not return the comment ID. Check the issue before trying again.'
+          )
     }
     const comment = await result.comment
     return {
@@ -57,7 +73,9 @@ export async function addIssueComment(
     }
   } catch (error) {
     if (isAuthError(error)) {
-      await clearToken(entry.workspace.id)
+      if (!options?.fence) {
+        await clearToken(entry.workspace.id)
+      }
       throw error
     }
     const message = error instanceof Error ? error.message : String(error)

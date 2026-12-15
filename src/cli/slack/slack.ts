@@ -4,6 +4,8 @@ import type { CommandHandler, HandlerContext } from '../dispatch/dispatch'
 import { getOptionalStringFlag, getRequiredStringFlag } from '../arguments/flags'
 import { localFile, newPostId, saveDownload, uploadArgs, uploadFile } from './slack-action-files'
 import type { ConnectorActionArgs } from '../../shared/connector-action-contract'
+import type { z } from 'zod'
+import type { SlackSenderTarget } from '../../shared/fork-assistant/willy-slack-action'
 import { printResult } from '../output/command-result-output'
 import { formatActionResult, formatSaved, type ActionResult } from './slack-action-format'
 import { RuntimeClientError } from '../runtime/connection/types'
@@ -75,7 +77,13 @@ function sessionOf(): string {
 /** One connector.act call; a refusal, the host's or the cloud's, is thrown in words a bot acts on. */
 export async function callAct(
   client: HandlerContext['client'],
-  params: { sessionId: string; verb: string; ref?: string; args: ConnectorActionArgs }
+  params: {
+    sessionId: string
+    verb: string
+    ref?: string
+    args: ConnectorActionArgs
+    expectedSender?: z.output<typeof SlackSenderTarget>
+  }
 ) {
   const answer = await client
     .call<ActResponse>('connector.act', params, { timeoutMs: ACT_TIMEOUT_MS })
@@ -136,10 +144,18 @@ function act(verb: SlackVerb, refFlag: 'ref' | 'query'): CommandHandler {
     const sessionId = sessionOf()
     const ref = refOf(verb, flags, refFlag)
     refuseOtherSource(ref)
+    const expectedSender =
+      verb === 'post' && (flags.has('for-account') || flags.has('for-app'))
+        ? {
+            accountId: getRequiredStringFlag(flags, 'for-account'),
+            appId: getRequiredStringFlag(flags, 'for-app')
+          }
+        : undefined
     const answer = await callAct(client, {
       sessionId,
       verb,
       ...(ref ? { ref } : {}),
+      ...(expectedSender ? { expectedSender } : {}),
       args: await actionArgs(verb, flags, cwd)
     })
     const { result } = answer

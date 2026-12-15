@@ -23,9 +23,10 @@ export class RuntimeLinearCommands extends RuntimeLinearReadCommands {
   }
 
   async linearSelectWorkspace(
-    workspaceId: LinearWorkspaceSelection
+    workspaceId: LinearWorkspaceSelection,
+    beforeSelect?: () => void
   ): ReturnType<typeof getLinearStatus> {
-    return selectLinearWorkspace(workspaceId)
+    return selectLinearWorkspace(workspaceId, beforeSelect)
   }
 
   async linearStatus(): ReturnType<typeof getLinearStatus> {

@@ -89,7 +89,14 @@ export class GoogleConnect {
         }
         // Kept before a reconnect saves a newer connectedAt, and after a first account is saved.
         await resolveGoogleDefaultAccount()
-        const record = await runGoogleSignIn(this.deps, options, channel)
+        let record: GoogleAccountRecord
+        try {
+          record = await runGoogleSignIn(this.deps, options, channel)
+        } catch (error) {
+          await options.providerCheck?.settled('failed')
+          throw error
+        }
+        await options.providerCheck?.settled('succeeded')
         await resolveGoogleDefaultAccount()
         return { account: googleAccountView(record) }
       },
@@ -228,16 +235,38 @@ export class GoogleConnect {
    */
   async startSignIn(
     owner: string,
-    request: Omit<GoogleSignInOptions, 'choices'> & { services?: readonly GoogleServiceChoice[] }
+    request: Omit<GoogleSignInOptions, 'choices' | 'providerCheck'> & {
+      services?: readonly GoogleServiceChoice[]
+      providerCheck?: Omit<NonNullable<GoogleSignInOptions['providerCheck']>, 'account'>
+    }
   ): Promise<GoogleSignInStatus> {
-    const { services, ...rest } = request
+    const { services, providerCheck, ...rest } = request
     const existing = rest.loginHint ? await readGoogleAccount(rest.loginHint) : null
     const had = existing ? (existing.choices ?? grantedGoogleChoices(existing.grantedScopes)) : []
+    if (
+      providerCheck &&
+      (!existing?.sub ||
+        !existing.grantedScopes.length ||
+        !rest.openBrowser ||
+        services ||
+        rest.callerLoopbackPort !== undefined ||
+        rest.currentApp)
+    ) {
+      throw new Error(
+        'The Google check must use the previously connected account and permissions in the host browser.'
+      )
+    }
     const choices = googleChoices([
-      ...(services ?? (had.length > 0 ? had : GOOGLE_SERVICE_CHOICES)),
+      ...(services ?? (had.length > 0 || providerCheck ? had : GOOGLE_SERVICE_CHOICES)),
       ...had
     ])
-    const options: GoogleSignInOptions = { ...rest, choices }
+    const options: GoogleSignInOptions = {
+      ...rest,
+      choices,
+      ...(providerCheck && existing
+        ? { providerCheck: { ...providerCheck, account: existing } }
+        : {})
+    }
     const back =
       options.callerLoopbackPort === undefined ? 'host' : `caller-${options.callerLoopbackPort}`
     // The account and app pick the client, so a start for another one isn't this flow.

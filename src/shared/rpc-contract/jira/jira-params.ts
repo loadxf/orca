@@ -115,7 +115,8 @@ export const IssueComment = lazyZodSchema(() =>
   z.object({
     key: requiredString('Issue key is required'),
     body: requiredString('Comment body is required'),
-    siteId: OptionalString
+    siteId: OptionalString,
+    expectedAccountId: z.string().min(1).max(256).optional()
   })
 )
 

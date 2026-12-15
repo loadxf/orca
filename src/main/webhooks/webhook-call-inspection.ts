@@ -23,12 +23,15 @@ function ignoredCallText(reason: string | undefined): string {
 export async function webhookCallText(
   routes: CallReads,
   hookId: string,
-  callId: string
+  callId: string,
+  beforeSend?: () => void
 ): Promise<WebhookCallText> {
-  const envelope = await routes.envelope(callId)
+  const envelope = await (beforeSend
+    ? routes.envelope(callId, beforeSend)
+    : routes.envelope(callId))
   if (envelope && !envelope.ok && envelope.status === 404) {
     // A failed log read leaves the envelope's own answer.
-    const log = await routes.calls(hookId)
+    const log = await (beforeSend ? routes.calls(hookId, beforeSend) : routes.calls(hookId))
     const row = log?.ok
       ? log.value.calls.find((call) => call.kind === 'call' && call.callId === callId)
       : undefined

@@ -45,9 +45,13 @@ export function webhookCloudCalls(cloud: () => Cloud | null) {
   const read = <TSchema extends z.ZodType>(
     operation: Exclude<WebhookOperation, WebhookOperationWithBody>,
     path: string,
-    schema: TSchema
+    schema: TSchema,
+    beforeSend?: () => void
   ): Promise<ConnectorResult<z.infer<TSchema>>> | null =>
-    cloud()?.call(path, undefined, schema, { method: WEBHOOK_OPERATIONS[operation].method }) ?? null
+    cloud()?.call(path, undefined, schema, {
+      method: WEBHOOK_OPERATIONS[operation].method,
+      ...(beforeSend ? { beforeSend } : {})
+    }) ?? null
   const write = <K extends WebhookOperationWithBody, TSchema extends z.ZodType>(
     operation: K,
     path: string,
@@ -79,9 +83,10 @@ export function webhookCloudCalls(cloud: () => Cloud | null) {
       write('setSecret', WEBHOOK_ROUTES.secret(hookId), body, WebhookSecretSet),
     sample: (hookId: string, operationId: string) =>
       write('sample', WEBHOOK_ROUTES.sample(hookId), { operationId }, WebhookSampleSent),
-    calls: (hookId: string) => read('calls', WEBHOOK_ROUTES.calls(hookId), WebhookCalls),
-    envelope: (callId: string) =>
-      read('envelope', WEBHOOK_ROUTES.envelope(callId), WebhookEnvelope),
+    calls: (hookId: string, beforeSend?: () => void) =>
+      read('calls', WEBHOOK_ROUTES.calls(hookId), WebhookCalls, beforeSend),
+    envelope: (callId: string, beforeSend?: () => void) =>
+      read('envelope', WEBHOOK_ROUTES.envelope(callId), WebhookEnvelope, beforeSend),
     start: (callId: string, runId: string) =>
       // Asked inside the automation's lane, so a slow cloud holds its other events only briefly.
       write(

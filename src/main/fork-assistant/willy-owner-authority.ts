@@ -5,23 +5,42 @@ import { assistantBotId } from './assistant-mark'
 import { WILLY_BOT_ID } from './willy-owner-identity'
 import { willyDelegation, willyGrantAction, type WillyGrant } from './willy-delegation'
 import { WillyAuditEntry } from '../../shared/fork-assistant/willy-delegation-scope'
-import { willyBusinessRoute } from './willy-business-routes'
+import {
+  isWillyIntegrationAction,
+  willyBusinessRoute,
+  willyIntegrationArgs
+} from './willy-business-routes'
+import { isWillyArtifactAction } from './willy-artifact-action'
+import { GOOGLE_PROVIDER_CHECK } from './willy-google-provider-check'
 
 const AUDIT = 'assistant.ownerAction'
 
 type VerifiedRequest = {
   requestId: string
   current: () => boolean
+  claimEffect?: (effect: string) => boolean
 }
 
 type Admission = {
   request: VerifiedRequest
   method: string
   grantId: string | null
+  effect?: string
   use?: () => boolean
 }
 
 const admissions = new WeakMap<ForkCaller, Admission>()
+
+function effectDigest(method: string, params: unknown): string {
+  return createHash('sha256')
+    .update(JSON.stringify([method, params]))
+    .digest('hex')
+}
+
+function admittedEffect(method: string, params: unknown): string | undefined {
+  const exact = willyIntegrationArgs(method, params)
+  return exact === undefined ? undefined : effectDigest(method, exact)
+}
 
 export function bindWillyOwnerRequest(
   caller: ForkCaller,
@@ -36,7 +55,12 @@ export function bindWillyOwnerRequest(
     assistantBotId() === WILLY_BOT_ID &&
     willyBusinessRoute(method, params)
   ) {
-    admissions.set(caller, { method, request, grantId: null })
+    admissions.set(caller, {
+      method,
+      request,
+      grantId: null,
+      effect: admittedEffect(method, params)
+    })
   }
 }
 
@@ -74,6 +98,7 @@ export function bindWillyDelegate(
       current: () => willyDelegation()?.current(grant) === true && current()
     },
     grantId: grant.id,
+    effect: admittedEffect(method, params),
     use: () => willyDelegation()?.consume(grant, action) === true
   })
 }
@@ -82,6 +107,88 @@ export function assertWillyAuthorityCurrent(caller: ForkCaller): void {
   if (admissions.has(caller) && !willyAuthority(caller)) {
     throw new Error('assistant_authority_expired: the verified request is no longer current.')
   }
+}
+
+export function claimWillyExternalEffect(
+  caller: ForkCaller,
+  method: string,
+  effect: unknown
+): void {
+  assertWillyAuthorityCurrent(caller)
+  const admission = willyAuthority(caller, method)
+  if (!admission) {
+    throw new Error('assistant_authority_expired: this effect requires a verified request.')
+  }
+  const digest = effectDigest(method, effect)
+  if (admission.effect !== digest) {
+    throw new Error('assistant_authority_mismatch: the effect differs from the admitted request.')
+  }
+  if (!admission.grantId) {
+    if (!admission.request.claimEffect?.(digest)) {
+      throw new Error(
+        'assistant_authority_replay: that effect was already attempted in this request.'
+      )
+    }
+  }
+}
+
+export function willyEffectGuard(caller: ForkCaller, method: string, effect: unknown) {
+  assertWillyAuthorityCurrent(caller)
+  if (!willyAuthority(caller, method)) {
+    return undefined
+  }
+  let invoked = false
+  return () => {
+    assertWillyAuthorityCurrent(caller)
+    if (!invoked) {
+      claimWillyExternalEffect(caller, method, effect)
+      invoked = true
+    }
+  }
+}
+
+function auditEvent(caller: Extract<ForkCaller, { kind: 'bot' }>, admission: Admission) {
+  return {
+    at: Date.now(),
+    request: createHash('sha256').update(admission.request.requestId).digest('hex'),
+    actor: caller.botId,
+    actorSessionId: caller.sessionId,
+    actorKind: caller.agent ? 'worker' : 'bot',
+    command: admission.method,
+    grantId: admission.grantId
+  }
+}
+
+export function willyProviderCompletion(caller: ForkCaller, method: string) {
+  const admission = willyAuthority(caller, method)
+  if (!admission || admission.grantId || caller.kind !== 'bot') {
+    throw new Error('A provider check requires Willy’s verified local owner request.')
+  }
+  const event = auditEvent(caller, admission)
+  const store = getActiveForkStore()
+  return async (result: 'succeeded' | 'failed') => {
+    store.write(AUDIT, randomUUID(), { ...event, at: Date.now(), result })
+    await store.flush()
+  }
+}
+
+function actionResult(method: string, value: unknown): 'pending' | 'succeeded' | 'failed' {
+  if (method === GOOGLE_PROVIDER_CHECK) {
+    return 'pending'
+  }
+  if (typeof value !== 'object' || value === null) {
+    return 'succeeded'
+  }
+  if (method === 'orchestration.workerStart' && 'state' in value) {
+    return value.state === 'failed' || value.state === 'outcome_unknown' ? 'failed' : 'succeeded'
+  }
+  if (isWillyArtifactAction(method) && 'status' in value) {
+    return value.status === 'ok' ? 'succeeded' : 'failed'
+  }
+  if (isWillyIntegrationAction(method) && 'ok' in value && value.ok === false) {
+    return 'failed'
+  }
+  return 'succeeded'
 }
 
 export async function auditWillyAction<T>(
@@ -94,18 +201,10 @@ export async function auditWillyAction<T>(
   }
   const store = getActiveForkStore()
   const id = randomUUID()
-  const event = {
-    at: Date.now(),
-    request: createHash('sha256').update(admission.request.requestId).digest('hex'),
-    actor: caller.botId,
-    actorSessionId: caller.sessionId,
-    actorKind: caller.agent ? 'worker' : 'bot',
-    command: admission.method,
-    grantId: admission.grantId
-  }
+  const event = auditEvent(caller, admission)
   store.write(AUDIT, id, { ...event, result: 'started' })
   await store.flush()
-  let result: 'succeeded' | 'failed' = 'failed'
+  let result: 'pending' | 'succeeded' | 'failed' = 'failed'
   try {
     assertWillyAuthorityCurrent(caller)
     if (admission.use && !admission.use()) {
@@ -114,14 +213,7 @@ export async function auditWillyAction<T>(
       )
     }
     const value = await invoke()
-    result =
-      admission.method === 'orchestration.workerStart' &&
-      typeof value === 'object' &&
-      value !== null &&
-      'state' in value &&
-      (value.state === 'failed' || value.state === 'outcome_unknown')
-        ? 'failed'
-        : 'succeeded'
+    result = actionResult(admission.method, value)
     return value
   } finally {
     store.write(AUDIT, id, { ...event, result })

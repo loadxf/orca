@@ -1,5 +1,8 @@
 import { clampLinearIssueListLimit } from '../../../../shared/linear/issue-read-limits'
-import { addIssueComment as addLinearIssueComment } from '../../../linear/issues/linear-issue-comments'
+import {
+  addIssueComment as addLinearIssueComment,
+  type LinearCommentFence
+} from '../../../linear/issues/linear-issue-comments'
 import {
   createIssue as createLinearIssue,
   updateIssue as updateLinearIssue
@@ -60,8 +63,9 @@ export class RuntimeLinearContextCommands extends RuntimeLinearStateCommands {
   async linearAddIssueComment(
     issueId: string,
     body: string,
-    workspaceId?: string
+    workspaceId?: string,
+    fence?: LinearCommentFence
   ): ReturnType<typeof addLinearIssueComment> {
-    return addLinearIssueComment(issueId, body, workspaceId)
+    return addLinearIssueComment(issueId, body, workspaceId, fence ? { fence } : undefined)
   }
 }

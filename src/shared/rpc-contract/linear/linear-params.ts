@@ -68,7 +68,8 @@ export const IssueComment = lazyZodSchema(() =>
   z.object({
     issueId: requiredString('Issue ID is required'),
     body: requiredString('Comment body is required'),
-    workspaceId: OptionalString
+    workspaceId: OptionalString,
+    expectedCredentialRevision: z.number().int().positive().optional()
   })
 )
 

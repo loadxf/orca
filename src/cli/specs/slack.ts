@@ -58,8 +58,9 @@ export const SLACK_COMMAND_SPECS: CommandSpec[] = [
   {
     path: ['slack', 'post'],
     summary: 'Post a message in a Slack channel, thread or DM as this bot',
-    usage: 'orca slack post <place|@person> (<text> | --text-file <path|->) [--at <time>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'ref', 'text', 'text-file', 'at'],
+    usage:
+      'orca slack post <place|@person> (<text> | --text-file <path|->) [--at <time>] [--for-account <id> --for-app <id>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'ref', 'text', 'text-file', 'at', 'for-account', 'for-app'],
     positionalArgs: ['ref', 'text'],
     notes: [
       AS_BOT,

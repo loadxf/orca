@@ -12,6 +12,11 @@ export const CloudOptions = {
   authToken: z.string().max(16_384).optional()
 }
 
+export const ArtifactAccountTarget = lazyZodSchema(() =>
+  z.strictObject({ profileId: z.string().min(1).max(128), organizationId: z.string().max(128) })
+)
+export type ArtifactAccountTarget = z.output<typeof ArtifactAccountTarget>
+
 export const ListOptions = lazyZodSchema(() =>
   z.object({
     ...CloudOptions,
@@ -27,6 +32,11 @@ export const MobileListOptions = lazyZodSchema(() =>
 export const SourceRequest = lazyZodSchema(() =>
   z.object({
     sourceKey: z.string().min(1).max(32_768),
+    expectedAccount: ArtifactAccountTarget.optional(),
+    expectedSlug: z
+      .string()
+      .regex(/^[a-zA-Z0-9_-]{1,256}$/)
+      .optional(),
     ...CloudOptions
   })
 )
@@ -45,6 +55,7 @@ export const WriteRequest = lazyZodSchema(() =>
       contentType: z.enum(['text/html', 'text/markdown']),
       fileName: z.string().min(1).max(512),
       title: z.string().max(512).optional(),
+      expectedAccount: ArtifactAccountTarget.optional(),
       ...CloudOptions
     })
     .refine((request) => artifactWriteRequestByteLength(request) <= ARTIFACT_MAX_REQUEST_BYTES, {
@@ -53,5 +64,9 @@ export const WriteRequest = lazyZodSchema(() =>
 )
 
 export const ArtifactsDeleteParams = lazyZodSchema(() =>
-  z.object({ id: z.string().min(1), ...CloudOptions })
+  z.object({
+    id: z.string().min(1),
+    expectedAccount: ArtifactAccountTarget.optional(),
+    ...CloudOptions
+  })
 )

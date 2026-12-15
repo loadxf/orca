@@ -17,18 +17,18 @@ import {
   GoogleClientImportParams,
   GoogleDefaultSetParams,
   GoogleDisconnectParams,
-  GoogleFinishSignInParams,
-  GoogleSignInFlowParams,
-  GoogleSignInStartParams,
-  GoogleSignInWaitParams,
   GoogleStatusParams
 } from '../../../../shared/rpc-contract/google-params'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import type { Bot } from '../../../../shared/bot-types'
 import { BotFailureError } from '../../../../shared/bots/bot-failure-copy'
-import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
-import { rpcCallerOperationKey } from '../callers/rpc-caller-identity'
-import { googleCallerAccount } from '../google-caller-api'
+import { defineMethod, InvalidArgumentError } from '../core'
+import {
+  GOOGLE_UNAVAILABLE,
+  googleCallerAccount,
+  requireGoogleConnect,
+  refuseGoogleSettingsFromBot
+} from '../google-caller-api'
 import { readGoogleDefaultAccount } from '../../../google/google-credential-store'
 import {
   botGoogleAccess,
@@ -38,31 +38,7 @@ import {
 } from '../../../../shared/google/google-bot-accounts'
 import { tellBotCardAnswer } from './bots-offer-answer'
 import { isOwnerRpcCaller } from '../../../fork-pairing/owner-caller'
-
-const GOOGLE_UNAVAILABLE = 'Google is not available on this computer. Update Orca on it.'
-
-async function google(): Promise<GoogleConnect> {
-  const installed = await resolveGoogleConnect()
-  if (!installed) {
-    throw new Error(GOOGLE_UNAVAILABLE)
-  }
-  return installed
-}
-
-function flowOwner({ caller }: Pick<RpcContext, 'caller'>): string {
-  if (!caller) {
-    throw new Error('This client cannot sign Google in on this computer.')
-  }
-  return rpcCallerOperationKey(caller)
-}
-
-/** A bot's token, even an ended one, is refused; no token is the owner's terminal, Settings or phone. */
-function refuseFromBot(botToken: string | undefined, context: RpcContext): void {
-  if (botOfToken(context.runtime, botToken, context.pairedDeviceId).kind !== 'owner') {
-    throw new InvalidArgumentError(GOOGLE_OWNER_ONLY)
-  }
-}
-
+import { GOOGLE_SIGN_IN_METHODS } from './google-sign-in-methods'
 async function statusView(
   runtime: OrcaRuntimeService,
   connect: GoogleConnect
@@ -143,7 +119,7 @@ export const GOOGLE_METHODS = [
       { check, botToken },
       { runtime, pairedDeviceId }
     ): Promise<GoogleStatusView> => {
-      const connect = await google()
+      const connect = await requireGoogleConnect()
       // A bot without every account sees (and a check reads tokens of) only its own accounts, none
       // while Google is off for it, and the default its own calls use; the owner sees them all.
       const caller = botOfToken(runtime, botToken, pairedDeviceId)
@@ -167,8 +143,8 @@ export const GOOGLE_METHODS = [
     permission: 'workspace',
     params: GoogleClientImportParams,
     handler: async ({ botToken, file }, ctx) => {
-      refuseFromBot(botToken, ctx)
-      return { client: await (await google()).importClient(file) }
+      refuseGoogleSettingsFromBot(botToken, ctx)
+      return { client: await (await requireGoogleConnect()).importClient(file) }
     }
   }),
   defineMethod({
@@ -176,54 +152,18 @@ export const GOOGLE_METHODS = [
     permission: 'workspace',
     params: GoogleClientExportParams,
     handler: async ({ botToken }, ctx) => {
-      refuseFromBot(botToken, ctx)
-      return { file: await (await google()).exportClient() }
+      refuseGoogleSettingsFromBot(botToken, ctx)
+      return { file: await (await requireGoogleConnect()).exportClient() }
     }
   }),
-  defineMethod({
-    name: 'google.signIn.start',
-    permission: 'workspace',
-    params: GoogleSignInStartParams,
-    handler: async ({ botToken, callerLoopbackPort, account, services, currentApp }, ctx) => {
-      refuseFromBot(botToken, ctx)
-      // Only a person at this host sees a browser opened here; a paired device opens its own.
-      const here = ctx.caller?.kind === 'local-cli' || ctx.caller?.kind === 'desktop'
-      return (await google()).startSignIn(flowOwner(ctx), {
-        ...(callerLoopbackPort !== undefined ? { callerLoopbackPort } : {}),
-        ...(account ? { loginHint: account } : {}),
-        ...(services ? { services } : {}),
-        ...(currentApp ? { currentApp } : {}),
-        openBrowser: here && callerLoopbackPort === undefined
-      })
-    }
-  }),
-  defineMethod({
-    name: 'google.signIn.wait',
-    permission: 'workspace',
-    params: GoogleSignInWaitParams,
-    handler: async ({ flowId, afterRevision }, ctx) =>
-      (await google()).waitSignIn(flowOwner(ctx), flowId, afterRevision, ctx.signal)
-  }),
-  defineMethod({
-    name: 'google.finishSignIn',
-    permission: 'workspace',
-    params: GoogleFinishSignInParams,
-    handler: async ({ flowId, address }, ctx) =>
-      (await google()).finishSignIn(flowOwner(ctx), flowId, address)
-  }),
-  defineMethod({
-    name: 'google.signIn.cancel',
-    permission: 'workspace',
-    params: GoogleSignInFlowParams,
-    handler: async ({ flowId }, ctx) => (await google()).cancelSignIn(flowOwner(ctx), flowId)
-  }),
+  ...GOOGLE_SIGN_IN_METHODS,
   defineMethod({
     name: 'google.disconnect',
     permission: 'workspace',
     params: GoogleDisconnectParams,
     handler: async ({ botToken, account, revoke }, ctx) => {
-      refuseFromBot(botToken, ctx)
-      const connect = await google()
+      refuseGoogleSettingsFromBot(botToken, ctx)
+      const connect = await requireGoogleConnect()
       return connect.disconnect(await pickAccount(connect, account), revoke === true)
     }
   }),
@@ -239,7 +179,7 @@ export const GOOGLE_METHODS = [
       }
       // A bot limited to some accounts may only pick among them.
       await googleCallerAccount({ botToken, account }, ctx)
-      return { defaultAccount: await (await google()).setDefaultAccount(account) }
+      return { defaultAccount: await (await requireGoogleConnect()).setDefaultAccount(account) }
     }
   }),
   defineMethod({
@@ -250,7 +190,7 @@ export const GOOGLE_METHODS = [
       { botToken, botId, on, accounts, allAccounts, basedOn, confirmedAskers },
       ctx
     ) => {
-      refuseFromBot(botToken, ctx)
+      refuseGoogleSettingsFromBot(botToken, ctx)
       ctx.runtime.bots.assertEnabled()
       const bot = await ctx.runtime.bots.update(botId, (current) => {
         if (on && confirmedAskers && !sameKeys(confirmedAskers, botAskerKeys(current))) {
@@ -287,7 +227,7 @@ export const GOOGLE_METHODS = [
     permission: 'workspace',
     params: GoogleBotConnectedParams,
     handler: async ({ botToken, botId, account, sessionId }, ctx) => {
-      refuseFromBot(botToken, ctx)
+      refuseGoogleSettingsFromBot(botToken, ctx)
       // The card runs in the owner's Orca; an agent's CLI never answers for it.
       if (!isOwnerRpcCaller(ctx.caller)) {
         throw new InvalidArgumentError(GOOGLE_OWNER_ONLY)

@@ -1,10 +1,31 @@
 import { isDeepStrictEqual } from 'node:util'
 import type { WillyDelegationScope } from '../../shared/fork-assistant/willy-delegation-scope'
 import { WILLY_BOT_ID } from './willy-owner-identity'
+import { willyGoogleActionArgs } from '../../shared/fork-assistant/willy-google-actions'
+import { willyAccountSelection } from '../../shared/fork-assistant/willy-account-selection'
+import { willyArtifactArgs } from './willy-artifact-action'
+import { willySlackPostArgs } from '../../shared/fork-assistant/willy-slack-action'
+import { WillyJiraComment } from '../../shared/fork-assistant/willy-jira-comment'
+import { WillyWebhookCall } from '../../shared/fork-assistant/willy-webhook-call'
+import { WillyLinearComment } from '../../shared/fork-assistant/willy-linear-comment'
 
 type Scope = WillyDelegationScope[number]
 
 const methods = {
+  'slack.post': 'connector.act',
+  'jira.addIssueComment': 'jira.addIssueComment',
+  'webhooks.call': 'webhooks.call',
+  'linear.addIssueComment': 'linear.addIssueComment',
+  'google.calendar.create': 'google.calendar.create',
+  'google.calendar.delete': 'google.calendar.delete',
+  'google.drive.share': 'google.drive.share',
+  'google.docs.comment': 'google.docs.comment',
+  'linear.selectWorkspace': 'linear.selectWorkspace',
+  'jira.selectSite': 'jira.selectSite',
+  'artifacts.share': 'artifacts.share',
+  'artifacts.publish': 'artifacts.publish',
+  'artifacts.delete': 'artifacts.delete',
+  'artifacts.unshare': 'artifacts.unshare',
   'bot.launch': 'bots.update',
   'bot.soul': 'bots.fork.proposeSoul',
   'bot.pause': 'bots.update',
@@ -37,6 +58,27 @@ function permits(scope: Scope, params: unknown): boolean {
     return false
   }
   switch (scope.action) {
+    case 'slack.post':
+      return isDeepStrictEqual(scope.args, willySlackPostArgs('connector.act', params))
+    case 'jira.addIssueComment':
+      return isDeepStrictEqual(scope.args, WillyJiraComment.safeParse(params).data)
+    case 'webhooks.call':
+      return isDeepStrictEqual(scope.args, WillyWebhookCall.safeParse(params).data)
+    case 'linear.addIssueComment':
+      return isDeepStrictEqual(scope.args, WillyLinearComment.safeParse(params).data)
+    case 'artifacts.share':
+    case 'artifacts.publish':
+    case 'artifacts.delete':
+    case 'artifacts.unshare':
+      return isDeepStrictEqual(scope.args, willyArtifactArgs(scope.action, params))
+    case 'linear.selectWorkspace':
+    case 'jira.selectSite':
+      return isDeepStrictEqual(scope.args, willyAccountSelection(scope.action, params))
+    case 'google.calendar.create':
+    case 'google.calendar.delete':
+    case 'google.drive.share':
+    case 'google.docs.comment':
+      return isDeepStrictEqual(scope.args, willyGoogleActionArgs(scope.action, params))
     case 'bot.launch':
       return (
         'botId' in params &&

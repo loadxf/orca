@@ -16,6 +16,8 @@ import type { WebhookHostService } from '../../../webhooks/webhook-host-service'
 import { dropWebhookRule } from '../../../webhooks/webhook-hooks'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import { defineMethod } from '../core'
+import { forkCallerOf } from '../../../fork-bots/fork-caller'
+import { willyEffectGuard } from '../../../fork-assistant/willy-owner-authority'
 
 function webhooks(runtime: OrcaRuntimeService): WebhookHostService {
   const service = runtime.getWebhooks()
@@ -50,7 +52,16 @@ export const WEBHOOK_METHODS = [
     name: 'webhooks.call',
     permission: 'workspace',
     params: WebhookCallShow,
-    handler: async ({ hookId, callId }, { runtime }) => webhooks(runtime).callText(hookId, callId)
+    handler: async (params, context) => {
+      const { hookId, callId, expectedAccountId } = params
+      const service = webhooks(context.runtime)
+      return expectedAccountId
+        ? service.callText(hookId, callId, {
+            accountId: expectedAccountId,
+            authorize: willyEffectGuard(forkCallerOf(context), 'webhooks.call', params)
+          })
+        : service.callText(hookId, callId)
+    }
   }),
   defineMethod({
     name: 'webhooks.check',

@@ -22,6 +22,7 @@ import {
   clearToken,
   clearTokenFile,
   loadCredential,
+  loadToken,
   type LinearCredential,
   replaceLegacyWorkspace,
   saveWorkspaceToken,
@@ -52,7 +53,8 @@ export async function getClient(workspaceId?: string | null): Promise<LinearClie
 
 export async function getClients(
   workspaceId?: LinearWorkspaceSelection | null,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  apiKeysOnly = false
 ): Promise<LinearClientForWorkspace[]> {
   const state = await getWorkspaceState()
   const isAllSelection = workspaceId === 'all'
@@ -65,7 +67,12 @@ export async function getClients(
   for (const workspace of selectedWorkspaces) {
     let credential: LinearCredential | null
     try {
-      credential = await loadCredential(workspace.id)
+      if (apiKeysOnly) {
+        const apiKey = await loadToken({ force: true, workspaceId: workspace.id })
+        credential = apiKey ? { apiKey } : null
+      } else {
+        credential = await loadCredential(workspace.id)
+      }
     } catch (error) {
       // All-workspace reads skip recorded decrypt failures; explicit selections rethrow for immediate recovery.
       if (isAllSelection && error instanceof CredentialDecryptionError) {
@@ -139,24 +146,37 @@ export async function disconnect(workspaceId?: string): Promise<void> {
 }
 
 export async function selectWorkspace(
-  workspaceId: LinearWorkspaceSelection
+  workspaceId: LinearWorkspaceSelection,
+  beforeSelect?: () => void
 ): Promise<LinearConnectionStatus> {
   const state = await getWorkspaceState()
   if (
     workspaceId !== 'all' &&
     !state.workspaces.some((workspace) => workspace.id === workspaceId)
   ) {
+    if (beforeSelect) {
+      throw new Error('The named Linear workspace is no longer connected.')
+    }
     return getStatus()
   }
 
   await inWorkspaceRegistryOrder(async () => {
     const file = await getWorkspaceFile()
-    await writeWorkspaceFile({
-      version: 1,
-      activeWorkspaceId: workspaceId === 'all' ? file.activeWorkspaceId : workspaceId,
-      selectedWorkspaceId: workspaceId,
-      workspaces: file.workspaces
-    })
+    await writeWorkspaceFile(
+      {
+        version: 1,
+        activeWorkspaceId: workspaceId === 'all' ? file.activeWorkspaceId : workspaceId,
+        selectedWorkspaceId: workspaceId,
+        workspaces: file.workspaces
+      },
+      beforeSelect &&
+        ((selected) => {
+          if (selected !== workspaceId) {
+            throw new Error('The named Linear workspace is no longer connected.')
+          }
+          beforeSelect()
+        })
+    )
   })
   return getStatus()
 }

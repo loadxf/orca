@@ -13,6 +13,7 @@ import {
   REPLY_ONLY_REFUSAL
 } from '../../../bots/bot-look-around-policy'
 import { postConnectorAction } from '../../../connector-cloud/connector-actions'
+import { slackPostTransport } from './connector-slack-post-fence'
 import { actionGoesToSlack, slackActionArgs } from '../../../connector-cloud/connector-slack-text'
 import { cloudConversation } from '../../../../shared/connectors/connector-cloud-contract'
 import { chatPaneKey } from '../../../external-conversations/external-conversation-chat'
@@ -120,10 +121,11 @@ export function actFailure(
 
 /** `turn`: the chat's running turn when the caller already read it, so it is not read again. */
 export async function actAsBot(
-  { sessionId, verb, ref, args }: z.infer<typeof ConnectorAct>,
+  params: z.infer<typeof ConnectorAct>,
   context: RpcContext,
   turn?: BotActingTurn
 ) {
+  const { sessionId, verb, ref, args } = params
   const { runtime } = context
   const bot = runtime.bots.enabled() ? botOfSession(runtime.bots, sessionId) : null
   if (!bot) {
@@ -257,7 +259,7 @@ export async function actAsBot(
     ? connectorPostAttempts.attempted(chatPaneKey(sessionId), args.postId, target?.key.externalId)
     : () => {}
   const answer = await postConnectorAction(
-    cloud,
+    slackPostTransport(cloud, params, context, bot.id),
     {
       botId: bot.id,
       verb,

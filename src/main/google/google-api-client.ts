@@ -104,11 +104,13 @@ type Request = {
   url: string
   body?: Uint8Array<ArrayBuffer> | string
   contentType?: string
+  beforeWrite?: () => void
 }
 
 export async function googleApi(
   wantedAccount: string | undefined,
-  deps: GoogleTokenDeps = defaultGoogleTokenDeps
+  deps: GoogleTokenDeps = defaultGoogleTokenDeps,
+  beforeWrite?: (write: GoogleWrite) => void
 ): Promise<GoogleApi> {
   const email = await resolveGoogleAccount(wantedAccount)
   const projectId = (await readGoogleAccount(email))?.projectId
@@ -129,10 +131,12 @@ export async function googleApi(
 
   async function call(request: Request, retried = false): Promise<Response> {
     const bearer = await token(retried)
+    request.beforeWrite?.()
     let response: Response
     try {
       response = await deps.http(request.url, {
         method: request.method,
+        ...(request.beforeWrite ? { redirect: 'error' as const } : {}),
         headers: {
           authorization: `Bearer ${bearer}`,
           ...(request.contentType ? { 'content-type': request.contentType } : {})
@@ -196,6 +200,7 @@ export async function googleApi(
         {
           method: write.method,
           url: write.url,
+          ...(beforeWrite ? { beforeWrite: () => beforeWrite(write) } : {}),
           ...(body !== undefined ? { body } : {}),
           ...(contentType ? { contentType } : {})
         },

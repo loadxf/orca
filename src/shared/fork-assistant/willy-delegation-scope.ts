@@ -5,6 +5,13 @@ import { BOT_ITEM_STATUSES } from '../bots/bot-items'
 import { BOT_AGENTS } from '../bots/bot-record-schemas'
 import { SKILL_NAME } from './assistant-propose-params'
 import { WILLY_BOT_ID } from './willy-owner-id'
+import { willyGoogleActionSchemas } from './willy-google-actions'
+import { WillyAccountSelectionScopes } from './willy-account-selection'
+import { WillyArtifactScopes } from './willy-artifact-actions'
+import { WillySlackPostScope } from './willy-slack-action'
+import { WillyJiraCommentScope } from './willy-jira-comment'
+import { WillyWebhookCallScope } from './willy-webhook-call'
+import { WillyLinearCommentScope } from './willy-linear-comment'
 
 export const WillyDelegationScope = lazyZodSchema(() => {
   const botId = z.uuid()
@@ -28,6 +35,13 @@ export const WillyDelegationScope = lazyZodSchema(() => {
   return z
     .array(
       z.discriminatedUnion('action', [
+        ...willyGoogleActionSchemas(),
+        ...WillyAccountSelectionScopes,
+        ...WillyArtifactScopes,
+        WillySlackPostScope,
+        WillyJiraCommentScope,
+        WillyWebhookCallScope,
+        WillyLinearCommentScope,
         z.strictObject({ action: z.literal('bot.launch'), botId }),
         z.strictObject({ action: z.literal('bot.soul'), botId }),
         z.strictObject({ action: z.literal('bot.pause'), botId, paused: z.boolean() }),
@@ -122,7 +136,7 @@ export const WillyAuditEntry = lazyZodSchema(() =>
       .max(80),
     grantId: z.uuid().nullable(),
     ownerDecision: z.enum(['approved', 'declined']).optional(),
-    result: z.enum(['started', 'succeeded', 'failed', 'declined'])
+    result: z.enum(['started', 'pending', 'succeeded', 'failed', 'declined'])
   })
 )
 

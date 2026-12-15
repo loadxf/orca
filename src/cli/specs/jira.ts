@@ -89,8 +89,8 @@ export const JIRA_COMMAND_SPECS: CommandSpec[] = [
     path: ['jira', 'comment', 'add'],
     summary: 'Comment on a Jira issue',
     usage:
-      'orca jira comment add <key> (--body <text> | --body-file <path|->) [--site <id>] [--json]',
-    allowedFlags: [...SITE_FLAGS, 'key', 'body', 'body-file'],
+      'orca jira comment add <key-or-id> (--body <text> | --body-file <path|->) [--site <id>] [--for-account <id>] [--json]',
+    allowedFlags: [...SITE_FLAGS, 'key', 'body', 'body-file', 'for-account'],
     positionalArgs: ['key'],
     examples: ['orca jira comment add ENG-123 --body "Fix is on staging"']
   },

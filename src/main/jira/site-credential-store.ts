@@ -165,10 +165,14 @@ async function selectableSiteFile(file: JiraSiteFile): Promise<JiraSiteFile> {
   }
 }
 
-export async function writeSiteFile(file: JiraSiteFile): Promise<void> {
+export async function writeSiteFile(
+  file: JiraSiteFile,
+  beforeWrite?: (selectedSiteId: JiraSiteFile['selectedSiteId']) => void
+): Promise<void> {
   return inCredentialFileOrder(getSiteFilePath(), async () => {
     await ensureOrcaDir()
     const next = await selectableSiteFile(file)
+    beforeWrite?.(next.selectedSiteId)
     await writeFile(getSiteFilePath(), JSON.stringify(next, null, 2), {
       encoding: 'utf-8',
       mode: 0o600

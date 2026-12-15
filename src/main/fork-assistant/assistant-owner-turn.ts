@@ -10,16 +10,25 @@ import { assistantChatTainted } from './assistant-always-allow'
 import { requiresExplicitBotApproval } from './assistant-explicit-approval'
 import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { assignedAssistantWorkspace, setAssistantTaskWorkspace } from './assistant-task-workspace'
-import { assistantProviderInput, assistantProviderInputCurrent } from './assistant-owner-input'
+import {
+  assistantProviderInput,
+  assistantProviderInputCurrent,
+  hasWillyTaskInput
+} from './assistant-owner-input'
 import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
 import { bindWillyDelegate, bindWillyOwnerRequest, willyAuthority } from './willy-owner-authority'
 import { WILLY_BOT_ID } from './willy-owner-identity'
 import { willyDelegation } from './willy-delegation'
+import { isWillyIntegrationAction } from './willy-business-routes'
 
 type OwnerAdmission =
   | { kind: 'approval-only' }
   | { kind: 'shared-route' | 'owner-turn'; current: () => boolean }
 const ownerAdmission = new WeakMap<ForkCaller, OwnerAdmission>()
+const externalEffects = new WeakMap<
+  NonNullable<ReturnType<typeof assistantProviderInput>>,
+  Set<string>
+>()
 
 // The shared handlers still receive the real bot caller, including on routes that require a person.
 const BOT_ROUTES: ReadonlySet<string> = new Set([
@@ -154,11 +163,16 @@ export function resolveAssistantOwnerTurn(
     caller.kind === 'bot' && localSocket
       ? willyDelegation()?.forSession(caller.sessionId)
       : undefined
+  const scopedIntegrationTask =
+    caller.kind === 'bot' &&
+    localSocket &&
+    isWillyIntegrationAction(request.method) &&
+    hasWillyTaskInput(caller)
   if (
     context.caller?.kind !== 'local-cli' ||
     context.plugin ||
     caller.kind !== 'bot' ||
-    (caller.botId !== assistantBotId() && !delegated)
+    (caller.botId !== assistantBotId() && !delegated && !scopedIntegrationTask)
   ) {
     return
   }
@@ -228,7 +242,16 @@ export function resolveAssistantOwnerTurn(
           if (bound.localOwner && localSocket) {
             bindWillyOwnerRequest(caller, request.method, parsedParams, {
               requestId: bound.localOwner.requestId,
-              current
+              current,
+              claimEffect: (effect) => {
+                const effects = externalEffects.get(bound) ?? new Set<string>()
+                externalEffects.set(bound, effects)
+                if (effects.has(effect) || effects.size >= 64) {
+                  return false
+                }
+                effects.add(effect)
+                return true
+              }
             })
           }
           if (!willyAuthority(caller, request.method)) {

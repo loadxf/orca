@@ -2,7 +2,11 @@ import type { LinearClient } from '@linear/sdk'
 import { createLinearClient } from '../requests/linear-sdk'
 import { acquire, release } from '../requests/linear-request-concurrency'
 import { clearToken } from '../accounts/linear-token-store'
-import { isAuthError, type LinearClientForWorkspace } from '../accounts/linear-account-client'
+import {
+  getClients,
+  isAuthError,
+  type LinearClientForWorkspace
+} from '../accounts/linear-account-client'
 import type {
   LinearAttachmentByUuidResponse,
   LinearCommentByUuidResponse,
@@ -112,6 +116,25 @@ export function classifyLinearWriteFailure(error: unknown): LinearWriteFailure {
     return new LinearWriteFailure('unconfirmed', message, error)
   }
   return new LinearWriteFailure('failed', message, error)
+}
+
+export async function recheckLinearApiKey(
+  entry: LinearClientForWorkspace,
+  workspaceId: string | null | undefined,
+  credentialRevision: number
+): Promise<LinearClient> {
+  const [current] = await getClients(workspaceId, undefined, true)
+  if (
+    !current ||
+    current.workspace.id !== workspaceId ||
+    current.workspace.credentialRevision !== credentialRevision ||
+    !('apiKey' in current.credential) ||
+    !('apiKey' in entry.credential) ||
+    current.credential.apiKey !== entry.credential.apiKey
+  ) {
+    throw new Error('The named Linear API-key connection changed or is no longer available.')
+  }
+  return current.client
 }
 
 export async function runLinearWrite<T>(

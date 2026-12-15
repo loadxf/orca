@@ -42,7 +42,13 @@ const OperationId = requiredString('Missing operation id')
 const Filter = lazyZodSchema(() => z.string().min(1))
 
 /** webhooks.call → WebhookCallText: one call, fenced as the caller's words. */
-export const WebhookCallShow = lazyZodSchema(() => z.object({ hookId: HookId, callId: CallId }))
+export const WebhookCallShow = lazyZodSchema(() =>
+  z.object({
+    hookId: HookId,
+    callId: CallId,
+    expectedAccountId: z.string().min(1).max(128).optional()
+  })
+)
 /** webhooks.check → WebhookCheckResult: how many recent calls the filters, or the hook's own, match. */
 export const WebhookCheck = lazyZodSchema(() =>
   z.object({

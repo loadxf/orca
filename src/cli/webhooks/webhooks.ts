@@ -149,8 +149,21 @@ export const WEBHOOK_HANDLERS: Record<string, CommandHandler> = {
   'webhooks calls': async ({ flags, client, json }) => {
     const hookId = getRequiredStringFlag(flags, 'hook')
     const callId = getOptionalStringFlag(flags, 'call')
+    if (!callId && flags.has('for-account')) {
+      throw new RuntimeClientError(
+        'invalid_argument',
+        'Use --for-account with one exact --call ID.'
+      )
+    }
     if (callId) {
-      const result = await client.call<WebhookCallText>('webhooks.call', { hookId, callId })
+      const expectedAccountId = flags.has('for-account')
+        ? getRequiredStringFlag(flags, 'for-account')
+        : undefined
+      const result = await client.call<WebhookCallText>('webhooks.call', {
+        hookId,
+        callId,
+        ...(expectedAccountId ? { expectedAccountId } : {})
+      })
       printResult(result, json, ({ text, ignored }) =>
         ignored
           ? text

@@ -20,7 +20,11 @@ import {
   GmailSendParams
 } from '../../../../shared/rpc-contract/google-write-params'
 import { defineMethod } from '../core'
-import { attributedGoogleText, googleApiForCaller } from '../google-caller-api'
+import {
+  attributedGoogleText,
+  googleApiForCaller,
+  googleMutationApiForCaller
+} from '../google-caller-api'
 
 export const GOOGLE_WRITE_METHODS = [
   defineMethod({
@@ -52,7 +56,7 @@ export const GOOGLE_WRITE_METHODS = [
     permission: 'workspace',
     params: CalendarCreateParams,
     handler: async (params, context) => {
-      const api = await googleApiForCaller(params, context)
+      const api = await googleMutationApiForCaller('google.calendar.create', params, context)
       const body = await attributedGoogleText(params.body, params, context)
       return createCalendarEvent(api, {
         ...params,
@@ -73,7 +77,13 @@ export const GOOGLE_WRITE_METHODS = [
     permission: 'workspace',
     params: CalendarDeleteParams,
     handler: async (params, context) =>
-      deleteCalendarEvent(await googleApiForCaller(params, context), { ...params, now: Date.now() })
+      deleteCalendarEvent(
+        await googleMutationApiForCaller('google.calendar.delete', params, context),
+        {
+          ...params,
+          now: Date.now()
+        }
+      )
   }),
   defineMethod({
     name: 'google.calendar.respond',

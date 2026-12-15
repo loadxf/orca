@@ -1,4 +1,7 @@
-import { defineMethod } from '../../../core'
+import { defineMethod, InvalidArgumentError } from '../../../core'
+import { forkCallerOf } from '../../../../../fork-bots/fork-caller'
+import { willyEffectGuard } from '../../../../../fork-assistant/willy-owner-authority'
+import { WillyLinearComment } from '../../../../../../shared/fork-assistant/willy-linear-comment'
 import { LINEAR_PROJECT_CREATE_METHOD } from './linear-project-create'
 import { LINEAR_ISSUE_LIST_METHOD, LINEAR_MCP_ISSUE_LIST_METHOD } from './linear-issue-list-method'
 import {
@@ -37,7 +40,15 @@ export const LINEAR_METHODS = [
     name: 'linear.selectWorkspace',
     permission: 'accounts-admin',
     params: SelectWorkspace,
-    handler: async (params, { runtime }) => runtime.linearSelectWorkspace(params.workspaceId.trim())
+    handler: async (params, context) => {
+      const id = params.workspaceId.trim()
+      const beforeSelect = willyEffectGuard(forkCallerOf(context), 'linear.selectWorkspace', {
+        workspaceId: id
+      })
+      return beforeSelect
+        ? context.runtime.linearSelectWorkspace(id, beforeSelect)
+        : context.runtime.linearSelectWorkspace(id)
+    }
   }),
   defineMethod({
     name: 'linear.status',
@@ -98,8 +109,26 @@ export const LINEAR_METHODS = [
     name: 'linear.addIssueComment',
     permission: 'workspace',
     params: IssueComment,
-    handler: async (params, { runtime }) =>
-      runtime.linearAddIssueComment(params.issueId.trim(), params.body.trim(), params.workspaceId)
+    handler: async (params, context) => {
+      const { runtime } = context
+      if (params.expectedCredentialRevision === undefined) {
+        return runtime.linearAddIssueComment(
+          params.issueId.trim(),
+          params.body.trim(),
+          params.workspaceId
+        )
+      }
+      const args = WillyLinearComment.safeParse(params).data
+      if (!args) {
+        throw new InvalidArgumentError(
+          'Name one Linear workspace, its credential revision and an exact issue UUID.'
+        )
+      }
+      return runtime.linearAddIssueComment(args.issueId, args.body, args.workspaceId, {
+        credentialRevision: args.expectedCredentialRevision,
+        authorize: willyEffectGuard(forkCallerOf(context), 'linear.addIssueComment', args)
+      })
+    }
   }),
   defineMethod({
     name: 'linear.issueComments',

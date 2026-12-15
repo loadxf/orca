@@ -209,7 +209,7 @@ export const LINEAR_COMMAND_SPECS: CommandSpec[] = [
     path: ['linear', 'comment', 'add'],
     summary: 'Add a comment to a Linear issue',
     usage:
-      'orca linear comment add [<id>] [--current] (--body <text> | --body-file <path|->) [--reply-to <commentId>] [--write-id <uuid>] [--workspace <id>] [--json]',
+      'orca linear comment add [<id>] [--current] (--body <text> | --body-file <path|->) [--reply-to <commentId>] [--write-id <uuid>] [--workspace <id>] [--for-revision <n>] [--json]',
     allowedFlags: [
       ...GLOBAL_FLAGS,
       'current',
@@ -218,6 +218,7 @@ export const LINEAR_COMMAND_SPECS: CommandSpec[] = [
       'reply-to',
       'write-id',
       'workspace',
+      'for-revision',
       'id'
     ],
     positionalArgs: ['id'],

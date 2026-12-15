@@ -7,7 +7,7 @@ import type {
   JiraSite
 } from '../../shared/jira/jira-types'
 import { acquire, release } from './request-queue'
-import { apiBasePath, jiraRequest } from './authenticated-request'
+import { apiBasePath, apiBaseUrl, jiraRequest } from './authenticated-request'
 import { clearToken, getClients, isAuthError } from './client'
 import { issueUrl, toBodyText } from './jira-issue-mapping'
 import type { JiraRecord } from './jira-record-pages'
@@ -154,14 +154,20 @@ export async function updateIssue(
   }
 }
 
+export type JiraCommentFence = { accountId: string; authorize?: () => void }
+
 export async function addIssueComment(
   key: string,
   body: string,
-  siteId?: string | null
+  siteId?: string | null,
+  fence?: JiraCommentFence
 ): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   const entry = (await getClients(siteId))[0]
   if (!entry) {
     return taskProviderFailure('jira.notConnected', 'Not connected to Jira.')
+  }
+  if (fence && (entry.site.id !== siteId || entry.site.accountId !== fence.accountId)) {
+    throw new Error('The named Jira account is no longer connected.')
   }
   await acquire()
   try {
@@ -171,7 +177,23 @@ export async function addIssueComment(
       {
         method: 'POST',
         body: JSON.stringify({ body: await toBodyText(entry.site, body) })
-      }
+      },
+      undefined,
+      fence &&
+        (async () => {
+          const [current] = await getClients(siteId)
+          if (
+            !current ||
+            current.site.id !== siteId ||
+            current.site.accountId !== fence.accountId ||
+            current.authorization !== entry.authorization ||
+            apiBaseUrl(current.site) !== apiBaseUrl(entry.site) ||
+            apiBasePath(current.site) !== apiBasePath(entry.site)
+          ) {
+            throw new Error('The named Jira account changed before the comment was sent.')
+          }
+          return fence.authorize
+        })
     )
     return { ok: true, id: comment.id }
   } catch (error) {

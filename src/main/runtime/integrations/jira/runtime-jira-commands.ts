@@ -18,7 +18,12 @@ import type {
 import type { JiraMediaFormat } from '../../../../shared/jira/jira-attachment-image'
 import { connect, disconnect, getStatus, selectSite, testConnection } from '../../../jira/client'
 import { listFavouriteFilters } from '../../../jira/favourite-filters'
-import { addIssueComment, createIssue, updateIssue } from '../../../jira/jira-issue-mutations'
+import {
+  addIssueComment,
+  createIssue,
+  updateIssue,
+  type JiraCommentFence
+} from '../../../jira/jira-issue-mutations'
 import { getIssue, getIssueSummary } from '../../../jira/jira-issue-read'
 import { getIssueComments } from '../../../jira/jira-issue-comments'
 import { getProjectStatusOrder, listTransitions } from '../../../jira/jira-transition-queries'
@@ -60,8 +65,11 @@ export class RuntimeJiraCommands {
     return { ok: true }
   }
 
-  async jiraSelectSite(siteId: JiraSiteSelection): ReturnType<typeof getStatus> {
-    return selectSite(siteId)
+  async jiraSelectSite(
+    siteId: JiraSiteSelection,
+    beforeSelect?: () => void
+  ): ReturnType<typeof getStatus> {
+    return selectSite(siteId, beforeSelect)
   }
 
   async jiraStatus(): ReturnType<typeof getStatus> {
@@ -128,9 +136,10 @@ export class RuntimeJiraCommands {
   async jiraAddIssueComment(
     key: string,
     body: string,
-    siteId?: string
+    siteId?: string,
+    fence?: JiraCommentFence
   ): ReturnType<typeof addIssueComment> {
-    return addIssueComment(key, body, siteId)
+    return addIssueComment(key, body, siteId, fence)
   }
 
   async jiraIssueComments(

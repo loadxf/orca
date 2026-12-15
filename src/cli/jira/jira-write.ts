@@ -206,11 +206,24 @@ export const JIRA_WRITE_HANDLERS: Record<string, CommandHandler> = {
   'jira create': create,
   'jira comment add': async (context) => {
     const body = await readJiraBody(context, true)
-    const target = await resolveJiraTarget(context, getRequiredStringFlag(context.flags, 'key'))
+    const key = getRequiredStringFlag(context.flags, 'key')
+    const scoped = context.flags.has('for-account')
+    const target = scoped
+      ? {
+          key,
+          siteId: getRequiredStringFlag(context.flags, 'site'),
+          expectedAccountId: getRequiredStringFlag(context.flags, 'for-account')
+        }
+      : await resolveJiraTarget(context, key)
     const response = await callJiraWrite<JiraMutationResult & { id?: string }>(
       context,
       'jira.addIssueComment',
-      { key: target.key, body, siteId: target.siteId }
+      {
+        key: target.key,
+        body,
+        siteId: target.siteId,
+        ...('expectedAccountId' in target ? { expectedAccountId: target.expectedAccountId } : {})
+      }
     )
     if (!response.result.ok) {
       throw new RuntimeClientError(

@@ -87,6 +87,7 @@ export type GoogleSignInStatus = {
   flowId: string
   revision: number
   phase: HostAccountSignInPhase
+  providerCheck?: true
   prompt?: GoogleSignInPrompt
   error?: string
   account?: GoogleAccountView

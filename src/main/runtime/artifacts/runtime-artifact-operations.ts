@@ -1,4 +1,5 @@
 import type { ArtifactCloudService } from '../../artifacts/artifact-cloud-service'
+import type { ArtifactWriteFence } from '../../artifacts/artifact-cloud-auth-context'
 import type {
   ArtifactCloudOperation,
   ArtifactCloudOptions,
@@ -26,14 +27,18 @@ export abstract class RuntimeArtifactOperations extends LegacyWorkerTerminalSurf
     return this.artifacts.getPublishedLink(request)
   }
 
-  shareArtifact(request: ArtifactWriteRequest): Promise<ArtifactCloudOperation<ArtifactListItem>> {
-    return this.artifacts.share(request)
+  shareArtifact(
+    request: ArtifactWriteRequest,
+    fence?: ArtifactWriteFence
+  ): Promise<ArtifactCloudOperation<ArtifactListItem>> {
+    return this.artifacts.share(request, fence)
   }
 
   publishArtifact(
-    request: ArtifactWriteRequest
+    request: ArtifactWriteRequest,
+    fence?: ArtifactWriteFence
   ): Promise<ArtifactCloudOperation<ArtifactPublishResult>> {
-    return this.artifacts.publish(request)
+    return this.artifacts.publish(request, fence)
   }
 
   updateArtifact(request: ArtifactWriteRequest): Promise<ArtifactCloudOperation<ArtifactListItem>> {
@@ -41,12 +46,17 @@ export abstract class RuntimeArtifactOperations extends LegacyWorkerTerminalSurf
   }
 
   unshareArtifact(
-    request: ArtifactCloudOptions & { sourceKey: string }
+    request: ArtifactCloudOptions & { sourceKey: string },
+    fence?: ArtifactWriteFence
   ): Promise<ArtifactCloudOperation<void>> {
-    return this.artifacts.unshare(request)
+    return this.artifacts.unshare(request, fence)
   }
 
-  deleteArtifact(id: string, options: ArtifactCloudOptions): Promise<ArtifactCloudOperation<void>> {
-    return this.artifacts.delete(id, options)
+  deleteArtifact(
+    id: string,
+    options: ArtifactCloudOptions,
+    fence?: ArtifactWriteFence
+  ): Promise<ArtifactCloudOperation<void>> {
+    return this.artifacts.delete(id, options, fence)
   }
 }

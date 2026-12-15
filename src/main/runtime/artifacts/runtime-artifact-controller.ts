@@ -10,6 +10,7 @@ import type {
 } from '../../../shared/artifacts/artifacts'
 import { SharingUnavailableOnHostError } from '../../../shared/remote-runtime/host-status/sharing-unavailable-on-host'
 import type { ArtifactCloudService } from '../../artifacts/artifact-cloud-service'
+import type { ArtifactWriteFence } from '../../artifacts/artifact-cloud-auth-context'
 
 export class RuntimeArtifactController {
   private service: ArtifactCloudService | null = null
@@ -32,12 +33,18 @@ export class RuntimeArtifactController {
     return this.requireService().getPublishedLink(request)
   }
 
-  share(request: ArtifactWriteRequest): Promise<ArtifactCloudOperation<ArtifactListItem>> {
-    return this.requireService().share(request)
+  share(
+    request: ArtifactWriteRequest,
+    fence?: ArtifactWriteFence
+  ): Promise<ArtifactCloudOperation<ArtifactListItem>> {
+    return this.requireService().share(request, fence)
   }
 
-  publish(request: ArtifactWriteRequest): Promise<ArtifactCloudOperation<ArtifactPublishResult>> {
-    return this.requireService().publish(request)
+  publish(
+    request: ArtifactWriteRequest,
+    fence?: ArtifactWriteFence
+  ): Promise<ArtifactCloudOperation<ArtifactPublishResult>> {
+    return this.requireService().publish(request, fence)
   }
 
   update(request: ArtifactWriteRequest): Promise<ArtifactCloudOperation<ArtifactListItem>> {
@@ -45,13 +52,18 @@ export class RuntimeArtifactController {
   }
 
   unshare(
-    request: ArtifactCloudOptions & { sourceKey: string }
+    request: ArtifactCloudOptions & { sourceKey: string },
+    fence?: ArtifactWriteFence
   ): Promise<ArtifactCloudOperation<void>> {
-    return this.requireService().unshare(request)
+    return this.requireService().unshare(request, fence)
   }
 
-  delete(id: string, options: ArtifactCloudOptions): Promise<ArtifactCloudOperation<void>> {
-    return this.requireService().delete(id, options)
+  delete(
+    id: string,
+    options: ArtifactCloudOptions,
+    fence?: ArtifactWriteFence
+  ): Promise<ArtifactCloudOperation<void>> {
+    return this.requireService().delete(id, options, fence)
   }
 
   private requireService(): ArtifactCloudService {

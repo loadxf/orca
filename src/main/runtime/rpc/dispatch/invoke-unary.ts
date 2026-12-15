@@ -11,9 +11,13 @@ import { holdForOwner } from '../../../fork-assistant/assistant-ask-hold'
 import { runtimeAskAnnouncer } from '../../../fork-assistant/assistant-ask-announce'
 import {
   assertWillyAuthorityCurrent,
-  auditWillyAction
+  auditWillyAction,
+  willyAuthority
 } from '../../../fork-assistant/willy-owner-authority'
 import { forkCallerOf } from '../../../fork-bots/fork-caller'
+import { isWillyIntegrationAction } from '../../../fork-assistant/willy-business-routes'
+import { noteAssistantOutsideRead } from '../../../fork-assistant/assistant-outside-note-reads'
+import { GOOGLE_PROVIDER_CHECK } from '../../../fork-assistant/willy-google-provider-check'
 
 type AdmittedUnaryCall = {
   request: RpcRequest
@@ -32,9 +36,20 @@ export async function invokeUnary(
   const { request, params, caller } = admission
   const guarded = guardedRpcCallContext(runtime, request, options, scope, caller, params)
   const context = guarded instanceof Promise ? await guarded : guarded
-  return auditWillyAction(forkCallerOf(context), () =>
-    invokeGuardedUnary(runtime, orchestrationRouting, admission, context)
-  )
+  const actor = forkCallerOf(context)
+  return auditWillyAction(actor, async () => {
+    const taintResult =
+      request.method !== GOOGLE_PROVIDER_CHECK &&
+      isWillyIntegrationAction(request.method) &&
+      willyAuthority(actor, request.method)
+    try {
+      return await invokeGuardedUnary(runtime, orchestrationRouting, admission, context)
+    } finally {
+      if (taintResult) {
+        noteAssistantOutsideRead(request, context)
+      }
+    }
+  })
 }
 
 async function invokeGuardedUnary(

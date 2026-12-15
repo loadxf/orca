@@ -10,6 +10,7 @@ import { BoundedMap } from '../../shared/collections/bounded-map'
 import { typedInOrcaByOwner } from '../bots/bot-typed-in-orca'
 import { forkCallerTokens, type ForkCallerGrant } from '../fork-bots/fork-caller-tokens'
 import { forkBotOfSession } from '../fork-bots/fork-session-bot'
+import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { StructuredAgentSessionProviderChild } from '../native-chat/agent-session-wire/host/structured-agent-session-host-types'
 import type { StructuredAgentSessionDeliveryLoopDeps } from '../native-chat/agent-session-wire/delivery/structured-agent-session-delivery-loop-deps'
 import type { AgentSessionRecordStore } from '../runtime/agent-session/records/agent-session-record-store'
@@ -239,13 +240,23 @@ export function assistantProviderInputCurrent(
   )
 }
 
-export function retireWillyOwnerInput(store: AgentSessionRecordStore, sessionId: string): void {
+export function hasWillyTaskInput(caller: ForkCallerGrant): boolean {
+  const store = getStructuredAgentSessionHost()?.deps.store
+  const active = store && providerInputs.get(store)?.get(caller.sessionId)
+  return !!active?.grant && caller.launchFence === active.fence
+}
+
+export function retireWillyOwnerInput(
+  store: AgentSessionRecordStore,
+  sessionId: string,
+  preserveTaskFence = false
+): void {
   const inputs = providerInputs.get(store)
   const active = inputs?.get(sessionId)
   if (active?.grant) {
     willyDelegation()?.revoke(active.grant.id)
   }
-  if (active?.localOwner || active?.grant) {
+  if (active?.localOwner || (active?.grant && !preserveTaskFence)) {
     inputs?.delete(sessionId)
   }
 }

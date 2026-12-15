@@ -175,17 +175,32 @@ export async function disconnect(siteId?: string): Promise<void> {
   })
 }
 
-export async function selectSite(siteId: JiraSiteSelection): Promise<JiraConnectionStatus> {
+export async function selectSite(
+  siteId: JiraSiteSelection,
+  beforeSelect?: () => void
+): Promise<JiraConnectionStatus> {
   return inSiteRegistryOrder(async () => {
     const file = await getSiteFile()
     if (siteId !== 'all' && !file.sites.some((site) => site.id === siteId)) {
+      if (beforeSelect) {
+        throw new Error('The named Jira site is no longer connected.')
+      }
       return getStatus()
     }
-    await writeSiteFile({
-      ...file,
-      activeSiteId: siteId === 'all' ? file.activeSiteId : siteId,
-      selectedSiteId: siteId
-    })
+    await writeSiteFile(
+      {
+        ...file,
+        activeSiteId: siteId === 'all' ? file.activeSiteId : siteId,
+        selectedSiteId: siteId
+      },
+      beforeSelect &&
+        ((selected) => {
+          if (selected !== siteId) {
+            throw new Error('The named Jira site is no longer connected.')
+          }
+          beforeSelect()
+        })
+    )
     return getStatus()
   })
 }

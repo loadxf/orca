@@ -46,6 +46,21 @@ function cloudOptions(ctx: HandlerContext): ArtifactCloudOptions {
   }
 }
 
+function expectedCloudAccount(ctx: HandlerContext) {
+  const profileId = stringFlag(ctx, 'for-profile')
+  const organizationId = stringFlag(ctx, 'for-organization')
+  if (!ctx.flags.has('for-profile') && !ctx.flags.has('for-organization')) {
+    return {}
+  }
+  if (!profileId || (ctx.flags.has('for-organization') && !organizationId)) {
+    throw new RuntimeClientError(
+      'invalid_argument',
+      'Use --for-profile <id> and, for an organization, --for-organization <id>.'
+    )
+  }
+  return { expectedAccount: { profileId, organizationId: organizationId ?? '' } }
+}
+
 function rejectArtifactRemoteSelectionFlags(ctx: HandlerContext): void {
   rejectRemoteSelectionFlags(
     ctx.flags,
@@ -175,7 +190,7 @@ export const ARTIFACT_HANDLERS: Record<string, CommandHandler> = {
     rejectArtifactRemoteSelectionFlags(ctx)
     const response = await ctx.client.call<ArtifactCloudOperation<ArtifactListItem>>(
       'artifacts.share',
-      await readArtifactRequest(ctx)
+      { ...expectedCloudAccount(ctx), ...(await readArtifactRequest(ctx)) }
     )
     const value = requireOperation(response.result)
     printResult({ ...response, result: value }, ctx.json, formatArtifactShared)
@@ -196,6 +211,8 @@ export const ARTIFACT_HANDLERS: Record<string, CommandHandler> = {
       remoteInput?.sourceKey ?? resolveCallerFilePath(requireStringFlag(ctx, 'file'), ctx.cwd)
     const response = await ctx.client.call<ArtifactCloudOperation<void>>('artifacts.unshare', {
       sourceKey,
+      ...expectedCloudAccount(ctx),
+      ...(ctx.flags.has('slug') ? { expectedSlug: requireStringFlag(ctx, 'slug') } : {}),
       ...cloudOptions(ctx)
     })
     requireOperation(response.result)
@@ -205,6 +222,7 @@ export const ARTIFACT_HANDLERS: Record<string, CommandHandler> = {
     rejectArtifactRemoteSelectionFlags(ctx)
     const response = await ctx.client.call<ArtifactCloudOperation<void>>('artifacts.delete', {
       id: requireStringFlag(ctx, 'id'),
+      ...expectedCloudAccount(ctx),
       ...cloudOptions(ctx)
     })
     requireOperation(response.result)

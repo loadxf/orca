@@ -31,6 +31,9 @@ import { ORCA_CLOUD_TEAM_POLICY_FLAGS } from '../../shared/orca-profiles/orca-cl
 
 import {
   type ArtifactAuthContext,
+  type ArtifactWriteFence,
+  assertArtifactWriteAccount,
+  bindArtifactWriteFence,
   createArtifactRateLimitAllowance,
   explicitTokenAuthContext,
   storedSessionAuthContext
@@ -97,19 +100,27 @@ export class ArtifactCloudService {
   }
 
   // Keep gate failures asynchronous for callers’ promise chains.
-  async share(request: ArtifactWriteRequest): Promise<ArtifactCloudOperation<ArtifactListItem>> {
+  async share(
+    request: ArtifactWriteRequest,
+    fence?: ArtifactWriteFence
+  ): Promise<ArtifactCloudOperation<ArtifactListItem>> {
     const idempotencyKey = randomUUID()
-    return this.withSharingAuth(request, (token, apiUrl, auth) =>
-      this.publisher.share(request, token, apiUrl, auth, idempotencyKey)
+    return this.withSharingAuth(
+      request,
+      (token, apiUrl, auth) => this.publisher.share(request, token, apiUrl, auth, idempotencyKey),
+      fence
     )
   }
 
   async publish(
-    request: ArtifactWriteRequest
+    request: ArtifactWriteRequest,
+    fence?: ArtifactWriteFence
   ): Promise<ArtifactCloudOperation<ArtifactPublishResult>> {
     const idempotencyKey = randomUUID()
-    return this.withSharingAuth(request, (token, apiUrl, auth) =>
-      this.publisher.publish(request, token, apiUrl, auth, idempotencyKey)
+    return this.withSharingAuth(
+      request,
+      (token, apiUrl, auth) => this.publisher.publish(request, token, apiUrl, auth, idempotencyKey),
+      fence
     )
   }
 
@@ -155,54 +166,69 @@ export class ArtifactCloudService {
   }
 
   unshare(
-    request: ArtifactCloudOptions & { sourceKey: string }
+    request: ArtifactCloudOptions & { sourceKey: string },
+    fence?: ArtifactWriteFence
   ): Promise<ArtifactCloudOperation<void>> {
-    return this.withAuth(request, (token, apiUrl, auth) =>
-      this.publisher.runForSource(request.sourceKey, auth, async () => {
-        auth.assertCurrent()
-        const record = await getArtifactShareRecord(
-          auth.profileId,
-          this.userDataPath,
-          request.sourceKey,
-          auth.scope
-        )
-        if (!record) {
-          throw new Error('This file has not been shared from the active Orca profile.')
-        }
-        return this.publisher.runForSlug(record.slug, auth, async () => {
+    return this.withAuth(
+      request,
+      (token, apiUrl, auth) =>
+        this.publisher.runForSource(request.sourceKey, auth, async () => {
+          auth.assertCurrent()
+          const record = await getArtifactShareRecord(
+            auth.profileId,
+            this.userDataPath,
+            request.sourceKey,
+            auth.scope
+          )
+          if (!record) {
+            throw new Error('This file has not been shared from the active Orca profile.')
+          }
+          if (fence && record.slug !== fence.expectedSlug) {
+            throw new Error('The artifact associated with this file has changed.')
+          }
+          return this.publisher.runForSlug(record.slug, auth, async () => {
+            auth.assertCanSend()
+            await deleteArtifactRequest(apiUrl, token, `/${record.slug}`, auth, record.editToken)
+            await removeArtifactShareRecords(
+              auth.profileId,
+              this.userDataPath,
+              auth.scope,
+              { sourceKey: request.sourceKey, slug: record.slug },
+              auth.assertCurrent
+            )
+          })
+        }),
+      fence
+    )
+  }
+
+  delete(
+    id: string,
+    options: ArtifactCloudOptions,
+    fence?: ArtifactWriteFence
+  ): Promise<ArtifactCloudOperation<void>> {
+    return this.withAuth(
+      options,
+      (token, apiUrl, auth) =>
+        this.publisher.runForSlug(id, auth, async () => {
           auth.assertCanSend()
-          await deleteArtifactRequest(apiUrl, token, `/${record.slug}`, auth, record.editToken)
+          await deleteArtifactRequest(apiUrl, token, `/${encodeURIComponent(id)}`, auth)
           await removeArtifactShareRecords(
             auth.profileId,
             this.userDataPath,
             auth.scope,
-            { sourceKey: request.sourceKey, slug: record.slug },
+            { slug: id },
             auth.assertCurrent
           )
-        })
-      })
-    )
-  }
-
-  delete(id: string, options: ArtifactCloudOptions): Promise<ArtifactCloudOperation<void>> {
-    return this.withAuth(options, (token, apiUrl, auth) =>
-      this.publisher.runForSlug(id, auth, async () => {
-        auth.assertCanSend()
-        await deleteArtifactRequest(apiUrl, token, `/${encodeURIComponent(id)}`, auth)
-        await removeArtifactShareRecords(
-          auth.profileId,
-          this.userDataPath,
-          auth.scope,
-          { slug: id },
-          auth.assertCurrent
-        )
-      })
+        }),
+      fence
     )
   }
 
   private async withSharingAuth<T>(
     options: ArtifactCloudOptions,
-    operation: (token: string, apiUrl: string, auth: ArtifactAuthContext) => Promise<T>
+    operation: (token: string, apiUrl: string, auth: ArtifactAuthContext) => Promise<T>,
+    fence?: ArtifactWriteFence
   ): Promise<ArtifactCloudOperation<T>> {
     const assertAllowed = (): void => {
       if (isTeamFeatureBlocked(ORCA_CLOUD_TEAM_POLICY_FLAGS.artifactSharing)) {
@@ -211,18 +237,32 @@ export class ArtifactCloudService {
       assertArtifactSharingAllowed(this.isSharingEnabled)
     }
     assertAllowed()
-    return this.withAuth(options, (token, apiUrl, auth) => {
-      assertAllowed()
-      return operation(token, apiUrl, auth)
-    })
+    return this.withAuth(
+      options,
+      (token, apiUrl, auth) => {
+        assertAllowed()
+        return operation(token, apiUrl, auth)
+      },
+      fence && {
+        ...fence,
+        beforeWrite: () => {
+          assertAllowed()
+          fence.beforeWrite?.()
+        }
+      }
+    )
   }
 
   private async withAuth<T>(
     options: ArtifactCloudOptions,
-    operation: (token: string, apiUrl: string, auth: ArtifactAuthContext) => Promise<T>
+    operation: (token: string, apiUrl: string, auth: ArtifactAuthContext) => Promise<T>,
+    fence?: ArtifactWriteFence
   ): Promise<ArtifactCloudOperation<T>> {
     const apiUrl = resolveArtifactCloudApiUrl(options.apiUrl)
     const active = ensureActiveOrcaProfile(this.userDataPath)
+    if (fence) {
+      assertArtifactWriteAccount(active, options, fence)
+    }
     prepareArtifactCloudUse(active.profile, this.userDataPath)
     // Outlives the 401 re-run below, so the whole operation gets one rate-limit wait.
     const rateLimitAllowance = createArtifactRateLimitAllowance()
@@ -257,7 +297,11 @@ export class ArtifactCloudService {
       this.userDataPath,
       async (session) => {
         const auth = storedSessionAuthContext(active, apiUrl, this.userDataPath, rateLimitAllowance)
-        const value = await operation(session.accessToken, apiUrl, auth)
+        const value = await operation(
+          session.accessToken,
+          apiUrl,
+          fence ? bindArtifactWriteFence(auth, fence) : auth
+        )
         auth.assertCurrent()
         return value
       }

@@ -2,6 +2,7 @@ import * as z from 'zod'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { ConnectorReview } from '../../connector-review-contract'
 import { CONNECTOR_ACTION_VERBS, ConnectorActionArgs } from '../../connector-action-contract'
+import { SlackSenderTarget } from '../../fork-assistant/willy-slack-action'
 
 /** Why `connector.reply` refused; connector_unavailable comes after the host's own retries. */
 export const CONNECTOR_REPLY_ERROR_CODES = [
@@ -48,6 +49,7 @@ export const ConnectorAct = lazyZodSchema(() =>
     sessionId: z.string().min(1, 'Missing session id'),
     verb: z.enum([...CONNECTOR_ACTION_VERBS, 'capabilities', 'places', 'reply']),
     ref: z.string().min(1).max(2048).optional(),
+    expectedSender: SlackSenderTarget.optional(),
     args: ConnectorActionArgs.default({})
   })
 )

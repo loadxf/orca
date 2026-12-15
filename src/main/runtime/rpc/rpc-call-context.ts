@@ -31,10 +31,15 @@ import { resolveStructuredWorkerIdentityForSession } from '../orchestration/term
 import { noteAssistantOutsideRead } from '../../fork-assistant/assistant-outside-note-reads'
 import { assistantBotId } from '../../fork-assistant/assistant-mark'
 import { willyAuthority } from '../../fork-assistant/willy-owner-authority'
-import { willyBusinessRoute } from '../../fork-assistant/willy-business-routes'
+import {
+  isWillyIntegrationAction,
+  willyBusinessRoute
+} from '../../fork-assistant/willy-business-routes'
 import { isWillyDelegatedMethod } from '../../fork-assistant/willy-delegated-action'
 import { WILLY_BOT_ID } from '../../fork-assistant/willy-owner-identity'
 import { willyDelegation } from '../../fork-assistant/willy-delegation'
+import { hasWillyTaskInput } from '../../fork-assistant/assistant-owner-input'
+import { googleProviderCheckOwner } from '../../fork-assistant/willy-google-provider-check'
 
 /** A call's context. Handlers see the scope admission checked, which a pinned dispatcher sets for every call. */
 export function rpcCallContext(
@@ -65,6 +70,14 @@ export function guardedRpcCallContext(
   )
   assertAssistantActsAsItself(request, context)
   const caller = forkCallerOf(context)
+  if (request.method === 'google.finishSignIn' && googleProviderCheckOwner(context)) {
+    throw new Error('Finish the provider check in the Google browser tab.')
+  }
+  const scopedIntegrationTask =
+    caller.kind === 'bot' &&
+    context.localAgentSocket === true &&
+    isWillyIntegrationAction(request.method) &&
+    hasWillyTaskInput(caller)
   const candidate =
     caller.kind === 'bot' &&
     ((caller.botId === assistantBotId() &&
@@ -73,19 +86,43 @@ export function guardedRpcCallContext(
         checksAssistantCodingRole(request.method, request.params, caller.botId))) ||
       (context.localAgentSocket === true &&
         isWillyDelegatedMethod(request.method) &&
-        willyDelegation()?.forSession(caller.sessionId) !== undefined))
+        (willyDelegation()?.forSession(caller.sessionId) !== undefined || scopedIntegrationTask)))
   if (!candidate) {
     assertAssistantSettingsCaller(request.method, request.params, context)
   }
   assertNotFromOutsideChat(outsideChatCandidates(request, context), (id) =>
     runtime.bots.list().some((bot) => bot.chatSessionId === id)
   )
-  noteAssistantOutsideRead(request, context)
+  const waitForIntegrationAdmission = candidate && isWillyIntegrationAction(request.method)
+  const privateProviderPoll =
+    (request.method === 'google.signIn.wait' || request.method === 'google.signIn.cancel') &&
+    googleProviderCheckOwner(context) !== undefined
+  if (!waitForIntegrationAdmission && !privateProviderPoll) {
+    noteAssistantOutsideRead(request, context)
+  }
   if (candidate) {
     const proof = resolveAssistantOwnerTurn(request, context, params)
     if (proof) {
-      return proof.then(() => finishAssistantGuards(request, context, true))
+      return proof.then(() => {
+        if (waitForIntegrationAdmission && !willyAuthority(caller, request.method)) {
+          if (scopedIntegrationTask) {
+            throw new Error(
+              'assistant_delegation_refused: the integration action is outside the current task scope.'
+            )
+          }
+          noteAssistantOutsideRead(request, context)
+        }
+        return finishAssistantGuards(request, context, true)
+      })
     }
+  }
+  if (waitForIntegrationAdmission) {
+    if (scopedIntegrationTask) {
+      throw new Error(
+        'assistant_delegation_refused: the integration task binding is no longer current.'
+      )
+    }
+    noteAssistantOutsideRead(request, context)
   }
   return finishAssistantGuards(request, context, candidate)
 }

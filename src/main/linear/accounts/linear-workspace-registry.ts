@@ -87,7 +87,10 @@ export async function getWorkspaceFile(): Promise<LinearWorkspaceFile> {
   return inCredentialFileOrder(getWorkspaceFilePath(), () => workspaceFileCache.get())
 }
 
-export async function writeWorkspaceFile(file: LinearWorkspaceFile): Promise<void> {
+export async function writeWorkspaceFile(
+  file: LinearWorkspaceFile,
+  beforeWrite?: (selectedWorkspaceId: LinearWorkspaceFile['selectedWorkspaceId']) => void
+): Promise<void> {
   return inCredentialFileOrder(getWorkspaceFilePath(), async () => {
     await ensureOrcaDir()
     const persistedWorkspaces = file.workspaces.filter(
@@ -115,6 +118,7 @@ export async function writeWorkspaceFile(file: LinearWorkspaceFile): Promise<voi
       selectedWorkspaceId,
       workspaces: persistedWorkspaces
     }
+    beforeWrite?.(selectedWorkspaceId)
     await writeFile(getWorkspaceFilePath(), JSON.stringify(next, null, 2), {
       encoding: 'utf-8',
       mode: 0o600

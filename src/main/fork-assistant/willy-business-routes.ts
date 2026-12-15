@@ -1,4 +1,18 @@
 import { DELEGATION_CONTROL_PROPOSAL } from '../../shared/fork-assistant/delegation-control-approval'
+import {
+  isWillyGoogleAction,
+  willyGoogleActionArgs
+} from '../../shared/fork-assistant/willy-google-actions'
+import {
+  isWillyAccountSelection,
+  willyAccountSelection
+} from '../../shared/fork-assistant/willy-account-selection'
+import { isWillyArtifactAction, willyArtifactArgs } from './willy-artifact-action'
+import { GOOGLE_PROVIDER_CHECK, willyGoogleProviderCheckArgs } from './willy-google-provider-check'
+import { willySlackPostArgs } from '../../shared/fork-assistant/willy-slack-action'
+import { WillyJiraComment } from '../../shared/fork-assistant/willy-jira-comment'
+import { WillyWebhookCall } from '../../shared/fork-assistant/willy-webhook-call'
+import { WillyLinearComment } from '../../shared/fork-assistant/willy-linear-comment'
 
 export const WILLY_ASSISTANT_BUSINESS_SETTINGS: ReadonlySet<string> = new Set([
   'bots.fork.assistantSettings',
@@ -77,9 +91,41 @@ const PROJECT_GROUP_FIELDS = new Set([
   'color'
 ])
 
+export function isWillyIntegrationAction(method: string): boolean {
+  return (
+    isWillyGoogleAction(method) ||
+    isWillyAccountSelection(method) ||
+    isWillyArtifactAction(method) ||
+    method === GOOGLE_PROVIDER_CHECK ||
+    method === 'connector.act' ||
+    method === 'jira.addIssueComment' ||
+    method === 'webhooks.call' ||
+    method === 'linear.addIssueComment'
+  )
+}
+
+export function willyIntegrationArgs(method: string, params: unknown) {
+  if (method === 'jira.addIssueComment') {
+    return WillyJiraComment.safeParse(params).data
+  }
+  if (method === 'webhooks.call') {
+    return WillyWebhookCall.safeParse(params).data
+  }
+  if (method === 'linear.addIssueComment') {
+    return WillyLinearComment.safeParse(params).data
+  }
+  return (
+    willyGoogleActionArgs(method, params) ??
+    willyAccountSelection(method, params) ??
+    willyArtifactArgs(method, params) ??
+    willyGoogleProviderCheckArgs(method, params) ??
+    willySlackPostArgs(method, params)
+  )
+}
+
 export function willyBusinessRoute(method: string, params: unknown): boolean {
   if (!LOCAL_BUSINESS_METHODS.has(method)) {
-    return false
+    return willyIntegrationArgs(method, params) !== undefined
   }
   if (method === 'orchestration.send' || method === 'orchestration.workerStart') {
     return (

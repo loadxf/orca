@@ -137,8 +137,14 @@ export async function runGoogleConnect(
     flow: started.result,
     methods: { wait: 'google.signIn.wait', cancel: 'google.signIn.cancel' },
     interrupts,
-    accepts: (waiting) => waiting.prompt !== undefined,
-    onWaiting: async ({ prompt, flowId }) => {
+    accepts: (waiting) => waiting.prompt !== undefined || waiting.providerCheck === true,
+    onWaiting: async ({ prompt, flowId, providerCheck }) => {
+      if (providerCheck) {
+        process.stderr.write(
+          'Google is waiting for a person to finish verification in the browser opened by Orca.\n'
+        )
+        return
+      }
       if (!prompt) {
         return
       }

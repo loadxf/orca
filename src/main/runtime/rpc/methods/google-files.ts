@@ -43,7 +43,12 @@ import {
   SheetsWriteParams
 } from '../../../../shared/rpc-contract/google-files-params'
 import { defineMethod } from '../core'
-import { attributedGoogleText, googleApiForCaller, googleWriteAskedBy } from '../google-caller-api'
+import {
+  attributedGoogleText,
+  googleApiForCaller,
+  googleMutationApiForCaller,
+  googleWriteAskedBy
+} from '../google-caller-api'
 
 export const GOOGLE_FILES_METHODS = [
   defineMethod({
@@ -104,7 +109,7 @@ export const GOOGLE_FILES_METHODS = [
     permission: 'workspace',
     params: DriveShareParams,
     handler: async (params, context) =>
-      shareDrive(await googleApiForCaller(params, context), {
+      shareDrive(await googleMutationApiForCaller('google.drive.share', params, context), {
         ...params,
         askedBy: await googleWriteAskedBy(params, context)
       })
@@ -143,7 +148,7 @@ export const GOOGLE_FILES_METHODS = [
     permission: 'workspace',
     params: DocsCommentParams,
     handler: async (params, context) =>
-      commentOnDoc(await googleApiForCaller(params, context), {
+      commentOnDoc(await googleMutationApiForCaller('google.docs.comment', params, context), {
         ...params,
         text: (await attributedGoogleText(params.text, params, context)) ?? params.text
       })

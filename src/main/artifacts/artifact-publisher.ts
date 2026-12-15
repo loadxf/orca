@@ -6,10 +6,10 @@ import type {
 import { OrcaCloudRequestError } from '../orca-profiles/cloud-auth/profile-cloud-client'
 import {
   artifactRequest,
-  type ArtifactWriteBody,
+  artifactWriteBodiesMatch,
   artifactWriteBody
 } from './artifact-cloud-request'
-import type { ArtifactRateLimitReplay } from './artifact-cloud-auth-context'
+import { artifactOperationQueueKey, type ArtifactAuthContext } from './artifact-cloud-auth-context'
 import {
   type ArtifactCreateIntent,
   getArtifactCreateIntent,
@@ -17,7 +17,6 @@ import {
   removeArtifactCreateIntent
 } from './artifact-create-intent-store'
 import {
-  type ArtifactShareScope,
   getArtifactShareRecord,
   refreshArtifactShareRecordExpiration,
   removeArtifactShareRecords,
@@ -32,15 +31,6 @@ type ArtifactCreateOutcome = {
   result: ArtifactPublishResult
 }
 
-function artifactWriteBodiesMatch(left: ArtifactWriteBody, right: ArtifactWriteBody): boolean {
-  return (
-    left.content === right.content &&
-    left.contentType === right.contentType &&
-    left.fileName === right.fileName &&
-    left.title === right.title
-  )
-}
-
 function discardsCreateIntent(error: unknown): boolean {
   return (
     error instanceof OrcaCloudRequestError &&
@@ -48,30 +38,6 @@ function discardsCreateIntent(error: unknown): boolean {
     error.statusCode < 500 &&
     ![408, 409, 425, 429].includes(error.statusCode)
   )
-}
-
-type ArtifactPublishAuthContext = {
-  profileId: string
-  scope: ArtifactShareScope
-  assertCurrent: () => void
-  assertCanSend: () => void
-  rateLimitReplay: ArtifactRateLimitReplay
-}
-
-function artifactOperationQueueKey(
-  kind: 'source' | 'slug',
-  auth: Pick<ArtifactPublishAuthContext, 'profileId' | 'scope'>,
-  identity: string
-): string {
-  return JSON.stringify([
-    kind,
-    auth.profileId,
-    auth.scope.cloudUserId,
-    auth.scope.cloudProfileId,
-    auth.scope.cloudOrganizationId,
-    auth.scope.apiOrigin,
-    identity
-  ])
 }
 
 export class ArtifactPublisher {
@@ -83,7 +49,7 @@ export class ArtifactPublisher {
     request: ArtifactWriteRequest,
     token: string,
     apiUrl: string,
-    auth: ArtifactPublishAuthContext,
+    auth: ArtifactAuthContext,
     idempotencyKey: string
   ): Promise<ArtifactListItem> {
     return this.runForSource(request.sourceKey, auth, async () => {
@@ -94,6 +60,18 @@ export class ArtifactPublisher {
         request.sourceKey,
         auth.scope
       )
+      if (
+        auth.exactWrite &&
+        !pending &&
+        (await getArtifactShareRecord(
+          auth.profileId,
+          this.userDataPath,
+          request.sourceKey,
+          auth.scope
+        ))
+      ) {
+        throw new Error('This source already has a published artifact. Its link was not changed.')
+      }
       const created = await this.create(request, token, apiUrl, auth, idempotencyKey, pending)
       if (pending && !artifactWriteBodiesMatch(pending.body, artifactWriteBody(request))) {
         const item = await this.updateExisting(request, token, apiUrl, auth, {
@@ -112,9 +90,15 @@ export class ArtifactPublisher {
     request: ArtifactWriteRequest,
     token: string,
     apiUrl: string,
-    auth: ArtifactPublishAuthContext,
+    auth: ArtifactAuthContext,
     idempotencyKey: string
   ): Promise<ArtifactPublishResult> {
+    if (auth.exactWrite) {
+      return this.share(request, token, apiUrl, auth, idempotencyKey).then((item) => ({
+        change: 'created',
+        item
+      }))
+    }
     return this.runForSource(request.sourceKey, auth, async () => {
       auth.assertCurrent()
       const pending = await getArtifactCreateIntent(
@@ -167,7 +151,7 @@ export class ArtifactPublisher {
 
   runForSource<T>(
     sourceKey: string,
-    auth: Pick<ArtifactPublishAuthContext, 'profileId' | 'scope'>,
+    auth: Pick<ArtifactAuthContext, 'profileId' | 'scope'>,
     operation: () => Promise<T>
   ): Promise<T> {
     return this.runSerialized(artifactOperationQueueKey('source', auth, sourceKey), operation)
@@ -175,7 +159,7 @@ export class ArtifactPublisher {
 
   runForSlug<T>(
     slug: string,
-    auth: Pick<ArtifactPublishAuthContext, 'profileId' | 'scope'>,
+    auth: Pick<ArtifactAuthContext, 'profileId' | 'scope'>,
     operation: () => Promise<T>
   ): Promise<T> {
     return this.runSerialized(artifactOperationQueueKey('slug', auth, slug), operation)
@@ -185,7 +169,7 @@ export class ArtifactPublisher {
     request: ArtifactWriteRequest,
     token: string,
     apiUrl: string,
-    auth: ArtifactPublishAuthContext,
+    auth: ArtifactAuthContext,
     record: { slug: string; editToken: string }
   ): Promise<ArtifactListItem> {
     return this.runForSlug(record.slug, auth, async () => {
@@ -213,10 +197,17 @@ export class ArtifactPublisher {
     request: ArtifactWriteRequest,
     token: string,
     apiUrl: string,
-    auth: ArtifactPublishAuthContext,
+    auth: ArtifactAuthContext,
     idempotencyKey: string,
     pending: ArtifactCreateIntent | null
   ): Promise<ArtifactCreateOutcome> {
+    if (
+      auth.exactWrite &&
+      pending &&
+      !artifactWriteBodiesMatch(pending.body, artifactWriteBody(request))
+    ) {
+      throw new Error('A different artifact for this source is already pending.')
+    }
     const replaying = pending !== null
     const intent =
       pending ??
@@ -229,7 +220,7 @@ export class ArtifactPublisher {
         artifactWriteBody(request),
         auth.assertCanSend
       ))
-    if (replaying) {
+    if (replaying || auth.exactWrite) {
       // A replay skips the guarded intent write, so it checks the sign-out fence here.
       auth.assertCanSend()
     }
@@ -279,7 +270,7 @@ export class ArtifactPublisher {
 
   private removeCreateIntent(
     request: ArtifactWriteRequest,
-    auth: ArtifactPublishAuthContext,
+    auth: ArtifactAuthContext,
     intent: ArtifactCreateIntent
   ): Promise<void> {
     return removeArtifactCreateIntent(

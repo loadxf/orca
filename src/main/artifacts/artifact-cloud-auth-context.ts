@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto'
+import type { ArtifactAccountTarget } from '../../shared/rpc-contract/artifacts/artifacts-params'
+import type { ArtifactCloudOptions } from '../../shared/artifacts/artifacts'
 import { ensureActiveOrcaProfile } from '../orca-profiles/profile-index-store'
 import type { ActiveOrcaProfileState } from '../orca-profiles/profile-index-store'
 import {
@@ -45,6 +47,65 @@ export type ArtifactAuthContext = {
    *  what must hold right before a request goes out after an awaited local write. */
   assertCanSend: () => void
   rateLimitReplay: ArtifactRateLimitReplay
+  exactWrite?: true
+}
+
+export type ArtifactWriteFence = {
+  account: ArtifactAccountTarget
+  expectedSlug?: string
+  beforeWrite?: () => void
+}
+
+export function assertArtifactWriteAccount(
+  active: ActiveOrcaProfileState,
+  options: ArtifactCloudOptions,
+  fence: ArtifactWriteFence
+): void {
+  if (
+    options.apiUrl !== undefined ||
+    options.authToken !== undefined ||
+    active.profile.cloud?.cloudProfileId !== fence.account.profileId ||
+    (active.profile.cloud?.activeOrgId ?? '') !== fence.account.organizationId
+  ) {
+    throw new Error('The named Orca Cloud account is no longer active.')
+  }
+}
+
+export function bindArtifactWriteFence(
+  auth: ArtifactAuthContext,
+  fence: ArtifactWriteFence
+): ArtifactAuthContext {
+  return {
+    ...auth,
+    exactWrite: true,
+    assertCanSend: () => {
+      auth.assertCanSend()
+      fence.beforeWrite?.()
+    },
+    rateLimitReplay: {
+      claim: auth.rateLimitReplay.claim,
+      assertCanReplay: () => {
+        auth.rateLimitReplay.assertCanReplay()
+        fence.beforeWrite?.()
+      }
+    }
+  }
+}
+
+export function artifactOperationQueueKey(
+  kind: 'source' | 'slug',
+  auth: Pick<ArtifactAuthContext, 'profileId' | 'scope'>,
+  identity: string
+): string {
+  return JSON.stringify([
+    kind,
+    auth.profileId,
+    auth.scope.cloudUserId,
+    auth.scope.cloudProfileId,
+    auth.scope.cloudOrganizationId,
+    auth.scope.apiOrigin,
+    identity
+  ])
 }
 
 function tokenFingerprint(token: string): string {

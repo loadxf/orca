@@ -120,17 +120,19 @@ export async function resolveGoogleClient(): Promise<GoogleClientConfig | null> 
 
 export async function saveGoogleAccount(
   record: GoogleAccountRecord,
-  expectedRefreshToken?: string
+  expectedRefreshToken?: string,
+  beforeReplacing?: (current: GoogleAccountRecord | null) => void
 ): Promise<void> {
   return inCredentialFileOrder(`${accountsDir()}.mutation`, async () => {
-    if (
-      expectedRefreshToken !== undefined &&
-      valueOf(await readJson(accountPath(record.email), GoogleAccountRecordSchema))
-        ?.refreshToken !== expectedRefreshToken
-    ) {
+    const current =
+      expectedRefreshToken !== undefined || beforeReplacing
+        ? valueOf(await readJson(accountPath(record.email), GoogleAccountRecordSchema))
+        : null
+    if (expectedRefreshToken !== undefined && current?.refreshToken !== expectedRefreshToken) {
       return
     }
     await mkdir(accountsDir(), { recursive: true, mode: 0o700 })
+    beforeReplacing?.(current)
     await writeEncryptedCredential('Google', accountPath(record.email), JSON.stringify(record))
   })
 }

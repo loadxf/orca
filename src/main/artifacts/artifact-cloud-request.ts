@@ -23,6 +23,18 @@ export function artifactWriteBody(request: ArtifactWriteRequest): ArtifactWriteB
   }
 }
 
+export function artifactWriteBodiesMatch(
+  left: ArtifactWriteBody,
+  right: ArtifactWriteBody
+): boolean {
+  return (
+    left.content === right.content &&
+    left.contentType === right.contentType &&
+    left.fileName === right.fileName &&
+    left.title === right.title
+  )
+}
+
 type ArtifactRequestOptions = {
   method?: string
   body?: unknown

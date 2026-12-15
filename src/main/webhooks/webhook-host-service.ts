@@ -300,9 +300,31 @@ export class WebhookHostService {
   }
 
   /** One call, fenced as the caller's words; for an ignored call, why, as the cloud keeps no body. */
-  async callText(hookId: string, callId: string): Promise<WebhookCallText> {
-    this.automationOf(hookId)
-    return await webhookCallText(this.routes, hookId, callId)
+  async callText(
+    hookId: string,
+    callId: string,
+    fence?: { accountId: string; authorize?: () => void }
+  ): Promise<WebhookCallText> {
+    const automation = this.automationOf(hookId)
+    if (!fence) {
+      return webhookCallText(this.routes, hookId, callId)
+    }
+    const ensure = () => {
+      const call = this.deps.account() === fence.accountId ? this.ledger.call(callId) : undefined
+      if (
+        call?.hookId !== hookId ||
+        call.automationId !== automation.id ||
+        call.routed ||
+        this.automationOf(hookId).id !== automation.id
+      ) {
+        throw new Error('That webhook call is not recorded under the named local hook and account.')
+      }
+    }
+    ensure()
+    return webhookCallText(this.routes, hookId, callId, () => {
+      ensure()
+      fence.authorize?.()
+    })
   }
 
   /** How the filters, or the hook's own, sort the calls the cloud still keeps. */

@@ -3,6 +3,9 @@ import {
   JIRA_PAYLOAD_MAX_CHARS
 } from '../../../../../../shared/jira/jira-payload-stream'
 import { defineMethod, defineStreamingMethod, type RpcContext } from '../../../core'
+import { forkCallerOf } from '../../../../../fork-bots/fork-caller'
+import { willyEffectGuard } from '../../../../../fork-assistant/willy-owner-authority'
+import { JIRA_ADD_COMMENT_METHOD } from './jira-comment-creation'
 import { JIRA_ATTACHMENT_IMAGE_METHODS } from './jira-attachment-image'
 import { JiraFavouriteFilterParams } from '../../../../../../shared/rpc-contract/jira/jira-favourite-filter-params'
 import {
@@ -11,7 +14,6 @@ import {
   CancelGenerateIssueSummary,
   Connect,
   CreateIssue,
-  IssueComment,
   IssueKey,
   IssueUpdate,
   ListIssues,
@@ -89,7 +91,15 @@ export const JIRA_METHODS = [
     name: 'jira.selectSite',
     permission: 'accounts-admin',
     params: SelectSite,
-    handler: async (params, { runtime }) => runtime.jiraSelectSite(params.siteId.trim())
+    handler: async (params, context) => {
+      const id = params.siteId.trim()
+      const beforeSelect = willyEffectGuard(forkCallerOf(context), 'jira.selectSite', {
+        siteId: id
+      })
+      return beforeSelect
+        ? context.runtime.jiraSelectSite(id, beforeSelect)
+        : context.runtime.jiraSelectSite(id)
+    }
   }),
   defineMethod({
     name: 'jira.status',
@@ -185,13 +195,7 @@ export const JIRA_METHODS = [
     handler: async (params, { runtime }) =>
       runtime.jiraUpdateIssue(params.key.trim(), params.updates, params.siteId)
   }),
-  defineMethod({
-    name: 'jira.addIssueComment',
-    permission: 'workspace',
-    params: IssueComment,
-    handler: async (params, { runtime }) =>
-      runtime.jiraAddIssueComment(params.key.trim(), params.body.trim(), params.siteId)
-  }),
+  JIRA_ADD_COMMENT_METHOD,
   defineMethod({
     name: 'jira.issueComments',
     permission: 'workspace',

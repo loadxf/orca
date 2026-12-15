@@ -53,7 +53,13 @@ function describeErrorCause(error: unknown): string | undefined {
   return cause === undefined ? undefined : String(cause)
 }
 
-export async function jiraFetch(url: string, init: RequestInit): Promise<Response> {
+type JiraSendFence = () => Promise<(() => void) | undefined>
+
+export async function jiraFetch(
+  url: string,
+  init: RequestInit,
+  beforeSend?: JiraSendFence
+): Promise<Response> {
   return withSpan(
     'jira.request',
     async (span) => {
@@ -70,6 +76,10 @@ export async function jiraFetch(url: string, init: RequestInit): Promise<Respons
         })
       })
       try {
+        if (beforeSend) {
+          const authorize = await beforeSend()
+          authorize?.()
+        }
         // Desktop Chromium follows proxy/session state and VPN changes; headless hosts supply Node fetch.
         return await httpClient.fetch(url, init)
       } catch (error) {
@@ -123,7 +133,8 @@ export async function jiraRequest<T>(
   client: JiraClientForSite,
   path: string,
   init?: RequestInit,
-  maxResponseBytes?: number
+  maxResponseBytes?: number,
+  beforeSend?: JiraSendFence
 ): Promise<T> {
   const headers = new Headers(init?.headers)
   headers.set('Accept', 'application/json')
@@ -131,11 +142,17 @@ export async function jiraRequest<T>(
   headers.set('User-Agent', JIRA_API_USER_AGENT)
   headers.set('Authorization', client.authorization)
   const url = `${apiBaseUrl(client.site)}${path}`
-  const response = await jiraFetch(url, {
-    ...init,
-    headers,
-    ...(isJiraGatewayBaseUrl(apiBaseUrl(client.site)) ? { redirect: 'error' as const } : {})
-  })
+  const response = await jiraFetch(
+    url,
+    {
+      ...init,
+      headers,
+      ...(beforeSend || isJiraGatewayBaseUrl(apiBaseUrl(client.site))
+        ? { redirect: 'error' as const }
+        : {})
+    },
+    beforeSend
+  )
   if (!response.ok) {
     throw await toJiraApiError(response, url, maxResponseBytes)
   }

@@ -2,13 +2,15 @@ import type { CommandSpec } from '../discovery/command-spec'
 import { LOCAL_COMMAND_FLAGS } from '../arguments/args'
 
 const CLOUD_FLAGS = ['api-url']
+const ACCOUNT_FLAGS = ['for-profile', 'for-organization']
 
 export const ARTIFACT_COMMAND_SPECS: CommandSpec[] = [
   {
     path: ['artifacts', 'share'],
     summary: 'Share an HTML or Markdown file with your Orca account',
-    usage: 'orca artifacts share <file> [--api-url <url>] [--json]',
-    allowedFlags: [...LOCAL_COMMAND_FLAGS, ...CLOUD_FLAGS, 'file'],
+    usage:
+      'orca artifacts share <file> [--for-profile <id> --for-organization <id>] [--api-url <url>] [--json]',
+    allowedFlags: [...LOCAL_COMMAND_FLAGS, ...CLOUD_FLAGS, ...ACCOUNT_FLAGS, 'file'],
     positionalArgs: ['file'],
     examples: ['orca artifacts share ./report.html', 'orca artifacts share ./notes.md --json']
   },
@@ -23,8 +25,9 @@ export const ARTIFACT_COMMAND_SPECS: CommandSpec[] = [
     path: ['artifacts', 'unshare'],
     destructive: true,
     summary: 'Delete the artifact associated with a previously shared file',
-    usage: 'orca artifacts unshare <file> [--api-url <url>] [--json]',
-    allowedFlags: [...LOCAL_COMMAND_FLAGS, ...CLOUD_FLAGS, 'file'],
+    usage:
+      'orca artifacts unshare <file> [--for-profile <id> --for-organization <id> --slug <slug>] [--api-url <url>] [--json]',
+    allowedFlags: [...LOCAL_COMMAND_FLAGS, ...CLOUD_FLAGS, ...ACCOUNT_FLAGS, 'file', 'slug'],
     positionalArgs: ['file']
   },
   {
@@ -38,8 +41,9 @@ export const ARTIFACT_COMMAND_SPECS: CommandSpec[] = [
     aliases: [['artifacts', 'rm']],
     destructive: true,
     summary: 'Delete an artifact owned by the signed-in Orca account',
-    usage: 'orca artifacts delete <id> [--api-url <url>] [--json]',
-    allowedFlags: [...LOCAL_COMMAND_FLAGS, ...CLOUD_FLAGS, 'id'],
+    usage:
+      'orca artifacts delete <id> [--for-profile <id> --for-organization <id>] [--api-url <url>] [--json]',
+    allowedFlags: [...LOCAL_COMMAND_FLAGS, ...CLOUD_FLAGS, ...ACCOUNT_FLAGS, 'id'],
     positionalArgs: ['id']
   }
 ]

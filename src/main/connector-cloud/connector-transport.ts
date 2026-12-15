@@ -37,6 +37,7 @@ export type ConnectorCallObserver = {
 
 export type ConnectorCallOptions = Pick<ConnectorRequest, 'method' | 'timeoutMs' | 'signal'> & {
   requests?: ConnectorCallObserver | undefined
+  beforeSend?: () => void
 }
 
 /** Calls to the connector with a connector token, the way the relay is reached with relay tokens. */
@@ -90,10 +91,11 @@ export class ConnectorAccountTransport {
     path: string,
     body: unknown,
     schema: TSchema,
-    { requests, ...options }: ConnectorCallOptions,
+    { requests, beforeSend, ...options }: ConnectorCallOptions,
     renewal: boolean
   ): Promise<ConnectorResult<z.infer<TSchema>>> {
     const url = `${this.origin}${path}`
+    beforeSend?.()
     // Counted here: requestConnector makes exactly one fetch.
     requests?.requestStarted(renewal)
     let settled: number | 'network' | 'aborted' = 'network'
