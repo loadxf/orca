@@ -104,12 +104,20 @@ export const FORK_ASSISTANT_PROPOSE_METHODS = [
         !context.localAgentSocket ||
         context.caller?.kind !== 'local-cli' ||
         context.pairedDeviceId !== undefined ||
-        (context.callerScope !== undefined && context.callerScope.kind !== 'owner') ||
-        (!authority && (caller.agent || caller.botId !== assistantBotId()))
+        (context.callerScope !== undefined && context.callerScope.kind !== 'owner')
       ) {
         throw new Error('A SOUL draft requires the assistant’s local chat or an active task grant.')
       }
       const bot = botOf(context, params.botId)
+      if (
+        !authority &&
+        (caller.agent ||
+          (caller.botId !== assistantBotId() && !(caller.botId === bot.id && bot.firstRun)))
+      ) {
+        throw new Error(
+          'A SOUL draft requires an assistant, the bot’s own setup chat, or an active task grant.'
+        )
+      }
       return queueSoulReview(
         context.runtime,
         bot,

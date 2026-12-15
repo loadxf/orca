@@ -92,10 +92,10 @@ export function replaceScopedLocalFile(
       } finally {
         try {
           if (originalHeld) {
-            await (published ? rm(held) : restoreHeldVersion(held, path))
+            await (published ? rm(held).catch(() => {}) : restoreHeldVersion(held, path))
           }
         } finally {
-          await Promise.all([rm(staged, { force: true }), rm(probe, { force: true })])
+          await Promise.allSettled([rm(staged, { force: true }), rm(probe, { force: true })])
         }
       }
     },
