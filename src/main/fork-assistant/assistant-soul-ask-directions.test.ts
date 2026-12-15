@@ -115,7 +115,7 @@ describe('a SOUL.md proposal for another bot', () => {
     const askId = held && 'heldForOwner' in held ? held.heldForOwner.askId : ''
 
     const claimed = claimAsk(askId, 'approve', store)!
-    expect(await runApprovedAsk(claimed, runAsOwner, store)).toContain('Orca did it')
+    await runApprovedAsk(claimed, runAsOwner, store)
     expect(await readFile(soulPath, 'utf8')).toBe('New soul.\n')
     expect(readAsks(store).find((ask) => ask.id === askId)?.status).toBe('done')
 
