@@ -8,12 +8,12 @@ import type { ForkCaller } from './fork-caller'
 
 const KIND = 'chat-archive'
 
-type StoredArchive = {
+export type StoredChatArchive = {
   archivedAt: number
   sessionId: string
 }
 
-function isStoredArchive(value: unknown): value is StoredArchive {
+function isStoredArchive(value: unknown): value is StoredChatArchive {
   return (
     typeof value === 'object' &&
     value !== null &&
@@ -35,12 +35,17 @@ function activeStore(store?: ForkStore): ForkStore | null {
   }
 }
 
-export function isChatArchived(chatId: string, store?: ForkStore): boolean {
+export function readChatArchiveRecord(chatId: string, store?: ForkStore): StoredChatArchive | null {
   const resolved = activeStore(store)
   if (!resolved) {
-    return false
+    return null
   }
-  return isStoredArchive(resolved.read(KIND, chatId))
+  const value = resolved.read(KIND, chatId)
+  return isStoredArchive(value) ? value : null
+}
+
+export function isChatArchived(chatId: string, store?: ForkStore): boolean {
+  return readChatArchiveRecord(chatId, store) !== null
 }
 
 export function listArchivedChatIds(store?: ForkStore): string[] {
@@ -60,7 +65,7 @@ export function archiveChatRecord(
   sessionId: string,
   now = Date.now()
 ): void {
-  const record: StoredArchive = { archivedAt: now, sessionId }
+  const record: StoredChatArchive = { archivedAt: now, sessionId }
   store.write(KIND, chatId, record)
   notifyForkBotsChanged()
 }
@@ -70,22 +75,33 @@ export function unarchiveChatRecord(store: ForkStore, chatId: string): void {
   notifyForkBotsChanged()
 }
 
-export async function archiveChatSession(
+/** Archives a chat after caller authorization has already been verified by the entry point. */
+export async function archiveChatSessionAuthorized(
   runtime: OrcaRuntimeService,
-  caller: ForkCaller,
-  sessionId: string
-): Promise<{ sessionId: string; chatId: string }> {
-  assertForkOwner(caller, 'archiving a chat')
+  sessionId: string,
+  options?: { store?: ForkStore; chatId?: string; now?: number }
+): Promise<{ sessionId: string; chatId: string; archivedAt: number }> {
   const resolve = createChatOrcaSessionIdResolver()
-  const chatId = resolve(sessionId)
-  const store = getActiveForkStore()
+  const chatId = options?.chatId ?? resolve(sessionId)
+  const store = options?.store ?? getActiveForkStore()
+  const archivedAt = options?.now ?? Date.now()
   const homeOwner = runtime.bots
     .list()
     .find((bot) => bot.chatSessionId === sessionId || bot.chatSessionId === chatId)
   await (homeOwner
     ? runtimeBotChats(runtime).reset(homeOwner.id)
     : closeBotSession(runtime, sessionId))
-  archiveChatRecord(store, chatId, sessionId)
+  archiveChatRecord(store, chatId, sessionId, archivedAt)
+  return { sessionId, chatId, archivedAt }
+}
+
+export async function archiveChatSession(
+  runtime: OrcaRuntimeService,
+  caller: ForkCaller,
+  sessionId: string
+): Promise<{ sessionId: string; chatId: string }> {
+  assertForkOwner(caller, 'archiving a chat')
+  const { chatId } = await archiveChatSessionAuthorized(runtime, sessionId)
   return { sessionId, chatId }
 }
 

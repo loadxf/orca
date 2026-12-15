@@ -67,6 +67,12 @@ export const BOT_HANDLER_GROUPS: HandlerGroup[] = [
     load: async () => (await import('../fork-bots/bot-propose.js')).FORK_BOT_PROPOSE_HANDLERS
   },
   {
+    name: 'bot-status-sweep',
+    keys: ['bot status-sweep preview', 'bot status-sweep run'],
+    load: async () =>
+      (await import('../fork-bots/bot-status-sweep.js')).FORK_BOT_STATUS_SWEEP_HANDLERS
+  },
+  {
     name: 'bot-connectors',
     keys: ['bot connectors'],
     load: async () => (await import('./bot-connectors.js')).BOT_CONNECTORS_HANDLERS

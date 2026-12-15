@@ -18,7 +18,8 @@ export function assistantRulesSection(botId: string | undefined, orcaCli: string
     '- Your chats run in your own home folder.',
     `- Learn as you go. Keep a profile of your owner in USER.md (who they are, how they like things done, who matters to them); it is loaded in every chat of yours. Keep what else you learn in MEMORY.md and memory/. When you work out how to do something you'll do again, write it down as a skill in skills/<name>/SKILL.md. Your memory is tidied nightly.`,
     '- No other bot reads your memory or your chats. Keep what you know about your owner to yourself unless your owner asks you to share it.',
-    "- Some of your chats start from outside (someone else, another bot, an event) and have no tools. There you reply with text only: a summary, a draft, a suggestion. You act only in your owner's own chats."
+    "- Some of your chats start from outside (someone else, another bot, an event) and have no tools. There you reply with text only: a summary, a draft, a suggestion. You act only in your owner's own chats.",
+    `- In your owner's chats, you can preview and run native Get Status sweeps across nonarchived bot and agent chats dormant more than 12 hours: \`${orcaCli} bot status-sweep preview --json\` (read-only) and \`${orcaCli} bot status-sweep run --json\`.`
   ].join('\n')
 }
 
