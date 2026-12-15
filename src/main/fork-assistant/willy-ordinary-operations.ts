@@ -62,6 +62,9 @@ function plainHttps(value: unknown): boolean {
 }
 
 export function permitsWillyOrdinaryOperation(method: string, params: unknown): boolean {
+  if (method === 'orcaAccount.signOut' || method === 'bots.composio.removeKey') {
+    return params == null || isRecord(params)
+  }
   if (!willyOrdinaryOperation(method) || !isRecord(params)) {
     return false
   }
@@ -76,6 +79,15 @@ export function permitsWillyOrdinaryOperation(method: string, params: unknown): 
   }
   if (method === 'google.disconnect') {
     return params.revoke !== true && typeof params.account === 'string'
+  }
+  if (method === 'github.uploadAttachment') {
+    return (
+      typeof params.contentSha256 === 'string' &&
+      isRecord(params.target) &&
+      params.target.wakeWslDistro !== true &&
+      (params.target.kind === 'slug' ||
+        (typeof params.target.repo === 'string' && params.target.repo.startsWith('id:')))
+    )
   }
   if (method === 'jira.addIssueComment' || method === 'linear.addIssueComment') {
     return params.expectedAccountId === undefined && params.expectedCredentialRevision === undefined
@@ -196,6 +208,18 @@ export function permitsWillyOrdinaryOperation(method: string, params: unknown): 
 export function explicitBusinessTarget(method: WillyExactBusinessMethod, params: unknown): boolean {
   if (!isRecord(params)) {
     return false
+  }
+  if (method === 'orcaAccount.signOut') {
+    return typeof params.profileId === 'string'
+  }
+  if (method === 'github.uploadAttachment') {
+    return isRecord(params.target) && params.target.kind === 'slug'
+  }
+  if (method === 'bots.composio.removeKey') {
+    return typeof params.project === 'string' && typeof params.alsoEvents === 'boolean'
+  }
+  if (method === 'bots.composio.declineKey') {
+    return typeof params.promptId === 'string'
   }
   if (method.startsWith('files.')) {
     return typeof params.worktree === 'string' && params.worktree.startsWith('id:')

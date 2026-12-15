@@ -12,6 +12,18 @@ const BOT_NOTES = ['A bot lives on the computer that runs the command, in ~/.orc
 
 export const BOT_COMMAND_SPECS: CommandSpec[] = [
   {
+    path: ['bot', 'tidy-now'],
+    summary: 'Start a bot’s Tidy-up run',
+    usage: 'orca bot tidy-now --bot <uuid>',
+    allowedFlags: [...GLOBAL_FLAGS, 'bot']
+  },
+  {
+    path: ['bot', 'github-attach'],
+    summary: 'Upload an image to a named GitHub repository',
+    usage: 'orca bot github-attach --repo <owner/repo> --file <image> --content-type <mime>',
+    allowedFlags: [...GLOBAL_FLAGS, 'repo', 'file', 'content-type']
+  },
+  {
     path: ['bot', 'create'],
     summary:
       'Propose a new bot to your owner as a card in your chat; it is created only when they accept',

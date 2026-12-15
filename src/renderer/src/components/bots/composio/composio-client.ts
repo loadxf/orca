@@ -141,7 +141,7 @@ function changed(bot: BotRef): void {
 /** Checks the key with Composio and saves it on the host; a card's dialog names its bot and app. */
 export async function saveComposioKey(
   key: string,
-  where: { hostId: ExecutionHostId; botId?: string; app?: ComposioSetupApp }
+  where: { hostId: ExecutionHostId; botId?: string; app?: ComposioSetupApp; promptId?: string }
 ): Promise<void> {
   const { hostId, ...from } = where
   await callRuntimeRpc(botHostTarget(hostId), 'bots.composio.setKey', { key, ...from })
@@ -152,8 +152,8 @@ export async function saveComposioKey(
   }
 }
 
-export function declineComposioKey(bot: BotRef): Promise<unknown> {
-  return callBotRpc(bot, 'bots.composio.declineKey', { botId: bot.id })
+export function declineComposioKey(bot: BotRef, promptId?: string): Promise<unknown> {
+  return callBotRpc(bot, 'bots.composio.declineKey', { botId: bot.id, promptId })
 }
 
 /** Opens the app's sign-in at Composio in the default browser, where the owner's accounts are. */

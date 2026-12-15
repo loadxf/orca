@@ -18,6 +18,10 @@ export const UploadGitHubAttachment = lazyZodSchema(() =>
     uploadId: z.string().min(1),
     target: GitHubAttachmentTarget,
     fileName: z.string().min(1).max(255),
-    contentType: z.string().min(1).max(100)
+    contentType: z.string().min(1).max(100),
+    contentSha256: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional()
   })
 )

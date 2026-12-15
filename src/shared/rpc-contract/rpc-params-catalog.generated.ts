@@ -769,6 +769,7 @@ import {
   OrcaAccountSignInFlowParams,
   OrcaAccountSignInStartParams,
   OrcaAccountSignInWaitParams,
+  OrcaAccountSignOutParams,
   OrcaAccountUnsubscribeParams
 } from './orca-account-params'
 import { ApprovalAnswerParams } from './orchestration/orchestration-approval-answer-params'
@@ -2128,7 +2129,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'orcaAccount.signIn.complete': OrcaAccountSignInCompleteParams,
   'orcaAccount.signIn.start': OrcaAccountSignInStartParams,
   'orcaAccount.signIn.wait': OrcaAccountSignInWaitParams,
-  'orcaAccount.signOut': null,
+  'orcaAccount.signOut': OrcaAccountSignOutParams,
   'orcaAccount.status': null,
   'orcaAccount.subscribe': null,
   'orcaAccount.unsubscribe': OrcaAccountUnsubscribeParams,

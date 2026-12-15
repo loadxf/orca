@@ -185,10 +185,22 @@ export function willyProviderCompletion(caller: ForkCaller, method: string) {
   ) {
     throw new Error('A provider check requires Willy’s verified local owner request.')
   }
+  return recordCompletion(caller, admission)
+}
+
+export function willyDeferredBusinessCompletion(
+  caller: ForkCaller,
+  method: 'bots.tidyUp.now' | 'bots.composio.add'
+) {
+  const admission = willyAuthority(caller, method)
+  return admission && caller.kind === 'bot' ? recordCompletion(caller, admission) : undefined
+}
+
+function recordCompletion(caller: Extract<ForkCaller, { kind: 'bot' }>, admission: Admission) {
   const event = auditEvent(caller, admission)
   const store = getActiveForkStore()
   return async (
-    result: 'succeeded' | 'failed' | 'pending',
+    result: 'succeeded' | 'failed' | 'pending' | 'declined',
     providerOutcome?: ProviderCheckOutcome,
     reconciliation?: ProviderAccountReconciliation
   ) => {
@@ -209,6 +221,13 @@ function actionResult(method: string, value: unknown): 'pending' | 'succeeded' |
   }
   if (typeof value !== 'object' || value === null) {
     return 'succeeded'
+  }
+  if (
+    (method === 'bots.composio.add' || method === 'bots.tidyUp.now') &&
+    'state' in value &&
+    value.state === 'pending'
+  ) {
+    return 'pending'
   }
   if (isWillyHostedSetupMethod(method)) {
     const view = 'value' in value ? value.value : value

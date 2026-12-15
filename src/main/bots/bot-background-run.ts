@@ -227,7 +227,7 @@ export type RunGate = {
 
 export function runGate(
   power: Pick<BackgroundRunPower, 'checkFullWake' | 'settled' | 'epoch'>,
-  run: { scheduled: boolean; mayStart: () => boolean }
+  run: { scheduled: boolean; mayStart: () => boolean; authorized?: () => boolean }
 ): RunGate {
   let start: RunStart | undefined
   let finished = false
@@ -235,7 +235,8 @@ export function runGate(
   let withheld = false
   let kept = false
   let admittedIn: number | null = null
-  const fenced = (): boolean => finished || start?.timedOut() === true
+  const fenced = (): boolean =>
+    finished || start?.timedOut() === true || run.authorized?.() === false
   const defer = (): never => {
     deferred = true
     throw new Error('background_run_deferred')

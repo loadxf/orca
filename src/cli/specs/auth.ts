@@ -149,8 +149,8 @@ export const AUTH_COMMAND_SPECS: CommandSpec[] = [
   {
     path: ['auth', 'logout'],
     summary: "Sign this host's Orca out of its Orca account",
-    usage: 'orca auth logout [--json]',
-    allowedFlags: [...GLOBAL_FLAGS],
+    usage: 'orca auth logout [--profile <id>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'profile'],
     examples: ['orca auth logout']
   }
 ]

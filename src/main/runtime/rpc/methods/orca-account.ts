@@ -16,11 +16,18 @@ import { rpcCallerOperationKey } from '../callers/rpc-caller-identity'
 import type { OrcaServerSignIn } from '../../../orca-profiles/orca-server-sign-in'
 import { resolveOrcaServerSignIn } from '../../../orca-profiles/orca-server-sign-in-slot'
 import {
+  assertWillyBusinessEffectCurrent,
+  currentWillyBusinessEffect
+} from '../../../fork-assistant/willy-effect-context'
+import { ensureActiveOrcaProfile } from '../../../orca-profiles/profile-index-store'
+import { getProfileUserDataPath } from '../../../orca-profiles/profile-storage-paths'
+import {
   OrcaAccountSelectOrgParams,
   OrcaAccountSignInCompleteParams,
   OrcaAccountSignInFlowParams,
   OrcaAccountSignInStartParams,
   OrcaAccountSignInWaitParams,
+  OrcaAccountSignOutParams,
   OrcaAccountUnsubscribeParams
 } from '../../../../shared/rpc-contract/orca-account-params'
 
@@ -130,8 +137,23 @@ export const ORCA_ACCOUNT_METHODS = [
   defineMethod({
     name: 'orcaAccount.signOut',
     permission: 'workspace',
-    params: null,
-    handler: async () => (await server()).signOut()
+    params: OrcaAccountSignOutParams,
+    handler: async (params) => {
+      const installed = await server()
+      if (
+        params?.profileId !== undefined &&
+        ensureActiveOrcaProfile(getProfileUserDataPath()).profile.id !== params.profileId
+      ) {
+        throw new Error('The selected Orca profile is no longer active.')
+      }
+      const verified = currentWillyBusinessEffect()
+      assertWillyBusinessEffectCurrent()
+      const result = await installed.signOut()
+      if (verified && result.state === 'signed-in') {
+        throw new Error('The active Orca account changed before sign-out completed.')
+      }
+      return result
+    }
   }),
   defineStreamingMethod({
     name: 'orcaAccount.subscribe',

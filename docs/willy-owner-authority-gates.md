@@ -28,16 +28,11 @@ The [dispatcher](../src/main/runtime/rpc/rpc-call-context.ts) and [audit](../src
 - `jira.disconnect`, `bitbucket.disconnect`, `orcaAccount.selectOrg`, `webhooks.pause`, `webhooks.rotate`
 - `projectHostSetup.clone`, `repo.clone`
 
-### Registered external handler with a named grant (11)
+### Registered external handler with a named grant (14)
 
 - `google.calendar.create`, `google.drive.share`, `google.docs.comment`, `connector.act`, `linear.addIssueComment`
 - `jira.addIssueComment`, `artifacts.publish`, `artifacts.share`, `artifacts.unshare`, `google.calendar.delete`
-- `artifacts.delete`
-
-### Existing hold remains in this candidate (6)
-
-- `github.uploadAttachment`, `bots.tidyUp.now`, `bots.composio.add`, `bots.composio.removeKey`, `bots.composio.declineKey`
-- `orcaAccount.signOut`
+- `artifacts.delete`, `github.uploadAttachment`, `bots.composio.removeKey`, `orcaAccount.signOut`
 
 ### Provider or integration with an existing typed path with a named grant (14)
 
@@ -58,12 +53,13 @@ The [dispatcher](../src/main/runtime/rpc/rpc-call-context.ts) and [audit](../src
 - `project.update`, `projectGroup.create`, `projectGroup.updateMany`, `projectGroup.moveProject`, `projectGroup.importNested`
 - `projectHostSetup.create`, `projectHostSetup.update`, `projectHostSetup.setupExistingFolder`, `repo.add`, `repo.create`
 
-### Registered local handler with a named grant (19)
+### Registered local handler with a named grant (22)
 
 - `automation.delete`, `bots.memory.forget`, `agentSession.delete`, `files.delete`, `folderWorkspace.delete`
 - `projectGroup.delete`, `projectHostSetup.delete`, `bots.memory.edit`, `bots.memory.undo`, `files.write`
 - `files.writeIfUnchanged`, `files.createFile`, `files.createDir`, `files.createDirNoClobber`, `plugins.setEnabled`
 - `automation.update`, `projectGroup.update`, `repo.update`, `repo.setBaseRef`
+- `bots.tidyUp.now`, `bots.composio.add`, `bots.composio.declineKey`
 
 ### Existing local business path (19)
 
@@ -126,7 +122,14 @@ The [dispatcher](../src/main/runtime/rpc/rpc-call-context.ts) and [audit](../src
 | Files                                        | Current routes recheck the resolved path and local host, protect private files, bot homes and SOUL, and refuse directory/symlink transfers for verified mutations. `files.saveBegin`, `files.saveChunk`, `files.saveCommit`, `files.uploadBegin`, `files.uploadCommit` and mobile clipboard staging retain their caller and upload rules. Their security boundary is unchanged.                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | Other business routes                        | The same classifier covers `automation.runNow`, `bots.groups.stop`, `bots.groups.newThread`, `bots.groups.renameThread`, `bots.tidyUp.undo`, `folderWorkspace.create`, `folderWorkspace.update`, `worktree.archive` and `worktree.restore`. Existing free workspace, git, calendar, Gmail draft and chat operations outside the named list keep their established dispatch behavior.                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
-`github.uploadAttachment` still needs a caller-bound clipboard claim. `bots.tidyUp.now` needs a task-aware queued-job lifecycle. `bots.composio.add`, `bots.composio.removeKey` and `bots.composio.declineKey` remain on the existing setup and credential path. `orcaAccount.signOut` retains the old approval flow and needs a completion record that survives the authenticated context it ends. These are continuing holds, rather than evidence that the operations succeed with ordinary authority.
+| Operation                  | Effect and grant binding                                                                                                                                                       |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `github.uploadAttachment`  | Bot- and provider-launch-bound staged bytes. The grant names the GitHub owner, repository, file name, media type and SHA-256 of the content. Staging IDs are assigned by Orca. |
+| `bots.tidyUp.now`          | Exact bot ID. Rechecks the originating request before starting queued work and applying its result. Audit distinguishes accepted work from completion.                         |
+| `bots.composio.add`        | Exact bot ID. Uses the host's existing key. If a key is needed, Orca shows the credential prompt and checks the original request again before adding the tool.                 |
+| `bots.composio.declineKey` | Exact bot and credential prompt IDs for a grant. Replacing or dismissing a prompt invalidates its scope. Records the decline without handling a key.                           |
+| `bots.composio.removeKey`  | Exact connected project revision and explicit event removal choice for a grant. Serializes with event setup and checks the current project before mutation.                    |
+| `orcaAccount.signOut`      | Exact active profile ID for a grant. Audit completion uses the originating store, including after local sign-out. Remote revocation already submitted cannot be undone.        |
 
 `mcpServers.copy` and `mcpServers.move` can copy commands or hidden credentials and need a typed preview and revalidation. `bots.fork.setProjectComputer`, `bots.fork.setDefaultComputer` and `repo.addRemote` can route an effect to another execution host. Composio event setup and Slack application handoff include incoming event or account authority. `linear.connect`, `jira.connect` and `bitbucket.connect` take raw human credentials and retain their separate trusted enrollment UI. The alternate finish and redeem methods preserve the original provider return boundary. They cannot take provider proof from a bot. Standard Slack posts/replies/reactions are eligible. Staged uploads and opaque connector actions retain their existing checks.
 

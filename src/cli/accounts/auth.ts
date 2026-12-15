@@ -1,4 +1,5 @@
 import type { CommandHandler, HandlerContext } from '../dispatch/dispatch'
+import { getOptionalStringFlag } from '../arguments/flags'
 import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
 import { rejectRemoteSelectionFlags } from '../dispatch/remote-selection-flag-rejection'
@@ -218,7 +219,11 @@ export const AUTH_HANDLERS: Record<string, CommandHandler> = {
   'auth logout': async (ctx) => {
     rejectRemoteFlags(ctx, 'orca auth logout')
     await assertHostSupportsSignIn(ctx)
-    const status = await ctx.client.call<OrcaAccountServerStatus>('orcaAccount.signOut')
+    const profileId = getOptionalStringFlag(ctx.flags, 'profile')
+    const status = await ctx.client.call<OrcaAccountServerStatus>(
+      'orcaAccount.signOut',
+      profileId ? { profileId } : undefined
+    )
     printResult(status, ctx.json, formatStatus)
   }
 }

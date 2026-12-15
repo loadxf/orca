@@ -1,6 +1,7 @@
 import { defineMethod, type RpcContext } from '../../core'
 import { saveClipboardImageBufferAsTempFile } from '../../../../window/clipboard/clipboard-image-temp-file'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
+import { forkCallerOf } from '../../../../fork-bots/fork-caller'
 import { recordMobileClipboardImagePath } from '../../clipboard/mobile-clipboard-image-provenance'
 import {
   AbortImageUpload,
@@ -18,6 +19,7 @@ type ClipboardImageUpload = {
   connectionId?: string | null
   fileName?: string
   mobileClientId?: string
+  botActor?: string
   chunks: string[]
   receivedBase64Length: number
   expiresAt: number
@@ -83,20 +85,47 @@ function assertMobileUploadOwner(
   ctx: RpcContext
 ): string | undefined {
   const clientId = mobileClientId(ctx)
+  const botActor = clipboardBotActor(ctx)
+  if (upload.botActor !== botActor) {
+    throw new Error('Clipboard image upload was not found')
+  }
   if (clientId && upload.mobileClientId !== clientId) {
     throw new Error('Clipboard image upload was not found')
   }
   return clientId
 }
 
-export function claimClipboardImageUpload(uploadId: string, ctx: RpcContext): Buffer {
+function clipboardBotActor(ctx: RpcContext): string | undefined {
+  const actor = forkCallerOf(ctx)
+  if (actor.kind !== 'bot') {
+    return undefined
+  }
+  if (
+    !ctx.localAgentSocket ||
+    ctx.caller?.kind !== 'local-cli' ||
+    actor.launchFence === undefined
+  ) {
+    throw new Error('Clipboard staging needs a live local bot chat.')
+  }
+  return JSON.stringify([actor.botId, actor.sessionId, actor.launchFence])
+}
+
+export function claimClipboardImageUpload(
+  uploadId: string,
+  ctx: RpcContext,
+  expectedHash?: string
+): Buffer {
   const upload = getUpload(uploadId)
   assertMobileUploadOwner(upload, ctx)
   try {
     if (upload.receivedBase64Length !== upload.expectedBase64Length) {
       throw new Error('Clipboard image upload is incomplete')
     }
-    return decodeClipboardImageUpload(upload.chunks)
+    const bytes = decodeClipboardImageUpload(upload.chunks)
+    if (expectedHash && createHash('sha256').update(bytes).digest('hex') !== expectedHash) {
+      throw new Error('Clipboard content differs from the authorized attachment.')
+    }
+    return bytes
   } finally {
     deleteUpload(uploadId)
   }
@@ -136,6 +165,7 @@ export const CLIPBOARD_METHODS = [
         connectionId: params.connectionId,
         fileName: params.fileName,
         mobileClientId: mobileClientId(ctx),
+        botActor: clipboardBotActor(ctx),
         chunks: [],
         receivedBase64Length: 0,
         expiresAt: Date.now() + CLIPBOARD_IMAGE_UPLOAD_TTL_MS,

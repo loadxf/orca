@@ -8,7 +8,6 @@ import {
   ComposioBot,
   ComposioConnect,
   ComposioDisconnect,
-  ComposioKeyDeclined,
   ComposioRemoveKey,
   ComposioSetKey
 } from '../../../../shared/rpc-contract/bots-composio-params'
@@ -27,10 +26,19 @@ import { ComposioEvents } from '../../../composio/composio-events'
 import { createComposioIngress } from './bots-composio-ingress'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
-import { ownerOnly } from './bots-caller-gates'
+import { ownerBusinessOnly, ownerOnly } from './bots-caller-gates'
+import {
+  assertWillyBusinessEffectCurrent,
+  currentWillyBusinessEffect
+} from '../../../fork-assistant/willy-effect-context'
 import { botToolsHome } from './bots-tools'
 import { startVerifiedHostedSetup } from './verified-hosted-setup'
 import { composioSetupMethods } from './bots-composio-setup'
+import {
+  composioAddMethod,
+  composioDeclineKeyMethod,
+  finishComposioCredential
+} from './composio-tool-credential-requests'
 
 const instances = new WeakMap<
   OrcaRuntimeService,
@@ -153,20 +161,34 @@ export const BOT_COMPOSIO_METHODS = [
     name: 'bots.composio.status',
     permission: 'workspace',
     params: ComposioBot,
-    handler: ({ botId }, context) => composio(context, botId).status(botId)
+    handler: async ({ botId }, context) => ({
+      ...(await composio(context, botId).status(botId)),
+      credentialPromptId: instanceOf(context.runtime).setup.credentialPrompt(botId)
+    })
   }),
   defineMethod({
     name: 'bots.composio.setKey',
     permission: 'workspace',
     params: ComposioSetKey,
-    handler: async ({ key, botId, app }, context) => {
+    handler: async ({ key, botId, app, promptId }, context) => {
       // The key goes from the owner's dialog to this host; a bot never handles it.
       ownerOnly(context, 'Your owner adds the Composio key in Orca.')
       const bots = composio(context, botId)
+      const { events, setup } = instanceOf(context.runtime)
       // In the events lane, so no events setup or upkeep is part way through on the old key.
-      await instanceOf(context.runtime).events.exclusive(() => bots.setKey(key))
+      await events.exclusive(() => {
+        if (promptId && (!botId || setup.credentialPrompt(botId) !== promptId)) {
+          throw new Error('The Composio credential prompt changed.')
+        }
+        return bots.setKey(key)
+      })
       if (botId) {
-        await instanceOf(context.runtime).setup.keyAdded(botId, app)
+        if (!promptId || setup.credentialPrompt(botId) === promptId) {
+          await finishComposioCredential(context, botId, bots, promptId)
+          if (!promptId || setup.credentialPrompt(botId) === promptId) {
+            await setup.keyAdded(botId, app)
+          }
+        }
       }
       return { key: await composioBotsOf(context.runtime).keyState() }
     }
@@ -177,6 +199,7 @@ export const BOT_COMPOSIO_METHODS = [
     params: null,
     handler: async (_params, context) => ({
       ...(await composio(context).key()),
+      project: await composio(context).project(),
       events: await instanceOf(context.runtime).events.eventsPlace()
     })
   }),
@@ -185,15 +208,24 @@ export const BOT_COMPOSIO_METHODS = [
     permission: 'workspace',
     params: ComposioRemoveKey,
     handler: async (params, context) => {
-      ownerOnly(context, 'Your owner removes the Composio key in Orca.')
+      ownerBusinessOnly(
+        context,
+        'bots.composio.removeKey',
+        'Your owner removes the Composio key in Orca.'
+      )
       const bots = composio(context)
       const { events } = instanceOf(context.runtime)
       await events.exclusive(async () => {
+        const current = await bots.project()
+        if (params?.project !== undefined && params.project !== current) {
+          throw new Error('The selected Composio project changed.')
+        }
+        assertWillyBusinessEffectCurrent()
         if (params?.alsoEvents) {
           // While the key still works.
           await events.turnOffNow(context.runtime.bots.list().map((bot) => bot.id))
         }
-        await bots.removeKey()
+        await bots.removeKey(currentWillyBusinessEffect())
       })
       return { key: await composioBotsOf(context.runtime).keyState() }
     }
@@ -255,15 +287,7 @@ export const BOT_COMPOSIO_METHODS = [
       return { disconnected: accountId }
     }
   }),
-  defineMethod({
-    name: 'bots.composio.add',
-    permission: 'workspace',
-    params: ComposioBot,
-    handler: async ({ botId }, context) => {
-      await composio(context, botId).ensureTool(botId)
-      return { added: true }
-    }
-  }),
+  composioAddMethod(composio, (context) => instanceOf(context.runtime).setup),
   defineMethod({
     name: 'bots.composio.remove',
     permission: 'workspace',
@@ -278,15 +302,5 @@ export const BOT_COMPOSIO_METHODS = [
     setup: (ctx) => instanceOf(ctx.runtime).setup,
     resolveBot: setupBot
   }),
-  defineMethod({
-    name: 'bots.composio.declineKey',
-    permission: 'workspace',
-    params: ComposioKeyDeclined,
-    handler: async ({ botId }, context) => {
-      ownerOnly(context, 'Only your owner answers setup cards, in Orca.')
-      composio(context, botId)
-      await instanceOf(context.runtime).setup.keyDeclined(botId)
-      return { declined: true }
-    }
-  })
+  composioDeclineKeyMethod(composio, (context) => instanceOf(context.runtime).setup)
 ]

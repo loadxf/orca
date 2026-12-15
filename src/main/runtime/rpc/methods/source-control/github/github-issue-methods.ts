@@ -1,6 +1,9 @@
 import { defineMethod } from '../../../core'
 import { UploadGitHubAttachment } from '../../../../../../shared/rpc-contract/github/github-attachment-params'
 import { claimClipboardImageUpload } from '../../clipboard/clipboard'
+import { forkCallerOf } from '../../../../../fork-bots/fork-caller'
+import { willyAuthority } from '../../../../../fork-assistant/willy-owner-authority'
+import { assertWillyBusinessEffectCurrent } from '../../../../../fork-assistant/willy-effect-context'
 import {
   CreateIssue,
   Issue,
@@ -13,12 +16,23 @@ export const GITHUB_ISSUE_METHODS = [
     name: 'github.uploadAttachment',
     permission: 'workspace',
     params: UploadGitHubAttachment,
-    handler: (params, ctx) =>
-      ctx.runtime.uploadGitHubAttachment(
+    handler: (params, ctx) => {
+      const caller = forkCallerOf(ctx)
+      if (
+        caller.kind === 'bot' &&
+        (!params.contentSha256 || !willyAuthority(caller, 'github.uploadAttachment'))
+      ) {
+        throw new Error(
+          'Uploading a bot attachment requires a verified request and the staged content digest.'
+        )
+      }
+      assertWillyBusinessEffectCurrent()
+      return ctx.runtime.uploadGitHubAttachment(
         params,
-        claimClipboardImageUpload(params.uploadId, ctx),
+        claimClipboardImageUpload(params.uploadId, ctx, params.contentSha256),
         ctx.signal
       )
+    }
   }),
   defineMethod({
     name: 'github.issue',

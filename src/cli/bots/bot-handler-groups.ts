@@ -94,8 +94,21 @@ export const BOT_HANDLER_GROUPS: HandlerGroup[] = [
   },
   {
     name: 'bot-composio',
-    keys: ['bot composio setup', 'bot composio events'],
+    keys: [
+      'bot composio setup',
+      'bot composio events',
+      'bot composio add',
+      'bot composio decline-key',
+      'bot composio prompt',
+      'bot composio project',
+      'bot composio remove-key'
+    ],
     load: async () => (await import('./bot-composio.js')).BOT_COMPOSIO_HANDLERS
+  },
+  {
+    name: 'bot-verified-actions',
+    keys: ['bot tidy-now', 'bot github-attach'],
+    load: async () => (await import('./bot-verified-actions.js')).BOT_VERIFIED_ACTION_HANDLERS
   },
   {
     name: 'google',

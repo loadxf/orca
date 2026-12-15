@@ -87,7 +87,7 @@ function KeyCard({ card, bot }: { card: ComposioSetupCardRef; bot: Bot }): React
             <ComposioKeyForm
               hostId={bot.hostId}
               from={
-                added ? undefined : { botId: card.botId, ...(card.app ? { app: card.app } : {}) }
+                added ? undefined : { botId: card.botId, app: card.app, promptId: card.promptId }
               }
               replacing={added || rejected}
               onSaved={() => setChanging(false)}
@@ -100,7 +100,7 @@ function KeyCard({ card, bot }: { card: ComposioSetupCardRef; bot: Bot }): React
                 className="mt-1"
                 onClick={() => {
                   setDeclined(true)
-                  void declineComposioKey(bot).catch((error: unknown) => {
+                  void declineComposioKey(bot, card.promptId).catch((error: unknown) => {
                     setDeclined(false)
                     toast.error(botToolErrorMessage(error))
                   })

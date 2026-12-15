@@ -38,6 +38,13 @@ export const OrcaAccountSelectOrgParams = lazyZodSchema(() =>
   z.object({ orgId: z.string().trim().min(1).max(256) })
 )
 
+export const OrcaAccountSignOutParams = lazyZodSchema(() =>
+  z
+    .strictObject({ profileId: z.string().min(1).max(128) })
+    .nullish()
+    .transform((value) => value ?? null)
+)
+
 export const OrcaAccountUnsubscribeParams = lazyZodSchema(() =>
   z.object({ subscriptionId: z.string().min(1) })
 )

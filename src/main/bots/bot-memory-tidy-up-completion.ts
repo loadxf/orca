@@ -16,6 +16,12 @@ import {
 } from './bot-memory-tidy-up'
 import { TidyUpReads } from './bot-tidy-up-slots'
 
+export type TidyAuthority = {
+  current: () => boolean
+  assertCurrent: () => void
+  signal?: AbortSignal
+}
+
 export type Run = { bot: Bot; sessionId: string; startedAt: number; chatCount: number }
 export type Applying = ReturnType<typeof applyTidyUpDraft>
 export type Ended = TidyUpFailed | { through: number }
@@ -29,12 +35,22 @@ const TIDY_UP_APPLY_LIMIT_MS = 60_000
 export async function applyTidyUpReply(
   deps: Pick<BotTidyUpRunnerDeps, 'power' | 'memory' | 'fs' | 'salvage'>,
   apply: ReturnType<typeof tidyUpFormat>['apply'],
-  run: { botId: string; folder: string; reply: string }
+  run: {
+    botId: string
+    folder: string
+    reply: string
+    signal?: AbortSignal
+    assertCurrent?: () => void
+  }
 ): Promise<{ outcome: Awaited<Applying>; pending?: Applying }> {
   const clock = new TidyUpReads(deps.power, TIDY_UP_APPLY_LIMIT_MS, 'tidy-up apply timed out')
   let applying: Applying | undefined
   try {
-    applying = apply(deps, { ...run, signal: clock.signal })
+    run.assertCurrent?.()
+    applying = apply(deps, {
+      ...run,
+      signal: run.signal ? AbortSignal.any([clock.signal, run.signal]) : clock.signal
+    })
     return { outcome: await clock.read(applying) }
   } catch (error) {
     const timedOut = clock.timedOut()

@@ -13,6 +13,11 @@ import { botRunFailure } from '../../../bots/bot-run-failure-code'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
 import { forkCallerOf } from '../../../fork-bots/fork-caller'
 import { forkMemoryChanger } from '../../../fork-bots/fork-memory-access'
+import {
+  assertWillyAuthorityCurrent,
+  willyAuthority,
+  willyDeferredBusinessCompletion
+} from '../../../fork-assistant/willy-owner-authority'
 import { assertForkReadsBot } from './fork-bots-read-access'
 
 function botById(context: RpcContext, botId: string) {
@@ -75,12 +80,37 @@ export const BOT_TIDY_UP_METHODS = [
     params: BotTidyUpAct,
     handler: (params, context) => {
       botById(context, params.botId)
-      forkMemoryChanger(forkCallerOf(context), params.botId)
-      const outcome = runtimeTidyUpRunner(context.runtime).tidyNow(params.botId)
+      const caller = forkCallerOf(context)
+      const admitted = willyAuthority(caller, 'bots.tidyUp.now')
+      if (!admitted) {
+        forkMemoryChanger(caller, params.botId)
+      }
+      const complete = willyDeferredBusinessCompletion(caller, 'bots.tidyUp.now')
+      const outcome = runtimeTidyUpRunner(context.runtime).tidyNow(
+        params.botId,
+        admitted && {
+          current: () => Boolean(willyAuthority(caller, 'bots.tidyUp.now')),
+          assertCurrent: () => assertWillyAuthorityCurrent(caller),
+          signal: admitted.grantRevocation
+        }
+      )
       if ('refused' in outcome) {
         throw new InvalidArgumentError(`tidy_now_${outcome.refused}`)
       }
-      return outcome
+      if (outcome.completion && complete) {
+        void outcome.completion
+          .then(
+            (ok) => complete(ok ? 'succeeded' : 'failed'),
+            () => complete('failed')
+          )
+          .catch(() => {
+            console.warn('[bots] Could not save the verified Tidy-up outcome.', {
+              botId: params.botId
+            })
+          })
+        return { started: true, state: 'pending' }
+      }
+      return { started: true }
     }
   }),
   defineMethod({

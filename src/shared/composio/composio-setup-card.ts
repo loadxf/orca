@@ -31,6 +31,7 @@ export const ComposioSetupCardRefSchema = lazyZodSchema(() =>
   z.object({
     botId: z.string().min(1).max(200),
     card: z.enum(COMPOSIO_SETUP_CARD_KINDS),
+    promptId: z.uuid().optional(),
     /** The app the setup is for; a `key` card started with no app has none. */
     app: ComposioSetupAppSchema.optional(),
     /** An `events` card's webhook and Composio trigger, and the trigger's settings as JSON. */

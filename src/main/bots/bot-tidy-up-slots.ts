@@ -60,13 +60,13 @@ export class BotTidyUpSlots {
   }
 
   /** Waits for a slot; its release is safe to call more than once. */
-  async take(botId: string, turn: TidyUpTurn): Promise<() => void> {
+  async take(botId: string, turn: TidyUpTurn, signal?: AbortSignal): Promise<() => void> {
     this.queued.set(botId, turn)
     if (turn.now) {
       this.changed(botId)
     }
     try {
-      const release = await this.semaphore.acquire(() => (turn.now ? 0 : 1))
+      const release = await this.semaphore.acquire(() => (turn.now ? 0 : 1), signal)
       // Admitted once the host is shutting down, desktop or headless: the slot goes back and the
       // run stops, so no run sets up a chat session the teardown already stopped.
       if (isHostShuttingDown()) {

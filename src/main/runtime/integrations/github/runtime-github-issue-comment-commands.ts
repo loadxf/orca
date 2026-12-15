@@ -14,7 +14,11 @@ import {
 } from '../../../github/client/create/add-pr-review-comment'
 import { createIssue } from '../../../github/issues/issue-create'
 import { updateIssue } from '../../../github/issues/issue-update'
-import { getRepoRoutingConnectionId } from '../../../../shared/execution-host/execution-host'
+import {
+  getRepoExecutionHostId,
+  getRepoRoutingConnectionId
+} from '../../../../shared/execution-host/execution-host'
+import { assertLocalWillyBusinessEffect } from '../../../fork-assistant/willy-effect-context'
 import type { GitHubAttachmentTarget } from '../../../../shared/rpc-contract/github/github-attachment-params'
 import { uploadGitHubImage } from '../../../github/attachments/image-attachment-upload'
 import {
@@ -60,6 +64,7 @@ export class RuntimeGitHubIssueCommentCommands {
             repoSelector: target.repo,
             worktreeSelector: target.worktree
           })
+          assertLocalWillyBusinessEffect(getRepoExecutionHostId(repo))
           const connectionId = getRepoRoutingConnectionId(repo)
           const options = { ...this.deps.getLocalGitArgs(repo)[0], signal: uploadSignal }
           return resolveGitHubRepoExecution(

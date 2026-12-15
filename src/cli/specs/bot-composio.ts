@@ -3,6 +3,37 @@ import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-
 
 export const BOT_COMPOSIO_COMMAND_SPECS: CommandSpec[] = [
   {
+    path: ['bot', 'composio', 'add'],
+    summary: 'Add the Composio tool to a bot',
+    usage: 'orca bot composio add --bot <uuid>',
+    allowedFlags: [...GLOBAL_FLAGS, 'bot']
+  },
+  {
+    path: ['bot', 'composio', 'decline-key'],
+    summary: 'Decline a bot’s pending credential prompt',
+    usage: 'orca bot composio decline-key --bot <uuid> [--prompt <uuid>]',
+    allowedFlags: [...GLOBAL_FLAGS, 'bot', 'prompt']
+  },
+  {
+    path: ['bot', 'composio', 'prompt'],
+    summary: 'Read the pending Composio credential prompt ID for a bot',
+    usage: 'orca bot composio prompt --bot <uuid>',
+    allowedFlags: [...GLOBAL_FLAGS, 'bot']
+  },
+  {
+    path: ['bot', 'composio', 'project'],
+    summary: 'Read the connected Composio project’s revision',
+    usage: 'orca bot composio project',
+    allowedFlags: [...GLOBAL_FLAGS]
+  },
+  {
+    path: ['bot', 'composio', 'remove-key'],
+    summary: 'Remove the named Composio project key from this host',
+    usage: 'orca bot composio remove-key --project <revision> [--also-events]',
+    allowedFlags: [...GLOBAL_FLAGS, 'project', 'also-events'],
+    booleanFlags: ['also-events']
+  },
+  {
     path: ['bot', 'composio', 'setup'],
     summary:
       "Put the next Composio setup card in this bot's chat: the owner's key, then the app's sign-in",

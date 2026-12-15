@@ -115,14 +115,15 @@ export class ComposioBots extends ComposioKeyAccess {
 
   /** Takes the Composio tool off every bot, then forgets the key; sign-ins stay at Composio. A bot
    *  whose tool stays keeps the key, since its tool still carries it. */
-  async removeKey(): Promise<void> {
-    const failed = await this.eachBotWithTool((botId) => this.removeFromBot(botId))
+  async removeKey(beforeEffect?: () => void): Promise<void> {
+    const failed = await this.eachBotWithTool((botId) => this.removeFromBot(botId, beforeEffect))
     if (failed.length > 0) {
       const names = failed.map((botId) => this.deps.nameOf?.(botId) ?? botId).join(', ')
       throw new Error(
         `Orca couldn’t take the Composio tool off ${names}, so the key is kept. Try again.`
       )
     }
+    beforeEffect?.()
     await this.deps.keys.clear()
     this.health.reset()
     this.deps.onChange()
@@ -283,9 +284,10 @@ export class ComposioBots extends ComposioKeyAccess {
   }
 
   /** Takes the Composio tool off the bot; its sign-ins stay at Composio for when it's added back. */
-  async removeFromBot(botId: string): Promise<void> {
+  async removeFromBot(botId: string, beforeEffect?: () => void): Promise<void> {
     const cli = await this.deps.cliOf(botId)
     const server = composioServerOf(await readBotToolServers(cli.folder))
+    beforeEffect?.()
     this.waits.cancelAll(botId)
     if (server) {
       await removeBotTool(cli, server.name)

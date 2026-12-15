@@ -43,6 +43,7 @@ export async function applyTidyUpDraft(
     reply: string
     today: string
     signal?: AbortSignal
+    assertCurrent?: () => void
   }
 ): Promise<Applied> {
   const draft = tidyUpDraft(run.reply)
@@ -67,6 +68,7 @@ export async function applyTidyUpOps(
     migration: TidyUpPlan | null
     exempt?: (text: string) => boolean
     signal?: AbortSignal
+    assertCurrent?: () => void
   }
 ): Promise<Applied> {
   const ops = parseTidyUpOps(run.reply)
@@ -116,7 +118,13 @@ function joinedPlans(first: TidyUpPlan | null, then: TidyUpPlan | null): TidyUpP
 
 async function applyTidyUpPlan(
   deps: ApplyDeps,
-  run: { botId: string; folder: string; today: string; signal?: AbortSignal },
+  run: {
+    botId: string
+    folder: string
+    today: string
+    signal?: AbortSignal
+    assertCurrent?: () => void
+  },
   plan: TidyUpPlan,
   migration: TidyUpPlan | null = null
 ): Promise<Applied> {
@@ -129,14 +137,18 @@ async function applyTidyUpPlan(
       botId,
       folder,
       { kind: 'tidy-up' },
-      (file) => (asked = tidyUpChangeFor(plan, file)),
+      (file) => {
+        run.assertCurrent?.()
+        return (asked = tidyUpChangeFor(plan, file))
+      },
       async (willMake) => {
         // What the file will really lose, with the anchors History stores from it: a secret-looking
         // one (added since the run read the file) would make the row non-undoable, so refuse.
         if (plan.groups && willMake.removed.some(looksSecret)) {
           throw new TidyUpRefused(TIDY_UP_FAILURES.changed)
         }
-        await writeTidyUpFiles(deps.fs, folder, plan, willMake, today, written, signal)
+        await writeTidyUpFiles(deps.fs, folder, plan, willMake, today, written, run)
+        run.assertCurrent?.()
       },
       signal
     )
@@ -189,16 +201,18 @@ async function writeTidyUpFiles(
   made: BotMemoryChange,
   today: string,
   written: Map<string, number>,
-  signal?: AbortSignal
+  { signal, assertCurrent }: { signal?: AbortSignal; assertCurrent?: () => void }
 ): Promise<void> {
   const files = tidyUpFileLines(plan, made.removed, today)
   for (const [name, lines] of files) {
     signal?.throwIfAborted()
+    assertCurrent?.()
     const path = join(folder, 'memory', `${name}.md`)
     await fs.makeDirectory(dirname(path))
     signal?.throwIfAborted()
     const before = await fs.readText(path)
     signal?.throwIfAborted()
+    assertCurrent?.()
     const next = tidyUpFileText(name, before, lines)
     if (next === null) {
       continue

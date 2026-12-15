@@ -17,6 +17,7 @@ export const ComposioSetKey = lazyZodSchema(() =>
   z.object({
     key: Text(512),
     botId: BotId.optional(),
+    promptId: z.uuid().optional(),
     app: ComposioSetupAppSchema.optional()
   })
 )
@@ -66,7 +67,9 @@ export const ComposioSetupCard = lazyZodSchema(() =>
     name: Text(100).optional()
   })
 )
-export const ComposioKeyDeclined = lazyZodSchema(() => z.object({ botId: BotId }))
+export const ComposioKeyDeclined = lazyZodSchema(() =>
+  z.object({ botId: BotId, promptId: z.uuid().optional() })
+)
 
 const HookId = Text(200)
 const TriggerSlug = lazyZodSchema(() =>
@@ -75,7 +78,16 @@ const TriggerSlug = lazyZodSchema(() =>
 /** A bot asks for the card that sends a trigger's events to one of its webhooks. */
 /** Remove key; `alsoEvents` turns off every bot's triggers and the project's events too. */
 export const ComposioRemoveKey = lazyZodSchema(() =>
-  z.object({ alsoEvents: z.boolean().optional() }).nullish()
+  z
+    .object({
+      alsoEvents: z.boolean().optional(),
+      project: z
+        .string()
+        .regex(/^[a-f0-9]{16}$/)
+        .optional()
+    })
+    .nullish()
+    .transform((value) => value ?? null)
 )
 
 export const ComposioEventsCard = lazyZodSchema(() =>

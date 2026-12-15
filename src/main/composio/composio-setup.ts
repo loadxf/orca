@@ -1,5 +1,6 @@
 // Composio setup in a bot's chat. The owner starts it from Add connector; the bot explains and asks
 // Orca for the card it needs; the owner's clicks reach the bot as hidden card answers, never bubbles.
+import { randomUUID } from 'node:crypto'
 import {
   composioUserOfBot,
   type ComposioAppSignIn,
@@ -72,7 +73,7 @@ const cardKey = (ref: ComposioSetupCardRef) =>
 
 export class ComposioSetup {
   /** Each bot's last card, so asking again doesn't stack a second copy under the live one. */
-  private readonly lastCard = new Map<string, string>()
+  private readonly lastCard = new Map<string, { key: string; promptId?: string }>()
 
   constructor(
     private readonly composio: Pick<
@@ -111,7 +112,7 @@ export class ComposioSetup {
       }
       const shown = this.writeCard(sessionId, card)
       return {
-        card,
+        card: { ...card, promptId: this.credentialPrompt(botId) },
         message:
           (shown ? '' : ALREADY_SHOWN) +
           (key === 'rejected'
@@ -148,6 +149,7 @@ export class ComposioSetup {
 
   /** Owner: the key card's key was saved, from its dialog. */
   async keyAdded(botId: string, app?: ComposioSetupApp): Promise<void> {
+    this.lastCard.delete(botId)
     const sessionId = this.chat.chatOf(botId)
     this.chat.write(
       sessionId,
@@ -158,7 +160,6 @@ export class ComposioSetup {
       return
     }
     // The app's next card, as the bot would ask for it, then what it shows.
-    this.lastCard.delete(botId)
     const next = await this.card(botId, app, { index: 2, total: 2 })
     await this.chat.tellBot(
       botId,
@@ -169,8 +170,20 @@ export class ComposioSetup {
     )
   }
 
+  credentialPrompt(botId: string): string | undefined {
+    return this.lastCard.get(botId)?.promptId
+  }
+
   /** Owner: Not now on the key card. */
-  async keyDeclined(botId: string): Promise<void> {
+  async keyDeclined(botId: string, beforeEffect?: () => void, expected?: string): Promise<void> {
+    const current = this.credentialPrompt(botId)
+    if ((beforeEffect && !current) || (expected !== undefined && expected !== current)) {
+      throw new Error('The selected bot has no pending credential prompt.')
+    }
+    beforeEffect?.()
+    if (current) {
+      this.lastCard.delete(botId)
+    }
     await this.chat.tellBot(botId, composioSetupAnswerLine('key', 'not now'))
   }
 
@@ -258,11 +271,13 @@ export class ComposioSetup {
 
   /** Writes a card unless it is the bot's last one; true when written. */
   private writeCard(sessionId: string | undefined, ref: ComposioSetupCardRef): boolean {
-    if (this.lastCard.get(ref.botId) === cardKey(ref)) {
+    const key = cardKey(ref)
+    if (this.lastCard.get(ref.botId)?.key === key) {
       return false
     }
-    this.lastCard.set(ref.botId, cardKey(ref))
-    this.chat.write(sessionId, ref)
+    const promptId = ref.card === 'key' ? randomUUID() : undefined
+    this.lastCard.set(ref.botId, { key, promptId })
+    this.chat.write(sessionId, promptId ? { ...ref, promptId } : ref)
     return true
   }
 

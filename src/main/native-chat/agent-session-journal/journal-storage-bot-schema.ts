@@ -299,6 +299,7 @@ export const storedBotStatusNotes = {
       .object({
         botId: z.string(),
         card: z.string(),
+        promptId: z.string().optional(),
         app: z.object({ slug: z.string(), name: z.string() }).optional(),
         hookId: z.string().optional(),
         trigger: z
