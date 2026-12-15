@@ -13,7 +13,7 @@ import {
   subscribeToBotsAndSeen
 } from './activity-inbox'
 import { useLiveAccessRequests } from './use-live-access-requests'
-import { useAssistantApprovals } from '../approvals/assistant-approval-observation'
+import { useAssistantApprovals } from '@/components/fork-assistant/AssistantApprovalService'
 import { useProviderApprovals } from '../approvals/provider-approval-observation'
 import { useActivityWorkerApprovals } from '../approvals/activity-worker-approvals'
 import { useIncomingPairedServerApprovals } from '@/components/bots/use-paired-server-asks'

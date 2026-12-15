@@ -1,170 +1,218 @@
-import { useEffect, useState } from 'react'
-import { waitFor, within } from '@testing-library/react'
+import { useState } from 'react'
 import { defineFixture } from '@/component-fixtures/component-fixture'
 import { useAppStore } from '@/store'
 import { AppRail } from '@/components/app-rail/AppRail'
-import type { AssistantAsk } from '../../../../../shared/fork-assistant/assistant-asks'
+import { AssistantApprovalService } from '@/components/fork-assistant/AssistantApprovalService'
+import { NativeChatAssistantAsks } from '@/components/fork-assistant/AssistantAsksSection'
+import BotActivityPanel from '@/components/bots/BotActivityPanel'
+import { NO_ACTIVITY } from '@/components/bots/use-bot-activity'
+import { publishBots } from '@/lib/bot-catalog-snapshot'
+import {
+  askMatchesScope,
+  type AssistantAsk,
+  type AssistantAskScope
+} from '../../../../../shared/fork-assistant/assistant-asks'
+import type { Bot } from '../../../../../shared/bot-types'
+import { folderWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
 import ActivityInbox from '../inbox/ActivityInbox'
 import SidebarAgentsList from '../sidebar/SidebarAgentsList'
-import { watchAssistantApprovals } from './assistant-approval-observation'
 
-const draft = 'Send the revised pickup schedule and ask the recipient to confirm the new time.'
-const ASK: AssistantAsk = {
-  id: 'ask-41',
-  method: 'assistant.outsideReply',
-  kind: 'send-outside',
-  summary: draft,
-  params: { text: draft },
-  chatSessionId: 'fixture-outside-chat',
-  fingerprint: 'fixture-reply',
-  createdAt: Date.now(),
-  status: 'waiting'
+const BOT: Bot = {
+  id: 'fixture-ranger',
+  name: 'Ranger',
+  hostId: 'local',
+  folder: 'ranger',
+  folderWorkspaceId: 'fw-fixture-ranger',
+  agent: 'claude',
+  avatar: null,
+  paused: false,
+  notifications: { needsPermission: true, taskComplete: true, couldNotFinish: true },
+  members: [],
+  slack: null,
+  linear: null,
+  github: null,
+  chatSessionId: 'fixture-home',
+  createdAt: 1,
+  updatedAt: 1
 }
+const CHAT = 'fixture-outside-chat'
+const DRAFT = 'The pickup moved to 3:30 PM. Please confirm the revised pickup time.'
 
 function setup(): void {
   useAppStore.setState((state) => ({
     settings: state.settings
       ? { ...state.settings, experimentalAppRail: true, experimentalActivityCenter: true }
-      : state.settings,
-    sidebarOpen: true,
-    sidebarBody: 'agents',
-    activeView: 'terminal'
+      : state.settings
   }))
-  const listeners = new Set<() => void>()
-  let waiting: AssistantAsk[] = []
-  const answer = async (): Promise<{ ok: true }> => {
-    waiting = []
-    listeners.forEach((change) => change())
-    return { ok: true }
+  publishBots([BOT])
+  Reflect.set(window.api.runtime, 'call', async ({ method }: { method: string }) => ({
+    id: 'fixture',
+    ok: true,
+    result:
+      method === 'bots.activity'
+        ? { activity: NO_ACTIVITY }
+        : method === 'bots.list'
+          ? { bots: [BOT] }
+          : method === 'bots.items.owner.list'
+            ? { items: [], nextCursor: null }
+            : {},
+    _meta: { runtimeId: 'fixture-local' }
+  }))
+  const ask: AssistantAsk = {
+    id: 'fixture-pickup-draft',
+    method: 'assistant.outsideReply',
+    kind: 'send-outside',
+    summary: DRAFT,
+    params: { kind: 'mail', id: 'msg_fixture', text: DRAFT },
+    chatSessionId: CHAT,
+    origin: { hostId: 'local', botId: BOT.id, sessionId: CHAT },
+    fingerprint: 'reviewed-fixture-reply',
+    createdAt: Date.now(),
+    status: 'waiting'
   }
-  const forkBots = window.api.forkBots
+  const listeners = new Set<() => void>()
+  const fixture = document.documentElement.dataset
+  fixture.approvalReads = '0'
+  fixture.approvalEffects = '0'
+  let pending = false
+  let claimed = false
+  const emit = () => listeners.forEach((change) => change())
+  window.addEventListener('fixture:outstanding-approval', () => {
+    pending = true
+    emit()
+  })
+  const matches = (scope: AssistantAskScope) =>
+    scope.hostId === BOT.hostId &&
+    askMatchesScope(
+      ask,
+      {
+        botId: 'botId' in scope ? scope.botId : BOT.id,
+        ...('sessionId' in scope && { sessionId: scope.sessionId })
+      },
+      BOT.chatSessionId ?? null,
+      BOT.id
+    )
+  const answer = async (id: string, scope: AssistantAskScope, choice: 'approve' | 'decline') => {
+    if (!pending || claimed || id !== ask.id || !matches(scope)) {
+      return { ok: false as const, message: 'Request is no longer waiting in this scope.' }
+    }
+    claimed = true
+    pending = false
+    fixture.approvalDecision = choice
+    emit()
+    await new Promise<void>((resolve) =>
+      window.addEventListener('fixture:approval-settled', () => resolve(), { once: true })
+    )
+    fixture.approvalEffects = choice === 'approve' ? '1' : '0'
+    fixture.approvalSettled = 'true'
+    return { ok: true as const }
+  }
   window.api.forkBots = {
-    ...forkBots,
-    listAsks: async () => waiting,
+    ...window.api.forkBots,
+    listAsks: async (scope) => {
+      fixture.approvalReads = String(Number(fixture.approvalReads) + 1)
+      return pending && matches(scope) ? [ask] : []
+    },
     onChanged: (listener) => {
       listeners.add(listener)
-      if (listeners.size === 1) {
-        window.setTimeout(() => {
-          waiting = [ASK]
-          listeners.forEach((change) => change())
-        }, 100)
-      }
       return () => listeners.delete(listener)
     },
-    approveAsk: answer,
-    declineAsk: answer
+    approveAsk: ({ id, scope, version }) =>
+      version === ask.fingerprint
+        ? answer(id, scope, 'approve')
+        : Promise.resolve({ ok: false, message: 'The draft changed before you approved it.' }),
+    declineAsk: ({ id, scope }) => answer(id, scope, 'decline')
   }
 }
 
-function ApprovalSurface({
-  activity,
-  observe = true
-}: {
-  activity: boolean
-  observe?: boolean
-}): React.JSX.Element {
-  useEffect(() => (observe ? watchAssistantApprovals() : undefined), [observe])
+function NeedsYou(): React.JSX.Element {
   const [tooltip, setTooltip] = useState<HTMLSpanElement | null>(null)
   return (
-    <div className="flex h-[768px] bg-background text-foreground">
-      {activity ? (
-        <div className="flex min-h-0 shrink-0 flex-col">
-          <AppRail listVisible />
-        </div>
-      ) : null}
-      <div className="flex min-w-0 w-full max-w-80 flex-col border-r border-border bg-worktree-sidebar">
-        <h2 className="flex justify-between border-b border-border p-3 text-sm font-semibold">
-          {activity ? 'Activity' : 'Needs You'}
-          <span ref={setTooltip} />
-        </h2>
-        {activity ? (
-          <ActivityInbox />
-        ) : (
-          <SidebarAgentsList
-            readFilter="all"
-            setReadFilter={() => {}}
-            groupBy="status"
-            setGroupBy={() => {}}
-            query=""
-            setQuery={() => {}}
-            badgeTooltipTarget={tooltip}
-          />
-        )}
-      </div>
-    </div>
+    <>
+      <span ref={setTooltip} />
+      <SidebarAgentsList
+        readFilter="all"
+        setReadFilter={() => {}}
+        groupBy="status"
+        setGroupBy={() => {}}
+        query=""
+        setQuery={() => {}}
+        badgeTooltipTarget={tooltip}
+      />
+    </>
   )
 }
 
-export const activityWide = defineFixture({
-  width: 1280,
+function ApprovalSurfaces({ narrow = false }: { narrow?: boolean }): React.JSX.Element {
+  const [shown, setShown] = useState(narrow)
+  return (
+    <AssistantApprovalService>
+      <div className="flex h-[700px] bg-background text-foreground">
+        {!narrow ? (
+          <div className="flex shrink-0 flex-col">
+            <AppRail listVisible />
+          </div>
+        ) : null}
+        {shown ? (
+          <div className="flex min-w-0 flex-1">
+            {!narrow ? (
+              <>
+                <section aria-label="Chat" className="min-w-0 flex-1 border-r border-border">
+                  <h2 className="border-b border-border p-3 text-sm font-semibold">Chat</h2>
+                  <div className="pt-3">
+                    <NativeChatAssistantAsks sessionId={CHAT} />
+                  </div>
+                </section>
+                <section
+                  aria-label="Bot Home"
+                  className="flex min-w-0 flex-1 flex-col border-r border-border"
+                >
+                  <h2 className="border-b border-border p-3 text-sm font-semibold">Bot Home</h2>
+                  <BotActivityPanel />
+                </section>
+              </>
+            ) : null}
+            <section
+              aria-label="Needs You"
+              className="flex min-w-0 flex-1 flex-col border-r border-border"
+            >
+              <h2 className="border-b border-border p-3 text-sm font-semibold">Needs You</h2>
+              <NeedsYou />
+            </section>
+            {!narrow ? (
+              <section aria-label="Activity" className="flex min-w-0 flex-1 flex-col">
+                <h2 className="border-b border-border p-3 text-sm font-semibold">Activity</h2>
+                <ActivityInbox />
+              </section>
+            ) : null}
+          </div>
+        ) : (
+          <button type="button" className="m-auto" onClick={() => setShown(true)}>
+            Show approval surfaces
+          </button>
+        )}
+      </div>
+    </AssistantApprovalService>
+  )
+}
+
+const store = {
+  activeWorktreeId: folderWorkspaceKey(BOT.folderWorkspaceId),
+  sidebarOpen: true,
+  sidebarBody: 'agents',
+  activeView: 'terminal'
+} satisfies Partial<ReturnType<typeof useAppStore.getState>>
+
+export const fourSurfaces = defineFixture({
+  width: 1320,
+  store,
   setup,
-  render: () => <ApprovalSurface activity />,
-  interact: async (frame) => {
-    const row = await within(frame).findByRole('button', { name: /Waiting for your OK/ })
-    row.focus()
-  }
+  render: () => <ApprovalSurfaces />
 })
 
 export const needsYouNarrow = defineFixture({
   width: 300,
+  store,
   setup,
-  render: () => <ApprovalSurface activity={false} />,
-  interact: async (frame) => {
-    const row = await within(frame).findByRole('button', { name: /Waiting for your OK/ })
-    row.focus()
-    row.click()
-    await within(document.body).findByRole('dialog')
-  }
-})
-
-export const activitySettled = defineFixture({
-  width: 340,
-  setup,
-  render: () => <ApprovalSurface activity />,
-  interact: async (frame) => {
-    const row = await within(frame).findByRole('button', { name: /Waiting for your OK/ })
-    row.click()
-    const decline = await within(document.body).findByRole('button', {
-      name: 'Decline'
-    })
-    decline.click()
-    await waitFor(() => {
-      if (row.isConnected) {
-        throw new Error('The decided request is still listed.')
-      }
-    })
-  }
-})
-
-function CrossSurfaceFrame(): React.JSX.Element {
-  useEffect(watchAssistantApprovals, [])
-  return (
-    <div className="flex">
-      <ApprovalSurface activity observe={false} />
-      <ApprovalSurface activity={false} observe={false} />
-    </div>
-  )
-}
-
-export const crossSurfaceSettled = defineFixture({
-  width: 690,
-  setup,
-  render: () => <CrossSurfaceFrame />,
-  interact: async (frame) => {
-    const rows = await within(frame).findAllByRole('button', { name: /Waiting for your OK/ })
-    if (rows.length !== 2) {
-      throw new Error(`Expected a pending request in each surface, saw ${rows.length}.`)
-    }
-    rows[1].click()
-    const decline = await within(document.body).findByRole('button', { name: 'Decline' })
-    decline.click()
-    await waitFor(() => {
-      if (
-        rows.some((row) => row.isConnected) ||
-        /Needs You: 1|New activity/.test(frame.textContent ?? '')
-      ) {
-        throw new Error('The decided request still appears in a list or badge.')
-      }
-    })
-  }
+  render: () => <ApprovalSurfaces narrow />
 })

@@ -35,6 +35,7 @@ it('scopes identical asks and keeps unbound legacy drafts from sending', async (
   ] as const) {
     expect(invoke('listAsks', true, scopeFor(sessionId))).toMatchObject([{ id: ask.id }])
   }
+  expect(invoke('listAsks', true, { ...scopeFor(OUTSIDE), botId: WILLY_ID })).toEqual([])
   await expect(
     invoke('approveAsk', true, { id: outside.id, scope: scopeFor(OUTSIDE), version: 'stale' })
   ).resolves.toMatchObject({ ok: false })
@@ -61,7 +62,7 @@ it('scopes identical asks and keeps unbound legacy drafts from sending', async (
     { id: legacy.id, approvalUnavailable: expect.stringContaining('Check the original') }
   ])
   await expect(
-    invoke('approveAsk', true, { id: legacy.id, scope: homeScope })
+    invoke('approveAsk', true, { id: legacy.id, scope: homeScope, version: legacy.fingerprint })
   ).resolves.toMatchObject({
     ok: false
   })

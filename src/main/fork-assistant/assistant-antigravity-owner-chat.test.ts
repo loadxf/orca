@@ -53,7 +53,8 @@ import {
   willy
 } from './assistant-owner-chat-rpc.test-fixture'
 import type { BotRequestRecord } from '../bots/bot-request-view'
-import { waitingAsks } from './assistant-ask-store'
+import { readAsks, waitingAsks } from './assistant-ask-store'
+import { setOutsideTurnsRuntime, watchAssistantOutsideTurns } from './assistant-outside-turns'
 
 const THREAD = 'existing-agy-thread'
 const PROMPT = 'session/prompt'
@@ -401,6 +402,73 @@ it('asks which mail to answer after distinct outside deliveries in one tab', asy
   }
 })
 
+it('publishes an outside draft and rejects it after a direct reply from the verified owner turn', async () => {
+  const chat = await openAntigravityHome(OUTSIDE)
+  setOutsideTurnsRuntime(runtime)
+  watchAssistantOutsideTurns()
+  const marker = Promise.withResolvers<void>()
+  const unsubscribe = chat.rig.host.subscribeTurnCompletions({
+    id: 'owner-marker-fixture',
+    emit: (event) => {
+      if (event.type === 'completion' && event.completion.assistantOwnerInput) {
+        marker.resolve()
+      }
+    }
+  })
+  const respond = (child: FakeAcpChild, index: number, text: string) =>
+    child.agent.notify('session/update', {
+      sessionId: `outside-thread-${index}`,
+      update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text } }
+    })
+  try {
+    const question = await deliverOutsideQuestion(chat, 'Dispatch', 'Is the pickup confirmed?')
+    const outside = await chat.opened(0, question.operation)
+    respond(outside.child, 0, 'BEGIN REPLY\nThe pickup is confirmed.\nEND REPLY')
+    outside.finish()
+    await eventually(() => expect(waitingAsks(store)).toHaveLength(1))
+    await outsideTurnSettled(chat)
+    const [draft] = waitingAsks(store)
+    expect(draft).toMatchObject({
+      origin: { hostId: 'local', botId: WILLY_ID, sessionId: OUTSIDE },
+      draftTurn: { destinationKey: question.message.id }
+    })
+    const invoke = assistantAskIpc()
+    const scope = { hostId: 'local', sessionId: OUTSIDE }
+    expect(invoke('listAsks', true, scope)).toMatchObject([{ id: draft.id }])
+    const owner = await chat.opened(
+      1,
+      await chat.send(DESKTOP_RPC_CALLER, false, false, 'Reply that pickup was rescheduled.')
+    )
+    const body = 'Pickup was rescheduled.'
+    await expect(
+      call(
+        'orchestration.reply',
+        { id: question.message.id, body },
+        OUTSIDE,
+        LOCAL_CLI_RPC_CALLER,
+        OUTSIDE,
+        owner.token
+      )
+    ).resolves.toMatchObject({ ok: true, result: { message: { body } } })
+    respond(owner.child, 1, 'BEGIN REPLY\nA second reply was never requested.\nEND REPLY')
+    owner.finish()
+    await marker.promise
+    expect(invoke('listAsks', true, scope)).toEqual([])
+    await expect(
+      invoke('approveAsk', true, { id: draft.id, version: draft.fingerprint, scope })
+    ).resolves.toMatchObject({ ok: false })
+    expect(readAsks(store).map(({ id, status }) => ({ id, status }))).toEqual([
+      { id: draft.id, status: 'failed' }
+    ])
+    expect(
+      db.db.prepare('SELECT body FROM messages WHERE reply_to = ?').all(question.message.id)
+    ).toEqual([{ body }])
+  } finally {
+    unsubscribe()
+    await chat.close()
+  }
+})
+
 it('keeps Antigravity owner input and outside input in different provider contexts of one tab', async () => {
   const chat = await openAntigravityHome(OUTSIDE)
   try {
@@ -576,9 +644,10 @@ it('resumes the actual Antigravity adapter for queued owner turns and revokes th
     const update = vi.spyOn(runtime.bots, 'update').mockResolvedValue(antigravityWilly)
     const approve = assistantAskIpc()
     const ask = waitingAsks(store)[0]!
-    await expect(approve('approveAsk', false, { id: ask.id })).resolves.toMatchObject({ ok: false })
+    const review = { id: ask.id, version: ask.fingerprint }
+    await expect(approve('approveAsk', false, review)).resolves.toMatchObject({ ok: false })
     expect(update).not.toHaveBeenCalled()
-    await expect(approve('approveAsk', true, { id: ask.id })).resolves.toEqual({ ok: true })
+    await expect(approve('approveAsk', true, review)).resolves.toEqual({ ok: true })
     expect(update).toHaveBeenCalledExactlyOnceWith(WILLY_ID, { permissionMode: 'ask' })
     await expect(
       call('bots.update', { botId: WILLY_ID, updates: { permissionMode: 'auto' } }, WILLY)

@@ -25,6 +25,10 @@ function publish(next: ReadonlySet<string>) {
 
 const getBusy = () => busy
 
+export function useAssistantAskBusy(): ReadonlySet<string> {
+  return useSyncExternalStore(subscribe, getBusy)
+}
+
 export async function answerAssistantAsk(
   scope: AssistantAskScope,
   { id, fingerprint }: Pick<AssistantAsk, 'id' | 'fingerprint'>,
@@ -58,7 +62,7 @@ export function useAssistantAsks(scope: AssistantAskScope | null) {
     failed: boolean
   }>()
   const [retry, setRetry] = useState(0)
-  const currentBusy = useSyncExternalStore(subscribe, getBusy)
+  const currentBusy = useAssistantAskBusy()
   useEffect(() => {
     const requestScope: AssistantAskScope | null = sessionId
       ? { hostId: 'local', sessionId }
@@ -94,6 +98,7 @@ export function useAssistantAsks(scope: AssistantAskScope | null) {
       )
     }
     const stop = api.onChanged(refresh)
+    const stopBusy = subscribe(refresh)
     window.addEventListener('focus', refresh)
     refresh()
     return () => {
@@ -101,8 +106,9 @@ export function useAssistantAsks(scope: AssistantAskScope | null) {
       window.clearTimeout(expiryTimer)
       window.removeEventListener('focus', refresh)
       stop()
+      stopBusy()
     }
-  }, [scopeKey, botId, sessionId, retry, currentBusy])
+  }, [scopeKey, botId, sessionId, retry])
 
   return {
     asks: read?.key === scopeKey ? read.asks : EMPTY_ASKS,

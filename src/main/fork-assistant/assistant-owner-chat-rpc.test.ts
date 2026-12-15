@@ -126,7 +126,8 @@ describe('the assistant in a verified owner turn', () => {
     ).toMatchObject({
       ok: false
     })
-    const approving = invoke('approveAsk', true, inChat)
+    await expect(invoke('approveAsk', true, inChat)).resolves.toMatchObject({ ok: false })
+    const approving = invoke('approveAsk', true, { ...inChat, version: permissions?.fingerprint })
     expect(invoke('declineAsk', true, { id })).toMatchObject({ ok: false })
     await expect(approving).resolves.toEqual({ ok: true })
     expect(update).toHaveBeenCalledExactlyOnceWith(WILLY_ID, { permissionMode: 'ask' })
@@ -601,9 +602,10 @@ describe('the assistant in a verified owner turn', () => {
       ok: true,
       result: { heldForOwner: { askId: expect.any(String) } }
     })
-    await expect(invoke('approveAsk', true, { id: waitingAsks(store)[0]?.id })).resolves.toEqual({
-      ok: true
-    })
+    const [pending] = waitingAsks(store)
+    await expect(
+      invoke('approveAsk', true, { id: pending?.id, version: pending?.fingerprint })
+    ).resolves.toEqual({ ok: true })
     expect(turn.opener).toMatchObject({ origin: 'took-over', tookOver: { goal: 'Review changes' } })
     const response = await startProjectWorker(WILLY, `id:${ASSIGNED}`)
     expect(launch, JSON.stringify(response)).toHaveBeenCalledExactlyOnceWith(

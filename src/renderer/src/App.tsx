@@ -16,6 +16,7 @@ import AccountSwitchDialog from './components/provider-accounts/account-switch/A
 import { UnreadDockBadgeSync } from './attention/unread/UnreadDockBadgeSync'
 import { isWebClientLocation } from './app-shell/platform/web-client-location'
 import { AppBackgroundServices } from './app-shell/AppBackgroundServices'
+import { AssistantApprovalService } from './components/fork-assistant/AssistantApprovalService'
 import { AppRootSurfaces } from './app-shell/AppRootSurfaces'
 import { AppWorkspaceShell } from './app-shell/AppWorkspaceShell'
 import { WindowControls } from './app-shell/chrome/WindowControls'
@@ -121,11 +122,13 @@ function App(): React.JSX.Element {
               <UnreadDockBadgeSync floatingTerminalOpen={floatingWorkspace.open} />
             )}
             <SpaceWindowStatePublisher />
-            <AppWorkspaceShell layout={layout} floatingWorkspace={floatingWorkspace} />
-            <AppRootSurfaces
-              floatingWorkspace={floatingWorkspace}
-              onboardingGate={onboardingGate}
-            />
+            <AssistantApprovalService>
+              <AppWorkspaceShell layout={layout} floatingWorkspace={floatingWorkspace} />
+              <AppRootSurfaces
+                floatingWorkspace={floatingWorkspace}
+                onboardingGate={onboardingGate}
+              />
+            </AssistantApprovalService>
             <BrowserWebAuthnAccountDialog />
             <BrowserExtensionInstallDialog />
           </LinkRoutingPreferenceDialogProvider>

@@ -56,6 +56,9 @@ function askScope(runtime: OrcaRuntimeService, raw: unknown) {
   if (!raw || typeof raw !== 'object' || !('hostId' in raw) || raw.hostId !== 'local') {
     return null
   }
+  if ('sessionId' in raw === 'botId' in raw) {
+    return null
+  }
   const id = 'sessionId' in raw ? raw.sessionId : 'botId' in raw ? raw.botId : null
   if (typeof id !== 'string' || id.length === 0 || id.length > 256) {
     return null
@@ -245,6 +248,9 @@ export function registerAssistantAskHandlers(
     }
     const matches = askScope(runtime, args.scope)
     const version = 'version' in args ? args.version : undefined
+    if (choice === 'approve' && typeof version !== 'string') {
+      return { ok: false, message: 'Review the current request before approving it.' }
+    }
     if (
       choice === 'approve' &&
       matches &&
@@ -259,7 +265,9 @@ export function registerAssistantAskHandlers(
         choice,
         undefined,
         undefined,
-        (row) => matches(row) && (version === undefined || version === row.fingerprint)
+        (row) =>
+          matches(row) &&
+          ((choice === 'decline' && version === undefined) || version === row.fingerprint)
       )
     if (!ask) {
       return { ok: false, message: 'This request is no longer available here.' }

@@ -8,7 +8,7 @@ import {
 import { getWorktreeExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import { chatPaneKeySessionId } from '../../../../../shared/agent-session/view/chat-pane-address'
 import type { AgentPaneThread } from '../threads/activity-thread-types'
-import { useAssistantApprovals } from './assistant-approval-observation'
+import { useAssistantApprovals } from '@/components/fork-assistant/AssistantApprovalService'
 import { providerApprovalSessionKey, useProviderApprovals } from './provider-approval-observation'
 import { AssistantApprovalRow } from './AssistantApprovalRow'
 import { PairedApprovalRow } from './PairedApprovalRow'
@@ -111,8 +111,8 @@ export function ActivityApprovalRows({
 }): React.JSX.Element {
   return (
     <>
-      {approvals.assistant.map((ask) => (
-        <AssistantApprovalRow key={`assistant:${ask.id}`} ask={ask} />
+      {approvals.assistant.map(({ ask, scope }) => (
+        <AssistantApprovalRow key={`assistant:${ask.id}`} ask={ask} scope={scope} />
       ))}
       {approvals.provider.map((approval) => (
         <ProviderApprovalRow

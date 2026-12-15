@@ -1,30 +1,30 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { ShieldCheck } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { useTranslate } from '@/i18n/use-translate'
-import type { AssistantAsk } from '../../../../../shared/fork-assistant/assistant-asks'
+import type {
+  AssistantAsk,
+  AssistantAskScope
+} from '../../../../../shared/fork-assistant/assistant-asks'
 import { ActivityInboxRow } from '../inbox/ActivityInboxRow'
-import { answerAssistantApproval } from './assistant-approval-observation'
+import { AssistantAskRows } from '@/components/fork-assistant/AssistantAsksSection'
+import {
+  answerAssistantAsk,
+  useAssistantAskBusy
+} from '@/components/fork-assistant/use-assistant-asks'
 
-export function AssistantApprovalRow({ ask }: { ask: AssistantAsk }): React.JSX.Element {
+export function AssistantApprovalRow({
+  ask,
+  scope
+}: {
+  ask: AssistantAsk
+  scope: AssistantAskScope
+}): React.JSX.Element {
   const t = useTranslate()
   const [open, setOpen] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const busy = useAssistantAskBusy()
   const title = t('fork.assistant.asks.title', 'Waiting for your OK')
-  const decide = (approve: boolean): void => {
-    setBusy(true)
-    setError(null)
-    void answerAssistantApproval(ask, approve)
-      .catch((failure) => {
-        const message = failure instanceof Error ? failure.message : String(failure)
-        setError(message)
-        toast.error(message)
-      })
-      .finally(() => setBusy(false))
-  }
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <ActivityInboxRow
@@ -37,29 +37,37 @@ export function AssistantApprovalRow({ ask }: { ask: AssistantAsk }): React.JSX.
         selected={open}
         popupExpanded={open}
         dialogTrigger
-        onOpen={() => {
-          setError(null)
-        }}
+        onOpen={() => setOpen(true)}
       />
-      <DialogContent surface="security" scrollable>
+      <DialogContent surface="security" scrollable aria-describedby={undefined}>
         <DialogTitle>{title}</DialogTitle>
-        <DialogDescription className="break-words">{ask.summary}</DialogDescription>
-        <pre className="max-h-60 overflow-auto whitespace-pre-wrap wrap-anywhere rounded-md bg-muted p-3 font-mono text-xs scrollbar-sleek">
-          {`${ask.method}\n${JSON.stringify(ask.params, null, 2)}`}
-        </pre>
-        {error ? (
-          <p role="alert" className="break-words text-sm text-destructive">
-            {error}
-          </p>
-        ) : null}
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button variant="ghost" disabled={busy} onClick={() => decide(false)}>
-            {t('fork.assistant.asks.decline', 'Decline')}
-          </Button>
-          <Button disabled={busy} onClick={() => decide(true)}>
-            {t('fork.assistant.asks.approve', 'Approve')}
-          </Button>
-        </div>
+        <AssistantAskRows
+          asks={[ask]}
+          busy={busy}
+          onAnswer={(request, choice) => {
+            void answerAssistantAsk(scope, request, choice).then(
+              (result) => {
+                if (!result.ok) {
+                  toast.error(result.message)
+                  return
+                }
+                setOpen(false)
+                toast.success(
+                  choice === 'approve'
+                    ? t('fork.assistant.asks.approved', 'Approved')
+                    : t('fork.assistant.asks.declined', 'Declined')
+                )
+              },
+              () =>
+                toast.error(
+                  t(
+                    'fork.assistant.asks.answerFailed',
+                    'Could not confirm the decision. Check the current requests before trying again.'
+                  )
+                )
+            )
+          }}
+        />
       </DialogContent>
     </Dialog>
   )
