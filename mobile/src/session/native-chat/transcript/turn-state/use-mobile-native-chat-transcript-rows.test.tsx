@@ -196,3 +196,64 @@ it('keeps the request card off the bar its folded answer mail still draws', () =
     { id: 'note-2t', bar: false }
   ])
 })
+
+// The page list keeps its row renderer while the reader scrolls, so a fold during the hold must not
+// collapse a row whose held margins still join it; the held and fresh snapshots each agree.
+const twoMails: NativeChatMessage[] = [
+  { ...rows[0]!, id: 'request-held' },
+  ...['held-mail-1', 'held-mail-2'].map((messageId, at) => ({
+    ...rows[1]!,
+    id: `answer-held-${at}`,
+    from: {
+      kind: 'agent' as const,
+      senders: [],
+      orchestration: {
+        message: 'mail-notice' as const,
+        mailbox: 'bot-willy',
+        dispatchId: null,
+        messages: [{ messageId, runId: `run-held-${at}`, from: 'bot-librarian' }]
+      }
+    }
+  })),
+  { ...rows[2]!, id: 'note-held' }
+]
+type Snapshot = ReturnType<typeof useMobileNativeChatTurnDisclosure>
+let snapshot: Snapshot | null = null
+
+function HeldHarness() {
+  snapshot = useMobileNativeChatTurnDisclosure({
+    messages: twoMails,
+    enabled: true,
+    isWorking: false,
+    settledTurns: new Map(),
+    scopeKey: 'held'
+  })
+  return null
+}
+
+function drawnRows({ listMessages, resolveRow }: Snapshot) {
+  return listMessages.map((message, index) => {
+    const row = resolveRow(index, message)
+    return { id: message.id, join: row.activityJoin, folded: row.foldedIntoRequest }
+  })
+}
+
+it("reads a held row's fold and its joins from one snapshot", () => {
+  act(() => {
+    renderer = create(createElement(HeldHarness))
+  })
+  const held = snapshot!
+  act(() => foldMobileBotRequestMail(['held-mail-1', 'held-mail-2']))
+  expect(drawnRows(held)).toEqual([
+    { id: 'request-held', join: 'below', folded: false },
+    { id: 'answer-held-0', join: 'both', folded: false },
+    { id: 'answer-held-1', join: 'both', folded: false },
+    { id: 'note-held', join: 'above', folded: false }
+  ])
+  expect(drawnRows(snapshot!)).toEqual([
+    { id: 'request-held', join: 'below', folded: false },
+    { id: 'answer-held-0', join: undefined, folded: true },
+    { id: 'answer-held-1', join: undefined, folded: true },
+    { id: 'note-held', join: 'above', folded: false }
+  ])
+})

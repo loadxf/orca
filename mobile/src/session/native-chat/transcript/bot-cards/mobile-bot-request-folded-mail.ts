@@ -31,21 +31,29 @@ function foldedIntoBotRequest(from: AgentMessageSource | undefined): boolean {
   return mail.length > 0 && mail.every((messageId) => folded.has(messageId))
 }
 
-/** Whether every message a mail card points at is shown on a request card. */
-export function useMobileFoldedIntoBotRequest(from: AgentMessageSource | undefined): boolean {
+function agentMailFrom(message: NativeChatMessage): AgentMessageSource | undefined {
+  return message.role === 'user' || message.agentStart ? message.from : undefined
+}
+
+/** The agent mail a row draws (`from`), and whether a request card shows it instead (`folded`).
+ *  `transcript`: the fold the transcript read with the row's joins, which a held page keeps. */
+export function useMobileRowAgentMail(
+  message: NativeChatMessage,
+  transcript?: boolean
+): { from: AgentMessageSource | undefined; folded: boolean } {
+  const from = agentMailFrom(message)
   // The row's own answer is the snapshot, so a fold elsewhere re-renders no other row.
-  return useSyncExternalStore(
+  const live = useSyncExternalStore(
     subscribe,
     () => foldedIntoBotRequest(from),
     () => false
   )
+  return { from, folded: transcript ?? live }
 }
 
 /** Whether a transcript row is mail folded into a request card, which the row then draws as nothing. */
 export function mobileRowFoldedIntoBotRequest(message: NativeChatMessage): boolean {
-  return foldedIntoBotRequest(
-    message.role === 'user' || message.agentStart ? message.from : undefined
-  )
+  return foldedIntoBotRequest(agentMailFrom(message))
 }
 
 /** Grows with each fold, so a reader of `mobileRowFoldedIntoBotRequest` knows to read again. */

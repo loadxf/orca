@@ -20,7 +20,7 @@ import { nativeChatWorkRunEntries } from '../../../../../../src/shared/native-ch
 import { MobileNativeChatTurnStatus } from './MobileNativeChatTurnStatus'
 import { MobileNativeChatNoticeRow } from '../notices/MobileNativeChatNoticeRow'
 import { mobileNativeChatBotCardRow } from '../bot-cards/mobile-native-chat-bot-card-row'
-import { useMobileFoldedIntoBotRequest } from '../bot-cards/mobile-bot-request-folded-mail'
+import { useMobileRowAgentMail } from '../bot-cards/mobile-bot-request-folded-mail'
 import { MobileNativeChatTookOverRow } from '../MobileNativeChatBotRowNotes'
 import { MobileNativeChatPullRequestEventLine } from './MobileNativeChatPullRequestEventLine'
 import { mobileNativeChatBotItemRow } from './MobileNativeChatBotItemNoteRow'
@@ -70,6 +70,7 @@ function MobileNativeChatMessageImpl({
   trailingRun,
   workRun,
   joinsWorkRun = false,
+  foldedIntoRequest: transcriptFold,
   foldedAway = false,
   openReasoning,
   structuredActivityUi = false,
@@ -106,6 +107,7 @@ function MobileNativeChatMessageImpl({
   // The run’s first row draws all members; later members render no duplicate activity.
   workRun?: readonly Chat.NativeChatMessage[]
   joinsWorkRun?: boolean
+  foldedIntoRequest?: boolean
   foldedAway?: boolean
   openReasoning?: ReadonlySet<string>
   structuredActivityUi?: boolean
@@ -126,8 +128,7 @@ function MobileNativeChatMessageImpl({
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
   const { shown: message, showFull, recovery } = useMobileNativeChatFullMessage(rowMessage)
-  const agentFrom = message.role === 'user' || message.agentStart ? message.from : undefined
-  const foldedIntoRequest = useMobileFoldedIntoBotRequest(agentFrom)
+  const { from: agentFrom, folded } = useMobileRowAgentMail(message, transcriptFold)
   const isUser = message.role === 'user' && !agentFrom
   const isReasoning = message.role === 'reasoning'
   const { prose, tools: blocksOfTools } = splitNativeChatBlocks(message.blocks)
@@ -205,7 +206,7 @@ function MobileNativeChatMessageImpl({
       {turnStatusAbove ? null : statusRow}
     </>
   )
-  const botRow = mobileNativeChatBotCardRow(message, rowId, fontScale, foldedIntoRequest, styles)
+  const botRow = mobileNativeChatBotCardRow(message, rowId, fontScale, folded, styles)
   if (botRow) {
     // A turn whose only row is one of these (Finalize's hidden review) still shows its status bar.
     return withStatus(botRow)

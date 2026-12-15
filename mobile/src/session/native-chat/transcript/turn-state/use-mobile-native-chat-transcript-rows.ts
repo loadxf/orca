@@ -157,6 +157,8 @@ export function useMobileNativeChatTranscriptRows({
   workRuns: MobileNativeChatWorkRuns
   /** Activity rows that touch another, past rows this projection hides. */
   activityJoins: ReadonlyMap<number, NativeChatActivityJoin>
+  /** Mail rows a bot-request card shows, which draw nothing. */
+  requestFolded: ReadonlySet<number>
 } {
   const fold = useMemo(
     () =>
@@ -199,6 +201,16 @@ export function useMobileNativeChatTranscriptRows({
     [enabled, liveReasoningId, receipts, rows, turnKeys, undrawnRows]
   )
   const requestFolds = useMobileBotRequestFoldCount()
+  // Read with the joins, so a held page draws each row's fold and margins from one snapshot.
+  const requestFolded = useMemo(
+    () =>
+      new Set(
+        requestFolds > 0
+          ? rows.flatMap((row, index) => (mobileRowFoldedIntoBotRequest(row) ? [index] : []))
+          : []
+      ),
+    [requestFolds, rows]
+  )
   const activityJoins = useMemo(() => {
     const barSides = enabled
       ? mobileNativeChatBarSides({ bars, quiet, active, activeTurnKey }, completedByTurn)
@@ -211,7 +223,7 @@ export function useMobileNativeChatTranscriptRows({
         workRuns.joined.has(index) ||
         quiet?.ids.has(rows[index]!.id) === true ||
         undrawnRows.has(index) ||
-        (requestFolds > 0 && mobileRowFoldedIntoBotRequest(rows[index]!)),
+        requestFolded.has(index),
       (index) => ({
         above: barSides.get(index) === 'above',
         below: barSides.get(index) === 'below' || turnDiffs.get(rows[index]!.id) !== undefined
@@ -225,11 +237,11 @@ export function useMobileNativeChatTranscriptRows({
     enabled,
     fold,
     quiet,
-    requestFolds,
+    requestFolded,
     rows,
     turnDiffs,
     undrawnRows,
     workRuns
   ])
-  return { fold, trailingRunIndex, workRuns, activityJoins }
+  return { fold, trailingRunIndex, workRuns, activityJoins, requestFolded }
 }
