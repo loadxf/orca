@@ -1,17 +1,16 @@
 // Post-review persisted journal activity verification for Get Status sweeps.
 import { agentJournalSubmissionKey } from '../../shared/agent-session/journal/agent-session-journal-item-key'
 import { readAgentJournalTurn } from '../../shared/agent-session/lifecycle/records/agent-session-turn-record'
+import type { JournalSqlReads } from '../native-chat/agent-session-journal/journal-sql-reads'
 import type { FinishReviewHost, NativeFinishReviewTurn } from './fork-finish-chat'
 
-/** Checks persisted journal state after a finish review turn to detect any subsequent user/bot
- *  submission, live unsettled send, newer turn, or missing/reset epoch. Fails closed (`true`) when
- *  the review submission itself can no longer be verified in the journal. */
-export async function hasPostReviewJournalActivity(
-  host: FinishReviewHost,
-  sessionId: string,
+/** Checks a bound journal reader (safe inside `journal.readInOrder`) for any submission, live
+ *  unsettled send, newer turn, or missing/reset epoch after the finish review turn. Fails closed
+ *  (`true`) when the review submission itself can no longer be verified in the journal. */
+export async function hasPostReviewJournalActivityFromReads(
+  reads: Pick<JournalSqlReads, 'submission' | 'input' | 'item'>,
   reviewTurn: NativeFinishReviewTurn
 ): Promise<boolean> {
-  const reads = await host.journalReads(sessionId)
   const reviewSubmission = await reads.submission(reviewTurn.clientMessageId)
   if (!reviewSubmission) {
     return true
@@ -60,4 +59,15 @@ export async function hasPostReviewJournalActivity(
     }
   }
   return false
+}
+
+/** Checks persisted journal state after a finish review turn to detect any subsequent user/bot
+ *  submission, live unsettled send, newer turn, or missing/reset epoch. Fails closed (`true`) when
+ *  the review submission itself can no longer be verified in the journal. */
+export async function hasPostReviewJournalActivity(
+  host: FinishReviewHost,
+  sessionId: string,
+  reviewTurn: NativeFinishReviewTurn
+): Promise<boolean> {
+  return hasPostReviewJournalActivityFromReads(await host.journalReads(sessionId), reviewTurn)
 }

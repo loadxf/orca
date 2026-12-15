@@ -85,6 +85,7 @@ export async function installOnJournal(
     ...(deps.assertQueuedMessageAllowed
       ? { assertQueuedMessageAllowed: deps.assertQueuedMessageAllowed }
       : {}),
+    ...(deps.isSessionArchived ? { isSessionArchived: deps.isSessionArchived } : {}),
     ...(deps.idleSweep ? { idleSweep: deps.idleSweep } : {}),
     probeOwner: createStructuredAgentSessionOwnerProbe(deps.hostId),
     probeOwners: createStructuredAgentSessionOwnerProbes(deps.hostId),

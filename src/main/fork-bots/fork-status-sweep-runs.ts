@@ -5,6 +5,7 @@ import {
   STATUS_SWEEP_MAX_WAIT_MS,
   type ForkStatusSweepRunInput,
   type ForkStatusSweepRunProgress,
+  type ForkStatusSweepRunResult,
   type ForkStatusSweepRunState,
   type ForkStatusSweepStatusInput
 } from '../../shared/fork-bots/fork-status-sweep'
@@ -25,6 +26,7 @@ const MAX_RETAINED_RUNS = 20
 type TrackedSweepRun = {
   state: ForkStatusSweepRunState
   waiters: Set<() => void>
+  promise: Promise<ForkStatusSweepRunResult>
 }
 
 function errorCodeOf(message: string, fallback: string): string {
@@ -67,72 +69,91 @@ export class StatusSweepRunRegistry {
     }
 
     const runId = randomUUID()
-    const entry: TrackedSweepRun = {
-      state: {
-        runId,
-        status: 'running',
-        revision: 1,
-        startedAt: deps.now(),
-        finishedAt: null,
-        caller: authorized,
-        progress: { completed: 0, total: null, dispatched: 0 }
-      },
-      waiters: new Set()
+    const waiters = new Set<() => void>()
+    const state: ForkStatusSweepRunState = {
+      runId,
+      status: 'running',
+      revision: 1,
+      startedAt: deps.now(),
+      finishedAt: null,
+      caller: authorized,
+      progress: { completed: 0, total: null, dispatched: 0 }
     }
+
+    const wakeWaiters = (): void => {
+      for (const wake of waiters) {
+        wake()
+      }
+      waiters.clear()
+    }
+
+    const onProgress = (progress: ForkStatusSweepRunProgress): void => {
+      if (state.status !== 'running') {
+        return
+      }
+      state.progress = { ...progress }
+      state.revision += 1
+      wakeWaiters()
+    }
+
+    const promise = runStatusSweep(runtime, caller, input, deps, { runId, onProgress }).then(
+      (result) => {
+        state.status = 'completed'
+        state.finishedAt = result.finishedAt
+        state.progress = {
+          completed: result.counts.totalAccounted,
+          total: result.inventory.totalSeen,
+          dispatched: result.counts.dispatched
+        }
+        state.result = result
+        state.revision += 1
+        if (this.activeRunId === runId) {
+          this.activeRunId = null
+        }
+        wakeWaiters()
+        return result
+      },
+      (error: unknown) => {
+        const message = error instanceof Error ? error.message : String(error)
+        state.status = 'failed'
+        state.finishedAt = deps.now()
+        state.error = {
+          code: errorCodeOf(message, 'status_sweep_failed'),
+          message
+        }
+        state.revision += 1
+        if (this.activeRunId === runId) {
+          this.activeRunId = null
+        }
+        wakeWaiters()
+        throw error
+      }
+    )
+    // Callers using start()+status() read errors via status(); suppress unhandled rejection warnings.
+    void promise.catch(() => undefined)
+
+    const entry: TrackedSweepRun = { state, waiters, promise }
     this.activeRunId = runId
     this.latestRunId = runId
     this.runs.set(runId, entry)
     this.pruneOldRuns()
 
-    const wakeWaiters = (): void => {
-      for (const wake of entry.waiters) {
-        wake()
-      }
-      entry.waiters.clear()
-    }
-
-    const onProgress = (progress: ForkStatusSweepRunProgress): void => {
-      if (entry.state.status !== 'running') {
-        return
-      }
-      entry.state.progress = { ...progress }
-      entry.state.revision += 1
-      wakeWaiters()
-    }
-
-    void runStatusSweep(runtime, caller, input, deps, { runId, onProgress }).then(
-      (result) => {
-        entry.state.status = 'completed'
-        entry.state.finishedAt = result.finishedAt
-        entry.state.progress = {
-          completed: result.counts.totalAccounted,
-          total: result.inventory.totalSeen,
-          dispatched: result.counts.dispatched
-        }
-        entry.state.result = result
-        entry.state.revision += 1
-        if (this.activeRunId === runId) {
-          this.activeRunId = null
-        }
-        wakeWaiters()
-      },
-      (error: unknown) => {
-        const message = error instanceof Error ? error.message : String(error)
-        entry.state.status = 'failed'
-        entry.state.finishedAt = deps.now()
-        entry.state.error = {
-          code: errorCodeOf(message, 'status_sweep_failed'),
-          message
-        }
-        entry.state.revision += 1
-        if (this.activeRunId === runId) {
-          this.activeRunId = null
-        }
-        wakeWaiters()
-      }
-    )
-
     return snapshotOf(entry.state)
+  }
+
+  /** Runs a status sweep synchronously while enforcing the single-active-run registry invariant. */
+  async run(
+    runtime: OrcaRuntimeService,
+    caller: ForkCaller,
+    input: ForkStatusSweepRunInput = {},
+    deps: StatusSweepDeps = runtimeStatusSweepDeps(runtime)
+  ): Promise<ForkStatusSweepRunResult> {
+    const started = this.start(runtime, caller, input, deps)
+    const entry = this.runs.get(started.runId)
+    if (!entry) {
+      throw new Error(`${STATUS_SWEEP_RUN_NOT_FOUND}: status sweep run ${started.runId} not found.`)
+    }
+    return await entry.promise
   }
 
   async status(
@@ -203,6 +224,16 @@ const defaultRegistry = new StatusSweepRunRegistry()
 
 export function createStatusSweepRunRegistry(maxRetained?: number): StatusSweepRunRegistry {
   return new StatusSweepRunRegistry(maxRetained)
+}
+
+export function runTrackedStatusSweep(
+  runtime: OrcaRuntimeService,
+  caller: ForkCaller,
+  input: ForkStatusSweepRunInput = {},
+  deps: StatusSweepDeps = runtimeStatusSweepDeps(runtime),
+  registry: StatusSweepRunRegistry = defaultRegistry
+): Promise<ForkStatusSweepRunResult> {
+  return registry.run(runtime, caller, input, deps)
 }
 
 export function startStatusSweepRun(

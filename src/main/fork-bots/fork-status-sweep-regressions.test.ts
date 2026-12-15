@@ -22,6 +22,7 @@ import {
   previewStatusSweep,
   runStatusSweep
 } from './fork-status-sweep'
+import { listConfiguredRemoteHosts } from './fork-status-sweep-deps'
 import { hasPostReviewJournalActivity } from './fork-status-sweep-post-review-activity'
 import {
   STATUS_SWEEP_ALREADY_RUNNING,
@@ -185,8 +186,19 @@ describe('status sweep review regressions (real persistence, readback, dispatch,
         journalsById.set(nextSessionId, nextJournal)
       },
       showTab: async () => undefined,
-      closeChat: async (id) => {
+      closeChat: async (id, closeOptions) => {
+        if (closeOptions?.admitClose) {
+          const admitted = await closeOptions.admitClose({
+            sessionId: id,
+            state: 'idle',
+            reads: journalsById.get(id)?.reads
+          })
+          if (!admitted) {
+            return { stopped: false, refusedByAdmission: true, reason: 'Close refused in lane.' }
+          }
+        }
         closedSessions.push(id)
+        closeOptions?.afterStoppedInLane?.()
         return { stopped: true }
       },
       dropUnreadMail: async () => undefined
@@ -288,11 +300,7 @@ describe('status sweep review regressions (real persistence, readback, dispatch,
         kind: 'answered',
         reply: 'ALL_COMPLETE',
         verdict: parseFinishReviewReply('ALL_COMPLETE'),
-        reviewTurn: {
-          clientMessageId: reviewClientId,
-          dispatchedAt,
-          completedAt: SWEEP_TEST_NOW + 5000
-        }
+        reviewTurn: { clientMessageId: reviewClientId }
       }
     })
 
@@ -302,15 +310,20 @@ describe('status sweep review regressions (real persistence, readback, dispatch,
       hasPostReviewActivity: (
         host: FinishReviewHost,
         sessionId: string,
-        reviewTurn: { clientMessageId: string; dispatchedAt: number; completedAt: number }
+        reviewTurn: { clientMessageId: string }
       ) => hasPostReviewJournalActivity(host, sessionId, reviewTurn),
       readChatArchive: (chatId: string) => readChatArchiveRecord(chatId, forkStore),
-      archiveChat: (sessionId: string, chatId: string) =>
+      archiveChat: (
+        sessionId: string,
+        chatId: string,
+        options?: Parameters<typeof h.deps.archiveChat>[2]
+      ) =>
         archiveChatSessionAuthorized(fakeRuntime, sessionId, {
           store: forkStore,
           chatId,
           now: h.deps.now(),
-          resetHomeChat: (botId) => homeChats.reset(botId)
+          ...(options?.admitArchive ? { admitArchive: options.admitArchive } : {}),
+          resetHomeChat: (botId, resetOptions) => homeChats.reset(botId, resetOptions)
         })
     }
 
@@ -586,5 +599,148 @@ describe('status sweep review regressions (real persistence, readback, dispatch,
     const retrievedAgain = await registry.status(UNUSED_RUNTIME, OWNER_CALLER, {}, h.deps)
     expect(retrievedAgain.runId).toBe(started.runId)
     expect(retrievedAgain.result?.counts.confirmed_autoarchived).toBe(3)
+  })
+
+  it('prevents synchronous tracked runs (bots.fork.runStatusSweep path) from overlapping active tracked runs in either direction', async () => {
+    const chatId = '13131313-1111-4111-8111-111111111111'
+    const h = createSweepFixtureHarness([
+      makeSweepFixtureRecord({
+        sessionId: chatId,
+        workspaceId: 'wt-n2',
+        workspaceKind: 'git-worktree',
+        lastActiveAt: SWEEP_TEST_NOW - 20 * HOUR_MS
+      })
+    ])
+
+    let releaseFirst: (() => void) | undefined
+    const firstEntered = new Promise<void>((resolve) => {
+      h.executeReview.mockImplementationOnce(async (_host, sessionId) => {
+        resolve()
+        await new Promise<void>((done) => {
+          releaseFirst = done
+        })
+        return {
+          kind: 'answered',
+          reply: 'ALL_COMPLETE',
+          verdict: parseFinishReviewReply('ALL_COMPLETE'),
+          reviewTurn: h.makeReviewTurn(sessionId)
+        }
+      })
+    })
+
+    const registry = createStatusSweepRunRegistry()
+    const started = registry.start(UNUSED_RUNTIME, OWNER_CALLER, {}, h.deps)
+    await firstEntered
+
+    // A synchronous runStatusSweep call through the registry cannot overlap an active tracked run.
+    await expect(registry.run(UNUSED_RUNTIME, OWNER_CALLER, {}, h.deps)).rejects.toThrow(
+      STATUS_SWEEP_ALREADY_RUNNING
+    )
+    expect(h.executeReview).toHaveBeenCalledTimes(1)
+
+    releaseFirst?.()
+    let settled = started
+    while (settled.status === 'running') {
+      settled = await registry.status(
+        UNUSED_RUNTIME,
+        OWNER_CALLER,
+        { runId: started.runId, afterRevision: settled.revision, waitMs: 2000 },
+        h.deps
+      )
+    }
+    expect(settled.status).toBe('completed')
+
+    // Reverse direction: while a synchronous registry.run is active, start() and a second run() are refused.
+    h.archives.clear()
+    h.setClock(SWEEP_TEST_NOW + 20 * HOUR_MS)
+    let releaseSync: (() => void) | undefined
+    const syncEntered = new Promise<void>((resolve) => {
+      h.executeReview.mockImplementationOnce(async (_host, sessionId) => {
+        resolve()
+        await new Promise<void>((done) => {
+          releaseSync = done
+        })
+        return {
+          kind: 'answered',
+          reply: 'ALL_COMPLETE',
+          verdict: parseFinishReviewReply('ALL_COMPLETE'),
+          reviewTurn: h.makeReviewTurn(sessionId)
+        }
+      })
+    })
+
+    const syncRunPromise = registry.run(UNUSED_RUNTIME, OWNER_CALLER, {}, h.deps)
+    await syncEntered
+
+    expect(() => registry.start(UNUSED_RUNTIME, OWNER_CALLER, {}, h.deps)).toThrow(
+      STATUS_SWEEP_ALREADY_RUNNING
+    )
+    await expect(registry.run(UNUSED_RUNTIME, OWNER_CALLER, {}, h.deps)).rejects.toThrow(
+      STATUS_SWEEP_ALREADY_RUNNING
+    )
+
+    releaseSync?.()
+    const syncResult = await syncRunPromise
+    expect(syncResult.runId).toMatch(/^[0-9a-f-]{36}$/i)
+    expect(syncResult.counts.confirmed_autoarchived).toBe(1)
+  })
+
+  it('degrades remote-host discovery failures to remote_host_inventory_unavailable without aborting preview, run, or partial source discovery', async () => {
+    const localChatId = '14141414-1111-4111-8111-111111111111'
+    const h = createSweepFixtureHarness([
+      makeSweepFixtureRecord({
+        sessionId: localChatId,
+        workspaceId: 'wt-local-n3',
+        workspaceKind: 'git-worktree',
+        lastActiveAt: SWEEP_TEST_NOW - 20 * HOUR_MS
+      })
+    ])
+    const throwingDeps = {
+      ...h.deps,
+      listRemoteHosts: async () => {
+        throw new Error('ssh registry crashed')
+      }
+    }
+
+    const preview = await previewStatusSweep(UNUSED_RUNTIME, OWNER_CALLER, {}, throwingDeps)
+    expect(preview.inventory.eligible).toBe(1)
+    expect(preview.unavailableScopes).toContainEqual({
+      scope: 'remote_hosts',
+      code: 'remote_host_inventory_unavailable',
+      reason: expect.stringContaining('ssh registry crashed')
+    })
+
+    const run = await runStatusSweep(UNUSED_RUNTIME, OWNER_CALLER, {}, throwingDeps)
+    expect(run.counts.confirmed_autoarchived).toBe(1)
+    expect(run.unavailableScopes).toContainEqual({
+      scope: 'remote_hosts',
+      code: 'remote_host_inventory_unavailable',
+      reason: expect.stringContaining('ssh registry crashed')
+    })
+
+    // Real listConfiguredRemoteHosts isolates individual throwing sub-sources and retains healthy ones.
+    const partialRuntimeStub = {
+      requireStore: () => ({
+        getSshTargets: () => [{ id: 'box-ok', label: 'Healthy SSH Box' }],
+        getRepos: () => {
+          throw new Error('repos table locked')
+        },
+        getProjectHostSetups: () => {
+          throw new Error('host setups corrupt')
+        }
+      })
+    }
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: listConfiguredRemoteHosts only reads runtime.requireStore().
+    const partialRuntime = partialRuntimeStub as unknown as OrcaRuntimeService
+    const partial = await listConfiguredRemoteHosts(partialRuntime)
+    expect(partial.hosts).toContainEqual({
+      hostId: 'ssh:box-ok',
+      label: 'Healthy SSH Box',
+      kind: 'ssh_host'
+    })
+    expect(partial.unavailableReason).toContain('repos unavailable (repos table locked)')
+    expect(partial.unavailableReason).toContain(
+      'project host setups unavailable (host setups corrupt)'
+    )
   })
 })

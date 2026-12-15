@@ -9,7 +9,10 @@ import type {
 } from '../../../../shared/agent-session/agent-session-wire'
 import { admitAndRunAgentSessionMutation } from './structured-agent-session-mutation-admission'
 import type { StructuredAgentSessionMutationContext } from './structured-agent-session-mutation-context'
-import { sendPreparation } from './structured-agent-session-send-preparation'
+import {
+  sendPreparation,
+  structuredAgentSessionSendBlock
+} from './structured-agent-session-send-preparation'
 import { runAfterRewindStart } from './structured-agent-session-ready-operation'
 
 import type { ReadyOperationSelection } from './structured-agent-session-operation-child'
@@ -125,6 +128,13 @@ async function clearUnderSerialize(
       rerunWhenReplayMissing: () => true,
       run: async (ctx) => {
         const record = store.requireWritableRecord(sessionId)
+        const archivedBlock = structuredAgentSessionSendBlock(
+          record,
+          context.deps.isSessionArchived
+        )
+        if (archivedBlock) {
+          return archivedBlock
+        }
         const blocked = await conversationCommandBlocked(
           ctx,
           record,

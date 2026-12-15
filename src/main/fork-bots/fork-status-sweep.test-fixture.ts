@@ -198,11 +198,7 @@ export function createSweepFixtureHarness(initialRecords: AgentSessionConversati
     }
   } as unknown as FinishReviewHost
 
-  const makeReviewTurn = (
-    sessionId: string,
-    dispatchedAt = clock,
-    completedAt = clock + 1000
-  ): NativeFinishReviewTurn => {
+  const makeReviewTurn = (sessionId: string, dispatchedAt = clock): NativeFinishReviewTurn => {
     reviewCounter += 1
     const clientMessageId = `review-${sessionId}-${reviewCounter}`
     const existing = recordsById.get(sessionId)
@@ -218,13 +214,13 @@ export function createSweepFixtureHarness(initialRecords: AgentSessionConversati
         }
       })
     }
-    return { clientMessageId, dispatchedAt, completedAt }
+    return { clientMessageId }
   }
 
   const executeReview = vi.fn<StatusSweepDeps['executeReview']>(async (_host, sessionId) => {
     const dispatchedAt = clock
     clock += 1000
-    const reviewTurn = makeReviewTurn(sessionId, dispatchedAt, clock)
+    const reviewTurn = makeReviewTurn(sessionId, dispatchedAt)
     return {
       kind: 'answered',
       reply: 'ALL_COMPLETE',

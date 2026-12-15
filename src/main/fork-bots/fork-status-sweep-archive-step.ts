@@ -7,10 +7,17 @@ import type {
   ForkStatusSweepReviewEvidence,
   ForkStatusSweepRunChat
 } from '../../shared/fork-bots/fork-status-sweep'
+import type { StructuredAgentSessionCloseWork } from '../native-chat/agent-session-wire/termination/structured-agent-session-close-work'
 import { clearedInto } from '../runtime/orchestration/addressing/session-lineage/structured-session-lineage'
-import type { FinishReviewHost, NativeFinishReviewTurn } from './fork-finish-chat'
+import { ArchiveAbortedByActivityError, type ArchiveAdmitVerdict } from './fork-chat-archive'
+import {
+  hasUnsettledQueuedCardsFromReads,
+  type FinishReviewHost,
+  type NativeFinishReviewTurn
+} from './fork-finish-chat'
 import type { StatusSweepDeps } from './fork-status-sweep-deps'
 import { isChatArchivedNow } from './fork-status-sweep-eligibility'
+import { hasPostReviewJournalActivityFromReads } from './fork-status-sweep-post-review-activity'
 
 export type SweepArchiveStepResult = {
   chat: ForkStatusSweepRunChat
@@ -132,10 +139,74 @@ export async function archiveAfterVerifiedReview(args: {
     }
   }
 
+  const evaluateInLaneArchiveAdmission = async (
+    work: StructuredAgentSessionCloseWork
+  ): Promise<ArchiveAdmitVerdict> => {
+    if (isChatArchivedNow(deps, chatId, sessionId)) {
+      return 'already_archived'
+    }
+    if (work.sessionId !== sessionId || work.state !== 'idle' || !work.reads) {
+      return 'concurrent_activity'
+    }
+    const latestRecord = deps.sessionRecords()?.getRecord(sessionId) ?? null
+    if (!latestRecord || clearedInto(latestRecord) !== null) {
+      return 'concurrent_activity'
+    }
+    if (
+      !deps.isChatIdle(host, sessionId) ||
+      (await hasPostReviewJournalActivityFromReads(work.reads, reviewTurn)) ||
+      (await hasUnsettledQueuedCardsFromReads(work.reads)) ||
+      deps.hasActiveChildWorkers(chatId, sessionId)
+    ) {
+      return 'concurrent_activity'
+    }
+    return 'admit'
+  }
+
   let archived: { sessionId: string; chatId: string; archivedAt: number }
   try {
-    archived = await deps.archiveChat(sessionId, chatId)
+    archived = await deps.archiveChat(sessionId, chatId, {
+      admitArchive: evaluateInLaneArchiveAdmission
+    })
   } catch (error) {
+    if (error instanceof ArchiveAbortedByActivityError) {
+      if (error.skipReason === 'already_archived') {
+        const existingArchive = deps.readChatArchive(chatId)
+        return {
+          skipStage: 'before_archive',
+          chat: {
+            ...entryBase,
+            outcome: 'skipped',
+            skipReason: 'already_archived',
+            reason: 'Chat was already archived before sweep archive step.',
+            recheck: recheckSummary,
+            reviewEvidence,
+            archiveConfirmation: makeArchiveConfirmation({
+              attempted: false,
+              confirmed: false,
+              archivedAfterReadback: existingArchive !== null,
+              chatId,
+              sessionId,
+              archivedAt: existingArchive?.archivedAt ?? null,
+              verifiedAt: deps.now()
+            })
+          }
+        }
+      }
+      return {
+        skipStage: 'before_archive',
+        chat: {
+          ...entryBase,
+          outcome: 'skipped',
+          skipReason: 'concurrent_activity',
+          reason:
+            'Skipped archive after review: concurrent activity or queued work arrived before archive committed.',
+          recheck: recheckSummary,
+          reviewEvidence,
+          archiveConfirmation: notArchived()
+        }
+      }
+    }
     const message = error instanceof Error ? error.message : String(error)
     const readback = deps.readChatArchive(chatId)
     return {

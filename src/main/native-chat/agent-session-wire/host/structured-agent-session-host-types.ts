@@ -232,6 +232,8 @@ export type StructuredAgentSessionHostDeps = {
     subscribeAccounts?: (changed: () => void) => () => void
   }
   assertQueuedMessageAllowed?: (sessionId: string, messageId: string) => void
+  /** Refuses fresh sends/commands on archived chats until unarchived. */
+  isSessionArchived?: (sessionId: string) => boolean
   startupLimits?: Partial<StructuredAgentSessionStartupLimits>
   /** Absent means no dispatch ownership. */
   hasOpenDispatch?: (

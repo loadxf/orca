@@ -1,4 +1,8 @@
-import type { StructuredAgentSessionCloseWork } from '../../../native-chat/agent-session-wire/termination/structured-agent-session-close-work'
+import {
+  guardedCloseLaneOptions,
+  type StructuredAgentSessionCloseAdmit,
+  type StructuredAgentSessionCloseLaneOptions
+} from '../../../native-chat/agent-session-wire/termination/structured-agent-session-close-work'
 import type { StructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-host'
 import { getStructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { OrcaRuntimeService } from '../../orca-runtime'
@@ -13,6 +17,7 @@ import {
 export type StructuredAgentSessionCloseOutcome = {
   stopped: boolean
   closeAttempted: boolean
+  refusedByAdmission?: boolean
   reason?: string
   /** The close cut a start whose acquire had not returned: true once that start has ended and its
    *  exit is proven, false when it ended without that proof. */
@@ -34,12 +39,12 @@ export type StructuredSessionSurface = {
   >
 }
 
-export type StructuredAgentSessionCloseOptions = {
+export type StructuredAgentSessionCloseOptions = StructuredAgentSessionCloseLaneOptions & {
   runtime?: StructuredSessionSurfaceRuntime
   surface?: StructuredSessionSurface | null
   afterClose?: () => void
   // Last word in the session lane before Stop.
-  admitClose?: (work: StructuredAgentSessionCloseWork) => boolean
+  admitClose?: StructuredAgentSessionCloseAdmit
 }
 
 export async function closeStructuredAgentSessionChild(
@@ -69,11 +74,15 @@ export async function closeStructuredAgentSessionChild(
       sessionId,
       'evict',
       admitClose
-        ? (work) => {
-            admitted = admitClose(work)
+        ? async (work) => {
+            admitted = await admitClose(work)
             return admitted
           }
-        : undefined
+        : undefined,
+      guardedCloseLaneOptions(
+        options,
+        () => admitted && !startingOrWindingDown() && structuredSessionCloseSettled(sessionId)
+      )
     )
   } catch (error) {
     closeFailure = error instanceof Error ? error.message : String(error)
@@ -102,6 +111,7 @@ export async function closeStructuredAgentSessionChild(
     return {
       stopped: false,
       closeAttempted: true,
+      ...(!admitted ? { refusedByAdmission: true } : {}),
       reason:
         closeFailure ??
         observeStructuredSession(sessionId).reason ??

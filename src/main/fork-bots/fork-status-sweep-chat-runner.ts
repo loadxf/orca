@@ -161,7 +161,6 @@ export async function runSweepForChat(args: {
 
     const execution = await deps.executeReview(host, sessionId, {
       timeoutMs,
-      now: deps.now,
       beforeDispatch: async () => {
         if (isChatArchivedNow(deps, chatId, sessionId)) {
           return 'chat_archived_concurrently: chat was archived before dispatch.'

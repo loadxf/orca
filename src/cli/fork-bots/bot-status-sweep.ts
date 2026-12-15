@@ -8,8 +8,7 @@ import {
   type ForkStatusSweepPreviewResult,
   type ForkStatusSweepRunInput,
   type ForkStatusSweepRunResult,
-  type ForkStatusSweepRunState,
-  type ForkStatusSweepStatusInput
+  type ForkStatusSweepRunState
 } from '../../shared/fork-bots/fork-status-sweep'
 import {
   getOptionalNumberFlag,
@@ -17,14 +16,19 @@ import {
   getOptionalStringFlag,
   getRepeatedStringFlag
 } from '../arguments/flags'
-import type { CommandHandler, HandlerContext } from '../dispatch/dispatch'
+import type { CommandHandler } from '../dispatch/dispatch'
 import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
+import {
+  pollStatusSweepToTerminal,
+  statusSweepRecoveryCommand,
+  type StatusSweepPollOptions
+} from './bot-status-sweep-polling'
+
+export { pollStatusSweepToTerminal, statusSweepRecoveryCommand, type StatusSweepPollOptions }
 
 const PREVIEW_RPC_TIMEOUT_MS = 60_000
 const START_RPC_TIMEOUT_MS = 60_000
-const STATUS_POLL_WAIT_MS = 25_000
-const STATUS_POLL_RPC_TIMEOUT_MS = 45_000
 const HOUR_MS = 60 * 60 * 1000
 
 function isSweepChatKind(value: string): value is ForkStatusSweepChatKind {
@@ -177,69 +181,6 @@ export function formatStatusSweepRunState(state: ForkStatusSweepRunState): strin
   }
   const total = state.progress.total === null ? 'listing' : String(state.progress.total)
   return `Status sweep run ${state.runId} running: ${state.progress.completed}/${total} chats accounted (${state.progress.dispatched} dispatched).`
-}
-
-async function pollStatusSweepToTerminal(
-  client: HandlerContext['client'],
-  initial:
-    | {
-        kind: 'started'
-        response: Awaited<ReturnType<HandlerContext['client']['call']>> & {
-          result: ForkStatusSweepRunState
-        }
-      }
-    | { kind: 'lookup'; runId?: string }
-): Promise<{
-  response: Awaited<ReturnType<HandlerContext['client']['call']>>
-  state: ForkStatusSweepRunState
-}> {
-  let lastResponse: Awaited<ReturnType<HandlerContext['client']['call']>>
-  let state: ForkStatusSweepRunState
-  if (initial.kind === 'started') {
-    lastResponse = initial.response
-    state = initial.response.result
-  } else {
-    const params: ForkStatusSweepStatusInput = {
-      ...(initial.runId ? { runId: initial.runId } : {}),
-      waitMs: STATUS_POLL_WAIT_MS
-    }
-    const fetched = await client.call<ForkStatusSweepRunState>(
-      'bots.fork.statusSweepStatus',
-      params,
-      { timeoutMs: STATUS_POLL_RPC_TIMEOUT_MS }
-    )
-    lastResponse = fetched
-    state = fetched.result
-  }
-  while (state.status === 'running') {
-    const polled = await client.call<ForkStatusSweepRunState>(
-      'bots.fork.statusSweepStatus',
-      {
-        runId: state.runId,
-        afterRevision: state.revision,
-        waitMs: STATUS_POLL_WAIT_MS
-      },
-      { timeoutMs: STATUS_POLL_RPC_TIMEOUT_MS }
-    )
-    lastResponse = polled
-    state = polled.result
-  }
-  if (state.status === 'failed') {
-    throw new RuntimeClientError(
-      state.error?.code ?? 'status_sweep_failed',
-      state.error?.message ?? `Status sweep run ${state.runId} failed.`
-    )
-  }
-  if (state.status !== 'completed' || !state.result) {
-    throw new RuntimeClientError(
-      'status_sweep_incomplete',
-      `Status sweep run ${state.runId} ended in unexpected state (${state.status}) without a report.`
-    )
-  }
-  return {
-    response: lastResponse,
-    state
-  }
 }
 
 export const FORK_BOT_STATUS_SWEEP_HANDLERS: Record<string, CommandHandler> = {

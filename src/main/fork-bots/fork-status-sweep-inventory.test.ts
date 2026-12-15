@@ -294,11 +294,22 @@ describe('status sweep preview, cutoff boundaries, and exclusions', () => {
     expect(reasonById.get(emptyId)).toBe('empty_chat')
     expect(reasonById.get(remoteId)).toBe('other_host')
 
-    for (const chat of preview.chats) {
-      expect(chat.title.length).toBeGreaterThan(0)
-      expect(chat.botName !== null || chat.workspaceId !== null).toBe(true)
-      expect(chat.reason.length).toBeGreaterThan(0)
-    }
+    const chatById = new Map(preview.chats.map((c) => [c.chatId, c]))
+    expect(chatById.get(archivedId)).toMatchObject({
+      title: 'Already archived chat',
+      botName: 'Builder',
+      reason: 'Chat is already archived.'
+    })
+    expect(chatById.get(remoteId)).toMatchObject({
+      title: 'Remote agent chat',
+      workspaceId: 'wt-remote',
+      reason: expect.stringContaining('ssh:remote-box')
+    })
+    expect(chatById.get(protectedId)).toMatchObject({
+      title: 'Group room member session',
+      botName: 'Builder',
+      reason: expect.stringContaining('bot group room member')
+    })
     expect(preview.unavailableScopes).toContainEqual(
       expect.objectContaining({
         scope: 'remote_execution_hosts',

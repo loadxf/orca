@@ -12,7 +12,11 @@ import {
 import { clearedInto } from '../runtime/orchestration/addressing/session-lineage/structured-session-lineage'
 import { createStructuredSessionReachContext } from '../runtime/orchestration/mailbox/routing/structured-session-mail-address'
 import type { FinishReviewHost } from './fork-finish-chat'
-import { buildRootResolver, type StatusSweepDeps } from './fork-status-sweep-deps'
+import {
+  buildRootResolver,
+  type RemoteHostScopeListing,
+  type StatusSweepDeps
+} from './fork-status-sweep-deps'
 import {
   classifyChatRecord,
   evaluateRecordEligibility,
@@ -48,7 +52,13 @@ export async function buildSweepInventory(args: {
     }
   }
 
-  const remoteScope = await deps.listRemoteHosts()
+  let remoteScope: RemoteHostScopeListing
+  try {
+    remoteScope = await deps.listRemoteHosts()
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    remoteScope = { hosts: [], unavailableReason: message }
+  }
   const appendRemoteHostScopes = () => {
     if (remoteScope.hosts.length > 0) {
       unavailableScopes.push({

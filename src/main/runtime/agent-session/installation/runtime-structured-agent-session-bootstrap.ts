@@ -41,6 +41,8 @@ import type { OrchestrationDb } from '../../orchestration/db/orchestration-db'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import type { RuntimeStore } from '../../construction/runtime-store-contract'
 import { hostAntigravityChatCanSwitchAccount } from '../../../antigravity/antigravity-chat-can-switch-account'
+import { isChatArchived } from '../../../fork-bots/fork-chat-archive'
+import { createChatOrcaSessionIdResolver } from '../../orchestration/addressing/session-lineage/canonical-orca-session-id'
 import type { StructuredAgentSessionStatusSink } from '../../../native-chat/agent-session-wire/observations/structured-agent-session-status-ownership'
 
 type StructuredHostDeps = Exclude<
@@ -215,6 +217,10 @@ export async function ensureRuntimeStructuredAgentSessionHost(
       conversationNaming: nameChat,
       suggestedReplies: suggestReplies,
       onSessionTabHidden: (sessionId) => context.onStructuredSessionTabHidden(sessionId),
+      isSessionArchived: (sessionId) => {
+        const chatId = createChatOrcaSessionIdResolver()(sessionId)
+        return isChatArchived(chatId) || (chatId !== sessionId && isChatArchived(sessionId))
+      },
       queuedAgentMessageOwed: (sessionId, from) => context.structuredChatMailOwed(sessionId, from),
       assertNoTerminalWriter: (record) => context.assertStructuredChatAcquireAdmissible(record),
       attentionDelivery: createStructuredAttentionMobileDelivery({

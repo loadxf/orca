@@ -96,7 +96,7 @@ export function sendStructuredAgentSessionTurn(
         ...plan,
         run: async (ctx) => {
           const record = context.deps.store.getRecord(ctx.sessionId)
-          const blocked = structuredAgentSessionSendBlock(record)
+          const blocked = structuredAgentSessionSendBlock(record, context.deps.isSessionArchived)
           if (blocked) {
             return blocked
           }

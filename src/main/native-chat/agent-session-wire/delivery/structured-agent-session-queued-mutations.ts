@@ -117,9 +117,12 @@ export function sendQueuedStructuredAgentMessage(
       // Send-now overrides working/FIFO/stored holds, preserving stronger gates.
       const record = context.deps.store.getRecord(ctx.sessionId)
       const work = await contextStructuredAgentSessionCurrentWork(ctx)
-      const hold = structuredQueueHold({ record, work })
+      const hold = structuredQueueHold({ record, work }, context.deps.isSessionArchived)
       if (hold === 'blocked') {
-        return structuredAgentSessionSendBlock(record) ?? invalid('This conversation cannot send.')
+        return (
+          structuredAgentSessionSendBlock(record, context.deps.isSessionArchived) ??
+          invalid('This conversation cannot send.')
+        )
       }
       if (hold === 'prompt') {
         return invalid('Answer the pending request before sending this message.')

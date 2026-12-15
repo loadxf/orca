@@ -43,8 +43,12 @@ import { switchChatModel } from '../../../fork-bots/fork-switch-model'
 import { handoffChatToBot } from '../../../fork-bots/fork-handoff-chat'
 import { finishChat } from '../../../fork-bots/fork-finish-chat'
 import { unarchiveChatSession } from '../../../fork-bots/fork-chat-archive'
-import { previewStatusSweep, runStatusSweep } from '../../../fork-bots/fork-status-sweep'
-import { getStatusSweepRun, startStatusSweepRun } from '../../../fork-bots/fork-status-sweep-runs'
+import { previewStatusSweep } from '../../../fork-bots/fork-status-sweep'
+import {
+  getStatusSweepRun,
+  runTrackedStatusSweep,
+  startStatusSweepRun
+} from '../../../fork-bots/fork-status-sweep-runs'
 import { defineMethod } from '../core'
 import { forkSettingsOf } from './fork-bots-settings-methods'
 import { assertForkReadsChat } from './fork-bots-read-access'
@@ -145,7 +149,7 @@ export const FORK_BOTS_CONTINUE_METHODS = [
     permission: 'workspace',
     params: ForkStatusSweepRunParams,
     handler: (params, context): Promise<ForkStatusSweepRunResult> =>
-      runStatusSweep(context.runtime, forkCallerOf(context), params)
+      runTrackedStatusSweep(context.runtime, forkCallerOf(context), params)
   }),
   defineMethod({
     name: 'bots.fork.startStatusSweep',

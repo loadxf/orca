@@ -8,6 +8,7 @@ import { findCommandSpec, isCommandGroup } from '../arguments/args'
 import { formatGroupHelp } from '../discovery/help'
 import { COMMAND_SPECS } from '../specs'
 import type { HandlerContext } from '../dispatch/dispatch'
+import { RuntimeClientError, RuntimeRpcFailureError } from '../runtime/connection/types'
 import {
   FORK_BOT_STATUS_SWEEP_HANDLERS,
   formatStatusSweepPreview,
@@ -15,7 +16,9 @@ import {
   formatStatusSweepRunState,
   parseStatusSweepCommonParams,
   parseStatusSweepRunParams,
-  parseStatusSweepStatusParams
+  parseStatusSweepStatusParams,
+  pollStatusSweepToTerminal,
+  statusSweepRecoveryCommand
 } from './bot-status-sweep'
 
 const PREVIEW_RESULT: ForkStatusSweepPreviewResult = {
@@ -141,9 +144,18 @@ afterEach(() => {
 describe('orca bot status-sweep CLI spec, flags, and handlers', () => {
   it('registers preview, run, and status specs under the bot status-sweep command group', () => {
     expect(isCommandGroup(COMMAND_SPECS, ['bot', 'status-sweep'])).toBe(true)
-    expect(findCommandSpec(COMMAND_SPECS, ['bot', 'status-sweep', 'preview'])).toBeDefined()
-    expect(findCommandSpec(COMMAND_SPECS, ['bot', 'status-sweep', 'run'])).toBeDefined()
-    expect(findCommandSpec(COMMAND_SPECS, ['bot', 'status-sweep', 'status'])).toBeDefined()
+    expect(findCommandSpec(COMMAND_SPECS, ['bot', 'status-sweep', 'preview'])).toMatchObject({
+      path: ['bot', 'status-sweep', 'preview'],
+      allowedFlags: expect.arrayContaining(['kind', 'session', 'dormant-hours'])
+    })
+    expect(findCommandSpec(COMMAND_SPECS, ['bot', 'status-sweep', 'run'])).toMatchObject({
+      path: ['bot', 'status-sweep', 'run'],
+      allowedFlags: expect.arrayContaining(['timeout-seconds'])
+    })
+    expect(findCommandSpec(COMMAND_SPECS, ['bot', 'status-sweep', 'status'])).toMatchObject({
+      path: ['bot', 'status-sweep', 'status'],
+      allowedFlags: expect.arrayContaining(['run-id', 'wait'])
+    })
     const help = formatGroupHelp(COMMAND_SPECS, ['bot', 'status-sweep'])
     expect(help).toContain('preview')
     expect(help).toContain('run')
@@ -315,5 +327,163 @@ describe('orca bot status-sweep CLI spec, flags, and handlers', () => {
     expect(formatStatusSweepRun(RUN_RESULT)).toContain('1 confirmed_autoarchived')
     expect(formatStatusSweepRunState(runningState2)).toContain('3/5 chats accounted')
     expect(formatStatusSweepRunState(completedState)).toContain('1 confirmed_autoarchived')
+  })
+
+  it('recovers from transient poll errors with bounded retry and preserves the final report', async () => {
+    const runId = 'run-transient-retry'
+    const runResultWithId: ForkStatusSweepRunResult = { ...RUN_RESULT, runId }
+    const runningState: ForkStatusSweepRunState = {
+      runId,
+      status: 'running',
+      revision: 1,
+      startedAt: RUN_RESULT.startedAt,
+      finishedAt: null,
+      caller: PREVIEW_RESULT.caller,
+      progress: { completed: 0, total: 1, dispatched: 0 }
+    }
+    const completedState: ForkStatusSweepRunState = {
+      ...runningState,
+      status: 'completed',
+      revision: 2,
+      finishedAt: RUN_RESULT.finishedAt,
+      progress: { completed: 1, total: 1, dispatched: 1 },
+      result: runResultWithId
+    }
+
+    let pollAttempts = 0
+    const sleeps: number[] = []
+    const call = vi.fn(async (method: string) => {
+      expect(method).toBe('bots.fork.statusSweepStatus')
+      pollAttempts += 1
+      if (pollAttempts === 1) {
+        throw new RuntimeClientError('runtime_timeout', 'Timed out waiting for status poll.')
+      }
+      if (pollAttempts === 2) {
+        throw new RuntimeClientError('runtime_unavailable', 'Transient IPC blip.')
+      }
+      return {
+        id: 'poll-ok',
+        ok: true as const,
+        result: completedState,
+        _meta: { runtimeId: 'rt-1' }
+      }
+    })
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: pollStatusSweepToTerminal only invokes client.call.
+    const client = { call } as unknown as HandlerContext['client']
+
+    const settled = await pollStatusSweepToTerminal(
+      client,
+      {
+        kind: 'started',
+        response: { id: 'start-1', ok: true, result: runningState, _meta: { runtimeId: 'rt-1' } }
+      },
+      {
+        maxConsecutiveRetries: 3,
+        retryBaseMs: 100,
+        sleep: async (ms) => {
+          sleeps.push(ms)
+        }
+      }
+    )
+
+    expect(pollAttempts).toBe(3)
+    expect(sleeps).toEqual([100, 200])
+    expect(settled.state.status).toBe('completed')
+    expect(settled.state.result?.runId).toBe(runId)
+    expect(settled.state.result?.counts.confirmed_autoarchived).toBe(1)
+  })
+
+  it('surfaces runId and exact recovery command when transient poll retries exhaust or a non-retryable poll error occurs', async () => {
+    const runId = 'run-exhausted-42'
+    const recoveryCommand = statusSweepRecoveryCommand(runId)
+    expect(recoveryCommand).toBe(
+      'orca bot status-sweep status --run-id run-exhausted-42 --wait --json'
+    )
+
+    const runningState: ForkStatusSweepRunState = {
+      runId,
+      status: 'running',
+      revision: 1,
+      startedAt: RUN_RESULT.startedAt,
+      finishedAt: null,
+      caller: PREVIEW_RESULT.caller,
+      progress: { completed: 0, total: 2, dispatched: 0 }
+    }
+
+    let transientCalls = 0
+    const transientClientStub = {
+      call: async () => {
+        transientCalls += 1
+        throw new Error('runtime_timeout: poll timed out')
+      }
+    }
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: pollStatusSweepToTerminal only invokes client.call.
+    const transientClient = transientClientStub as unknown as HandlerContext['client']
+
+    let caughtTransient: unknown
+    try {
+      await pollStatusSweepToTerminal(
+        transientClient,
+        {
+          kind: 'started',
+          response: { id: 'start-1', ok: true, result: runningState, _meta: { runtimeId: 'rt-1' } }
+        },
+        { maxConsecutiveRetries: 2, retryBaseMs: 10, sleep: async () => undefined }
+      )
+    } catch (error) {
+      caughtTransient = error
+    }
+
+    expect(transientCalls).toBe(3)
+    expect(caughtTransient).toBeInstanceOf(RuntimeClientError)
+    if (!(caughtTransient instanceof RuntimeClientError)) {
+      throw new Error('Expected RuntimeClientError for exhausted transient poll retries')
+    }
+    expect(caughtTransient.code).toBe('runtime_timeout')
+    expect(caughtTransient.message).toContain(runId)
+    expect(caughtTransient.message).toContain(recoveryCommand)
+    expect(caughtTransient.data).toMatchObject({
+      runId,
+      recoveryCommand,
+      nextSteps: [recoveryCommand]
+    })
+
+    let nonRetryableCalls = 0
+    const nonRetryableClientStub = {
+      call: async () => {
+        nonRetryableCalls += 1
+        throw new RuntimeRpcFailureError({
+          id: 'poll-err',
+          ok: false,
+          error: { code: 'status_sweep_run_not_found', message: 'Run missing after restart' }
+        })
+      }
+    }
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: pollStatusSweepToTerminal only invokes client.call.
+    const nonRetryableClient = nonRetryableClientStub as unknown as HandlerContext['client']
+
+    let caughtNonRetryable: unknown
+    try {
+      await pollStatusSweepToTerminal(
+        nonRetryableClient,
+        {
+          kind: 'started',
+          response: { id: 'start-2', ok: true, result: runningState, _meta: { runtimeId: 'rt-1' } }
+        },
+        { maxConsecutiveRetries: 3, retryBaseMs: 10, sleep: async () => undefined }
+      )
+    } catch (error) {
+      caughtNonRetryable = error
+    }
+
+    expect(nonRetryableCalls).toBe(1)
+    expect(caughtNonRetryable).toBeInstanceOf(RuntimeClientError)
+    if (!(caughtNonRetryable instanceof RuntimeClientError)) {
+      throw new Error('Expected RuntimeClientError for non-retryable poll failure')
+    }
+    expect(caughtNonRetryable.code).toBe('status_sweep_run_not_found')
+    expect(caughtNonRetryable.message).toContain(runId)
+    expect(caughtNonRetryable.message).toContain(recoveryCommand)
+    expect(caughtNonRetryable.data).toMatchObject({ runId, recoveryCommand })
   })
 })

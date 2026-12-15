@@ -18,6 +18,7 @@ import { mintAgentSessionOperationId } from '../runtime/orchestration/mailbox/st
 import { createChatOrcaSessionIdResolver } from '../runtime/orchestration/addressing/session-lineage/canonical-orca-session-id'
 import { chatIsIdle, envelope } from '../external-conversations/external-conversation-chat'
 import { isUnsettledQueuedMessage } from '../native-chat/agent-session-journal/queued-messages/queued-message-table'
+import type { JournalSqlReads } from '../native-chat/agent-session-journal/journal-sql-reads'
 import { archiveChatSession } from './fork-chat-archive'
 import { assertForkOwner } from './fork-owner-only'
 import type { ForkCaller } from './fork-caller'
@@ -33,8 +34,6 @@ export type FinishReviewHost = Awaited<ReturnType<typeof requireStructuredHost>>
 
 export type NativeFinishReviewTurn = {
   clientMessageId: string
-  dispatchedAt: number
-  completedAt: number
 }
 
 export type NativeFinishReviewExecution =
@@ -142,19 +141,16 @@ export async function executeNativeFinishReview(
   sessionId: string,
   options?: {
     timeoutMs?: number
-    now?: () => number
     /** Runs inside the chat's write order right before dispatch; return a reason string to refuse as busy. */
     beforeDispatch?: () => Promise<string | null>
   }
 ): Promise<NativeFinishReviewExecution> {
   const timeoutMs = options?.timeoutMs ?? FINISH_REVIEW_TIMEOUT_MS
-  const now = options?.now ?? Date.now
   const body = { ...botMessageBody(FINISH_REVIEW_PROMPT), origin: 'card-answer' as const }
   // Watching starts before the send, so a review that ends before the send returns still counts.
   const turns = watchBotTurnEnds(host)
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
-    const dispatchedAt = now()
     let outcome: StructuredSessionTurnOutcome
     try {
       outcome = await sendAgentTurn({
@@ -164,7 +160,7 @@ export async function executeNativeFinishReview(
         callerKey: CALLER_KEY,
         turn: {
           body,
-          operationId: mintAgentSessionOperationId(dispatchedAt),
+          operationId: mintAgentSessionOperationId(Date.now()),
           expectedRuntimeFence: host.deps.store.requireWritableRecord(sessionId).lease.runtimeFence,
           delivery: 'queue',
           // Asked again in the chat's write order, so a message that reached it meanwhile refuses this.
@@ -250,9 +246,7 @@ export async function executeNativeFinishReview(
         reply,
         verdict: parseFinishReviewReply(reply),
         reviewTurn: {
-          clientMessageId: outcome.clientMessageId,
-          dispatchedAt,
-          completedAt: now()
+          clientMessageId: outcome.clientMessageId
         }
       }
     } catch (error) {
@@ -270,16 +264,21 @@ export async function executeNativeFinishReview(
   }
 }
 
+/** Whether any card still waits in, or was handed back to, the chat's queue. */
+export async function hasUnsettledQueuedCardsFromReads(
+  reads: Pick<JournalSqlReads, 'queue'>
+): Promise<boolean> {
+  const listed = await reads.queue({ kind: 'list', facts: { reopenFloor: null } })
+  return listed.kind === 'list' && listed.cards.some(isUnsettledQueuedMessage)
+}
+
 /** Whether any card still waits in, or was handed back to, the chat's queue: the review would
  *  run behind it, or as a card itself. */
 export async function hasUnsettledQueuedCards(
   host: FinishReviewHost,
   sessionId: string
 ): Promise<boolean> {
-  const listed = await (
-    await host.journalReads(sessionId)
-  ).queue({ kind: 'list', facts: { reopenFloor: null } })
-  return listed.kind === 'list' && listed.cards.some(isUnsettledQueuedMessage)
+  return hasUnsettledQueuedCardsFromReads(await host.journalReads(sessionId))
 }
 
 /** Deletes the review's queued card, if it is still one; a message already sent is left alone. */

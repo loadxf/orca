@@ -303,7 +303,11 @@ describe('status sweep run outcomes, confirmation evidence, recheck, deduplicati
     })
     expect(h.executeReview).toHaveBeenCalledTimes(2)
     expect(h.archiveChat).toHaveBeenCalledTimes(1)
-    expect(h.archiveChat).toHaveBeenCalledWith(firstId, firstId)
+    expect(h.archiveChat).toHaveBeenCalledWith(
+      firstId,
+      firstId,
+      expect.objectContaining({ admitArchive: expect.any(Function) })
+    )
     expect(run.counts).toMatchObject({
       confirmed_autoarchived: 1,
       skipped: 2,

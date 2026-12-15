@@ -1,18 +1,10 @@
 // Authorization and runtime dependency wiring for native Get Status sweeps.
-import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import type { Bot } from '../../shared/bot-types'
 import { isBotGroupMemberSession } from '../../shared/bots/bot-group'
 import { isOrcaSessionId } from '../../shared/agent-session/identity/orca-session-address'
 import type { AgentSessionConversationView } from '../../shared/agent-session/lifecycle/leases/agent-session-conversation-view'
 import { chatPaneKey } from '../../shared/agent-session/view/structured-agent-session-projection'
-import {
-  LOCAL_EXECUTION_HOST_ID,
-  getRepoExecutionHostId,
-  toRuntimeExecutionHostId,
-  toSshExecutionHostId
-} from '../../shared/execution-host/execution-host'
 import type { ForkStatusSweepCallerSummary } from '../../shared/fork-bots/fork-status-sweep'
-import { listEnvironments } from '../../shared/remote-runtime/host-store/runtime-environment-store'
 import type { BotBackgroundRuns } from '../bots/bot-background-run-records'
 import { requireStructuredHost } from '../bots/bot-chat-session'
 import { chatIsIdle } from '../external-conversations/external-conversation-chat'
@@ -31,12 +23,12 @@ import {
 } from '../runtime/orchestration/addressing/session-lineage/structured-session-lineage'
 import type { OrchestrationDb } from '../runtime/orchestration/db/orchestration-db'
 import { resolveStructuredWorkerIdentityForSession } from '../runtime/orchestration/terminal-authority/structured-sessions/structured-worker-authority'
-import { listRegisteredSshTargets } from '../ssh/targets/ssh-target-registry'
-import { getWslHostService } from '../wsl/host-lifecycle/wsl-host-service-instance'
 import type { ForkCaller } from './fork-caller'
+import type { StructuredAgentSessionCloseWork } from '../native-chat/agent-session-wire/termination/structured-agent-session-close-work'
 import {
   archiveChatSessionAuthorized,
   readChatArchiveRecord,
+  type ArchiveAdmitVerdict,
   type StoredChatArchive
 } from './fork-chat-archive'
 import {
@@ -49,21 +41,21 @@ import {
   type NativeFinishReviewTurn
 } from './fork-finish-chat'
 import { hasPostReviewJournalActivity } from './fork-status-sweep-post-review-activity'
+import {
+  listConfiguredRemoteHosts,
+  type RemoteHostScopeEntry,
+  type RemoteHostScopeListing
+} from './fork-status-sweep-remote-hosts'
 import { forkBotOfSession } from './fork-session-bot'
+
+export { listConfiguredRemoteHosts, type RemoteHostScopeEntry, type RemoteHostScopeListing }
 
 export const FORK_STATUS_SWEEP_UNAUTHORIZED = 'fork_status_sweep_unauthorized'
 
 export type SweepBot = Pick<Bot, 'id' | 'name' | 'folderWorkspaceId' | 'chatSessionId'>
 
-export type RemoteHostScopeEntry = {
-  hostId: string
-  label: string
-  kind: 'paired_server' | 'ssh_host' | 'wsl_host' | 'workspace_host'
-}
-
-export type RemoteHostScopeListing = {
-  hosts: readonly RemoteHostScopeEntry[]
-  unavailableReason?: string
+export type ArchiveChatOptions = {
+  admitArchive?: (work: StructuredAgentSessionCloseWork) => Promise<ArchiveAdmitVerdict>
 }
 
 export type StatusSweepDeps = {
@@ -95,13 +87,13 @@ export type StatusSweepDeps = {
     sessionId: string,
     options?: {
       timeoutMs?: number
-      now?: () => number
       beforeDispatch?: () => Promise<string | null>
     }
   ) => Promise<NativeFinishReviewExecution>
   archiveChat: (
     sessionId: string,
-    chatId: string
+    chatId: string,
+    options?: ArchiveChatOptions
   ) => Promise<{ sessionId: string; chatId: string; archivedAt: number }>
 }
 
@@ -134,81 +126,6 @@ export function protectedSweepChatReason(
     return 'Excluded protected bot group room member session (managed by its group room).'
   }
   return null
-}
-
-/** Enumerates configured paired/remote/SSH/WSL hosts outside this single-host local sweep store. */
-export async function listConfiguredRemoteHosts(
-  runtime: OrcaRuntimeService
-): Promise<RemoteHostScopeListing> {
-  const hostsById = new Map<string, RemoteHostScopeEntry>()
-  const unavailableReasons: string[] = []
-
-  try {
-    const userDataPath = getAppEnvironment().getPath('userData')
-    const environments = await listEnvironments(userDataPath)
-    for (const env of environments) {
-      const hostId = toRuntimeExecutionHostId(env.id)
-      hostsById.set(hostId, {
-        hostId,
-        label: env.name || env.id,
-        kind: 'paired_server'
-      })
-    }
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
-    unavailableReasons.push(`paired environments unavailable (${message})`)
-  }
-
-  let orcaStore: ReturnType<OrcaRuntimeService['requireStore']> | null = null
-  try {
-    orcaStore = runtime.requireStore()
-  } catch {
-    orcaStore = null
-  }
-
-  for (const target of [...listRegisteredSshTargets(), ...(orcaStore?.getSshTargets?.() ?? [])]) {
-    const hostId = toSshExecutionHostId(target.id)
-    if (!hostsById.has(hostId)) {
-      hostsById.set(hostId, {
-        hostId,
-        label: target.label || target.id,
-        kind: 'ssh_host'
-      })
-    }
-  }
-
-  for (const status of getWslHostService()?.getStatuses() ?? []) {
-    const hostId = toRuntimeExecutionHostId(status.environmentId)
-    if (!hostsById.has(hostId)) {
-      hostsById.set(hostId, {
-        hostId,
-        label: status.distro || status.environmentId,
-        kind: 'wsl_host'
-      })
-    }
-  }
-
-  for (const repo of orcaStore?.getRepos?.() ?? []) {
-    const hostId = getRepoExecutionHostId(repo)
-    if (hostId !== LOCAL_EXECUTION_HOST_ID && !hostsById.has(hostId)) {
-      hostsById.set(hostId, { hostId, label: hostId, kind: 'workspace_host' })
-    }
-  }
-
-  for (const setup of orcaStore?.getProjectHostSetups?.() ?? []) {
-    if (setup.hostId !== LOCAL_EXECUTION_HOST_ID && !hostsById.has(setup.hostId)) {
-      hostsById.set(setup.hostId, {
-        hostId: setup.hostId,
-        label: setup.hostId,
-        kind: 'workspace_host'
-      })
-    }
-  }
-
-  return {
-    hosts: [...hostsById.values()].sort((a, b) => a.hostId.localeCompare(b.hostId)),
-    ...(unavailableReasons.length > 0 ? { unavailableReason: unavailableReasons.join('; ') } : {})
-  }
 }
 
 export function runtimeStatusSweepDeps(runtime: OrcaRuntimeService): StatusSweepDeps {
@@ -264,10 +181,11 @@ export function runtimeStatusSweepDeps(runtime: OrcaRuntimeService): StatusSweep
     acquireReviewSlot: (keys) => acquireFinishReviewSlot(keys),
     executeReview: (host, sessionId, options) =>
       executeNativeFinishReview(host, sessionId, options),
-    archiveChat: (sessionId, chatId) =>
+    archiveChat: (sessionId, chatId, options) =>
       archiveChatSessionAuthorized(runtime, sessionId, {
         store: activeForkStoreOrNull() ?? undefined,
-        chatId
+        chatId,
+        ...(options?.admitArchive ? { admitArchive: options.admitArchive } : {})
       })
   }
 }
