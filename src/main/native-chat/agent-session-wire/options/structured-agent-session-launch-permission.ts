@@ -10,7 +10,7 @@ import type { AgentChatPermissionChoice } from '../../../../shared/agent-launch/
 import type { StructuredAgentSessionHostDeps } from '../host/structured-agent-session-host-types'
 import type { AttachFlowInput } from '../acquisition/structured-agent-session-attach-flow'
 import { prepareOutsideAssistantProviderContext } from '../../../fork-assistant/assistant-outside-owner-context'
-import { keptProviderRelaySpawnToken } from '../../../provider-relay/app-provider-relays'
+import { keptRunningProviderRelayPid } from '../../../provider-relay/app-provider-relays'
 
 /** null for unregistered agents or agents without permission modes. */
 export async function structuredAgentSessionLaunchPermission(
@@ -67,7 +67,7 @@ export function structuredAgentSessionAttachLaunch(
           context.sessions.get(record.sessionId)?.journal,
           options.startedFor,
           context.now(),
-          () => keptProviderRelaySpawnToken(record.sessionId) !== null
+          () => keptRunningProviderRelayPid(record.sessionId) !== null
         )
       )
   }

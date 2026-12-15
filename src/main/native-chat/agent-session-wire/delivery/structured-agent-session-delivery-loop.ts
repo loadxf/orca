@@ -265,14 +265,18 @@ export class StructuredAgentSessionDeliveryLoop {
     if (!next) {
       return this.stop(sessionId)
     }
-    if (waited || next.clientMessageId !== clientMessageId) {
+    const outside = await this.deps.outsideInputMode?.(sessionId, next)
+    if (
+      waited ||
+      outside === 'replace' ||
+      (outside !== undefined && next.clientMessageId !== clientMessageId)
+    ) {
       // Verify awaited-child identity before rechecking launch permissions.
       await this.deps.retireOutgrownChild(sessionId, undefined, next)
       if (session.child !== awaitedChild) {
         return 'continue'
       }
     }
-    const outside = await this.deps.outsideInputMode?.(sessionId, next)
     if (outside === 'replace') {
       return this.stop(sessionId)
     }

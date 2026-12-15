@@ -13,6 +13,10 @@ import { journalDomainQueueRow } from './journal-domain-queue-rows'
 import { automationResultNoteOf } from '../../../shared/bots/bot-automation-result-note'
 import type { BotMemorySources } from '../../../shared/bots/bot-memory-source'
 import { readJournalDomainBotMemorySources } from './journal-domain-bot-memory-sources'
+import {
+  readJournalOutsideReplySource,
+  type JournalOutsideReplySource
+} from './journal-domain-outside-reply-source'
 import { journalDomainContextHead } from './journal-sql-continuation-context'
 import type { JournalSqlScope } from './journal-sql-scope'
 import {
@@ -46,6 +50,7 @@ export type JournalConsumerRead =
   /** Automation-result notes since the last clear, with the sends that read them. */
   | { kind: 'automation-result-notes' }
   | { kind: 'operation-window'; anchors: JournalOperationWindowAnchors }
+  | { kind: 'outside-reply-source' }
   | { kind: 'turn-attribution'; turnId: string; through: number }
   | { kind: 'prompt-item'; end: 'first' | 'last' }
   | { kind: 'latest-task-list' }
@@ -64,6 +69,7 @@ export type JournalConsumerReadResult =
   | { kind: 'bot-memory-sources'; sources: BotMemorySources }
   | { kind: 'automation-result-notes'; snapshot: AgentJournalSnapshot }
   | { kind: 'operation-window'; window: JournalOperationWindow }
+  | { kind: 'outside-reply-source'; source: JournalOutsideReplySource | null }
   | { kind: 'turn-attribution'; attribution: JournalTurnAttribution }
   | { kind: 'prompt-item'; item: AgentJournalRenderItem | null }
   | { kind: 'latest-task-list'; list: NativeChatTaskList | null }
@@ -115,6 +121,8 @@ export function readJournalDomainConsumer(
     return { kind: operation.kind, snapshot: readAutomationResultNotes(scope, floor) }
   }
   switch (operation.kind) {
+    case 'outside-reply-source':
+      return { kind: operation.kind, source: readJournalOutsideReplySource(scope, floor) }
     case 'operation-window':
       return {
         kind: operation.kind,

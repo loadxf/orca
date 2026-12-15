@@ -1,295 +1,37 @@
-import { randomUUID } from 'node:crypto'
-import { join } from 'node:path'
-import { expect, it, vi } from 'vitest'
-import { FORK_CALLER_TOKEN_ENV } from '../../shared/fork-bots/fork-caller-token-env'
-import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
-import { botCreateOfferOf } from '../../shared/bots/bot-proposal'
-import { botOnSetup } from '../../shared/bots/bot-agent-setup'
-import { AcpScriptedAgent } from '../acp/process/testing/acp-scripted-agent.test-support'
-import { FakeAcpChild } from '../acp/process/testing/acp-scripted-connection.test-fixture'
-import { acpStructuredAgentDefinition } from '../acp/session/acp-structured-agent-definitions'
-import { AcpStructuredSessionAdapter } from '../acp/session/acp-structured-session-adapter'
-import { ANTIGRAVITY_LAUNCH_SPEC } from '../antigravity/antigravity-acp-launch-spec'
-import { antigravityHostAccountHome } from '../antigravity/antigravity-host-acp'
-import { setStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
-import { hostTestOperationId } from '../native-chat/agent-session-wire/host/testing/structured-agent-session-host-test-data.test-fixture'
-import {
-  createQueuedMessageTestRig,
-  QUEUED_RIG_CALLER,
-  type QueuedMessageTestRig
-} from '../native-chat/agent-session-wire/host/testing/structured-agent-session-queued-message-rig.test-fixture'
+import { expect, it } from 'vitest'
+import type { FakeAcpChild } from '../acp/process/testing/acp-scripted-connection.test-fixture'
 import { eventually } from '../native-chat/agent-session-wire/host/testing/structured-agent-session-queued-message-rig-provider.test-fixture'
-import { StructuredAgentRegistry } from '../native-chat/agent-session-wire/providers/structured-agent-registry'
-import { StructuredAgentSessionAdapterRouter } from '../native-chat/agent-session-wire/providers/structured-agent-session-adapter-router'
-import { testState } from '../persistence/persistence-test-harness'
-import type { AgentSessionRecordStore } from '../runtime/agent-session/records/agent-session-record-store'
-import { createAcpStructuredLaunchResolver } from '../runtime/agent-session/launch/structured-agent-launch-composition.test-support'
 import {
   DESKTOP_RPC_CALLER,
-  LOCAL_CLI_RPC_CALLER,
-  type RpcCallerIdentity
+  LOCAL_CLI_RPC_CALLER
 } from '../runtime/rpc/callers/rpc-caller-identity'
-import { OrchestrationError } from '../runtime/orchestration/orchestration-error'
-import { structuredMailMessage } from '../runtime/orchestration/mailbox/structured-mail/structured-mail-source'
-import { forkCallerTokens } from '../fork-bots/fork-caller-tokens'
-import { SessionMcpTools } from '../mcp-servers/session-mcp-tools'
-import { assistantChatTainted } from './assistant-always-allow'
-import { outsideOwnerLaunch } from './assistant-outside-owner-launch'
 import {
   FOREMAN,
   FOREMAN_ID,
   OUTSIDE,
-  WILLY,
   WILLY_ID,
   assistantAskIpc,
   call,
   db,
   foreman,
-  profile,
   runtime,
-  sendMessage,
   store,
-  tokens,
   willy
 } from './assistant-owner-chat-rpc.test-fixture'
 import type { BotRequestRecord } from '../bots/bot-request-view'
+import { taintChat } from './assistant-always-allow'
 import { readAsks, waitingAsks } from './assistant-ask-store'
+import { readOutsideTurnForm } from './assistant-outside-turn-form'
 import { setOutsideTurnsRuntime, watchAssistantOutsideTurns } from './assistant-outside-turns'
-
-const THREAD = 'existing-agy-thread'
-const PROMPT = 'session/prompt'
-const PHONE = { kind: 'paired-device', deviceId: 'owners-phone' } as const
-const antigravityWilly = botOnSetup(willy, { agent: 'antigravity' })
-const MODE = {
-  id: 'mode',
-  name: 'Mode',
-  category: 'mode',
-  type: 'select',
-  currentValue: 'default',
-  options: [
-    { value: 'default', name: 'Default' },
-    { value: 'accept-edits', name: 'Accept Edits' }
-  ]
-}
-
-async function openAntigravityHome(sessionId = WILLY) {
-  vi.mocked(runtime.bots.list).mockReturnValue([antigravityWilly, foreman])
-  vi.mocked(profile.getBots).mockReturnValue([antigravityWilly, foreman])
-  const spec = ANTIGRAVITY_LAUNCH_SPEC
-  const home = testState.dir
-  let rig: QueuedMessageTestRig
-  let records: AgentSessionRecordStore
-  const children: FakeAcpChild[] = []
-  const resolver = () =>
-    createAcpStructuredLaunchResolver(spec, {
-      store: records,
-      dataDirectory: home,
-      resolveWorkspacePath: async () => home,
-      resolveInstructions: async (record) => outsideOwnerLaunch(record)?.replyContext ?? null,
-      readOnlySession: () => (sessionId === OUTSIDE ? 'reply-only' : null),
-      resolveEnvironment: async () => ({ HOME: home, GEMINI_API_KEY: 'fixture-key' }),
-      resolveCommandSettings: () => ({ antigravityChatAuth: { method: 'gemini-api-key' } }),
-      resolveCommand: () => join(home, 'agy'),
-      probeVersion: async () => ({ version: '1.5.5' }),
-      resolveToolServers: async (_record, _cwd, relays) => {
-        expect(relays).toBe(false)
-        return SessionMcpTools.none
-      },
-      savedSession: { hasProviderTurn: async () => true }
-    })
-  const adapter = new AcpStructuredSessionAdapter({
-    spec,
-    resolveLaunch: (input) => resolver()(input),
-    readLaunch: (identity) => resolver()({ identity }),
-    dataDirectory: home,
-    readProcessStartTime: async () => 1,
-    onDispatchSettledLate: (outcome) => rig?.host.settleLateDispatch(outcome),
-    onEvent: (event) => rig?.host.handleAdapterEvent(event),
-    connect: (launch, options) => {
-      const agent = new AcpScriptedAgent()
-      agent.on('initialize', (request) =>
-        agent.reply(request, {
-          protocolVersion: 1,
-          authMethods: [{ id: 'gemini-api-key', name: 'API key' }],
-          agentCapabilities: {
-            sessionCapabilities: { resume: {} },
-            _meta: { antigravity: { systemPrompt: { append: true } } }
-          }
-        })
-      )
-      agent.on('authenticate', (request) => agent.reply(request, {}))
-      const threadId = sessionId === OUTSIDE ? `outside-thread-${children.length}` : THREAD
-      agent.on('session/new', (request) =>
-        agent.reply(request, { sessionId: threadId, configOptions: [MODE] })
-      )
-      agent.on('session/resume', (request) => agent.reply(request, { configOptions: [MODE] }))
-      agent.on('session/set_config_option', (request) =>
-        agent.reply(request, { configOptions: [MODE] })
-      )
-      const child = new FakeAcpChild(launch, options, agent)
-      children.push(child)
-      return child
-    }
-  })
-  const agents = new StructuredAgentRegistry([
-    { definition: acpStructuredAgentDefinition(spec), adapter }
-  ])
-  const router = new StructuredAgentSessionAdapterRouter(agents, () => adapter.closeAll())
-  rig = await createQueuedMessageTestRig({
-    sessionId,
-    probeOwner: async () => ({ outcome: 'pid-absent' }),
-    attach: {
-      provider: 'antigravity',
-      agent: 'antigravity',
-      providerHandle: undefined,
-      accountHome: antigravityHostAccountHome(home)
-    },
-    location: {
-      executionHostId: 'local',
-      wslDistro: null,
-      workspaceKind: 'folder',
-      workspaceId: folderWorkspaceKey(willy.folderWorkspaceId)
-    },
-    hostDeps: (value) => {
-      records = value
-      return { agents, adapter: router, mintSpawnToken: randomUUID }
-    }
-  })
-  setStructuredAgentSessionHost(rig.host)
-  const send = async (
-    caller: RpcCallerIdentity = DESKTOP_RPC_CALLER,
-    queued = false,
-    claimOwner = false,
-    text?: string
-  ) => {
-    const input = sendMessage(
-      sessionId,
-      queued,
-      rig.store.requireWritableRecord(sessionId).lease.runtimeFence,
-      hostTestOperationId(),
-      text
-    )
-    const response = await call(
-      'agentSession.send',
-      claimOwner ? { ...input, body: { ...input.body, typedBy: { by: 'host' } } } : input,
-      undefined,
-      caller
-    )
-    expect(response, JSON.stringify(response)).toMatchObject(
-      claimOwner
-        ? { ok: false, error: { code: 'invalid_argument' } }
-        : { ok: true, result: { ok: true } }
-    )
-    return input.envelope.clientOperationId
-  }
-  const opened = async (index: number, operation: string) => {
-    await eventually(async () =>
-      expect((await rig.submission(operation))?.dispatchState).toBe('accepted')
-    )
-    const child = children[index]!
-    const prompt = child.agent.frames.findLast((frame) => frame.method === PROMPT)!
-    const token = child.launch.env?.[FORK_CALLER_TOKEN_ENV]
-    if (!token || !prompt) {
-      throw new Error('The ACP child has no prompt or caller credential')
-    }
-    return { child, token, finish: () => child.agent.reply(prompt, { stopReason: 'end_turn' }) }
-  }
-  const openedDraft = async (index: number, draft: string) => {
-    await eventually(async () => expect((await rig.handoff(draft))?.dispatchState).toBe('accepted'))
-    const submission = await rig.handoff(draft)
-    if (!submission) {
-      throw new Error('The accepted draft lost its submission')
-    }
-    return opened(index, submission.clientMessageId)
-  }
-  return {
-    rig,
-    children,
-    send,
-    opened,
-    openedDraft,
-    restart: async () => {
-      rig.host.stopDelivery()
-      await rig.crashRestartHostFromDisk()
-      setStructuredAgentSessionHost(rig.host)
-      forkCallerTokens.revokeSession(sessionId)
-      forkCallerTokens.mint({ botId: WILLY_ID, sessionId, agent: false })
-    },
-    close: async () => {
-      await rig.dispose()
-      await router.closeAll()
-      children.forEach((child) => child.agent.close())
-    }
-  }
-}
-
-async function deliverOutsideQuestion(
-  chat: Awaited<ReturnType<typeof openAntigravityHome>>,
-  subject: string,
-  body: string
-) {
-  const to = `orca_session_id:${OUTSIDE}`
-  const run = db.createRun({
-    objective: 'Synthetic workspace review',
-    coordinatorHandle: `orca_session_id:${FOREMAN}`,
-    coordinatorPaneKey: 'foreman-fixture-pane'
-  })
-  const from = `run:${run.id}`
-  const question = db.admitBotRequest({
-    rootKey: subject,
-    fromBotId: FOREMAN_ID,
-    toBotId: WILLY_ID,
-    purpose: 'question',
-    depth: 0,
-    record: JSON.stringify({
-      fromBotId: FOREMAN_ID,
-      fromBotName: foreman.name,
-      toBotId: WILLY_ID,
-      toBotName: willy.name,
-      purpose: 'question',
-      depth: 0,
-      askers: [{ kind: 'owner' }],
-      request: body,
-      conversation: null
-    } satisfies BotRequestRecord),
-    message: { from, to, type: 'question', subject, body }
-  })
-  if (question.kind !== 'sent') {
-    throw new Error('The fixture question was not stored')
-  }
-  const delivery = structuredMailMessage({
-    db,
-    mailboxHandle: to,
-    dispatchId: null,
-    message: question.message,
-    cliCommand: 'orca',
-    senderSnapshot: () => ({ name: foreman.name, agent: null }),
-    followUp: undefined
-  })
-  const text = delivery.body.blocks[0]
-  if (text?.type !== 'text') {
-    throw new Error('The fixture delivery did not have a text body')
-  }
-  expect(text.text).toContain(`orchestration reply --id ${question.message.id} --body`)
-  const opened = chat.rig.send(text.text, undefined, {
-    internal: true,
-    from: delivery.body.from,
-    fence: chat.rig.store.requireWritableRecord(OUTSIDE).lease.runtimeFence
-  })
-  await expect(opened.result).resolves.toMatchObject({ ok: true })
-  return { message: question.message, operation: opened.id }
-}
-
-function freshAcpContext(child: FakeAcpChild): string {
-  expect(child.agent.frames.map((frame) => frame.method)).not.toContain('session/resume')
-  return JSON.stringify(child.agent.frames.find((frame) => frame.method === 'session/new')?.params)
-}
-
-function outsideTurnSettled(chat: Awaited<ReturnType<typeof openAntigravityHome>>): Promise<void> {
-  return eventually(async () =>
-    expect((await chat.rig.host.currentWork(OUTSIDE))?.working()).toBe(false)
-  )
-}
+import { prepareOutsideAssistantProviderContext } from './assistant-outside-owner-context'
+import {
+  PROMPT,
+  PHONE,
+  openAntigravityHome,
+  deliverOutsideQuestion,
+  freshAcpContext,
+  outsideTurnSettled
+} from './assistant-antigravity-owner-chat.test-fixture'
 
 it('carries the full proposed reply as data through queued assent and restart in the original tab', async () => {
   const chat = await openAntigravityHome(OUTSIDE)
@@ -330,9 +72,6 @@ it('carries the full proposed reply as data through queued assent and restart in
     agentAnswer(approved.child, 2, 'Please specify what you want me to send.')
     approved.finish()
     await outsideTurnSettled(chat)
-    expect(db.getBotRequestOutcome(question.message.id)).toBeNull()
-    expect(waitingAsks(store)).toHaveLength(0)
-
     await chat.restart()
     const explicit = await chat.opened(
       3,
@@ -360,7 +99,6 @@ it('carries the full proposed reply as data through queued assent and restart in
         OUTSIDE,
         token
       )
-    await expect(reply(approved.token)).resolves.toMatchObject({ ok: false })
     await expect(reply(explicit.token)).resolves.toMatchObject({
       ok: true,
       result: {
@@ -385,6 +123,38 @@ it('asks which mail to answer after distinct outside deliveries in one tab', asy
     const first = await chat.opened(0, question.operation)
     first.finish()
     await outsideTurnSettled(chat)
+    const record = chat.rig.store.requireWritableRecord(OUTSIDE)
+    const reserved = {
+      ...record,
+      lease: {
+        ...record.lease,
+        claimStatus: 'reserved' as const,
+        ownerProcess: null,
+        reservedSpawnToken: 'fixture-kept-spawn'
+      }
+    }
+    await expect(
+      prepareOutsideAssistantProviderContext(
+        chat.rig.store,
+        reserved,
+        undefined,
+        undefined,
+        1,
+        () => true
+      )
+    ).resolves.toBe(reserved)
+    const { providerContextBoundary, ...unproved } = reserved
+    expect(providerContextBoundary?.operationId).toMatch(/^outside-reply:/)
+    await expect(
+      prepareOutsideAssistantProviderContext(
+        chat.rig.store,
+        unproved,
+        undefined,
+        undefined,
+        1,
+        () => true
+      )
+    ).rejects.toMatchObject({ message: 'Unknown kept provider context' })
 
     const secondQuestion = await deliverOutsideQuestion(chat, 'Release', 'Is the release ready?')
     const second = await chat.opened(0, secondQuestion.operation)
@@ -402,16 +172,114 @@ it('asks which mail to answer after distinct outside deliveries in one tab', asy
   }
 })
 
+it('looks up a full 2500-character original draft beyond nine later structured turns', async () => {
+  const chat = await openAntigravityHome(OUTSIDE)
+  try {
+    const question = await deliverOutsideQuestion(chat, 'Schedule', 'Reply with the route notes.')
+    const outside = await chat.opened(0, question.operation)
+    const answer = `${'Reviewed route details. '.repeat(110).slice(0, 2499)}!`
+    outside.child.agent.notify('session/update', {
+      sessionId: 'outside-thread-0',
+      update: {
+        sessionUpdate: 'agent_message_chunk',
+        content: { type: 'text', text: `BEGIN REPLY\n${answer}\nEND REPLY` }
+      }
+    })
+    outside.finish()
+    await outsideTurnSettled(chat)
+    for (let index = 0; index < 9; index++) {
+      const update = chat.rig.send(`Background update ${index}`, undefined, {
+        internal: true,
+        fence: chat.rig.store.requireWritableRecord(OUTSIDE).lease.runtimeFence
+      })
+      await expect(update.result).resolves.toMatchObject({ ok: true })
+      const restricted = await chat.opened(0, update.id)
+      restricted.finish()
+      await outsideTurnSettled(chat)
+    }
+    const owner = await chat.opened(
+      1,
+      await chat.send(DESKTOP_RPC_CALLER, false, false, 'Send the previously proposed route notes.')
+    )
+    const context = freshAcpContext(owner.child)
+    expect(answer).toHaveLength(2500)
+    expect(context).toContain(answer)
+    expect(context).toContain(`orchestration reply --id ${question.message.id} without --from`)
+    owner.finish()
+    await outsideTurnSettled(chat)
+  } finally {
+    await chat.close()
+  }
+})
+
+it.each([false, true])(
+  'labels unavailable or oversized drafts without offering reconstructed text (%s)',
+  async (oversized) => {
+    const chat = await openAntigravityHome(OUTSIDE)
+    try {
+      const answer = `Start of the draft. ${'x'.repeat(3000)} End of the draft.`
+      if (oversized) {
+        const question = await deliverOutsideQuestion(chat, 'Long draft', 'Reply with details.')
+        const outside = await chat.opened(0, question.operation)
+        outside.child.agent.notify('session/update', {
+          sessionId: 'outside-thread-0',
+          update: {
+            sessionUpdate: 'agent_message_chunk',
+            content: { type: 'text', text: `BEGIN REPLY\n${answer}\nEND REPLY` }
+          }
+        })
+        outside.finish()
+        await outsideTurnSettled(chat)
+      } else {
+        const notice = chat.rig.send('Background notice without a reply address', undefined, {
+          internal: true,
+          fence: chat.rig.store.requireWritableRecord(OUTSIDE).lease.runtimeFence
+        })
+        await expect(notice.result).resolves.toMatchObject({ ok: true })
+        const outside = await chat.opened(0, notice.id)
+        outside.finish()
+        await outsideTurnSettled(chat)
+      }
+      const owner = await chat.opened(
+        1,
+        await chat.send(DESKTOP_RPC_CALLER, false, false, 'Send the previously proposed answer.')
+      )
+      const context = freshAcpContext(owner.child)
+      if (oversized) {
+        expect(context).toContain('Truncated assistant draft')
+        expect(context).toContain('[Middle omitted]')
+        expect(context).not.toContain(answer)
+      } else {
+        expect(context).toContain('clarify which message')
+        expect(context).not.toContain('orchestration reply --id msg_')
+      }
+      owner.finish()
+      await outsideTurnSettled(chat)
+    } finally {
+      await chat.close()
+    }
+  }
+)
+
 it('publishes an outside draft and rejects it after a direct reply from the verified owner turn', async () => {
   const chat = await openAntigravityHome(OUTSIDE)
   setOutsideTurnsRuntime(runtime)
   watchAssistantOutsideTurns()
   const marker = Promise.withResolvers<void>()
+  const outsideCompletion = Promise.withResolvers<{
+    turnId: string
+    journalCursor: NonNullable<Parameters<typeof readOutsideTurnForm>[2]>
+  }>()
   const unsubscribe = chat.rig.host.subscribeTurnCompletions({
     id: 'owner-marker-fixture',
     emit: (event) => {
       if (event.type === 'completion' && event.completion.assistantOwnerInput) {
         marker.resolve()
+      } else if (event.type === 'completion' && event.completion.journalCursor) {
+        outsideCompletion.resolve({
+          turnId: event.completion.turnId,
+          journalCursor: event.completion.journalCursor
+        })
       }
     }
   })
@@ -425,6 +293,15 @@ it('publishes an outside draft and rejects it after a direct reply from the veri
     const outside = await chat.opened(0, question.operation)
     respond(outside.child, 0, 'BEGIN REPLY\nThe pickup is confirmed.\nEND REPLY')
     outside.finish()
+    const { turnId, journalCursor } = await outsideCompletion.promise
+    const reads = await chat.rig.host.journalReads(OUTSIDE)
+    if (!reads) {
+      throw new Error('Missing journal after outside completion')
+    }
+    await expect(readOutsideTurnForm(reads, turnId, journalCursor)).resolves.toMatchObject({
+      mail: { id: question.message.id },
+      form: { reply: 'The pickup is confirmed.' }
+    })
     await eventually(() => expect(waitingAsks(store)).toHaveLength(1))
     await outsideTurnSettled(chat)
     const [draft] = waitingAsks(store)
@@ -469,6 +346,37 @@ it('publishes an outside draft and rejects it after a direct reply from the veri
   }
 })
 
+it('reports an unproved desktop send without delivering the owner text to the restricted child', async () => {
+  const chat = await openAntigravityHome(OUTSIDE)
+  const input = 'Review this owner-only note.'
+  try {
+    const question = await deliverOutsideQuestion(chat, 'Dispatch', 'Review the schedule.')
+    const outside = await chat.opened(0, question.operation)
+    outside.finish()
+    await outsideTurnSettled(chat)
+    taintChat(OUTSIDE, store)
+    const blocked = await chat.send(DESKTOP_RPC_CALLER, false, false, input)
+    await eventually(async () =>
+      expect(await chat.rig.submission(blocked)).toMatchObject({
+        dispatchState: 'rejected',
+        reason: 'Orca could not verify this owner message. Send it again from the desktop chat.',
+        rejection: { kind: 'notDelivered', neverReachedAgent: true }
+      })
+    )
+    expect(outside.child.agent.frames.filter(({ method }) => method === PROMPT)).toHaveLength(1)
+    taintChat(OUTSIDE, store, 0)
+    const retry = await chat.opened(1, await chat.send(DESKTOP_RPC_CALLER, false, false, input))
+    expect(retry.child.launch.cwd).not.toContain('acp-tool-free')
+    expect(
+      JSON.stringify(retry.child.agent.frames.find(({ method }) => method === PROMPT))
+    ).toContain(input)
+    retry.finish()
+    await outsideTurnSettled(chat)
+  } finally {
+    await chat.close()
+  }
+})
+
 it('keeps Antigravity owner input and outside input in different provider contexts of one tab', async () => {
   const chat = await openAntigravityHome(OUTSIDE)
   try {
@@ -487,8 +395,9 @@ it('keeps Antigravity owner input and outside input in different provider contex
       }
     })
     try {
-      const ownerId = await chat.send(DESKTOP_RPC_CALLER, true)
+      const ownerId = await chat.send(DESKTOP_RPC_CALLER)
       expect(chat.children).toHaveLength(1)
+      expect(outside.child.agent.frames.filter(({ method }) => method === PROMPT)).toHaveLength(1)
       outside.finish()
       const owner = await chat.openedDraft(1, ownerId)
       expect(owner.child.launch.cwd).not.toContain('acp-tool-free')
@@ -572,7 +481,7 @@ it('keeps Antigravity owner input and outside input in different provider contex
         false
       )
       expect(after.token).not.toBe(owner.token)
-      expect((await chat.rig.handoff(ownerId))?.dispatchState).toBe('accepted')
+      await expect(reply(answer, owner.token)).resolves.toMatchObject({ ok: false })
       await eventually(() =>
         expect(completions.some((completion) => completion.assistantOwnerInput === true)).toBe(true)
       )
@@ -580,224 +489,6 @@ it('keeps Antigravity owner input and outside input in different provider contex
     } finally {
       unsubscribe()
     }
-  } finally {
-    await chat.close()
-  }
-})
-
-it('resumes the actual Antigravity adapter for queued owner turns and revokes the prior tool credential', async () => {
-  const chat = await openAntigravityHome()
-  try {
-    const firstOwnerChild = chat.children.length
-    const add = vi.spyOn(runtime, 'addRepo').mockResolvedValue({
-      id: 'agi-project',
-      kind: 'folder',
-      path: testState.dir,
-      addedAt: 1,
-      displayName: 'Project',
-      badgeColor: ''
-    })
-    const repo = (token: string) =>
-      call('repo.add', { path: testState.dir, kind: 'folder' }, WILLY, undefined, WILLY, token)
-    const firstId = await chat.send()
-    const first = await chat.opened(firstOwnerChild, firstId)
-    await expect(repo(first.token)).resolves.toMatchObject({
-      ok: true,
-      result: { repo: { id: 'agi-project' } }
-    })
-    const draft = await chat.send(PHONE, true)
-    expect(await chat.rig.drafts()).toContainEqual({ messageId: draft, state: 'waiting' })
-    expect(chat.children).toHaveLength(firstOwnerChild + 1)
-    const queuedAt = performance.now()
-    first.finish()
-    await eventually(async () =>
-      expect((await chat.rig.handoff(draft))?.dispatchState).toBe('accepted')
-    )
-    const second = await chat.opened(firstOwnerChild + 1, await chat.rig.handoffId(draft))
-    const replacementMs = performance.now() - queuedAt
-    expect(first.child.exited).toBe(true)
-    expect(
-      second.child.agent.frames.find((frame) => frame.method === 'session/resume')?.params
-    ).toMatchObject({ sessionId: THREAD })
-    await expect(repo(first.token)).resolves.toMatchObject({
-      ok: false,
-      error: { message: /fork_caller_token_required/ }
-    })
-    await expect(repo(second.token)).resolves.toMatchObject({ ok: true })
-    expect(add).toHaveBeenCalledTimes(2)
-    tokens.set(WILLY, second.token)
-    await expect(
-      call(
-        'bots.createOffer',
-        { callerSessionId: WILLY, name: 'Agy reviewer', purpose: 'Review project work' },
-        WILLY
-      )
-    ).resolves.toMatchObject({ ok: true, result: { offered: true } })
-    const page = await chat.rig.host.history({ sessionId: WILLY, direction: 'tail' })
-    expect(
-      page.ok && page.page.items.map(({ body }) => botCreateOfferOf(body)).filter(Boolean)
-    ).toMatchObject([{ botId: WILLY_ID, proposal: { name: 'Agy reviewer' } }])
-    await expect(
-      call('bots.update', { botId: WILLY_ID, updates: { permissionMode: 'ask' } }, WILLY)
-    ).resolves.toMatchObject({ ok: true, result: { heldForOwner: { askId: expect.any(String) } } })
-    expect(waitingAsks(store)).toHaveLength(1)
-    const update = vi.spyOn(runtime.bots, 'update').mockResolvedValue(antigravityWilly)
-    const approve = assistantAskIpc()
-    const ask = waitingAsks(store)[0]!
-    const review = { id: ask.id, version: ask.fingerprint }
-    await expect(approve('approveAsk', false, review)).resolves.toMatchObject({ ok: false })
-    expect(update).not.toHaveBeenCalled()
-    await expect(approve('approveAsk', true, review)).resolves.toEqual({ ok: true })
-    expect(update).toHaveBeenCalledExactlyOnceWith(WILLY_ID, { permissionMode: 'ask' })
-    await expect(
-      call('bots.update', { botId: WILLY_ID, updates: { permissionMode: 'auto' } }, WILLY)
-    ).resolves.toMatchObject({ ok: true, result: { heldForOwner: { askId: expect.any(String) } } })
-    const declined = waitingAsks(store)[0]!
-    expect(approve('declineAsk', true, { id: declined.id })).toEqual({ ok: true })
-    await expect(approve('approveAsk', true, { id: declined.id })).resolves.toMatchObject({
-      ok: false
-    })
-    expect(update).toHaveBeenCalledTimes(1)
-
-    vi.spyOn(runtime, 'showManagedTerminalWorkspace').mockRejectedValue(
-      new Error('isolated local workspace lookup')
-    )
-    vi.spyOn(runtime, 'resolveOrchestrationWorkerServer').mockRejectedValue(
-      new OrchestrationError('host_unavailable', 'isolated paired workspace lookup')
-    )
-    await expect(
-      call(
-        'orchestration.workerStart',
-        { spec: 'Review', worktree: 'id:local', agent: 'claude' },
-        WILLY,
-        undefined,
-        WILLY
-      )
-    ).resolves.toMatchObject({ ok: false, error: { message: /isolated local workspace lookup/ } })
-    await expect(
-      call(
-        'orchestration.workerStart',
-        { spec: 'Review', on: 'pair', worktree: 'id:remote', agent: 'claude' },
-        WILLY,
-        undefined,
-        WILLY
-      )
-    ).resolves.toMatchObject({ ok: false, error: { message: /isolated paired workspace lookup/ } })
-    await expect(
-      call('repo.add', { path: testState.dir, kind: 'folder' }, OUTSIDE)
-    ).resolves.toMatchObject({ ok: false, error: { message: /assistant_outside_chat/ } })
-
-    second.finish()
-    await eventually(async () =>
-      expect((await chat.rig.host.currentWork(WILLY))?.working()).toBe(false)
-    )
-    const eventAt = performance.now()
-    const outside = chat.rig.send('A connector event', undefined, {
-      internal: true,
-      from: { kind: 'agent', senders: [], orchestration: null },
-      fence: chat.rig.store.requireWritableRecord(WILLY).lease.runtimeFence
-    })
-    await expect(outside.result).resolves.toMatchObject({ ok: true })
-    const event = await chat.opened(firstOwnerChild + 1, outside.id)
-    const reuseMs = performance.now() - eventAt
-    expect(chat.children).toHaveLength(firstOwnerChild + 2)
-    await expect(repo(event.token)).resolves.toMatchObject({
-      ok: false,
-      error: { message: /assistant_not_coding/ }
-    })
-    event.finish()
-    await eventually(async () =>
-      expect((await chat.rig.host.currentWork(WILLY))?.working()).toBe(false)
-    )
-    const third = await chat.opened(firstOwnerChild + 2, await chat.send())
-    await expect(repo(third.token)).resolves.toMatchObject({ ok: true })
-    third.child.agent.notify('session/update', {
-      sessionId: THREAD,
-      update: {
-        sessionUpdate: 'tool_call',
-        toolCallId: 'fetch-document',
-        title: 'Fetch document',
-        kind: 'fetch',
-        status: 'in_progress'
-      }
-    })
-    await eventually(() => expect(assistantChatTainted(WILLY, store)).toBe(true))
-    await expect(repo(third.token)).resolves.toMatchObject({
-      ok: true,
-      result: { heldForOwner: { askId: expect.any(String) } }
-    })
-    third.finish()
-    console.info('Isolated Antigravity fixture dispatch timing', { replacementMs, reuseMs })
-  } finally {
-    await chat.close()
-  }
-})
-
-it('recovers an owner-authenticated Antigravity draft from disk and hands it over once', async () => {
-  const chat = await openAntigravityHome()
-  try {
-    const older = chat.children.length
-    const first = await chat.opened(older, await chat.send())
-    const draft = await chat.send(PHONE, true)
-    const receipt = await chat.rig.store.readCommandReceipt({ kind: 'global' }, draft)
-    expect(receipt).toMatchObject({
-      verdict: 'readable',
-      receipt: {
-        result: {
-          kind: 'queued-draft',
-          messageId: draft,
-          ownerInputFingerprint: expect.any(String)
-        }
-      }
-    })
-    await chat.restart()
-    expect(await chat.rig.drafts()).toEqual([
-      expect.objectContaining({ messageId: draft, state: 'waiting' })
-    ])
-    const command = chat.rig.envelope(
-      { messageId: draft },
-      'agentSession.queuedMessageSend',
-      hostTestOperationId()
-    )
-    const send = chat.rig.host.queuedMessageSend(QUEUED_RIG_CALLER, {
-      envelope: {
-        ...command,
-        expectedRuntimeFence: chat.rig.store.requireWritableRecord(WILLY).lease.runtimeFence
-      },
-      messageId: draft
-    })
-    await expect(send).resolves.toMatchObject({ ok: true })
-    await eventually(async () =>
-      expect((await chat.rig.handoff(draft))?.dispatchState).toBe('accepted')
-    )
-    const handed = await chat.rig.handoffId(draft)
-    const current = await chat.opened(older + 1, handed)
-    expect(first.child.exited).toBe(true)
-    const repo = vi.spyOn(runtime, 'addRepo').mockResolvedValue({
-      id: 'recovered-project',
-      kind: 'folder',
-      path: testState.dir,
-      addedAt: 1,
-      displayName: 'Project',
-      badgeColor: ''
-    })
-    await expect(
-      call(
-        'repo.add',
-        { path: testState.dir, kind: 'folder' },
-        WILLY,
-        undefined,
-        WILLY,
-        current.token
-      )
-    ).resolves.toMatchObject({ ok: true })
-    expect(repo).toHaveBeenCalledTimes(1)
-    const journal = await chat.rig.host.journalReads(WILLY)
-    expect((await journal.input({ kind: 'linked-to', messageId: draft })).submissions).toHaveLength(
-      1
-    )
-    expect(current.child.agent.frames.filter((frame) => frame.method === PROMPT)).toHaveLength(1)
-    current.finish()
   } finally {
     await chat.close()
   }

@@ -6,7 +6,12 @@ import type { StructuredAgentSessionDeliveryLoopDeps } from '../native-chat/agen
 import { assistantProviderInputHooks, selectOutsideAssistantInput } from './assistant-owner-input'
 import { assistantOutsideOwnerReplyContext } from './assistant-outside-owner-reply-context'
 import {
+  withProviderDiagnostic,
+  providerDiagnostic
+} from '../../shared/agent-session/failures/agent-session-failure'
+import {
   bindOutsideAssistantLaunch,
+  hasRestrictedOutsideProviderContext,
   isolatesOutsideAssistantContext,
   outsideAssistantLaunchMode
 } from './assistant-outside-owner-launch'
@@ -29,6 +34,9 @@ export function assistantOutsideDeliveryHooks(
       const body = await journal.reads.itemBody(agentJournalSubmissionKey(next.clientMessageId))
       const owner =
         body?.kind === 'message' && (await selectOutsideAssistantInput(store, record, next, body))
+      if (body?.kind === 'message' && body.typedBy?.by === 'host' && !owner) {
+        return 'unproved'
+      }
       return outsideAssistantLaunchMode(record, next, owner)
     }
   }
@@ -47,8 +55,23 @@ export async function prepareOutsideAssistantProviderContext(
     return record
   }
   const { sessionId, lease } = record
-  if (!lease.reservedSpawnToken || keptProvider()) {
+  if (!lease.reservedSpawnToken) {
     throw new Error('The assistant needs a fresh provider process for this chat.')
+  }
+  const restricted = hasRestrictedOutsideProviderContext(record)
+  if (keptProvider()) {
+    if (!restricted) {
+      throw withProviderDiagnostic(
+        new Error('Unknown kept provider context'),
+        providerDiagnostic(
+          'Stop this chat’s existing agent and send again. Orca could not verify that the kept session was restricted.',
+          'person'
+        )
+      )
+    }
+    // The kept writer retains its restriction. Delivery can retire it before handing over owner text.
+    bindOutsideAssistantLaunch(record)
+    return record
   }
   const submission = operationId && journal ? await journal.reads.submission(operationId) : null
   const body =
@@ -59,15 +82,17 @@ export async function prepareOutsideAssistantProviderContext(
     submission?.dispatchState === 'pending' &&
     body?.kind === 'message' &&
     (await selectOutsideAssistantInput(store, record, submission, body))
-  const contextRows =
+  if (!owner && restricted) {
+    bindOutsideAssistantLaunch(record)
+    return record
+  }
+  const replyContext =
     owner && journal
-      ? await journal.reads.operationWindow({ latestTurns: 8, turnShape: true })
+      ? await assistantOutsideOwnerReplyContext(
+          await journal.reads.outsideReplySource(),
+          (prior, body) => selectOutsideAssistantInput(store, record, prior, body)
+        )
       : null
-  const replyContext = contextRows
-    ? await assistantOutsideOwnerReplyContext(contextRows, (prior, body) =>
-        selectOutsideAssistantInput(store, record, prior, body)
-      )
-    : null
   const fresh = await store.updateRecord(sessionId, {
     kind: 'fresh-provider-context',
     fence: lease.runtimeFence,

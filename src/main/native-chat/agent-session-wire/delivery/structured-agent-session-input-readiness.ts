@@ -101,7 +101,17 @@ export async function assertStructuredAgentSessionInputReady(input: {
     throw new StructuredAgentSessionInputNotAdmitted({
       state: 'rejected',
       ...agentSessionFailureWords(
-        agentSessionFailureFact('notDelivered', { neverReachedAgent: true }),
+        agentSessionFailureFact('notDelivered', {
+          neverReachedAgent: true,
+          ...(outside === 'unproved'
+            ? {
+                detail: {
+                  audience: 'person',
+                  text: 'Orca could not verify this owner message. Send it again from the desktop chat.'
+                } as const
+              }
+            : {})
+        }),
         { surface: 'rejection' }
       )
     })

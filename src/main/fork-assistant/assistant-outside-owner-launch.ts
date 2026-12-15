@@ -42,6 +42,10 @@ export function isolatesOutsideAssistantContext(record: AgentSessionRecord): boo
   return !!bot && !bot.agent && bot.botId === assistantBotId()
 }
 
+export function hasRestrictedOutsideProviderContext(record: AgentSessionRecord): boolean {
+  return /^outside-reply:\d+$/.test(record.providerContextBoundary?.operationId ?? '')
+}
+
 export function outsideOwnerLaunch(record: AgentSessionRecord): OutsideOwnerLaunch | undefined {
   const launch = outsideOwnerLaunches.get(record.sessionId)
   const { lease } = record

@@ -87,6 +87,10 @@ export function usesAssistantProviderCredentials(record: AgentSessionRecord): bo
   )
 }
 
+export function assistantProviderLaunchAppBound(record: AgentSessionRecord): boolean {
+  return usesAssistantProviderCredentials(record) || isolatesOutsideAssistantContext(record)
+}
+
 export async function selectOutsideAssistantInput(
   store: SessionStore,
   record: AgentSessionRecord,
