@@ -54,7 +54,7 @@ function setup(): void {
         : method === 'bots.list'
           ? { bots: [BOT] }
           : method === 'bots.items.owner.list'
-            ? { items: [], nextCursor: null }
+            ? { items: [], counts: {}, seenEventId: '' }
             : {},
     _meta: { runtimeId: 'fixture-local' }
   }))
