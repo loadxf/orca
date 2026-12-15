@@ -1,5 +1,10 @@
 # 08. Desktop and shared chat/bot UX (Dec 3-6)
 
+> **Source of truth.** The commits named in each section are the authoritative record of this work. The
+> proven way to rebuild it is the faithful cherry-pick replay described in the entry doc, sections 2.1-2.2.
+> The **How** text below is a guide to what those commits do and why, for reviewing a replay or resolving a
+> conflict. It is not a substitute for the commits.
+
 Area summary. This area covers the chat and bot user experience built Dec 3-6 on the desktop renderer, the
 host (main process) pieces those features need, and the shared helpers the phone also reads. It starts with
 one large direct-to-main commit (`bff026dadf7`, not in any PR) that introduced seven features at once: the
@@ -122,6 +127,19 @@ separated from the other bots by a rule.
   `HandToBotFlow`, `BotItemsFilter`, `ForkHandoffBotDialog`; `BotPickList.tsx`, `BotSidebarEntry.tsx`,
   `SidebarBotsSection.tsx` sort the assistant first and draw the rule. Identification uses
   `assistantBotId` from fork bots settings (area 05).
+- `AssistantNameTag({botId, className?})` returns null unless `useIsAssistant(botId)`; otherwise it renders
+  a muted `text-2xs` span with `data-assistant-name-tag` and the string `fork.assistant.nameTag`
+  ("Assistant"). `BotPickList` gains a `nameTag?: ReactNode` prop drawn after the truncated name;
+  `BotSidebarEntry` gains `separatorAfter?: boolean`, a `role="separator"` 1px rule
+  (`bg-worktree-sidebar-section-divider`) inside the entry's frame so it moves with the row while dragged.
+
+**Per-commit notes**:
+- `6f5f94822ae`: adds the `AssistantNameTag` component and the `fork.assistant.nameTag` string, mounts it in
+  ten desktop bot lists (rows, group members, reply picker, search results, Hand to bot, item filter), and
+  adds `separatorAfter` to `BotSidebarEntry` so the sidebar draws a rule under the assistant.
+- `8ed5376be29`: in `ForkHandoffBotDialog.tsx` the local bots are reordered so the bot whose id equals
+  `assistantBotId` comes first, each radio row shows `AssistantNameTag`, and a separator follows the
+  first row when it is the assistant and other bots exist; the phone handoff sheet gets the same order.
 
 **Tests**: `src/main/fork-assistant/assistant-settings-guard.test.ts` (name updated).
 
@@ -241,28 +259,74 @@ Handoff to bot moves the chat to another bot with a note; the new chat opens. Ty
 cache "instead of waiting on every model listing".
 
 **How**:
-- Shared: `src/shared/fork-bots/fork-chat-actions.ts` (`ForkSwitchChatModelParams`,
-  `ForkSwitchChatModelResult`, `ForkHandoffChatParams`, `ForkHandoffChatResult`);
-  `src/shared/fork-bots/chat-nl-commands.ts` (`parseChatNlCommand` -> `{kind:'switch'}` /
-  `{kind:'handoff', targetBot, note}`, `matchHandoffBotTarget`, `matchSwitchModelTarget`).
-- Host: `src/main/fork-bots/fork-switch-model.ts` (`switchChatModel`, `buildFullChatContinuationPrompt`):
-  `assertForkOwner`, `readSwitchableChat`, query matching against `host.readModelCatalog({savedOnly:true})`;
-  same provider -> `host.setOption` per pick with the payload fingerprint (`123d491d1ac`); other provider ->
-  `continueChatWithModel` (section 18). `src/main/fork-bots/fork-handoff-chat.ts` (`handoffChatToBot`):
-  resolves target by id or name, builds a handoff prompt ("This session was handed off to you..." plus
-  "Owner note"), keeps the project filing via `readBotChatProject`.
-- RPC: `src/main/runtime/rpc/methods/fork-bots-continue-methods.ts` (`FORK_BOTS_CONTINUE_METHODS`):
-  `bots.fork.switchChatModel`, `bots.fork.handoffChat`; listed for phones in
-  `runtime-rpc-mobile-bot-methods.ts`; params in `rpc-params-catalog.generated.ts`.
-- Renderer: `ChatSessionActionsMenu.tsx` (`ChatSessionActionsMenu`, `ForkChatActionDialogs`,
-  `ForkChatActionDialogKind`), mounted in `NativeChatSessionOptionPickers.tsx` (upstream model picker);
-  `ForkSwitchModelDialog.tsx` seeded from the chat's model option (`d79d3e67554`); `ForkHandoffBotDialog.tsx`;
-  `fork-chat-nl-dispatch.ts` (`tryHandleForkChatNlCommand`) called from
-  `use-native-chat-structured-composer-send.ts` before a normal send; `ForkChatComposerContext.tsx`
-  (`ForkChatComposerProvider`, `useForkChatComposerContext`) carries session id, project name and actions
-  into composer controls.
+- Shared types, `src/shared/fork-bots/fork-chat-actions.ts`:
+  - `ForkSwitchChatModelParams = {sessionId (8-128 chars), agent?: one of BOT_AGENTS, launch?: BotLaunchSchema,
+    query?: string 1-120}`.
+  - `ForkSwitchChatModelResult` is `{kind: 'in-place' | 'switched', sessionId, workspaceId, agent, model?, label}`
+    (`'switched'` also carries `previousSessionId`) or `{kind: 'unmatched'}`.
+  - `ForkHandoffChatParams = {sessionId, targetBotId?, targetBotName? (1-128), note? (max 4000)}`;
+    `ForkHandoffChatResult` is `{kind: 'handed-off', sessionId, botId, botName, folderWorkspaceId}` or
+    `{kind: 'unmatched'}`.
+- Natural-language parsing, `src/shared/fork-bots/chat-nl-commands.ts` `parseChatNlCommand(raw)`:
+  - Returns null when the trimmed text is empty, longer than `MAX_NL_COMMAND_LENGTH` (160) or has a newline.
+  - Tries `HANDOFF_PATTERN` first: optional "please", then `hand off|handoff|transfer|pass`, optional "this/the
+    chat/session", "to <bot>", then an optional `:`, `;`, `-` or "and" followed by a note. A leading `@` is
+    stripped; the bot name must be 1-64 chars. Result `{kind: 'handoff', targetBot, note?}`.
+  - Then `SWITCH_PATTERN` ("switch|change|swap [the model|provider|agent] to X") and `USE_MODEL_PATTERN`
+    ("use model X"); target at most 80 chars; result `{kind: 'switch', target}`.
+  - `normalizeToken` lowercases and maps non-alphanumerics to spaces for every comparison.
+  - `matchHandoffBotTarget` takes an exact bot-name match, else a prefix match only when exactly one bot matches.
+  - `matchSwitchModelTarget(target, SwitchModelCandidate[])` tries in order: an exact match on a model's value,
+    label, or "agentLabel label"; a name in `AGENT_ALIASES` (for example neon/gemini/agy to antigravity, openai
+    to codex), picking a model that contains the query, else the agent alone; an agent id or label equal to the
+    query; all query words found in "agent agentLabel value label" (first hit wins); a `MODEL_FAMILY_AGENTS`
+    token (opus/sonnet/haiku/fable to claude, gpt/o3/o4/sol/terra/luna to codex). Otherwise null.
+- Host switch, `src/main/fork-bots/fork-switch-model.ts` `switchChatModel({runtime, catalog}, caller, request)`:
+  1. `assertForkOwner` refuses any caller that is not the owner; `readSwitchableChat` refuses a missing chat, a
+     chat whose `executionHostId` is not local, or one with a `wslDistro`.
+  2. With no `agent` but a `query`, `buildSwitchCandidates` walks each agent from `hostBotAgentChoices`, merging
+     seed models from `getAgentSessionOptionCatalog(agent)` with live ones from
+     `host.readModelCatalog({agent, sessionId, savedOnly: true})` (live wins on the same id). No match returns
+     `unmatched`.
+  3. Same provider as `record.provider`: for each pick (model first, then the other `launch.options` keys) it
+     calls `host.setOption({callerKey: 'fork:switch-model'}, {envelope, key, value})`. The envelope carries
+     `sessionId`, a fresh `clientOperationId` from `mintAgentSessionOperationId`, an `expectedRuntimeFence`
+     re-read for each write, and `payloadFingerprint = structuredAgentSessionPayloadFingerprint({method:
+     'agentSession.setOption', sessionId, fields: {key, value}})`. A write that returns `!ok` throws its refusal.
+  4. Another provider: `buildFullChatContinuationPrompt(runtime, id, undefined, CHAT_SEED_CLOSING)` (that is
+     `chatContextPrompt` plus `chatTranscriptPath`), then `continueChatWithModel` (section 18).
+- Host handoff, `src/main/fork-bots/fork-handoff-chat.ts` `handoffChatToBot`: owner-only. The target is found by
+  `targetBotId` (missing throws `bot_not_found`) or by `matchHandoffBotTarget(targetBotName,
+  runtime.bots.list())` (missing returns `unmatched`). The extra prompt text is "This session was handed off to
+  you (<name>). Review the full context above and pick up seamlessly." plus "Owner note: ..." when a note was
+  given, passed to `buildFullChatContinuationPrompt`. Then: `startBotSession` with a new `randomUUID`,
+  `setUserConversationName(title, 'rename')`, `fileHandoverChat` when `readBotChatProject` found a filing, and
+  `sendAgentTurn` with `callerKey 'fork:handoff-chat'`, body `{...botMessageBody(prompt), origin: 'took-over',
+  tookOver: {workspace: title}}`, `delivery: 'queue'`. A refused send or `dispatchState 'rejected'` throws.
+- RPC, `src/main/runtime/rpc/methods/fork-bots-continue-methods.ts` (`FORK_BOTS_CONTINUE_METHODS`, all
+  `permission: 'workspace'`): `bots.fork.switchChatModel` and `bots.fork.handoffChat`, also listed for phones
+  in `runtime-rpc-mobile-bot-methods.ts`; params in `rpc-params-catalog.generated.ts`.
+- Renderer:
+  - `NativeChatSessionOptionPickers.tsx` (upstream model picker) puts `ChatSessionActionsMenu` at the head of
+    the model popover: Get status (only when `sendText` exists, section 13), "Switch provider...", "Handoff to
+    bot...", and Finalize (section 8). `ForkChatActionDialogs` mounts the chosen dialog
+    (`ForkChatActionDialogKind = 'switch' | 'handoff' | null`) and passes `currentModel` = the model option's
+    `fallbackModel ?? kind.currentValue`.
+  - `ForkSwitchModelDialog` reads `bots.fork.continueWithModelLimit`; when that says `onlyClaude`, only claude
+    is offered. The default agent is the chat's own agent, else the first choice; `launch.model` is preset to
+    `currentModel` only for that same agent. It calls `switchChatModel` with `{sessionId, agent, launch?}` and a
+    120 s timeout, and on `'switched'` opens the new session with `activateAiVaultStructuredSession`.
+  - `ForkHandoffBotDialog` lists the host's local bots (assistant first, see section 2) plus a note field,
+    sends `targetBotId` with a 120 s timeout, then calls `openBotSession`.
+  - `tryHandleForkChatNlCommand({text, sessionId, target})` (`fork-chat-nl-dispatch.ts`) sends `{sessionId,
+    query}` or `{sessionId, targetBotName, note?}` with a 120 s timeout. It returns false on `unmatched`, so the
+    text goes out as a normal message; an error shows a toast and returns true.
+    `use-native-chat-structured-composer-send.ts` calls it only when there is no host command, no attachment
+    and a `structuredTransport.sessionId`; when handled, the draft is consumed.
+  - `ForkChatComposerContext` (`ForkChatComposerProvider`, `useForkChatComposerContext`) supplies `{sessionId,
+    target, agent, worktreeId?, condition, isWorking, onArchived?, sendText?, goal?}` to composer controls.
 - Phone sheets (`MobileChatSessionActionsSheet.tsx`, `MobileForkChatActionBodies.tsx`,
-  `mobile-switch-providers.ts`): area 09.
+  `mobile-switch-providers.ts`; provider tabs, prefetch and cache from `ead92ecf08d`): area 09.
 
 **Tests**: `src/shared/fork-bots/chat-nl-commands.test.ts`.
 
@@ -291,29 +355,71 @@ or a rewind target, and it is refused on busy or queued chats.
 second pick is dropped. `ead92ecf08d`: "no prompt is left in the composer and no rewind error appears".
 
 **How**:
-- Shared: `fork-chat-actions.ts`: `ForkFinishChatParams`, `ForkFinishChatResult`,
-  `ForkUnarchiveChatParams`, `FINISH_COMPLETE_SENTINEL = 'ALL_COMPLETE'`, `FINISH_REVIEW_PROMPT`,
-  `FinishReviewTurnEnd`, `finishReviewReplyOf`, `parseFinishReviewReply`.
-- Host: `src/main/fork-bots/fork-finish-chat.ts` (`finishChat`): owner-only, in-flight set per session,
-  refuses busy chats (`chatIsIdle`, `isUnsettledQueuedMessage`), sends via `sendAgentTurn` with a
-  `beforeRun` admission (made async-capable in `send-agent-turn.ts`), watches its own turn with
-  `watchBotTurnEnds` (180 s timeout), archives on a clean `complete`. `src/main/fork-bots/fork-chat-archive.ts`:
-  fork-store kind `chat-archive` records `{archivedAt, sessionId}`; `isChatArchived`,
-  `listArchivedChatIds`, `archiveChatRecord`, `archiveChatSession` (closes via `closeBotSession`),
-  `unarchiveChatSession`. `src/main/bots/bot-chat-tree-base.ts` drops archived rows.
-  `fork-bots-settings.ts` exposes `archivedChatIds` and `chatProjects` (types in
-  `fork-bots-settings-types.ts`; `listBotChatProjectsFromStore` split out of `bot-chat-projects.ts`).
-- RPC: `bots.fork.finishChat`, `bots.fork.unarchiveChat` in `fork-bots-continue-methods.ts`.
-- Hidden message plumbing (`ead92ecf08d`): `latestStructuredAgentSessionUserItem(items, asked)` in
-  `structured-agent-session-latest-request.ts` skips hidden sends; `journal-sql-status-items.ts`,
-  `journal-sql-lifecycle-reads.ts`, `journal-async-question-index.ts` apply the same rule in SQL;
-  `agent-session-rewind.ts` / `native-chat-rewind-eligibility.ts` exclude them; `queued-message-edit.ts`.
-  `native-chat-quiet-turn-rows.ts` logic moved to shared `nativeChatBotIntroTurn`
+- Shared, `fork-chat-actions.ts`:
+  - `ForkFinishChatParams` and `ForkUnarchiveChatParams` are both `{sessionId}`. `ForkFinishChatResult` is
+    `{outcome: 'still-open', sessionId, items: string[], reply}` or `{outcome: 'archived', sessionId}`.
+  - `FINISH_REVIEW_PROMPT` (six lines) tells the agent to review ONLY this chat's history, compare what was
+    asked with what was done in this chat, update its memory files (MEMORY.md), and reply with nothing but a
+    "Still Open" heading followed by `- <item>` lines, or the single token `FINISH_COMPLETE_SENTINEL =
+    'ALL_COMPLETE'`.
+  - `finishReviewReplyOf(end: FinishReviewTurnEnd)` throws, in order: `'timed_out'` -> `finish_timeout`;
+    `{unavailable}` -> `finish_review_failed`; outcome `cancellation` or `superseded` -> `finish_stopped`; any
+    outcome other than `success` -> `finish_review_failed`; an empty message -> `finish_review_failed`. Else it
+    returns the trimmed reply.
+  - `parseFinishReviewReply(reply)` returns `complete` for an empty reply, the sentinel (backticks stripped),
+    anything matching `/^all_complete\b/i`, or "nothing ... open" with no heading. Otherwise it finds the line
+    matching `/^#*\s*still\s+open\s*:?$/i`, strips `-`, `*`, `•`, `1.` or `1)` from the lines after it and drops
+    "none". Items left -> `still-open`; none -> `complete`.
+- Host, `src/main/fork-bots/fork-finish-chat.ts` `finishChat(runtime, caller, sessionId)`:
+  1. Checks in order: `assertForkOwner`; the module `inFlightFinishes` set (`finish_in_progress`); the record
+     exists (`chat_not_found`); `chatIsIdle(host, id)`, else `CHAT_BUSY` (`chat_still_working: ...`).
+  2. `runFinishReviewTurn` starts `watchBotTurnEnds(host)` before sending, then calls `sendAgentTurn` with
+     `callerKey 'fork:finish-chat'`, body `{...botMessageBody(FINISH_REVIEW_PROMPT), origin: 'card-answer'}`,
+     `delivery: 'queue'`, and an async `beforeRun` admission that throws `CHAT_BUSY` when `currentWork` is
+     `working()`, `owesAnySend()` or `hasActionablePrompt()`, or when a queued card passes
+     `isUnsettledQueuedMessage`. `send-agent-turn.ts` was changed so `beforeRun` may return a Promise.
+  3. If the send came back `queued`, the card is withdrawn (`agentSession.queuedMessageDelete`, via
+     `withdrawQueuedReview`) and the call throws busy; a refused or rejected send throws.
+  4. The turn end is matched by `{sessionId, clientMessageId, fingerprint: agentSessionSendBodyFingerprint}`
+     and raced against `FINISH_REVIEW_TIMEOUT_MS = 180_000`; on timeout or `unavailable` the queued card is
+     withdrawn. A `still-open` verdict is returned as is; `complete` runs `archiveChatSession`.
+- Archive, `src/main/fork-bots/fork-chat-archive.ts`: fork-store kind `chat-archive`, keyed by the canonical
+  chat id (`createChatOrcaSessionIdResolver`), value `{archivedAt, sessionId}` checked by `isStoredArchive`.
+  `isChatArchived` / `listArchivedChatIds` return false / empty with no active store. `archiveChatSession` is
+  owner-only: a bot's home chat (its `chatSessionId`) is reset with `runtimeBotChats(runtime).reset(botId)`,
+  any other chat is closed with `closeBotSession`; then `archiveChatRecord`, which ends with
+  `notifyForkBotsChanged`. `unarchiveChatSession` deletes both the chat-id and session-id keys.
+  `src/main/bots/bot-chat-tree-base.ts` drops a row when `isChatArchived(row.id)`; `fork-bots-settings.ts`
+  exposes `archivedChatIds` and `chatProjects` (types in `fork-bots-settings-types.ts`;
+  `listBotChatProjectsFromStore` split out of `bot-chat-projects.ts`).
+- RPC: `bots.fork.finishChat`, `bots.fork.unarchiveChat` (`permission: 'workspace'`) in
+  `fork-bots-continue-methods.ts`.
+- Hidden send (`ead92ecf08d`); the marker is `body.origin === 'card-answer'`:
+  `latestStructuredAgentSessionUserItem(items, asked = true)` in `structured-agent-session-latest-request.ts`
+  skips it; `JOURNAL_SHOWN_PROMPT_ROWS` in `journal-async-question-index.ts` is the same rule in SQL, used by
+  `journal-sql-status-items.ts` and `journal-sql-lifecycle-reads.ts`; the refusal in `agent-session-rewind.ts`,
+  `native-chat-rewind-eligibility.ts` and `queued-message-edit.ts` exclude it. `native-chat-quiet-turn-rows.ts`
+  logic moved to shared `nativeChatBotIntroTurn`
   (`src/shared/native-chat/transcript/turns/native-chat-bot-intro-turn.ts`), read by desktop and mobile.
-- Renderer: `use-finish-chat-action.ts` (`useFinishChatAction`, renamed from `ChatFinishPill.tsx`),
-  `FinalizeChatMenuItem.tsx` (`FinalizeChatMenuItem`), `BotChatRowMenu.tsx`, `ChatSessionActionsMenu.tsx`,
-  workspace card: `WorktreeContextMenuPopup.tsx`, `WorktreeContextMenuView.tsx`,
-  `worktree-context-menu-policy.ts`, `worktree-card-compact-agent-row.tsx`.
+- Renderer:
+  - `useFinishChatAction({target, sessionId, onArchived?})` (`use-finish-chat-action.ts`, renamed from
+    `ChatFinishPill.tsx`) keeps a module `inFlight` set keyed by `JSON.stringify([target, sessionId])`, so a
+    second pick is dropped. It shows `toast.loading('Finalizing…')` at once, calls `bots.fork.finishChat` with a
+    190 s timeout, then turns the same toast into "Chat finalized and archived" (then `onArchived`) or "Still
+    open ({{count}})".
+  - Bot chat rows (`BotChatTreeGroup`, `BotSidebarChats`, `ForkProjectChatsVirtualRow`) offer Finalize only
+    when the chat is not closed, has no `run`, its condition is `done` or `resolve`, `live === 'idle'` and
+    `runningTotal === 0`; `BotChatRowMenu` then renders the item (`FinalizeChatMenuItem`).
+  - Workspace card: the compact agent row sets `AGENT_ROW_FINALIZE_SESSION_ATTR` (`data-finalize-chat-session`)
+    when its condition is done or resolve; `WorktreeContextMenuView` reads it with `agentRowFinalizeSession`
+    on right-click, and `WorktreeContextMenuPopup` renders `FinalizeChatMenuItem` at the top
+    (`worktree-context-menu-policy.ts` holds the attribute and reader).
+  - `ChatSessionActionsMenu` shows Finalize only when the chat is not working.
+- Phone long-press: area 09.
+
+**Per-commit notes**:
+- `39f6c5740f9`: deletes the unused `tooltip` string ("Review this chat for open items, update memory, and
+  archive if complete") beside `action: "Finalize Chat"` in `fork-en.json`, since the pill that showed it is gone.
 
 **Tests**: `src/shared/fork-bots/fork-finish-chat.test.ts` (reply parsing, `finishReviewReplyOf`).
 
@@ -367,6 +473,11 @@ on `StructuredAgentSessionHostDeps` (`structured-agent-session-host-types.ts`), 
 `structured-agent-session-runtime-contract.ts`; `structured-agent-session-host-status-feed.ts` treats a
 background run like a retired tab (no row).
 
+**Per-commit notes**:
+- `fd25a633b1a`: the host's `isBotBackgroundRun` check now returns true when `botOfLook`, `botOfTidyUp` or
+  `isReviewRun(sessionId)` matches, and the status feed hides a non-child session when `store.isSessionTabRetired(sessionId)` or the new
+  `deps().backgroundRun?.(sessionId) === true`, so such runs never get an agent row.
+
 **Tests**: None added.
 
 **Commits**: `fd25a633b1a`.
@@ -382,17 +493,46 @@ Only the desktop window or the owner-marked, directly paired phone may call thes
 
 **Why**: `bd1734a1fc8` body; PR #19 "An invariant test runs through the real dispatcher".
 
-**How**: `src/main/runtime/rpc/methods/fork-assistant-settings-methods.ts` (`FORK_ASSISTANT_SETTINGS_METHODS`):
-`bots.fork.assistantSettings`, `setAssistantAlwaysAllow`, `setAssistantToolFreeAgent`,
-`setAssistantLimits`, `setAssistantRoutines`, `setAssistantFollowUps`, `checkAssistantProvider`,
-`reviewAssistantChatsNow`. Params in `src/shared/fork-assistant/assistant-settings-params.ts`.
-`src/main/fork-assistant/assistant-own-settings-gate.ts` (`ASSISTANT_OWN_SETTINGS_METHODS`,
-`assertAssistantOwnSettingsCaller`, `ASSISTANT_OWN_SETTINGS_OWNER_ONLY`): allows `caller.kind === 'desktop'`
-with owner/no scope, or a `paired-device` non-agent `mobile` scope marked as owner; refused before any
-ask-first hold (`ask-first-commands.ts`). `rpc-call-context.ts`, `fork-gated-methods.ts`,
-`runtime-rpc-mobile-bot-methods.ts`, `fork-bots-methods.ts`, `desktop-core-composition.ts` register them.
-Side change: `browser-client-automation-dispatch-groups.ts` makes the in-app browser automation
-dispatcher load only browser methods. Phone pages `mobile/src/bots/assistant-settings/*`: area 09.
+**How**:
+- Gate, `src/main/fork-assistant/assistant-own-settings-gate.ts`. `ASSISTANT_OWN_SETTINGS_METHODS` holds eight
+  names: `bots.fork.assistantSettings`, `setAssistantAlwaysAllow`, `setAssistantToolFreeAgent`,
+  `setAssistantLimits`, `setAssistantRoutines`, `setAssistantFollowUps`, `checkAssistantProvider`,
+  `reviewAssistantChatsNow`. `assertAssistantOwnSettingsCaller(method, {caller, callerScope})` ignores other
+  methods; for these it throws `ASSISTANT_OWN_SETTINGS_OWNER_ONLY` (`assistant_own_settings_owner_only: ...`)
+  unless one check passes:
+  - from the window: `caller.kind === 'desktop'` and `callerScope` is undefined or `{kind: 'owner'}`;
+  - from a marked phone: `windowOwnerRuleOn()`, `caller.kind === 'paired-device'`, `caller.agent !== true`,
+    `callerScope.kind === 'mobile'`, `callerScope.delegated !== true`, and `isYourDevice(caller.deviceId)`
+    (`fork-pairing/owner-rule`).
+  So relayed phones, paired computers, agents and windowless hosts (`orca serve`, orcad) are refused.
+- Call order: `guardedRpcCallContext` in `rpc-call-context.ts` runs `assertLookAroundMayCall`, then
+  `setForkCaller`, then `assertAssistantOwnSettingsCaller`; only after that come `assertAssistantActsAsItself`
+  and the ask-first hold, so an agent's call is refused rather than queued for approval. The names are also
+  entered in `ask-first-commands.ts` (as `reach`) and `fork-gated-methods.ts`; `assistant-read-guard.ts` marks
+  `checkAssistantProvider` and `reviewAssistantChatsNow` app-only and adds the others to `NO_BOT_DATA_READS`;
+  they are listed for phones in `runtime-rpc-mobile-bot-methods.ts` and spread into `fork-bots-methods.ts`.
+- Methods, `src/main/runtime/rpc/methods/fork-assistant-settings-methods.ts`
+  (`FORK_ASSISTANT_SETTINGS_METHODS`); each handler runs the gate again. `readOwnSettings()` returns
+  `AssistantOwnSettings = {assistantBotId, alwaysAllow, toolFreeAgent, limits, routines, followUps,
+  providerCheck}` from the existing desktop readers. `assistantSettings` (`permission 'workspace'`, no params)
+  returns it; the writes (`settings-write`) each return `readOwnSettings()` afterwards so the phone shows what
+  was stored. `setAssistantAlwaysAllow` merges `{[kind]: {on, only: params.only ?? saved[kind].only ?? []}}`;
+  `setAssistantToolFreeAgent` -> `writeToolFreeAgent`; `setAssistantLimits` -> `writeAssistantLimits`;
+  `setAssistantRoutines` -> `writeRoutines`; `setAssistantFollowUps` awaits `setFollowUps(runtime, on)`;
+  `checkAssistantProvider` returns a `ProviderCheck` (two short chats, can take minutes);
+  `reviewAssistantChatsNow` returns `{lines: await reviewNow(runtime)}`.
+- Params, `src/shared/fork-assistant/assistant-settings-params.ts`, all `z.strictObject` (unknown fields
+  refused): `AssistantSetAlwaysAllow {kind: 'send-outside' | 'shared-work' | 'delete' | 'change-bot' |
+  'schedule', on, only?: up to 100 strings of 1-320 chars}`; `AssistantSetToolFreeAgent {agent: BOT_AGENTS |
+  null}` (null = run on the assistant's own agent with no tools); `AssistantSetLimits {limits: {level 'off' |
+  'suggestions' | 'messages', quietFrom, quietUntil (0-23), messagesPerDay, routineRunsPerDay,
+  reviewRunsPerDay (0-1000)}}`; `AssistantSetRoutines {routines: {brief?, summary?, triage?, prep?: {on,
+  hour?}}}`; `AssistantSetFollowUps {on}`. Listed in `rpc-params-catalog.generated.ts`.
+- Side change: `startBrowserAutomation` in `desktop-core-composition.ts` now builds its `RpcDispatcher` with
+  `methods: []` and `lazyGroups: browserClientAutomationLazyGroups()`, which wraps
+  `LAZY_BROWSER_RPC_METHOD_GROUPS` so `matches` and `load` keep only `BROWSER_CLIENT_AUTOMATION_METHODS`. The
+  commit's stated reason is that this dispatcher calls as the window.
+- Phone pages `mobile/src/bots/assistant-settings/*`: area 09.
 
 **Tests**: `src/main/fork-assistant/assistant-own-settings-gate.test.ts`,
 `src/main/browser/client-pages/execution/browser-client-automation-dispatch-groups.test.ts`.
@@ -411,24 +551,116 @@ workers in other workspaces.
 
 **Why**: `03536431957` body.
 
-**How**: `src/shared/fork-bots/chat-child-work.ts` (`mergeChatChildWork`, `backgroundTasksChildWork`,
-`workerDockChildWork`, `agentRowsChildWork`, `agentListStatusShown`, `listedChildWork`);
-`chatConditionWithChildWork` in `chat-condition-status.ts`. Desktop: `agent-list-busy-parents.ts`
-(`createAgentListBusyParents`, refreshed in the Agents-list publisher's 250 ms flush),
-`agent-pane-child-work.ts` (`useAgentPaneChildWork`, `notifyAgentPaneChildWork`), `agent-list-verdict-publisher.ts`,
-`agent-list-verdict-tracker.ts`, `AppBackgroundServices.tsx` (publisher mounts only when a phone is paired or
-orchestration lineage exists), `use-structured-native-chat-subagents.tsx`, `BotRow.tsx`, `BotRowActivityLine.tsx`,
-`worktree-card-compact-agent-row.tsx`. Host: `session-tab-unread-projection.ts` and
-`runtime-mobile-session-tab-contracts.ts` carry child work to phones; `agent-list-status.ts` gains child fields.
+**How**: one value, `ChatChildWork = 'needs-you' | 'working' | null`, describes what a chat's live children
+(workers and subagents) ask of it. Each surface computes it from the sources it can see, merges them, and lays
+it over the chat's own condition. Commit `03536431957` adds it in four layers (shared rules, the desktop
+busy-parent map, desktop consumers, host projection to phones); its mobile files (Recents status, the 10
+newest main chats, long-press sheet) are area 09.
 
-**Tests**: `chat-condition-status.test.ts`, `agent-list-verdict-tracker.test.ts`,
-`use-structured-native-chat-subagents.performance.test.tsx`.
+- Overlay rule, `src/shared/fork-bots/chat-condition-status.ts`:
+  - `chatConditionWithChildWork(own, childWork)`: `'needs-you'` child work always wins and returns
+    `'needs-you'`; `'working'` child work turns an own condition of `'done'` or `null` into `'working'`; any
+    other own condition (`working`, `resolve`, `needs-you`) is kept. So a failed parent stays Resolve while its
+    workers run.
+  - `classifyActiveChatCondition(input)` gains `childWork?: ChatChildWork`. The old body moved to the private
+    `activeChatOwnCondition` (pending prompt -> needs-you, etc.); the exported function now returns
+    `chatConditionWithChildWork(activeChatOwnCondition(input), input.childWork ?? null)`.
+- Source helpers, new `src/shared/fork-bots/chat-child-work.ts`:
+  - `mergeChatChildWork(...parts)`: `'needs-you'` if any part is, else `'working'` if any part is, else null.
+  - `backgroundTasksChildWork(view, live)`: reads the chat's "N agents" strip
+    (`StructuredSessionBackgroundTasksView` fields `show`, `children`, `incomplete`). Null unless `live` and
+    `view.show`. With `show` but no `children` roster -> `'working'`. Otherwise
+    `agentChildWorkLiveness(children)`: `'waiting'` -> `'needs-you'`; any non-null liveness, or
+    `view.incomplete` -> `'working'`; else null. `live` is required because a roster the stream no longer backs
+    proves nothing still runs.
+  - `workerDockChildWork(states, hasOpenApproval = false)`: an open approval -> `'needs-you'` (the host's dock
+    never reports a worker waiting on the user, its approval does); any dock state `'needs-you'` ->
+    `'needs-you'`; any state in `DOCK_LIVE` = {starting, running, saving, stopping, waiting, coordinator} ->
+    `'working'`; failed and idle workers count as settled.
+  - `agentRowsChildWork(states: AgentListStatus[])`: maps each through `classifyAgentDotCondition`; first
+    needs-you wins, else working if any.
+  - `agentListStatusShown(status, childWork)`: for a row's mark and words; needs-you child work shows the row as
+    `'permission'`, otherwise `agentListStatusWithLiveChildren(status, childWork !== null)`. Counts keep the
+    row's own status so nothing is counted twice.
+  - `listedChildWork(verdict)`: `'needs-you'` when the desktop list's verdict has `childNeedsYou`, else null.
+- `src/shared/agent-status/presentation/agent-list-status.ts`: `agentListStatusWithLiveChildren(status,
+  childrenLive)` returns `'working'` when children are live and the status is in `FINISHED_STATUSES` = {done,
+  idle, interrupted, unconfirmed}; a failure or a wait is left as is. The listed `AgentListVerdict` gains
+  `childNeedsYou?: true` (a child waits; the child's own row carries the count).
+- Busy-parent map (fork code; the logic was previously inline in the verdict tracker and was moved out):
+  `src/renderer/src/components/activity/paired-clients/agent-list-busy-parents.ts`
+  `createAgentListBusyParents()` keeps `runningPanes` and `askingPanes` (panes whose own
+  `currentAgentState` is running, per `isRunningActivityState`, or is `'waiting'`/`'blocked'`), and the derived
+  `busy` and `asking` parent sets. `refresh(thread, parentByChild, dirty, lineageChanged)` re-reads only the
+  `dirty` panes; if neither set changed and lineage did not move it returns an empty set. Otherwise it
+  recomputes both parent sets with `panesWithRunningChildAgents(set, parentByChild)` (which walks the
+  child-to-parent map), collects every pane that entered or left either set into `moved`, adds those to
+  `dirty`, and returns `moved`. Readers: `isBusy`, `isAsking`, and `childWork(paneKey)` = asking ->
+  `'needs-you'`, busy -> `'working'`, else null.
+- Verdict tracker, `agent-list-verdict-tracker.ts`: its own `runningPanes`/`busyPanes`/`refreshBusyPanes` and
+  the local `FINISHED_STATUSES` were removed in favour of the map above. In `collect` the call order is
+  `refreshLineage` -> `parents.refresh(sources.thread, parentByChild, dirty, lineageBefore !== parentByChild)`
+  (result stored as `movedChildWork`) -> rebuild verdicts for `dirty`. A busy pane's verdict goes through
+  `busyVerdict(verdict, parents.isAsking(paneKey))`: status via `agentListStatusWithLiveChildren(status, true)`,
+  `clearable: false`, plus `childNeedsYou: true` when asking. `sameVerdict` also compares `childNeedsYou`. New
+  exports: `childWork` and `movedChildWork()`.
+- Publisher, `agent-list-verdict-publisher.ts`: `startPublisher(publish)`; each 250 ms flush
+  (`PUBLISH_INTERVAL_MS`) collects, then calls `notifyAgentPaneChildWork(tracker.movedChildWork())`, then returns
+  early when `publish` is false (nothing is sent to main). The component takes `{publish: boolean}`, registers
+  `setAgentPaneChildWorkReader(started.childWork)` on mount and clears it on unmount; only a publishing
+  instance becomes the module `publisher` and sends `publishListVerdicts(null)` on unmount. Effect deps are
+  `[ready, publish]`.
+- Mount gate, `AppBackgroundServices.tsx`: `publishAgentList = canPublishAgentList && hasPairedDevice`;
+  `hasWorkerLineage` is true when `runtimeAgentOrchestrationByPaneKey` or `remoteAgentOrchestrationByHost` has
+  any key (an O(1) `hasAnyKey` loop per store write). The publisher mounts when either is true, with
+  `publish={publishAgentList}`, so a desktop with no phone pays for the list only while a dispatched worker
+  exists.
+- Per-pane subscription, new `agent-pane-child-work.ts`: a module `reader` plus a `Map<paneKey, Set<listener>>`.
+  `useAgentPaneChildWork(paneKey | null)` is a `useSyncExternalStore` that subscribes under that pane key and
+  reads `reader?.(paneKey) ?? null` (null key reads nothing). `notifyAgentPaneChildWork(keys)` wakes only those
+  panes; `setAgentPaneChildWorkReader` wakes all. This is why rows never recompute per render.
+- Desktop consumers:
+  - `use-structured-native-chat-subagents.tsx` takes a new `hostOutage` argument and returns `childWork` =
+    `mergeChatChildWork(backgroundTasksChildWork(background, live), live ? workerDockChildWork(dock states,
+    any open worker approval) : null, live ? useAgentPaneChildWork(paneKey) : null)`, where `live =
+    controller.status === 'ready' && hostOutage === null`. Dock states come from a new
+    `useWorkerDockFeed(target, sessionId, isVisible, background.workerDock, false)` read (identities only);
+    approvals from `useNativeChatPinnedWorkerApprovals(target, party)`.
+  - `NativeChatStructuredSession.tsx` passes `hostOutage`, adds `subagents.childWork !== null` to the composer's
+    `isWorking`, and passes `childWork` into `classifyActiveChatCondition`.
+  - `ChatSessionActionsMenu.tsx` now shows Finalize only when `!isWorking && !chat.isWorking` (the composer
+    context's `isWorking` includes child work), so a chat whose workers run cannot be finalized.
+  - `worktree-card-compact-agent-row.tsx`: new prop `childAgentsState?: AgentDotState` (its most urgent live
+    descendant, passed by `WorktreeCardAgents.tsx` as `children.signal`). Condition =
+    `chatConditionWithChildWork(classifyAgentDotCondition(dotState), mergeChatChildWork(agentRowsChildWork(
+    childAgentsState ? [childAgentsState] : []), useAgentPaneChildWork(sessionId !== null ? agent.paneKey :
+    null)))`, which covers workers in other workspaces that this card's lineage never lists.
+  - `useBotRowLine` (`BotRowActivityLine.tsx`) also returns `busy` (home status working/permission, a worker
+    workspace working or waiting, or a non-subagent row working/blocked/waiting), surfaced by
+    `useBotRowDetails`. `BotRow.tsx` row condition, in order: offline -> none; `status === 'permission'` or
+    `details.needsYou` -> needs-you; `status === 'working'` -> none (the end mark says it); `details.busy` ->
+    working; else `latestChatCondition ?? 'done'`.
+- Host to phones, `session-tab-unread-projection.ts`: the helper now returns any listed verdict;
+  `listedWorking(v)` = status `working` or `monitoring`; a tab is marked when `unread`, listed-working or
+  `childNeedsYou`. Marked tabs get `unread`/`unreadAt` (only if unread), `listedWorking: true` and
+  `childNeedsYou: true` as applicable; `sessionTabUnreadMarks` keys each mark as
+  `${tab.id}:${unread ? sortAt : ''}:${w?}:${n?}`. Both terminal and agent tab types in
+  `runtime-mobile-session-tab-contracts.ts` gain optional `listedWorking?: true` and `childNeedsYou?: true`.
+
+**Tests**: `chat-condition-status.test.ts`, `agent-list-verdict-tracker.test.ts` (a waiting worker makes the
+chat `childNeedsYou` and `childWork` `'needs-you'`; a finished one clears it and lists the chat in
+`movedChildWork`), `use-structured-native-chat-subagents.performance.test.tsx` (new `hostOutage` and
+`status: 'ready'` inputs).
 
 **Commits**: `03536431957`.
 
-**Removals / upstream behaviour altered**: Upstream agent list verdict tracker refactored (net -50 lines).
+**Removals / upstream behaviour altered**: The fork's Agents-list verdict tracker lost its inline busy-parent
+logic (moved to `agent-list-busy-parents.ts`, net -50 lines in the tracker); the publisher now also runs
+without a paired phone while worker lineage exists.
 
-**Gotchas**: Performance: rows subscribe per pane; do not read per render.
+**Gotchas**: Performance: rows subscribe per pane through `useAgentPaneChildWork`; do not read the map per
+render. A parent's rows must wake on `movedChildWork`, not on its verdict, because a failed parent's verdict
+does not change when its worker ends.
 
 ## 13. Get status
 
@@ -469,6 +701,20 @@ are more visible, project groups get more space above than rows get between.
 `WorktreeLineageToggle.tsx`; new `ghost-sidebar` variant in `src/renderer/src/components/ui/button.tsx`;
 `main.css` guide colours.
 
+**Per-commit notes**:
+- `c1c5a7fae75`: this commit sets the grouped card offset so that workspaces sit one tree step
+  (`GROUPED_CARD_TITLE_HEADER_LABEL_OFFSET = PROJECT_GROUP_HEADER_INDENT + 3`) inside the header, lowers `--worktree-lineage-title-center` from 19px to 15px for title-only
+  cards, raises the guide mix from 22% to 30%, hides `identityInMeta` when the identity equals `trim(ws.title)`,
+  turns the toggle from `outline` to `ghost-muted`, adds an 8px header top margin, and adds the fixture.
+- `a50034dafc0`: moves the row, sibling and group gaps into one shared helper by adding
+  `WORKTREE_SIDEBAR_ROW_SPACING = 4`, `WORKTREE_SIDEBAR_SIBLING_SPACING = 2` and
+  `getWorktreeRowSpacing(compactLine, newCardStyle)` whose `after(next)` gives the last row before a header an
+  8px group gap (0 for compact lines), `firstChild` 0 on compact or new-style cards, used by projection,
+  virtualizer, row geometry and drop preview; also hides `folderInMeta` when it repeats the title.
+- `b33338dfd35`: moves the toggle's sidebar-token text and hover classes into a new `ghost-sidebar` Button
+  variant (`text-worktree-sidebar-foreground/75`, hover `bg-worktree-sidebar-foreground/8`) because the
+  design-system lint forbids recolouring a Button in place; host headers use `WORKTREE_SIDEBAR_ROW_SPACING`.
+
 **Tests**: `src/renderer/src/components/sidebar/worktree-list/rows/ProjectTree.fixture.tsx`,
 `lineage-guides-fixture-preview.tsx`.
 
@@ -490,27 +736,102 @@ suppressed. Worker chats, bot background runs, Orca/agent-sent turns and failed/
 **Why**: `3f9a7b6d5d4`, `643ced5a836` bodies.
 
 **How**:
-- Settings (host-owned): `nativeChatSuggestNextMessage: boolean` (default false) and
-  `nativeChatSuggestionModel: { agent: TuiAgent | null; model: string }` (default
-  `SAME_AS_CHAT_SUGGESTION_MODEL`) in `src/shared/native-chat/settings/native-chat-suggested-replies.ts`,
-  added to `global-settings-base.ts` and `host-owned-settings.ts`. `TOOL_FREE_SUGGESTION_AGENTS` (Claude,
-  Pi, OMP, Jcode, Kimi), `isToolFreeSuggestionAgent`, `nativeChatSuggestionModelOptions`.
-- Host: `src/main/native-chat/suggested-replies/structured-suggested-replies.ts`
-  (`createStructuredSuggestedReplies`, `endsCleanTurn`, `SUGGESTED_REPLY_TIMEOUT_MS`),
-  `suggested-reply-prompt.ts` (`buildSuggestedReplyPrompt`, `readSuggestedReplyText`),
-  `src/main/runtime/agent-session/suggested-replies/structured-suggested-reply-runtime.ts`
-  (`structuredSuggestedReplyDeps`, `cachedInstalledAgents`), wired in
-  `runtime-structured-agent-session-bootstrap.ts`, `structured-agent-runtime-registrations.ts`,
-  `structured-agent-session-host-mutation-wiring.ts`, `agent-session-prompt-suggestion-delivery.ts`.
-  Agent-own suggestions gated in `structured-agent-setting-gates.ts`, `claude-structured-session-adapter.ts`.
-  Text-generation path: `agent-generation-request.ts`, `source-control-agent-failure.ts`,
-  `text-task-prompt-openings.ts` (Session History hides the opening). `structured-chat-naming-runtime.ts`
-  refactored to share it.
-- Renderer: `use-native-chat-suggested-reply.ts`, `NativeChatSuggestedReplyHint.tsx`,
-  `NativeChatComposerField.tsx`, `native-chat-composer-draft-store.ts`; shared step logic
-  `native-chat-suggested-reply-prefill.ts` (`nativeChatSuggestedReplyStep`, `withoutNativeChatSuggestedReply`).
-  Settings UI `ChatSuggestedRepliesSetting.tsx` in Settings > Chat; web clients forward the settings via
-  `web-suggested-reply-settings.ts`.
+- Settings, `src/shared/native-chat/settings/native-chat-suggested-replies.ts`; host-owned keys added to
+  `host-owned-settings.ts` (with defaults) and `global-settings-base.ts`:
+  - `nativeChatSuggestNextMessage: boolean`, default `false`.
+  - `nativeChatSuggestionModel: {agent: TuiAgent | null; model: string}`, default `SAME_AS_CHAT_SUGGESTION_MODEL
+    = {agent: null, model: ''}` (null agent = the chat's own agent; empty model = that agent's default).
+    `NativeChatSuggestionModelSchema` is a strict zod object; `model` is trimmed, at most
+    `NATIVE_CHAT_SUGGESTION_MODEL_ID_MAX_LENGTH` = 512 chars; `agent === null` normalises to the same-as-chat value.
+  - `TOOL_FREE_SUGGESTION_AGENTS = ['claude', 'pi', 'omp', 'jcode', 'kimi']`, `isToolFreeSuggestionAgent`.
+    `nativeChatSuggestionAgents(disabledTuiAgents)` keeps agents with the `dictationCleanup` capability that are
+    tool-free and not disabled on the host. `nativeChatSuggestionModelOptions` puts a `'default'` entry
+    (`NATIVE_CHAT_SUGGESTION_DEFAULT_MODEL`) first unless the agent already lists a model with id `default`.
+- Host core, `src/main/native-chat/suggested-replies/structured-suggested-replies.ts`
+  `createStructuredSuggestedReplies(deps)` returns a status observer `(summary, options)` with `.cancel(sessionId)`.
+  - State: `statuses` (last status per session, capped at `MAX_TRACKED_SESSIONS` = 512, oldest evicted, which
+    also forgets its published flag), `runs` (one `AbortController` per session) and `published`.
+  - Any status other than `idle` withdraws: abort the run, and publish `null` if something was published.
+  - `endsCleanTurn(previous, summary, replay)` is true only when not a replay, `previous === 'working'`,
+    `status === 'idle'` and `turnOutcome === 'success'`; then `suggest(sessionId)` runs.
+  - `suggest` stops unless `enabled()`, `wanted(id)`, a record exists and the chat is allowed
+    (`location.wslDistro === null`, not `isWorkerChat`, not `isBotBackgroundRun`). It aborts any earlier run and
+    arms a timer of `timeoutMs ?? SUGGESTED_REPLY_TIMEOUT_MS` (60 000 ms) that aborts this one.
+  - Call order: `readEndedTurn` -> `buildSuggestedReplyPrompt` -> `current()` check (not aborted, status still
+    `idle`, still enabled) -> `generate` -> `readSuggestedReplyText` -> `current()` again -> publish
+    `{id: randomUUID(), text, origin: 'orca'}`. Errors are logged (`logger.warn`, scope `suggested-reply`) and
+    never thrown. `cancel` aborts and forgets the published flag without publishing.
+- Prompt, `suggested-reply-prompt.ts` `buildSuggestedReplyPrompt`: uses only `user` ("Person") and `assistant`
+  ("Agent") message entries; returns null unless there is a person message and the last entry is a reply.
+  Limits `MAX_MESSAGES` 8, `MAX_MESSAGE_CHARS` 1500, `MAX_CONVERSATION_CHARS` 8000; a long reply keeps its tail
+  with a leading "…", a long person message keeps its head with a trailing "…". Inclusion order: the person's
+  latest message always, then the newest replies, then earlier messages while they fit; skipped replies become
+  `Agent: …`. The text opens with `SUGGESTED_REPLY_PROMPT_OPENING` (in
+  `src/shared/text-generation/text-task-prompt-openings.ts`, also in `TEXT_TASK_PROMPT_OPENINGS` so Session
+  History hides these runs) and wraps the conversation in `<conversation>` tags. `readSuggestedReplyText` trims,
+  strips a leading `person:`/`user:`/`me:` label and wrapping straight or curly quotes, then applies
+  `readPromptSuggestionText`.
+- Runtime deps, `src/main/runtime/agent-session/suggested-replies/structured-suggested-reply-runtime.ts`
+  `structuredSuggestedReplyDeps(runtime)`:
+  - `enabled` = `resolveHostOwnedSetting(..., 'nativeChatSuggestNextMessage')`; `wanted` =
+    `host.mutations.suggestedReplies().wantsSuggestedReplies`.
+  - `readEndedTurn` reads `agentReadPage(id, AGENT_READ_MAX_LIMIT)`, requires `latestTurn.turn.state ===
+    'completed'`, finds the turn's opener with `turnAttribution(turnId, ...)` and `acceptedSendOfRow`, and
+    requires it to be `typedInOrcaByPerson`; an opener that scrolled off the page is put first.
+  - `generate` -> `generateSuggestedReply`; null when the chat is not on `LOCAL_EXECUTION_HOST_ID`. The writer
+    agent is: the chosen agent if tool-free and enabled; else the chat's provider if tool-free, enabled and not
+    in `CHAT_AGENTS_THAT_KEEP_TEXT_RUNS`; else the first installed tool-free agent; else none. The model is the
+    chosen model, else the chat's `record.options.model`, else `spec.defaultModelId`, plus the default thinking
+    level and any `agentCmdOverrides`.
+  - Each run gets a private folder from `mkdtemp` under `getOwnedTempStagingRoot(tmpdir(),
+    'orca-suggested-replies')`. Target: `chatNamingAgentTarget` for the chat's own agent, else
+    `resolveGenerationTarget`; it must be local. It races `runGenerationRequest({operation: 'suggested-reply',
+    shouldExecute})` against the abort signal, calls `cancelLocalGeneration` on abort, and always removes the
+    folder (`rm`, `maxRetries` 3). `agent-generation-request.ts` marks `'suggested-reply'` as `toolFree`.
+  - `cachedInstalledAgents` caches `detectInstalledAgents` for `INSTALLED_AGENTS_TTL_MS` (10 minutes).
+- Wiring: `runtime-structured-agent-session-bootstrap.ts` builds `suggestReplies`, calls it from
+  `onSessionStatusChanged` right after `nameChat`, and passes it as `suggestedReplies`;
+  `structured-agent-runtime-registrations.ts` registers it. In `structured-agent-session-host-mutation-wiring.ts`
+  `clearPromptSuggestion` (used by `/clear` and rewind) calls `suggestedReplies.cancel`, then publishes `null`.
+  `structured-chat-naming-runtime.ts` was refactored to share the text-generation path
+  (`source-control-agent-failure.ts` adjusted with it).
+- Delivery, `agent-session-prompt-suggestion-delivery.ts`: `AgentSessionPromptSuggestion = {id, text, origin?:
+  'orca'}`. A subscriber gets `showsSuggestedReplies` when its subscribe request has
+  `capabilities.suggestedReplies === 1` (set in `structured-agent-session-subscribe-method.ts`);
+  `wantsSuggestedReplies` is true when any subscriber has it. `publishAgentGuess` is ignored while the retained
+  suggestion has `origin === 'orca'`, and a reader that shows Orca's replies receives an agent's guess as `null`.
+- Agents' own guesses off while the setting is on: `structured-agent-setting-gates.ts` makes
+  `nativeChatPromptSuggestions` false whenever `nativeChatSuggestNextMessage` is true;
+  `ClaudeStructuredSessionAdapter.guessesAllowed()` reads that gate and pauses a running Claude through
+  `syncClaudePromptSuggestionPause`.
+- Renderer:
+  - The read transport asks for `suggestedReplies` when the host reports
+    `AGENT_SESSION_SUGGESTED_REPLIES_RUNTIME_CAPABILITY`. `native-chat-composer-send-state.ts` exposes
+    `suggestedReply` only for an offer with `origin === 'orca'`, and only while the chat is not working, the
+    composer is enabled, no send is out, there is no edit session and goal mode is off.
+  - Shared `nativeChatSuggestedReplyStep(scopeKey, offer, draft, canFill)`
+    (`native-chat-suggested-reply-prefill.ts`) keeps `{id, inserted}` per scope (up to 64 scopes). It fills an
+    empty or untouched box once per offer id, returns `'clear'` when the offer goes away and the text is
+    untouched, and never takes back text the person edited.
+  - `useNativeChatSuggestedReply` computes `canFill = !blocked && !isComposing() && !input.disabled` (`blocked`
+    = images attached or dictation running); on fill it writes the draft cache with `{unsaved: true}` and selects
+    the text. `NativeChatSuggestedReplyHint` draws the "Suggested reply" line with Clear
+    (`dismissNativeChatSuggestedReply`), mounted from `NativeChatComposerField.tsx`.
+    `withoutNativeChatSuggestedReply` in `native-chat-composer-draft-store.ts` empties an untouched suggestion
+    before returned text is appended, so it is never saved as a draft.
+  - Settings UI `ChatSuggestedRepliesSetting.tsx` (Settings > Chat) reads and writes the picked host with
+    `useHostSetting` and offers only that host's enabled tool-free agents; web clients forward both keys via
+    `web-suggested-reply-settings.ts`.
+- Phone composer, store and Computers > Chat settings: area 09.
+
+**Per-commit notes**:
+- `3f9a7b6d5d4`: adds the off-by-default Suggest next message host setting and model picker; the host runs a
+  timed, cancellable text-generation request after a clean turn and publishes an Orca-marked reply on the
+  prompt-suggestion channel, and desktop and phone composers fill an empty box with a Clear hint.
+- `643ced5a836`: review fixes that suppress agents' own guesses while the setting is on, restrict writers to
+  tool-free agents with an installed-agent fallback, read the opener by turn id, make `/clear` and rewind cancel
+  a run, give each run a private temp folder, forward settings from web clients, extend the composer skip rules,
+  keep untouched suggestions out of drafts and hide the prompt opening in Session History.
 
 **Tests**: `src/main/native-chat/suggested-replies/structured-suggested-replies.test.ts`,
 `structured-agent-session-read-transport-asks.test.ts`.
@@ -531,11 +852,82 @@ chat and performs the ask there.
 **Why**: `b66098a5f5a` (PR #20 items 3, 5) "for parity". `8956ba1f300`: importing the dialogs into the lazy
 workspace-card menu "made its first open slow (CI's agent-row menu test timed out)".
 
-**How**: `ForkChatRowMenuItems.tsx` (`ForkChatRowMenuItems`, `ForkChatRowDialogHost`, dialogs lazy-loaded on
-pick), `fork-chat-open-ask.ts` (`askForkChatOnOpen`, `useForkChatOpenAsk`, asks `'status' | 'options'`),
-`use-structured-chat-open-ask.ts` (`useStructuredChatOpenAsk`, mounted in `NativeChatStructuredSession.tsx`),
-`WorktreeAgentRowChatMenu.tsx` (`useWorktreeAgentRowChatMenu`, `agentRowChatTarget`), `BotChatRowMenu.tsx`,
-and the workspace context menu files of section 8.
+**How**: commit `b66098a5f5a` is mostly phone work (long-press sheets on every mobile list; area 09). Its
+desktop half is about 500 changed lines in ten renderer files, built from three pieces: a shared item group, a
+one-shot "ask on open" channel, and two mount points.
+
+- Item group, `src/renderer/src/components/fork-bots/ForkChatRowMenuItems.tsx`
+  `ForkChatRowMenuItems({kind, sessionId, worker, open, onDialog})`:
+  - `kind: 'dropdown' | 'context'` picks `DropdownMenuItem` or `ContextMenuItem`, so the same group serves the
+    ⋯ menu and the right-click menu.
+  - When `worker` is false it renders Get status (`Activity` icon, `fork.getStatus.menuItem`) and Chat options
+    (`SlidersHorizontal`, `fork.chatOptions.menuItem`). Each calls `askForkChatOnOpen(sessionId, 'status' |
+    'options')` and then `open()` (open the chat as a row click does). A worker's chat has no composer, so these
+    two are omitted for workers.
+  - Always renders Switch provider (`ArrowLeftRight`, `fork.switchModel.menuItem`) and Handoff to bot
+    (`Forward`, `fork.handoffBot.menuItem`), which call `onDialog('switch' | 'handoff')`.
+- Dialog host, same file, `ForkChatRowDialogHost({dialog, sessionId, target, agent, worktreeId?, onClose})`:
+  renders nothing for a null dialog; otherwise `ForkSwitchModelDialog` (with `currentAgent = agent`,
+  `worktreeId` for agents that list models per workspace) or `ForkHandoffBotDialog`, inside `React.Suspense`.
+  `onOpenChange(false)` calls `onClose`. The dialog sits in a `<span className="contents">` that stops
+  click, keydown, focus, blur and contextmenu propagation, because React bubbles portal events to the row,
+  whose click and Enter open the chat. The dialog state lives in the row component, so it outlives the menu.
+  Since `8956ba1f300` both dialogs are `lazyWithRetry` imports (reload keys `fork-handoff-bot-dialog` and
+  `fork-switch-model-dialog`), loaded only when picked.
+- Ask channel, `src/renderer/src/components/fork-bots/fork-chat-open-ask.ts`:
+  - Module state `pending: {sessionId, ask: 'status' | 'options', at} | null` plus a listener set.
+    `askForkChatOnOpen(sessionId, ask)` replaces any earlier pending ask (newest wins) and notifies.
+  - `useForkChatOpenAsk(sessionId, run)` reads the pending ask for this session with `useSyncExternalStore`,
+    and after every render (an effect with no deps) checks it is still the current pending ask: older than
+    `ASK_TTL_MS` (30 000 ms) -> drop it, so an open that never landed (offline host, closed tab) cannot fire
+    on a later visit; else call `run(ask)` and drop it only when `run` returns true. A false return means "not
+    ready yet"; the ask waits for a later render.
+- Chat side, `src/renderer/src/components/native-chat/pane/actions/use-structured-chat-open-ask.ts`
+  `useStructuredChatOpenAsk(pane, controller, transport, setOptionPickerRequest, state)`:
+  - Returns false (wait) unless `state.ready` and `state.viewKind` is `'ready'` or `'empty'`.
+  - `'status'`: `sendNativeChatStructuredUserText(pane.agent, transport, forkChatStatusPrompt(t, state.goal),
+    onFail)` (the same send the model menu's Get status uses, section 13; failure toasts
+    `fork.getStatus.failed`), then true.
+  - `'options'`: waits until `controller.optionSnapshot` has an option with `category === 'model'`, then calls
+    `setOptionPickerRequest({id: 'model', consume: () => setOptionPickerRequest(null)})`, which opens the
+    chat's model menu, then true.
+  - Mounted in `NativeChatStructuredSession.tsx` with `ready = props.isVisible && composerShown && !hostHeld &&
+    install.slot.kind !== 'install'`, `viewKind = viewState.kind`, `goal =
+    controller.threadGoal?.goal?.objective`.
+- Bot chat rows, `src/renderer/src/components/bots/BotChatRowMenu.tsx`: `BotChatMenuItems` gains `onDialog` and,
+  for a chat that is not `closed`, renders `ForkChatRowMenuItems` with `worker={false}`, `open={onOpen}` and
+  `sessionId = botChatSessionId(chat)` (`chat.liveSessionId ?? chat.chatId`, the session running the chat now;
+  the existing delete path uses the same helper). Order: Open, the chat group, Finalize (section 8), Delete.
+  Both the context-menu and ⋯ dropdown wrappers keep `const [dialog, setDialog] =
+  useState<ForkChatActionDialogKind>(null)` and render `BotChatActionDialog` beside the menu, which passes
+  `target = botTarget(bot)`, `agent = bot.agent` and `worktreeId = folderWorkspaceKey(bot.folderWorkspaceId)`.
+- Workspace card agent rows:
+  - `worktree-context-menu-policy.ts` adds `AGENT_ROW_CHAT_SESSION_ATTR = 'data-agent-row-chat'`,
+    `AGENT_ROW_CHAT_AGENT_ATTR = 'data-agent-row-chat-agent'`, `AgentRowChat = {sessionId, agent}`, and
+    `agentRowChat(target)`, which finds the closest element carrying the session attribute and returns both
+    values, or null when either is missing.
+  - `worktree-card-compact-agent-row.tsx` sets those attributes whenever the row has a `sessionId` (agent =
+    `agent.agentType`), next to the existing Finalize attribute.
+  - `WorktreeContextMenuView.tsx` stores `rowChat = fromAgentRow ? agentRowChat(event.target) : null` on
+    right-click and passes it to the popup.
+  - `WorktreeContextMenuPopup.tsx` calls `useWorktreeAgentRowChatMenu(model.worktree.id, rowChat)` and renders
+    `chatMenu.items` first, then a `DropdownMenuSeparator` when items exist, and `chatMenu.dialog` outside the
+    menu content.
+  - `src/renderer/src/components/sidebar/workspace-actions/context-menu/WorktreeAgentRowChatMenu.tsx`:
+    `agentRowChatTarget(sessionId)` reads the store once (not a subscription) and returns
+    `structuredAgentSessionTargetForTab(state, tab)` for the tab whose pane key is `chatPaneKey(sessionId)`, or
+    null when this window has no tab of that chat (then no items render). `useWorktreeAgentRowChatMenu` keeps
+    `{kind, chat, target}` dialog state and returns `{items, dialog}`. Its `AgentRowChatItems` decides
+    `worker = useHostWorkerChat(target, sessionId) || selectVisibleAgentOrchestration(s)[paneKey] !==
+    undefined` (the same test the chat itself uses), renders `ForkChatRowMenuItems kind="dropdown"`, and opens
+    the chat with `activateWorktreeAgentPane(worktreeId, chatPaneAddressTabId(sessionId), paneKey, undefined,
+    {revealInSidebar: false})`.
+
+**Per-commit notes**:
+- `8956ba1f300`: replaces the static imports of `ForkHandoffBotDialog` and `ForkSwitchModelDialog` in
+  `ForkChatRowMenuItems.tsx` with `lazyWithRetry` imports inside `React.Suspense`, because pulling them into the
+  lazy workspace-card menu chunk made its first open slow; `worktree-card-agent-row-menu.test.tsx` now counts
+  the chat action group the menu leads with.
 
 **Tests**: `worktree-card-agent-row-menu.test.tsx` (counts the leading chat action group),
 `mobile/src/bots/MobileBotChatRows.test.tsx`.
@@ -574,19 +966,84 @@ Copy, Edit (go back and resend) and Retry on the latest reply, desktop and mobil
 
 **Why**: `4edcfec3fc8` (PR #20 items 11, 12). `a7e8ecb216d`: React Compiler rules.
 
-**How**: Host: `fork-chat-earlier.ts` (`readChatEarlier`, `chatContextPrompt`, `chatTranscriptPath`,
-`readRecordItems`), `fork-chat-seed-turn.ts` (`withChatSeed`), `fork-rewind-chat.ts`
-(`rewindChatInNewRecord`), `fork-continue-with-model.ts` (`continueChatWithModel`, `readSwitchableChat`),
-`fork-chat-continuation.ts`, `fork-switch-model.ts`, `fork-session-bot.ts`. RPC:
-`bots.fork.readChatEarlier`, `bots.fork.rewindChat`. Shared: `fork-chat-earlier.ts`
-(`EARLIER_CHAT_ROW_PREFIX = 'earlier:'`, `readForkChatEarlier`, `ForkRewindChatResult`),
-`fork-chat-earlier-params.ts`, `fork-chat-redo.ts` (`isPersonsChatRow`, `chatRowBeforeReply`,
-`latestChatReplyId`, `chatRowResendText`, `chatAgentGoesBackInPlace`), `took-over-notice.ts`,
-`agent-session-rewind-request.ts`, `agent-session-continuation.ts`. Renderer: `use-fork-chat-earlier.ts`,
-`ForkModelSwitchDivider.tsx`, `NativeChatRetryAction.tsx`, `use-native-chat-message-redo.ts`
-(`useNativeChatMessageRedo`, `NativeChatMessageRedoContext`), `use-native-chat-rewind.ts`,
-`NativeChatRowActionsProvider.tsx`, `NativeChatAssistantMessageRow.tsx`. Locale strings changed in all 11
-upstream locale files.
+**How**:
+- Chain store, `src/main/fork-bots/fork-chat-continuation.ts`: fork-store kind `chat-continued-from` holds
+  `ChatContinuation = {from, at, switched?: ForkModelSwitch, cut?: string}`, written by
+  `recordChatContinuation(store, id, from, note)`. `readChatChain` walks links oldest first up to
+  `MAX_CHAT_RECORDS - 1` (`MAX_CHAT_RECORDS` = 12) and reports `whole: false` when the chain is longer or loops.
+  Kind `chat-continuation-seed` holds the hidden context string (`recordChatSeed` / `readChatSeed` /
+  `dropChatSeed`); `dropChatContinuation` drops the seed too. `isContinuedChat` is false while the fork store is
+  not loaded. `fork-session-bot.ts` follows the chain to find the creating bot and throws
+  `fork_chat_chain_unreadable` past `MAX_CHAT_RECORDS` hops.
+- Switch, `continueChatWithModel` (`fork-continue-with-model.ts`): refuses when `!chain.whole` or the chain
+  already has `MAX_CHAT_RECORDS - 1` links. `request.prompt` became optional; without it the host builds the
+  seed with `chatContextPrompt(host, record, {title, closing: CHAT_SEED_CLOSING, transcriptPath})`. New request
+  fields `cut?` and `carryQueued?` (default true). It records the link as `{cut}` for a step back or
+  `{switched: {fromAgent, agent, model?}}` for a switch, then records the seed. It no longer sends a
+  `took-over` turn (the old `sendContinuation` was removed). `fork-switch-model.ts` builds its prompt through
+  `chatContextPrompt` with `CHAT_SEED_CLOSING` and no "Continue seamlessly" line, and the RPC handler drops any
+  client `prompt` so the host always builds it. `CHAT_SEED_CLOSING` (`src/shared/fork-bots/fork-chat-seed.ts`)
+  tells the agent not to summarise the earlier chat, mention the hand-over or redo finished work.
+- Seed delivery, `fork-chat-seed-turn.ts` `withChatSeed(context)`: wraps `turnContext.plan` and `launchUpdate`
+  (wired in `fork-agent-settings-wiring.ts` as `withChatSeed(withAgentRules(...))`). When a seed exists the
+  plan text becomes `${seed}\n\n${plan.text}` (or the seed alone); the seed is dropped in the plan's `given`
+  callback, so it is delivered at least once. An unreadable seed logs a warning and leaves the plan unchanged.
+  The agent therefore gets full context with the next real message and does not reply to the context itself.
+- Earlier rows, `src/main/fork-bots/fork-chat-earlier.ts`: `readRecordItems(host, id, cut?)` reads the
+  journal's `continuationContext` items before `cut`. `chatContextPrompt` projects every record with
+  `projectSavedChatContextItems` into `buildAgentSessionContinuationPrompt` (`'full'` when a transcript path
+  exists, else `'focused'`); `earlierTranscriptsNote` lists transcript paths of records switched without a cut,
+  placed before the closing. `chatTranscriptPath` uses `host.continuationContext` and returns a path only for
+  status `current`. `readChatEarlier` returns `{messages: []}` with no links; otherwise it projects each record,
+  adds a divider row after each `switched` link (`orcaNotice: 'took-over'`, `tookOver.continued`), and keeps
+  the last `MAX_EARLIER_ROWS` = 400. Earlier rows get ids `earlier:<record>:<rowId>`
+  (`EARLIER_CHAT_ROW_PREFIX`, shared `fork-chat-earlier.ts`) and negative `journalPosition.sequence`. Divider
+  text (`took-over-notice.ts`, `ForkModelSwitchDivider.tsx`): "Changed to {agent · model}, from {fromAgent}",
+  with display names.
+- Rewind in a new record, `fork-rewind-chat.ts` `rewindChatInNewRecord`: `assertForkOwner`,
+  `readSwitchableChat`, requires `isBotAgent(provider)`; finds `itemId`, and with `resend` steps back to the
+  person's message (no `origin`, `from` or `command`). Calls `continueChatWithModel` with the same agent, model
+  and options, a `cut`, a prompt from `chatContextPrompt` cut at that message and `carryQueued: false`; with
+  `resend` it then `sendAgentTurn`s the text with `delivery: 'queue'`. Returns `ForkRewindChatResult =
+  {sessionId, workspaceId, blocks, resent}`.
+- RPC, `fork-bots-continue-methods.ts`: `bots.fork.readChatEarlier {sessionId (8-128)}` checked by
+  `assertForkReadsChat`; `bots.fork.rewindChat {sessionId, itemId (1-512), resend?}`. Params in
+  `fork-chat-earlier-params.ts`; `agent-session-rewind-request.ts` and `agent-session-continuation.ts` gained
+  the matching fields.
+- Shared row rules, `src/shared/fork-bots/fork-chat-redo.ts`: `isPersonsChatRow` = a user transcript row with
+  no `from`, notice, command, automation, asker, unsent or queued flag, and not an earlier row;
+  `chatRowBeforeReply` finds the person's message a reply answers; `latestChatReplyId` is the newest assistant
+  text row, or null if a person's row is newer; `chatRowResendText` returns text only when every block is
+  text; `chatAgentGoesBackInPlace` is true for `claude` and `codex` (called by mobile).
+- Renderer:
+  - `useForkChatEarlier` caches one `readChatEarlier` promise per session (dropped on error so the next open
+    retries) and puts earlier rows first only once the chat has loaded its own first row (`status === 'ready'
+    && !hasOlder`).
+  - `useNativeChatMessageChain` (from `use-native-chat-structured-session-controller.ts`) treats the chat as
+    busy while working, a send is out, prompts are pending or a rewind is pending.
+  - `useNativeChatMessageRedo` (`NativeChatMessageRedoContext`, provided via `NativeChatRowActionsProvider.tsx`):
+    when the agent can rewind in place and the row is eligible with resendable text, Retry calls
+    `requestResend`, which runs `rewind.request({keepMessage: true, onDone})`; `onDone` queues `{sessionId,
+    itemId, text}` and the text is sent once the row is gone and the chat is idle. Otherwise it calls
+    `bots.fork.rewindChat` (timeout `REWIND_IN_NEW_RECORD_TIMEOUT_MS` = 120 000 ms); `carryComposer` copies the
+    old draft to the new chat and returns the message to the composer unless `resent`; then it opens the new
+    session, toasting failures. When the host supports rewind but no in-place surface exists, it builds a
+    fallback Edit surface from the person's rows.
+  - `NativeChatRetryAction` (RotateCcw) renders on the latest reply when it is not an earlier row, `redo` is not
+    busy and the reply is `retryable`; mounted in `NativeChatAssistantMessageRow.tsx`. `NativeChatRewindAction`
+    becomes Edit (Pencil), hidden while `disabledReason` is set (`use-native-chat-rewind.ts`).
+  - Copy: no desktop Copy change was found in this file set; whether Copy already existed upstream was not
+    checked (see Unverified).
+- Locale strings for rewind/Edit changed in all 11 upstream locale files. Phone pieces
+  (`use-mobile-native-chat-chain.ts` and others): area 09.
+
+**Per-commit notes**:
+- `4edcfec3fc8`: a provider switch now continues in a new record whose earlier rows show above a "Changed to"
+  divider while a hidden seed rides the next turn instead of a takeover turn; adds Edit and Retry, a new-record
+  rewind for agents that cannot go back in place, and the `readChatEarlier` and `rewindChat` RPCs.
+- `a7e8ecb216d`: moves the desktop new-record rewind's try/catch into the module function `rewindInNewRecord`
+  so the redo hook compiles under the React Compiler, and makes the phone's Edit busy reason use
+  `useMobileTranslation` so it follows a language switch.
 
 **Tests**: `src/main/fork-bots/fork-chat-seed-turn.test.ts`.
 
@@ -605,14 +1062,44 @@ chats while text keeps its size; persisted, follows into the mobile web shell, a
 
 **Why**: `194f96e74a4` (PR #20 item 17).
 
-**How**: `src/shared/app-lifecycle/appearance/ui-density.ts` (`UiDensity`, `uiDensity?` settings key,
-`normalizeUiDensity`, `UI_DENSITY_SCALE` 0.875/1/1.125); `global-settings-base.ts`;
-`settings-update.ts`, `normalize-loaded-global-settings.ts`; `use-ui-density.ts` (`useUiDensity` sets
-`root.dataset.density` and `--density-scale`), called in `use-document-appearance.ts`, `popout.tsx`,
-`space.tsx`; `main.css` rescales Tailwind `--spacing` under `:root[data-density]` for the sidebar, settings,
-task page and right sidebar, with `[data-density-fixed]` / sticky headers exempt; `UiDensitySetting.tsx`,
-`AppearanceInterfaceSection.tsx`, `AppearanceChatSection.tsx`, search entries; chat appearance
-`native-chat-appearance-style.ts`, `native-chat-row-height-estimate.ts`; `web-preference-normalization.ts`.
+**How**:
+- Setting, `src/shared/app-lifecycle/appearance/ui-density.ts`: `UiDensity = 'compact' | 'normal' |
+  'comfortable'`; optional settings key `uiDensity?` (added to `global-settings-base.ts`; absent means normal).
+  `normalizeUiDensity(value)` returns `'compact'` or `'comfortable'` when given exactly that, else `'normal'`.
+  `UI_DENSITY_SCALE = {compact: 0.875, normal: 1, comfortable: 1.125}` (a 4px step on a 32px row each way).
+- Persistence: `settings-update.ts` normalises `uiDensity` whenever an update contains the key;
+  `normalize-loaded-global-settings.ts` keeps an absent value absent and normalises any present one;
+  `web-preference-normalization.ts` does the same for web clients (`Object.hasOwn(updates, 'uiDensity')`).
+- Apply, `src/renderer/src/hooks/theme/use-ui-density.ts` `useUiDensity(setting)`: normalises, then in an effect
+  on `document.documentElement` either deletes `dataset.density` and removes `--density-scale` (normal) or sets
+  `data-density="<density>"` and `--density-scale = UI_DENSITY_SCALE[density]`. Called with
+  `settings?.uiDensity` from `use-document-appearance.ts` (main window), `popout.tsx` and `space.tsx`.
+- CSS, `main.css`: `:root { --density-scale: 1 }`. Under `:root[data-density]`, inside
+  `[data-sidebar-content-shell]`, `.settings-view-shell`, `[data-task-page]` and
+  `[data-right-sidebar-panel]:not([data-plugin-panel-surface])`, Tailwind's `--spacing` becomes `calc(0.25rem *
+  var(--density-scale))`, so padding, gaps and heights scale while `--text-*` sizes do not. Rows placed at fixed
+  px reset `--spacing: 0.25rem`: the workspace list's `[data-worktree-sticky-header]` (pinned project and host
+  headers, positioned by `virtual-rows.ts`) and any `[data-density-fixed]` element (file search's unmeasured
+  result list in `SearchResultsPane.tsx`). Innermost settings rows
+  (`.settings-view-shell > :not(aside) [data-settings-row]`) now multiply their `padding-block: 9px` and
+  `min-height: 44px` by the scale. `task-page/Frame.tsx` adds the `data-task-page` marker.
+- Chat: `native-chat-appearance-style.ts` sets `--chat-estimated-spacing-scale` to `(uiFontSize / 14) *
+  UI_DENSITY_SCALE[normalizeUiDensity(settings?.uiDensity)]`; `native-chat-appearance.css` sets the chat root's
+  `--spacing: calc(var(--chat-ui-size) / 3.5 * var(--density-scale, 1))`; `native-chat-row-height-estimate.ts`
+  multiplies the inter-part gap (`NATIVE_CHAT_ROW_GAP_PX`) by the scale so virtualised heights match;
+  `NativeChatRailMessagePanel.tsx` pins its jump-palette rows to `h-[28px]`.
+- UI: `UiDensitySetting({density, updateSettings, forceVisible?})` is a `SettingsSegmentedControl` with Compact /
+  Normal / Comfortable (`fork.density.*`) writing `{uiDensity: next}`, wrapped in `SearchableSetting` from
+  `getUiDensityEntries()` (`appearance-ui-density-search.ts`). It appears in `AppearanceInterfaceSection.tsx`
+  (next to UI zoom) and `AppearanceChatSection.tsx` (next to chat text size); both search indexes include it.
+- Mobile app and mobile web shell (applied before first render there): area 09.
+
+**Per-commit notes**:
+- `194f96e74a4`: adds the optional density setting to global settings, with its normaliser and scale table
+  (`uiDensity`, `normalizeUiDensity`, `UI_DENSITY_SCALE`), the
+  `useUiDensity` hook that sets `data-density` and `--density-scale` on the root, the scoped `--spacing` rescale
+  in `main.css` with fixed-row exemptions, chat spacing and row-height scaling, and the segmented setting in
+  Appearance > Interface and Chat.
 
 **Tests**: None added.
 
@@ -624,7 +1111,11 @@ task page and right sidebar, with `[data-density-fixed]` / sticky headers exempt
 
 ## Coverage
 
-35 of 35 commits from areas file 08 referenced (checked by grepping each SHA in this file). Also documents the desktop half of `8322182ab96` (filed in areas file 15; §1a).
+36 of 36 commits filed to area 08 in Appendix A are described in a prose clause in their owning section
+(checked by script, `check-prose-coverage.py`, against the Appendix A rows for this section). Also documents
+the desktop half of `8322182ab96` (filed in area 15; §1a). How blocks were expanded to behaviour level for
+sections 7, 8, 11, 12, 15, 16, 18 and 19 (every commit here over about 500 changed lines, except the
+cross-section `bff026dadf7`, whose parts are covered by sections 1, 2, 7, 8 and 9).
 
 ## Unverified
 
@@ -633,3 +1124,9 @@ task page and right sidebar, with `[data-density-fixed]` / sticky headers exempt
   the area 09 writer.
 - `runWithFinally` (named in `48d43fd9984`) is used in the renderer (for example
   `GoogleAccountsChoice.tsx`); its defining module was not traced.
+- §18: the commit subject names Copy on messages, but no desktop Copy change was found in `4edcfec3fc8`'s
+  desktop files; whether Copy already existed upstream or is phone-only was not checked.
+- §7, §8, §11, §15, §18 behaviour details were drafted by a reading pass over the code at `main`; constants and
+  timeouts were spot-checked (`MAX_NL_COMMAND_LENGTH`, `FINISH_REVIEW_TIMEOUT_MS`, `SUGGESTED_REPLY_TIMEOUT_MS`,
+  `MAX_TRACKED_SESSIONS`, `INSTALLED_AGENTS_TTL_MS`, `MAX_CHAT_RECORDS`, `MAX_EARLIER_ROWS`,
+  `REWIND_IN_NEW_RECORD_TIMEOUT_MS`), not every clause re-read line by line.

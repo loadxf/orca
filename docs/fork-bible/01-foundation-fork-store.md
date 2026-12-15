@@ -32,11 +32,14 @@ Replay order: F01, then F02, then F03 (store, then its fixes), then the quit/ret
 
 **Commits**: `74a0a479f71`
 
+Per-commit notes:
+- `74a0a479f71`: adds `fork-en.json` and `fork-english-catalog.mjs`, merges the fork catalog into English resources in `i18n.ts` and `main-i18n.ts`, and makes the catalog and extraction checks read the merged catalog.
+
 **Removals / upstream behaviour altered**: Main-process English resources were `{}` and are now the fork catalog. Upstream English copy is unchanged.
 
 **Gotchas**:
 - Never add `fork` to `en.json`. The merge throws if you do.
-- Mobile has its own catalog (`mobile/src/i18n/locales/en.json`). F01 does not cover it, and fork mobile copy was added straight into the mobile `en.json` (for example in `5947defbca1`, area 15).
+- Mobile has its own catalog (`mobile/src/i18n/locales/en.json`). F01 does not cover it, and fork mobile copy was added straight into the mobile `en.json` (for example in `5947defbca1`, area 09).
 - `i18n.ts` and `main-i18n.ts` are small upstream files. Re-apply the one-line resource change after upstream rewrites them.
 
 ---
@@ -61,7 +64,7 @@ Replay order: F01, then F02, then F03 (store, then its fixes), then the quit/ret
 **Tests**: None. To check it by hand, run `pnpm check:fork-commits` on a branch with an upstream remote.
 
 **Commits**:
-- `8add302bbfe`: the original script, with a default base of `main`.
+- `8add302bbfe`: adds `check-fork-commit-ids.mjs` and the `check:fork-commits` script in `package.json`; the first version compared against `main` (or `--base` / `ORCA_FORK_BASE`) by default.
 - `679315f33d9` (area 15 list) changes the default to the upstream branch and adds `upstreamBase()`.
 
 **Removals / upstream behaviour altered**: None.
@@ -145,7 +148,7 @@ Replay order: F01, then F02, then F03 (store, then its fixes), then the quit/ret
 **Commits**:
 - `a4e9ae62898`: the store, the carry, and both hooks.
 - `a02c918957f`: adds `projectIdentity()`, so the store keeps only identity fields instead of whole project records with icons.
-- `b0042f082ed`: serializes carries through the `carrying` chain.
+- `b0042f082ed`: serializes carries through the module-level `carrying` promise chain in `fork-store-project-carry.ts`, because two transfers into one closed profile each loaded and saved its whole store and overwrote the other's records; adds the concurrent-carry test.
 - `368a3ea7453`: adds `noteProject` and uses it in the carry, so a project moved into a closed profile can be moved out again.
 
 **Removals / upstream behaviour altered**: A profile transfer now does extra async work before it returns or relaunches. Upstream's transfer result is unchanged.
@@ -209,7 +212,7 @@ pnpm typecheck
 
 ## Coverage
 
-8 of 8 commits from areas file 01 referenced: `74a0a479f71`, `8add302bbfe`, `a4e9ae62898`, `a02c918957f`, `b0042f082ed`, `368a3ea7453`, `56b1ca6d6fd`, `5d7510473d9`. Also documents `679315f33d9` (filed in areas file 15; F02a).
+8 of 8 commits for this section referenced, checked by script against the Appendix A rows for this section: `74a0a479f71`, `8add302bbfe`, `a4e9ae62898`, `a02c918957f`, `b0042f082ed`, `368a3ea7453`, `56b1ca6d6fd`, `5d7510473d9`. Also documents `679315f33d9` (filed in areas file 15; F02a).
 
 ## Unverified
 

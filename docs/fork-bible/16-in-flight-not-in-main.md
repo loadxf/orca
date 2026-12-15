@@ -182,7 +182,7 @@ The 114 branches are listed bottom to top.
 - Activity inbox rows and dot, `SidebarAgentsList.tsx`, `BotActivityPanel.tsx`, `BotItemsSection.tsx`, the structured dock footer and `fork-en.json` change.
 - Its worktree was dirty at the snapshot.
 
-**The "stuck tool-less bot chats" fix.** It exists in `d9680a9b334` and `dd8f21c0d66`, both included in `114-chat-owner-turn`.
+**The "stuck tool-less bot chats" fix.** It exists in `d9680a9b334` and `dd8f21c0d66`, both included in `114-chat-owner-turn` (true at the snapshot time, 2026-12-15 10:18:54 UTC; that branch has kept moving since, so later commits on it may extend the fix).
 - The problem: on `main`, every outside chat of the assistant gets only `assistantOutsidePreamble`, with no memory, no turn context and the outside-chat fence. `rpc-call-context.ts` refuses its tool calls through `assertNotFromOutsideChat`. As a result, an owner who spoke in such a chat got a bot that could not act.
 - `d9680a9b334` (26 files, +642/-60) adds `assistant-outside-owner-launch.ts` (`outsideOwnerLaunch(record)`) and `assistant-outside-owner-context.ts` (`prepareOutsideAssistantProviderContext`).
   - In `bot-structured-session-wiring.ts`, a verified owner launch skips the outside preamble and the outside fence. It gets the normal `botSessionInstructions`, plus `owner.replyContext` appended when one is present.
@@ -259,9 +259,9 @@ The 114 branches are listed bottom to top.
 
 ### `sync/upstream-20261213`: partial upstream sync
 - **Base:** `50ddd4a950e`, the ledger's fork base B and `git merge-base main sync/upstream-20261213`. It is 23 commits behind `main`. The last upstream already in `main` is `e3dcf67900e`. The empty `fix-win-codex-config-warning` branch plays no part in the sync.
-- **Target:** T is `907a322ad9f` (upstream, 2026-12-13). The range from `e3dcf67900e` is 5302 upstream commits in 3437 checkpoints.
+- **Target:** T is `907a322ad9f` (upstream, 2026-12-13). The range from `e3dcf67900e` is 5302 upstream commits in 3436 checkpoints.
 - **Applied so far:** at the snapshot tip `e1e64860c9b` (116 ahead, 23 behind), checkpoints CP0001-CP0028 are applied, with CP0020 split into A/B.
-  - They are 28 first-parent merges, `26f1797d543` … `a5c1a1f84fe`.
+  - They are 29 first-parent merges, `26f1797d543` … `a5c1a1f84fe`.
   - They bring upstream `057c781a1bd` through `8466ad5deb2`, which is 50 upstream commits. That is under 1% of the range.
 - **Fork commits (U01-U29):**
   - `264749804e5` [U01] creates the ledger.
@@ -296,7 +296,7 @@ The 114 branches are listed bottom to top.
 | open most recent active chat from the bot list | not in main | `review-navigation-94` `44628a006c5`, extended by `abbc76ccef9` |
 | open matching Needs Me card from an issue | not in main | `review-navigation-94` `f76e3ffe988`, extended by `bc0432181c7` |
 | Willy owner-level authority | not in main | `111-willy-owner-authority` (12 commits, dirty worktree) |
-| stuck tool-less bot chats | not in main | `d9680a9b334` and `dd8f21c0d66` on `114-chat-owner-turn` (see the 114 section) |
+| stuck tool-less bot chats | not in main | `d9680a9b334` and `dd8f21c0d66` on `114-chat-owner-turn` at the 2026-12-15 10:18:54 UTC snapshot (see the 114 section) |
 | inline approval buttons | not in main | `e1b44f3f6e3`, `63d21f31425` and `b9823bcc40e` on `114-chat-owner-turn` (originally `114-inline-approvals`) |
 
 ## Files changed only by merges
@@ -322,4 +322,4 @@ When merging upstream, a replayer must re-create these edits by hand.
 - What the uncommitted work in `111-willy-owner-authority`, `114-chat-owner-turn` and `upstream-sync-20261213` is for. Only clean or dirty state was recorded.
 - Whether every hunk of `stash@{0}` actually landed in PR #15.
 - The slop-killer CI check "not found" result carries over from the earlier inventory. The `-G'slop_scan|slop_ast'` re-check across all refs had not finished when this was written. Whether the check exists outside this repository was not checked.
-- Commit totals on the sync branch (5302 commits, 3437 checkpoints, 50 applied) come from its ledger and were not recomputed at the snapshot.
+- Commit totals on the sync branch (5302 commits, 3436 checkpoints, 50 applied) come from its ledger and were not recomputed at the snapshot.

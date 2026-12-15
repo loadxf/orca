@@ -5,7 +5,7 @@ This area holds the fork's changes that are not product features. They fall into
 - dependency and security overrides: ws, tar, cross-spawn, and a node-gyp patch
 - perf benchmarks and a startup budget (P1, P3, P4)
 - a watcher parity diagnostic (R1d)
-- test-determinism fixes for upstream tests that failed on the fork's CI or on Windows
+- test-determinism fixes for tests that failed on the fork's CI or on Windows (mostly upstream tests; four of the files are fork-created, see Feature 4)
 - the "Orca Pixel" artwork and the blue icon background
 - the mobile TestFlight/EAS profile
 - mobile web bundle budget ratchets
@@ -30,13 +30,14 @@ Compared against `git show e3dcf67900e:<path>` for `config/electron-builder.conf
 | Data dir / userData | `user-data-path.ts` has no diff since `e3dcf67900e` | same | **UNCHANGED**: fork and stock share the same profile folders. Fork data lives in an extra `orca-fork.json` per profile (area 01, F03). |
 | Update channel / feed | Builder config's dev-channel repos (`orca-hourly`, `orca-adhoc`) and release info have no diff. `src/main/updater` changes are only ShipIt leftover recovery and its test (another area) | same | **UNCHANGED**: a packaged fork build would check stock's feed. |
 | Signing | Mac team `ORCA_MAC_TEAM_ID` and SignPath Windows signing (`publisherName: 'SignPath Foundation'`) have no diff | same | **UNCHANGED** |
-| Side-by-side install with stock | Same appId, productName and userData | | **Not supported for default packaged desktop installs**: the two would collide on install and profile. Dev builds are isolated (`configure-process.ts:225-232` sets userData to `ORCA_DEV_USER_DATA_PATH` or `orca-dev`), and a launch with Electron's `--user-data-dir` also gets its own profile. The iOS TestFlight app `com.loadxf.orca.mobile` installs beside stock `com.stably.orca.mobile`; only the `orca://` scheme overlaps. Desktop auto-update still points at stock's feed (`electron-builder.config.cjs` `publish` = GitHub `stablyai/orca`; `updater-setup.ts:218-219` feed `https://github.com/stablyai/orca/releases/latest/download`), so an installed fork build will offer to update to stock Orca. |
+| Side-by-side install with stock | Same appId, productName and userData | | **Not supported for default packaged desktop installs**: the two would collide on install and profile. Dev builds are isolated (`configure-process.ts:225-232` sets userData to `ORCA_DEV_USER_DATA_PATH` or `orca-dev`), and a launch with Electron's `--user-data-dir` also gets its own profile. The iOS TestFlight app `com.loadxf.orca.mobile` installs beside stock `com.stably.orca.mobile`; only the `orca://` scheme overlaps. Desktop auto-update still points at stock's feed (`electron-builder.config.cjs` `publish` = GitHub `stablyai/orca`; `updater-setup.ts:218-219` feed `https://github.com/stablyai/orca/releases/latest/download`), so an installed fork build will offer to update to stock Orca. On Android the fork keeps stock's package `dev.orca.app`, so the fork app replaces stock rather than sitting beside it. |
 | Builder config diff | Only adds `botSlackIconArtResource` (`resources/bot-slack-icons` to `bot-slack-icons`) to `commonExtraResources` and `'!resources/bot-slack-icons/**'` to `files` | | Bots area, not identity |
 | Desktop icons | Orca Pixel artwork, blue `#0d62ff` background (see the next section) | Stock whale on gray/black | **CHANGED** |
 | App icon choices | `APP_ICON_OPTIONS` is still `classic`, `watercolor`, `blue`; default `classic` | same ids | Ids unchanged, artwork redrawn. "Blue Orca" is an upstream option, not a fork addition. |
-| Mobile app name, slug, scheme, Android `package` | `Orca`, `orca-mobile`, `orca`, `dev.orca.app` | same | **UNCHANGED** |
+| Mobile app name, slug, scheme, Android `package` | `Orca`, `orca-mobile`, `orca`, `dev.orca.app` | same | **UNCHANGED**: because the Android package `dev.orca.app` (`mobile/app.json`) is stock's, a fork Android build replaces stock Orca on a phone and cannot be installed beside it. |
 | Mobile iOS bundle id | `app.json` keeps `com.stably.orca.mobile`. The EAS `testflight` profile builds `com.loadxf.orca.mobile` through `ORCA_IOS_BUNDLE_IDENTIFIER` | | **CHANGED, TestFlight builds only** |
 | Mobile Expo owner/project | `app.json` adds `"owner": "loadxf"` and `extra.eas.projectId` | absent | **CHANGED** |
+| Cloud services | `https://relay.onorca.dev` and `https://login.onorca.dev` (`profile-cloud-auth-config.ts`), `https://push.onorca.dev` (`push-gateway-origin.ts`), `https://share.onorca.dev` (`artifact-cloud-config.ts`) | same | **UNCHANGED**: the fork talks to stock's cloud hosts, so fork changes under `cloud/apps/relay*` (area 11) are not live for fork users unless the fork hosts its own relay. |
 | CI workflows (`.github/`) | No diff since `e3dcf67900e` | same | **UNCHANGED**, but a new `.gitleaksignore` file is read by Cloud Verify's Gitleaks step |
 
 The name "Orca Blue" is not in any build config. Packaged, the fork is "Orca".
@@ -74,6 +75,9 @@ It also patches node-gyp so that it works with tar 8 and with pnpm store paths t
   2. In `gyp/pylib/gyp/generator/make.py` `WriteAutoRegenerationRule`, dependencies go through `deps_regen_makefile :=`. This was added by `5d7816d203e`.
 
 **Tests**: `pnpm install` and `pnpm audit`, run in the root, `cloud/` and `docs/site/`. Native rebuilds exercise the node-gyp patch (for example `pnpm test`, which runs `ensure-native-runtime`).
+
+Per-commit notes:
+- `670de24c092`: moves ws to 8.23.1 in the root, mobile and docs-site manifests and lockfiles (7.5.14 for react-native's ws 7) and renames the ws patch file.
 
 **Commits**:
 - `eac0bec3c42` and `cf4ad569a9c`: cloud ws. The second is a cherry-pick of the first onto another branch, with identical content.
@@ -114,6 +118,12 @@ It also patches node-gyp so that it works with tar 8 and with pnpm store paths t
 
 **Tests**: Run the benches by hand. The idle exit has no unit test.
 
+Per-commit notes:
+- `33b72a33f81`: adds `terminal-main-parse-bench.mjs` and the `bench:terminal` script comparing bare `@xterm/headless` against `HeadlessEmulator` throughput in MB/s.
+- `2791223501b`: adds `startup-budget-check.mjs`, `startup-budget.json` and the `bench:startup:budget` script that fails when a startup phase median exceeds its limit.
+- `062c03e2913`: makes `startup-time-bench.mjs` delete the fixture home's `AppData\Local` before each launch so later Windows launches do not exit early.
+- `460f3e711eb`: adds `fork-computer-sidecar-idle-exit.ts` and hooks `ComputerSidecarProcess` so the computer-use sidecar shuts down after five idle minutes.
+
 **Commits**:
 - `33b72a33f81` (P1)
 - `2791223501b` (P3)
@@ -138,6 +148,9 @@ It also patches node-gyp so that it works with tar 8 and with pnpm store paths t
 
 **Tests**: The script is itself the test.
 
+Per-commit notes:
+- `8ebffc7924f`: adds `watcher-backend-parity.mjs`, which runs one file-operation scenario through the Node and Rust watchers and fails on paths Rust misses.
+
 **Commits**: `8ebffc7924f`
 
 **Removals / upstream behaviour altered**: None.
@@ -148,7 +161,7 @@ It also patches node-gyp so that it works with tar 8 and with pnpm store paths t
 
 ## Feature 4: Test-gate determinism and CI fixes
 
-**What**: These fix upstream tests that were flaky or broken on the fork's CI, Windows or GitHub runners, plus one Gitleaks history allowance.
+**What**: These fix tests that were flaky or broken on the fork's CI, Windows or GitHub runners, plus one Gitleaks history allowance. Most are upstream tests, but four are fork-created and exist in neither the fork point `e3dcf67900e` nor `upstream/main` (checked with `git log --diff-filter=A` and `git cat-file -e`): `src/main/filesystem/merged-directory-link.test.ts`, `src/main/orca-profiles/cloud-auth/loopback-callback.test.ts` and `src/main/updater/mac-install/shipit-leftover-recovery.test.ts` were added by the audit commit `408e92013ad`, and `src/main/fork-assistant/assistant-review-excerpts.test.ts` by `dde72f006e1` (A42). Ordering consequence: `48a1eb4eaf3` cannot be applied before `408e92013ad`, and `09be95310ec` cannot be applied before `dde72f006e1`, because the files they edit do not exist yet.
 
 **Why / How** (one row per commit):
 
@@ -158,10 +171,18 @@ It also patches node-gyp so that it works with tar 8 and with pnpm store paths t
 | `a04bcf68dc2` | `tests/e2e/golden-journeys/golden-fresh-profile-terminal.spec.ts` scopes Skip to the "Skip onboarding?" dialog | Upstream #53875's Bots card "Skip" matched first |
 | `550dbf3e030`, `219ff15845c` | `agent-terminal-presence.test.ts` uses a fixed status timestamp | Clears the test-no-wall-clock finding inherited from upstream #53451. `219ff15845c` is a cherry-pick of `550dbf3e030` |
 | `acfb76e83fc` | `mobile/rpc-foundation/goldens/browser-pointer-click-fallback.json` re-keyed with the canonical golden writer | Upstream #48757 hand-edited values without re-hashing |
-| `c8b8b48bf7c` | Product code: `src/renderer/src/components/native-chat/tools/tasks/dock/WorkerDockFailureStrip.tsx`, in the `useLayoutEffect` that claims focus on mount, now clears `continues.current` only when `continues.current !== failure.attempt` (was: always). See the paragraph below the table | Intermittent StrictMode failure in `NativeChatStructuredSessionStatus.stop-check.test.tsx` (cherry-pick of `04d33229d13`) |
+| `c8b8b48bf7c` | Product code: `src/renderer/src/components/native-chat/tools/tasks/dock/WorkerDockFailureStrip.tsx`, in the `useLayoutEffect` that claims focus on mount, now clears `continues.current` only when `continues.current !== failure.attempt` (was: always). See the paragraph below the table | Intermittent StrictMode failure in `NativeChatStructuredSessionStatus.stop-check.test.tsx` (cherry-pick of `04d33229d13`, a dangling commit on no branch: `git branch -a --contains 04d33229d13` prints nothing, so it can be garbage-collected and must not be relied on) |
 | `09be95310ec` | `assistant-review-excerpts.test.ts` helper type allows a `reasoning` role | Vitest passed it but typecheck refused it |
 | `48a1eb4eaf3` | `src/main/filesystem/merged-directory-link.test.ts` loads the real `node:fs/promises` once in `beforeAll` instead of in each `afterEach`/test; `loopback-callback.test.ts` replaces a sleep-loop port check with `expect.poll` and waits for the server's own response via `node:diagnostics_channel`; `shipit-leftover-recovery.test.ts` races two `prepareShipItStaging` runs through a `raceTwoProcesses` helper that holds each critical section until the rival enters or settles | Subject only: "make pre-sync test gates deterministic". Which runs failed: Reason not recorded |
 | `50ddd4a950e` | New `.gitleaksignore` with two fingerprints `408e92013ad...:cloud/apps/relay/src/...test.ts:generic-api-key:<line>` | Relay test fixtures were verified as not secrets. Cloud Verify (`.github/workflows/cloud-verify.yml`) runs Gitleaks over the full history |
+
+Per-commit notes:
+- `e91b44af5a9`: makes `card-title-rename.spec.ts` rename the active card by the seed repo's real branch instead of a hardcoded `main`, fixing Ubuntu runners.
+- `a04bcf68dc2`: scopes the Skip click in `golden-fresh-profile-terminal.spec.ts` to the Skip onboarding confirmation dialog rather than the Bots card's Skip button.
+- `550dbf3e030`: replaces the wall-clock status timestamp in `agent-terminal-presence.test.ts` with a fixed value to clear the test-no-wall-clock finding.
+- `219ff15845c`: is a cherry-pick of `550dbf3e030` onto another branch with the same fixed status timestamp change in `agent-terminal-presence.test.ts`.
+- `09be95310ec`: widens the helper type in fork-created `assistant-review-excerpts.test.ts` so it can build a `reasoning` row that typecheck previously refused.
+- `48a1eb4eaf3`: makes the three fork-created audit tests deterministic: one-time real fs loading, `expect.poll` with diagnostics-channel waits, and a two-process race helper.
 
 `c8b8b48bf7c` in detail: the worker dock's failure line keeps a ref `continues` naming the attempt whose Retry was pressed, so the retried attempt's next failure line can reclaim focus. Under React StrictMode the mount layout effect is replayed; when that replay flushed after the line's own Retry was pressed, the unconditional reset dropped the continuation and focus was parked with no attempt. The guard keeps the continuation when it already names this line's attempt and still resets when the line takes another attempt's failure, the only non-replay case where the effect re-runs. Replay it against upstream's `WorkerDockFailureStrip.tsx` (an upstream file); it is a one-line guard and has no fork dependency.
 
@@ -213,6 +234,11 @@ It also patches node-gyp so that it works with tar 8 and with pnpm store paths t
 
 **Tests**: Check visually. Tray badge tests, if any, live beside `tray-dev-badge.ts` (not checked).
 
+Per-commit notes:
+- `66f0452219c`: replaces the mobile launcher, adaptive, splash, notification and favicon images and the `OrcaLogo` component with Orca Pixel artwork.
+- `494c6fc2e24`: replaces desktop installer, runtime, dev and menu-bar icons, `resources/logo.svg` and the docs logo and favicon with Orca Pixel artwork.
+- `476af321a80`: widens the dev tray bitmap in `stampTrayDevBadge` so DEV sits left of the whale, and adds the Orca Web SVG favicon.
+
 **Commits**:
 - `66f0452219c`: mobile.
 - `494c6fc2e24`: desktop and docs.
@@ -245,6 +271,10 @@ It also patches node-gyp so that it works with tar 8 and with pnpm store paths t
 - Expo and Apple credentials live in the EAS account, not in the repo.
 
 **Tests**: Run `eas build --profile testflight --platform ios` (needs the Expo account).
+
+Per-commit notes:
+- `6c67a100a41`: adds `mobile/eas.json` with the `testflight` profile and lets `ORCA_IOS_BUNDLE_IDENTIFIER` override the iOS bundle id in `app.config.js`.
+- `20e40545ec0`: adds `submit.testflight.ios.ascAppId` to `mobile/eas.json` so non-interactive `eas submit` targets a fixed App Store Connect app.
 
 **Commits**:
 - `6c67a100a41`
@@ -299,6 +329,9 @@ It also patches node-gyp so that it works with tar 8 and with pnpm store paths t
 - Other route and grant changes in this folder (`headerRail`, the `pageBarRail` grant, `MOBILE_WEB_APP_WORKING_MOTION_STYLE`) come from other areas' commits.
 
 **Tests**: `pnpm build:mobile-web` (build, then verify), `pnpm check:mobile-react-compiler-hazard-ratchet`, `pnpm audit:react-doctor`.
+
+Per-commit notes:
+- `943aa88e3a6`: raises the mobile web eager budget by 19 KiB, lifts the shared-chunk merge limit to 19 KiB, and fixes the PR lint gates.
 
 **Commits**:
 - `8fe5c6341f7`
@@ -371,7 +404,7 @@ cd mobile && pnpm test && pnpm typecheck
 
 ## Coverage
 
-32 of 32 commits from areas file 15 referenced (checked by script: each SHA in `areas/15.commits.txt` grepped in this file).
+32 of 32 commits referenced (checked by script against the Appendix A rows for this section; each described in a prose clause per `check-prose-coverage.py`).
 
 ## Unverified
 

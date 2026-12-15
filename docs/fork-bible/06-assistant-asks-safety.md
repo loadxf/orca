@@ -66,6 +66,12 @@ Caller identity fields `botToken`, `callerSessionId`, `forkCallerToken` are stri
 
 **Commits**: `5028566b085` (feature). `226bc617777` added `forward`, `payout`, `charge`, `buy`, payment/refund/transfer words and meta-tool classification by argument. `56eb72e0b38` nested meta tools classified with their own args, code beside an `action`/`slug` key counts as opaque. `f4af1bc17d2` moved the pass from an in-memory set to the fork store with a 30-minute expiry and set the ask's chat to the assistant's home chat.
 
+Per-commit notes:
+- `5028566b085`: added `assistant-provider-tools.ts` and `assistant-tool-hold.ts` with their test, and hooked them into `bot-tool-relay.ts`, `claude-bot-session-options.ts`, `fork-fenceable-agents.ts` and `assistant-startup.ts`, so the assistant's chats get only Orca's servers and its sending relay tool calls are held.
+- `226bc617777`: widened the word lists in `assistant-tool-hold.ts` so `forward_email`, `create_payment_intent`, `create_payout` and `buy_*` tools ask, and sorted meta tools such as Composio's multi-execute by the tools their arguments name.
+- `f4af1bc17d2`: moved the approval pass from an in-memory set to the fork store with a 30-minute expiry, and stored relay asks with the assistant's home chat (via `fork-session-bot.ts`) so the approval note reaches a chat.
+- `56eb72e0b38`: changed `assistant-tool-hold.ts` so a meta tool nested inside another is classified with its own arguments, and code to run beside an `action` or `slug` key counts as opaque and asks.
+
 **Removals / upstream behaviour altered**: For the assistant only, Claude launches get `strictMcpConfig` (the user's global/project MCP configs are not loaded) and lose `mcp__claude-in-chrome`; Codex threads lose apps, plugins and the user's configured servers.
 
 **Gotchas**: `bot-tool-relay.ts` and `claude-bot-session-options.ts` are upstream files; keep the hooks one line. The Codex server list is read asynchronously, so the first launch after a config edit may use the previous list (it is re-read at every launch "for the next one").
@@ -160,6 +166,12 @@ Free in the Google namespace (from `FREE_COMMANDS.google`): `gmail.draft`, `gmai
 
 **Commits**: `e39301fc3de` (A24 send-outside, shared-work, `connector.act` read verbs). `bae2b6a633b` (A26 change-bot, schedule, `WHEN`). `7d638a7b11b` (A27 bot-reach; settings guard change, F5). `c2d38b7ba02` (A28 delete, project; completeness test). Fixes: `e6834d2f48c` (schedule checks every named bot including `bot.botId`/`updates.bot.botId` and retargeting), `4d707de62a8` (no-botId call acts on the calling chat's bot, stored as `botId`), `231d3b49a10` (`sessionBot` for calls naming a chat by `sessionId`, e.g. `continueWithModel`; `takesBotId` check), `49270802048` (all 11 file writes into another home ask), `392522e101c` (F6).
 
+Per-commit notes:
+- `e39301fc3de`: created `assistant-ask-kinds.ts` and wired it into `assistant-ask-hold.ts`, switching on the `send-outside` and `shared-work` kinds so Slack, Linear, GitHub, GitLab and Jira sends and changes ask, while read-only connector verbs stay free.
+- `c2d38b7ba02`: switched on the `delete` and `project` kinds in `assistant-ask-kinds.ts`, made schedule and file deletes ask only outside the assistant's own, and added the hold test that fails when a listed command has no rule.
+- `4d707de62a8`: made `assistant-ask-hold.ts` resolve the calling chat's bot for a `bots.*` call with no `botId` and store it as `botId`, and renamed `assistant-ask-schedule.test.ts` to `assistant-ask-another-bot.test.ts`.
+- `231d3b49a10`: made `WHEN` conditions in `assistant-ask-kinds.ts` target the bot of a chat named by `sessionId` (so `continueWithModel` asks), and added `takesBotId` so a held call is given a `botId` only when its schema takes one.
+
 **Removals / upstream behaviour altered**: none for non-assistant callers.
 
 **Gotchas**: Upstream adds RPC methods often; `command-classification.test.ts` fails on any unclassified method, so every upstream merge needs the new methods placed in a list. `RPC_PARAMS_BY_METHOD` (`src/shared/rpc-contract/rpc-params-catalog.generated.ts`) is generated; regenerate after adding methods.
@@ -181,6 +193,9 @@ Free in the Google namespace (from `FREE_COMMANDS.google`): `gmail.draft`, `gmai
 **Tests**: covered via `assistant-ask-hold.test.ts`, `assistant-activity.test.ts` (Unverified: no dedicated propose-methods test found).
 
 **Commits**: `e153ebe982b`.
+
+Per-commit notes:
+- `e153ebe982b`: added the propose params, `fork-assistant-propose-methods.ts`, the `bot-propose.ts` CLI handlers and catalog entries, and listed both methods in `ask-first-commands.ts` and `assistant-read-guard.ts` so the assistant's calls become asks.
 
 **Removals / upstream behaviour altered**: None.
 
@@ -275,6 +290,9 @@ The check runs `runtime.browserEval({worktree?, page?, expression: PAGE_CHECK})`
 
 **Tests**: `src/main/fork-assistant/assistant-ask-tokenless.test.ts`.
 
+Per-commit notes:
+- `d3940aabc39`: changed `holdForOwner` to use `fromAssistant` from `assistant-not-coding.ts`, recognising the assistant by token, CLI session or `callerSessionId`, and added `assistant-ask-tokenless.test.ts` covering calls that drop the token.
+
 **Commits**: `d3940aabc39`; `1f338ee8203` (a claimed chat only adds a hold, never takes the always-allow path: `proven = caller.kind === 'bot' && caller.botId === assistant`).
 
 **Removals / upstream behaviour altered**: None.
@@ -306,6 +324,9 @@ The check runs `runtime.browserEval({worktree?, page?, expression: PAGE_CHECK})`
 
 **Tests**: `src/main/fork-assistant/assistant-outside-form.test.ts`, `assistant-chat-inbox.test.ts`, `assistant-outside-routing.test.ts`.
 
+Per-commit notes:
+- `08dc6c46213`: added `assistant-outside-form.ts` and `assistant-outside-turns.ts`, appended the form rules to the outside preamble, registered the reply and hand-off ask rules, and started the turn watcher from `assistant-startup.ts`.
+
 **Commits**: `08dc6c46213`. Also: approval calls now carry the orchestration contract and the acting chat's session as evidence (`ownerCall(runtime, session)` in `assistant-owner-call.ts`).
 
 **Removals / upstream behaviour altered**: None.
@@ -325,6 +346,9 @@ The check runs `runtime.browserEval({worktree?, page?, expression: PAGE_CHECK})`
 **Tests**: `src/main/fork-assistant/assistant-activity.test.ts`.
 
 **Commits**: `3fa00f3d5c8`.
+
+Per-commit notes:
+- `3fa00f3d5c8`: added `assistant-activity.ts` and `AssistantActivitySection.tsx`, recorded lines from the ask store, outside turns and propose methods, and exposed list and undo through new IPC channels and preload methods.
 
 **Removals / upstream behaviour altered**: `BotActivityPanel.tsx` (upstream file) gains the two assistant sections.
 
@@ -379,6 +403,9 @@ UI: `src/renderer/src/components/fork-assistant/AssistantAlwaysAllow.tsx` in `As
 IPC `forkBots:checkProvider`, `forkBots:lastProviderCheck`; UI `AssistantProviderCheck.tsx`; RPC `bots.fork.checkAssistantProvider` is `bot-reach`.
 
 **Tests**: Unverified (no dedicated test file found).
+
+Per-commit notes:
+- `b56548de880`: changed only `assistant-provider-check.ts` so each check chat is marked with `markReviewRun`, which stops its reply becoming an ask and keeps both chats out of the review queue.
 
 **Commits**: `f1f9b0c497c`; `b56548de880` (check chats marked as Orca's own runs; before that the outside check's reply became an ask and both chats were queued for review).
 
@@ -564,6 +591,9 @@ Each row below is described in full in F16-F22, in replay order. The table is an
 
 **Commits**: `c6a74bf3957`.
 
+Per-commit notes:
+- `c6a74bf3957`: replaced `Reflect.get` with a typed `in` check in `assistant-routines.ts`, and gave the runtime casts in three assistant ask tests their `SAFETY:` suppression comments.
+
 **Removals / upstream behaviour altered**: None.
 
 **Gotchas**: The gate only checks added lines, so these issues appear only when the lines are touched; replaying the earlier fork commits verbatim will trip it until this commit is applied.
@@ -572,7 +602,7 @@ Each row below is described in full in F16-F22, in replay order. The table is an
 
 ## Coverage
 
-38 of 38 commits from areas file 06 referenced (checked by script grep of each 11-char SHA). Each of the seven fixes once listed only in the F15 table (`2c1de7a5352`, `eb9506121d0`, `9fa012ebeac`, `e4952c51e8c`, `2c877b525a4`, `23a330501d0`, `c6a74bf3957`) now has its own subsection, F16-F22, with a **What** paragraph.
+38 of 38 commits for this section referenced, each on a prose line in its feature section (checked by script against the Appendix A rows for this section). Each of the seven fixes once listed only in the F15 table (`2c1de7a5352`, `eb9506121d0`, `9fa012ebeac`, `e4952c51e8c`, `2c877b525a4`, `23a330501d0`, `c6a74bf3957`) now has its own subsection, F16-F22, with a **What** paragraph.
 
 ## Unverified
 
@@ -580,4 +610,4 @@ Each row below is described in full in F16-F22, in replay order. The table is an
 
 - No dedicated test file for `fork-assistant-propose-methods.ts` or `assistant-provider-check.ts` was found; coverage of them by other tests was not checked.
 - `assistant-ask-schedule.test.ts` (added in `e6834d2f48c`) is absent on `main`; its merge into `assistant-ask-another-bot.test.ts` is inferred from the files list (`MR` status), not confirmed by diff.
-- Per-commit file stats were not read (partial-clone blob fetch timed out); commit-to-file attribution relies on commit messages and the current code.
+- Per-commit line stats were not read (partial-clone blob fetch timed out); per-commit notes rely on each commit's message and changed-file list (`--name-status`), not on reading the diff bodies.

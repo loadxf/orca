@@ -1,5 +1,8 @@
 # 12. Mascots and avatars: fuzzy sea creatures, Willy's picture, host-drawn Slack icons
 
+> Note: the commits listed in each section are the authoritative source, and the faithful cherry-pick replay (entry
+> doc section 2.1-2.2) is the proven rebuild path. The How text is a guide to what the commits do, not a substitute.
+
 Orca Blue replaces stock Orca's 20 selectable bot mascots (ids `A1`..`T1`, SVG + WebP + rims, plus the outfit
 overlays) with 16 new ones: 15 "fuzzy sea creatures" `F01`-`F15` and `F16` "Fuzzy Orca" (Willy). Every legacy id a
 saved bot, share, proposal or older client can carry is read as a fixed stand-in, so no bot loses its picture.
@@ -31,6 +34,9 @@ identity are kept so older installs can be recognised and migrated.
 - `src/main/runtime/orchestration/federation/peer-mail/peer-mail-sender-snapshot.ts` imports
   `WILLY_DEFAULT_AVATAR_VERSION` so a peer-mail sender snapshot treats the bundled picture specially.
 - Source art: not in repo; how the FAS-03 image was produced is not recorded.
+
+Per-commit notes:
+- `0f42e26b049`: adds `willy-fas-03.png`, deletes `assistant-orca.png`, sets `WILLY_DEFAULT_AVATAR_VERSION` and makes the assistant's create and startup paths give that bundled upload as Willy's default picture.
 
 **Tests**: `src/main/fork-assistant/assistant-default-picture.test.ts`,
 `src/main/bots/bot-controller-avatar-revision.test.ts`, `src/main/fork-assistant/assistant-settings-guard.test.ts`.
@@ -67,14 +73,23 @@ not recorded.
   | | | I1 | F08 | N1 | F03 | S2 | F14 |
   | | | | | | | T1 | F13 |
 
-  `botMascotIdFrom(value)` returns a current id or its stand-in, else null. `parseBotAvatar` goes through it;
-  `normalizeBotAvatar(value)` rewrites a stored or sent `mascot:<legacy>` to the stand-in. `randomMascotAvatar`
-  falls back to `F01`. `normalizeBotAvatar` is called from `src/shared/bots/bot-record-schemas.ts` (stored records),
+  Behaviour rules (all in `src/shared/bot-avatar.ts` at `main`):
+  - Avatar string shapes: `mascot:<id>`, `upload:<version>`, or any other non-empty string = emoji; null = initial.
+  - `botMascotIdFrom(value)`: `isBotMascotId(value)` ? value : `LEGACY_BOT_MASCOTS.get(value) ?? null`.
+  - `parseBotAvatar(value)`: null/empty -> null; `mascot:` prefix -> `{kind:'mascot', id}` via `botMascotIdFrom`, or
+    null for an id this build does not know (shows the initial, so a newer Orca's id never crashes an older one);
+    `upload:` prefix -> `{kind:'upload', version}` (null if version empty); else `{kind:'emoji', emoji}`.
+  - `normalizeBotAvatar(value)`: only touches `mascot:` values; replaces a legacy id with `mascot:<stand-in>`; an
+    unknown id is returned unchanged (kept, not dropped).
+  - `randomMascotAvatar(current, random = Math.random)`: picks from `BOT_MASCOT_IDS` minus the currently shown
+    mascot, index `min(pool.length - 1, floor(random() * pool.length))`, falling back to `F01`.
+  - `isSettableBotAvatar(value)`: a client may set null or any parseable non-upload value; uploads only by sending
+    the image. `normalizeBotAvatar` is called from `src/shared/bots/bot-record-schemas.ts` (stored records),
   `src/shared/rpc-contract/bot-avatar-params.ts` (sent avatars) and `src/main/bots/bot-avatar-revision.ts`; share,
   package and proposal readers (`bot-package.ts`, `bot-proposal.ts`, mobile `bot-share-review-avatar.ts`,
   `bot-share-receive-operations.ts`) were also changed in this commit and read ids through `parseBotAvatar`.
 - Outfits: `src/shared/bots/bot-avatar-outfit.ts` keeps only parsing ("still read and kept with the bot, never
-  drawn"); outfit art, controls and the outfit capability are removed. `bot-avatar-revision.ts` still counts an
+  drawn"): `BotStoredOutfitSchema` accepts any id matching `/^[a-z0-9-]{1,40}$/` so a load and save round-trips it; outfit art, controls and the outfit capability are removed. `bot-avatar-revision.ts` still counts an
   outfit write as a picture write.
 - Renderer art: `src/renderer/src/components/bots/bot-mascots.ts` `BOT_MASCOT_URLS`, `BOT_MASCOT_RIM_URLS`
   (`Record<BotMascotId, string>`), type `BotMascotPicture`. `BotAvatar.tsx`, `BotPictureLook.tsx`,
@@ -104,8 +119,10 @@ not recorded.
 `src/main/connector-cloud/bot-avatar-sync.test.ts` and `.performance.test.ts`, `bot-slack-icon-shown*.test.ts`,
 `src/main/bots/sharing/bot-package-archive.test.ts`, `bot-share-create-look.test.ts`,
 `src/renderer/src/components/bots/use-new-bot-picture.test.ts`, `settings/bots/use-bot-picture-setting.test.ts`.
-`bd0d7b597b5` fixes `use-mobile-native-chat-quiet-answers.test.tsx`, which still named the retired `A1` and broke the
-`mobile/tsconfig.test.json` typecheck.
+
+Per-commit notes:
+- `d0f7aac79d9`: replaces the 20 stock mascots and the outfit art with F01-F15, adds `LEGACY_BOT_MASCOTS` and `normalizeBotAvatar`, removes outfit controls, and stops sending mascot ids to Slack.
+- `bd0d7b597b5`: fixes `use-mobile-native-chat-quiet-answers.test.tsx`, which still named the retired `A1` mascot and so broke the `mobile/tsconfig.test.json` typecheck; it now names a current mascot.
 
 **Commits**: `d0f7aac79d9`, `bd0d7b597b5` (test fix after it).
 
@@ -138,15 +155,40 @@ removed and older windows' calls still get answers."
 - `src/shared/bots/bot-avatar-color.ts`: `DEFAULT_BOT_AVATAR_COLOR = '#b3dbf4'`; `BOT_MASCOT_SWATCHES` (F01
   `#fef3c7`, F02 `#ffe4e6`, F03 `#dbeafe`, F04 `#fee2e2`, F05 `#f3e8d2`, F06 `#ede9fe`, F07 `#fce7f3`, F08 `#dcfce7`,
   F09 `#ffedd5`, F10 `#e2e8f0`, F11 `#f3e8ff`, F12 `#ccfbf1`, F13 `#e0e7ff`, F14 `#e2e8f0`, F15 `#fef3c7`, F16
-  `#cfe8fa`); `botMascotTile(id, color)` = colour ?? swatch; `isDarkBotAvatarColor` decides the rim.
+  `#cfe8fa`); `botMascotTile(id, color)` = colour ?? swatch (a saved `avatarColor` always wins; null means the
+  swatch). `BOT_AVATAR_COLORS` lists the picker swatches with `DEFAULT_BOT_AVATAR_COLOR` first.
+  `isDarkBotAvatarColor(color)`: sRGB-linearise each `#rrggbb` channel (`c <= 0.04045 ? c/12.92 :
+  ((c+0.055)/1.055)^2.4`), relative luminance `0.2126 r + 0.7152 g + 0.0722 b < 0.18` -> dark -> draw the rim.
+- Look naming (`src/shared/bots/bot-slack-icon.ts`): `botSlackIconArt(bot)` returns null unless the avatar parses to
+  a mascot; colour is used only if it matches `/^#[0-9a-f]{6}$/` (plain regex, not the schema, because it runs per bot
+  on every avatar pass), else the swatch. `look = 'v3-<id>-<tile hex without #>'`, file `<look>.png`;
+  `isBotSlackIconFile` matches `/^v\d+(?:-[A-Za-z0-9]+)+\.png$/`. Bump `SLACK_ICON_ART_VERSION` when art or drawing
+  changes (v1, v2 named the retired looks), so stale files are never reused.
 - `src/main/bots/bot-slack-icon-draw.ts`: `drawBotSlackIcon(mascot, tile, candidates?)` fills a 512x512 RGB canvas
   with the tile, alpha-composites `<id>-rim.png` (dark tiles only) then `<id>.png`, returns PNG bytes
   (`BOT_SLACK_ICON_SIZE = 512`, deterministic). Art directory search (`candidateArtDirs`): `process.resourcesPath/bot-slack-icons`,
-  packaged app path `bot-slack-icons`, else `<appPath or cwd>/resources/bot-slack-icons`; probes `F01.png`.
+  packaged app path `bot-slack-icons` (and stop there when packaged), else `<appPath>/resources/bot-slack-icons`
+  then `<cwd>/resources/bot-slack-icons`. `artDir` probes `F01.png` in order, caches the hit per candidate list,
+  skips only `ENOENT`/`ENOTDIR` (other errors throw) and throws "No mascot art for Slack icons in ..." if none.
+  Drawing order: rim and portrait decoded in parallel (rim only when `isDarkBotAvatarColor(tile)`); each layer must
+  be exactly 512x512; canvas filled with the tile RGB; rim then portrait composited with straight alpha
+  `(src*a + dst*(255-a) + 127) / 255`, skipping `a = 0`; encoded with `encodeRgbPng`.
 - `src/main/bots/bot-slack-icon-png.ts`: dependency-free `decodePng` (palette PNGs) and `encodeRgbPng`.
-- `src/main/bots/bot-slack-icon-store.ts`: `wanted()` now always returns `wanted: false` (no window is asked to draw);
-  the icon getter reads the kept icon or draws via `deps.draw ?? drawBotSlackIcon`, then writes it under the bots
-  serialize queue if the look is unchanged. `store()` still accepts an older window's drawing.
+- `src/main/bots/bot-slack-icon-store.ts`, class `BotSlackIcons` (deps: `filesystem`, `root()`, `bot(id)` throwing
+  for unknown, `enabled()`, `serialize(work)` = the bots write queue, optional `draw`); built by `botSlackIconsOf`.
+  Files live in an app-owned folder `<root>/<sha256(botId) hex, first 32>/<look>.png`, never the bot's home.
+  - `wanted(botId, look)` -> `{ wanted: false, current: enabled && bot's look === look }` (no window is asked).
+  - `store(botId, look, png)` (older windows): false if disabled or look changed; throws `bot_avatar_invalid` unless
+    `isWholeIcon` (512 avatar image, every chunk CRC-valid, IDAT inflates to exactly `height*(1+width*channels)`
+    with filter bytes 0-4, nothing after IEND, palette PNGs refused); inside `serialize` re-checks, returns kept if
+    already present, else writes and notifies `onStored` listeners.
+  - `read(botId)`: `botSlackIconArt` null -> null; kept whole file for the look -> it; disabled -> null; else draws
+    with `deps.draw ?? drawBotSlackIcon(mascot, tile)` outside the queue, then inside `serialize` returns null if
+    disabled or the look changed, returns a raced file if one appeared, else writes and returns `{look, png}`
+    (listeners are not told: the send that asked carries it).
+  - `writeBotSlackIcon` deletes other `isBotSlackIconFile` names in the folder (best effort). `shown.json`
+    (`{account, mascot}`) records what the cloud last took; `markShown` writes only on change; `forget` removes the
+    folder.
 - RPC kept for older windows: `bots.avatar.slackIcon.wanted` and `bots.avatar.slackIcon.upload`
   (`src/main/runtime/rpc/methods/bots.ts`).
 - `src/shared/bots/bot-slack-icon.ts`: `SLACK_ICON_ART_VERSION = 'v3'`, `botSlackIconArt(bot)` ->
@@ -165,8 +207,11 @@ removed and older windows' calls still get answers."
   12.4), 512 px palette PNGs. Produced from the same mascot art; how: Reason not recorded.
 
 **Tests**: `src/main/bots/bot-slack-icon-draw.test.ts`, `bot-slack-icon-store.test.ts`,
-`src/main/connector-cloud/bot-avatar-sync.test.ts`. `cec118f8070` changes the draw test to scan 262,144 alpha values
-in a loop because spreading them overflowed the stack under the direct Windows vitest runner.
+`src/main/connector-cloud/bot-avatar-sync.test.ts`.
+
+Per-commit notes:
+- `31097d1ea13`: moves Slack icon drawing to the host (`bot-slack-icon-draw.ts`, `bot-slack-icon-png.ts`), ships the 512 px PNG art in `resources/bot-slack-icons`, and makes each mascot default to its own swatch.
+- `cec118f8070`: changes the draw test to scan its 262,144 alpha values in a loop, because spreading them into `Math.max` overflowed the stack under the direct Windows vitest runner.
 
 **Commits**: `31097d1ea13`, `cec118f8070` (test fix).
 
@@ -192,6 +237,9 @@ comment. Assets: `src/shared/bot-mascots/F16.webp`, `F16-rim.webp`; `mobile/asse
 
 Totals on `main`: 32 files each in `src/shared/bot-mascots/`, `resources/bot-slack-icons/`; 32 in
 `mobile/assets/bot-mascots/`.
+
+Per-commit notes:
+- `449edb0ab6c`: appends F16 Fuzzy Orca to the mascot ids, swatches, desktop, mobile and Slack art maps, and makes the mobile picker grid four columns on a phone or eight on a wide sheet.
 
 **Tests**: covered by the 12.2/12.3 tests (they iterate `BOT_MASCOT_IDS`).
 
@@ -256,6 +304,9 @@ edit replies never change.
 - `src/main/runtime/rpc/methods/bots.ts`: `bots.list` returns `botsListedTo(...)`; `bots.avatar.read` uses
   `readBotPictureFor`.
 
+Per-commit notes:
+- `af224dde013`: adds `bot-mascot-upload-projection.ts` and the optional `mascots` param on `bots.list`, so phones built before the F series receive each mascot as a drawn tile upload.
+
 **Tests**: `src/main/bots/bot-mascot-upload-projection.test.ts`.
 
 **Commits**: `af224dde013`.
@@ -287,6 +338,16 @@ relayed server sends no bots notice.
   `bots.update` / `bots.avatar.upload` reply (`BOT_EDITS`) to rows for that bot on the named paired computer and
   execution host; hooked in `mobile-web-shell/host-bridge/bridge-host.ts` and `bridge-host-requests.ts`.
 
+Rule: `newestListedBot(key, bot)` returns the bot with the same id from the store entry for that host key, else the
+row's own copy; `useNewestListedBot` subscribes through `useSyncExternalStore`. `hostBotsReadMark()` returns an
+increasing sequence number so a list read started before an edit cannot overwrite the edit's newer record.
+
+Per-commit notes:
+- `5d11484d724`: Recents, Bots, agent, search and New chat rows take the newest record from the shared host bot store, Recents' snapshot carries the tile colour, and Recents bot tiles grow to 27pt.
+- `96fb783d39d`: scopes each row's picture to its own host's list, makes a bots notice re-read rather than join an in-flight list, and stops an older read undoing an edit.
+- `29a686ea7dd`: adds `bridged-bot-edits.ts` so the web shell applies forwarded `bots.update` and `bots.avatar.upload` replies to native rows for that bot and host.
+- `c4f11fd705c`: types the `listed` helper in `newest-listed-bot.test.ts` as `{ avatar?, avatarColor? }` instead of `object`, naming exactly the fields the test sets.
+
 **Tests**: `mobile/src/bots/newest-listed-bot.test.ts` (`c4f11fd705c` names its fields),
 `mobile/src/mobile-web-shell/host-bridge/bridge-host-bot-edits.test.ts`.
 
@@ -306,6 +367,9 @@ relayed server sends no bots notice.
 **How**: `mobile/src/bots/MobileBotIdentityPage.tsx`: `WIDE_GRID = 420` used by `gridColumns(width)`; ring
 `borderRadius: (props.size - 6) / 4 + 3`.
 
+Per-commit notes:
+- `311c1d713de`: lowers the picker's wide-grid threshold from 560 to 420pt so a 480pt tablet drawer shows eight mascots a row, and makes ring corners concentric.
+
 **Tests**: None specific.
 
 **Commits**: `311c1d713de`.
@@ -316,7 +380,8 @@ relayed server sends no bots notice.
 
 ## Coverage
 
-15 of 15 commits from areas file 12 referenced (checked with a grep loop over `12.commits.txt`).
+15 of 15 commits referenced; checked by script against the Appendix A rows for this section
+(`check-prose-coverage.py`: none NOT-DESCRIBED for area 12).
 
 ## Unverified
 

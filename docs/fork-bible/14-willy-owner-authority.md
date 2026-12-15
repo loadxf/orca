@@ -89,6 +89,12 @@ Always human-only, whatever the turn (`assistant-explicit-approval.ts`):
 
 **Tests**: `src/main/runtime/rpc/methods/bots-create.test.ts` ("rejects an unfenceable offer before accepting it, while direct creation respects the selected agent"); `mobile/src/bots/new-bot-host-reads.test.ts`; `src/cli/bots/bot-create-offer-agent.test.ts`; `src/main/native-chat/agent-session-journal/journal-bot-create-offer-agent.test.ts`; `src/main/fork-bots/fork-memory-sharing.test.ts`; `NativeChatBotCreateOfferCard.fixture.tsx`.
 
+Per-commit notes:
+- `fa695b47d40`: adds the first offer guard in a synchronous `newBotRecord`, rejecting offers on agents that cannot be memory-fenced, and adds `bots-create.test.ts`.
+- `a0a1feb4ce0`: gives the final shape with async `prepareNewBotRecord`, flushed No bots sharing, the shared `BOT_OFFER_AGENT` constant, CLI checks, desktop UI and mobile forms.
+- `5c9345c399a`: adds an explicit return type `{ agent: BotAgent; choices: readonly BotAgent[] | null }` to mobile `newBotFormAgents`, a type-only fix.
+- `223b48c0bf4`: makes the merged RPC test call `bots.createOffer` with an authenticated bot caller via `setForkCaller`, and gives its store fixture `listConversations`.
+
 **Commits**: `fa695b47d40` adds the first offer guard in a synchronous `newBotRecord` and adds `bots-create.test.ts`. `a0a1feb4ce0` gives the final shape: async prep with flush, the shared constant, CLI, UI and mobile. `5c9345c399a` adds an explicit return type `{ agent: BotAgent; choices: readonly BotAgent[] | null }` to `newBotFormAgents` (a type fix only). `223b48c0bf4` makes the RPC test call `bots.createOffer` with an authenticated bot context (`setForkCaller` with `LOCAL_CLI_RPC_CALLER`). Feature 3 made the handler require one, so the test fixture's store gained `listConversations`.
 
 **Removals / upstream behaviour altered**: The offer's `--agent` no longer accepts any agent. Previously the card fell back to the proposer's agent ("Runs on X, like Bot"); that copy and the fallback are removed. Neither is stock Orca behaviour; stock has no offers' memory sharing.
@@ -104,6 +110,10 @@ Always human-only, whatever the turn (`assistant-explicit-approval.ts`):
 **How**: `src/main/runtime/rpc/methods/bots-create-offer.ts` uses `forkCallerOf(context)` and `createChatOrcaSessionIdResolver()`. It throws "Run this from a bot's chat." on mismatch, and checks `isAssistantBot(bot.id) && assistantChatTainted(caller.sessionId)`. `src/shared/fork-bots/fork-gated-methods.ts` adds `'bots.createOffer'` to `FORK_GATED_RPC_METHODS`. In `assistant-ask-store.ts`, waiting asks with `method === 'bots.createOffer'` are marked `stale` (`waitingAsks`) and cannot be claimed (`claimAsk`). A legacy create-offer ask can never replay, because the card is the only approval path.
 
 **Tests**: `assistant-owner-chat-continuity.test.ts` ("publishes one creation card through RPC…", "keeps tainted, outside, unverified and mismatched callers…", "expires a legacy create-offer ask…"); `bots-create.test.ts`.
+
+Per-commit notes:
+- `17c643c361f`: binds `bots.createOffer` to the caller's own chat lineage and adds it to `FORK_GATED_RPC_METHODS`, alongside the first owner-turn admission.
+- `b9c8f803322`: updates the owner-chat continuity test to read the offer card from `botCreateOfferWithAgent` and to expect `agent: 'claude'` on it.
 
 **Commits**: `17c643c361f` (caller binding, gating), `886b3fad459` (taint refusal), `69bb0a50cd0` (ask-store expiry), `b9c8f803322` (continuity test reads the card from `botCreateOfferWithAgent` and expects `agent: 'claude'`), `223b48c0bf4` (RPC test fixture).
 
@@ -135,6 +145,10 @@ Always human-only, whatever the turn (`assistant-explicit-approval.ts`):
 - Rules text: `assistant-rules.ts` (`assistantRulesSection`) is rewritten. `bot-preamble.ts` `botRulesBlock(agent, botId)` appends the assistant section, so a running Willy chat's rules update carries it (callers in `bot-session-instructions.ts` and `bot-turn-rules-update.ts` pass `botId`).
 
 **Tests**: `src/main/fork-assistant/assistant-owner-chat-rpc.test.ts` (16 cases, listed in the trust model and below), with fixtures `assistant-owner-chat-rpc.test-fixture.ts` and `assistant-owner-chat-host.test-fixture.ts`; `assistant-not-coding.test.ts`.
+
+Per-commit notes:
+- `1b366b313c7`: adds the `approval-only` grant, explicit human-only bot approvals, task workspaces, lineage-keyed taint, and moves outside-read tainting into `noteAssistantOutsideRead`.
+- `886b3fad459`: binds owner admission to isolated provider inputs through `assistant-owner-input.ts`, refuses offers from tainted chats, and moves the streaming approval check into the dispatcher.
 
 **Commits**: `17c643c361f` is the first version: the admission came from `typedInOrcaByOwner` on the running turn. `1b366b313c7` added `approval-only`, explicit approval, task workspaces, taint keyed by lineage, and moved outside-read tainting. `886b3fad459` bound admission to isolated provider inputs (Feature 4) and moved the streaming approval check into the dispatcher.
 
@@ -184,6 +198,9 @@ Always human-only, whatever the turn (`assistant-explicit-approval.ts`):
 
 **Tests**: `src/main/fork-assistant/assistant-antigravity-owner-chat.test.ts` ("resumes the actual Antigravity adapter for queued owner turns and revokes the prior tool credential", "recovers an owner-authenticated Antigravity draft from disk and hands it over once"); `agent-session-provider-handle.test.ts` ("retains the latest proof during repeated identical resumes…").
 
+Per-commit notes:
+- `69bb0a50cd0`: verifies owner turns on native Antigravity by confirming the spawned process's token, adds receipt fingerprints, async idle-checked isolation retirement, and ask-store expiry for legacy offers.
+
 **Commits**: `69bb0a50cd0`.
 
 **Removals / upstream behaviour altered**: Upstream ACP launch, acquire and event routing are modified as above. The upstream provider-handle append now de-duplicates resumed links.
@@ -192,7 +209,7 @@ Always human-only, whatever the turn (`assistant-explicit-approval.ts`):
 
 ## Coverage
 
-9 of 9 commits from areas file 14 referenced: `fa695b47d40`, `17c643c361f`, `a0a1feb4ce0`, `5c9345c399a`, `1b366b313c7`, `886b3fad459`, `69bb0a50cd0`, `b9c8f803322`, `223b48c0bf4`.
+9 of 9 commits referenced (checked by script against the Appendix A rows for this section; each described in a prose clause per `check-prose-coverage.py`): `fa695b47d40`, `17c643c361f`, `a0a1feb4ce0`, `5c9345c399a`, `1b366b313c7`, `886b3fad459`, `69bb0a50cd0`, `b9c8f803322`, `223b48c0bf4`.
 
 ## Unverified
 

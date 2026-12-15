@@ -20,6 +20,8 @@ This area covers one very large correctness commit and a set of narrow security 
 | 2 | `cloud/apps/relay/src/connections/host-session-registry.ts` | In `acceptHostData`, a failed connection-basis write followed by a failing `store.failReservation` rejected the whole path. The phone socket stayed open and the ledger reservation was never released. | Call `this.failReservationBestEffort(...)` instead of awaiting `failReservation`, and call `pending.capacityReservation?.release()` first. | `cloud/apps/relay/src/connections/host-session-registry-basis-failure.test.ts` |
 | 3 | `cloud/apps/relay/src/relay-server.ts` | `new URL(request.url ?? '/', config.publicUrl)` accepted scheme-relative (`//host`) and `/\` targets. Malformed URLs threw, crashing the upgrade handler and leaking admission units. | New `parseUpgradeUrl(rawUrl, publicOrigin)`: the target must start with `/`, but not `//` or `/\`, and it must resolve to the same origin. Otherwise the handler calls `rejectUpgrade(socket, 400, 'Bad Request')`. | `cloud/apps/relay/src/relay-server-upgrade-url.test.ts` |
 
+**These three fixes are not live for fork users.** The fork's desktop and phone still talk to stock Orca's cloud hosts: `https://relay.onorca.dev` (`PRODUCTION_RELAY_DIRECTOR_URL` in `src/main/orca-profiles/cloud-auth/profile-cloud-auth-config.ts`), `https://login.onorca.dev` (`PRODUCTION_API_BASE_URL`, same file), `https://push.onorca.dev` (`src/main/runtime/push/push-gateway-origin.ts`) and `https://share.onorca.dev` (`src/main/artifacts/artifact-cloud-config.ts`). Those servers run upstream's relay code, not this commit's `cloud/apps/relay*` changes. The fixes take effect only if the fork deploys and points at its own relay.
+
 `.gitleaksignore` (added by `50ddd4a950e`, which is not in this area's list): two fixtures from this commit tripped the Gitleaks `generic-api-key` rule. They are fake keys, and the commit subject calls them "verified relay test fixtures". Entries, verbatim:
 ```
 408e92013ad9947dbe192aafaa4c827782a64bb3:cloud/apps/relay/src/connections/host-session-registry-basis-failure.test.ts:generic-api-key:142
@@ -69,7 +71,7 @@ These entries are keyed to the full commit SHA. If you replay with a different S
 
 | # | File(s) | Bug | Fix | Test |
 |---|---|---|---|---|
-| 17 | `src/main/claude/child-process/claude-agent-sdk-process-spawn.ts`, `src/main/claude/relay/claude-relay-kept-mode.ts`, `claude-kept-agent-connection.ts`, `src/main/claude/structured/startup/claude-structured-session-publication.ts`, `src/main/fork-bots/fork-memory-fence.ts`, `fork-memory-fence-refresh.ts` | After an app restart, a kept Claude session reattached with a stale bot file fence. Read-only launch inspections could also overwrite a live session's fence. | The keep note gets a `fence=<key>` word (`FENCE_NOTE`). `claudeRelayKeepFor(args, toolsKey, fenceKey)` uses `forkClaudeFenceKey(plannedForkClaudeFence(options)?.deny ?? [])`. `claudeKeptFenceMatches(child, currentKey)` gives `KeptClaudeAgentRelay.fenceMatches`. Publication calls `recordForkLaunchedFence(sessionId, options, fenceMatches)`. The refresh compares only if `launched.deny !== null`. On CLIs without `applyFlagSettings` it fails closed with `FORK_FENCE_STALE`. | `src/main/fork-bots/fork-memory-fence-refresh.test.ts` |
+| 17 | `src/main/claude/child-process/claude-agent-sdk-process-spawn.ts`, `src/main/claude/relay/claude-relay-kept-mode.ts`, `claude-kept-agent-connection.ts`, `src/main/claude/structured/startup/claude-structured-session-publication.ts`, `src/main/fork-bots/fork-memory-fence.ts`, `fork-memory-fence-refresh.ts` | After an app restart, a kept Claude session reattached with a stale bot file fence. Read-only launch inspections could also overwrite a live session's fence. | The keep note gets a `fence=<key>` word (`FENCE_NOTE`). `claudeRelayKeepFor(args, toolsKey, fenceKey)` uses `forkClaudeFenceKey(plannedForkClaudeFence(options)?.deny ?? [])`. `claudeKeptFenceMatches(child, currentKey)` gives `keptClaudeAgentRelay(...)?.fenceMatches` (function; the field is declared in `claude-kept-agent-connection.ts`). Publication calls `recordForkLaunchedFence(sessionId, options, fenceMatches)`. The refresh compares only if `launched.deny !== null`. On CLIs without `applyFlagSettings` it fails closed with `FORK_FENCE_STALE`. | `src/main/fork-bots/fork-memory-fence-refresh.test.ts` |
 | 18 | `src/main/fork-bots/fork-session-bot.ts` | Sub-workers dispatched by a bot worker that had been model-switched or rewound were not attributed to the originating bot. | `createForkSessionBotResolver` walks each creator through `originOf(id)`, the continued-from chain, and uses `homeBot(creator) ?? homeBot(next)`. | `fork-session-bot.test.ts` |
 | 19 | `src/main/fork-assistant/assistant-provider-tools.ts` | Isolation of Claude servers, Chrome tools and Codex apps/plugins/MCP applied only to the assistant's own chats, not its worker chats. | New `isAssistantSessionWithTools` (`forkBotOfSession` plus `recordedAssistantChatKind`) replaces `isAssistantChatWithTools`. `38676a950de` later changes this file again. | `assistant-provider-tools.test.ts` |
 | 20 | `src/main/fork-assistant/assistant-read-guard.ts` | `files.readDocPreviewChunk`, `files.listMarkdownDocuments` and `files.browseServerDir` aimed at the assistant's home were not guarded. | Added to the read map: `workspace` for the first two, and a new `server-path` kind for `browseServerDir`, checked by `browseTargetInsideHome`. Superseded in structure by `38676a950de` (catalog moved out). | `assistant-read-guard.test.ts` |
@@ -181,6 +183,8 @@ These entries are keyed to the full commit SHA. If you replay with a different S
 
 **Tests**: `src/main/bitbucket/bitbucket-base-url-security.test.ts`, `azure-devops-api-request.test.ts`, `azure-devops/client.test.ts`, `gitea/pull-request-creation.test.ts`, `hosted-review-sign-in-copy.test.ts`.
 
+Per-commit note: `976f0d47c9d` Bitbucket now withholds credentials from a non-https base URL, Azure DevOps treats an unparseable base URL as unauthenticated, and the Gitea sign-in copy names both variables.
+
 **Commits**: `976f0d47c9d` (builds on `408e92013ad` rows 9 and 11).
 
 **Removals / upstream behaviour altered**: Bitbucket over a non-https base URL is now unauthenticated. The old split locale strings are removed.
@@ -199,6 +203,8 @@ These entries are keyed to the full commit SHA. If you replay with a different S
 - `config/main-sync-fs-baseline.txt` is adjusted.
 
 **Tests**: `desktop-browser-bridge-host-files.test.ts`.
+
+Per-commit note: `9b159ad661e` browser upload, download and bridge host-file staging moved under a per-user owned temp root verified level by level without following symlinks.
 
 **Commits**: `9b159ad661e`.
 
@@ -219,6 +225,8 @@ These entries are keyed to the full commit SHA. If you replay with a different S
 - `assistant-chat-inbox.ts` now uses the provider-tools test of whether a session is the assistant's (one line changes in `assistant-provider-tools.ts`).
 
 **Tests**: `assistant-chat-inbox.test.ts`, `assistant-read-guard.test.ts`, `fork-bot-home-files.test.ts`.
+
+Per-commit note: `38676a950de` adds `bot-home-path-containment.ts` with canonical path variants and moves the assistant read catalog into `assistant-read-catalog.ts` so home checks resist alternate spellings.
 
 **Commits**: `38676a950de` (restructures what `408e92013ad` added).
 
@@ -252,6 +260,8 @@ These entries are keyed to the full commit SHA. If you replay with a different S
 
 **Tests**: `src/shared/ai-vault/resume/ai-vault-resume-command.test.ts`, `session-scanner-kiro-v3.test.ts` (expectation updated).
 
+Per-commit note: `27c4c939410` quotes `cd` and `set` with cmd-builtin rules in AI vault resume lines and routes unsafe persisted commands through an encoded PowerShell launcher.
+
 **Commits**: `27c4c939410`.
 
 **Removals / upstream behaviour altered**: Resume lines targeting cmd change their shape.
@@ -267,6 +277,8 @@ These entries are keyed to the full commit SHA. If you replay with a different S
 **How**: `src/main/agent-hooks/server/server-transport-rules.ts` adds `parseHookRequestPathname` and `endHookResponse`. In `server-lifecycle.ts`, a null pathname returns 400, 204 replies use `endHookResponse`, and `handleRequest(req, res).catch(() => endHookResponse(res, 500))` replaces the bare `new URL(req.url, 'http://127.0.0.1')`.
 
 **Tests**: `src/main/agent-hooks/server/server-lifecycle.test.ts`.
+
+Per-commit note: `621b07f107f` adds `parseHookRequestPathname` and `endHookResponse` so the agent-hook server answers 400 for non-origin-form targets and 500 when a handler throws.
 
 **Commits**: `621b07f107f`.
 
@@ -284,6 +296,8 @@ These entries are keyed to the full commit SHA. If you replay with a different S
 
 **Tests**: `worktree-symlink-detection.test.ts`.
 
+Per-commit note: `dc330817650` moves ancestor checks into `worktree-symlink-detection.ts` as `hasSafeWorktreeAncestors`, so symlinks reached through a symlinked worktree ancestor are ignored.
+
 **Commits**: `dc330817650` (moves logic added by `408e92013ad`).
 
 **Removals / upstream behaviour altered**: Detection results change for symlinked ancestors.
@@ -300,6 +314,8 @@ These entries are keyed to the full commit SHA. If you replay with a different S
 
 **Tests**: `ephemeral-vm-recipe-process.test.ts`.
 
+Per-commit note: `cb914667971` attaches no-op error listeners to the recipe child process pipes in `runRecipeCommand`, so fast-exiting VM recipes no longer crash the runner.
+
 **Commits**: `cb914667971`.
 
 **Removals / upstream behaviour altered**: None.
@@ -310,7 +326,7 @@ These entries are keyed to the full commit SHA. If you replay with a different S
 
 ## Coverage
 
-9 of 9 commits from areas file 11 referenced (checked with a grep script over this file).
+9 of 9 commits referenced (checked by script against the Appendix A rows for this section; each described in a prose clause per `check-prose-coverage.py`).
 
 ## Unverified
 

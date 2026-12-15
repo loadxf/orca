@@ -26,11 +26,18 @@ Replay order: §1 (upstream cherry-picks; or skip them if the base already conta
 - #54977 adds `mobile/src/accounts/usage/usage-window-rows.ts` and `MobileHomeUsageMeter.tsx`; `home-usage-cards.ts` builds one card per provider.
 - #55247 adds `service-antigravity-accounts.ts`, `antigravity-account-usage.ts`, `AntigravitySwitcherMenu.tsx`, `account-switch-prompt.ts`, `account-switch-toasts.ts`; `rateLimits` gains an Antigravity per-account target (`rate-limit-types.ts`, `antigravityTarget` in mobile snapshots).
 
+Per-commit notes:
+- `0f5d1295f19`: rewords one string in `AntigravityUsageNoticeRow.tsx` and the matching key in 11 renderer locale files to say Antigravity usage checking is off by default.
+- `ae306c9ff0c`: turns Antigravity usage tracking on by default, deleting the opt-in setting, disclaimer dialog, usage menu and notice row across 55 files.
+- `b9ad9cdd578`: adds the credential gate, macOS keychain presence check and hidden-status-item guard so Antigravity usage is polled only with stored credentials.
+- `adeb26c56e8`: makes the phone's Home Usage tab build one card per desktop usage provider, with new usage window rows and a home usage meter.
+- `c64464fa39e`: adds the Antigravity account switcher to the Usage menu, per-account usage targets, and quiet restarts of idle sessions after a switch.
+
 **Tests**: `antigravity-usage-credential-gate.test.ts`, `antigravity-usage-fetcher.test.ts`, `native-macos-credentials.test.ts`, `service-disabled-provider-usage.test.ts`, `service-antigravity-accounts.test.ts`, `antigravity-account-switch-sessions.test.ts`, `mobile/src/home/tabs/home-usage-cards.test.ts` (now `mobile/src/home/pages/home-usage-cards.test.ts`).
 
 **Commits**: `0f5d1295f19`, `ae306c9ff0c`, `b9ad9cdd578`, `adeb26c56e8`, `c64464fa39e`. `0f5d1295f19`'s copy is deleted again by `ae306c9ff0c` (the notice row is removed), exactly as upstream did.
 
-**Removals / upstream behaviour altered**: Relative to the fork point, the opt-in setting `antigravityUsageEnabled` and its disclaimer UI are removed, but that matches later upstream. No fork-specific change.
+**Removals / upstream behaviour altered**: Relative to the fork point, the opt-in setting `antigravityUsageEnabled` and its disclaimer UI are removed, but that matches later upstream. No fork-specific change, with one exception: comparing `git show e6d56eda6b9` and `git show adeb26c56e8` shows the two are identical except one import in `adeb26c56e8`: in `mobile/src/home/tabs/MobileHomeUsageTab.tsx` upstream moves `hasRenderableUsage` out of a grouped import into its own `import { hasRenderableUsage } from '../../accounts/usage/usage-selectors'` line, and the fork's cherry-pick neither removes it from the grouped import nor adds that line.
 
 **Gotchas**:
 - On a fresh upstream base at or after `89e214cfd94`, skip all five: they are already there. On an older base, cherry-pick in the table order.
@@ -71,6 +78,9 @@ Replay order: §1 (upstream cherry-picks; or skip them if the base already conta
 - `src/shared/fork-bots/chat-usage-summary.ts`: `chatAgentUsageSlot(agent)` maps agent id → `RateLimitState` slot (`claude|codex|antigravity|grok|cursor|kimi`, else null); `chatUsageSummary(limits)` joins session/weekly/monthly windows as `formatWindowLabel(windowMinutes) + round(usedPercent)%` with ` · `.
 - Desktop: `NativeChatComposerDetails.tsx` `useChatUsageSummary()` reads `useForkChatComposerContext()`, only for `target.kind === 'local'` (a remote host's usage is not read here), from `state.rateLimits[slot]`; label key `usageLabel` "{{provider}} usage {{summary}}" in `fork-en.json`.
 - Mobile: `mobile/src/fork-bots/use-mobile-chat-usage-summary.ts` `useMobileChatUsageSummary`, rendered in `MobileChatProjectFooter.tsx`; agent passed via `mobile-fork-chat-context.tsx`; copy in `mobile/src/i18n/locales/en.json`.
+
+Per-commit notes:
+- `3f6e7bc363a`: adds `chat-usage-summary.ts` and renders the chat provider's usage windows after the project line under the composer on desktop and phone.
 
 **Tests**: None added.
 
@@ -250,6 +260,9 @@ Replay order: §1 (upstream cherry-picks; or skip them if the base already conta
 - `assistant-not-coding.ts`: removes `orchestration.workerStart` from the refused list, adds `agent.launchReplay`, `terminal.createAgentSession`, `terminal.ensureAgentSession`, `orchestration.federationAttachStart`, `terminal.split`, `agentTeams.prepareLaunch`, `agentTeams.tmuxCompat`; refuses any `TYPES_INTO_CHAT` method naming a non-assistant session; checks `startsWorkerElsewhere` before routing. `TYPES_INTO_CHAT` exported from `assistant-chat-inbox.ts`. Rules text in `assistant-rules.ts` rewritten accordingly.
 - Phone open: `src/main/bots/bot-chat-caller-tab.ts` `showBotChatToCaller(context, bot, sessionId)` (paired-device, non-agent callers only; republishes via `showBotSessionTab` if needed; never fails the call), used in `bots.ts` and `bots-kickoff.ts`. `apply-mobile-session-tab-navigation.ts` awaits delivery of the created tab with `CREATED_TAB_DELIVERY_BUDGET_MS = 2_000`; `session-tabs-change-publication.ts` returns the delivery promise. Mobile: `use-mobile-structured-session-opening.ts` outcome `'unreachable'` with `retriesUnreachable`; `use-notification-pane-navigation.ts` retries.
 
+Per-commit notes:
+- `6cf66411866`: adds `assistant-worker-fence.ts`, lets Willy start keep-open worker chats only in its home, fences chat-typing commands, and delivers new bot chat tabs to the calling phone before the reply.
+
 **Tests**: `src/main/fork-assistant/assistant-not-coding.test.ts`.
 
 **Commits**: `6cf66411866`.
@@ -276,7 +289,7 @@ Replay order: §1 (upstream cherry-picks; or skip them if the base already conta
 
 ## Coverage
 
-20 of 20 commits from areas file 10 referenced (checked by grepping each SHA in this file). Also documents the host half of `a038db99b92` (filed in areas file 15; §9a).
+20 of 20 commits from areas file 10 referenced (checked by script against the Appendix A rows for this section, and each described in a prose clause per `check-prose-coverage.py`). Also documents the host half of `a038db99b92` (filed in areas file 15; §9a).
 
 ## Unverified
 

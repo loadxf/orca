@@ -75,6 +75,9 @@ Fork-store kinds added: `bot-agent-rules`, `bot-skills-off`, `bot-claude-plugins
 
 **Commits**: e94099c2973, 0d38abac485 (fix: only ENOENT means "no plugins"; any other read failure of a plugin file is logged, not silently empty), 026e8d88e56, 5a7ca4f48af.
 
+Per-commit notes:
+- `0d38abac485`: the plugin-file reader in `fork-bot-plugins.ts` now treats only an `ENOENT` error as "no plugins"; any other read failure is logged with `console.warn('[fork-bots] a Claude Code plugin file could not be read', path, error)` instead of silently reading as an empty list.
+
 **Removals / upstream behaviour altered**: None.
 
 **Gotchas**: Order in `claude-bot-session-options.ts` matters: plugins first, fence last (fence records the final `permissions` object).
@@ -94,6 +97,9 @@ Fork-store kinds added: `bot-agent-rules`, `bot-skills-off`, `bot-claude-plugins
 **Tests**: `src/main/claude/relay/claude-kept-plugins.test.ts` (new): "keys bot enabledPlugins in the daemon relay keep note and retires kept agents after a plugin toggle", and "produces order-independent plugin keys and handles legacy notes without a plugins key".
 
 **Commits**: `bdfd3c616fe`.
+
+Per-commit notes:
+- `bdfd3c616fe`: adds `forkClaudePluginsKey`, the `plugins=` keep-note word and `claudeKeptPluginsOutgrown`, so a reattach whose plugin overlay key differs from the kept agent's starts a fresh agent.
 
 **Removals / upstream behaviour altered**: The keep note format of upstream's relay (`claudeRelayKeepFor`) gains a fourth word, and upstream's outgrown check (`claudeKeptLaunchOutgrown`) gains a reason to start a fresh agent. Kept agents with no bot overlay behave as before (`'none'` matches a legacy note).
 
@@ -139,6 +145,10 @@ Fork-store kinds added: `bot-agent-rules`, `bot-skills-off`, `bot-claude-plugins
 
 **Commits**: e6c9ef55982; e97d3321ee0 (fix: a tokenless caller never reads more than any identified bot's agent would; test expectation changed); 33bcdede323 (fix: `agentSession.item`, `conversationOutline`, `continuationContext`, `subscribe` and `nativeChat.subscribe` ask the same check as their plain read); 0d366980f54 (fix: `files.*` commands, see feature 8); 37eb8c4c856 (fix: `bots.fork.searchMemory` gives readers other than owner/assistant/self only MEMORY.md's shared lines, and needs a caller token).
 
+Per-commit notes:
+- `e97d3321ee0`: in `fork-memory-sharing.ts` an unproven (tokenless) caller now reads a bot only when that bot shares with all bots and every bot's agent may read it; the B40 test expectation that such a caller reads while another bot is on "no bots" was changed.
+- `33bcdede323`: `agentSession.item`, `conversationOutline`, `continuationContext` (in `structured-agent-session-options-read.ts`) and `subscribe` now call the same sharing check as `agentSession.history`, and `nativeChat.subscribe` became app-only like `nativeChat.readSession`.
+
 **Removals / upstream behaviour altered**: Raw transcript reads (`nativeChat.readSession`, `nativeChat.subscribe`) and all-history search refused to agents; upstream allowed them to any caller.
 
 **Gotchas**: Every new read path that returns chat or memory content must call one of these asserts; the fixes above were all missed call sites.
@@ -163,6 +173,12 @@ Fork-store kinds added: `bot-agent-rules`, `bot-skills-off`, `bot-claude-plugins
 
 **Commits**: a0eaad0468f; 26ea1040ca1 (fix: note says no Claude Code sandbox on any OS, so shell is never blocked; file tools never open another bot's folder); 3823a82dfda (fix: chosen projects stored as record `names` so they follow Orca project-id changes; older settings keep the old list until re-saved); 5919babb2c1; a735d8f94db (fix: shorter switch detail; the agent limit moved to the group note); 19e99d66ae4 (fix: an agent kept out of its bot's memory gets no bot preamble or memory deltas even in the bot's home); 40ebd350b5e.
 
+Per-commit notes:
+- `26ea1040ca1`: the sharing note in `ForkBotMemorySharing.tsx` and `fork-en.json` stops saying shell commands are unblocked only "on Windows", since Orca turns on no Claude Code sandbox anywhere, and says file tools never open another bot's folder.
+- `3823a82dfda`: chosen projects move out of the sharing value into the fork store record's `names` field, which `fork-store.ts` rekeys when Orca replaces a project id; settings saved earlier keep their old list until re-saved.
+- `a735d8f94db`: the "Share with the agents it starts" switch gets a shorter detail line that fits the settings row, and the limit on which agents the bot may start moves into the group note.
+- `19e99d66ae4`: `fork-agent-settings-wiring.ts` gives a worker running in its bot's home no bot preamble (which quotes MEMORY.md) and no memory deltas when the bot's agents switch is off.
+
 **Removals / upstream behaviour altered**: None upstream (new settings).
 
 **Gotchas**: Default must remain "all" with nothing stored, or every existing install becomes restricted. `startBotWithNoSharing` must flush before the bot is visible.
@@ -184,6 +200,13 @@ Fork-store kinds added: `bot-agent-rules`, `bot-skills-off`, `bot-claude-plugins
 
 **Commits**: b5487ccdb30; 3e63590fb56 (fix: fail closed: a failed bot lookup stops the launch, and an unopenable orchestration db throws through the lookup); f823c1a7118 (fix: deny every other bot's home and logs regardless of sharing); 52cfe18e09e (fix: deny `orca-fork.json` to every bot session); 645c22982c2 (fix: refresh fence before each message via live settings); 8d0a943be7e (fix: fence every Codex home's logs, Orca's managed and per-account ones included); 2c022bf1c41 (fix: tools note tells bots to use `orca bot memory read`).
 
+Per-commit notes:
+- `f823c1a7118`: `fork-memory-fence.ts` now denies Read and Edit on every other bot's home and chat logs whatever the sharing, instead of only homes the bot may not read, closing edits to shared bots' memory.
+- `52cfe18e09e`: the fence adds Read and Edit deny rules for the fork settings file `orca-fork.json` (`store.file`) to every Claude session working for a bot, its agents included.
+- `645c22982c2`: adds `fork-memory-fence-refresh.ts` and a hook in `claude-structured-message-options.ts` that recomputes the fence before each input and sends changed rules as live settings, refusing input otherwise.
+- `8d0a943be7e`: the chat-log rules now cover Orca's managed Codex home and every per-account Codex home's `sessions` and `archived_sessions`, not only `~/.codex`.
+- `2c022bf1c41`: the bot Tools note in `fork-bot-tools.ts` now names `orca bot memory read --bot <name>` as the way to read memory another bot shares.
+
 **Removals / upstream behaviour altered**: Claude sessions for bots now carry extra deny rules; upstream had none.
 
 **Gotchas**: A live `permissions` object replaces the launch one wholesale, so it must re-include the earlier rules. Reattached kept processes record `deny: null` so the first message forces a refresh.
@@ -204,6 +227,11 @@ Fork-store kinds added: `bot-agent-rules`, `bot-skills-off`, `bot-claude-plugins
 
 **Commits**: 0d366980f54; 5822368db82 (fix: `orca agent launch` into any bot's home refused, not only the assistant's); ed83376aad9 (fix: check the path a terminal-artifact command names, not only its workspace); 49dadfd993b (fix: every start kind checked, `--cwd` honoured; judged by where the start lands, so the floating workspace's home folder no longer refuses a bot's own launches); 9a3d539a079 (fix: judge `resolveTerminalPath` by the resolved result, catching `../`, cwd, `~/`, `file://`); e1fe7e0053d (test only: call the guarded resolver as a unary handler); 9f643731dfa (fix: worker start checks the workspace it already resolved; selector lookups only when a home is at stake, and a failed lookup is left to the start, so `selector_not_found` no longer masks `terminal_busy`).
 
+Per-commit notes:
+- `ed83376aad9`: `fork-bot-home-files.ts` now resolves and checks the path that `files.resolveTerminalPath`, `files.readTerminalArtifact*` and `writeTerminalArtifact` name, not only `params.worktree`, against homes the caller may not open.
+- `9a3d539a079`: the `files.resolveTerminalPath` guard checks the resolved path the command returns (`assertLandedOutside`), so `../`, a `cwd`, `~/`, `file://` and the terminal's own folder are caught.
+- `e1fe7e0053d`: test-only change in `fork-bot-home-files.test.ts` that calls the guarded resolver as a unary handler, because passing a stream emitter failed the node typecheck.
+
 **Removals / upstream behaviour altered**: Upstream file and start commands had no bot-home checks.
 
 **Gotchas**: Never re-resolve a selector through a different resolver ahead of the start's own checks (9f643731dfa). Path checks must use resolved variants (`pathVariantsAsync`), not spelling.
@@ -223,6 +251,13 @@ Fork-store kinds added: `bot-agent-rules`, `bot-skills-off`, `bot-claude-plugins
 **Tests**: `src/main/fork-bots/fork-fenceable-agents.test.ts`.
 
 **Commits**: 77e3c494b46; 69788fef1cc (fix: worker start judged by the caller token's bot too); 13234584ee7 (fix: `orca agent launch` follows the rule, before effects and again at surface creation); e08d8461929 (fix: `bots.session.start {agent}` and `bots.update {agent}` keep a restricted bot on Claude); 5281ec57643 (fix: check the agent a chat will actually run on, including no-agent-named, `bots.chat.open` and automations).
+
+Per-commit notes:
+- `77e3c494b46`: adds `fork-fenceable-agents.ts` and a check in `worker-start-method.ts` refusing restricted bots' non-Claude, terminal and `--on` worker starts, plus the Codex last stop in `codex-structured-launch-resolution.ts`.
+- `69788fef1cc`: `assertForkWorkerStartFenceable` now also judges the bot proven by the caller token, so a named chat can add a refusal but never lift one.
+- `13234584ee7`: the CLI sends the caller token on `agent launch`, and `agent-launch-surfaces.ts` refuses an unfenceable agent before effects and again at chat or terminal creation.
+- `e08d8461929`: adds `assertForkBotAgentFenceable(botId, agent)` and calls it from `bots.update` and `bots.session.start` in `bots.ts` when an agent is named.
+- `5281ec57643`: adds `assertForkBotChatLaunchFenceable(owner, provider, toolFree)` called in `bot-structured-session-wiring.ts` on every bot chat launch, and `bots.session.start` now checks the agent it will actually run on.
 
 **Removals / upstream behaviour altered**: Some upstream start paths now refuse for restricted bots.
 
@@ -246,6 +281,10 @@ Fork-store kinds added: `bot-agent-rules`, `bot-skills-off`, `bot-claude-plugins
 **Tests**: `fork-memory-sharing.test.ts`, `src/main/fork-assistant/assistant-memory-search.test.ts`.
 
 **Commits**: 9a538d4c6bf, bed2e11585f, 37eb8c4c856 (memory search fix, also listed under feature 5).
+
+Per-commit notes:
+- `9a538d4c6bf`: adds `fork-shared-memory.ts`, the gated `bots.memory.read` RPC and the `orca bot memory read --bot` CLI, returning another bot's memory as authored notes without "from:" lines.
+- `bed2e11585f`: adds `bots.fork.setProjectMemorySharing`, `planProjectMemoryShortcut` in `fork-memory-sharing-plan.ts` and the `ForkProjectMemoryShortcut.tsx` row in Project Settings > Bots, owner-only.
 
 **Removals / upstream behaviour altered**: None.
 
@@ -271,6 +310,12 @@ Fork-store kinds added: `bot-agent-rules`, `bot-skills-off`, `bot-claude-plugins
 **Tests**: `fork-session-bot.test.ts` (continued chain). No dedicated switch test found.
 
 **Commits**: 10553f30fd9; 91a67452eeb; 6908d24f932 (fix: make the new record before stopping the old; Runs and grant retire only after; failure restores pointer and filing and deletes the new record); a96bbd6fb37 (fix: hand Runs to the new record via coordinator hand-over; refuse a chat that is itself a worker with an open task); 78b34b6cb46 (fix: every undo step runs and logs; queued-carry failure logged not fatal; take the per-bot Chat lock); 92edbb7de7a (fix: mobile and chat lists name both agents instead of "Took over " blank).
+
+Per-commit notes:
+- `6908d24f932`: `fork-continue-with-model.ts` now creates the new record at rest before stopping the old chat, retires Runs and grant only after the first turn, and undoes pointer and filing on failure.
+- `a96bbd6fb37`: the switch hands the old chat's Runs to the new record through upstream's coordinator hand-over, repointing unread run mail, and refuses a chat that is a worker with an open task.
+- `78b34b6cb46`: each undo step runs and logs its own failure, a queued-message carry failure is logged instead of failing the RPC, and the switch takes `underBotChatLock` from the new `bot-chat-lock.ts`.
+- `92edbb7de7a`: `took-over-notice.ts` and the mobile row notes name the agent a continued chat moved from and to, instead of drawing "Took over " with a blank name.
 
 **Removals / upstream behaviour altered**: Hand off replaced by this action at the usage-limit notice; upstream `bot-chat-session.ts` replaced a bot's Chat when its agent differed, now kept.
 
@@ -316,11 +361,11 @@ Fork-store kinds added: `bot-agent-rules`, `bot-skills-off`, `bot-claude-plugins
 
 ## Coverage
 
-51 of 51 commits from areas file 04 referenced (checked with a grep script over this file). Also documents `bdfd3c616fe` (filed in areas file 15; feature 3a).
+52 of 52 commits owned by this file referenced and described in a prose clause (checked by script against the Appendix A rows for this section), `bdfd3c616fe` included (feature 3a).
 
 ## Unverified
 
 - The plan/decision numbers (plan 5.x, 9.x, decisions 12, 20, 21, 26, 27, 28) are quoted from commit messages and code comments; the plan document itself was not found in `docs/` and was not read.
 - Test coverage for features 2, 12 and 13 was found by filename grep only; individual test cases were not read.
-- The exact edits of e08d8461929, 5281ec57643 and db03aa3846e were inferred from commit messages plus the current call sites (`bots.ts`, `bot-structured-session-wiring.ts`, `dispatcher.ts`); their per-commit diffs were not read.
+- The exact edit of db03aa3846e was inferred from commit messages plus the current call sites (`bots.ts`, `bot-structured-session-wiring.ts`, `dispatcher.ts`); its diff was not read. Per-commit notes for the other fix commits come from commit messages and `--stat`; the diffs of `e08d8461929`, `5281ec57643` and `0d38abac485` were read.
 - PR numbers for these commits were not looked up (`gh` not queried).

@@ -140,7 +140,7 @@ The "In" column is the number of commits the second parent brought in (`rev-list
 
 ## Unshipped sync branch `sync/upstream-20261213`
 
-**Not merged into `main`; nothing here is shipped.** The branch tip is `e1e64860c9b` (2026-12-15) and the branch is checked out in another worktree. It starts at fork base `50ddd4a950e` (tag `sync-base-20261213`, the `main` of 2026-12-13, before the five 2026-12-13 merges). It is 116 commits ahead of `main`.
+**Not merged into `main`; nothing here is shipped.** The branch tip is `e1e64860c9b` (2026-12-15) and the branch is checked out in another worktree. It starts at fork base `50ddd4a950e` (tag `sync-base-20261213`, the `main` of 2026-12-13, before the last three 2026-12-13 merges (`c2348adc283`, `80b58afa958`, `2581f86fa68`); the other two (`cb55d001a81`, `2b8a795787c`) are already on GitHub `main` at `50ddd4a950e`). It is 116 commits ahead of `main`.
 
 Its plan lives in `docs/upstream-sync/2026-12-13/ledger.md` and `docs/upstream-sync/2026-12-13/fork-protection-map.md`, both only on that branch. `ledger.md` was added by `264749804e5` `[U01]`.
 
@@ -190,3 +190,7 @@ A future upstream sync will meet these again as upstream commits. Expect them to
 ## Unverified
 
 - What the retained fork behaviour is for each skipped checkpoint on `sync/upstream-20261213`, apart from what is quoted above. The 98k-line ledger was read only at its head and in the `CP0028` commit.
+
+## Other local refs
+
+- `refs/fork-sync/upstream-main` is a local ref pointing at `e3dcf67900e` (the latest upstream commit merged into `main`; the ref file is dated 2026-12-01, the day of merge `6ff8c322748`; it has no reflog). Nothing in `src` or `config/scripts` on `main` creates or reads it, so what created it is not recorded. It is not in a fresh clone; it marks the upstream sync point only by convention.

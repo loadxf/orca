@@ -320,7 +320,7 @@ Total 1885 paths; 5 not matched to a non-merge commit (assigned to 17).
 | R (mobile/src/home/tabs/MobileHomeFab.tsx -> ) | `mobile/src/home/pages/MobileHomeFab.tsx` | [09](09-mobile-app.md) |
 | R (mobile/src/home/tabs/MobileHomeTabComputer.tsx -> ) | `mobile/src/home/pages/MobileHomePageComputer.tsx` | [09](09-mobile-app.md) |
 | R (mobile/src/home/tabs/MobileHomeTabEmpty.tsx -> ) | `mobile/src/home/pages/MobileHomePageEmpty.tsx` | [09](09-mobile-app.md) |
-| R (mobile/src/home/tabs/MobileHomeTabHeader.tsx -> ) | `mobile/src/home/pages/MobileHomePageHeader.tsx` | [09](09-mobile-app.md) |
+| R (mobile/src/home/tabs/MobileHomeTabHeader.tsx -> ) | `mobile/src/home/pages/MobileHomePageHeader.tsx` | [09](09-mobile-app.md), [10](10-usage-artifacts-worker-chats.md) |
 | R (mobile/src/home/tabs/MobileHomeAgentsBottomBar.tsx -> ) | `mobile/src/home/pages/MobileHomeProjectsBottomBar.tsx` | [09](09-mobile-app.md) |
 | R (mobile/src/home/tabs/MobileHomeAgentsTab.tsx -> ) | `mobile/src/home/pages/MobileHomeProjectsPage.tsx` | [09](09-mobile-app.md) |
 | R (mobile/src/home/tabs/MobileHomeAutomationsTab.tsx -> ) | `mobile/src/home/pages/MobileHomeScheduledPage.tsx` | [09](09-mobile-app.md) |
@@ -329,7 +329,7 @@ Total 1885 paths; 5 not matched to a non-merge commit (assigned to 17).
 | A | `mobile/src/home/pages/home-bots-notice.ts` | [09](09-mobile-app.md) |
 | A | `mobile/src/home/pages/home-usage-cards.test.ts` | [09](09-mobile-app.md) |
 | R (mobile/src/home/tabs/home-usage-cards.ts -> ) | `mobile/src/home/pages/home-usage-cards.ts` | [09](09-mobile-app.md), [10](10-usage-artifacts-worker-chats.md) |
-| R (mobile/src/home/tabs/mobile-home-usage-styles.ts -> ) | `mobile/src/home/pages/mobile-home-usage-styles.ts` | [09](09-mobile-app.md) |
+| R (mobile/src/home/tabs/mobile-home-usage-styles.ts -> ) | `mobile/src/home/pages/mobile-home-usage-styles.ts` | [09](09-mobile-app.md), [10](10-usage-artifacts-worker-chats.md) |
 | A | `mobile/src/home/pages/use-project-list-collapsed.ts` | [09](09-mobile-app.md) |
 | D | `mobile/src/home/tabs/MobileHomeFeedTab.tsx` | [09](09-mobile-app.md) |
 | D | `mobile/src/home/tabs/MobileHomeTabBar.tsx` | [09](09-mobile-app.md) |

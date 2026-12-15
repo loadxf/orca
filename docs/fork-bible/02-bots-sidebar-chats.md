@@ -14,13 +14,16 @@ Item ids in commit subjects: B01-B13 and B17-B19. Most of this work landed throu
 
 **How**:
 - `src/renderer/src/components/activity/threads/activity-thread-child-agent.ts`: new `panesWithRunningChildAgents(runningPanes, parentByChild)` and `busyParentPaneKeys(threads)`. The second is memoised per threads array through a `WeakMap`. Together they walk child-to-parent lineage and return every ancestor pane that has a running descendant.
-- `src/renderer/src/components/activity/paired-clients/agent-list-verdict-tracker.ts`: keeps a `runningPanes` set and `refreshBusyPanes`. `busyVerdict(verdict)` rewrites a finished verdict (`FINISHED_STATUSES`) to busy for parents that are still busy. This is what the phone receives.
+- `src/renderer/src/components/activity/paired-clients/agent-list-verdict-tracker.ts`: as added by B01, kept a `runningPanes` set and `refreshBusyPanes`, and `busyVerdict(verdict)` rewrote a finished verdict (`FINISHED_STATUSES`) to busy for parents that are still busy. This is what the phone receives. These were later moved by `03536431957` (area 08, section 12): the running-pane tracking now lives in `agent-list-busy-parents.ts`, and on `main` the signature is `busyVerdict(verdict, childNeedsYou)`.
 - `src/renderer/src/components/activity/thread-list/activity-clear-completed.ts`: `canClearActivityThread(...)` refuses busy parents. The callers are `activity-thread-context-menu.tsx`, `activity-thread-virtual-row.tsx` and `use-activity-thread-action-bindings.ts`.
 - `src/renderer/src/components/bots/BotChatOriginIcon.tsx`: spins and shows `fork.bots.chats.agentsRunning` ("Agents running"; the key is in `src/renderer/src/i18n/fork-en.json`).
 
 **Tests**: `src/renderer/src/components/activity/paired-clients/agent-list-verdict-tracker.test.ts` (new).
 
 **Commits**: `588f7880c01`.
+
+Per-commit notes:
+- `588f7880c01`: adds the child-agent lineage helpers, the busy-parent verdict rewrite in the verdict tracker, the busy-parent refusal in `canClearActivityThread`, and the spinning "Agents running" origin icon.
 
 **Removals / upstream behaviour altered**: The upstream Agents-list verdict and the clear actions now consider descendants, not only the chat's own pane.
 
@@ -49,6 +52,9 @@ Item ids in commit subjects: B01-B13 and B17-B19. Most of this work landed throu
 
 **Commits**: `3cf6670122c` (feature), `a3b8966415d` (later fix: menu and drag check the project's computer via `fileBotChatByHand`; this depends on area 03's `fork-computers.ts`).
 
+Per-commit notes:
+- `3cf6670122c`: adds `bot-chat-projects.ts`, the `forkBots` IPC channels and handlers, the preload bridge, and the "Move to project" / "Remove from project" menu items mounted in `BotChatRowMenu.tsx`.
+
 **Removals / upstream behaviour altered**: None.
 
 **Gotchas**: Replay `a3b8966415d` only after B20/B21 (area 03). `setBotChatProject` itself does not run the computer check: internal callers (handovers, `bot file`) have already checked.
@@ -75,6 +81,9 @@ Item ids in commit subjects: B01-B13 and B17-B19. Most of this work landed throu
 
 **Commits**: `6a5e1d10b18`, `d561eaee9b1` (fix: also add the rows to the default window-state list model).
 
+Per-commit notes:
+- `6a5e1d10b18`: adds the `fork-project-chats` row type, `withForkProjectChatRows`, `ForkProjectChatsVirtualRow.tsx`, and hooks them into `use-main-list-model.ts`, render dispatch, row heights and drag grouping.
+
 **Removals / upstream behaviour altered**: None.
 
 **Gotchas**: The sidebar builds rows from two list models behind a flag. Hook both, or the rows are invisible in the default model. Every exhaustive switch over `row.type` in the sidebar must learn the new type. These files are upstream hot spots.
@@ -95,6 +104,9 @@ Item ids in commit subjects: B01-B13 and B17-B19. Most of this work landed throu
 **Tests**: None.
 
 **Commits**: `4c7af1b71a3`; the computer check came later in `a3b8966415d` (section 2).
+
+Per-commit notes:
+- `4c7af1b71a3`: adds `bot-chat-project-drop.ts`, spreads its drag props on the chat row in `BotChatRowMenu.tsx`, and mounts the drop listener from `fork-project-chats-row.ts`.
 
 **Removals / upstream behaviour altered**: None.
 
@@ -119,6 +131,10 @@ Item ids in commit subjects: B01-B13 and B17-B19. Most of this work landed throu
 
 **Commits**: `f2deb52a909` (B05), `7e91b63a8d1` (B06).
 
+Per-commit notes:
+- `f2deb52a909`: deletes four lines from `WorktreeContextMenuPopup.tsx`, the import and render of `WorktreeHandToBotMenuItem`, leaving the hand-to-bot files in place.
+- `7e91b63a8d1`: adds `fork-hand-off-policy.ts` with `HAND_OFF_TO_AGENT_OFFERED = false` and ANDs it into the chat, session-history and terminal hand-off checks.
+
 **Removals / upstream behaviour altered**: Upstream "Hand to bot…" and "Hand off to agent" are no longer reachable. Their code and catalog keys remain in place.
 
 **Gotchas**: Keep these as one-line guards, so that upstream edits to the hand-off flow still merge cleanly.
@@ -136,6 +152,9 @@ Item ids in commit subjects: B01-B13 and B17-B19. Most of this work landed throu
 **Tests**: None.
 
 **Commits**: `36ebe781baa`.
+
+Per-commit notes:
+- `36ebe781baa`: changes the layout in `BotRow.tsx` and `BotSidebarEntry.tsx` to one line per bot, with the chat list's guide line drawn from the picture's middle.
 
 **Removals / upstream behaviour altered**: Upstream's two-line bot row is gone, except for the host line.
 
@@ -158,6 +177,9 @@ Item ids in commit subjects: B01-B13 and B17-B19. Most of this work landed throu
 
 **Commits**: `246baf5fdf9`, `916f3ebca83` (test follow-up after the upstream merge).
 
+Per-commit notes:
+- `246baf5fdf9`: makes `botSidebarListedChats` return every chat, adds the eight-chat cap to `bot-sidebar-older-chats.ts`, and deletes three tests that expected tabless chats hidden.
+
 **Removals / upstream behaviour altered**: Upstream's "only chats with an open tab" filter was removed.
 
 **Gotchas**: Upstream syncs that touch the bot sidebar tree tests have to be re-aligned to "every chat lists" (this has already happened once).
@@ -175,6 +197,9 @@ Item ids in commit subjects: B01-B13 and B17-B19. Most of this work landed throu
 **Tests**: None.
 
 **Commits**: `e72e3d0c35c`.
+
+Per-commit notes:
+- `e72e3d0c35c`: adds `use-bot-fold-defaults.ts` (52 lines) and a two-line call to `useBotFoldDefaults` in `BotSidebarEntry.tsx`.
 
 **Removals / upstream behaviour altered**: The default fold state of bots changes.
 
@@ -197,11 +222,18 @@ Item ids in commit subjects: B01-B13 and B17-B19. Most of this work landed throu
 - Renderer: `src/renderer/src/components/fork-bots/use-bot-unread-chat-count.ts` contains `useBotUnreadChatCount`, `useProjectUnreadChatCount` and `useBotLatestChatCondition`. The latter was added later by another area. The hook reads once per host and again for the bots a chat change names, through `src/renderer/src/lib/bot-host-per-bot-read.ts`, which can also hand back a whole host (B12). A chat is unread when its turn ended after this window last acknowledged its pane.
 - UI: `UnreadCountBubble.tsx` is rendered in `BotRow.tsx` / `BotSidebarRow.tsx`. `ProjectUnreadBubble.tsx` is rendered in `sidebar/worktree-list/rows/SectionHeader.tsx`.
 - B10: a one-line change to the bold condition in `BotSidebarChats.tsx`.
-- B13: `WorktreeCardStatusSlot.tsx` uses `status = ownStatus === 'done' && !isUnread ? 'inactive' : ownStatus`. `mobile/src/agents/MobileAgentListRows.tsx` gains `readDoneIsQuiet(row)`.
+- B13: `WorktreeCardStatusSlot.tsx` uses `status = ownStatus === 'done' && !isUnread ? 'inactive' : ownStatus`. `mobile/src/agents/MobileAgentListRows.tsx` gained `readDoneIsQuiet(row)` (read `done` drawn as `idle`). `81050bf0eaf` (area 09) later removed `readDoneIsQuiet` and the `GLYPH_STATUS` map; on `main` the row's shown state comes from `agentListStatusShown(row.dotState, row.childWork ?? null)` in `src/shared/fork-bots/chat-child-work`.
 
 **Tests**: The lazy RPC registry partition test (`src/main/runtime/rpc/methods/lazy-rpc-method-registry.test.ts`) caught the original method name (see Gotchas).
 
 **Commits**: `9b46979c65f` (B10), `1fe65249734` (B11), `cc138f1edb3` (B11 fix: rename `fork.bots.chatPanes` to `bots.fork.chatPanes`), `8429feba8d0` (B11 fix: empty chats are not counted), `6fa97a28186` (B12), `5cd9c169723` (B13).
+
+Per-commit notes:
+- `9b46979c65f`: a one-line change in `BotSidebarChats.tsx` so the chat title is bold only when unread, not when open.
+- `1fe65249734`: adds `bot-chat-panes.ts`, the `fork.bots.chatPanes` RPC method, `useBotUnreadChatCount` and `UnreadCountBubble.tsx`, rendered in `BotRow.tsx` and `BotSidebarRow.tsx`.
+- `cc138f1edb3`: renames the RPC method from `fork.bots.chatPanes` to `bots.fork.chatPanes` in four files so the lazy `bots.` group loads it.
+- `6fa97a28186`: makes the chat-pane call return each chat with its pane, adds `useProjectUnreadChatCount` and `ProjectUnreadBubble.tsx`, rendered in `SectionHeader.tsx`.
+- `5cd9c169723`: shows a read `done` as `inactive` in `WorktreeCardStatusSlot.tsx` and adds `readDoneIsQuiet` to the phone's `MobileAgentListRows.tsx`.
 
 **Removals / upstream behaviour altered**: Upstream bolded the open chat and kept "done" green after it was read.
 
@@ -225,6 +257,9 @@ Item ids in commit subjects: B01-B13 and B17-B19. Most of this work landed throu
 **Tests**: None added.
 
 **Commits**: `0d20cafda12`.
+
+Per-commit notes:
+- `0d20cafda12`: replaces `releaseReplacedHomes` with `releaseHomeNames`, drops the Home pin and fixed title in the chat-tree and sidebar-group files, and swaps the house glyph for the chat glyph.
 
 **Removals / upstream behaviour altered**: The upstream "Home" name, the Home pin and the house glyph are removed. `releaseReplacedHomes` is renamed and broadened.
 
@@ -288,6 +323,9 @@ Item ids in commit subjects: B01-B13 and B17-B19. Most of this work landed throu
 
 **Commits**: `1d5c94cbb90`, `bb68a5ffe95` (test follow-up).
 
+Per-commit notes:
+- `1d5c94cbb90`: adds `bot-request-new-chat.ts` and its hook in `bot-chat-address.ts`, updates the CLI help, removes "New Home Chat" and deletes its search-options test.
+
 **Removals / upstream behaviour altered**: The upstream default (no `--chat` goes to Home) changed for bot-to-bot handoffs and questions. The upstream "New Home Chat" menu item was removed.
 
 **Gotchas**: B29 (area 03) later files the new chat under the sender's project. Replay B19 first.
@@ -296,7 +334,7 @@ Item ids in commit subjects: B01-B13 and B17-B19. Most of this work landed throu
 
 ## Coverage
 
-22 of 22 commits from areas file 02 referenced. Also documents the desktop half of `def910903f2` (filed in areas file 15; §11a).
+22 of 22 commits for this section referenced, checked by script against the Appendix A rows for this section. Also documents the desktop half of `def910903f2` (filed in areas file 15; §11a).
 
 ## Unverified
 

@@ -25,6 +25,9 @@ Replay order: A01, A02, A03 (then 7a0753e2281 and its follow-ups), A04, A05, A06
 
 **Commits**: `90be85cd0da`.
 
+Per-commit notes:
+- `90be85cd0da`: adds `pairing-offer-approval.ts` and `pairing-offer-window-approval.ts`, hooks `setPairingOfferApproval` into `runtime-rpc-request-admission.ts`, and installs the native dialog only on window hosts at startup.
+
 **Removals / upstream behaviour altered**: Upstream made pairing offers from any local caller without a prompt. Now that needs a click on window hosts.
 
 **Gotchas**: The gate is in the runtime, which also runs headless; only the startup branch installs the dialog. Keep the `!serveOptions && !isOrcadSidecarLaunch()` guard or headless servers will refuse every offer.
@@ -46,6 +49,9 @@ Replay order: A01, A02, A03 (then 7a0753e2281 and its follow-ups), A04, A05, A06
 **Tests**: None specific.
 
 **Commits**: `2849387d412`.
+
+Per-commit notes:
+- `2849387d412`: adds `phonePairedThrough` in main and shared, a `pairedThrough` field on the mobile device list, and `PhonePairedThroughNote.tsx` shown in both Mobile device lists.
 
 **Removals / upstream behaviour altered**: Device rows gain a note; nothing removed.
 
@@ -72,6 +78,9 @@ Replay order: A01, A02, A03 (then 7a0753e2281 and its follow-ups), A04, A05, A06
 
 **Commits**: `93260e67918` (phones), `7a0753e2281` (paired computers; renames phone files to device files), `13be16a91e0` (comment in the startup file), `a76106ab014` (test).
 
+Per-commit notes:
+- `13be16a91e0`: comment-only change in `main-process-runtime-launch.ts`, rewording the Decision 40 note from "a phone marked as yours" to "a phone or computer marked as yours".
+
 **Removals / upstream behaviour altered**: Upstream's owner check (`!isAgentRpcCaller`) is replaced on window hosts. Every paired desktop and unmarked phone loses owner powers there until marked.
 
 **Gotchas**: Upstream edits `bots-caller-gates.ts`, `google.ts` and `worker-approval-access.ts` often; re-check every new `ownerOnly`-style check upstream adds and route it through `isOwnerRpcCaller`. `owner-rule.ts` must stay free of runtime imports (journal readers import it).
@@ -89,6 +98,9 @@ Replay order: A01, A02, A03 (then 7a0753e2281 and its follow-ups), A04, A05, A06
 **Tests**: None specific.
 
 **Commits**: `a592d9bf56b`.
+
+Per-commit notes:
+- `a592d9bf56b`: adds `orca-window-guard.ts`, wraps the sidecar calls in `computer.ts` with `guardOrcaWindow`, and raises the `computer.ts` count in `config/main-blocking-helper-baseline.txt`.
 
 **Removals / upstream behaviour altered**: The helper can no longer target Orca.
 
@@ -112,6 +124,9 @@ Replay order: A01, A02, A03 (then 7a0753e2281 and its follow-ups), A04, A05, A06
 
 **Commits**: `89365c99298`, `ed04cdc8c1b` (Look around off).
 
+Per-commit notes:
+- `89365c99298`: adds `assistant-mark.ts`, `assistant-create.ts` and `assistant-startup.ts`, and calls `startAssistant` from `main-process-runtime-launch.ts` on non-orcad hosts to create the bot once.
+
 **Removals / upstream behaviour altered**: None; a new bot appears.
 
 **Gotchas**: Must run after the fork store is opened for the active profile. Headless hosts never create it.
@@ -131,6 +146,9 @@ Replay order: A01, A02, A03 (then 7a0753e2281 and its follow-ups), A04, A05, A06
 **Tests**: `src/main/fork-assistant/command-classification.test.ts` (fails on unclassified methods).
 
 **Commits**: `548a4fca0fa`.
+
+Per-commit notes:
+- `548a4fca0fa`: adds `ask-first-commands.ts` and `command-classification.ts` with `classifyCommand`, plus a test that fails on any unclassified RPC method; no command's behaviour changes.
 
 **Removals / upstream behaviour altered**: None.
 
@@ -153,6 +171,9 @@ Replay order: A01, A02, A03 (then 7a0753e2281 and its follow-ups), A04, A05, A06
 **Tests**: `src/main/fork-assistant/assistant-settings-guard.test.ts` (09fb9d85647 passes the assistant id instead of mocking the store).
 
 **Commits**: `9e746c4984e`, `237c098bf8f` (refusal text), `09fb9d85647` (test).
+
+Per-commit notes:
+- `9e746c4984e`: adds `assistant-settings-guard.ts` called from `rpc-call-context.ts`, `assistantBotId` in the settings snapshot, and the renderer `BotSettingsDeleteButton.tsx`, `AssistantReachNote.tsx` and `use-is-assistant.ts`.
 
 **Removals / upstream behaviour altered**: The Delete button moved out of `BotSettingsRoot.tsx` into `BotSettingsDeleteButton.tsx`.
 
@@ -239,6 +260,9 @@ Replay order: A01, A02, A03 (then 7a0753e2281 and its follow-ups), A04, A05, A06
 
 **Commits**: `d8afdcb54b2`.
 
+Per-commit notes:
+- `d8afdcb54b2`: adds `assistantRulesSection` in `assistant-rules.ts` and makes `bot-preamble.ts` insert that section for the assistant before its `## Tools` section.
+
 **Removals / upstream behaviour altered**: None removed. For the assistant only, an extra "You are the assistant" section is added to the preamble; upstream's Rules, including the generic worker rule, stay.
 
 **Gotchas**: `bot-preamble.ts` is shared with many fork items.
@@ -260,6 +284,9 @@ Replay order: A01, A02, A03 (then 7a0753e2281 and its follow-ups), A04, A05, A06
 
 **Commits**: `7a1f7637cca`, `a2cdd2f4a04`.
 
+Per-commit notes:
+- `7a1f7637cca`: adds `assistant-not-coding.ts` (`assertAssistantNotCoding`) called from `rpc-call-context.ts`, and lists the refused commands in `fork-gated-methods.ts` so they carried the chat token.
+
 **Removals / upstream behaviour altered**: The hand-kept token-param list in `fork-gated-methods.ts` is gone. The CLI envelope grows a field.
 
 **Gotchas**: `client.ts` and `runtime-rpc-envelope.ts` are upstream-owned. Never send the token to a paired host.
@@ -277,6 +304,9 @@ Replay order: A01, A02, A03 (then 7a0753e2281 and its follow-ups), A04, A05, A06
 **Tests**: `src/main/fork-assistant/assistant-outside-routing.test.ts`.
 
 **Commits**: `79fb433f776`.
+
+Per-commit notes:
+- `79fb433f776`: adds `assistant-outside-routing.ts` with `connectorChatForAssistant` and calls it from `external-conversation-seam.ts` before a connector message is delivered to a chat.
 
 **Removals / upstream behaviour altered**: For the assistant only, the chosen chat is replaced.
 
@@ -296,6 +326,9 @@ Replay order: A01, A02, A03 (then 7a0753e2281 and its follow-ups), A04, A05, A06
 
 **Commits**: `42d6e9a8c92`.
 
+Per-commit notes:
+- `42d6e9a8c92`: adds `assistant-event-owner.ts`, marks owner-sent mail `fromOwner` in `google-trigger-match.ts`, and makes `bot-automation-launch.ts` run non-owner events in a new chat.
+
 **Removals / upstream behaviour altered**: For the assistant, a schedule's chosen chat is ignored for non-owner events.
 
 **Gotchas**: `bot-automation-launch.ts` is an upstream hot spot.
@@ -314,6 +347,9 @@ Replay order: A01, A02, A03 (then 7a0753e2281 and its follow-ups), A04, A05, A06
 
 **Commits**: `ad40777e26a`.
 
+Per-commit notes:
+- `ad40777e26a`: adds `assistant-chat-inbox.ts`, calls `assertMayTypeIntoAssistantChat` from `rpc-call-context.ts`, and wraps both recipient paths of `bot-recipient.ts` with `withAssistantOutsideChat`.
+
 **Removals / upstream behaviour altered**: Non-owner sends into the assistant's own chats now fail.
 
 **Gotchas**: Upstream adding new `agentSession.*` steering commands must be added to `TYPES_INTO_CHAT`.
@@ -331,6 +367,9 @@ Replay order: A01, A02, A03 (then 7a0753e2281 and its follow-ups), A04, A05, A06
 **Tests**: None specific in this commit.
 
 **Commits**: `0a97895c6eb`.
+
+Per-commit notes:
+- `0a97895c6eb`: adds `assistant-outside-preamble.ts` and changes `bot-structured-session-wiring.ts` so an outside chat uses that preamble and never starts its turn context.
 
 **Removals / upstream behaviour altered**: For outside chats, upstream's bot preamble and turn context are not used.
 
@@ -358,6 +397,9 @@ Replay order: A01, A02, A03 (then 7a0753e2281 and its follow-ups), A04, A05, A06
 
 **Commits**: `0ef91fdaecb`, `7838a9dde0b` (channel list), `38a129ff717` (cycle fix).
 
+Per-commit notes:
+- `0ef91fdaecb`: adds the ask store, `assistant-ask-hold.ts`, the announcer, the hold call in `dispatcher.ts`, the list and decline IPC handlers, and `AssistantAsksSection.tsx` in `BotActivityPanel.tsx`.
+
 **Removals / upstream behaviour altered**: The dispatcher can return a held result instead of running a command, for the assistant only.
 
 **Gotchas**: Keep the hold after `guardedRpcCallContext` so refused calls are refused, never queued. Watch the import graph: rule tables import modules that load the dispatcher.
@@ -375,6 +417,9 @@ Replay order: A01, A02, A03 (then 7a0753e2281 and its follow-ups), A04, A05, A06
 **Tests**: `src/main/fork-assistant/assistant-ask-hold.test.ts` (approve cases).
 
 **Commits**: `88b7c6d6edb`.
+
+Per-commit notes:
+- `88b7c6d6edb`: adds `assistant-ask-run.ts` and the `forkBots:approveAsk` IPC handler with its channel and preload entry, plus an Approve button in `AssistantAsksSection.tsx`.
 
 **Removals / upstream behaviour altered**: None.
 
@@ -394,6 +439,9 @@ Replay order: A01, A02, A03 (then 7a0753e2281 and its follow-ups), A04, A05, A06
 
 **Commits**: `24a2fc723e1`.
 
+Per-commit notes:
+- `24a2fc723e1`: adds `assistant-acts-as.ts` with `assertAssistantActsAsItself`, called from `rpc-call-context.ts`, refusing params that name a bot or chat other than the assistant.
+
 **Removals / upstream behaviour altered**: None for other bots.
 
 **Gotchas**: Depends on a2cdd2f4a04 (token on every call).
@@ -402,7 +450,7 @@ Replay order: A01, A02, A03 (then 7a0753e2281 and its follow-ups), A04, A05, A06
 
 ## Coverage
 
-36 of 36 commits from areas file 05 referenced (checked by script). `def910903f2` (area 02 §11a) is cited in §10 as superseding the A10 click behaviour.
+36 of 36 commits owned by this file referenced and described in a prose clause (checked by script against the Appendix A rows for this section). `def910903f2` (area 02 §11a) is cited in §10 as superseding the A10 click behaviour.
 
 ## Unverified
 

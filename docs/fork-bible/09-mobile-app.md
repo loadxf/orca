@@ -1,5 +1,7 @@
 # 09. Mobile app
 
+> Note: the commits listed in each section are the authoritative source, and the faithful cherry-pick replay (entry doc section 2.1-2.2) is the proven rebuild path. The How text is a guide to what those commits do, not a replacement for them.
+
 The phone app (`mobile/`, Expo Router + React Native, plus the same code built as the "mobile web" bundle that the phone's web shell loads from the desktop) was reshaped around a Claude-app-style main menu. Stock Orca opened on Home's tab bar (Feed, Agents, Bots, Automations, Usage); the fork opens on one menu (search, Needs me, Bots, Projects, Tasks, Scheduled, Artifacts, Computers, Recents) that also slides over any chat as a drawer. Around that: thread rows got status, unread dots and counts; long-press sheets lead with the fork's chat actions (Switch provider, Handoff to a bot, Finish/Finalize); Home goes two-pane on wide screens and open foldables; on a closed iPhone Duo every screen's top-bar buttons move into the side status column (native screens directly, web-shell pages over two new bridge capabilities); the chat sidebar takes over Source control, Files and Checks from the removed right dock; a paired computer's settings (bots, projects, accounts, plugins) can be edited from the phone; and live-socket alerts show at once. Nearly all of it is phone-only. The desktop side is limited to RPC allowlist entries, an owner gate for plugin writes and relayed owner-only methods, and two new tab-projection flags (`worker`, `botHome`). Commits land between 2026-12-01 and 2026-12-06, mostly via PRs #2, #15, #17, #19 and #20 on `loadxf/orca`.
 
 Replay order: apply the features below top to bottom. The menu (§5) is the base for the drawer (§7), two panes (§8) and the side column (§9). The side-column bridge capabilities (§9) must exist before the bots panel (§12) adds its `bots` button. §16-§25 add the phone halves of features whose desktop/host halves are in area 08 (and areas 02 and 10 where noted). Apply each after its desktop half, because they call RPC methods and read contract fields that the desktop half adds. §16-§25 build on §2-§7.
@@ -18,6 +20,11 @@ Replay order: apply the features below top to bottom. The menu (§5) is the base
 - `mobile/src/layout/top-chrome-space.ts`: `topChromeSpace()` now returns the exported type `TopChromeSpace = { left, right, top, minHeight }`. A side equal to 0 becomes `STRIP_CORNER_CLEARANCE` (20), `top` is `STRIP_TOP_CLEARANCE` (`spacing.lg`), and `minHeight = topInset + top`. The new `topChromeSpaceAcross(frame, area, topInset, occlusions)` (added in 63b62c5073b) handles a header spanning only part of the screen, such as a sidebar or drawer. It counts only occlusions that overlap `area` by more than 1 pt.
 - `mobile/src/layout/use-top-chrome-space.ts`: `useTopChromeSpace({ acrossArea })` reads `useSafeAreaFrame()` and picks between the two functions.
 
+Per-commit notes:
+- `3aadd51b0b3`: first landing on the Assistant branch; adds `duoPortraitTopInset` (20 pt) to both Swift files, `OrcaWindowControlsInsetSubscriber.swift` and `OrcaReservedRegionsModule.swift`, so an open portrait Duo keeps a top inset.
+- `7fee2e94ca2`: reverts `3aadd51b0b3` on the Assistant branch byte for byte, because the same Swift patch is tracked on its own branch `loadxf/iphone-duo-top-edge`.
+- `8b3297e61ed`: the identical Swift patch on `loadxf/iphone-duo-top-edge`, merged by PR #2; this is the one copy to replay for the 20 pt Duo top inset.
+
 **Tests**: None. PR #2: "Physical device behavior and iOS SDK compilation were not verified."
 
 **Commits**: `3aadd51b0b3` (first landing, on the Assistant branch); `7fee2e94ca2` reverts it there ("The same patch is tracked on its own on loadxf/iphone-duo-top-edge"); `8b3297e61ed` is the identical patch on that branch, merged by PR #2 (`f8174facfff`). All three are ancestors of `main`, and the net result is the patch applied once. When replaying, apply `8b3297e61ed` only. `2752edff6be` adds the corner clearance. The `top` field and `topChromeSpaceAcross` come from `63b62c5073b` / `b366be2ab3d` / `9313da986b7` (see §9).
@@ -35,9 +42,9 @@ Replay order: apply the features below top to bottom. The menu (§5) is the base
 **Why**: PR #15 lists it among the owner's 13 issues: "right-aligned status, Finish, green unread dot instead of the bell, unread counts, one tappable height".
 
 **How**:
-- `mobile/src/bots/mobile-bot-row-condition.ts`: `mobileBotRowCondition(input)` derives a bot row's condition. `unreadAgentThreadCount(agents)` counts unread agent threads.
-- `mobile/src/agents/presentation/ThreadLeadingMark.tsx`: the leading mark (green unread dot, or the agent mark).
-- `mobile/src/fork-bots/MobileUnreadCountBubble.tsx`: the blue count.
+- `mobile/src/bots/mobile-bot-row-condition.ts`: `mobileBotRowCondition({ dot, paused, needsYou, agents, workersWorking?, now })` returns a `ChatConditionStatus | null` in this order: `null` when `paused` or `dot === null` (a down host or a kept copy says nothing); `'needs-you'` when `needsYou > 0` or `dot === 'permission'`; `'working'` when `dot === 'working'` or `workersWorking > 0`; `'done'` when the bot's home has no agent rows; otherwise the condition of its newest agent row (largest `agentRowTimeAt`) through `agentRowChatCondition(latest, agents, now)`, so the desktop's verdict beats the phone's clock (that last step is the final shape from later area-08 work). `unreadAgentThreadCount(agents)` counts rows whose `activity?.unread === true`.
+- `mobile/src/agents/presentation/ThreadLeadingMark.tsx`: `ThreadLeadingMark({ state, unread, workingMode? })` draws `AgentStateDot` only for the live states `working | monitoring | blocked | waiting | permission` (`isLiveThreadState`; `working` with `workingMode === 'monitoring'` draws `monitoring`); otherwise a green `ThreadUnreadDot` (screen-reader label `agents.list.unread`) when `unread`, else an empty slot of `AGENT_STATE_DOT_SIZE` so every row's text starts at the same edge. Done/Resolve are read on the right, never in this slot.
+- `mobile/src/fork-bots/MobileUnreadCountBubble.tsx`: `MobileUnreadCountBubble({ count })` renders nothing at `count <= 0`, else a 16 pt `accentBlue` pill showing the number (`99+` above 99), labelled `fork.bots.unreadChats_one/_other`. Bot rows pass `unreadAgentThreadCount` of the bot home's agents (0 when the host is down, in `MobileBotHomeRow.tsx`; Home's rows get `unreadChats` from `home-bot-row-views.ts`), and `WorktreeAgentList.tsx` uses the same count for workspaces.
 - `mobile/src/bots/BotSearchMatches.tsx`: search matches for bots, split out of the row.
 - Row rewrites: `mobile/src/bots/MobileBotHomeRow.tsx`, `mobile/src/agents/MobileAgentListRows.tsx`, `mobile/src/home/bots/MobileHomeBotRow.tsx`, `home-bot-row-views.ts`, `home-bot-rows.ts`, and `mobile/src/worktree/agent-lineage/presentation/WorktreeAgent{Row,List,Summary,ChildDisclosure}.tsx`, `mobile/src/worktree/row-presentation/WorktreeListRow.tsx` (+ `worktree-list-row-styles.ts`).
 - Data plumbing: `host-bot-entries.ts`, `host-bot-listing.ts`, `host-bot-row-facts.ts`, `host-bot-sections.ts`, `host-bots-read.ts`, `use-host-bots.ts`, `use-mobile-bots-list-parts.tsx`. `workspace-list-types.ts` gains row fields.
@@ -46,6 +53,9 @@ Replay order: apply the features below top to bottom. The menu (§5) is the base
 **Tests**: `mobile/src/bots/mobile-bot-row-condition.test.ts`.
 
 **Commits**: `81050bf0eaf`.
+
+Per-commit notes:
+- `81050bf0eaf`: rewrites the bot, workspace and agent rows to share one tappable height, right-aligned status, a green unread dot replacing the bell, and blue unread counts on bots and workspaces.
 
 **Removals / upstream behaviour altered**: The bell icon for unread is replaced by a dot. Upstream row heights varied.
 
@@ -87,6 +97,11 @@ Replay order: apply the features below top to bottom. The menu (§5) is the base
 - `mobile/src/session/native-chat/agent-session/use-mobile-structured-read-error.ts`: maps the assistant refusal to readable text.
 - Desktop dependency: the methods above must be on the phone's allowlist in `src/main/runtime/rpc/server/runtime-rpc-mobile-bot-methods.ts` (`MOBILE_BOT_RPC_METHODS`) and are implemented in the bots area (02/03/14). `agentSession.modelCatalog` is upstream.
 
+Per-commit notes:
+- `6f5d0a90d27`: adds `forkChatMenuActions` and `workspaceRowChatSessionId`, puts Switch provider, Handoff to bot and Finish first in workspace, agent and Agents-tab long-press sheets, and removes "Hand off to an agent" from all 11 locales.
+- `49853cf45da`: maps the `fork_memory_not_shared` refusal in `use-mobile-structured-read-error.ts` and `mobile-fork-chat-actions.ts` to an English sentence explaining where Willy's chat opens and how to mark the phone.
+- `1b3b2cb178a`: in `MobileChatSessionActionsSheet.tsx` the Switch provider and Handoff rows pass `navigates` instead of `accessory="chevron"`, which `ListRow` had printed as the word.
+
 **Tests**: None added in these commits.
 
 **Commits**: `6f5d0a90d27` (sheets), `f5a1d0afcf0` (live models), `49853cf45da` (refusal text), `e5286cd69e5` (translator fix), `1b3b2cb178a` (chevron), `eb55751e3b2` (retry).
@@ -114,6 +129,14 @@ Feed, Agents, Usage and Automations tabs, the tab bar and Feed's sections are go
 **How**:
 - `mobile/src/home/MobileHomeScreen.tsx` hosts `MobileHomeMenu` and the open `MobileHomeMenuPage`. Motion comes from `mobile/src/home/home-motion.ts` (`HOME_EASE_OUT`).
 - `mobile/src/home/menu/`: `MobileHomeMenu.tsx`, `MobileHomeMenuBar.tsx` (`useMenuBarButtons`), `MobileHomeMenuRows.tsx`, `MobileHomeMenuSearchResults.tsx`, `use-home-menu-search.ts`, `MobileHomeRecentChats.tsx`, `recent-chats.ts`, `MobileHomeMenuPage.tsx` (type `HomeMenuPage`, edge swipe), `MobileHomeMenuPageContent.tsx`, `MobileHomeNeedsMePage.tsx`, `needs-me.ts` (`needsMeChats`, `botWaitingChat`), `MobileHomeChatsPage.tsx` (View all), `MobileHomeComputersPage.tsx`, `use-home-tasks-open.tsx` (`useHomeTasksOpen(connectedHosts)`), `menu-list-styles.ts`, `artifacts/MobileHomeArtifactsPage.tsx` and `artifacts/mobile-artifacts-read.ts`.
+- Behaviour rules (read at `main`):
+  - `HomeMenuPage = 'needs-me' | 'bots' | 'projects' | 'scheduled' | 'artifacts' | 'computers' | 'chats'` (`chats` is View all). `MobileHomeScreen` holds the open page in state; `null` shows the bare menu.
+  - Menu counts (`HomeMenuCounts`, computed in `MobileHomeMenu`): `needsMe = bots.needsYou + needsMeChats(...).length`; `bots = bots.rows.length`; `active = activeAgents.length` (Projects row value "N active"); `computers = sortedHosts.length`; `online` = hosts whose `hostStates[id] === 'connected'` (Computers row value "N of M online", or a single-host wording). The Needs me badge is drawn orange only when `needsMe > 0`, with label `home.menu.placeWaitingLabel_one/_other`.
+  - `needsMeChats(data)` = `agentsNeedingYou` minus rows where `isBotChatRow(row, botChatWorkspaces(data))`, so a bot's own chats and its workers' count once in the bot row. `botWaitingChat(data, row)`: for a `kind === 'bot'` row, the first waiting chat in the bot's home worktree (`botHomeWorktreeId`) on the same paired host; if none and the bot runs on the local execution host, the first waiting chat in one of its workers' worktrees (`workerIdsByHome`); else `null` (only items or access requests wait, which the bot panel holds).
+  - Recents: `recentChatRows(agentList, query = '')` runs `buildAgentList` with `{ ...DEFAULT_AGENT_LIST_VIEW, groupBy: 'desktop', showWorkers: false }` and `hostFilter: null`, flattens sections, drops worker rows (`isWorkerAgent`), and sorts by `timeAt` descending. The menu shows a capped slice (`RECENT_CHATS_SHOWN`, §23); View all opens `chats` with the full list.
+  - Search: `useHomeMenuSearch()` returns `{ searching, query, setQuery, open, close }`; `close()` also clears the query. While searching, `MobileHomeMenuSearchResults` replaces the rows with bots and chats matching `query`; Back closes search before it leaves the menu (an effect in `MobileHomeMenu`).
+  - Page motion (`MobileHomeMenuPage`): push in 280 ms, pop 220 ms, fade 160 ms under Reduce Motion, easing `HOME_EASE_OUT`. Edge swipe: a `Gesture.Pan` enabled only when `onBack` is given, `hitSlop` 24 pt from the left edge, `activeOffsetX(10)`, `failOffsetY([-12, 12])`; on release it goes back when `translationX > width * 0.35` or `velocityX > 600` (calls `onBack` after the pop animation), else springs back to 0.
+  - Artifacts: `readMobileArtifacts(client, cursor?)` calls `artifacts.mobileList` (`{ cursor }` only when paging) and returns `MobileArtifactsPage`: `{ kind: 'listed', artifacts: { slug, title, updatedAt, shareUrl }[], nextCursor? }`, `signed-out` (host status `reconnect-required`), `unconfigured` / `failed` (with `message`), or `update-needed` when the error is a mobile-method-unavailable error (an older computer). Every variant carries `chatArtifacts` (`{ url, title, publishedAt, chat: { sessionId, name, workspaceId, executionHostId } | null }`); a chat artifact is kept only if it is an `https` `claude.ai` URL with path `/artifact/<id>` or `/code/artifact/<id>` and no port, credentials, query or hash, or an `https` link on `orca.dev` / `onorca.dev` or a subdomain. A cloud artifact's `shareUrl` must pass the same Orca-site check.
 - Kept tab views move from `home/tabs/` to `home/pages/` and take page names (441d22c3550, no behaviour change): `MobileHomeProjectsPage`, `MobileHomeBotsPage`, `MobileHomeScheduledPage`, `MobileHomeUsageView`, `MobileHomePageHeader`, `MobileHomePageEmpty`, `MobileHomePageComputer`, `MobileHomeFab`, `MobileHomeProjectsBottomBar`, `MobileHomeBotsBottomBar`, `MobileHomeAutomationRows`, `MobileHomeUsageMeter`, `home-usage-cards.ts`, `mobile-home-usage-styles.ts`.
 - `mobile/src/home/use-home-host-actions.tsx`: `useHomeHostActions` takes a paired computer's long-press sheet and remove-confirm out of `MobileHomeScreen` (37081a07d32, unchanged behaviour).
 - Needs-me dedupe (b9e2ea904f3): `mobile/src/bots/host-bot-worker-lines.ts` and `home-bot-row-views.ts` (`workerIdsByHome`). Later `00ab7501601` moved the shared part into `mobile/src/home/bots/bot-chat-workspaces.ts` (`botChatWorkspaces`, `isBotChatRow`), which `needs-me.ts` now uses.
@@ -123,6 +146,10 @@ Feed, Agents, Usage and Automations tabs, the tab bar and Feed's sections are go
 - Artifacts desktop dependency: the RPC method `artifacts.mobileList` is called by `mobile/src/home/menu/artifacts/mobile-artifacts-read.ts`. It is implemented in `src/main/runtime/rpc/methods/artifacts/artifacts.ts` (commit `25dff57c807`, area 10) and allowlisted for phones in `src/main/runtime/rpc/server/runtime-rpc-mobile-paired-desktop-methods.ts` (`PAIRED_DESKTOP_METHODS`). The phone opens only share links whose host is `orca.dev`/`onorca.dev` (and subdomains) or `claude.ai`.
 
 **Tests**: `mobile/src/home/pages/home-usage-cards.test.ts`. It was not unchanged: at the fork point it was `mobile/src/home/tabs/home-usage-cards.test.ts` with 102 lines. `adeb26c56e8` (upstream PR #54977, "automatically render all desktop usage providers in Home Usage tab", landed on `main` on 2026-12-02 and is not one of this area's commits) expanded it, and `441d22c3550` then moved it to `home/pages/`. On `main` it has 327 lines. `mobile/src/home/menu/recent-chats.test.ts` was added later by `a038db99b92` (§17).
+
+Per-commit notes:
+- `2334704ca10`: adds `mobile/src/home/menu/` (menu, bar, rows, search results, recents, page host, Needs me, Chats, Computers, Artifacts pages) and deletes the Feed tab, tab bar and tab icons, so Home opens on the menu.
+- `a10b5053660`: gives the Bots page its empty state when no bot exists anywhere, drops the Computers page's repeated title heading, and adds the 24 pt left-edge swipe back in `MobileHomeMenuPage.tsx`.
 
 **Commits**: `2334704ca10` (menu), `441d22c3550` (rename), `37081a07d32` (hook split), `708e2ee09b3` (Claude look), `b9e2ea904f3` (Needs me once), `8d656a22125` (polish), `a10b5053660` (empty states, swipe-back), `15aa96cc701` (no title row, Tasks row), `93a688289b7` (no title bar on a closed Duo), `996a5eab244` (keeps the top inset; fixes 93a688289b7).
 
@@ -304,11 +331,16 @@ Plugin writes need the owner's marked phone. The desktop refuses to relay owner-
 
 **Why**: PR #20 item 6 (owner feedback).
 
-**How**: `mobile/src/home/menu/menu-drawer-panel.ts` (`MENU_BOTS_PANEL = 'bots'`, `MENU_BOTS_PANEL_HREF = '/menu?panel=bots'`), `mobile/src/home/menu/MobileMenuBotsPanel.tsx`, `MobileMenuDrawer.tsx` (reads `panel`), `mobile/src/home/pages/home-bots-notice.ts` (`homeBotsNotice`, pulled out of `MobileHomeBotsPage.tsx` for sharing), `MobileSessionHeaderMoreMenu.tsx`. In the web shell the `bots` button is added to `BRIDGE_HEADER_RAIL_BUTTONS` in `bridge-header-rail.ts` and handled in `use-session-header-rail.web.ts`.
+**How**: Rules: the drawer route reads its `panel` search param, and when it equals `MENU_BOTS_PANEL` (`'bots'`) it renders `MobileMenuBotsPanel` instead of the full menu. `MobileMenuBotsPanel({ data, topInset, bottomInset, onOpenBot, onBotOptions? })` shows Home's bot rows (`data.bots.rows`), the assistant frozen first as a sticky header (`useFrozenAssistantList`), grouped by computer when `spansComputers(rows)` is true. A tap calls `onOpenBot(row)`, which the drawer turns into `requestHomeMenuIntent({ kind: 'bot', row })` so Home starts a new chat with that bot; long-press opens bot options. With no rows it shows `homeBotsNotice(bots, t)`: `{ kind: 'waiting' }` (spinner) while no rows and `bots.awaiting`; `{ kind: 'empty', title, message }` when no rows, nothing listable and every unavailable computer shares one reason `off` or `update` (`update` becomes `{ kind: 'update', entries }`, "Bots need a newer version."; `off` names the one host, or its paired desktop for a server, or says "your computers" when several); otherwise `{ kind: 'lines', lines, updates }` with one line per `off` / `unreachable` computer (`bots.list.offEnd`, `bots.list.cantReach`) and distinct `update` entries by key. The Bots page and the panel share this function. `MobileSessionHeaderMoreMenu` adds a `bots` action (label `home.tabs.bots`) only when its `onOpenBots` prop is set, i.e. where the shell has a menu drawer; on a closed Duo the button lives in the side column instead. The button opens `MENU_BOTS_PANEL_HREF`.
+
+Files: `mobile/src/home/menu/menu-drawer-panel.ts` (`MENU_BOTS_PANEL = 'bots'`, `MENU_BOTS_PANEL_HREF = '/menu?panel=bots'`), `mobile/src/home/menu/MobileMenuBotsPanel.tsx`, `MobileMenuDrawer.tsx` (reads `panel`), `mobile/src/home/pages/home-bots-notice.ts` (`homeBotsNotice`, pulled out of `MobileHomeBotsPage.tsx` for sharing), `MobileSessionHeaderMoreMenu.tsx`. In the web shell the `bots` button is added to `BRIDGE_HEADER_RAIL_BUTTONS` in `bridge-header-rail.ts` and handled in `use-session-header-rail.web.ts`.
 
 **Tests**: None.
 
 **Commits**: `ed3b8f7c098`.
+
+Per-commit notes:
+- `ed3b8f7c098`: adds `MobileMenuBotsPanel`, `menu-drawer-panel.ts` and `home-bots-notice.ts`, makes the drawer read `panel`, and adds the `bots` button to the chat's ⋯ menu and the web-shell header rail.
 
 **Removals / upstream behaviour altered**: None.
 
@@ -354,6 +386,9 @@ Plugin writes need the owner's marked phone. The desktop refuses to relay owner-
 **Tests**: `mobile/src/transport/connection/client-context.held-retry.test.tsx` (adjusted).
 
 **Commits**: `8d718f8278e`.
+
+Per-commit notes:
+- `8d718f8278e`: adds `live-socket-alert.ts`, makes `claimForegroundPush` drop the later push copy, and moves the desktop notification subscription from Home's connections hook into `host-entry-opener.ts`.
 
 **Removals / upstream behaviour altered**: Upstream subscribed to desktop notifications only while Home was mounted, and it showed socket alerts only when push was unavailable.
 
@@ -462,9 +497,14 @@ Plugin writes need the owner's marked phone. The desktop refuses to relay owner-
 
 **Why**: `5947defbca1` commit message.
 
-**How**: `mobile/src/home/new-chat/MobileNewChatPanel.tsx` and `use-new-chat.ts` (`useNewChat(data)`, type `NewChatState`) created here, `MobileHomeMenuBar.tsx` swaps its buttons while the panel is open, and `MobileHomeScreen.tsx` hosts it. The start call is the upstream RPC `bots.session.start` (today through `botSessionStart` in `mobile/src/bots/bot-sheet-operations.ts`, reached from `useStartBotChat`, §17).
+**How**: Rules of `useNewChat(data)` as on `main` (its start path was later moved into shared hooks, §17): state `open`, `pickedKey`, `agentPick { botKey, agent }`, `choices { botKey, agents }`, `starting` plus a `startingRef` so two taps in one frame start one chat. Offered bots are `data.bots.rows` with `kind === 'bot'`, `offline !== true` and `hostStates[pairedHostId] === 'connected'`. The pick is the row with `pickedKey`, else the assistant, else the first. `show()` fixes the default (assistant, else first) and clears the agent pick, so a re-sort while open cannot swap it. The agent defaults to the bot's own `bot.agent` (if `isBotAgent`); while open, an effect reads `readBotAgentChoices` from the bot's place client (`botPlaceClient(paired client, { pairedHostId, executionHost })`) and lists the bot's own agent first, then the rest. `hide()` does nothing while a start is running. `start()` returns if no pick or already starting, then calls the bot start with `agent` only when it differs from the bot's own (the host defaults to its own agent) and closes on `onStarted`. Returned shape: `{ open, show, hide, bots, picked, pickBot, agent, agents, pickAgent, starting, start }` (`NewChatState`). While `open`, `MobileHomeMenuBar` swaps Settings for Cancel (`hide`) and New chat for Start chat (`start`). In the first version the start called `bots.session.start` directly.
+
+Files: `mobile/src/home/new-chat/MobileNewChatPanel.tsx` and `use-new-chat.ts` created here, `MobileHomeMenuBar.tsx` swaps its buttons while the panel is open, and `MobileHomeScreen.tsx` hosts it. The start call is the upstream RPC `bots.session.start` (today through `botSessionStart` in `mobile/src/bots/bot-sheet-operations.ts`, reached from `useStartBotChat`, §17).
 
 **Tests**: None.
+
+Per-commit notes:
+- `5947defbca1`: creates `MobileNewChatPanel.tsx` and `use-new-chat.ts`, swaps the menu bar's Settings and New chat for Cancel and Start chat, and starts the chat through `bots.session.start`.
 
 **Commits**: `5947defbca1`. Restyled by `787c0dd03fb` and `af45c5c71d1` (§6); start path moved into shared hooks by `a038db99b92` (§17).
 
@@ -603,7 +643,7 @@ Plugin writes need the owner's marked phone. The desktop refuses to relay owner-
 
 ## Coverage
 
-53 of 53 commits from areas file 09 referenced (checked by script: each SHA from `09.commits.txt` grepped in this file). The five SHAs the earlier draft lacked (`cd33f5c11a0`, `1e890f7554f`, `5947defbca1`, `db9efe7bf23`, `8e03bc84d6f`) and `a038db99b92` (earlier mentioned only in passing) now each have prose in §17-§22. §16, §18 and §22-§25 also describe the phone halves of commits listed under other areas: `bd1734a1fc8`, `194f96e74a4`, `03536431957`, `e2f7d99fb1e`, `633637ad771`, `3f9a7b6d5d4`, `643ced5a836`, `b66098a5f5a`, `25e5bb76341` and `4edcfec3fc8` (area 08), `def910903f2` (area 02) and `8322182ab96` (area 08).
+53 of 53 commits referenced (checked by script against the Appendix A rows for this section; `check-prose-coverage.py` reports none NOT-DESCRIBED for area 09). The five SHAs the earlier draft lacked (`cd33f5c11a0`, `1e890f7554f`, `5947defbca1`, `db9efe7bf23`, `8e03bc84d6f`) and `a038db99b92` (earlier mentioned only in passing) now each have prose in §17-§22. §16, §18 and §22-§25 also describe the phone halves of commits listed under other areas: `bd1734a1fc8`, `194f96e74a4`, `03536431957`, `e2f7d99fb1e`, `633637ad771`, `3f9a7b6d5d4`, `643ced5a836`, `b66098a5f5a`, `25e5bb76341` and `4edcfec3fc8` (area 08), `def910903f2` (area 02) and `8322182ab96` (area 08).
 
 ## Unverified
 

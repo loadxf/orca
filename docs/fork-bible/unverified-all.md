@@ -25,7 +25,7 @@ Collected mechanically from each section file's `## Unverified` part, unedited. 
 
 - The plan/decision numbers (plan 5.x, 9.x, decisions 12, 20, 21, 26, 27, 28) are quoted from commit messages and code comments; the plan document itself was not found in `docs/` and was not read.
 - Test coverage for features 2, 12 and 13 was found by filename grep only; individual test cases were not read.
-- The exact edits of e08d8461929, 5281ec57643 and db03aa3846e were inferred from commit messages plus the current call sites (`bots.ts`, `bot-structured-session-wiring.ts`, `dispatcher.ts`); their per-commit diffs were not read.
+- The exact edit of db03aa3846e was inferred from commit messages plus the current call sites (`bots.ts`, `bot-structured-session-wiring.ts`, `dispatcher.ts`); its diff was not read. Per-commit notes for the other fix commits come from commit messages and `--stat`; the diffs of `e08d8461929`, `5281ec57643` and `0d38abac485` were read.
 - PR numbers for these commits were not looked up (`gh` not queried).
 
 ## [05. Pairing owner-confirmation and the assistant core (Willy)](05-pairing-and-assistant-core.md)
@@ -40,10 +40,11 @@ Collected mechanically from each section file's `## Unverified` part, unedited. 
 
 - No dedicated test file for `fork-assistant-propose-methods.ts` or `assistant-provider-check.ts` was found; coverage of them by other tests was not checked.
 - `assistant-ask-schedule.test.ts` (added in `e6834d2f48c`) is absent on `main`; its merge into `assistant-ask-another-bot.test.ts` is inferred from the files list (`MR` status), not confirmed by diff.
-- Per-commit file stats were not read (partial-clone blob fetch timed out); commit-to-file attribution relies on commit messages and the current code.
+- Per-commit line stats were not read (partial-clone blob fetch timed out); per-commit notes rely on each commit's message and changed-file list (`--name-status`), not on reading the diff bodies.
 
 ## [07. Assistant: reading every bot, the nightly review, routines and skills](07-assistant-review-routines.md)
 
+- Per-commit notes rely on each commit's message and changed-file list (`--name-status`), not on reading diff bodies.
 - Contents of the test files were not read line by line; test coverage claims are from file names and commit stats.
 - The UI internals of `AssistantLimits.tsx` and `AssistantRoutines.tsx` beyond the catalog keys and exported components were not read.
 - Section 22 gotcha about a single `zod` instance is reasoning from `instanceof`, not a tested failure. Which exact lint finding each `970bf477885` change cleared is inferred from the rules in `config/`, not from a gate log.
@@ -56,6 +57,12 @@ Collected mechanically from each section file's `## Unverified` part, unedited. 
   the area 09 writer.
 - `runWithFinally` (named in `48d43fd9984`) is used in the renderer (for example
   `GoogleAccountsChoice.tsx`); its defining module was not traced.
+- §18: the commit subject names Copy on messages, but no desktop Copy change was found in `4edcfec3fc8`'s
+  desktop files; whether Copy already existed upstream or is phone-only was not checked.
+- §7, §8, §11, §15, §18 behaviour details were drafted by a reading pass over the code at `main`; constants and
+  timeouts were spot-checked (`MAX_NL_COMMAND_LENGTH`, `FINISH_REVIEW_TIMEOUT_MS`, `SUGGESTED_REPLY_TIMEOUT_MS`,
+  `MAX_TRACKED_SESSIONS`, `INSTALLED_AGENTS_TTL_MS`, `MAX_CHAT_RECORDS`, `MAX_EARLIER_ROWS`,
+  `REWIND_IN_NEW_RECORD_TIMEOUT_MS`), not every clause re-read line by line.
 
 ## [09. Mobile app](09-mobile-app.md)
 
@@ -113,7 +120,7 @@ Collected mechanically from each section file's `## Unverified` part, unedited. 
 - What the uncommitted work in `111-willy-owner-authority`, `114-chat-owner-turn` and `upstream-sync-20261213` is for. Only clean or dirty state was recorded.
 - Whether every hunk of `stash@{0}` actually landed in PR #15.
 - The slop-killer CI check "not found" result carries over from the earlier inventory. The `-G'slop_scan|slop_ast'` re-check across all refs had not finished when this was written. Whether the check exists outside this repository was not checked.
-- Commit totals on the sync branch (5302 commits, 3437 checkpoints, 50 applied) come from its ledger and were not recomputed at the snapshot.
+- Commit totals on the sync branch (5302 commits, 3436 checkpoints, 50 applied) come from its ledger and were not recomputed at the snapshot.
 
 ## [17. Merges and upstream sync](17-merges-and-upstream-sync.md)
 

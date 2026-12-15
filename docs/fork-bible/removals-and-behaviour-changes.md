@@ -145,7 +145,9 @@ Collected mechanically from the "Removals / upstream behaviour altered" part of 
 
 - **11. Assistant's own settings from the owner's phone**: Browser automation dispatcher method set narrowed.
 
-- **12. Main chat stays Working while its workers run**: Upstream agent list verdict tracker refactored (net -50 lines).
+- **12. Main chat stays Working while its workers run**: The fork's Agents-list verdict tracker lost its inline busy-parent
+  logic (moved to `agent-list-busy-parents.ts`, net -50 lines in the tracker); the publisher now also runs
+  without a paired phone while worker lineage exists.
 
 - **13. Get status**: Upstream composer transport gains an own-text send path.
 
@@ -204,7 +206,7 @@ Collected mechanically from the "Removals / upstream behaviour altered" part of 
 
 ## [10. Usage, artifacts and worker chats](10-usage-artifacts-worker-chats.md)
 
-- **1. Upstream Antigravity and mobile-usage PRs carried as cherry-picks**: Relative to the fork point, the opt-in setting `antigravityUsageEnabled` and its disclaimer UI are removed, but that matches later upstream. No fork-specific change.
+- **1. Upstream Antigravity and mobile-usage PRs carried as cherry-picks**: Relative to the fork point, the opt-in setting `antigravityUsageEnabled` and its disclaimer UI are removed, but that matches later upstream. No fork-specific change, with one exception: comparing `git show e6d56eda6b9` and `git show adeb26c56e8` shows the two are identical except one import in `adeb26c56e8`: in `mobile/src/home/tabs/MobileHomeUsageTab.tsx` upstream moves `hasRenderableUsage` out of a grouped import into its own `import { hasRenderableUsage } from '../../accounts/usage/usage-selectors'` line, and the fork's cherry-pick neither removes it from the grouped import nor adds that line.
 
 - **2. DeepSeek (`dsh`) balance in usage**: Deletes upstream `src/main/rate-limits/service/service-muse-usage-fetch.ts`; Muse now goes through `service-standalone-usage-fetch.ts` with unchanged behaviour (intent per commit; not separately tested here).
 

@@ -25,6 +25,9 @@ Plan references in code comments ("Plan 7.4", "Plan 9.2", "decision A3", "P12") 
 
 **Commits**: `66d1268fda0`.
 
+Per-commit notes:
+- `66d1268fda0`: added the assistant bypass to `forkMayReadBot` in `fork-memory-sharing.ts`, the "Your assistant reads this bot" line in `ForkBotMemorySharing.tsx`, and new cases in `assistant-reads.test.ts`.
+
 **Removals / upstream behaviour altered**: None upstream; changes the fork's own sharing rule.
 
 **Gotchas**: Every consumer of `forkMayReadBot` (memory read, chat reads, `bots.fork.searchMemory` below) inherits this. Keep `!caller.agent` or the assistant's workers gain everything.
@@ -45,6 +48,9 @@ Plan references in code comments ("Plan 7.4", "Plan 9.2", "decision A3", "P12") 
 **Tests**: None specific. Reason not recorded.
 
 **Commits**: `a6a09b4aa7f`.
+
+Per-commit notes:
+- `a6a09b4aa7f`: added `assistant-search.ts` with `assertMaySearchSessions`, swapped it into the `ai-vault.ts` search handler, and made `startAssistant` switch session search on when the setting was never set.
 
 **Removals / upstream behaviour altered**: Upstream's session search default (off until the owner enables it) is flipped on once, only when the assistant exists and the setting was never touched.
 
@@ -67,6 +73,9 @@ Plan references in code comments ("Plan 7.4", "Plan 9.2", "decision A3", "P12") 
 
 **Commits**: `5eda9aa5733`.
 
+Per-commit notes:
+- `5eda9aa5733`: added the `project-bots.ts` CLI handler and its spec, spread the spec into `cli/specs/project.ts`, and registered a `fork-project` group in `handler-group-manifest.ts`.
+
 **Removals / upstream behaviour altered**: None.
 
 **Gotchas**: Both `project.ts` and `handler-group-manifest.ts` are upstream files; the handler-group key must not collide with upstream `project` keys.
@@ -86,6 +95,9 @@ Plan references in code comments ("Plan 7.4", "Plan 9.2", "decision A3", "P12") 
 **Tests**: `src/main/fork-assistant/assistant-user-profile.test.ts`.
 
 **Commits**: `a7c7fc81bb9`.
+
+Per-commit notes:
+- `a7c7fc81bb9`: made `bot-preamble.ts` read `USER.md` and place `assistantUserSection` after MEMORY.md for the assistant only, updated `assistant-rules.ts`, and added `assistant-user-profile.test.ts`.
 
 **Removals / upstream behaviour altered**: `buildBotPreamble` / `readBotHomeFiles` are upstream bot code; they read one extra file for every bot (ignored unless the bot is the assistant).
 
@@ -111,6 +123,11 @@ Plan references in code comments ("Plan 7.4", "Plan 9.2", "decision A3", "P12") 
 
 **Commits**: `31409a2ada7`; field fix `ca6c41d0d62` (panel re-reads what was kept after an out-of-range value; an empty field is not saved); web-client fix `17286434d12` (feature 16).
 
+Per-commit notes:
+- `31409a2ada7`: added `assistant-limits.ts` and its test, the first-line check in `bot-automation-launch.ts`, the banner gate in `assistant-ask-announce.ts`, the limits IPC and preload methods, and the `AssistantLimits.tsx` panel.
+- `ca6c41d0d62`: changed `AssistantLimits.tsx` to re-read what the host kept after an out-of-range value and skip saving an empty field; its routine-hour half is described in section 12.
+- `17286434d12`: made `AssistantLimits.tsx`, `AssistantAlwaysAllow.tsx`, `AssistantRoutines.tsx` and `AssistantLearnThis.tsx` treat an `undefined` answer from the web client's fallback proxy as nothing saved.
+
 **Removals / upstream behaviour altered**: Upstream bot schedule dispatch can now throw for the assistant's bot.
 
 **Gotchas**: The day key in `assistant.counts` uses local date fields, not ISO. Stage-2 drafts also take review runs (feature 10).
@@ -132,6 +149,9 @@ Plan references in code comments ("Plan 7.4", "Plan 9.2", "decision A3", "P12") 
 
 **Commits**: `c2b21d9ad02`; marker semantics reworked by `66c43a8961d` (feature 9); background runs excluded by `e9daf5ee9c8`.
 
+Per-commit notes:
+- `c2b21d9ad02`: added `assistant-review-queue.ts` and its test, called `noteFinishedTurn` from `onCompletion` in `assistant-outside-turns.ts`, and started the turn watcher from `bot-structured-session-wiring.ts` for every bot chat.
+
 **Removals / upstream behaviour altered**: None.
 
 **Gotchas**: The watcher is lazy on purpose: installing the structured host at startup would hold app start (comment on `watchAssistantOutsideTurns`). Record growth is pruned nightly by `pruneAssistantRecords` (area 01, `56b1ca6d6fd`), which imports `REVIEW_MARKER`, `REVIEW_RUNS`, `isQueuedForReview`.
@@ -152,6 +172,9 @@ Plan references in code comments ("Plan 7.4", "Plan 9.2", "decision A3", "P12") 
 **Tests**: `src/main/fork-assistant/assistant-review-excerpts.test.ts`.
 
 **Commits**: `dde72f006e1`; closed-bot name added in `d70a5fcdc02`; owner-only crediting, answer-only quoting and Tidy-up as owner's chat in `e9daf5ee9c8`; `until` bookkeeping in `66c43a8961d`.
+
+Per-commit notes:
+- `dde72f006e1`: added `assistant-review-excerpts.ts` with `excerptChat`, `reviewRuns` and the `EXCERPT_LIMITS` bounds, plus its test file; at this commit the first user message decided a turn's sort.
 
 **Removals / upstream behaviour altered**: `e9daf5ee9c8` also changes `src/main/bots/bot-automation-sessions.ts`: `runtimeBotAutomationSessions(runtime, options)` gains `yours?: true`, and `src/main/bots/bot-memory-tidy-up-runtime.ts`'s `runtimeTidyUpRunner` passes `{ refuseDuringShutdown: true, yours: true }` so the assistant's Tidy-up chat is the owner's, not an outside chat.
 
@@ -182,6 +205,9 @@ Plan references in code comments ("Plan 7.4", "Plan 9.2", "decision A3", "P12") 
 **Tests**: `src/main/fork-assistant/assistant-review.test.ts`.
 
 **Commits**: `31b8d6736f2`; tick module and local day `3fa8e228098`; gate `a7ee98a5e57`; run limit `a38b06acfa8`; dedupe `b6004bf9f3f`; undo records `3c8b3d12180`.
+
+Per-commit notes:
+- `31b8d6736f2`: added `assistant-review.ts` and its test, the minute-tick hook in `bot-look-around-runtime.ts`, the tool-free preamble for review runs, the `forkBots:reviewNow` IPC and the Review chats now button.
 
 **Removals / upstream behaviour altered**: The bots minute tick now also runs the assistant's work.
 
@@ -222,6 +248,9 @@ Plan references in code comments ("Plan 7.4", "Plan 9.2", "decision A3", "P12") 
 
 **Commits**: `da5b98aec2e`; `e24a15fdc87`; `a38b06acfa8`; `0f085f52546`.
 
+Per-commit notes:
+- `da5b98aec2e`: added `assistant-review-changes.ts` with `proposeReviewChanges` and its test, and called it from `reviewNow` in `assistant-review.ts` after stage one writes.
+
 **Removals / upstream behaviour altered**: None.
 
 **Gotchas**: Relies on area 06's propose methods (`src/main/runtime/rpc/methods/fork-assistant-propose-methods.ts`), whose `replaceFile` now records `afterHash` (feature 17).
@@ -239,6 +268,9 @@ Plan references in code comments ("Plan 7.4", "Plan 9.2", "decision A3", "P12") 
 **Tests**: None specific.
 
 **Commits**: `8544555a7f8`; `a38b06acfa8`.
+
+Per-commit notes:
+- `8544555a7f8`: added the fourth sample review to `checkAssistantProvider` and exported `runReview` and `readReviewDraft` from `assistant-review.ts` so the check can use them.
 
 **Removals / upstream behaviour altered**: None.
 
@@ -262,6 +294,9 @@ Plan references in code comments ("Plan 7.4", "Plan 9.2", "decision A3", "P12") 
 
 **Commits**: `e303841ccd2`; `3fa8e228098` (local day; all-day events skipped for prep); `a38b06acfa8` (mark done after the run; a failure is retried after `RETRY_MS` = 15 min); `0e559a1d00b` (`PREP_RETRY_MS` = 3 min so a failed prep retries inside its window); `ca6c41d0d62` (no saved hour shows the default; only a whole hour 0-23 is saved; before, an empty field saved `Number('')` = midnight).
 
+Per-commit notes:
+- `ca6c41d0d62`: added `ROUTINE_DEFAULT_HOURS` and `typedHour` to `assistant-asks.ts`, so `AssistantRoutines.tsx` shows the default hour and saves only a whole hour from 0 to 23.
+
 **Removals / upstream behaviour altered**: None.
 
 **Gotchas**: A capped run is marked done (`'capped'` -> `true`); only `'failed'` retries. `0e559a1d00b` notes duplicate runs do not happen because `assistantTick` skips while a routine tick is running.
@@ -279,6 +314,10 @@ Plan references in code comments ("Plan 7.4", "Plan 9.2", "decision A3", "P12") 
 **Tests**: None.
 
 **Commits**: `ee87027833a`; `5f3bba7103a` fixes the English catalog to match the switch copy ("one run a day, not two"), which had failed the localization check.
+
+Per-commit notes:
+- `ee87027833a`: added `assistant-follow-ups.ts`, the `followUpsOn`/`setFollowUps` IPC and preload methods, and the follow-up switch in `AssistantRoutines.tsx` with its catalog key.
+- `5f3bba7103a`: changed only `fork-en.json`, updating the `fork.assistant.routines.followUps` text to say one run a day so the localization check passes.
 
 **Removals / upstream behaviour altered**: None.
 
@@ -298,6 +337,9 @@ Plan references in code comments ("Plan 7.4", "Plan 9.2", "decision A3", "P12") 
 
 **Commits**: `7358ee73f3c`.
 
+Per-commit notes:
+- `7358ee73f3c`: added `assistant-routine-notice.ts` with `noticeNewRoutines` and called it from `assistantTick` in `assistant-tick.ts` on every scheduler minute tick.
+
 **Removals / upstream behaviour altered**: None.
 
 **Gotchas**: `pruneAssistantRecords` imports `ROUTINES_KNOWN` to drop entries for deleted automations.
@@ -315,6 +357,9 @@ Plan references in code comments ("Plan 7.4", "Plan 9.2", "decision A3", "P12") 
 **Tests**: None.
 
 **Commits**: `d20ee0c4db9`; web-client fix `17286434d12`.
+
+Per-commit notes:
+- `d20ee0c4db9`: added `assistant-learn-this.ts` and `AssistantLearnThis.tsx`, the `forkBots:learnThis` IPC and preload method, and mounted the button in `BotActivityPanel.tsx`.
 
 **Removals / upstream behaviour altered**: `BotActivityPanel.tsx` (upstream) gains one child.
 
@@ -334,6 +379,9 @@ Plan references in code comments ("Plan 7.4", "Plan 9.2", "decision A3", "P12") 
 
 **Commits**: `b83810f08c9`; `a01431f6021` (any folder name, case-insensitive; a name clash archives beside it; one failure skips only that skill).
 
+Per-commit notes:
+- `b83810f08c9`: added `assistant-skill-curator.ts` and its test, counted skill use in `onCompletion` of `assistant-outside-turns.ts`, and called `curateSkills` after the nightly review in `assistant-review.ts`.
+
 **Removals / upstream behaviour altered**: None.
 
 **Gotchas**: Before `a01431f6021` a folder like `Morning_Brief` was never counted and got archived.
@@ -351,6 +399,9 @@ Plan references in code comments ("Plan 7.4", "Plan 9.2", "decision A3", "P12") 
 **Tests**: `src/main/fork-assistant/assistant-memory-search.test.ts`.
 
 **Commits**: `cff14888460`. The `whole` per-bot flag on `main` came from `37eb8c4c856` (another area, "memory search shares only what a bot's memory read shares").
+
+Per-commit notes:
+- `cff14888460`: added `assistant-memory-search.ts` and its test, the `bots.fork.searchMemory` RPC with `ForkSearchMemory` params, its read-guard entry, and the `bot memory search` CLI handler and spec.
 
 **Removals / upstream behaviour altered**: None.
 
@@ -443,6 +494,9 @@ Plan references in code comments ("Plan 7.4", "Plan 9.2", "decision A3", "P12") 
 
 **Commits**: `970bf477885`.
 
+Per-commit notes:
+- `970bf477885`: rewrote `takesBotId` in `assistant-ask-hold.ts` to use `ZodObject` and `metaArgsOf` in `assistant-tool-hold.ts` to drop a string cast, with no behaviour change.
+
 **Removals / upstream behaviour altered**: None.
 
 **Gotchas**: `zod`'s `ZodObject` import must be the same `zod` instance the generated catalog uses, or `instanceof` is false and every command looks as if it takes no `botId`.
@@ -462,10 +516,11 @@ Upstream hot spots touched: `bot-look-around-runtime.ts` (tick), `bot-structured
 
 ## Coverage
 
-36 of 36 commits from areas file 07 referenced (checked by grepping each SHA in `07.commits.txt` against this file). `12f98b7639b` and `970bf477885`, once only rows in the section 20 table, now have their own sections 21 and 22 with a **What** paragraph.
+36 of 36 commits for this section referenced, each on a prose line in its feature section (checked by script against the Appendix A rows for this section). `12f98b7639b` and `970bf477885`, once only rows in the section 20 table, now have their own sections 21 and 22 with a **What** paragraph.
 
 ## Unverified
 
+- Per-commit notes rely on each commit's message and changed-file list (`--name-status`), not on reading diff bodies.
 - Contents of the test files were not read line by line; test coverage claims are from file names and commit stats.
 - The UI internals of `AssistantLimits.tsx` and `AssistantRoutines.tsx` beyond the catalog keys and exported components were not read.
 - Section 22 gotcha about a single `zod` instance is reasoning from `instanceof`, not a tested failure. Which exact lint finding each `970bf477885` change cleared is inferred from the rules in `config/`, not from a gate log.

@@ -74,6 +74,9 @@ Records written with a `projectId` follow project id changes. This comes from th
 
 **Commits**: `b4c00c2ed2c` (feature), `c08d1a8bc1a` (fix: only chats the bots runtime started, recorded in the fork store), `00873598896` (fix: revoke on stop, on replace and on bot delete), `694e6762a16` (fix: revoke on tab close).
 
+Per-commit notes:
+- `c08d1a8bc1a`: adds `fork-session-grants.ts`, calls `recordBotChatGrant` from `startBotSession` and `mintForkCallerTokenAtLaunch` from the launch wiring, so only recorded chats, their `/clear` successors or the bot's current Chat get a token.
+
 **Removals / upstream behaviour altered**: None removed. Upstream launch, close and replacement paths each gain one fork call.
 
 **Gotchas**: Replay `fork-session-grants.ts` together with `b4c00c2ed2c`. The final shape mints only from recorded grants, and the intermediate "mint for any chat in the home" shape is a security hole. Hot spots: `bot-structured-session-wiring.ts` and `bot-chat-session.ts`.
@@ -96,6 +99,9 @@ Records written with a `projectId` follow project id changes. This comes from th
 **Tests**: `fork-caller.test.ts`: "refuses a deleted bot token and lets a dispatched worker carry its bot as an agent" and "gives a worker no bot when its start named the bot chat without that chat's token".
 
 **Commits**: `5a771c0a147` (feature; superseded in its "creator chat by named session id" lookup by `94263121481`), `94263121481` (fix: proof by token), `cc4fd5ceb12` (fix: persisted grant, carried across model switch).
+
+Per-commit notes:
+- `5a771c0a147`: adds dispatch tracking to `fork-caller-tokens.ts`, notes the Dispatch in `local-worker-start-dispatch.ts`, and mints a worker token naming the creator chat's bot, marked as an agent, in `orchestration-structured-worker-session.ts`.
 
 **Removals / upstream behaviour altered**: None.
 
@@ -128,6 +134,9 @@ Records written with a `projectId` follow project id changes. This comes from th
 **Tests**: `src/main/fork-bots/fork-caller.test.ts`: "refuses an agent with no token or an unknown one on every gated command", "never asks the person in the app for a token", and "keeps who called on the copy of the call context a handler gets".
 
 **Commits**: `fefa4967c75` (feature), `89ed6fe9b20` (fix: symbol on context, never-judged agent is `unknown`), `f80fce4b6f9` (fix: token only to the local runtime).
+
+Per-commit notes:
+- `fefa4967c75`: adds `fork-gated-methods.ts`, `fork-caller.ts` with its test, the CLI's `fork-caller-token-params.ts`, the `rpc-call-context.ts` hook, and token revocation on bot delete in `bots-tools.ts`.
 
 **Removals / upstream behaviour altered**: Agents can no longer call the gated upstream methods (`bots.chats`, `bots.chatTree`, memory edits) without a token.
 
@@ -194,6 +203,10 @@ Records written with a `projectId` follow project id changes. This comes from th
 
 **Commits**: `1ae85a413e6` (B20), `32a37adf959` (B21), `154fd791d97` (B20 fix: `HostCombobox`).
 
+Per-commit notes:
+- `1ae85a413e6`: adds `fork-computers.ts` (default computer), `fork-owner-only.ts`, `fork-bots-settings-methods.ts`, and the `ForkDefaultComputerSetting.tsx` control mounted in `BotsSettingsPane.tsx`.
+- `32a37adf959`: adds the `project-computer` kind and setters, `fork-project-computer.ts`, `fork-bots-settings.ts`, and the `ForkProjectBotsSection.tsx` section in project settings.
+
 **Removals / upstream behaviour altered**: None.
 
 **Gotchas**: Every later project setter checks `projectBotsRunHere`, so replay this first. Use `HostCombobox` for any host list.
@@ -234,6 +247,11 @@ Records written with a `projectId` follow project id changes. This comes from th
 
 **Commits**: `52141ae84d0` (B22), `54da0e4d396` (B23), `0c6a16d0787` (B24), `d6f6af13291` (fix: live bots, chained writes, resync on failure), `85df96eec11` (fix: queued toggles per project, applied to the last host answer).
 
+Per-commit notes:
+- `52141ae84d0`: adds `fork-project-bots.ts`, the `bots.fork.setProjectBots` method, `ForkProjectAssignedBots.tsx`, and the owner-only test `fork-project-settings-owner-only.test.ts`.
+- `54da0e4d396`: adds `fork-project-instructions.ts`, the `bots.fork.setProjectInstructions` method, `ForkProjectInstructions.tsx`, and instruction cases in the owner-only test.
+- `0c6a16d0787`: adds `readBotProjectIds` and `setBotProject`, the `bots.fork.setBotProject` method, and `ForkBotProjectsGroup.tsx` mounted in `BotSettingsRoot.tsx`.
+
 **Removals / upstream behaviour altered**: None.
 
 **Gotchas**: The renderer must never send a stored list unfiltered, because deleted bots make the host refuse it.
@@ -258,6 +276,9 @@ Records written with a `projectId` follow project id changes. This comes from th
 **Tests**: Covered through `fork-project-join.test.ts` (section 8).
 
 **Commits**: `c8317bdc594`.
+
+Per-commit notes:
+- `c8317bdc594`: adds the `bot file` CLI spec and handler, `fork-file-chat.ts`, `fork-filing-project.ts`, `fork-chat-running-turn.ts`, the `bots.fork.fileChat` method and the preamble Tools line.
 
 **Removals / upstream behaviour altered**: None.
 
@@ -300,6 +321,10 @@ There is one open request per chat and project, and it expires after a week. A f
 
 **Commits**: `50002b783d4` (feature), `d2ae089a8f3` (fix: shared name always takes the card), `19a1715b2fb` (fix: request stays until the bot is told; double Approve refused), `d2176ed2723` (fix: dedupe and one-week expiry), `1f527814c13` (fix: a refused approval frees the card), `b27b8cc334c` (fix: host sentence shown once, "No longer open").
 
+Per-commit notes:
+- `50002b783d4`: adds `fork-project-join.ts` with its test, the card schema `fork-project-join-card.ts`, `ForkProjectJoinChatCard.tsx`, the `bots.fork.approveProjectJoin` method and the journal and card-kind hooks.
+- `d2176ed2723`: makes `recordProjectJoinOffer` return the open request for the same chat and project and prune offers older than `PROJECT_JOIN_OFFER_TTL_MS` (one week).
+
 **Removals / upstream behaviour altered**: Upstream `NativeChatOfferActions` gains the `OFFER_REFUSAL_SHOWN` outcome.
 
 **Gotchas**: The journal schema must accept the new field before any card is written. Otherwise the card is dropped on read.
@@ -341,6 +366,10 @@ A bot chat filed under a project, or a member session of the project's room, get
 
 **Commits**: `6fbfed62254` (B27), `3b15d3af0c4` (B28), `2b16669e07d` (B28 fix: room members get the note), `cd31b4ea1e5` (fix: leader loop check, every loop broken).
 
+Per-commit notes:
+- `6fbfed62254`: adds `fork-hierarchy.ts`, `fork-project-hierarchy.ts`, the three hierarchy setter methods, and the `ForkProjectHierarchy`, `ForkHierarchyTree` and `ForkBotChoiceSelect` components.
+- `3b15d3af0c4`: adds `fork-project-briefing.ts` and `fork-project-turn-context.ts`, and wraps the turn context in `bot-structured-session-wiring.ts` with `withForkProjectBriefing`.
+
 **Removals / upstream behaviour altered**: Upstream's per-turn context now carries a fork note.
 
 **Gotchas**: `2b16669e07d` depends on B31 (`fork-project-rooms.ts`), so replay it after section 11.
@@ -381,6 +410,12 @@ Chains stop past depth 4 (`handover_depth_limit`) and once the original request 
 **Tests**: `src/main/fork-bots/fork-handover-limits.test.ts` ("stops a chain past four hops" and "stops one request after twelve handovers, through a usage-limit continue and a worker"). The messaging tests (`bot-status-note.test.ts` and its siblings) exposed `a912607d11a`.
 
 **Commits**: `b98e1391e8f` (B29), `a912607d11a` (B29 fix: no store means no filings), `c0085f29252` (B29 fix: cross-project `--chat`), `75eb8be4ec5` (B29 fix: `orca agent send`), `a60810fb2c3` (B30), `85714627178` (B30 fix: re-check at store time).
+
+Per-commit notes:
+- `b98e1391e8f`: adds `fork-handover.ts` and hooks it into `bot-request-chain.ts`, `bot-request-conversation.ts` and `bot-request-send.ts` to refuse off-project bots and file new chats.
+- `c0085f29252`: makes `forkHandover` also refuse, with `handover_chat_in_other_project`, a `--chat` target filed under another project unless the receiving bot is the sender's own bot.
+- `a60810fb2c3`: adds `fork-handover-limits.ts` with its test (depth 4, budget 12) and calls `continuedHandoverPlace` and `assertHandoverWithinLimits` from `forkHandover`.
+- `85714627178`: adds `forkHandoverRecheck` and calls it from `bot-request-chain.ts` when the request is stored or reserved, closing the parallel-send race.
 
 **Removals / upstream behaviour altered**:
 - Upstream bot requests gain refusals.
@@ -429,6 +464,9 @@ Chains stop past depth 4 (`handover_depth_limit`) and once the original request 
 
 **Commits**: `205a3c3aff4` (B31), `26780725b22` (fix: deletion fires the signal; a deleted project's room is retired), `e408373dd04` (fix: repo changes move rooms only when the project list changes).
 
+Per-commit notes:
+- `205a3c3aff4`: adds `fork-project-rooms.ts`, `fork-project-room-sync.ts`, `fork-project-room-guard.ts`, the `forkBots:listProjectRooms` channel, and the room line and members note components.
+
 **Removals / upstream behaviour altered**: Upstream group edits (roster, reply mode, delete) are refused for project rooms.
 
 **Gotchas**: Replay after B22 and B27. The room's leader comes from the hierarchy settings.
@@ -454,6 +492,9 @@ Hook point: upstream `src/main/bots/bot-group-mention-handoffs.ts` calls `limitR
 
 **Commits**: `989ae220c2b` (B32), `cbf1d34df93` (fix: incremental count).
 
+Per-commit notes:
+- `989ae220c2b`: adds `fork-room-mention-limit.ts` and calls `limitRoomMentions` from `bot-group-mention-handoffs.ts`, running its pause line in the room queue.
+
 **Removals / upstream behaviour altered**: Upstream room mentions were unbounded; they are now capped.
 
 **Gotchas**: The pause line reuses upstream's `pausedAfter` message shape, so no new i18n key is needed.
@@ -462,7 +503,7 @@ Hook point: upstream `src/main/bots/bot-group-mention-handoffs.ts` calls `limitR
 
 ## Coverage
 
-41 of 41 commits from areas file 03 referenced.
+41 of 41 commits for this section referenced, checked by script against the Appendix A rows for this section.
 
 ## Unverified
 
