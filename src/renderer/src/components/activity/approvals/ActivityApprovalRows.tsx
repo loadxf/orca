@@ -120,7 +120,11 @@ export function ActivityApprovalRows({
   return (
     <>
       {approvals.assistant.map(({ ask, scope, phase }) =>
-        phase === 'waiting' || phase === 'blocked' ? (
+        phase === 'blocked' && ask.status === 'running' ? (
+          <li key={ask.id} className="px-2 py-2 text-sm">
+            {ask.decisionUnavailable ?? assistantAskProcessing('approve')}
+          </li>
+        ) : phase === 'waiting' || phase === 'blocked' ? (
           <AssistantApprovalRow
             key={ask.id}
             ask={ask}

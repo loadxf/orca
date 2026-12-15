@@ -27,6 +27,7 @@ export function AssistantApprovalRow({
   const row = useRef<HTMLLIElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const title = assistantAskTitle(ask)
+  const warning = ask.decisionUnavailable ?? ask.approvalUnavailable
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <ActivityInboxRow
@@ -34,7 +35,8 @@ export function AssistantApprovalRow({
         avatar={<ShieldCheck className="size-4" />}
         title={title}
         timestamp={ask.createdAt}
-        line={ask.decisionUnavailable ?? ask.draftReview?.destination ?? ask.summary}
+        line={warning ?? ask.draftReview?.destination ?? ask.summary}
+        wrapLine={Boolean(warning)}
         contextIcon={null}
         context={t('bots.accessRequest.review', 'Review')}
         selected={open}
@@ -60,9 +62,11 @@ export function AssistantApprovalRow({
         }}
       >
         <DialogHeader>
-          <DialogTitle ref={heading} tabIndex={-1}>
-            {title}
-          </DialogTitle>
+          <div className="mx-6 sm:ml-0">
+            <DialogTitle ref={heading} tabIndex={-1}>
+              {title}
+            </DialogTitle>
+          </div>
         </DialogHeader>
         <AssistantAskReview
           ask={ask}

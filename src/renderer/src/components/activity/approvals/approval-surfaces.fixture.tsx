@@ -89,7 +89,9 @@ function setup(): void {
           ? { bots: BOTS }
           : method === 'bots.items.owner.list'
             ? { items: [], counts: {}, seenEventId: '' }
-            : {},
+            : method === 'pairedServerAsks.list'
+              ? { cards: [] }
+              : {},
     _meta: { runtimeId: 'fixture-local' }
   }))
   const ask: AssistantAsk = {

@@ -203,7 +203,7 @@
         "approve": "Approve",
         "showCall": "Show exactly what runs",
         "botLevel": "Bot-level request",
-        "originUnavailable": "Origin chat unavailable",
+        "originUnavailable": "Orca can’t verify who requested this.",
         "decisionTitle": "Approval decisions",
         "readFailed": "Could not load requests.",
         "retry": "Retry",

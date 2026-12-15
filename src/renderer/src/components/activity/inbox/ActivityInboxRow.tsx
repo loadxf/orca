@@ -15,6 +15,7 @@ export function ActivityInboxRow({
   title,
   timestamp,
   line,
+  wrapLine,
   contextIcon,
   context,
   badge,
@@ -31,6 +32,7 @@ export function ActivityInboxRow({
   timestamp?: number
   /** Body text for every row: the whole inbox is what needs you, so no row needs a colour to say so. */
   line: string | null
+  wrapLine?: boolean
   contextIcon: React.ReactNode
   context: React.ReactNode
   /** A short tag by the time, for a row that stays until you act on it, unlike the read-once rest. */
@@ -78,7 +80,12 @@ export function ActivityInboxRow({
             {timestamp === undefined ? null : <RowTime timestamp={timestamp} />}
           </span>
           {line ? (
-            <span className="line-clamp-2 min-w-0 break-words text-[13px] leading-5 text-foreground/80">
+            <span
+              className={cn(
+                'min-w-0 break-words text-[13px] leading-5 text-foreground/80',
+                !wrapLine && 'line-clamp-2'
+              )}
+            >
               {line}
             </span>
           ) : null}

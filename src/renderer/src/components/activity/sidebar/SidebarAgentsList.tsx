@@ -112,39 +112,41 @@ export default function SidebarAgentsList({
   const hasPriorityRows =
     approvals.assistant.length > 0 || approvals.count + requests.length + itemCount > 0
   return (
-    <div
-      ref={focusFallback}
-      role="group"
-      aria-label={t('appRail.activity', 'Activity')}
-      tabIndex={-1}
-      className="flex min-h-0 flex-1 flex-col outline-none"
-    >
+    <div className="flex min-h-0 flex-1 flex-col">
       {badge}
-      {hasPriorityRows ? (
-        <ul
-          aria-label={t('fork.assistant.asks.title', 'Waiting for your OK')}
-          className="max-h-48 shrink-0 overflow-y-auto px-1.5 scrollbar-sleek"
-        >
-          <ActivityApprovalRows approvals={approvals} focusFallback={focusFallback} />
-          <SidebarActivityBotItems sources={sources.bots} />
-          {requests.map((request) => (
-            <AccessEntryRow
-              key={`${request.hostId}:${request.requestId}`}
-              entry={{
-                kind: 'access',
-                key: `${request.hostId}:${request.requestId}`,
-                at: request.createdAt,
-                request,
-                bot:
-                  bots.find((bot) => bot.id === request.botId && bot.hostId === request.hostId) ??
-                  null
-              }}
-              selected={false}
-              onOpened={() => {}}
-            />
-          ))}
-        </ul>
-      ) : null}
+      <div
+        ref={focusFallback}
+        role="group"
+        aria-label={t('dashboardPopout.bucket.attention', 'Needs You')}
+        tabIndex={-1}
+        className="shrink-0 outline-none"
+      >
+        {hasPriorityRows ? (
+          <ul
+            aria-label={t('fork.assistant.asks.title', 'Waiting for your OK')}
+            className="max-h-48 overflow-y-auto px-1.5 scrollbar-sleek"
+          >
+            <ActivityApprovalRows approvals={approvals} focusFallback={focusFallback} />
+            <SidebarActivityBotItems sources={sources.bots} />
+            {requests.map((request) => (
+              <AccessEntryRow
+                key={`${request.hostId}:${request.requestId}`}
+                entry={{
+                  kind: 'access',
+                  key: `${request.hostId}:${request.requestId}`,
+                  at: request.createdAt,
+                  request,
+                  bot:
+                    bots.find((bot) => bot.id === request.botId && bot.hostId === request.hostId) ??
+                    null
+                }}
+                selected={false}
+                onOpened={() => {}}
+              />
+            ))}
+          </ul>
+        ) : null}
+      </div>
       <SidebarAgentsListBody {...listProps} threads={threads} hasPriorityRows={hasPriorityRows} />
     </div>
   )

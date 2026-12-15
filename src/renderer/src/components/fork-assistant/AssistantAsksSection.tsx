@@ -34,7 +34,7 @@ export function AssistantAskReview({
           ? t('fork.assistant.asks.requester', 'Requested by {{bot}}', {
               bot: requester?.name ?? ask.origin.botId
             })
-          : t('fork.assistant.asks.originUnavailable', 'Origin chat unavailable')}
+          : t('fork.assistant.asks.originUnavailable', 'Orca can’t verify who requested this.')}
         {ask.origin?.sessionId === null ? (
           <> · {t('fork.assistant.asks.botLevel', 'Bot-level request')}</>
         ) : null}
