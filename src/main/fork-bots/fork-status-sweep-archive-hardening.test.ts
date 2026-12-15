@@ -21,6 +21,7 @@ import {
 } from '../native-chat/agent-session-wire/host/testing/structured-agent-session-rest-test-rig.test-fixture'
 import { closeStructuredAgentSessionChild } from '../runtime/agent-session/lifecycle/structured-agent-session-close'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
+import { forkCallerTokens } from './fork-caller-tokens'
 import {
   archiveChatSessionAuthorized,
   isChatArchived,
@@ -179,59 +180,68 @@ describe('status sweep archive hardening (L1–L4)', () => {
     )
     const runtime = makeFakeArchiveRuntime(() => [])
     const h = createSweepFixtureHarness()
+    const mintedToken = forkCallerTokens.mint({
+      botId: BUILDER_BOT_ID,
+      sessionId: HOST_TEST_SESSION,
+      agent: false
+    })
 
     let writeAttempts = 0
-    const writeSpy = vi.spyOn(forkStore, 'write').mockImplementation(() => {
+    const writeSpy = vi.spyOn(forkStore, 'write').mockImplementationOnce(() => {
       writeAttempts += 1
       throw new Error('EIO: fork store write failed in lane')
     })
 
-    const result = await archiveAfterVerifiedReview({
-      entryBase: {
-        chatId: HOST_TEST_SESSION,
-        sessionId: HOST_TEST_SESSION,
-        chatKind: 'agent',
-        title: 'Write failure chat',
-        botId: null,
-        botName: null,
-        isHomeChat: false,
-        workspaceId: 'workspace-1',
-        worktreeId: 'workspace-1',
-        provider: 'codex',
-        lastActiveAt: SWEEP_TEST_NOW - 24 * HOUR_MS,
-        dormantMs: 24 * HOUR_MS
-      },
-      recheckSummary: {
-        eligibleBeforeDispatch: true,
-        checkedAt: SWEEP_TEST_NOW,
-        lastActiveAt: SWEEP_TEST_NOW - 24 * HOUR_MS,
-        dormantMs: 24 * HOUR_MS
-      },
-      reviewTurn: { clientMessageId: reviewClientId },
-      reply: 'ALL_COMPLETE',
-      host: rig.host,
-      deps: {
-        ...h.deps,
-        sessionRecords: () => ({
-          getRecord: (id) => rig.store.getConversation(id),
-          listRecords: () => rig.store.listConversations(),
-          isSessionTabRetired: (id) => !rig.store.isSessionTabVisible(id)
-        }),
-        readChatArchive: (chatId) => readChatArchiveRecord(chatId, forkStore),
-        isChatIdle: () => true,
-        isChatWorking: async () => false,
-        hasQueuedCards: (host, id) => hasUnsettledQueuedCards(host, id),
-        hasPostReviewActivity: (host, id, turn) => hasPostReviewJournalActivity(host, id, turn),
-        hasActiveChildWorkers: () => false,
-        archiveChat: (id, chatId, opts) =>
-          archiveChatSessionAuthorized(runtime, id, {
-            store: forkStore,
-            chatId,
-            now: SWEEP_TEST_NOW,
-            admitArchive: opts?.admitArchive
-          })
-      }
-    })
+    const runArchiveStep = () =>
+      archiveAfterVerifiedReview({
+        entryBase: {
+          chatId: HOST_TEST_SESSION,
+          sessionId: HOST_TEST_SESSION,
+          chatKind: 'agent',
+          title: 'Write failure chat',
+          botId: null,
+          botName: null,
+          isHomeChat: false,
+          workspaceId: 'workspace-1',
+          worktreeId: 'workspace-1',
+          provider: 'codex',
+          lastActiveAt: SWEEP_TEST_NOW - 24 * HOUR_MS,
+          dormantMs: 24 * HOUR_MS
+        },
+        recheckSummary: {
+          eligibleBeforeDispatch: true,
+          checkedAt: SWEEP_TEST_NOW,
+          lastActiveAt: SWEEP_TEST_NOW - 24 * HOUR_MS,
+          dormantMs: 24 * HOUR_MS
+        },
+        reviewTurn: { clientMessageId: reviewClientId },
+        reply: 'ALL_COMPLETE',
+        host: rig.host,
+        deps: {
+          ...h.deps,
+          sessionRecords: () => ({
+            getRecord: (id) => rig.store.getConversation(id),
+            listRecords: () => rig.store.listConversations(),
+            isSessionTabRetired: (id) => !rig.store.isSessionTabVisible(id)
+          }),
+          readChatArchive: (chatId) => readChatArchiveRecord(chatId, forkStore),
+          isChatIdle: () => true,
+          isChatWorking: async () => false,
+          hasQueuedCards: (host, id) => hasUnsettledQueuedCards(host, id),
+          hasPostReviewActivity: (host, id, turn) => hasPostReviewJournalActivity(host, id, turn),
+          hasActiveChildWorkers: () => false,
+          archiveChat: (id, chatId, opts) =>
+            archiveChatSessionAuthorized(runtime, id, {
+              store: forkStore,
+              chatId,
+              now: SWEEP_TEST_NOW,
+              admitArchive: opts?.admitArchive,
+              confirmArchiveCommitInLane: opts?.confirmArchiveCommitInLane
+            })
+        }
+      })
+
+    const result = await runArchiveStep()
 
     expect(writeSpy).toHaveBeenCalledTimes(1)
     expect(writeAttempts).toBe(1)
@@ -239,6 +249,17 @@ describe('status sweep archive hardening (L1–L4)', () => {
     expect(result.chat.error?.code).toBe('archive_failed')
     expect(result.chat.error?.message).toContain('EIO: fork store write failed in lane')
     expect(readChatArchiveRecord(HOST_TEST_SESSION, forkStore)).toBeNull()
+    // F4: session already stopped before afterStoppedInLane threw, so its caller token and surface are retired immediately.
+    expect(forkCallerTokens.resolve(mintedToken)).toBeNull()
+    expect(rig.store.isSessionTabVisible(HOST_TEST_SESSION)).toBe(false)
+
+    // E7: retry after transient write error clears commits the archive cleanly.
+    const retryResult = await runArchiveStep()
+    expect(retryResult.chat.outcome).toBe('confirmed_autoarchived')
+    expect(readChatArchiveRecord(HOST_TEST_SESSION, forkStore)).toEqual({
+      archivedAt: SWEEP_TEST_NOW,
+      sessionId: HOST_TEST_SESSION
+    })
   })
 
   it('L2: reports admission and openForAdmit exceptions as failed with the real error while failing closed', async () => {

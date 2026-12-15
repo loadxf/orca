@@ -24,13 +24,14 @@ export type StructuredAgentSessionCloseAdmit = (
 export type StructuredAgentSessionCloseLaneOptions = {
   /** Open the conversation at rest inside serialization so `admit` receives `work.reads`. */
   openForAdmit?: boolean
-  /** Runs inside session serialization after stop+close completes without throwing. */
-  afterStoppedInLane?: () => void
+  /** Runs inside session serialization after stop+close completes without throwing. Return `false` to refuse commit without retiring the tab surface. */
+  afterStoppedInLane?: () => void | false
 }
 
 export function guardedCloseLaneOptions(
   options: StructuredAgentSessionCloseLaneOptions,
-  canCommit: () => boolean
+  canCommit: () => boolean,
+  onPostStopRefused?: () => void
 ): StructuredAgentSessionCloseLaneOptions | undefined {
   const { openForAdmit, afterStoppedInLane } = options
   if (!openForAdmit && !afterStoppedInLane) {
@@ -41,9 +42,14 @@ export function guardedCloseLaneOptions(
     ...(afterStoppedInLane
       ? {
           afterStoppedInLane: () => {
-            if (canCommit()) {
-              afterStoppedInLane()
+            if (!canCommit()) {
+              return undefined
             }
+            const result = afterStoppedInLane()
+            if (result === false) {
+              onPostStopRefused?.()
+            }
+            return result
           }
         }
       : {})

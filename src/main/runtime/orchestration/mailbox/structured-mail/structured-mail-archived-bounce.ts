@@ -25,7 +25,7 @@ import {
 
 export { resolveArchivedMailboxSession }
 
-const NON_BOUNCEABLE_TYPES = new Set(['escalation', 'heartbeat'])
+const NON_BOUNCEABLE_TYPES = new Set(['heartbeat'])
 const SYSTEM_SENDERS = new Set(['', 'unknown', 'orca', 'system', BOT_ITEM_MAIL_SENDER])
 const ARCHIVED_MAIL_TAKER = { kind: 'dropped' as const, why: 'chat-archived' }
 
@@ -170,54 +170,71 @@ export function settleArchivedMailUndeliverable(args: {
   const bounces: { to: string; type: string }[] = []
   let retiredCount = 0
 
-  for (const message of members) {
-    const attempt = attemptByMessageId.get(message.id)
-    let retired: boolean
-    if (attempt) {
-      retired = db.retireStructuredMailSend(attempt, { read: true, taker: ARCHIVED_MAIL_TAKER })
-    } else if (db.areUnreadMessages(mailboxHandle, [message.id])) {
-      db.markAsReadAndDelivered([message.id], ARCHIVED_MAIL_TAKER)
-      retired = true
-    } else {
-      retired = false
-    }
-    if (!retired) {
-      continue
-    }
-    retiredCount += 1
-    const target = resolveBounceTarget({
-      db,
-      mailboxHandle,
-      targetSessionId: sessionId,
-      message,
-      isArchived
-    })
-    if (!target) {
-      continue
-    }
-    const bounce = db.insertMessage({
-      from: 'orca',
-      to: target.to,
-      subject: `Undeliverable: ${message.subject}`,
-      body: `Your message (${message.id}) to ${mailboxHandle} could not be delivered because the target chat (${sessionId}) is archived. Unarchive the chat before sending again.`,
-      type: 'escalation',
-      priority: 'high',
-      replyTo: message.id,
-      threadId: message.thread_id ?? message.id,
-      runId: target.runId,
-      payload: JSON.stringify({
-        undeliverableBounce: true,
-        reason: 'target_chat_archived',
-        originalMessageId: message.id,
-        targetMailbox: mailboxHandle,
-        targetSessionId: sessionId
+  try {
+    for (const message of members) {
+      const attempt = attemptByMessageId.get(message.id)
+      const target = resolveBounceTarget({
+        db,
+        mailboxHandle,
+        targetSessionId: sessionId,
+        message,
+        isArchived
       })
-    })
-    bounces.push({ to: bounce.to_handle, type: bounce.type })
-  }
+      const bounceInput = target
+        ? {
+            from: 'orca',
+            to: target.to,
+            subject: `Undeliverable: ${message.subject}`,
+            body: `Your message (${message.id}) to ${mailboxHandle} could not be delivered because the target chat (${sessionId}) is archived. Unarchive the chat before sending again.`,
+            type: 'escalation' as const,
+            priority: 'high' as const,
+            replyTo: message.id,
+            threadId: message.thread_id ?? message.id,
+            runId: target.runId,
+            payload: JSON.stringify({
+              undeliverableBounce: true,
+              reason: 'target_chat_archived',
+              originalMessageId: message.id,
+              targetMailbox: mailboxHandle,
+              targetSessionId: sessionId
+            })
+          }
+        : null
 
-  for (const bounce of bounces) {
-    queueMicrotask(() => notifyBounce(bounce.to, bounce.type))
+      // Retire the original and insert its bounce in one savepoint so a write error never drops the bounce silently.
+      db.db.exec('SAVEPOINT settle_archived_mail_bounce')
+      try {
+        let retired: boolean
+        if (attempt) {
+          retired = db.retireStructuredMailSend(attempt, { read: true, taker: ARCHIVED_MAIL_TAKER })
+        } else if (db.areUnreadMessages(mailboxHandle, [message.id])) {
+          db.markAsReadAndDelivered([message.id], ARCHIVED_MAIL_TAKER)
+          retired = true
+        } else {
+          retired = false
+        }
+        if (!retired) {
+          db.db.exec('RELEASE settle_archived_mail_bounce')
+          continue
+        }
+        const bounce = bounceInput ? db.insertMessage(bounceInput) : null
+        db.db.exec('RELEASE settle_archived_mail_bounce')
+        retiredCount += 1
+        if (bounce) {
+          bounces.push({ to: bounce.to_handle, type: bounce.type })
+        }
+      } catch (error) {
+        if (db.db.isTransaction) {
+          db.db.exec('ROLLBACK TO settle_archived_mail_bounce')
+          db.db.exec('RELEASE settle_archived_mail_bounce')
+        }
+        throw error
+      }
+    }
+  } finally {
+    for (const bounce of bounces) {
+      queueMicrotask(() => notifyBounce(bounce.to, bounce.type))
+    }
   }
   return retiredCount
 }

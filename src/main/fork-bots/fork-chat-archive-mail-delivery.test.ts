@@ -27,6 +27,7 @@ import '../runtime/orchestration/db/dispatch-row-writer'
 import '../runtime/orchestration/db/messages/mailbox-routing-page'
 import { OrchestrationDb } from '../runtime/orchestration/db/orchestration-db'
 import { structuredMailboxCustody } from '../runtime/orchestration/mailbox/routing/structured-session-mail-target'
+import { settleArchivedMailUndeliverable } from '../runtime/orchestration/mailbox/structured-mail/structured-mail-archived-bounce'
 import { OrchestrationStructuredMailboxPointerDelivery } from '../runtime/orchestration/mailbox/structured-pointer/structured-mailbox-pointer-delivery'
 import {
   createStructuredMailboxPointerHost,
@@ -527,7 +528,7 @@ describe('archived chat structured mail delivery (M1)', () => {
     ).toHaveLength(0)
   })
 
-  it('never bounce-loops when the sender is archived, gone, system, or the message is an escalation', async () => {
+  it('bounces live escalations once (F2) while never bouncing heartbeats, already-bounced mail, or archived/gone/system senders', async () => {
     const forkStore = ForkStore.inMemory()
     const rig = await createRestTestRig({
       idleSweep: { intervalMs: 60_000, idleMs: () => 60_000 },
@@ -573,11 +574,26 @@ describe('archived chat structured mail delivery (M1)', () => {
       body: 'Should not bounce to system',
       type: 'status'
     })
+    const alreadyBounced = db.insertMessage({
+      from: 'term_live_sender',
+      to: targetMailbox,
+      subject: 'Undeliverable: Prior',
+      body: 'Already marked as undeliverableBounce',
+      type: 'escalation',
+      payload: JSON.stringify({ undeliverableBounce: true })
+    })
+    const heartbeatMsg = db.insertMessage({
+      from: 'term_live_sender',
+      to: targetMailbox,
+      subject: 'Heartbeat ping',
+      body: 'Heartbeats never bounce',
+      type: 'heartbeat'
+    })
     const escalationMsg = db.insertMessage({
       from: 'term_live_sender',
       to: targetMailbox,
-      subject: 'Escalation notice',
-      body: 'Escalations must never bounce-loop',
+      subject: 'Blocked on deploy',
+      body: 'Need human approval',
       type: 'escalation'
     })
 
@@ -589,6 +605,8 @@ describe('archived chat structured mail delivery (M1)', () => {
         expect(db.getMessageById(fromArchived.id)?.read).toBe(1)
         expect(db.getMessageById(fromGone.id)?.read).toBe(1)
         expect(db.getMessageById(fromSystem.id)?.read).toBe(1)
+        expect(db.getMessageById(alreadyBounced.id)?.read).toBe(1)
+        expect(db.getMessageById(heartbeatMsg.id)?.read).toBe(1)
         expect(db.getMessageById(escalationMsg.id)?.read).toBe(1)
       },
       { timeout: 10_000 }
@@ -597,8 +615,79 @@ describe('archived chat structured mail delivery (M1)', () => {
     expect(messagesTo(db, archivedSenderMailbox)).toHaveLength(0)
     expect(messagesTo(db, goneSenderMailbox)).toHaveLength(0)
     expect(messagesTo(db, 'orca')).toHaveLength(0)
-    expect(messagesTo(db, 'term_live_sender')).toHaveLength(0)
+    // Live sender gets exactly one Undeliverable bounce for its escalation (not for heartbeat or alreadyBounced).
+    const liveBounces = messagesTo(db, 'term_live_sender')
+    expect(liveBounces).toHaveLength(1)
+    expect(liveBounces[0]?.subject).toBe('Undeliverable: Blocked on deploy')
+    expect(liveBounces[0]?.from_handle).toBe('orca')
+    expect(liveBounces[0]?.type).toBe('escalation')
     expect(db.getStructuredMailSends(targetMailbox)).toHaveLength(0)
     expect(rig.adapter.dispatch).not.toHaveBeenCalled()
+  })
+
+  it('rolls back message retirement atomically if bounce insert throws (F3)', async () => {
+    const forkStore = ForkStore.inMemory()
+    const rig = await createRestTestRig({
+      idleSweep: { intervalMs: 60_000, idleMs: () => 60_000 },
+      isSessionArchived: (id) => isChatArchived(id, forkStore)
+    })
+    rigs.push(rig)
+    setStructuredAgentSessionHost(rig.host)
+
+    const threads = new Map<string, string>()
+    configureMultiSessionAcquire(rig, threads)
+    const db = new OrchestrationDb(':memory:')
+    dbs.push(db)
+
+    await attachUuidSession(rig, TARGET_SESSION, TARGET_THREAD, threads)
+    await attachUuidSession(rig, SENDER_SESSION, SENDER_THREAD, threads)
+    archiveChatRecord(forkStore, TARGET_SESSION, TARGET_SESSION, SWEEP_TEST_NOW)
+
+    const targetMailbox = formatOrcaSessionAddress(TARGET_SESSION)
+    const senderMailbox = formatOrcaSessionAddress(SENDER_SESSION)
+    const msg = db.insertMessage({
+      from: senderMailbox,
+      to: targetMailbox,
+      subject: 'Atomic bounce check',
+      body: 'Must not silently retire if bounce insert fails',
+      type: 'question'
+    })
+
+    const insertSpy = vi.spyOn(db, 'insertMessage').mockImplementationOnce(() => {
+      throw new Error('SQLITE_FULL: database or disk is full')
+    })
+
+    const notified: { to: string; type: string }[] = []
+    expect(() =>
+      settleArchivedMailUndeliverable({
+        db,
+        mailboxHandle: targetMailbox,
+        sessionId: TARGET_SESSION,
+        members: [msg],
+        isArchived: (id) => isChatArchived(id, forkStore),
+        notifyBounce: (to, type) => {
+          notified.push({ to, type })
+        }
+      })
+    ).toThrow('SQLITE_FULL: database or disk is full')
+
+    expect(insertSpy).toHaveBeenCalledTimes(1)
+    // Original MUST remain unread because the savepoint rolled back retirement when bounce insert threw.
+    expect(db.getMessageById(msg.id)?.read).toBe(0)
+    expect(messagesTo(db, senderMailbox)).toHaveLength(0)
+    expect(notified).toHaveLength(0)
+
+    // Retry once the transient DB error clears: retires and bounces cleanly.
+    const delivery = createDeliveryLane(db)
+    expect(delivery.deliverForHandle(targetMailbox)).toBe(true)
+    await vi.waitFor(
+      () => {
+        expect(db.getMessageById(msg.id)?.read).toBe(1)
+        const bounces = messagesTo(db, senderMailbox)
+        expect(bounces).toHaveLength(1)
+        expect(bounces[0]?.subject).toBe('Undeliverable: Atomic bounce check')
+      },
+      { timeout: 10_000 }
+    )
   })
 })
