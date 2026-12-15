@@ -228,10 +228,11 @@ export function claimAsk(
     ask.status !== 'waiting' ||
     ask.method === 'bots.createOffer' ||
     now - ask.createdAt >= ASSISTANT_ASK_STALE_MS ||
-    readAsks(store).some(
-      (copy) =>
-        (copy.status === 'running' || copy.status === 'interrupted') && sameEffect(ask, copy)
-    )
+    (answer === 'approve' &&
+      readAsks(store).some(
+        (copy) =>
+          (copy.status === 'running' || copy.status === 'interrupted') && sameEffect(ask, copy)
+      ))
   ) {
     return null
   }
@@ -251,6 +252,30 @@ export function claimAsk(
     recordActivity({ line: `You declined ${id}: ${ask.summary}` }, store, now)
   }
   return claimed
+}
+
+/** Record that the owner checked the destination, without claiming how the old effect ended. */
+export function markAskChecked(
+  id: string,
+  version: string,
+  matches: (ask: AssistantAsk) => boolean,
+  store: ForkStore
+): boolean {
+  const ask = store.read(ASK, id)
+  if (
+    !isAsk(ask) ||
+    !ask.origin ||
+    ask.status !== 'interrupted' ||
+    ask.fingerprint !== version ||
+    !matches(ask)
+  ) {
+    return false
+  }
+  const outcome = 'The owner checked the original destination. A later action needs a new review.'
+  store.write(ASK, id, { ...ask, status: 'checked', outcome })
+  closeWaitingCopies(store, ask, outcome)
+  recordActivity({ line: `You marked ${id} checked.` }, store)
+  return true
 }
 
 export function finishAsk(

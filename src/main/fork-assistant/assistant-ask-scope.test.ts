@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
-import { queueAsk } from './assistant-ask-store'
+import { claimAsk, finishAsk, queueAsk, readAsks } from './assistant-ask-store'
+import { onForkBotsChanged } from '../fork-bots/fork-bots-changed'
 import {
   assistantAskIpc,
   FOREMAN,
@@ -67,4 +68,59 @@ it('scopes identical asks and keeps unbound legacy drafts from sending', async (
     ok: false
   })
   expect(invoke('declineAsk', true, { id: legacy.id, scope: homeScope })).toEqual({ ok: true })
+})
+
+it('marks only the exact interrupted request checked from the trusted owner scope', async () => {
+  const invoke = assistantAskIpc()
+  const add = (sessionId: string, botId: string) =>
+    queueAsk(
+      {
+        method: 'test.send',
+        kind: 'send-outside',
+        summary: 'Review the pickup note',
+        params: { destination: 'dispatch' },
+        chatSessionId: sessionId,
+        origin: { hostId: 'local', botId, sessionId }
+      },
+      store
+    ).ask
+  const a = add(OUTSIDE, WILLY_ID)
+  const duplicate = add(WILLY, WILLY_ID)
+  const other = add(FOREMAN, FOREMAN_ID)
+  const scope = { hostId: 'local', sessionId: OUTSIDE }
+  const input = { id: a.id, version: a.fingerprint, scope }
+  expect(claimAsk(a.id, 'approve', store)?.status).toBe('running')
+  expect(await invoke('markAskChecked', true, input)).toMatchObject({ ok: false })
+  expect(claimAsk(duplicate.id, 'decline', store)?.status).toBe('declined')
+  expect(readAsks(store).find(({ id }) => id === a.id)?.status).toBe('running')
+  finishAsk(a.id, 'interrupted', 'Unknown effect', store, false)
+  expect(await invoke('listAsks', true, scope)).toMatchObject([{ id: a.id, status: 'interrupted' }])
+  for (const invalid of [
+    { ...input, version: 'stale' },
+    { ...input, scope: { hostId: 'paired', sessionId: OUTSIDE } },
+    { ...input, scope: { hostId: 'local', sessionId: WILLY } },
+    { ...input, scope: { hostId: 'local', botId: FOREMAN_ID } }
+  ]) {
+    expect(await invoke('markAskChecked', true, invalid)).toMatchObject({ ok: false })
+  }
+  expect(await invoke('markAskChecked', false, input)).toMatchObject({ ok: false })
+  expect(await invoke('markAskChecked', true, input, false)).toMatchObject({ ok: false })
+  let changes = 0
+  const stop = onForkBotsChanged(() => changes++)
+  try {
+    const results = await Promise.all([
+      invoke('markAskChecked', true, input),
+      invoke('markAskChecked', true, input)
+    ])
+    expect(
+      results.filter(
+        (answer: unknown) => answer && typeof answer === 'object' && 'ok' in answer && answer.ok
+      )
+    ).toHaveLength(1)
+    expect(changes).toBe(1)
+  } finally {
+    stop()
+  }
+  expect(await invoke('listAsks', true, scope)).toEqual([])
+  expect(readAsks(store).find(({ id }) => id === other.id)?.status).toBe('stale')
 })

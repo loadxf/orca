@@ -123,6 +123,12 @@ function setup(): void {
     pending = true
     emit()
   })
+  window.addEventListener('fixture:interrupted-approval', () => {
+    ask.status = 'interrupted'
+    ask.decisionUnavailable = 'Orca could not confirm whether this reply took effect.'
+    pending = true
+    emit()
+  })
   const matches = (scope: AssistantAskScope) =>
     scope.hostId === BOT.hostId &&
     askMatchesScope(
@@ -136,7 +142,7 @@ function setup(): void {
     )
   const answer = async (id: string, scope: AssistantAskScope, choice: 'approve' | 'decline') => {
     fixture.approvalAttempts = String(Number(fixture.approvalAttempts) + 1)
-    if (!pending || claimed || id !== ask.id || !matches(scope)) {
+    if (!pending || claimed || ask.status !== 'waiting' || id !== ask.id || !matches(scope)) {
       return { ok: false as const, message: 'Request is no longer waiting in this scope.' }
     }
     claimed = true
@@ -181,7 +187,22 @@ function setup(): void {
       version === ask.fingerprint
         ? answer(id, scope, 'approve')
         : Promise.resolve({ ok: false, message: 'The draft changed before you approved it.' }),
-    declineAsk: ({ id, scope }) => answer(id, scope, 'decline')
+    declineAsk: ({ id, scope }) => answer(id, scope, 'decline'),
+    markAskChecked: async ({ id, scope, version }) => {
+      if (
+        !pending ||
+        ask.status !== 'interrupted' ||
+        id !== ask.id ||
+        version !== ask.fingerprint ||
+        !matches(scope)
+      ) {
+        return { ok: false, message: 'This interrupted request is no longer available here.' }
+      }
+      ask.status = 'checked'
+      pending = false
+      emit()
+      return { ok: true }
+    }
   }
 }
 

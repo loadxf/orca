@@ -17,6 +17,7 @@ import {
   ASK_CHECK_OUTCOME,
   claimAsk,
   finishAsk,
+  markAskChecked,
   queueAsk,
   readAsks,
   reviewAsks,
@@ -72,6 +73,18 @@ it('keeps a live claim exclusive and persists a check-first outcome after reopen
     expect(readAsks(await ForkStore.load(file)).find(({ id }) => id === first.id)?.outcome).toBe(
       ASK_CHECK_OUTCOME
     )
+    expect(markAskChecked(first.id, first.fingerprint, () => true, reopened)).toBe(true)
+    await reopened.flush()
+    const checked = await ForkStore.load(file)
+    expect(Object.fromEntries(readAsks(checked).map(({ id, status }) => [id, status]))).toEqual({
+      [first.id]: 'checked',
+      [duplicate.id]: 'stale'
+    })
+    expect(claimAsk(duplicate.id, 'approve', checked)).toBeNull()
+    const fresh = queueAsk(makeAsk('chat-b'), checked)
+    expect(fresh).toMatchObject({ repeat: null, ask: { status: 'waiting' } })
+    expect(fresh.ask.id).not.toBe(duplicate.id)
+    await checked.flush()
   } finally {
     await rm(file, { force: true })
     await rmdir(directory)
@@ -199,7 +212,7 @@ describe('asking first', () => {
     expect(add('assistant', 'chat-b').id).toBe(second.id)
     expect(claimAsk(second.id, 'approve', store)?.id).toBe(second.id)
     expect(claimAsk(first.id, 'approve', store)).toBeNull()
-    expect(claimAsk(third.id, 'decline', store)).toBeNull()
+    expect(claimAsk(third.id, 'decline', store)?.status).toBe('declined')
     finishAsk(second.id, 'done', 'Sent', store)
     expect(waitingAsks(store)).toEqual([])
     const fourth = add('assistant', 'chat-a', 'Pat')

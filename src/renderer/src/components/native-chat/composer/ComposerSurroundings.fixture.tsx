@@ -196,7 +196,8 @@ function setupAssistantApproval() {
       }
     },
     approveAsk: answer,
-    declineAsk: answer
+    declineAsk: answer,
+    markAskChecked: answer
   }
 }
 

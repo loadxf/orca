@@ -29,6 +29,11 @@ export type ForkBotsApi = {
     scope: AssistantAskScope
     version: string
   }) => Promise<AssistantAskAnswer>
+  markAskChecked: (args: {
+    id: string
+    scope: AssistantAskScope
+    version: string
+  }) => Promise<AssistantAskAnswer>
   /** What the assistant did without being asked (plan 5.6), newest first. */
   listActivity: () => Promise<AssistantActivity[]>
   undoActivity: (args: { id: string }) => Promise<AssistantAskAnswer>

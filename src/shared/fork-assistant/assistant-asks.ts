@@ -5,6 +5,7 @@ export type AssistantAskStatus =
   | 'waiting'
   | 'running'
   | 'interrupted'
+  | 'checked'
   | 'done'
   | 'failed'
   | 'declined'

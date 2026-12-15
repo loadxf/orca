@@ -62,7 +62,28 @@ export function AssistantAskReview({
           {`${ask.method}\n${JSON.stringify(ask.params, null, 2)}`}
         </pre>
       </details>
-      {!ask.decisionUnavailable ? (
+      {ask.status === 'interrupted' && ask.origin ? (
+        <div className="space-y-2">
+          <p className="text-xs text-muted-foreground">
+            {t(
+              'fork.assistant.asks.markCheckedHint',
+              'After checking the original destination, mark this request checked. Any later action needs a new review.'
+            )}
+          </p>
+          <div className="flex justify-end">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              focusRing="strong"
+              onClick={() => onAnswer('check')}
+            >
+              {t('fork.assistant.asks.markChecked', 'Mark checked')}
+            </Button>
+          </div>
+        </div>
+      ) : null}
+      {ask.status === 'waiting' ? (
         <div className="flex flex-wrap justify-end gap-1.5">
           <Button
             type="button"
@@ -74,16 +95,18 @@ export function AssistantAskReview({
           >
             {t('fork.assistant.asks.decline', 'Decline')}
           </Button>
-          <Button
-            type="button"
-            size="sm"
-            focusRing="strong"
-            className="h-auto min-h-8 min-w-0 max-w-full whitespace-normal wrap-anywhere"
-            disabled={Boolean(ask.approvalUnavailable)}
-            onClick={() => onAnswer('approve')}
-          >
-            {t('fork.assistant.asks.approve', 'Approve')}
-          </Button>
+          {!ask.decisionUnavailable ? (
+            <Button
+              type="button"
+              size="sm"
+              focusRing="strong"
+              className="h-auto min-h-8 min-w-0 max-w-full whitespace-normal wrap-anywhere"
+              disabled={Boolean(ask.approvalUnavailable)}
+              onClick={() => onAnswer('approve')}
+            >
+              {t('fork.assistant.asks.approve', 'Approve')}
+            </Button>
+          ) : null}
         </div>
       ) : null}
     </div>

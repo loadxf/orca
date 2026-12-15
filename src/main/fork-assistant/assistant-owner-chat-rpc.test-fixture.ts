@@ -248,7 +248,7 @@ export function call(
 export function assistantAskIpc() {
   const handlers = new Map<string, IpcHandleListener>()
   registerAssistantAskHandlers({ handle: (key, handler) => handlers.set(key, handler) }, runtime)
-  return (key: string, main: boolean, params: unknown) => {
+  return (key: string, main: boolean, params: unknown, trusted = true) => {
     const mainFrame = {}
     const handler = handlers.get(`forkBots:${key}`)
     if (!handler) {
@@ -261,7 +261,9 @@ export function assistantAskIpc() {
     }
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the fixture supplies frame and sender identity.
     const event = frames as Parameters<IpcHandleListener>[0]
-    setTrustedUIRendererWebContentsId(id)
+    if (trusted) {
+      setTrustedUIRendererWebContentsId(id)
+    }
     try {
       const fields = typeof params === 'object' && params !== null ? params : {}
       return handler(

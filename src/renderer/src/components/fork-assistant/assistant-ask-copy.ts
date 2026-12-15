@@ -18,6 +18,9 @@ export function assistantAskTitle(ask: AssistantAsk): string {
 }
 
 export function assistantAskProcessing(choice: AssistantAskChoice): string {
+  if (choice === 'check') {
+    return translate('fork.assistant.asks.recordingCheck', 'Recording check…')
+  }
   return choice === 'approve'
     ? translate('fork.assistant.asks.approving', 'Approving request…')
     : translate('fork.assistant.asks.declining', 'Declining request…')
@@ -38,16 +41,20 @@ export async function submitAssistantAsk(
   const id = `assistant-decision:${ask.id}`
   const timer = window.setTimeout(() => toast.loading(assistantAskProcessing(choice), { id }), 200)
   const failure =
-    choice === 'approve'
-      ? translate('fork.assistant.asks.approveFailed', 'Approval did not complete')
-      : translate('fork.assistant.asks.declineFailed', 'Decline did not complete')
+    choice === 'check'
+      ? translate('fork.assistant.asks.checkFailed', 'Could not mark the request checked')
+      : choice === 'approve'
+        ? translate('fork.assistant.asks.approveFailed', 'Approval did not complete')
+        : translate('fork.assistant.asks.declineFailed', 'Decline did not complete')
   try {
     const result = await answerAssistantAsk(scope, ask, choice)
     if (result.ok) {
       toast.success(
-        choice === 'approve'
-          ? translate('fork.assistant.asks.approved', 'Request approved')
-          : translate('fork.assistant.asks.declined', 'Request declined'),
+        choice === 'check'
+          ? translate('fork.assistant.asks.checked', 'Request marked checked')
+          : choice === 'approve'
+            ? translate('fork.assistant.asks.approved', 'Request approved')
+            : translate('fork.assistant.asks.declined', 'Request declined'),
         { id }
       )
     } else if (!('ignored' in result)) {
@@ -55,9 +62,11 @@ export async function submitAssistantAsk(
     }
   } catch {
     toast.error(
-      choice === 'approve'
-        ? translate('fork.assistant.asks.approvalUnconfirmed', 'Approval could not be confirmed')
-        : translate('fork.assistant.asks.declineUnconfirmed', 'Decline could not be confirmed'),
+      choice === 'check'
+        ? failure
+        : choice === 'approve'
+          ? translate('fork.assistant.asks.approvalUnconfirmed', 'Approval could not be confirmed')
+          : translate('fork.assistant.asks.declineUnconfirmed', 'Decline could not be confirmed'),
       { id, description: assistantAskUnconfirmed() }
     )
   } finally {

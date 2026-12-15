@@ -8,6 +8,7 @@ export const forkBotsApi = {
   listAsks: (scope) => ipcRenderer.invoke('forkBots:listAsks', scope),
   declineAsk: (args) => ipcRenderer.invoke('forkBots:declineAsk', args),
   approveAsk: (args) => ipcRenderer.invoke('forkBots:approveAsk', args),
+  markAskChecked: (args) => ipcRenderer.invoke('forkBots:markAskChecked', args),
   listActivity: () => ipcRenderer.invoke('forkBots:listActivity'),
   undoActivity: (args) => ipcRenderer.invoke('forkBots:undoActivity', args),
   readAlwaysAllow: () => ipcRenderer.invoke('forkBots:readAlwaysAllow'),

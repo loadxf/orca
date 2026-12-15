@@ -10,7 +10,7 @@ import {
 } from '../../../../shared/fork-assistant/assistant-asks'
 
 const EMPTY_ASKS: readonly AssistantAsk[] = []
-export type AssistantAskChoice = 'approve' | 'decline'
+export type AssistantAskChoice = 'approve' | 'decline' | 'check'
 type ProcessingAsk = { ask: AssistantAsk; scope: AssistantAskScope; choice: AssistantAskChoice }
 let processing: ReadonlyMap<string, ProcessingAsk> = new Map()
 const decisions = new BoundedMap<string, { fingerprint: string; unconfirmed: boolean }>({
@@ -38,7 +38,11 @@ export async function answerAssistantAsk(
   choice: AssistantAskChoice
 ): Promise<AssistantAskAnswer | { ok: false; ignored: true; message: string }> {
   const { id, fingerprint } = ask
-  if (processing.has(id) || decisions.peek(id)?.fingerprint === fingerprint) {
+  const previous = decisions.peek(id)
+  if (
+    processing.has(id) ||
+    (previous?.fingerprint === fingerprint && !(choice === 'check' && previous.unconfirmed))
+  ) {
     return {
       ok: false,
       ignored: true,
@@ -51,15 +55,20 @@ export async function answerAssistantAsk(
   publish(new Map(processing).set(id, { ask, scope, choice }))
   try {
     const api = window.api.forkBots
-    const result = await (choice === 'approve'
-      ? api.approveAsk({ id, scope, version: fingerprint })
-      : api.declineAsk({ id, scope }))
+    const versioned = { id, scope, version: fingerprint }
+    const result = await (choice === 'check'
+      ? api.markAskChecked(versioned)
+      : choice === 'approve'
+        ? api.approveAsk(versioned)
+        : api.declineAsk({ id, scope }))
     if (result.ok) {
       decisions.set(id, { fingerprint, unconfirmed: false })
     }
     return result
   } catch (error) {
-    decisions.set(id, { fingerprint, unconfirmed: true })
+    if (choice !== 'check') {
+      decisions.set(id, { fingerprint, unconfirmed: true })
+    }
     throw error
   } finally {
     const next = new Map(processing)
@@ -102,7 +111,11 @@ export function useAssistantAsks(scope: AssistantAskScope | null) {
             return
           }
           setRead({ key: scopeKey, asks, failed: false })
-          const nextExpiry = Math.min(...asks.map((ask) => ask.createdAt + ASSISTANT_ASK_STALE_MS))
+          const nextExpiry = Math.min(
+            ...asks
+              .filter((ask) => ask.status === 'waiting')
+              .map((ask) => ask.createdAt + ASSISTANT_ASK_STALE_MS)
+          )
           if (Number.isFinite(nextExpiry)) {
             expiryTimer = window.setTimeout(refresh, Math.max(0, nextExpiry - Date.now()) + 1)
           }
@@ -147,13 +160,21 @@ export function useAssistantAsks(scope: AssistantAskScope | null) {
     )
     const unconfirmed = scopedAsks.filter((ask) => {
       const decision = decisions.peek(ask.id)
-      return decision?.fingerprint === ask.fingerprint && decision.unconfirmed
+      return (
+        ask.status !== 'interrupted' &&
+        decision?.fingerprint === ask.fingerprint &&
+        decision.unconfirmed
+      )
     })
     return {
-      asks: scopedAsks.filter(
-        (ask) =>
-          !currentProcessing.has(ask.id) && decisions.peek(ask.id)?.fingerprint !== ask.fingerprint
-      ),
+      asks: scopedAsks.filter((ask) => {
+        const decision = decisions.peek(ask.id)
+        return (
+          !currentProcessing.has(ask.id) &&
+          (decision?.fingerprint !== ask.fingerprint ||
+            (ask.status === 'interrupted' && decision.unconfirmed))
+        )
+      }),
       inFlight,
       unconfirmed
     }

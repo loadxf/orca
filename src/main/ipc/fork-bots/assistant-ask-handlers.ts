@@ -7,7 +7,8 @@ import {
   type AssistantAskAnswer
 } from '../../../shared/fork-assistant/assistant-asks'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
-import { claimAsk, readAsks } from '../../fork-assistant/assistant-ask-store'
+import { claimAsk, markAskChecked, readAsks } from '../../fork-assistant/assistant-ask-store'
+import { getActiveForkStore } from '../../fork-store/fork-store'
 import { noteAskInChat } from '../../fork-assistant/assistant-ask-announce'
 import { notifyForkBotsChanged } from '../../fork-bots/fork-bots-changed'
 import { runApprovedAsk } from '../../fork-assistant/assistant-ask-run'
@@ -172,7 +173,7 @@ export function registerAssistantAskHandlers(
   const answer = (
     event: IpcMainInvokeEvent,
     args: unknown,
-    choice: 'approve' | 'decline'
+    choice: 'approve' | 'decline' | 'check'
   ): Answer | Promise<Answer> => {
     const id = askId(args)
     if (
@@ -187,6 +188,20 @@ export function registerAssistantAskHandlers(
     }
     const matches = askScope(runtime, args.scope)
     const version = 'version' in args ? args.version : undefined
+    if (choice === 'check') {
+      const store = getActiveForkStore()
+      if (!matches || typeof version !== 'string' || !markAskChecked(id, version, matches, store)) {
+        return { ok: false, message: 'This interrupted request is no longer available here.' }
+      }
+      return store.flush().then(
+        (): Answer => ({ ok: true }),
+        (): Answer => ({
+          ok: false,
+          message:
+            'Orca could not save the check. Review the original destination before taking another action.'
+        })
+      )
+    }
     if (choice === 'approve' && typeof version !== 'string') {
       return { ok: false, message: 'Review the current request before approving it.' }
     }
@@ -229,5 +244,8 @@ export function registerAssistantAskHandlers(
   )
   ipc.handle('forkBots:approveAsk', async (event: IpcMainInvokeEvent, args: unknown) =>
     answer(event, args, 'approve')
+  )
+  ipc.handle('forkBots:markAskChecked', (event: IpcMainInvokeEvent, args: unknown) =>
+    answer(event, args, 'check')
   )
 }
