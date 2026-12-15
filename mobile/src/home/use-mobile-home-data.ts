@@ -50,6 +50,7 @@ import { useHomeUnreachableHosts } from './use-home-unreachable-hosts'
 import { useMobileHomeHostConnections } from './use-mobile-home-host-connections'
 import { useHomeActiveAgents } from './use-home-active-agents'
 import { useHomeKeptReading } from './menu/home-menu-bridge'
+import { useDesktopReviewPending } from './use-desktop-review-pending'
 
 export type MobileHomeData = ReturnType<typeof useMobileHomeData>
 
@@ -73,11 +74,11 @@ export function useMobileHomeData() {
   // Drives the agent clock and Home's reads; Home stays mounted under other screens.
   const [homeFocused, setHomeFocused] = useState(false)
   // The menu drawer over a chat and Settings › Usage show Home's data, so Home reads while they show.
-  const keptReading = useHomeKeptReading()
-  const reading = homeFocused || keptReading
+  const reading = useHomeKeptReading() || homeFocused
   const hosts = useMemo(() => selectConnectableHostProfiles(hostCatalog), [hostCatalog])
   const connections = useMobileHomeHostConnections(hosts, hostCatalog)
   const { allClients, hostLastConnected, hostStates } = connections
+  const desktopReviewPending = useDesktopReviewPending(allClients, reading)
   const allClientsRef = useRef(allClients)
   // Every paired desktop keeps its last counts and totals on Home, connected or not.
   const homeHosts = useMemo((): HomeHost[] => {
@@ -306,6 +307,7 @@ export function useMobileHomeData() {
     agentsNeedingYou,
     chatApprovals,
     connectedHosts,
+    desktopReviewPending,
     hostCatalog,
     hostCatalogLoaded,
     // Feed's lists draw once every computer's counts are known (stored or live) or the store settles.

@@ -1043,6 +1043,8 @@
       "emptyBody": "Chats open on your computers show here, the latest first."
     },
     "needsMe": {
+      "desktopReview": "An approval needs review in desktop Orca.",
+      "desktopReviewMenuLabel": "{{label}}. An approval needs review in desktop Orca.",
       "emptyTitle": "Nothing needs you",
       "emptyBody": "When a bot asks something or a chat waits on you, it shows here."
     },

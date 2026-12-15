@@ -211,6 +211,7 @@ export function MobileHomeMenu(props: {
             )}
             <MobileHomeMenuRows
               counts={counts}
+              desktopReviewPending={data.desktopReviewPending}
               selected={props.selectedPage ?? null}
               onOpen={props.onOpenPage}
               onOpenTasks={props.onOpenTasks}

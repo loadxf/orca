@@ -31,6 +31,7 @@ import {
 import { prepareOutsideAssistantProviderContext } from './assistant-outside-owner-context'
 import { approvedOutsideMail } from './assistant-draft-mail'
 import { assistantAskReviews } from './assistant-ask-review'
+import { openPhoneReviewFixture } from './assistant-phone-review.test-fixture'
 import { classifyOutsideReplyFailure, ownerCall } from './assistant-owner-call'
 import {
   PROMPT,
@@ -440,6 +441,8 @@ it('sends the exact fenced draft once and tells the next owner turn it was sent'
     const invoke = assistantAskIpc()
     const scope = { hostId: 'local', sessionId: OUTSIDE }
     const [draft] = waitingAsks(store)
+    const phone = openPhoneReviewFixture()
+    expect(await phone.read()).toMatchObject({ ok: true, result: true })
     expect(await invoke('listAsks', true, scope)).toMatchObject([{ params: { text: answer } }])
     const request = {
       id: draft.id,
@@ -453,6 +456,7 @@ it('sends the exact fenced draft once and tells the next owner turn it was sent'
     expect(await invoke('listAsks', true, homeScope)).toMatchObject([{ id: draft.id }])
     const briefing = await assistantAskReviews(runtime, (ask) => ask.id === draft.id, 'briefing')
     expect(briefing[0]?.approvalUnavailable).toBeDefined()
+    expect(await phone.read()).toMatchObject({ ok: true, result: false })
     expect(launch).not.toHaveBeenCalled()
     await expect(
       invoke('approveAsk', true, { ...request, scope: homeScope })
@@ -490,6 +494,7 @@ it('sends the exact fenced draft once and tells the next owner turn it was sent'
     const approved = await invoke('approveAsk', true, { ...request, scope: homeScope })
     expect(launch).toHaveBeenCalled()
     expect(approved, JSON.stringify(approved)).toMatchObject({ ok: true })
+    expect(await phone.read()).toMatchObject({ ok: true, result: false })
     expect(
       db.db.prepare('SELECT body FROM messages WHERE reply_to = ?').all(question.message.id)
     ).toEqual([{ body: answer }])

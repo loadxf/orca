@@ -29,6 +29,7 @@ export type HomeMenuCounts = Readonly<{
 /** The menu's places, in the owner's order: what needs them first, then everything they run. */
 export function MobileHomeMenuRows(props: {
   counts: HomeMenuCounts
+  desktopReviewPending: boolean
   /** The page showing beside the menu. */
   selected: HomeMenuPage | null
   onOpen: (page: HomeMenuPage) => void
@@ -54,6 +55,7 @@ export function MobileHomeMenuRows(props: {
         icon={BellDot}
         title={t('home.menu.needsMe', 'Needs me')}
         badge={counts.needsMe}
+        desktopReviewPending={props.desktopReviewPending}
         selected={props.selected === 'needs-me'}
         onPress={() => props.onOpen('needs-me')}
       />
@@ -115,6 +117,7 @@ function MenuRow(props: {
   value?: string
   /** Something waits there: the needs-you count, in its orange. */
   badge?: number
+  desktopReviewPending?: boolean
   /** Its page shows beside the menu. */
   selected: boolean
   onPress: () => void
@@ -145,7 +148,15 @@ function MenuRow(props: {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={
+        props.desktopReviewPending
+          ? t(
+              'home.needsMe.desktopReviewMenuLabel',
+              '{{label}}. An approval needs review in desktop Orca.',
+              { label }
+            )
+          : label
+      }
       accessibilityState={{ selected: props.selected }}
       onPress={props.onPress}
       style={({ pressed }) => [styles.row, (pressed || props.selected) && styles.rowPressed]}
@@ -154,6 +165,7 @@ function MenuRow(props: {
       <Text style={styles.title} numberOfLines={1}>
         {props.title}
       </Text>
+      {props.desktopReviewPending ? <View style={styles.desktopReviewDot} /> : null}
       {badge > 0 ? (
         <View style={styles.badge}>
           <Text style={styles.badgeText}>{badge}</Text>
@@ -179,6 +191,12 @@ const stylesSheet = themedStyleSheet((colors) => ({
   rowPressed: { backgroundColor: colors.translucentFill },
   title: { ...type.field, flex: 1, color: colors.textPrimary },
   value: { ...type.rowValue, color: colors.textMuted, flexShrink: 1 },
+  desktopReviewDot: {
+    width: 6,
+    height: 6,
+    borderRadius: radii.pill,
+    backgroundColor: colors.agentQuestion
+  },
   badge: {
     minWidth: 22,
     height: 22,

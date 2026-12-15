@@ -99,6 +99,7 @@ export const BOT_DATA_READS: Readonly<Record<string, BotDataRead>> = {
   'nativeChat.subscribe': { kind: 'in-handler' },
   'aiVault.searchSessions': { kind: 'in-handler' },
   'bots.roster': { kind: 'in-handler' },
+  'bots.desktopReview.pending': { kind: 'in-handler' },
   'bots.chats.own': { kind: 'in-handler' },
   'bots.fork.chatPanes': { kind: 'in-handler' },
   'bots.fork.searchMemory': { kind: 'in-handler' },

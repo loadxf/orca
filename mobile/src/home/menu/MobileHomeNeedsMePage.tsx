@@ -2,6 +2,7 @@ import { BellDot, Shield } from 'lucide-react-native'
 import { Suspense, useMemo, useState } from 'react'
 import { Animated as ScrollAnimated, View } from 'react-native'
 import { MobileAgentListRows, type AgentListRowHandlers } from '../../agents/MobileAgentListRows'
+import { HostRouteNoticeBanner } from '../../components/host-connection/HostRouteNoticeBanner'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { useResponsiveLayout } from '../../layout/responsive-layout'
 import { spacing } from '../../theme/mobile-theme'
@@ -64,8 +65,13 @@ export function MobileHomeNeedsMePage(props: {
         ]}
       >
         <MobileHomePageTitle title={title} tabTitle={tabTitle} />
+        {data.desktopReviewPending ? (
+          <HostRouteNoticeBanner
+            message={t('home.needsMe.desktopReview', 'An approval needs review in desktop Orca.')}
+          />
+        ) : null}
         <View style={styles.content}>
-          {bots.length === 0 && chats.length === 0 ? (
+          {bots.length === 0 && chats.length === 0 && !data.desktopReviewPending ? (
             <MobileHomePageEmpty
               icon={BellDot}
               title={t('home.needsMe.emptyTitle', 'Nothing needs you')}
