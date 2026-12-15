@@ -194,6 +194,8 @@ export const HANDLER_GROUPS: readonly HandlerGroup[] = [
     keys: [
       'computer capabilities',
       'computer open-orca-bot-settings',
+      'computer orca-bots',
+      'computer orca-bot',
       'computer list-apps',
       'computer permissions',
       'computer launch-app',

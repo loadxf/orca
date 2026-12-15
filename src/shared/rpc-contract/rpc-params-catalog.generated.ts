@@ -46,6 +46,7 @@ import {
   DesktopBrowserBridgeResultChunkParams,
   DesktopBrowserBridgeResultParams
 } from '../browser/client-hosting/desktop-browser-bridge-protocol'
+import { OrcaBotSettingsControl } from '../computer/orca-bot-settings-control'
 import {
   ForkProposeSkill,
   ForkProposeSoul,
@@ -1694,6 +1695,8 @@ export const RPC_PARAMS_BY_METHOD = {
   'computer.listApps': ListApps,
   'computer.listWindows': ListWindows,
   'computer.openOrcaBotSettings': null,
+  'computer.orcaBot': OrcaBotSettingsControl,
+  'computer.orcaBots': null,
   'computer.pasteText': PasteText,
   'computer.performSecondaryAction': PerformSecondaryAction,
   'computer.permissions': ComputerPermissions,

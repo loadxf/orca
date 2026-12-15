@@ -26,6 +26,7 @@ const requestRenderer = <T extends RendererReply>(
         payload: request.payload,
         timeoutMs: request.timeoutMs,
         timeoutError: request.timeoutMessage,
+        mainFrameOnly: request.mainFrameOnly,
         signal: request.signal,
         abortError: request.abortMessage
       })

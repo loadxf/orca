@@ -230,6 +230,9 @@ export function BotSettingsView({
         // A new screen starts at its top, with focus on it.
         key={page ?? 'root'}
         ref={showScreen}
+        data-orca-local-bot-settings={
+          host === 'page' && bot.hostId === 'local' ? bot.id : undefined
+        }
         onPaste={onPaste}
         onKeyDown={(event) => {
           // The panel takes Escape only from inside itself; dialogs and menus are portaled outside it.

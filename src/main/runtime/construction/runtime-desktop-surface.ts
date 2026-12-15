@@ -8,6 +8,7 @@ export type RendererRequest = {
   payload: object
   timeoutMs: number
   timeoutMessage: string
+  mainFrameOnly?: boolean
   signal?: AbortSignal
   abortMessage?: string
 }

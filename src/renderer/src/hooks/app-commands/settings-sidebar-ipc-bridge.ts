@@ -9,6 +9,7 @@ import { toast } from 'sonner'
 import { useAppStore } from '../../store/index'
 import { showWorkspaceListThen } from '../../components/app-rail/app-rail-navigation'
 import { openPluginInstallLink } from '../../store/plugins/navigation/plugin-preview-request'
+import { registerBotSettingsComputerIpc } from './bot-settings-computer-ipc'
 
 function getShortcutPlatform(): NodeJS.Platform {
   if (navigator.userAgent.includes('Mac')) {
@@ -21,6 +22,7 @@ function getShortcutPlatform(): NodeJS.Platform {
 }
 
 export function registerSettingsAndSidebarIpcBridge(unsubs: (() => void)[]): void {
+  registerBotSettingsComputerIpc(unsubs)
   unsubs.push(
     window.api.ui.onOpenSettings((origin) => {
       const store = useAppStore.getState()

@@ -5,6 +5,11 @@ import { ipcRenderer } from 'electron'
 import type { PersistedUIState } from '../../../shared/orca-profiles/persisted-ui-state-types'
 import type { KeybindingActionId } from '../../../shared/keybindings/types'
 import type { PreloadApi } from '../../api-types'
+import {
+  ORCA_BOT_SETTINGS_SELECT,
+  ORCA_BOT_SETTINGS_SELECTED,
+  type OrcaBotSettingsSelection
+} from '../../../shared/computer/orca-bot-settings-control'
 import type {
   RemoteCliBrowserScopeQuery,
   RemoteCliBrowserScopeReply
@@ -31,6 +36,15 @@ export const uiStateAndMenuCommandsApi = {
     ) => callback(origin)
     ipcRenderer.on('ui:openSettings', listener)
     return () => ipcRenderer.removeListener('ui:openSettings', listener)
+  },
+  onSelectBotSettingsForAgent: (callback) => {
+    const listener = (_event: Electron.IpcRendererEvent, request: OrcaBotSettingsSelection) =>
+      callback(request)
+    ipcRenderer.on(ORCA_BOT_SETTINGS_SELECT, listener)
+    return () => ipcRenderer.removeListener(ORCA_BOT_SETTINGS_SELECT, listener)
+  },
+  replySelectBotSettingsForAgent: (result) => {
+    ipcRenderer.send(ORCA_BOT_SETTINGS_SELECTED, result)
   },
   consumePendingOpenSettings: (): Promise<boolean> =>
     ipcRenderer.invoke('ui:consumePendingOpenSettings'),

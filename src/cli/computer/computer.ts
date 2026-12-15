@@ -39,8 +39,10 @@ import {
   getComputerTypeTextActionFlags
 } from './computer-action-flags'
 import { computerTypeTextTargetUnsupportedMessage } from '../../shared/computer/computer-use-type-text-target'
+import { ORCA_BOT_SETTINGS_HANDLERS } from './orca-bot-settings-control'
 
 export const COMPUTER_HANDLERS: Record<string, CommandHandler> = {
+  ...ORCA_BOT_SETTINGS_HANDLERS,
   'computer open-orca-bot-settings': async ({ client, json }) => {
     const result = await client.call<{ requested: true }>('computer.openOrcaBotSettings')
     printResult(result, json, () => 'Sent a request to open Bots settings in Orca.')

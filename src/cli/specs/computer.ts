@@ -20,6 +20,20 @@ const COMPUTER_ACTION_FLAGS = [...COMPUTER_OBSERVE_FLAGS, 'full-tree']
 
 export const COMPUTER_COMMAND_SPECS: CommandSpec[] = [
   {
+    path: ['computer', 'orca-bots'],
+    summary: 'List local bots and their settings versions',
+    usage: 'orca computer orca-bots [--json]',
+    allowedFlags: [...GLOBAL_FLAGS]
+  },
+  {
+    path: ['computer', 'orca-bot'],
+    summary: 'Select local bot settings and open, pause, or resume the bot',
+    usage:
+      'orca computer orca-bot <open|pause|resume> --bot-id <uuid> --version <version> [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'action', 'bot-id', 'version'],
+    positionalArgs: ['action']
+  },
+  {
     path: ['computer', 'open-orca-bot-settings'],
     summary: 'Open Bots settings from Willy’s verified local request',
     usage: 'orca computer open-orca-bot-settings [--json]',

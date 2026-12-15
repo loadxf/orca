@@ -12,6 +12,7 @@ import { defineMethod } from '../../core'
 import { forkCallerOf } from '../../../../fork-bots/fork-caller'
 import { willyAuthority } from '../../../../fork-assistant/willy-owner-authority'
 import { getTrustedUIRendererWebContents } from '../../../../ipc/ui'
+import { ORCA_BOT_SETTINGS_METHODS } from './orca-bot-settings-control'
 import {
   Click,
   ComputerObserveTarget,
@@ -42,6 +43,7 @@ const sidecar = guardOrcaWindow({
 })
 
 export const COMPUTER_METHODS = [
+  ...ORCA_BOT_SETTINGS_METHODS,
   defineMethod({
     name: 'computer.openOrcaBotSettings',
     permission: 'desktop-control',
