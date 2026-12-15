@@ -6,6 +6,8 @@ import type {
 } from '../../../../shared/fork-assistant/assistant-asks'
 import { answerAssistantAsk, type AssistantAskChoice } from './use-assistant-asks'
 
+let nextDecisionToast = 0
+
 export function assistantAskTitle(ask: AssistantAsk): string {
   switch (ask.draftReview?.action) {
     case 'reply':
@@ -38,7 +40,13 @@ export async function submitAssistantAsk(
   ask: AssistantAsk,
   choice: AssistantAskChoice
 ): Promise<void> {
-  const id = `assistant-decision:${ask.id}`
+  // Sonner delivers dismissals on later animation frames, so each attempt needs its own ID.
+  const id = `assistant-decision:${++nextDecisionToast}`
+  let uncertaintyDismissed = false
+  const dismissUncertainty = () => {
+    uncertaintyDismissed = true
+    toast.dismiss(id)
+  }
   const timer = window.setTimeout(
     () => toast.loading(assistantAskProcessing(choice), { id, description: undefined }),
     200
@@ -49,7 +57,10 @@ export async function submitAssistantAsk(
       : choice === 'approve'
         ? translate('fork.assistant.asks.approveFailed', 'Approval did not complete')
         : translate('fork.assistant.asks.declineFailed', 'Decline did not complete')
-  const warn = () =>
+  const warn = () => {
+    if (uncertaintyDismissed) {
+      return
+    }
     toast.warning(
       choice === 'check'
         ? translate(
@@ -61,8 +72,9 @@ export async function submitAssistantAsk(
           : translate('fork.assistant.asks.declineUnconfirmed', 'Decline could not be confirmed'),
       { id, description: assistantAskUnconfirmed() }
     )
+  }
   try {
-    const result = await answerAssistantAsk(scope, ask, choice)
+    const result = await answerAssistantAsk(scope, ask, choice, dismissUncertainty)
     if (result.ok) {
       toast.success(
         choice === 'check'

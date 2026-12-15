@@ -217,9 +217,12 @@ it.each(['approve', 'decline'] as const)(
     const host = reviewHost(`ask-lost-${choice}`)
     const { ask, botScope, chatScope, bot, chat, actions, reads } = host
     await host.ready()
+    let retiredWarning = false
     let decision!: Promise<AssistantAskAnswer>
     act(() => {
-      decision = answerAssistantAsk(botScope, ask, choice)
+      decision = answerAssistantAsk(botScope, ask, choice, () => {
+        retiredWarning = true
+      })
     })
     const beforeFailure = reads.splice(0)
     expect(beforeFailure).toHaveLength(2)
@@ -239,12 +242,14 @@ it.each(['approve', 'decline'] as const)(
     expect(bot.result.current.asks).toEqual([])
     await host.refresh([{ ...ask, decisionUnavailable: 'Equivalent claim is active' }])
     expect(bot.result.current.asks).toEqual([])
+    expect(retiredWarning).toBe(false)
     await expect(answerAssistantAsk(chatScope, ask, 'approve')).resolves.toMatchObject({
       ok: false,
       ignored: true
     })
     expect(actions).toHaveLength(1)
     await host.refresh([ask])
+    expect(retiredWarning).toBe(true)
     expect(bot.result.current).toMatchObject({ asks: [ask], unconfirmed: [] })
     expect(chat.result.current).toMatchObject({ asks: [ask], unconfirmed: [] })
     expect(actions).toHaveLength(1)
@@ -273,9 +278,12 @@ it('only restores Mark checked for a confirmed interruption, and drops it after 
   const host = reviewHost('ask-interrupted-check')
   const { ask, botScope, chatScope, bot, chat, actions, reads } = host
   await host.ready()
+  let retiredWarning = false
   let decision!: Promise<AssistantAskAnswer>
   act(() => {
-    decision = answerAssistantAsk(chatScope, ask, 'approve')
+    decision = answerAssistantAsk(chatScope, ask, 'approve', () => {
+      retiredWarning = true
+    })
   })
   await act(async () => {
     actions[0].resolve({ ok: false, message: 'Unknown', outcomeUnknown: true })
@@ -290,6 +298,7 @@ it('only restores Mark checked for a confirmed interruption, and drops it after 
     decisionUnavailable: 'Check destination'
   }
   await host.refresh([interrupted])
+  expect(retiredWarning).toBe(false)
   expect(bot.result.current.asks).toEqual([interrupted])
   expect(chat.result.current.asks).toEqual([interrupted])
   await expect(answerAssistantAsk(botScope, interrupted, 'approve')).resolves.toMatchObject({
@@ -299,6 +308,7 @@ it('only restores Mark checked for a confirmed interruption, and drops it after 
   act(() => {
     decision = answerAssistantAsk(chatScope, interrupted, 'check')
   })
+  expect(retiredWarning).toBe(true)
   const old = reads.splice(0)
   await act(async () => {
     actions[1].reject(new Error('Lost check response'))
@@ -330,4 +340,84 @@ it('only restores Mark checked for a confirmed interruption, and drops it after 
     ignored: true
   })
   expect(actions).toHaveLength(3)
+})
+
+it('retires uncertainty for the exact attempt and keeps concurrent or newer decisions separate', async () => {
+  const host = reviewHost('ask-first')
+  const { ask, botScope, bot, actions, reads } = host
+  const other = { ...ask, id: 'ask-second' }
+  const retired: string[] = []
+  await host.ready()
+  await host.refresh([ask, other])
+
+  await act(async () => {
+    const first = answerAssistantAsk(botScope, ask, 'approve', () => retired.push('first'))
+    const second = answerAssistantAsk(botScope, other, 'decline', () => retired.push('second'))
+    const interruption = { ok: false, message: 'Unknown', outcomeUnknown: true } as const
+    actions[0].resolve(interruption)
+    actions[1].resolve(interruption)
+    await Promise.all([first, second])
+  })
+  const withheld = { ...other, status: 'running' as const }
+  await host.refresh([ask, withheld])
+  expect(retired).toEqual(['first'])
+  expect(bot.result.current).toMatchObject({ asks: [ask], unconfirmed: [withheld] })
+
+  await act(async () => {
+    const retry = answerAssistantAsk(botScope, ask, 'decline', () => retired.push('newer'))
+    const beforeFailure = reads.splice(0)
+    actions[2].resolve({ ok: false, message: 'Unknown', outcomeUnknown: true })
+    await retry
+    beforeFailure.forEach((read) => read.resolve([ask, withheld]))
+  })
+  expect(retired).toEqual(['first'])
+  await host.refresh([{ ...ask, status: 'interrupted' }, other])
+  expect(retired).toEqual(['first', 'second'])
+  expect(actions).toHaveLength(3)
+})
+
+it('restores only Decline after a lost decision on a fresh, exact decline-only row', async () => {
+  const host = reviewHost('ask-decline-only')
+  const { ask, botScope, bot, chat, actions, reads } = host
+  const declineOnly = { ...ask, approvalUnavailable: 'Orca cannot verify this draft' }
+  await host.ready()
+  await host.refresh([declineOnly])
+
+  let warningDismissed = false
+  let original!: Promise<AssistantAskAnswer>
+  act(() => {
+    original = answerAssistantAsk(botScope, declineOnly, 'decline', () => {
+      warningDismissed = true
+    })
+  })
+  const beforeFailure = reads.splice(0)
+  await act(async () => {
+    actions[0].reject(new Error('Lost decline response'))
+    await expect(original).rejects.toThrow('Lost decline response')
+    beforeFailure.forEach((read) => read.resolve([declineOnly]))
+  })
+  expect(bot.result.current.asks).toEqual([])
+  await host.refresh([
+    { ...declineOnly, decisionUnavailable: 'An equivalent request is in progress' }
+  ])
+  expect(chat.result.current.asks).toEqual([])
+  expect(warningDismissed).toBe(false)
+
+  await host.refresh([declineOnly])
+  expect(bot.result.current).toMatchObject({ asks: [declineOnly], unconfirmed: [] })
+  expect(chat.result.current).toMatchObject({ asks: [declineOnly], unconfirmed: [] })
+  expect(warningDismissed).toBe(true)
+  await expect(answerAssistantAsk(botScope, declineOnly, 'approve')).resolves.toMatchObject({
+    ignored: true
+  })
+  await expect(answerAssistantAsk(botScope, ask, 'approve')).resolves.toMatchObject({
+    ignored: true
+  })
+  expect(actions).toHaveLength(1)
+  await act(async () => {
+    const retry = answerAssistantAsk(botScope, declineOnly, 'decline')
+    actions[1].resolve({ ok: true })
+    await expect(retry).resolves.toEqual({ ok: true })
+  })
+  expect(actions).toHaveLength(2)
 })

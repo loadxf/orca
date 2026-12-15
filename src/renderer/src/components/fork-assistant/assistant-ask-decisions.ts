@@ -9,13 +9,14 @@ import type {
 
 export type AssistantAskChoice = 'approve' | 'decline' | 'check'
 type ProcessingAsk = { ask: AssistantAsk; scope: AssistantAskScope; choice: AssistantAskChoice }
-type RecoveryStatus = 'waiting' | 'interrupted'
+type RecoveryStatus = 'waiting' | 'decline-only' | 'interrupted'
 type Recovery = Omit<ProcessingAsk, 'ask'> & {
   origin: AssistantAsk['origin']
   latestRead: number
   blockedThrough: number
   status: RecoveryStatus | null
   scopes: Set<string>
+  dismissUncertainty?: () => void
 }
 type Decision = { fingerprint: string; recovery: Recovery | null }
 let processing: ReadonlyMap<string, ProcessingAsk> = new Map()
@@ -74,12 +75,13 @@ function recoveryStatus(
   if (ask?.status === 'interrupted') {
     return 'interrupted'
   }
-  return choice !== 'check' &&
-    ask?.status === 'waiting' &&
-    !ask.decisionUnavailable &&
-    !ask.approvalUnavailable
-    ? 'waiting'
-    : null
+  if (choice === 'check' || ask?.status !== 'waiting' || ask.decisionUnavailable) {
+    return null
+  }
+  if (!ask.approvalUnavailable) {
+    return 'waiting'
+  }
+  return choice === 'decline' ? 'decline-only' : null
 }
 
 /** A late result from a parallel scope cannot restore a control after a newer read blocked it. */
@@ -107,6 +109,10 @@ export function reconcileAssistantAskRead(
     recovery.latestRead = Math.max(recovery.latestRead, sequence)
     if (status) {
       recovery.scopes.add(key)
+      if (status !== 'interrupted') {
+        recovery.dismissUncertainty?.()
+        recovery.dismissUncertainty = undefined
+      }
     } else {
       recovery.blockedThrough = recovery.latestRead
     }
@@ -136,7 +142,18 @@ export function startAssistantAskRead(): number {
   return ++readSequence
 }
 
-function rememberUnknown(ask: AssistantAsk, scope: AssistantAskScope, choice: AssistantAskChoice) {
+function canSubmitRecovered(status: RecoveryStatus | null, choice: AssistantAskChoice): boolean {
+  return choice === 'check'
+    ? status === 'interrupted'
+    : status === 'waiting' || (status === 'decline-only' && choice === 'decline')
+}
+
+function rememberUnknown(
+  ask: AssistantAsk,
+  scope: AssistantAskScope,
+  choice: AssistantAskChoice,
+  dismissUncertainty?: () => void
+) {
   decisions.set(ask.id, {
     fingerprint: ask.fingerprint,
     recovery: {
@@ -146,7 +163,8 @@ function rememberUnknown(ask: AssistantAsk, scope: AssistantAskScope, choice: As
       latestRead: readSequence,
       blockedThrough: readSequence,
       status: null,
-      scopes: new Set()
+      scopes: new Set(),
+      dismissUncertainty
     }
   })
 }
@@ -154,7 +172,8 @@ function rememberUnknown(ask: AssistantAsk, scope: AssistantAskScope, choice: As
 export async function answerAssistantAsk(
   scope: AssistantAskScope,
   ask: AssistantAsk,
-  choice: AssistantAskChoice
+  choice: AssistantAskChoice,
+  dismissUncertainty?: () => void
 ): Promise<AssistantAskAnswer | { ok: false; ignored: true; message: string }> {
   const { id, fingerprint } = ask
   const previous = decisions.peek(id)
@@ -165,7 +184,7 @@ export async function answerAssistantAsk(
     (previous?.fingerprint === fingerprint &&
       (!recovery ||
         !authorizedRecovery(recovery, keyForScope(scope), ask) ||
-        (choice === 'check' ? recovery.status !== 'interrupted' : recovery.status !== 'waiting')))
+        !canSubmitRecovered(recovery.status, choice)))
   ) {
     return {
       ok: false,
@@ -178,6 +197,7 @@ export async function answerAssistantAsk(
   }
   if (previous?.fingerprint === fingerprint) {
     decisions.delete(id)
+    recovery?.dismissUncertainty?.()
   }
   publish(new Map(processing).set(id, { ask, scope, choice }))
   try {
@@ -191,11 +211,11 @@ export async function answerAssistantAsk(
     if (result.ok) {
       decisions.set(id, { fingerprint, recovery: null })
     } else if (result.outcomeUnknown) {
-      rememberUnknown(ask, scope, choice)
+      rememberUnknown(ask, scope, choice, dismissUncertainty)
     }
     return result
   } catch (error) {
-    rememberUnknown(ask, scope, choice)
+    rememberUnknown(ask, scope, choice, dismissUncertainty)
     throw error
   } finally {
     const next = new Map(processing)
