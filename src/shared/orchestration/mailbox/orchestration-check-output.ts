@@ -6,6 +6,7 @@ import { formatBotItemReportHint, type BotItemReportFact } from '../../bots/bot-
 import { BOT_ITEM_MAIL_SENDER } from '../../bots/bot-item-mail-sender'
 import { ORCHESTRATION_LEGACY_RUN_ID } from '../orchestration-rpc-contract'
 import { escapeTerminalControlCharacters } from '../../terminal/output/terminal-control-character-escape'
+import { orchestrationReplyCommand } from './orchestration-reply-command'
 
 export type OrchestrationMessageSummary = {
   id: string
@@ -185,11 +186,7 @@ function formatLegacyAwareCheckMessages(
         lines.push(`[${formatReportFollowUpLine(message.follow_up)}]`)
       } else if (!legacyReadOnly && message.from_handle !== BOT_ITEM_MAIL_SENDER) {
         const replyTarget = message.to_handle ?? checkedTerminal
-        const replyFrom =
-          replyTarget.startsWith('run:') || replyTarget.startsWith('dispatch:')
-            ? ''
-            : ` --from ${replyTarget}`
-        lines.push(`[Reply: orca orchestration reply --id ${message.id}${replyFrom} --body "..."]`)
+        lines.push(`[Reply: ${orchestrationReplyCommand('orca', message.id, replyTarget)}]`)
       }
       if (!legacyReadOnly && message.for_item) {
         lines.push(

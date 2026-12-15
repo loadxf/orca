@@ -25,6 +25,11 @@ import { queueClientItem } from '../../../../orchestration/federation/client-ask
 import type { ClientReplyPayload } from '../../../../../../shared/rpc-contract/orchestration/orchestration-peer-mail-params'
 import type { z } from 'zod'
 import { replySubject } from '../../../../../../shared/orchestration/mailbox/reply-subject'
+import { notifyForkBotsChanged } from '../../../../../fork-bots/fork-bots-changed'
+import {
+  approvedOutsideMail,
+  outsideMailDraftRefusal
+} from '../../../../../fork-assistant/assistant-draft-mail'
 
 const NOTHING_SENT = { effectsApplied: false } as const
 
@@ -66,6 +71,11 @@ export async function replyOverPeerMail(args: {
     const sender = peerMailSender(runtime, replier)
     // The answer's record and its queued reply commit together.
     runLifecycleWriteTransaction(db.db, 'peer_reply_with_answer', () => {
+      const draft = approvedOutsideMail.getStore()
+      const refusal = draft && outsideMailDraftRefusal(db, original, draft)
+      if (refusal) {
+        throw new OrchestrationError('request_mismatch', refusal, NOTHING_SENT)
+      }
       queuePeerMailReply(db, conversation.conversation_id, id, {
         senderLabel,
         fromAddress: replier,
@@ -79,6 +89,7 @@ export async function replyOverPeerMail(args: {
       })
       db.markAsRead([original.id], { kind: 'reply' })
     })
+    notifyForkBotsChanged()
     return recordReceiptBeforeNudge(
       args.recordMutationReceipt,
       { message: { id, subject }, to: original.from_handle },

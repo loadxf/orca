@@ -96,6 +96,12 @@ function rejectLifecycleGroupRecipient(type: string | undefined, to: string): vo
 export const ORCHESTRATION_SEND_HANDLER: Record<string, CommandHandler> = {
   'orchestration send': async (ctx) => {
     const { flags, client, cwd, json } = ctx
+    if (flags.has('chat') && flags.has('file')) {
+      throw new RuntimeClientError(
+        'invalid_argument',
+        '--file attaches files to item mail (--to bot:<name> --item <n>). Use --body-file <path> to send prepared text with --chat. Nothing was sent.'
+      )
+    }
     const type = getOptionalStringFlag(flags, 'type')
     const body = await readTextOrFileFlag(flags, cwd, 'body', false)
     // Older runtimes read '' as no body and complete the Task without its report.

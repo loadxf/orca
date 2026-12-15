@@ -115,11 +115,30 @@ describe('the assistant in a verified owner turn', () => {
     const [permissions] = waitingAsks(store)
     expect(permissions).toBeDefined()
     const id = permissions?.id
-    await expect(invoke('approveAsk', false, { id })).resolves.toMatchObject({ ok: false })
+    const inChat = { id, scope: { hostId: 'local', sessionId: WILLY } }
+    const reviewed = { ...inChat, version: permissions?.fingerprint }
+    await expect(invoke('approveAsk', false, reviewed)).resolves.toMatchObject({ ok: false })
     expect(update).not.toHaveBeenCalled()
-    await expect(invoke('approveAsk', true, { id })).resolves.toEqual({ ok: true })
+    expect(await invoke('listAsks', true, inChat.scope)).toMatchObject([{ id }])
+    expect(await invoke('listAsks', true, { hostId: 'local', sessionId: OUTSIDE })).toEqual([])
+    expect(await invoke('listAsks', true, { hostId: 'local', botId: FOREMAN_ID })).toEqual([])
+    expect(
+      await invoke('listAsks', true, { hostId: 'runtime:elsewhere', botId: WILLY_ID })
+    ).toEqual([])
+    expect(
+      invoke('declineAsk', true, { id, scope: { hostId: 'local', sessionId: OUTSIDE } })
+    ).toMatchObject({
+      ok: false
+    })
+    await expect(invoke('approveAsk', true, inChat)).resolves.toMatchObject({ ok: false })
+    const approving = invoke('approveAsk', true, reviewed)
+    expect(await invoke('listAsks', true, inChat.scope)).toMatchObject([
+      { id, status: 'running', decisionUnavailable: expect.any(String) }
+    ])
+    expect(invoke('declineAsk', true, inChat)).toMatchObject({ ok: false })
+    await expect(approving).resolves.toEqual({ ok: true })
     expect(update).toHaveBeenCalledExactlyOnceWith(WILLY_ID, { permissionMode: 'ask' })
-    await expect(invoke('approveAsk', true, { id })).resolves.toMatchObject({ ok: false })
+    await expect(invoke('approveAsk', true, reviewed)).resolves.toMatchObject({ ok: false })
 
     await expect(
       propose({ name: 'Decline this patch', permissionMode: 'auto' })
@@ -128,10 +147,12 @@ describe('the assistant in a verified owner turn', () => {
       result: { heldForOwner: { askId: expect.any(String) } }
     })
     const [pending] = waitingAsks(store)
-    expect(invoke('declineAsk', true, { id: pending?.id })).toEqual({ ok: true })
-    await expect(invoke('approveAsk', true, { id: pending?.id })).resolves.toMatchObject({
-      ok: false
+    expect(invoke('declineAsk', true, { id: pending?.id, scope: inChat.scope })).toEqual({
+      ok: true
     })
+    await expect(
+      invoke('approveAsk', true, { ...inChat, id: pending?.id, version: pending?.fingerprint })
+    ).resolves.toMatchObject({ ok: false })
     expect(update).toHaveBeenCalledTimes(1)
     for (const patch of [{ members: [] }, { addMembers: [] }, { slackMirror: false }]) {
       await expect(propose(patch)).resolves.toMatchObject({
@@ -580,17 +601,18 @@ describe('the assistant in a verified owner turn', () => {
     const [declined] = waitingAsks(store)
     const invoke = assistantAskIpc()
     expect(invoke('declineAsk', true, { id: declined?.id })).toEqual({ ok: true })
-    await expect(invoke('approveAsk', true, { id: declined?.id })).resolves.toMatchObject({
-      ok: false
-    })
+    await expect(
+      invoke('approveAsk', true, { id: declined?.id, version: declined?.fingerprint })
+    ).resolves.toMatchObject({ ok: false })
     expect(turn.opener.origin).toBeUndefined()
     await expect(call('bots.takeOver', request, WILLY)).resolves.toMatchObject({
       ok: true,
       result: { heldForOwner: { askId: expect.any(String) } }
     })
-    await expect(invoke('approveAsk', true, { id: waitingAsks(store)[0]?.id })).resolves.toEqual({
-      ok: true
-    })
+    const [pending] = waitingAsks(store)
+    await expect(
+      invoke('approveAsk', true, { id: pending?.id, version: pending?.fingerprint })
+    ).resolves.toEqual({ ok: true })
     expect(turn.opener).toMatchObject({ origin: 'took-over', tookOver: { goal: 'Review changes' } })
     const response = await startProjectWorker(WILLY, `id:${ASSIGNED}`)
     expect(launch, JSON.stringify(response)).toHaveBeenCalledExactlyOnceWith(

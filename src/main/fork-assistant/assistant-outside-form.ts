@@ -25,28 +25,132 @@ export const OUTSIDE_FORM_RULES = [
   'BEGIN NEED / END NEED: once, if a good draft needs more of your owner’s own data: "calendar", "tasks", or "messages with <email address>". Orca answers in this chat.'
 ].join('\n')
 
-const BLOCK = /^BEGIN (REPLY|NOTE|TASK|HANDOFF|NEED)[ \t]*([^\n]*)\n([\s\S]*?)\n?END \1[ \t]*$/gm
+const MARKER = /^(BEGIN|END) (REPLY|NOTE|TASK|HANDOFF|NEED)\b(.*)$/
+const MAX_BLOCK_LENGTH = 12_000
 
-export function readOutsideForm(text: string): OutsideForm {
-  const form: OutsideForm = { summary: '', notes: [], tasks: [] }
-  for (const match of text.matchAll(BLOCK)) {
-    const [, kind, label = '', body = ''] = match
-    const value = body.trim()
-    if (!value && kind !== 'NEED') {
+type Marker = {
+  opening: boolean
+  kind: string
+  label: string
+  start: number
+  end: number
+}
+
+function* outsideFormMarkers(text: string, privacyHold = false): Iterable<Marker> {
+  let fence: string | undefined
+  let openFenceForm: Marker | undefined
+  for (const line of text.matchAll(/([^\r\n]*)(\r\n|\n|$)/g)) {
+    const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line[1])
+    if (fence) {
+      if (marker?.[1]?.startsWith(fence) && !marker[2]?.trim()) {
+        fence = undefined
+        openFenceForm = undefined
+        continue
+      }
+      if (!privacyHold) {
+        continue
+      }
+    }
+    if (marker && !fence) {
+      fence = marker[1]
       continue
     }
-    if (kind === 'REPLY') {
-      form.reply = value
-    } else if (kind === 'NOTE') {
-      form.notes.push(value.replace(/\s+/g, ' '))
-    } else if (kind === 'TASK') {
-      form.tasks.push(value.replace(/\s+/g, ' '))
-    } else if (kind === 'HANDOFF' && label.trim()) {
-      form.handoff = { bot: label.trim(), text: value }
-    } else if (kind === 'NEED') {
-      form.need = (value || label).trim()
+    const form = MARKER.exec(privacyHold ? line[1].trimStart() : line[1])
+    if (form) {
+      const found = {
+        opening: form[1] === 'BEGIN',
+        kind: form[2],
+        label: form[3].trim(),
+        start: line.index,
+        end: line.index + line[0].length
+      }
+      if (fence) {
+        openFenceForm = found
+      } else {
+        yield found
+      }
     }
   }
-  form.summary = text.replace(BLOCK, '').trim()
+  if (openFenceForm) {
+    yield openFenceForm
+  }
+}
+
+/** A form marker is enough to keep outside connector text local, even when it cannot be approved. */
+export function hasOutsideFormIntent(text: string): boolean {
+  for (const _marker of outsideFormMarkers(text, true)) {
+    return true
+  }
+  return false
+}
+
+export function readOutsideForm(text: string): OutsideForm {
+  const markers = [...outsideFormMarkers(text)]
+  const markerCounts = new Map<string, number>()
+  for (const { kind } of markers) {
+    markerCounts.set(kind, (markerCounts.get(kind) ?? 0) + 1)
+  }
+  const form: OutsideForm = { summary: '', notes: [], tasks: [] }
+  const summary: string[] = []
+  let keptFrom = 0
+  let open: Marker | undefined
+  let depth = 0
+  let nested = false
+  for (const marker of markers) {
+    if (marker.opening) {
+      if (open) {
+        nested = true
+      } else {
+        open = marker
+        nested = false
+      }
+      depth += 1
+      continue
+    }
+    if (!open || --depth > 0) {
+      continue
+    }
+    const start = open
+    open = undefined
+    if (nested || start.kind !== marker.kind || marker.label) {
+      continue
+    }
+    const value = text.slice(start.end, marker.start).replace(/\r?\n$/, '')
+    summary.push(text.slice(keptFrom, start.start))
+    keptFrom = marker.end
+    if (value.length > MAX_BLOCK_LENGTH || (!value.trim() && start.kind !== 'NEED')) {
+      continue
+    }
+    const unambiguous = markerCounts.get(start.kind) === 2
+    switch (start.kind) {
+      case 'REPLY':
+        if (unambiguous && !start.label) {
+          form.reply = value
+        }
+        break
+      case 'HANDOFF':
+        if (unambiguous && start.label) {
+          form.handoff = { bot: start.label, text: value }
+        }
+        break
+      case 'NOTE':
+        if (!start.label) {
+          form.notes.push(value.trim().replace(/\s+/g, ' '))
+        }
+        break
+      case 'TASK':
+        if (!start.label) {
+          form.tasks.push(value.trim().replace(/\s+/g, ' '))
+        }
+        break
+      case 'NEED':
+        if (unambiguous && (value.trim() || start.label)) {
+          form.need = value.trim() || start.label
+        }
+        break
+    }
+  }
+  summary.push(text.slice(keptFrom))
+  form.summary = summary.join('').trim()
   return form
 }

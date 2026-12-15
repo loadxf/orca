@@ -22,6 +22,7 @@ import type { RpcEnvelopeMeta, RpcFailure, RpcSuccess } from '../core'
 import { OrchestrationError } from '../../orchestration/orchestration-error'
 import { RUNTIME_PASSTHROUGH_CODES } from '../runtime-passthrough-codes'
 import { CONNECTOR_ACT_ERROR_CODES } from '../../../../shared/connector-action-contract'
+import { ConnectorActError } from '../methods/connector-act-errors'
 import { BOTS_DISABLED_CODE } from '../../../../shared/bots-switch'
 import { ORCHESTRATION_SESSION_CALLER_ERROR_CODES } from '../../../../shared/orchestration/orchestration-session-caller-codes'
 import { ORCHESTRATION_FEDERATION_ERROR_CODES } from '../../../../shared/orchestration/orchestration-federation-error-codes'
@@ -186,7 +187,7 @@ export function mapRuntimeError(id: string, meta: RpcEnvelopeMeta, error: unknow
   if (isAgentSessionRefusalError(error)) {
     return agentSessionRefusalErrorResponse(id, meta, error)
   }
-  if (error instanceof BotItemError) {
+  if (error instanceof BotItemError || error instanceof ConnectorActError) {
     return errorResponse(id, meta, error.code, message, error.data)
   }
   if (error instanceof AgentConversationRefusal) {

@@ -13,6 +13,7 @@ import { assertAssistantSettingsCaller } from '../../fork-assistant/assistant-se
 import { assertAssistantOwnSettingsCaller } from '../../fork-assistant/assistant-own-settings-gate'
 import {
   assertNotFromOutsideChat,
+  isAssistantOutsideChat,
   outsideChatCandidates
 } from '../../fork-assistant/assistant-chat-kind'
 import {
@@ -23,6 +24,7 @@ import {
   resolveAssistantOwnerTurn,
   ownerTurnRoute
 } from '../../fork-assistant/assistant-owner-turn'
+import { isOutsideAssistantOwnerToolCall } from '../../fork-assistant/assistant-outside-tool-call'
 import { assertMayReadAssistant } from '../../fork-assistant/assistant-read-guard'
 import { assertMayTypeIntoAssistantChat } from '../../fork-assistant/assistant-chat-inbox'
 import { assertAssistantActsAsItself } from '../../fork-assistant/assistant-acts-as'
@@ -142,9 +144,37 @@ export function guardedRpcCallContext(
   if (!candidate) {
     assertAssistantSettingsCaller(request.method, request.params, context)
   }
-  assertNotFromOutsideChat(outsideChatCandidates(request, context), (id) =>
-    runtime.bots.list().some((bot) => bot.chatSessionId === id)
-  )
+  const outside = outsideChatCandidates(request, context)
+  const isHome = (id: string) => runtime.bots.list().some((bot) => bot.chatSessionId === id)
+  if (caller.kind === 'bot' && isAssistantOutsideChat(caller.sessionId, undefined, isHome)) {
+    return isOutsideAssistantOwnerToolCall(request, context).then((proved) => {
+      assertNotFromOutsideChat(
+        proved ? outside.filter((id) => id !== caller.sessionId) : outside,
+        isHome
+      )
+      return afterOutsideGuard(request, context, params, {
+        candidate,
+        scopedTask,
+        hasGoogleFlow: googleFlow !== undefined
+      })
+    })
+  }
+  assertNotFromOutsideChat(outside, isHome)
+  return afterOutsideGuard(request, context, params, {
+    candidate,
+    scopedTask,
+    hasGoogleFlow: googleFlow !== undefined
+  })
+}
+
+function afterOutsideGuard(
+  request: RpcRequest,
+  context: RpcContext,
+  params: unknown,
+  admission: { candidate: boolean; scopedTask: boolean; hasGoogleFlow: boolean }
+): RpcContext | Promise<RpcContext> {
+  const { candidate, scopedTask, hasGoogleFlow } = admission
+  const caller = forkCallerOf(context)
   const waitForIntegrationAdmission = candidate && isWillyIntegrationAction(request.method)
   const privateHostedPoll =
     request.method === 'bots.connect.wait' &&
@@ -162,7 +192,7 @@ export function guardedRpcCallContext(
       typeof params.flowId === 'string' &&
       verifiedHostedSetupStatus(context, params.flowId, 'local')) ||
     ((request.method === 'google.signIn.wait' || request.method === 'google.signIn.cancel') &&
-      (googleFlow !== undefined || googleProviderCheckOwner(context) !== undefined))
+      (hasGoogleFlow || googleProviderCheckOwner(context) !== undefined))
   if (!waitForIntegrationAdmission && !privateProviderPoll) {
     noteAssistantOutsideRead(request, context)
   }

@@ -53,6 +53,7 @@ import { acpInstructionsWithVisuals, visualsByInstructions } from './acp-visuals
 import { withAcpToolFreeFolder } from '../session/acp-tool-free-run'
 import { withoutCallerIdentity } from '../../runtime/agent-session/environment/structured-session-child-env'
 import { isolatesAssistantAcpLaunch } from '../../fork-assistant/assistant-owner-input'
+import { isolatesOutsideAssistantContext } from '../../fork-assistant/assistant-outside-owner-launch'
 
 /** The environment a launch's process gets; see `AcpLaunchSpec.sharedToolProcess`. */
 export function acpProcessEnvironment(
@@ -307,7 +308,9 @@ export function acpStructuredLaunchPart(
         ...(mcpServers.length > 0 ? { mcpServers } : {}),
         ...(toolsKey ? { toolsKey } : {}),
         // A token this app's tool relay issued for this run ends with it, so the agent does too.
-        ...(tools.appBound || isolated ? { appBoundGrants: true as const } : {}),
+        ...(tools.appBound || isolated || isolatesOutsideAssistantContext(record)
+          ? { appBoundGrants: true as const }
+          : {}),
         ...(model ? { launchModel: model } : {}),
         ...(launchedVersion ? { version: launchedVersion } : {}),
         ...(movedHome ? { launchedAccountHome: movedHome } : {}),

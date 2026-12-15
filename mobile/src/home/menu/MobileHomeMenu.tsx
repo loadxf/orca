@@ -65,10 +65,21 @@ export function MobileHomeMenu(props: {
   const topChrome = useTopChromeSpace({ acrossArea: true })
   const band = topChrome.space
   const recent = useMemo(() => recentChatRows(data.agentList), [data.agentList])
-  const { bots, agentsNeedingYou, activeAgents, sortedHosts, hostStates, worktreeInfo } = data
+  const {
+    bots,
+    agentsNeedingYou,
+    chatApprovals,
+    activeAgents,
+    sortedHosts,
+    hostStates,
+    worktreeInfo
+  } = data
   const counts = useMemo((): HomeMenuCounts => {
     // A bot's own chats and its workers count once, in its row's Needs you.
-    const chatsOutsideBots = needsMeChats({ agentsNeedingYou, bots, worktreeInfo }).length
+    const chatsOutsideBots = needsMeChats({ agentsNeedingYou, bots, worktreeInfo }).reduce(
+      (total, chat) => total + (chatApprovals.get(chat.key)?.promptIds.length ?? 1),
+      0
+    )
     return {
       needsMe: bots.needsYou + chatsOutsideBots,
       bots: bots.rows.length,
@@ -76,7 +87,7 @@ export function MobileHomeMenu(props: {
       computers: sortedHosts.length,
       online: sortedHosts.filter((host) => hostStates[host.id] === 'connected').length
     }
-  }, [bots, agentsNeedingYou, activeAgents, sortedHosts, hostStates, worktreeInfo])
+  }, [bots, agentsNeedingYou, chatApprovals, activeAgents, sortedHosts, hostStates, worktreeInfo])
 
   // Back closes search before it leaves the menu.
   useEffect(() => {
@@ -200,6 +211,7 @@ export function MobileHomeMenu(props: {
             )}
             <MobileHomeMenuRows
               counts={counts}
+              desktopReviewPending={data.desktopReviewPending}
               selected={props.selectedPage ?? null}
               onOpen={props.onOpenPage}
               onOpenTasks={props.onOpenTasks}

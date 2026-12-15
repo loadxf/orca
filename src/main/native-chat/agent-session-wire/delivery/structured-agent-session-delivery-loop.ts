@@ -18,11 +18,10 @@ import { structuredAgentSessionCommandRunning } from '../operations/structured-a
 import type { StructuredAgentSessionStartReadiness } from '../startup/structured-agent-session-start-readiness'
 import { holdRestartedStructuredAgentSessionSends } from '../termination/structured-agent-session-host-lifetime'
 import { structuredAgentSessionEndedChildFailure } from '../termination/structured-agent-session-ended-child-failure'
-import { waitsForCodexTurnOptions } from '../options/structured-agent-session-message-options'
 import { sameProviderChild } from '../host/structured-agent-session-provider-child'
 import { DeliveryProgress } from './structured-agent-session-delivery-progress'
 import { selectableStructuredSubmission } from './structured-agent-session-input-selection'
-import { agentJournalSubmissionKey } from '../../../../shared/agent-session/journal/agent-session-journal-item-key'
+import { providerHandoverReadiness } from './structured-agent-session-outgrown-retirement'
 
 type Prepared =
   | 'stop'
@@ -270,28 +269,18 @@ export class StructuredAgentSessionDeliveryLoop {
     if (!next) {
       return this.stop(sessionId)
     }
-    if (waited) {
-      // Verify awaited-child identity before rechecking launch permissions.
-      await this.deps.retireOutgrownChild(sessionId, undefined, next)
-      if (session.child !== awaitedChild) {
-        return 'continue'
-      }
-    }
-    if (
-      (await this.deps.holdsForCleanProvider?.(sessionId, awaitedChild, next, () =>
-        session.journal.reads.itemBody(agentJournalSubmissionKey(next.clientMessageId))
-      )) ||
-      (await waitsForCodexTurnOptions(
-        this.deps.record(sessionId),
-        session.journal,
-        next,
-        awaitedChild,
-        this.deps.adapter
-      ))
-    ) {
+    const readiness = await providerHandoverReadiness(this.deps, {
+      sessionId,
+      session,
+      child: awaitedChild,
+      next,
+      waited,
+      clientMessageId
+    })
+    if (readiness === 'stop') {
       return this.stop(sessionId)
     }
-    if (session.child !== awaitedChild) {
+    if (readiness === 'continue' || session.child !== awaitedChild) {
       return 'continue'
     }
     const pending = await beginStructuredAgentSessionInputHandover(

@@ -1,20 +1,120 @@
 // Plan 13: an ask-first command called by the assistant does nothing and creates an ask; the same
 // ask twice is one; an answer is taken once.
 import { describe, expect, it } from 'vitest'
+import { mkdtemp, rm, rmdir } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { ForkStore } from '../fork-store/fork-store'
 import { setForkCaller, type ForkCaller } from '../fork-bots/fork-caller'
 import {
   DESKTOP_RPC_CALLER,
   LOCAL_CLI_RPC_CALLER
 } from '../runtime/rpc/callers/rpc-caller-identity'
-import type { AssistantAsk } from '../../shared/fork-assistant/assistant-asks'
+import { askMatchesScope, type AssistantAsk } from '../../shared/fork-assistant/assistant-asks'
 import { askFirstRule, holdForOwner, holdsForOwner } from './assistant-ask-hold'
 import { ASK_FIRST_COMMANDS } from './ask-first-commands'
-import { claimAsk, queueAsk, readAsks, waitingAsks } from './assistant-ask-store'
+import {
+  ASK_CHECK_OUTCOME,
+  claimAsk,
+  finishAsk,
+  markAskChecked,
+  queueAsk,
+  readAsks,
+  reviewAsks,
+  waitingAsks
+} from './assistant-ask-store'
 import { runApprovedAsk } from './assistant-ask-run'
 import { readActivity } from './assistant-activity'
 
 type SendParams = { to: string }
+
+it('keeps a live claim exclusive and persists a check-first outcome after reopening its store', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'orca-approval-restart-'))
+  const file = join(directory, 'fork.json')
+  const makeAsk = (sessionId: string) => ({
+    method: 'test.send',
+    kind: 'send-outside',
+    summary: 'Send a test',
+    params: { to: 'Dispatch' },
+    chatSessionId: sessionId,
+    origin: { hostId: 'local' as const, botId: 'bot-a', sessionId }
+  })
+  try {
+    const store = await ForkStore.load(file)
+    const first = queueAsk(makeAsk('chat-a'), store).ask
+    const duplicate = queueAsk(makeAsk('chat-b'), store).ask
+    expect(claimAsk(first.id, 'approve', store)?.status).toBe('running')
+    await store.flush()
+    expect(
+      reviewAsks(store).find(({ id }) => id === duplicate.id)?.decisionUnavailable
+    ).toBeTruthy()
+    const farFuture = first.createdAt + 30 * 86_400_000
+    expect(queueAsk(makeAsk('chat-a'), store, farFuture).repeat).toBe('running')
+    expect(claimAsk(duplicate.id, 'approve', store)).toBeNull()
+
+    const reopened = await ForkStore.load(file)
+    expect(queueAsk(makeAsk('chat-a'), reopened).repeat).toBe('interrupted')
+    expect(reviewAsks(reopened)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: first.id,
+          status: 'interrupted',
+          decisionUnavailable: ASK_CHECK_OUTCOME
+        }),
+        expect.objectContaining({
+          id: duplicate.id,
+          status: 'waiting',
+          decisionUnavailable: ASK_CHECK_OUTCOME
+        })
+      ])
+    )
+    expect(claimAsk(duplicate.id, 'approve', reopened)).toBeNull()
+    await reopened.flush()
+    expect(readAsks(await ForkStore.load(file)).find(({ id }) => id === first.id)?.outcome).toBe(
+      ASK_CHECK_OUTCOME
+    )
+    expect(markAskChecked(first.id, first.fingerprint, () => true, reopened)).toBe(true)
+    await reopened.flush()
+    const checked = await ForkStore.load(file)
+    expect(Object.fromEntries(readAsks(checked).map(({ id, status }) => [id, status]))).toEqual({
+      [first.id]: 'checked',
+      [duplicate.id]: 'stale'
+    })
+    expect(claimAsk(duplicate.id, 'approve', checked)).toBeNull()
+    const fresh = queueAsk(makeAsk('chat-b'), checked)
+    expect(fresh).toMatchObject({ repeat: null, ask: { status: 'waiting' } })
+    expect(fresh.ask.id).not.toBe(duplicate.id)
+    await checked.flush()
+  } finally {
+    await rm(file, { force: true })
+    await rmdir(directory)
+  }
+})
+
+it('remembers only the declined draft body and keeps later versions exclusive at the destination', () => {
+  const store = ForkStore.inMemory()
+  const add = (text: string, sequence: number) =>
+    queueAsk(
+      {
+        method: 'assistant.outsideReply',
+        kind: 'send-outside',
+        summary: 'Reply to dispatch',
+        params: { text },
+        chatSessionId: 'chat-a',
+        origin: { hostId: 'local', botId: 'bot-a', sessionId: 'chat-a' },
+        draftTurn: { epoch: 'e', sequence, turnId: `t-${sequence}`, destinationKey: 'msg_dispatch' }
+      },
+      store
+    )
+  const old = add('Pickup at noon.', 10).ask
+  expect(claimAsk(old.id, 'decline', store)?.status).toBe('declined')
+  expect(add('Pickup at noon.', 11)).toMatchObject({ ask: { id: old.id }, repeat: 'declined' })
+  const next = add('Pickup at 1 PM.', 12).ask
+  expect(next.id).not.toBe(old.id)
+  expect(next.fingerprint).not.toBe(old.fingerprint)
+  expect(claimAsk(next.id, 'approve', store)?.params).toEqual({ text: 'Pickup at 1 PM.' })
+  expect(add('Pickup at 2 PM.', 13)).toMatchObject({ ask: { id: next.id }, repeat: 'running' })
+})
 
 let targetNow = 'v1'
 holdsForOwner('test.send', {
@@ -83,6 +183,43 @@ describe('asking first', () => {
     expect(claimAsk(id, 'approve', store)).toBeNull()
     const after = await call(store, assistant)
     expect(after.held?.heldForOwner.message).toContain('declined')
+  })
+
+  it('keeps equal requests in each own scope and only claims one effect', () => {
+    const store = ForkStore.inMemory()
+    const add = (botId: string, sessionId: string, to = 'Dana') =>
+      queueAsk(
+        {
+          method: 'test.send',
+          kind: 'send-outside',
+          summary: 'Send a test',
+          params: { to },
+          chatSessionId: sessionId,
+          origin: { hostId: 'local', botId, sessionId }
+        },
+        store
+      ).ask
+    const visible = (botId: string, sessionId: string) =>
+      waitingAsks(store)
+        .filter((ask) => askMatchesScope(ask, { botId, sessionId }, null, null))
+        .map((ask) => ask.id)
+    const first = add('assistant', 'chat-a')
+    const second = add('assistant', 'chat-b')
+    const third = add('builder', 'chat-c')
+    expect(visible('assistant', 'chat-a')).toEqual([first.id])
+    expect(visible('assistant', 'chat-b')).toEqual([second.id])
+    expect(visible('builder', 'chat-c')).toEqual([third.id])
+    expect(add('assistant', 'chat-b').id).toBe(second.id)
+    expect(claimAsk(second.id, 'approve', store)?.id).toBe(second.id)
+    expect(claimAsk(first.id, 'approve', store)).toBeNull()
+    expect(claimAsk(third.id, 'decline', store)?.status).toBe('declined')
+    finishAsk(second.id, 'done', 'Sent', store)
+    expect(waitingAsks(store)).toEqual([])
+    const fourth = add('assistant', 'chat-a', 'Pat')
+    const fifth = add('builder', 'chat-c', 'Pat')
+    expect(claimAsk(fourth.id, 'decline', store)?.id).toBe(fourth.id)
+    expect(claimAsk(fifth.id, 'approve', store)).toBeNull()
+    expect(add('builder', 'chat-d', 'Pat').status).toBe('declined')
   })
 
   it('runs an approved ask once as stored, and not at all when its target changed', async () => {

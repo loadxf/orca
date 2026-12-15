@@ -144,6 +144,15 @@ function formatCommandFlagHelp(flag: string, commandPath: string[]): string {
   if (command === 'orchestration worker-list' && flag === 'terminal-state') {
     return '--terminal-state <state> Terminal accounting filter: active, reclaimable, retained, release_pending, release_unknown, or released'
   }
+  if (
+    (command === 'orchestration send' || command === 'orchestration reply') &&
+    flag === 'body-file'
+  ) {
+    return '--body-file <path|->  Read UTF-8 message text from a file or stdin'
+  }
+  if (command === 'orchestration send' && flag === 'file') {
+    return '--file <path>          Attach a file to bot item mail with --item, incompatible with --chat'
+  }
   if (command.startsWith('orchestration ') && flag === 'full') {
     return '--full                 Print the full record Orca returned instead of the concise view'
   }

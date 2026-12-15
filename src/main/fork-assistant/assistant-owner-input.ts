@@ -5,7 +5,6 @@ import type {
 } from '../../shared/agent-session/journal/agent-session-journal-types'
 import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/agent-session-record'
 import { agentJournalSubmissionKey } from '../../shared/agent-session/journal/agent-session-journal-item-key'
-import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
 import { BoundedMap } from '../../shared/collections/bounded-map'
 import { typedInOrcaByOwner } from '../bots/bot-typed-in-orca'
 import { forkCallerTokens, type ForkCallerGrant } from '../fork-bots/fork-caller-tokens'
@@ -20,11 +19,19 @@ import { assistantBotId } from './assistant-mark'
 import { WILLY_BOT_ID } from './willy-owner-identity'
 import { willyDelegation } from './willy-delegation'
 import { cleanWillyLaunch, taintedOwnerOpening } from './willy-clean-provider-context'
+import {
+  isolatesAssistantProvider,
+  isolatesOutsideAssistantContext,
+  noteOutsideAssistantOwnerInput,
+  outsideAssistantLaunchMode,
+  outsideOwnerLaunch
+} from './assistant-outside-owner-launch'
 
 import {
   consumeAssistantMailInput,
   recordedSend,
   rememberReceiptedOwnerInput,
+  selectOutsideAssistantInput,
   type AssistantInputSend,
   type AssistantInputStore
 } from './assistant-input-sends'
@@ -65,6 +72,7 @@ export function assistantProviderInputHooks(
       if (
         !Number.isFinite(assistantChatTaintTime(sessionId)) ||
         !record ||
+        isolatesOutsideAssistantContext(record) ||
         child.startedFor === next.clientMessageId ||
         !usesAssistantProviderCredentials(record)
       ) {
@@ -79,21 +87,10 @@ export function assistantProviderInputHooks(
   }
 }
 
-/** Windows Codex has a dedicated app-server. ACP also has to confirm an actual Antigravity spawn. */
-export function hasWillyProviderFence(provider: string | undefined): boolean {
-  return (
-    provider === 'claude' ||
-    provider === 'antigravity' ||
-    (process.platform === 'win32' && provider === 'codex')
-  )
-}
+export { hasAssistantProviderFence as hasWillyProviderFence } from './assistant-outside-owner-launch'
 
 export function usesAssistantProviderCredentials(record: AgentSessionRecord): boolean {
-  if (
-    record.location.executionHostId !== LOCAL_EXECUTION_HOST_ID ||
-    record.location.wslDistro ||
-    !hasWillyProviderFence(record.provider)
-  ) {
+  if (!isolatesAssistantProvider(record)) {
     return false
   }
   const bot = forkBotOfSession(record.sessionId)
@@ -101,8 +98,12 @@ export function usesAssistantProviderCredentials(record: AgentSessionRecord): bo
     !!bot &&
     ((!bot.agent && bot.botId === assistantBotId()) ||
       willyDelegation()?.forSession(record.sessionId) !== undefined) &&
-    recordedAssistantChatKind(record.sessionId) !== 'outside'
+    (recordedAssistantChatKind(record.sessionId) !== 'outside' || !!outsideOwnerLaunch(record))
   )
+}
+
+export function assistantProviderLaunchAppBound(record: AgentSessionRecord): boolean {
+  return usesAssistantProviderCredentials(record) || isolatesOutsideAssistantContext(record)
 }
 
 export function isolatesAssistantAcpLaunch(record: AgentSessionRecord): boolean {
@@ -110,12 +111,16 @@ export function isolatesAssistantAcpLaunch(record: AgentSessionRecord): boolean 
 }
 
 export function bindAssistantProviderLaunch(record: AgentSessionRecord, spawnToken: string): void {
-  if (record.lease.reservedSpawnToken === spawnToken && usesAssistantProviderCredentials(record)) {
+  const owner = usesAssistantProviderCredentials(record)
+  if (
+    record.lease.reservedSpawnToken === spawnToken &&
+    (owner || isolatesOutsideAssistantContext(record))
+  ) {
     forkCallerTokens.bindProviderLaunch(
       record.sessionId,
       record.lease.runtimeFence,
       spawnToken,
-      record.provider === 'antigravity'
+      !owner || record.provider === 'antigravity'
     )
   }
 }
@@ -127,6 +132,10 @@ export async function assistantInputNeedsNewProvider(
   submission: AgentJournalSubmission,
   body: AgentJournalMessageItem
 ): Promise<boolean> {
+  if (isolatesOutsideAssistantContext(record)) {
+    const owner = await selectOutsideAssistantInput(store, record, submission, body)
+    return outsideAssistantLaunchMode(record, submission, owner) === 'replace'
+  }
   if (
     child.startedFor === submission.clientMessageId ||
     !usesAssistantProviderCredentials(record)
@@ -171,14 +180,21 @@ export function noteAssistantProviderInput(
   }
   usedProviders.add(child)
   const operationId = submission.clientMessageId
+  const record = store.getRecord(sessionId)
+  const outside = record && isolatesOutsideAssistantContext(record)
+  const launch = outside ? outsideOwnerLaunch(record) : undefined
+  const taintAt = assistantChatTaintTime(sessionId)
+  if (outside && (launch?.operationId !== operationId || launch.taintAt !== taintAt)) {
+    return
+  }
   const send =
     body && child.startedFor === operationId && recordedSend(store, sessionId, submission, body)
-  const taintAt = assistantChatTaintTime(sessionId)
   if (
     !send ||
     (!fresh && (send.localOwner || send.grant)) ||
     (send.localOwner &&
       Number.isFinite(taintAt) &&
+      !outside &&
       cleanWillyLaunch(sessionId, spawnToken) !== taintAt) ||
     (!send.localOwner && assistantChatTainted(sessionId))
   ) {
@@ -204,6 +220,9 @@ export function noteAssistantProviderInput(
     spawnToken,
     taintAt
   })
+  if (outside) {
+    noteOutsideAssistantOwnerInput(sessionId, agentJournalSubmissionKey(operationId))
+  }
 }
 
 export function assistantProviderInput(

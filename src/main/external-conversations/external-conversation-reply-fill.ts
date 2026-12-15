@@ -18,6 +18,10 @@ import { isSlackDirectMessage } from '../../shared/connectors/slack-direct-messa
 import type { EmptyTurnRetry } from './external-conversation-reply-empty-retry'
 import type { AgentJournalMessageItem } from '../../shared/agent-session/journal/agent-session-journal-types'
 import { agentJournalSubmissionKey } from '../../shared/agent-session/journal/agent-session-journal-item-key'
+import {
+  holdsConnectorDraft,
+  recordHeldConnectorForm
+} from '../fork-assistant/assistant-outside-connector-form'
 
 export type EndedTurnReplies = {
   sessionId: string
@@ -103,6 +107,9 @@ export function conversationReplyFill(
     if (!store || turn.stamps.length === 0) {
       return { covered: new Set(), paused: false }
     }
+    const form = [turn.prose, turn.earlierProse].find(
+      (prose) => typeof prose === 'string' && holdsConnectorDraft(turn.sessionId, prose)
+    )
     const order = new Map<string, number>()
     const ownerAsked = new Set<string>()
     for (const stamp of turn.stamps) {
@@ -141,14 +148,20 @@ export function conversationReplyFill(
     const own = rows.filter(
       (row) => !row.fill && (claimedHere(row) || (row.claimMessageId === undefined && !row.cut))
     )
+    if (form && own.length > 0) {
+      recordHeldConnectorForm(turn.sessionId, form)
+    }
     const paused =
-      turn.outcome === 'failure' && turn.failure?.category === 'usage_limit' && own.length > 0
+      !form &&
+      turn.outcome === 'failure' &&
+      turn.failure?.category === 'usage_limit' &&
+      own.length > 0
         ? await pause?.(turn, own)
         : false
     if (paused) {
       return { covered, paused: true, ...paused }
     }
-    if (await retry?.hold(turn, own)) {
+    if (!form && (await retry?.hold(turn, own))) {
       return { covered, paused: false }
     }
     // No retry asks again: words before the last tool answer, except where the chat posted its own,
@@ -196,10 +209,12 @@ export function conversationReplyFill(
     const fills: JournalConnectorReplyFill[] = []
     for (const row of own) {
       const conversation = JSON.stringify([row.account, row.conversation])
-      const { outcome, prose } = connectorReplyTurnOutcome({
-        ...answeredIn(row),
-        silencedWhole: silencedWhole.get(conversation) === true
-      })
+      const { outcome, prose } = form
+        ? { outcome: 'quiet' as const, prose: undefined }
+        : connectorReplyTurnOutcome({
+            ...answeredIn(row),
+            silencedWhole: silencedWhole.get(conversation) === true
+          })
       const answerDeliveryId = answers.get(conversation) ?? row.deliveryId
       fills.push({
         account: row.account,
@@ -210,7 +225,7 @@ export function conversationReplyFill(
         turnItemId: turn.turnItemId,
         ...(prose ? { prose: capAnswer(prose, JOURNAL_CONNECTOR_REPLY_PROSE_BYTES) } : {}),
         ...(outcome === 'failed' && turn.failure ? { failure: turn.failure } : {}),
-        ...(turn.links.length > 0 ? { links: turn.links } : {}),
+        ...(!form && turn.links.length > 0 ? { links: turn.links } : {}),
         ...(outcome === 'answered' && turn.tookMs !== undefined ? { tookMs: turn.tookMs } : {}),
         ...(outcome === 'no_answer' && turn.toolsRan ? { toolsRan: true as const } : {}),
         ...(turn.turnStartedAt === undefined ? {} : { turnStartedAt: turn.turnStartedAt })

@@ -1,7 +1,32 @@
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
+import * as assistantChatKind from '../fork-assistant/assistant-chat-kind'
 import type { ExternalConversationLink } from '../../shared/connectors/external-conversation-link'
 import type { EndedChatTurn } from './external-conversation-ended-turn'
-import { legacyTurnWords } from './external-conversation-turn-ends'
+import { legacyTurnWords, turnReply } from './external-conversation-turn-ends'
+
+it('keeps a partial private form out of legacy replies even without a recorded asker', () => {
+  const outside = vi.spyOn(assistantChatKind, 'isAssistantOutsideChat').mockReturnValue(true)
+  const link: ExternalConversationLink = {
+    source: 'slack',
+    externalId: 'T0TEAM:C0CHANNEL:1.0:U0BOT',
+    sessionId: 'chat-1',
+    agent: 'claude',
+    paneKey: 'pane',
+    bot: { kind: 'bot-chat', botId: 'bot-1' },
+    createdAt: 0
+  }
+  try {
+    const privateTurn = { lastAssistantMessage: 'BEGIN TASK\nPrivate internal note.' }
+    const ordinaryTurn = { lastAssistantMessage: 'The pickup is confirmed.' }
+    expect(turnReply(link, privateTurn)).toBeUndefined()
+    expect(
+      legacyTurnWords(privateTurn, link, 'not-covered', privateTurn.lastAssistantMessage)
+    ).toBeNull()
+    expect(turnReply(link, ordinaryTurn)).toBe(ordinaryTurn.lastAssistantMessage)
+  } finally {
+    outside.mockRestore()
+  }
+})
 
 it('posts a legacy Slack answer only for the owner’s confirmed DM', () => {
   const conversation = { source: 'slack' as const, externalId: 'T0TEAM:D0OWNER:D0OWNER:U0BOT' }

@@ -90,7 +90,6 @@ function observeWorkerApprovals(
       const attempt = ++generation
       const live = () => feeds.get(key) === held && generation === attempt
       let pending: NativeChatWorkerApproval[] | undefined
-      // Keeps the cards it has: the next stream sends the current list as soon as it opens.
       const lose = (error?: unknown): void => {
         if (!live()) {
           return
@@ -98,6 +97,8 @@ function observeWorkerApprovals(
         generation += 1
         close?.()
         close = undefined
+        held.received = held.receipts
+        publish(held)
         const code =
           typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined
         if (code !== 'method_not_found' && code !== 'forbidden') {

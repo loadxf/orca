@@ -54,7 +54,7 @@ export const ORCHESTRATION_COMMAND_SPECS: CommandSpec[] = [
     path: ['orchestration', 'send'],
     summary: 'Send an inter-agent message',
     usage:
-      'orca orchestration send --subject <text> [--to <run:id|dispatch:id|bot:name|legacy_handle>] [--chat <id|new> | --item <n> [--file <path>]...] [--on <server> | --on-client <computer>] [--run <run_id>] [--from <handle>] [--body <text> | --body-file <path|->] [--type <type>] [--priority <level>] [--thread-id <id>] [--payload <json>] [--task-id <id>] [--dispatch-id <id>] [--outcome <succeeded|failed>] [--files-modified <csv>] [--report-path <path>] [--phase <text>] [--retry-request <id>] [--json]',
+      'orca orchestration send --subject <text> [--to <run:id|dispatch:id|bot:name|orca_session_id:id|legacy_handle>] [--chat <id|new> | --item <n> [--file <path>]...] [--on <server> | --on-client <computer>] [--run <run_id>] [--from <handle>] [--body <text> | --body-file <path|->] [--type <type>] [--priority <level>] [--thread-id <id>] [--payload <json>] [--task-id <id>] [--dispatch-id <id>] [--outcome <succeeded|failed>] [--files-modified <csv>] [--report-path <path>] [--phase <text>] [--retry-request <id>] [--json]',
     allowedFlags: [...GLOBAL_FLAGS, ...ORCHESTRATION_SEND_FLAGS],
     identityFlagRoles: { from: 'caller' },
     repeatableFlags: ['file'],
@@ -72,7 +72,8 @@ export const ORCHESTRATION_COMMAND_SPECS: CommandSpec[] = [
       'Use --to dispatch:<id> for attempt-specific coordinator guidance; Orca durably relays it to a connected worker server.',
       'A worker_done with the active task/dispatch IDs completes that task only from the dispatched pane. When stable pane identity is unavailable, the sender handle must exactly match the dispatch assignee; injected preambles include the correct --from value.',
       'Prefer --task-id/--dispatch-id/etc. over raw --payload JSON in worker commands; PowerShell strips JSON quotes easily.',
-      'For a long or multi-line body, write it to a file and pass --body-file <path> (or - for stdin); the CLI reads it on this computer, so no shell quoting applies.',
+      'For a long or multiline body, pass --body-file <path> (or - for stdin). The CLI reads the body on this computer, so the text does not need shell quoting.',
+      'For text such as a sanitized chat excerpt, use --body-file alongside --chat. The --file flag attaches files to bot item mail with --item and cannot be used with --chat.',
       '--on <server> mails a terminal or chat agent on a paired server (--to term_… or orca_session_id:…). Your own Orca carries it, and replies come back to your own check. From an agent, --environment runs the command on that server and delivers no mail.',
       "--on-client <computer> mails a bot on a computer paired to this Orca (--to bot:<id>), as `orca bot list` or its mention in your chat names it; its reply comes back to your own check. A bot that computer does not always let this Orca ask needs its owner's OK or declines. The send fails at once if Orca cannot identify that computer."
     ]
@@ -122,7 +123,8 @@ export const ORCHESTRATION_COMMAND_SPECS: CommandSpec[] = [
     allowedFlags: [...GLOBAL_FLAGS, ...REPLY_FLAGS],
     identityFlagRoles: { from: 'caller' },
     notes: [
-      'A reply to mail from an agent on another server goes back to that server by itself; no flag is needed.'
+      'Reply from the chat or terminal that received the mail and let Orca identify you. In a bot chat, omit --from. The reply goes back to the sender of the message ID you give, including on another server.',
+      'Use --body-file <path|-> for multiline reply text, including sanitized excerpts. Pass either --body or --body-file.'
     ]
   },
   {

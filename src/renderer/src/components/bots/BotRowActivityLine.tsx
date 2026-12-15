@@ -8,6 +8,7 @@ import { useWorktreeActivityStatus } from '@/components/sidebar/workspace-card/a
 import { useIntlLocale, useTranslate, type Translate } from '@/i18n/use-translate'
 import { useBotWaits, useListedBotItemsNeedingOwner } from '@/lib/bot-catalog'
 import { usePublishedBotNeedsYou } from './bot-needs-you-published'
+import { useBotAssistantApprovalCount } from '../fork-assistant/AssistantApprovalService'
 import { useStructuredAgentSessionsStarting } from '@/components/native-chat/session/status/structured-agent-session-status-hooks'
 import { formatShortTimeAgo } from '../../../../shared/time-format/short-time-ago'
 import { formatUiRelativeTime } from '@/i18n/relative-time-format'
@@ -112,6 +113,7 @@ export function useBotRowLine(
   // plus the items its host's list counted. Neither starts a read.
   const published = usePublishedBotNeedsYou(bot)
   const listedItems = useListedBotItemsNeedingOwner(bot)
+  const assistantNeedsYou = useBotAssistantApprovalCount(bot)
   // Any of its own rows or workers working or waiting: the line is theirs, not the stop's.
   const busy = useMemo(
     () =>
@@ -129,12 +131,13 @@ export function useBotRowLine(
   const hasNeedsYou = useMemo(
     () =>
       !bot.paused &&
-      (workers.permission > 0 ||
+      (assistantNeedsYou > 0 ||
+        workers.permission > 0 ||
         rows.some(
           (row) =>
             row.rowSource !== 'subagent' && (row.state === 'blocked' || row.state === 'waiting')
         )),
-    [bot.paused, rows, workers.permission]
+    [bot.paused, rows, workers.permission, assistantNeedsYou]
   )
   const line = selectBotRowLine(
     {
@@ -147,7 +150,7 @@ export function useBotRowLine(
       waits,
       workers,
       needsYou: needsYou ?? published ?? undefined,
-      itemsNeedingYou: listedItems ?? undefined,
+      itemsNeedingYou: (listedItems ?? 0) + assistantNeedsYou,
       now
     },
     t

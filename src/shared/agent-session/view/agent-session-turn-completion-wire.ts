@@ -17,6 +17,8 @@ export type AgentSessionTurnCompletion = {
   outcome: AgentJournalTurnOutcome
   /** Execution host's clock at journal commit. */
   completedAt: number
+  /** The assistant took a verified direct owner input in an outside chat. */
+  assistantOwnerInput?: true
   /** The request settled while a prompt waits on the user. Absent otherwise, and from older hosts. */
   awaitingUser?: true
   /** When `awaitingUser` is set, every pending prompt is a question, none an approval. Older hosts omit it. */

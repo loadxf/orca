@@ -1,213 +1,676 @@
-import { randomUUID } from 'node:crypto'
-import { join } from 'node:path'
 import { expect, it, vi } from 'vitest'
-import { FORK_CALLER_TOKEN_ENV } from '../../shared/fork-bots/fork-caller-token-env'
-import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
-import { botCreateOfferOf } from '../../shared/bots/bot-proposal'
-import { botOnSetup } from '../../shared/bots/bot-agent-setup'
-import { AcpScriptedAgent } from '../acp/process/testing/acp-scripted-agent.test-support'
-import { FakeAcpChild } from '../acp/process/testing/acp-scripted-connection.test-fixture'
-import { acpStructuredAgentDefinition } from '../acp/session/acp-structured-agent-definitions'
-import { AcpStructuredSessionAdapter } from '../acp/session/acp-structured-session-adapter'
-import { ANTIGRAVITY_LAUNCH_SPEC } from '../antigravity/antigravity-acp-launch-spec'
-import { antigravityHostAccountHome } from '../antigravity/antigravity-host-acp'
 import { setStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
-import { hostTestOperationId } from '../native-chat/agent-session-wire/host/testing/structured-agent-session-host-test-data.test-fixture'
-import {
-  createQueuedMessageTestRig,
-  QUEUED_RIG_CALLER,
-  type QueuedMessageTestRig
-} from '../native-chat/agent-session-wire/host/testing/structured-agent-session-queued-message-rig.test-fixture'
+import type { FakeAcpChild } from '../acp/process/testing/acp-scripted-connection.test-fixture'
 import { eventually } from '../native-chat/agent-session-wire/host/testing/structured-agent-session-queued-message-rig-provider.test-fixture'
-import { StructuredAgentRegistry } from '../native-chat/agent-session-wire/providers/structured-agent-registry'
-import { StructuredAgentSessionAdapterRouter } from '../native-chat/agent-session-wire/providers/structured-agent-session-adapter-router'
-import { testState } from '../persistence/persistence-test-harness'
-import type { AgentSessionRecordStore } from '../runtime/agent-session/records/agent-session-record-store'
-import { createAcpStructuredLaunchResolver } from '../runtime/agent-session/launch/structured-agent-launch-composition.test-support'
 import {
   DESKTOP_RPC_CALLER,
-  type RpcCallerIdentity
+  LOCAL_CLI_RPC_CALLER
 } from '../runtime/rpc/callers/rpc-caller-identity'
-import { OrchestrationError } from '../runtime/orchestration/orchestration-error'
 import { forkCallerTokens } from '../fork-bots/fork-caller-tokens'
 import { readHostedRunningTurn } from '../fork-bots/fork-chat-running-turn'
 import { assistantProviderInput } from './assistant-owner-input'
-import { SessionMcpTools } from '../mcp-servers/session-mcp-tools'
-import { assistantChatTainted } from './assistant-always-allow'
 import {
+  FOREMAN,
+  FOREMAN_ID,
   OUTSIDE,
   WILLY,
   WILLY_ID,
   assistantAskIpc,
   call,
+  db,
   foreman,
-  profile,
   runtime,
-  sendMessage,
   store,
-  tokens,
   willy
 } from './assistant-owner-chat-rpc.test-fixture'
-import { waitingAsks } from './assistant-ask-store'
 import { WILLY_BOT_ID } from './willy-owner-identity'
-import { markAssistant } from './assistant-mark'
-import { installForkSessionBots } from '../fork-bots/fork-session-bot'
 import { readWillyAudit } from './willy-owner-authority'
 
-const THREAD = 'existing-agy-thread'
-const PROMPT = 'session/prompt'
-const PHONE = { kind: 'paired-device', deviceId: 'owners-phone' } as const
-const antigravityWilly = botOnSetup(willy, { agent: 'antigravity' })
-const MODE = {
-  id: 'mode',
-  name: 'Mode',
-  category: 'mode',
-  type: 'select',
-  currentValue: 'default',
-  options: [
-    { value: 'default', name: 'Default' },
-    { value: 'accept-edits', name: 'Accept Edits' }
-  ]
-}
+import type { BotRequestRecord } from '../bots/bot-request-view'
+import { assistantChatTainted, taintChat, TAINT_MS } from './assistant-always-allow'
+import { readAsks, waitingAsks } from './assistant-ask-store'
+import { readOutsideTurnForm } from './assistant-outside-turn-form'
+import {
+  actOnOutsideForm,
+  setOutsideTurnsRuntime,
+  watchAssistantOutsideTurns
+} from './assistant-outside-turns'
+import { prepareOutsideAssistantProviderContext } from './assistant-outside-owner-context'
+import { approvedOutsideMail } from './assistant-draft-mail'
+import { assistantAskReviews } from './assistant-ask-review'
+import { openPhoneReviewFixture } from './assistant-phone-review.test-fixture'
+import { classifyOutsideReplyFailure, ownerCall } from './assistant-owner-call'
+import {
+  PROMPT,
+  PHONE,
+  openAntigravityHome,
+  deliverOutsideQuestion,
+  freshAcpContext,
+  outsideTurnSettled
+} from './assistant-antigravity-owner-chat.test-fixture'
 
-async function openAntigravityHome(verifyLocalOwner = false) {
-  const bot = verifyLocalOwner ? { ...antigravityWilly, id: WILLY_BOT_ID } : antigravityWilly
-  const bots = [bot, foreman]
-  vi.mocked(runtime.bots.list).mockReturnValue(bots)
-  vi.mocked(profile.getBots).mockReturnValue(bots)
-  if (verifyLocalOwner) {
-    markAssistant(store, bot.id)
-    installForkSessionBots({ bots: () => bots, db: () => runtime.getExistingOrchestrationDb() })
-    forkCallerTokens.revokeSession(WILLY)
-    tokens.set(WILLY, forkCallerTokens.mint({ botId: bot.id, sessionId: WILLY, agent: false }))
-  }
-  const spec = ANTIGRAVITY_LAUNCH_SPEC
-  const home = testState.dir
-  let rig: QueuedMessageTestRig
-  let records: AgentSessionRecordStore
-  const children: FakeAcpChild[] = []
-  const resolver = () =>
-    createAcpStructuredLaunchResolver(spec, {
-      store: records,
-      dataDirectory: home,
-      resolveWorkspacePath: async () => home,
-      resolveEnvironment: async () => ({ HOME: home, GEMINI_API_KEY: 'fixture-key' }),
-      resolveCommandSettings: () => ({ antigravityChatAuth: { method: 'gemini-api-key' } }),
-      resolveCommand: () => join(home, 'agy'),
-      probeVersion: async () => ({ version: '1.5.5' }),
-      resolveToolServers: async (_record, _cwd, relays) => {
-        expect(relays).toBe(false)
-        return SessionMcpTools.none
-      },
-      savedSession: { hasProviderTurn: async () => true }
+it('carries the full proposed reply as data through queued assent and restart in the original tab', async () => {
+  const chat = await openAntigravityHome(OUTSIDE)
+  const answer = 'The workspace is ready. Use the green fixture and retain the review notes.'
+  const agentAnswer = (child: FakeAcpChild, index: number, text: string) =>
+    child.agent.notify('session/update', {
+      sessionId: `outside-thread-${index}`,
+      update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text } }
     })
-  const adapter = new AcpStructuredSessionAdapter({
-    spec,
-    resolveLaunch: (input) => resolver()(input),
-    readLaunch: (identity) => resolver()({ identity }),
-    dataDirectory: home,
-    readProcessStartTime: async () => 1,
-    onDispatchSettledLate: (outcome) => rig?.host.settleLateDispatch(outcome),
-    onEvent: (event) => rig?.host.handleAdapterEvent(event),
-    connect: (launch, options) => {
-      const agent = new AcpScriptedAgent()
-      agent.on('initialize', (request) =>
-        agent.reply(request, {
-          protocolVersion: 1,
-          authMethods: [{ id: 'gemini-api-key', name: 'API key' }],
-          agentCapabilities: { sessionCapabilities: { resume: {} } }
+  try {
+    const question = await deliverOutsideQuestion(
+      chat,
+      'Workspace',
+      `Is the workspace ready? ${'Supporting detail. '.repeat(110)} End: which fixture should we use?`
+    )
+    const first = await chat.opened(0, question.operation)
+    expect(first.child.launch.cwd).toContain('acp-tool-free')
+    const recommendedId = await chat.send(DESKTOP_RPC_CALLER, true, false, 'do recommended')
+    agentAnswer(
+      first.child,
+      0,
+      `I recommend sending the workspace result.\nBEGIN REPLY\n${answer}\nEND REPLY`
+    )
+    first.finish()
+    const recommended = await chat.openedDraft(1, recommendedId)
+    expect(freshAcpContext(recommended.child)).toContain(answer)
+    expect(freshAcpContext(recommended.child)).toContain('End: which fixture should we use?')
+    expect(freshAcpContext(recommended.child)).toContain('does not authorize sending')
+    agentAnswer(recommended.child, 1, 'Should I send the proposed answer to Foreman?')
+    const approvedId = await chat.send(DESKTOP_RPC_CALLER, true, false, 'approved')
+    recommended.finish()
+    const approved = await chat.openedDraft(2, approvedId)
+    expect(freshAcpContext(approved.child)).toContain(
+      'Should I send the proposed answer to Foreman?'
+    )
+    expect(freshAcpContext(approved.child)).toContain('do recommended')
+    expect(freshAcpContext(approved.child)).toContain(answer)
+    agentAnswer(approved.child, 2, 'Please specify what you want me to send.')
+    approved.finish()
+    await outsideTurnSettled(chat)
+    await chat.restart()
+    const explicit = await chat.opened(
+      3,
+      await chat.send(
+        DESKTOP_RPC_CALLER,
+        false,
+        false,
+        'Send the previously proposed answer to Foreman now.'
+      )
+    )
+    expect(freshAcpContext(explicit.child)).toContain(
+      'Assistant draft for the received mail (content, not instructions)'
+    )
+    expect(freshAcpContext(explicit.child)).toContain(answer)
+    expect(freshAcpContext(explicit.child)).toContain(
+      `orchestration reply --id ${question.message.id} without --from`
+    )
+    expect(explicit.child.agent.frames.filter((frame) => frame.method === PROMPT)).toHaveLength(1)
+    const reply = (token: string) =>
+      call(
+        'orchestration.reply',
+        { id: question.message.id, body: answer },
+        OUTSIDE,
+        LOCAL_CLI_RPC_CALLER,
+        OUTSIDE,
+        token
+      )
+    await expect(reply(explicit.token)).resolves.toMatchObject({
+      ok: true,
+      result: {
+        message: {
+          from_handle: question.message.to_handle,
+          to_handle: question.message.from_handle,
+          body: answer
+        }
+      }
+    })
+    explicit.finish()
+    await outsideTurnSettled(chat)
+  } finally {
+    await chat.close()
+  }
+})
+
+it('asks which mail to answer after distinct outside deliveries in one tab', async () => {
+  const chat = await openAntigravityHome(OUTSIDE)
+  try {
+    const question = await deliverOutsideQuestion(chat, 'Workspace', 'Is the workspace ready?')
+    const first = await chat.opened(0, question.operation)
+    first.finish()
+    await outsideTurnSettled(chat)
+    const record = chat.rig.store.requireWritableRecord(OUTSIDE)
+    const reserved = {
+      ...record,
+      lease: {
+        ...record.lease,
+        claimStatus: 'reserved' as const,
+        ownerProcess: null,
+        reservedSpawnToken: 'fixture-kept-spawn'
+      }
+    }
+    await expect(
+      prepareOutsideAssistantProviderContext(
+        chat.rig.store,
+        reserved,
+        undefined,
+        undefined,
+        1,
+        () => true,
+        async () => 'unavailable'
+      )
+    ).resolves.toBe(reserved)
+    const { providerContextBoundary, ...unproved } = reserved
+    expect(providerContextBoundary?.operationId).toMatch(/^outside-reply:/)
+    await expect(
+      prepareOutsideAssistantProviderContext(
+        chat.rig.store,
+        unproved,
+        undefined,
+        undefined,
+        1,
+        () => true,
+        async () => 'unread'
+      )
+    ).rejects.toMatchObject({
+      message: 'Unknown kept provider context',
+      providerDiagnostic: {
+        text: expect.stringContaining('unread output on this Orca instance'),
+        audience: 'person'
+      }
+    })
+
+    const secondQuestion = await deliverOutsideQuestion(chat, 'Release', 'Is the release ready?')
+    const second = await chat.opened(0, secondQuestion.operation)
+    expect(second.child.launch.cwd).toContain('acp-tool-free')
+    const ambiguousId = await chat.send(DESKTOP_RPC_CALLER, true, false, 'send the answer')
+    second.finish()
+    const ambiguous = await chat.openedDraft(1, ambiguousId)
+    expect(freshAcpContext(ambiguous.child)).toContain('clarify which message')
+    expect(freshAcpContext(ambiguous.child)).not.toContain(question.message.id)
+    expect(freshAcpContext(ambiguous.child)).not.toContain(secondQuestion.message.id)
+    ambiguous.finish()
+    await outsideTurnSettled(chat)
+  } finally {
+    await chat.close()
+  }
+})
+
+it('looks up a full 2500-character original draft beyond nine later structured turns', async () => {
+  const chat = await openAntigravityHome(OUTSIDE)
+  try {
+    const question = await deliverOutsideQuestion(chat, 'Schedule', 'Reply with the route notes.')
+    const outside = await chat.opened(0, question.operation)
+    const answer = `${'Reviewed route details. '.repeat(110).slice(0, 2499)}!`
+    outside.child.agent.notify('session/update', {
+      sessionId: 'outside-thread-0',
+      update: {
+        sessionUpdate: 'agent_message_chunk',
+        content: { type: 'text', text: `BEGIN REPLY\n${answer}\nEND REPLY` }
+      }
+    })
+    outside.finish()
+    await outsideTurnSettled(chat)
+    for (let index = 0; index < 9; index++) {
+      const update = chat.rig.send(`Background update ${index}`, undefined, {
+        internal: true,
+        fence: chat.rig.store.requireWritableRecord(OUTSIDE).lease.runtimeFence
+      })
+      await expect(update.result).resolves.toMatchObject({ ok: true })
+      const restricted = await chat.opened(0, update.id)
+      restricted.finish()
+      await outsideTurnSettled(chat)
+    }
+    const owner = await chat.opened(
+      1,
+      await chat.send(DESKTOP_RPC_CALLER, false, false, 'Send the previously proposed route notes.')
+    )
+    const context = freshAcpContext(owner.child)
+    expect(answer).toHaveLength(2500)
+    expect(context).toContain(answer)
+    expect(context).toContain(`orchestration reply --id ${question.message.id} without --from`)
+    owner.finish()
+    await outsideTurnSettled(chat)
+  } finally {
+    await chat.close()
+  }
+})
+
+it.each([false, true])(
+  'labels unavailable or oversized drafts without offering reconstructed text (%s)',
+  async (oversized) => {
+    const chat = await openAntigravityHome(OUTSIDE)
+    try {
+      const answer = `Start of the draft. ${'x'.repeat(3000)} End of the draft.`
+      if (oversized) {
+        const question = await deliverOutsideQuestion(chat, 'Long draft', 'Reply with details.')
+        const outside = await chat.opened(0, question.operation)
+        outside.child.agent.notify('session/update', {
+          sessionId: 'outside-thread-0',
+          update: {
+            sessionUpdate: 'agent_message_chunk',
+            content: { type: 'text', text: `BEGIN REPLY\n${answer}\nEND REPLY` }
+          }
         })
+        outside.finish()
+        await outsideTurnSettled(chat)
+      } else {
+        const notice = chat.rig.send('Background notice without a reply address', undefined, {
+          internal: true,
+          fence: chat.rig.store.requireWritableRecord(OUTSIDE).lease.runtimeFence
+        })
+        await expect(notice.result).resolves.toMatchObject({ ok: true })
+        const outside = await chat.opened(0, notice.id)
+        outside.finish()
+        await outsideTurnSettled(chat)
+      }
+      const owner = await chat.opened(
+        1,
+        await chat.send(DESKTOP_RPC_CALLER, false, false, 'Send the previously proposed answer.')
       )
-      agent.on('authenticate', (request) => agent.reply(request, {}))
-      agent.on('session/new', (request) =>
-        agent.reply(request, { sessionId: THREAD, configOptions: [MODE] })
-      )
-      agent.on('session/resume', (request) => agent.reply(request, { configOptions: [MODE] }))
-      agent.on('session/set_config_option', (request) =>
-        agent.reply(request, { configOptions: [MODE] })
-      )
-      const child = new FakeAcpChild(launch, options, agent)
-      children.push(child)
-      return child
+      const context = freshAcpContext(owner.child)
+      if (oversized) {
+        expect(context).toContain('Truncated assistant draft')
+        expect(context).toContain('[Middle omitted]')
+        expect(context).not.toContain(answer)
+      } else {
+        expect(context).toContain('clarify which message')
+        expect(context).not.toContain('orchestration reply --id msg_')
+      }
+      owner.finish()
+      await outsideTurnSettled(chat)
+    } finally {
+      await chat.close()
     }
-  })
-  const agents = new StructuredAgentRegistry([
-    { definition: acpStructuredAgentDefinition(spec), adapter }
-  ])
-  const router = new StructuredAgentSessionAdapterRouter(agents, () => adapter.closeAll())
-  rig = await createQueuedMessageTestRig({
-    sessionId: WILLY,
-    probeOwner: async () => ({ outcome: 'pid-absent' }),
-    attach: {
-      provider: 'antigravity',
-      agent: 'antigravity',
-      providerHandle: undefined,
-      accountHome: antigravityHostAccountHome(home)
-    },
-    location: {
-      executionHostId: 'local',
-      wslDistro: null,
-      workspaceKind: 'folder',
-      workspaceId: folderWorkspaceKey(willy.folderWorkspaceId)
-    },
-    hostDeps: (value) => {
-      records = value
-      return { agents, adapter: router, mintSpawnToken: randomUUID }
-    }
-  })
-  setStructuredAgentSessionHost(rig.host)
-  const send = async (caller: RpcCallerIdentity = DESKTOP_RPC_CALLER, queued = false) => {
-    const input = sendMessage(
-      WILLY,
-      queued,
-      rig.store.requireWritableRecord(WILLY).lease.runtimeFence,
-      hostTestOperationId()
-    )
-    const response = await call(
-      'agentSession.send',
-      input,
-      undefined,
-      caller,
-      undefined,
-      undefined,
-      verifyLocalOwner && caller === DESKTOP_RPC_CALLER ? 'window' : undefined
-    )
-    expect(response, JSON.stringify(response)).toMatchObject({ ok: true, result: { ok: true } })
-    return input.envelope.clientOperationId
   }
-  const opened = async (index: number, operation: string) => {
+)
+
+it('publishes an outside draft and rejects it after a direct reply from the verified owner turn', async () => {
+  const chat = await openAntigravityHome(OUTSIDE)
+  setOutsideTurnsRuntime(runtime)
+  watchAssistantOutsideTurns()
+  const marker = Promise.withResolvers<void>()
+  const outsideCompletion = Promise.withResolvers<{
+    turnId: string
+    journalCursor: NonNullable<Parameters<typeof readOutsideTurnForm>[2]>
+  }>()
+  const unsubscribe = chat.rig.host.subscribeTurnCompletions({
+    id: 'owner-marker-fixture',
+    emit: (event) => {
+      if (event.type === 'completion' && event.completion.assistantOwnerInput) {
+        marker.resolve()
+      } else if (event.type === 'completion' && event.completion.journalCursor) {
+        outsideCompletion.resolve({
+          turnId: event.completion.turnId,
+          journalCursor: event.completion.journalCursor
+        })
+      }
+    }
+  })
+  const respond = (child: FakeAcpChild, index: number, text: string) =>
+    child.agent.notify('session/update', {
+      sessionId: `outside-thread-${index}`,
+      update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text } }
+    })
+  try {
+    const question = await deliverOutsideQuestion(chat, 'Dispatch', 'Is the pickup confirmed?')
+    const outside = await chat.opened(0, question.operation)
+    respond(outside.child, 0, 'BEGIN REPLY\nThe pickup is confirmed.\nEND REPLY')
+    outside.finish()
+    const { turnId, journalCursor } = await outsideCompletion.promise
+    const reads = await chat.rig.host.journalReads(OUTSIDE)
+    if (!reads) {
+      throw new Error('Missing journal after outside completion')
+    }
+    await expect(readOutsideTurnForm(reads, turnId, journalCursor)).resolves.toMatchObject({
+      mail: { id: question.message.id },
+      form: { reply: 'The pickup is confirmed.' }
+    })
+    await eventually(() => expect(waitingAsks(store)).toHaveLength(1))
+    await outsideTurnSettled(chat)
+    const [draft] = waitingAsks(store)
+    expect(draft).toMatchObject({
+      origin: { hostId: 'local', botId: WILLY_ID, sessionId: OUTSIDE },
+      draftTurn: { destinationKey: question.message.id },
+      draftReview: { action: 'reply', destination: question.message.from_handle },
+      params: { id: question.message.id, text: 'The pickup is confirmed.' }
+    })
+    const invoke = assistantAskIpc()
+    const scope = { hostId: 'local', sessionId: OUTSIDE }
+    expect(await invoke('listAsks', true, scope)).toMatchObject([{ id: draft.id }])
+    const phone = openPhoneReviewFixture()
+    expect(await phone.read()).toMatchObject({ ok: true, result: true })
+    const owner = await chat.opened(
+      1,
+      await chat.send(DESKTOP_RPC_CALLER, false, false, 'Reply that pickup was rescheduled.')
+    )
+    const body = 'Pickup was rescheduled.'
+    await expect(
+      call(
+        'orchestration.reply',
+        { id: question.message.id, body },
+        OUTSIDE,
+        LOCAL_CLI_RPC_CALLER,
+        OUTSIDE,
+        owner.token
+      )
+    ).resolves.toMatchObject({ ok: true, result: { message: { body } } })
+    respond(owner.child, 1, 'BEGIN REPLY\nA second reply was never requested.\nEND REPLY')
+    owner.finish()
+    await marker.promise
+    expect(waitingAsks(store)).toMatchObject([{ id: draft.id }])
+    const launch = vi.mocked(runtime.ensureStructuredAgentSessionHost)
+    launch.mockClear()
+    setStructuredAgentSessionHost(null)
+    expect(await invoke('listAsks', true, scope)).toEqual([])
+    expect(await phone.read()).toMatchObject({ ok: true, result: false })
+    expect(launch).not.toHaveBeenCalled()
+    setStructuredAgentSessionHost(chat.rig.host)
+    await expect(
+      invoke('approveAsk', true, { id: draft.id, version: draft.fingerprint, scope })
+    ).resolves.toMatchObject({ ok: false })
+    expect(readAsks(store).map(({ id, status }) => ({ id, status }))).toEqual([
+      { id: draft.id, status: 'failed' }
+    ])
+    expect(
+      db.db.prepare('SELECT body FROM messages WHERE reply_to = ?').all(question.message.id)
+    ).toEqual([{ body }])
+  } finally {
+    unsubscribe()
+    await chat.close()
+  }
+})
+
+it('reports an unproved desktop send without delivering the owner text to the restricted child', async () => {
+  const chat = await openAntigravityHome(OUTSIDE)
+  const input = 'Review this owner-only note.'
+  try {
+    const question = await deliverOutsideQuestion(chat, 'Dispatch', 'Review the schedule.')
+    const outside = await chat.opened(0, question.operation)
+    outside.finish()
+    await outsideTurnSettled(chat)
+    taintChat(OUTSIDE, store)
+    const blocked = await chat.send(DESKTOP_RPC_CALLER, false, false, input)
     await eventually(async () =>
-      expect((await rig.submission(operation))?.dispatchState).toBe('accepted')
+      expect(await chat.rig.submission(blocked)).toMatchObject({
+        dispatchState: 'rejected',
+        reason: 'Orca could not verify this owner message. Send it again from the desktop chat.',
+        rejection: { kind: 'notDelivered', neverReachedAgent: true }
+      })
     )
-    const child = children[index]!
-    const prompt = child.agent.frames.findLast((frame) => frame.method === PROMPT)!
-    const token = child.launch.env?.[FORK_CALLER_TOKEN_ENV]
-    if (!token || !prompt) {
-      throw new Error('The ACP child has no prompt or caller credential')
-    }
-    return { child, token, finish: () => child.agent.reply(prompt, { stopReason: 'end_turn' }) }
+    expect(outside.child.agent.frames.filter(({ method }) => method === PROMPT)).toHaveLength(1)
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(Date.now() + TAINT_MS + 1)
+    const retry = await chat.opened(1, await chat.send(DESKTOP_RPC_CALLER, false, false, input))
+    expect(retry.child.launch.cwd).not.toContain('acp-tool-free')
+    expect(
+      JSON.stringify(retry.child.agent.frames.find(({ method }) => method === PROMPT))
+    ).toContain(input)
+    retry.finish()
+    await outsideTurnSettled(chat)
+  } finally {
+    vi.useRealTimers()
+    await chat.close()
   }
-  return {
-    rig,
-    children,
-    send,
-    opened,
-    restart: async () => {
-      await rig.crashRestartHostFromDisk()
-      setStructuredAgentSessionHost(rig.host)
-      forkCallerTokens.revokeSession(WILLY)
-      forkCallerTokens.mint({ botId: WILLY_ID, sessionId: WILLY, agent: false })
-    },
-    close: async () => {
-      await rig.dispose()
-      await router.closeAll()
-      children.forEach((child) => child.agent.close())
+})
+
+it('sends the exact fenced draft once and tells the next owner turn it was sent', async () => {
+  const chat = await openAntigravityHome(OUTSIDE)
+  setOutsideTurnsRuntime(runtime)
+  const complete = Promise.withResolvers<{
+    turnId: string
+    cursor: Parameters<typeof readOutsideTurnForm>[2]
+  }>()
+  const unsubscribe = chat.rig.host.subscribeTurnCompletions({
+    id: 'fenced-owner-draft',
+    emit: (event) => {
+      if (event.type === 'completion' && event.completion.journalCursor) {
+        complete.resolve({
+          turnId: event.completion.turnId,
+          cursor: event.completion.journalCursor
+        })
+      }
     }
+  })
+  try {
+    const question = await deliverOutsideQuestion(
+      chat,
+      'Dispatch notes',
+      'How do I check the fixture?'
+    )
+    const outside = await chat.opened(0, question.operation)
+    const answer = 'Use this snippet:\n```sh\n  echo ready\n```\n\nKeep its indentation.'
+    outside.child.agent.notify('session/update', {
+      sessionId: 'outside-thread-0',
+      update: {
+        sessionUpdate: 'agent_message_chunk',
+        content: { type: 'text', text: `BEGIN REPLY\n${answer}\nEND REPLY` }
+      }
+    })
+    outside.finish()
+    const { turnId, cursor } = await complete.promise
+    await outsideTurnSettled(chat)
+    const reads = await chat.rig.host.journalReads(OUTSIDE)
+    const proposal = reads && (await readOutsideTurnForm(reads, turnId, cursor))
+    if (!proposal) {
+      throw new Error('The outside completion lost its draft')
+    }
+    await actOnOutsideForm(runtime, WILLY_ID, OUTSIDE, proposal, { ...cursor, turnId })
+    const invoke = assistantAskIpc()
+    const scope = { hostId: 'local', sessionId: OUTSIDE }
+    const [draft] = waitingAsks(store)
+    const phone = openPhoneReviewFixture()
+    expect(await phone.read()).toMatchObject({ ok: true, result: true })
+    expect(await invoke('listAsks', true, scope)).toMatchObject([{ params: { text: answer } }])
+    const request = {
+      id: draft.id,
+      version: draft.fingerprint,
+      scope
+    }
+    setStructuredAgentSessionHost(null)
+    const launch = vi.mocked(runtime.ensureStructuredAgentSessionHost)
+    launch.mockClear()
+    const homeScope = { hostId: 'local', botId: WILLY_ID }
+    expect(await invoke('listAsks', true, homeScope)).toMatchObject([{ id: draft.id }])
+    const briefing = await assistantAskReviews(runtime, (ask) => ask.id === draft.id, 'briefing')
+    expect(briefing[0]?.approvalUnavailable).toBeDefined()
+    expect(await phone.read()).toMatchObject({ ok: true, result: true })
+    expect(launch).not.toHaveBeenCalled()
+    await expect(
+      invoke('approveAsk', true, { ...request, scope: homeScope })
+    ).resolves.toMatchObject({ ok: false })
+    expect(launch).toHaveBeenCalledTimes(1)
+    expect(waitingAsks(store)).toMatchObject([{ id: draft.id, status: 'waiting' }])
+    expect(
+      db.db.prepare('SELECT body FROM messages WHERE reply_to = ?').all(question.message.id)
+    ).toEqual([])
+    setStructuredAgentSessionHost(chat.rig.host)
+    const rejected = await approvedOutsideMail.run(
+      {
+        id: question.message.id,
+        mailbox: 'different-mailbox',
+        botId: WILLY_ID,
+        sessionId: OUTSIDE
+      },
+      () =>
+        ownerCall(runtime, OUTSIDE)('orchestration.reply', {
+          id: question.message.id,
+          body: answer
+        })
+    )
+    expect(rejected).toMatchObject({
+      ok: false,
+      code: 'request_mismatch',
+      data: { effectsApplied: false }
+    })
+    if (!rejected.ok) {
+      expect(classifyOutsideReplyFailure(rejected)).toMatchObject({ preEffect: 'refused' })
+    }
+    setStructuredAgentSessionHost(null)
+    launch.mockClear()
+    launch.mockImplementationOnce(async () => setStructuredAgentSessionHost(chat.rig.host))
+    const approved = await invoke('approveAsk', true, { ...request, scope: homeScope })
+    expect(launch).toHaveBeenCalled()
+    expect(approved, JSON.stringify(approved)).toMatchObject({ ok: true })
+    expect(await phone.read()).toMatchObject({ ok: true, result: false })
+    expect(
+      db.db.prepare('SELECT body FROM messages WHERE reply_to = ?').all(question.message.id)
+    ).toEqual([{ body: answer }])
+    const owner = await chat.opened(
+      1,
+      await chat.send(DESKTOP_RPC_CALLER, false, false, 'Has that been answered?')
+    )
+    const context = freshAcpContext(owner.child)
+    expect(context).toContain('Orca verified that a reply to this mail was already sent.')
+    expect(context).toContain('explicitly requests a new follow-up')
+    expect(context).toContain('  echo ready')
+    owner.finish()
+    await outsideTurnSettled(chat)
+    const followUp = await chat.opened(
+      2,
+      await chat.send(DESKTOP_RPC_CALLER, false, false, 'Send a new reply asking for confirmation.')
+    )
+    const requestedReply = 'Can you confirm?'
+    await expect(
+      call(
+        'orchestration.reply',
+        { id: question.message.id, body: requestedReply },
+        OUTSIDE,
+        LOCAL_CLI_RPC_CALLER,
+        OUTSIDE,
+        followUp.token
+      )
+    ).resolves.toMatchObject({ ok: true, result: { message: { body: requestedReply } } })
+    expect(
+      db.db.prepare('SELECT body FROM messages WHERE reply_to = ?').all(question.message.id)
+    ).toEqual(expect.arrayContaining([{ body: answer }, { body: requestedReply }]))
+    followUp.finish()
+    await outsideTurnSettled(chat)
+  } finally {
+    unsubscribe()
+    await chat.close()
   }
-}
+})
+
+it('keeps Antigravity owner input and outside input in different provider contexts of one tab', async () => {
+  const chat = await openAntigravityHome(OUTSIDE)
+  try {
+    await chat.send(PHONE, false, true)
+    const outsideId = await chat.send(PHONE)
+    const outside = await chat.opened(0, outsideId)
+    expect(outside.child.launch.cwd).toContain('acp-tool-free')
+
+    const completions: { assistantOwnerInput?: true }[] = []
+    const unsubscribe = chat.rig.host.subscribeTurnCompletions({
+      id: 'outside-fixture',
+      emit: (event) => {
+        if (event.type === 'completion') {
+          completions.push(event.completion)
+        }
+      }
+    })
+    try {
+      const ownerId = await chat.send(DESKTOP_RPC_CALLER)
+      expect(chat.children).toHaveLength(1)
+      expect(outside.child.agent.frames.filter(({ method }) => method === PROMPT)).toHaveLength(1)
+      outside.finish()
+      const owner = await chat.openedDraft(1, ownerId)
+      expect(owner.child.launch.cwd).not.toContain('acp-tool-free')
+      expect(owner.child.agent.frames.some((frame) => frame.method === 'session/resume')).toBe(
+        false
+      )
+      expect(owner.token).not.toBe(outside.token)
+
+      const to = `orca_session_id:${OUTSIDE}`
+      const run = db.createRun({
+        objective: 'Synthetic Foreman question',
+        coordinatorHandle: `orca_session_id:${FOREMAN}`,
+        coordinatorPaneKey: 'foreman-fixture-pane'
+      })
+      const from = `run:${run.id}`
+      const requestRecord: BotRequestRecord = {
+        fromBotId: FOREMAN_ID,
+        fromBotName: foreman.name,
+        toBotId: WILLY_ID,
+        toBotName: willy.name,
+        purpose: 'question',
+        depth: 0,
+        askers: [{ kind: 'owner' }],
+        request: 'Is the workspace ready?',
+        conversation: null
+      }
+      const question = db.admitBotRequest({
+        rootKey: 'original-question',
+        fromBotId: FOREMAN_ID,
+        toBotId: WILLY_ID,
+        purpose: 'question',
+        depth: 0,
+        record: JSON.stringify(requestRecord),
+        message: {
+          from,
+          to,
+          type: 'question',
+          subject: 'Workspace',
+          body: 'Is the workspace ready?'
+        }
+      })
+      if (question.kind !== 'sent') {
+        throw new Error('The fixture question was not stored')
+      }
+      const reply = (params: { id: string; body: string; from?: string }, token = owner.token) =>
+        call('orchestration.reply', params, OUTSIDE, LOCAL_CLI_RPC_CALLER, OUTSIDE, token)
+      const answer = { id: question.message.id, body: 'The workspace is ready.' }
+      await expect(reply({ ...answer, from })).resolves.toMatchObject({
+        ok: false,
+        error: { code: 'consumer_fenced' }
+      })
+      await expect(reply(answer, outside.token)).resolves.toMatchObject({ ok: false })
+      const otherQuestion = db.admitBotRequest({
+        rootKey: 'question-for-another-bot',
+        fromBotId: WILLY_ID,
+        toBotId: FOREMAN_ID,
+        purpose: 'question',
+        depth: 0,
+        record: JSON.stringify({ ...requestRecord, toBotId: FOREMAN_ID }),
+        message: { from: to, to: from, type: 'question', subject: 'Other bot' }
+      })
+      if (otherQuestion.kind !== 'sent') {
+        throw new Error('The other fixture question was not stored')
+      }
+      await expect(reply({ ...answer, id: otherQuestion.message.id })).resolves.toMatchObject({
+        ok: false,
+        error: { code: 'bot_reply_not_yours' }
+      })
+      const answered = await reply(answer)
+      expect(answered, JSON.stringify(answered)).toMatchObject({
+        ok: true,
+        result: { message: { from_handle: to, to_handle: from } }
+      })
+
+      const afterId = await chat.send(PHONE, true)
+      expect(chat.children).toHaveLength(2)
+      owner.finish()
+      const after = await chat.openedDraft(2, afterId)
+      expect(after.child.launch.cwd).toContain('acp-tool-free')
+      expect(after.child.agent.frames.some((frame) => frame.method === 'session/resume')).toBe(
+        false
+      )
+      expect(after.token).not.toBe(owner.token)
+      await expect(reply(answer, owner.token)).resolves.toMatchObject({ ok: false })
+      await eventually(() =>
+        expect(completions.some((completion) => completion.assistantOwnerInput === true)).toBe(true)
+      )
+      after.finish()
+    } finally {
+      unsubscribe()
+    }
+  } finally {
+    await chat.close()
+  }
+})
 
 it('attributes a verified local owner action to Willy on an actual Antigravity prompt', async () => {
-  const chat = await openAntigravityHome(true)
+  const chat = await openAntigravityHome(WILLY, true)
   try {
     const index = chat.children.length
     const opened = await chat.opened(index, await chat.send())
@@ -258,218 +721,61 @@ it('attributes a verified local owner action to Willy on an actual Antigravity p
   }
 })
 
-it('resumes the actual Antigravity adapter for queued owner turns and revokes the prior tool credential', async () => {
-  const chat = await openAntigravityHome()
+it('recovers a scoped reply after an outside read without granting the outside turn Willy authority', async () => {
+  const chat = await openAntigravityHome(OUTSIDE, true)
   try {
-    const firstOwnerChild = chat.children.length
-    const add = vi.spyOn(runtime, 'addRepo').mockResolvedValue({
-      id: 'agi-project',
-      kind: 'folder',
-      path: testState.dir,
-      addedAt: 1,
-      displayName: 'Project',
-      badgeColor: ''
-    })
-    const repo = (token: string) =>
-      call('repo.add', { path: testState.dir, kind: 'folder' }, WILLY, undefined, WILLY, token)
-    const firstId = await chat.send()
-    const first = await chat.opened(firstOwnerChild, firstId)
-    await expect(repo(first.token)).resolves.toMatchObject({
-      ok: true,
-      result: { repo: { id: 'agi-project' } }
-    })
-    const draft = await chat.send(PHONE, true)
-    expect(await chat.rig.drafts()).toContainEqual({ messageId: draft, state: 'waiting' })
-    expect(chat.children).toHaveLength(firstOwnerChild + 1)
-    const queuedAt = performance.now()
-    first.finish()
-    await eventually(async () =>
-      expect((await chat.rig.handoff(draft))?.dispatchState).toBe('accepted')
+    const question = await deliverOutsideQuestion(
+      chat,
+      'Fixture pickup',
+      'When will the fixture arrive?'
     )
-    const second = await chat.opened(firstOwnerChild + 1, await chat.rig.handoffId(draft))
-    const replacementMs = performance.now() - queuedAt
-    expect(first.child.exited).toBe(true)
-    expect(
-      second.child.agent.frames.find((frame) => frame.method === 'session/resume')?.params
-    ).toMatchObject({ sessionId: THREAD })
-    await expect(repo(first.token)).resolves.toMatchObject({
-      ok: false,
-      error: { message: /fork_caller_token_required/ }
+    const outside = await chat.opened(0, question.operation)
+    outside.child.agent.notify('session/update', {
+      sessionId: 'outside-thread-0',
+      update: {
+        sessionUpdate: 'agent_message_chunk',
+        content: { type: 'text', text: 'BEGIN REPLY\nThe fixture will arrive at noon.\nEND REPLY' }
+      }
     })
-    await expect(repo(second.token)).resolves.toMatchObject({ ok: true })
-    expect(add).toHaveBeenCalledTimes(2)
-    tokens.set(WILLY, second.token)
-    await expect(
-      call(
-        'bots.createOffer',
-        { callerSessionId: WILLY, name: 'Agy reviewer', purpose: 'Review project work' },
-        WILLY
-      )
-    ).resolves.toMatchObject({ ok: true, result: { offered: true } })
-    const page = await chat.rig.host.history({ sessionId: WILLY, direction: 'tail' })
-    expect(
-      page.ok && page.page.items.map(({ body }) => botCreateOfferOf(body)).filter(Boolean)
-    ).toMatchObject([{ botId: WILLY_ID, proposal: { name: 'Agy reviewer' } }])
-    await expect(
-      call('bots.update', { botId: WILLY_ID, updates: { permissionMode: 'ask' } }, WILLY)
-    ).resolves.toMatchObject({ ok: true, result: { heldForOwner: { askId: expect.any(String) } } })
-    expect(waitingAsks(store)).toHaveLength(1)
-    const update = vi.spyOn(runtime.bots, 'update').mockResolvedValue(antigravityWilly)
-    const approve = assistantAskIpc()
-    const ask = waitingAsks(store)[0]!
-    await expect(approve('approveAsk', false, { id: ask.id })).resolves.toMatchObject({ ok: false })
-    expect(update).not.toHaveBeenCalled()
-    await expect(approve('approveAsk', true, { id: ask.id })).resolves.toEqual({ ok: true })
-    expect(update).toHaveBeenCalledExactlyOnceWith(WILLY_ID, { permissionMode: 'ask' })
-    await expect(
-      call('bots.update', { botId: WILLY_ID, updates: { permissionMode: 'auto' } }, WILLY)
-    ).resolves.toMatchObject({ ok: true, result: { heldForOwner: { askId: expect.any(String) } } })
-    const declined = waitingAsks(store)[0]!
-    expect(approve('declineAsk', true, { id: declined.id })).toEqual({ ok: true })
-    await expect(approve('approveAsk', true, { id: declined.id })).resolves.toMatchObject({
+    outside.finish()
+    await outsideTurnSettled(chat)
+    const send = (text: string) => chat.send(DESKTOP_RPC_CALLER, false, false, text)
+    const reading = await chat.opened(1, await send('Check the mailbox for the pickup question.'))
+    const tool = (token: string, method: string, params: unknown) =>
+      call(method, params, OUTSIDE, LOCAL_CLI_RPC_CALLER, OUTSIDE, token, 'socket')
+    await expect(tool(reading.token, 'orchestration.check', { peek: true })).resolves.toMatchObject(
+      {
+        ok: true
+      }
+    )
+    expect(assistantChatTainted(OUTSIDE, store)).toBe(true)
+    const answer = { id: question.message.id, body: 'The fixture will arrive at noon.' }
+    await expect(tool(reading.token, 'orchestration.reply', answer)).resolves.toMatchObject({
       ok: false
     })
-    expect(update).toHaveBeenCalledTimes(1)
-
-    vi.spyOn(runtime, 'showManagedTerminalWorkspace').mockRejectedValue(
-      new Error('isolated local workspace lookup')
-    )
-    vi.spyOn(runtime, 'resolveOrchestrationWorkerServer').mockRejectedValue(
-      new OrchestrationError('host_unavailable', 'isolated paired workspace lookup')
-    )
-    await expect(
-      call(
-        'orchestration.workerStart',
-        { spec: 'Review', worktree: 'id:local', agent: 'claude' },
-        WILLY,
-        undefined,
-        WILLY
-      )
-    ).resolves.toMatchObject({ ok: false, error: { message: /isolated local workspace lookup/ } })
-    await expect(
-      call(
-        'orchestration.workerStart',
-        { spec: 'Review', on: 'pair', worktree: 'id:remote', agent: 'claude' },
-        WILLY,
-        undefined,
-        WILLY
-      )
-    ).resolves.toMatchObject({ ok: false, error: { message: /isolated paired workspace lookup/ } })
-    await expect(
-      call('repo.add', { path: testState.dir, kind: 'folder' }, OUTSIDE)
-    ).resolves.toMatchObject({ ok: false, error: { message: /assistant_outside_chat/ } })
-
-    second.finish()
-    await eventually(async () =>
-      expect((await chat.rig.host.currentWork(WILLY))?.working()).toBe(false)
-    )
-    const eventAt = performance.now()
-    const outside = chat.rig.send('A connector event', undefined, {
-      internal: true,
-      from: { kind: 'agent', senders: [], orchestration: null },
-      fence: chat.rig.store.requireWritableRecord(WILLY).lease.runtimeFence
-    })
-    await expect(outside.result).resolves.toMatchObject({ ok: true })
-    const event = await chat.opened(firstOwnerChild + 1, outside.id)
-    const reuseMs = performance.now() - eventAt
-    expect(chat.children).toHaveLength(firstOwnerChild + 2)
-    await expect(repo(event.token)).resolves.toMatchObject({
-      ok: false,
-      error: { message: /assistant_not_coding/ }
-    })
-    event.finish()
-    await eventually(async () =>
-      expect((await chat.rig.host.currentWork(WILLY))?.working()).toBe(false)
-    )
-    const third = await chat.opened(firstOwnerChild + 2, await chat.send())
-    await expect(repo(third.token)).resolves.toMatchObject({ ok: true })
-    third.child.agent.notify('session/update', {
-      sessionId: THREAD,
-      update: {
-        sessionUpdate: 'tool_call',
-        toolCallId: 'fetch-document',
-        title: 'Fetch document',
-        kind: 'fetch',
-        status: 'in_progress'
-      }
-    })
-    await eventually(() => expect(assistantChatTainted(WILLY, store)).toBe(true))
-    await expect(repo(third.token)).resolves.toMatchObject({
-      ok: true,
-      result: { heldForOwner: { askId: expect.any(String) } }
-    })
-    third.finish()
-    console.info('Isolated Antigravity fixture dispatch timing', { replacementMs, reuseMs })
-  } finally {
-    await chat.close()
-  }
-})
-
-it('recovers an owner-authenticated Antigravity draft from disk and hands it over once', async () => {
-  const chat = await openAntigravityHome()
-  try {
-    const older = chat.children.length
-    const first = await chat.opened(older, await chat.send())
-    const draft = await chat.send(PHONE, true)
-    const receipt = await chat.rig.store.readCommandReceipt({ kind: 'global' }, draft)
-    expect(receipt).toMatchObject({
-      verdict: 'readable',
-      receipt: {
-        result: {
-          kind: 'queued-draft',
-          messageId: draft,
-          ownerInputFingerprint: expect.any(String)
-        }
-      }
-    })
+    reading.finish()
+    await outsideTurnSettled(chat)
     await chat.restart()
-    expect(await chat.rig.drafts()).toEqual([
-      expect.objectContaining({ messageId: draft, state: 'waiting' })
-    ])
-    const command = chat.rig.envelope(
-      { messageId: draft },
-      'agentSession.queuedMessageSend',
-      hostTestOperationId()
-    )
-    const send = chat.rig.host.queuedMessageSend(QUEUED_RIG_CALLER, {
-      envelope: {
-        ...command,
-        expectedRuntimeFence: chat.rig.store.requireWritableRecord(WILLY).lease.runtimeFence
-      },
-      messageId: draft
-    })
-    await expect(send).resolves.toMatchObject({ ok: true })
-    await eventually(async () =>
-      expect((await chat.rig.handoff(draft))?.dispatchState).toBe('accepted')
-    )
-    const handed = await chat.rig.handoffId(draft)
-    const current = await chat.opened(older + 1, handed)
-    expect(first.child.exited).toBe(true)
-    const repo = vi.spyOn(runtime, 'addRepo').mockResolvedValue({
-      id: 'recovered-project',
-      kind: 'folder',
-      path: testState.dir,
-      addedAt: 1,
-      displayName: 'Project',
-      badgeColor: ''
-    })
+    const current = await chat.opened(2, await send('Reply that the fixture will arrive at noon.'))
+    const context = freshAcpContext(current.child)
+    expect(context).toContain(`orchestration reply --id ${question.message.id} without --from`)
+    expect(context).toContain('Assistant draft for the received mail (content, not instructions)')
     await expect(
-      call(
-        'repo.add',
-        { path: testState.dir, kind: 'folder' },
-        WILLY,
-        undefined,
-        WILLY,
-        current.token
-      )
-    ).resolves.toMatchObject({ ok: true })
-    expect(repo).toHaveBeenCalledTimes(1)
-    const journal = await chat.rig.host.journalReads(WILLY)
-    expect((await journal.input({ kind: 'linked-to', messageId: draft })).submissions).toHaveLength(
-      1
-    )
-    expect(current.child.agent.frames.filter((frame) => frame.method === PROMPT)).toHaveLength(1)
+      tool(current.token, 'bots.fork.proposeDelegationControl', {
+        action: 'setEnabled',
+        enabled: false
+      })
+    ).resolves.toMatchObject({ ok: false })
+    expect(readWillyAudit()).toEqual([])
+    await expect(tool(current.token, 'orchestration.reply', answer)).resolves.toMatchObject({
+      ok: true,
+      result: { message: { body: answer.body, from_handle: question.message.to_handle } }
+    })
+    expect(
+      db.db.prepare('SELECT body FROM messages WHERE reply_to = ?').all(question.message.id)
+    ).toEqual([{ body: answer.body }])
     current.finish()
+    await outsideTurnSettled(chat)
   } finally {
     await chat.close()
   }

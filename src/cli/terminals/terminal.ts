@@ -53,6 +53,8 @@ import { getTerminalHandle } from './terminal-selector'
 import { revealPairedTerminalOnLocalDesktop } from './paired-terminal-desktop-reveal'
 import { terminalCloseHandler } from './terminal-close'
 import { terminalSendHandler } from './terminal-send'
+import { ORCA_SESSION_ADDRESS_PREFIX } from '../../shared/agent-session/identity/orca-session-address-prefix'
+import { chatSessionForTabId } from '../tab-reference/copied-tab-reference'
 
 // Long terminal waits must outlive the ordinary transport timeout.
 const DEFAULT_TERMINAL_WAIT_RPC_TIMEOUT_MS = 5 * 60 * 1000
@@ -90,6 +92,16 @@ export const TERMINAL_HANDLERS: Record<string, CommandHandler> = {
     printResult(result, json, formatTerminalShow)
   },
   'terminal read': async ({ flags, client, cwd, json }) => {
+    const target = getOptionalStringFlag(flags, 'terminal')
+    if (
+      target &&
+      (target.trim().startsWith(ORCA_SESSION_ADDRESS_PREFIX) || chatSessionForTabId(target))
+    ) {
+      throw new RuntimeClientError(
+        'invalid_argument',
+        'Terminal reads need a terminal handle. To read a conversation you can access, use `orca agent read <orca-session-id> --json`.'
+      )
+    }
     const cursorFlag = getOptionalStringFlag(flags, 'cursor')
     const cursor =
       cursorFlag !== undefined && /^\d+$/.test(cursorFlag)

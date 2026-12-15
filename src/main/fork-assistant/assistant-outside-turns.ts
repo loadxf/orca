@@ -2,14 +2,13 @@
 // Notes and tasks are written by themselves, marked as from an outside chat; the owner is told in the
 // ongoing chat; a reply to the sender and a hand-off to another bot become asks; one request for more
 // of the owner's own data is answered once in that chat.
-import { clipForOwner } from '../../shared/fork-assistant/assistant-asks'
+import { clipForOwner, type AssistantAsk } from '../../shared/fork-assistant/assistant-asks'
 import { botMemoryDate } from '../../shared/bot-memory-lines'
 import { appendFile, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { AgentJournalRenderItem } from '../../shared/agent-session/journal/agent-session-journal-types'
-import { orchestrationMailNotice } from '../../shared/agent-session/journal/agent-session-message-source'
+import type { AgentJournalCursor } from '../../shared/agent-session/journal/agent-session-journal-identity'
 import type { AgentSessionTurnCompletionEvent } from '../../shared/agent-session/view/agent-session-turn-completion-wire'
-import { nativeChatProseToMarkdown } from '../../shared/native-chat/transcript/row-content/native-chat-prose'
+import { chatPaneKey } from '../../shared/agent-session/view/structured-agent-session-projection'
 import { botHomeFolder } from '../bots/bot-home'
 import { botChatReads } from '../bots/bot-chat-reads'
 import { runtimeBotChats } from '../bots/bot-chat-session'
@@ -17,7 +16,7 @@ import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire
 import { writeInChat } from '../bots/bot-chat-status-line'
 import { getActiveForkStore } from '../fork-store/fork-store'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
-import { queueAsk } from './assistant-ask-store'
+import { heldMessage, queueAsk } from './assistant-ask-store'
 import { runtimeAskAnnouncer } from './assistant-ask-announce'
 import type { AskFirstRule } from './assistant-ask-hold'
 import { ownerCall } from './assistant-owner-call'
@@ -28,7 +27,22 @@ import { isReviewRun, noteFinishedTurn } from './assistant-review-queue'
 import { countSkillUse, skillsUsed } from './assistant-skill-curator'
 import { forkBotOfSession } from '../fork-bots/fork-session-bot'
 import { ownerCalendarToday } from './assistant-owner-calendar'
-import { readOutsideForm, type OutsideForm } from './assistant-outside-form'
+import { readOutsideTurnForm } from './assistant-outside-turn-form'
+import {
+  OUTSIDE_DRAFT_RECOVERY,
+  OUTSIDE_DRAFT_HOST_UNAVAILABLE,
+  OUTSIDE_REPLY_ALREADY_SENT,
+  type OutsideMailAction,
+  outsideMailDraftRefusal,
+  outsideMailTarget,
+  runApprovedOutsideReply
+} from './assistant-draft-mail'
+import {
+  connectorDraftKey,
+  connectorDraftProcess,
+  type OutsideConnectorAction,
+  outsideConnectorDraftRefusal
+} from './assistant-draft-connector'
 
 export const NEED_ANSWERED = 'assistant.outsideNeed'
 export const OUTSIDE_REPLY = 'assistant.outsideReply'
@@ -46,36 +60,6 @@ function strings(params: unknown): Record<string, string> {
       (entry): entry is [string, string] => typeof entry[1] === 'string'
     )
   )
-}
-
-function text(items: readonly AgentJournalRenderItem[], role: 'user' | 'assistant'): string[] {
-  return items.flatMap((item) =>
-    item.body.kind === 'message' && item.body.role === role
-      ? [nativeChatProseToMarkdown(item.body.blocks).trim()]
-      : []
-  )
-}
-
-/** Mail Orca itself delivered into the chat, from its host-written record, never the sender's text. */
-export type DeliveredMail = { id: string; mailbox: string }
-
-function lastDeliveredMail(items: readonly AgentJournalRenderItem[]): DeliveredMail | null {
-  for (const item of items.toReversed()) {
-    const notice =
-      item.body.kind === 'message' && item.body.role === 'user'
-        ? orchestrationMailNotice(item.body.from)
-        : null
-    const message = notice?.messages.at(-1)
-    if (notice && message) {
-      return { id: message.messageId, mailbox: notice.mailbox }
-    }
-  }
-  return null
-}
-
-/** How an answer to whoever wrote goes back: the thread the chat is linked to, or the mail it got. */
-function replyRoute(sessionId: string, mail: DeliveredMail | null): Record<string, string> {
-  return mail ? { kind: 'mail', id: mail.id, from: mail.mailbox } : { kind: 'thread', sessionId }
 }
 
 async function writeNotes(assistantId: string, sessionId: string, notes: readonly string[]) {
@@ -120,16 +104,101 @@ export async function actOnOutsideForm(
   runtime: OrcaRuntimeService,
   assistantId: string,
   sessionId: string,
-  form: OutsideForm,
-  mail: DeliveredMail | null
+  { form, mail, connector }: NonNullable<Awaited<ReturnType<typeof readOutsideTurnForm>>>,
+  turn: AgentJournalCursor & { turnId: string }
 ): Promise<string> {
   const announce = runtimeAskAnnouncer(runtime)
   const done: string[] = []
+  const home = runtime.bots.list().find((entry) => entry.id === assistantId)?.chatSessionId
+  const ask = (
+    method: string,
+    summary: string,
+    params: Record<string, unknown>,
+    draftReview: NonNullable<AssistantAsk['draftReview']>,
+    destinationKey?: string
+  ) => {
+    const queued = queueAsk({
+      method,
+      kind: 'send-outside',
+      summary,
+      params,
+      draftReview,
+      chatSessionId: sessionId,
+      origin: { hostId: 'local', botId: assistantId, sessionId },
+      ...(destinationKey ? { draftTurn: { ...turn, destinationKey } } : {})
+    })
+    if (queued.repeat === null) {
+      announce(queued.ask)
+    }
+    if (queued.repeat === 'interrupted' || queued.repeat === 'declined') {
+      done.push(heldMessage(queued))
+    } else if (queued.ask.origin?.sessionId === sessionId) {
+      done.push(`asked you: ${queued.ask.id}`)
+    }
+  }
+  if (form.reply) {
+    const db = runtime.getOrchestrationDb()
+    const original = mail && db.getMessageById(mail.id)
+    if (mail && original) {
+      const target = outsideMailTarget(db, mail)
+      const refusal = outsideMailDraftRefusal(db, original, {
+        ...target,
+        botId: assistantId,
+        sessionId
+      })
+      if (refusal) {
+        done.push(
+          refusal === OUTSIDE_REPLY_ALREADY_SENT ? refusal : `${refusal} ${OUTSIDE_DRAFT_RECOVERY}`
+        )
+      } else {
+        ask(
+          OUTSIDE_REPLY,
+          `Reply to ${clipForOwner(original.from_handle, 80)}: "${clipForOwner(form.reply, 300)}"`,
+          { kind: 'mail', text: form.reply, ...target } satisfies OutsideMailAction,
+          { action: 'reply', destination: original.from_handle },
+          mail.id
+        )
+      }
+    } else if (connector) {
+      const refusal = outsideConnectorDraftRefusal(runtime, {
+        ...connector,
+        sessionId,
+        botId: assistantId
+      })
+      if (refusal) {
+        done.push(refusal)
+      } else {
+        const target = runtime.getExternalConversationSeam()?.replyTarget(chatPaneKey(sessionId))
+        ask(
+          OUTSIDE_REPLY,
+          `Reply in ${clipForOwner(target?.place ?? 'the linked Slack thread', 80)}: "${clipForOwner(form.reply, 300)}"`,
+          {
+            kind: 'connector',
+            text: form.reply,
+            conversation: connector.conversation,
+            deliveryId: connector.deliveryId,
+            processId: connectorDraftProcess
+          } satisfies OutsideConnectorAction,
+          { action: 'reply', destination: target?.place ?? connector.conversation.externalId },
+          connectorDraftKey(connector)
+        )
+      }
+    } else {
+      done.push(OUTSIDE_DRAFT_RECOVERY)
+    }
+  }
+  if (form.handoff) {
+    ask(
+      OUTSIDE_HANDOFF,
+      `Hand to ${form.handoff.bot}: "${clipForOwner(form.handoff.text, 300)}"`,
+      { ...form.handoff, ...(home ? { from: `orca_session_id:${home}` } : {}) },
+      { action: 'handoff', destination: form.handoff.bot }
+    )
+  }
   await writeNotes(assistantId, sessionId, form.notes)
   if (form.notes.length > 0) {
     done.push(`noted ${form.notes.length}`)
   }
-  const home = runtime.bots.list().find((entry) => entry.id === assistantId)?.chatSessionId
   for (const task of form.tasks) {
     await ownerCall(runtime)('bots.items.add', {
       title: task.slice(0, 200),
@@ -139,31 +208,6 @@ export async function actOnOutsideForm(
   }
   if (form.tasks.length > 0) {
     done.push(`added ${form.tasks.length} task(s)`)
-  }
-  const ask = (method: string, summary: string, params: Record<string, unknown>) => {
-    const queued = queueAsk({
-      method,
-      kind: 'send-outside',
-      summary,
-      params,
-      chatSessionId: home ?? null
-    })
-    if (queued.repeat === null) {
-      announce(queued.ask)
-    }
-    done.push(`asked you: ${queued.ask.id}`)
-  }
-  if (form.reply) {
-    ask(OUTSIDE_REPLY, `Send this reply from an outside chat: "${clipForOwner(form.reply, 300)}"`, {
-      text: form.reply,
-      ...replyRoute(sessionId, mail)
-    })
-  }
-  if (form.handoff) {
-    ask(OUTSIDE_HANDOFF, `Hand to ${form.handoff.bot}: "${clipForOwner(form.handoff.text, 300)}"`, {
-      ...form.handoff,
-      ...(home ? { from: `orca_session_id:${home}` } : {})
-    })
   }
   if (form.need) {
     await answerNeed(runtime, assistantId, sessionId, form.need)
@@ -184,10 +228,13 @@ async function onCompletion(runtime: OrcaRuntimeService, event: AgentSessionTurn
   }
   // Every bot chat's finished turn is queued for the review (A41), however it ended.
   noteFinishedTurn(event.completion.sessionId, event.completion.completedAt)
-  if (event.completion.outcome !== 'success') {
+  if (
+    event.completion.outcome !== 'success' ||
+    ('assistantOwnerInput' in event.completion && event.completion.assistantOwnerInput === true)
+  ) {
     return
   }
-  const { sessionId, completedAt } = event.completion
+  const { sessionId, completedAt, journalCursor, turnId, scope } = event.completion
   const assistantId = assistantBotId()
   const isHome = (id: string) => runtime.bots.list().some((bot) => bot.chatSessionId === id)
   if (!assistantId || isReviewRun(sessionId)) {
@@ -201,20 +248,22 @@ async function onCompletion(runtime: OrcaRuntimeService, event: AgentSessionTurn
     }
     return
   }
-  const items = await botChatReads(runtime).messagesSince(sessionId, completedAt - 30 * 60_000)
-  const last = text(items, 'assistant').at(-1)
-  if (!last) {
+  if (!journalCursor || scope.executionHostId !== 'local') {
     return
   }
-  const line = await actOnOutsideForm(
-    runtime,
-    assistantId,
-    sessionId,
-    readOutsideForm(last),
-    lastDeliveredMail(items)
-  )
-  const home = runtime.bots.list().find((bot) => bot.id === assistantId)?.chatSessionId
-  writeInChat(home ?? undefined, { kind: 'status', text: line }, 'assistant-outside')
+  const reads = await getStructuredAgentSessionHost()?.journalReads(sessionId)
+  if (!reads) {
+    return
+  }
+  const proposal = await readOutsideTurnForm(reads, turnId, journalCursor)
+  if (!proposal) {
+    return
+  }
+  const line = await actOnOutsideForm(runtime, assistantId, sessionId, proposal, {
+    ...journalCursor,
+    turnId
+  })
+  writeInChat(sessionId, { kind: 'status', text: line }, 'assistant-outside')
   recordActivity({ line })
 }
 
@@ -248,33 +297,14 @@ export function watchAssistantOutsideTurns(): void {
 export const OUTSIDE_ASK_RULES: Readonly<Record<string, AskFirstRule>> = {
   [OUTSIDE_REPLY]: {
     summary: () => '',
-    run: async (ask) => {
-      if (!active) {
-        return { ok: false, message: 'Orca is not ready to send yet.' }
-      }
-      const params = strings(ask.params)
-      const result =
-        params.kind === 'mail'
-          ? await ownerCall(active, params.from?.replace(/^orca_session_id:/, ''))(
-              'orchestration.reply',
-              { id: params.id, body: params.text }
-            )
-          : await ownerCall(active)('connector.act', {
-              sessionId: params.sessionId,
-              verb: 'reply',
-              ref: null,
-              args: { text: params.text }
-            })
-      return result.ok
-        ? { ok: true, line: `Your owner approved ${ask.id}; the reply was sent.` }
-        : result
-    }
+    run: async (ask) =>
+      active ? runApprovedOutsideReply(active, ask) : OUTSIDE_DRAFT_HOST_UNAVAILABLE
   },
   [OUTSIDE_HANDOFF]: {
     summary: () => '',
     run: async (ask) => {
       if (!active) {
-        return { ok: false, message: 'Orca is not ready to send yet.' }
+        return OUTSIDE_DRAFT_HOST_UNAVAILABLE
       }
       const params = strings(ask.params)
       const result = await ownerCall(active)('orchestration.send', {

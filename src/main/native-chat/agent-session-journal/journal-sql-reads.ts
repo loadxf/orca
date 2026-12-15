@@ -1,5 +1,6 @@
 import type { NativeChatTaskList } from '../../../shared/native-chat/input/task-lists/native-chat-task-list'
 import type { JournalTurnAttribution } from './journal-domain-turn-attribution'
+import type { JournalOutsideReplySource } from './journal-domain-outside-reply-source'
 import type { JournalRequestFailureRead, JournalRequestMark } from './journal-request-failure'
 import type { JournalMailAttempt, JournalMailObservation } from './journal-mail-observation'
 import type { JournalRewindCut, JournalRewindSelection } from './journal-domain-rewind-cut'
@@ -66,6 +67,7 @@ export type JournalSqlReads = AgentSessionJournalReads & {
     anchors: JournalOperationWindowAnchors,
     options?: { signal?: AbortSignal }
   ): Promise<JournalOperationWindow>
+  outsideReplySource(): Promise<JournalOutsideReplySource | null>
   /** Whom a turn acts for, by index over the turn's own rows (never the chat's send history). */
   turnAttribution(turnId: string, through: number): Promise<JournalTurnAttribution>
   promptItem(end: 'first' | 'last'): Promise<AgentJournalRenderItem | null>
@@ -176,14 +178,13 @@ export function journalSqlReads(
     automationResultNotes: async () => (await read({ kind: 'automation-result-notes' })).snapshot,
     operationWindow: async (anchors, options) =>
       (await read({ kind: 'operation-window', anchors }, options)).window,
+    outsideReplySource: async () => (await read({ kind: 'outside-reply-source' })).source,
     turnAttribution: async (turnId, through) =>
       (await read({ kind: 'turn-attribution', turnId, through })).attribution,
     promptItem: async (end) => (await read({ kind: 'prompt-item', end })).item,
     latestTaskList: async () => (await read({ kind: 'latest-task-list' })).list,
-    runMentions: async (runId) => {
-      const { items, sent } = await read({ kind: 'run-mentions', runId })
-      return { items, sent }
-    },
+    runMentions: (runId) =>
+      read({ kind: 'run-mentions', runId }).then(({ items, sent }) => ({ items, sent })),
     turnRanSince: async (openedAt) => (await read({ kind: 'turn-ran-since', openedAt })).ran,
     endedTurnCount: async () => (await read({ kind: 'ended-turn-count' })).count,
     sendFingerprints: async () => (await read({ kind: 'send-fingerprints' })).sends,

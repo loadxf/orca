@@ -1,12 +1,14 @@
 // Plan 5.2 (A19): the window reads the assistant's asks and answers them. Only the window's main
 // frame may, so script in the page (an add-on) can neither read nor answer them.
 import type { IpcMainInvokeEvent } from 'electron'
-import type {
-  AssistantAsk,
-  AssistantAskAnswer
+import {
+  askMatchesScope,
+  type AssistantAsk,
+  type AssistantAskAnswer
 } from '../../../shared/fork-assistant/assistant-asks'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
-import { claimAsk, readAsks, waitingAsks } from '../../fork-assistant/assistant-ask-store'
+import { claimAsk, markAskChecked, readAsks } from '../../fork-assistant/assistant-ask-store'
+import { getActiveForkStore } from '../../fork-store/fork-store'
 import { noteAskInChat } from '../../fork-assistant/assistant-ask-announce'
 import { notifyForkBotsChanged } from '../../fork-bots/fork-bots-changed'
 import { runApprovedAsk } from '../../fork-assistant/assistant-ask-run'
@@ -27,14 +29,10 @@ import {
   lastProviderCheck
 } from '../../fork-assistant/assistant-provider-check'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
-import type { WillyDelegationView } from '../../../shared/fork-assistant/willy-delegation-scope'
-import { willyDelegation } from '../../fork-assistant/willy-delegation'
-import { readWillyAudit } from '../../fork-assistant/willy-owner-authority'
-import { recoverProviderNotices } from '../../runtime/rpc/methods/provider-reconciliation-notices'
 import { assistantBotId } from '../../fork-assistant/assistant-mark'
-import { WILLY_BOT_ID } from '../../fork-assistant/willy-owner-identity'
 import { isTrustedUIRenderer } from '../ui'
 import { registerBotSoulEditor } from './bot-soul-editor'
+import { registerWillyDelegationSettings } from './willy-delegation-settings'
 import {
   applyApprovedSoul,
   matchesSoulReview,
@@ -47,6 +45,10 @@ import {
   matchesDelegationControlReview,
   recordDelegationControlDecline
 } from '../../fork-assistant/assistant-delegation-approval'
+import { OUTSIDE_DRAFT_RECOVERY } from '../../fork-assistant/assistant-draft-mail'
+import { assistantAskReviews, unboundOutsideDraft } from '../../fork-assistant/assistant-ask-review'
+import { forkBotOfSession } from '../../fork-bots/fork-session-bot'
+import { readAgentSessionRecordStore } from '../../runtime/orchestration/addressing/session-lineage/structured-session-lineage'
 
 type Answer = AssistantAskAnswer
 
@@ -61,6 +63,8 @@ function exactReview(method: string) {
     ? EXACT_REVIEWS[method]
     : undefined
 }
+const fromOwnerWindow = (event: IpcMainInvokeEvent) =>
+  fromMainFrame(event) && isTrustedUIRenderer(event.sender)
 
 function askId(args: unknown): string | null {
   return typeof args === 'object' && args !== null && 'id' in args && typeof args.id === 'string'
@@ -68,45 +72,50 @@ function askId(args: unknown): string | null {
     : null
 }
 
+function askScope(runtime: OrcaRuntimeService, raw: unknown) {
+  if (!raw || typeof raw !== 'object' || !('hostId' in raw) || raw.hostId !== 'local') {
+    return null
+  }
+  if ('sessionId' in raw === 'botId' in raw) {
+    return null
+  }
+  const id = 'sessionId' in raw ? raw.sessionId : 'botId' in raw ? raw.botId : null
+  if (typeof id !== 'string' || id.length === 0 || id.length > 256) {
+    return null
+  }
+  const sessionId = 'sessionId' in raw ? id : undefined
+  if (
+    sessionId &&
+    readAgentSessionRecordStore()?.getRecord(sessionId)?.location.executionHostId !== 'local'
+  ) {
+    return null
+  }
+  const botId = sessionId ? forkBotOfSession(sessionId)?.botId : id
+  const bot = runtime.bots.list().find((candidate) => candidate.id === botId)
+  if (!bot) {
+    return null
+  }
+  return (ask: AssistantAsk) =>
+    askMatchesScope(ask, { botId: bot.id, sessionId }, bot.chatSessionId ?? null, assistantBotId())
+}
+
 export function registerAssistantAskHandlers(
   ipc: IpcHandleRegistrar,
   runtime: OrcaRuntimeService | undefined
 ): void {
   registerBotSoulEditor(ipc, runtime)
+  registerWillyDelegationSettings(ipc, runtime)
   ipc.handle(
-    'forkBots:willyDelegation',
-    async (event: IpcMainInvokeEvent, update?: unknown): Promise<WillyDelegationView | null> => {
-      if (
-        !runtime ||
-        !fromMainFrame(event) ||
-        !isTrustedUIRenderer(event.sender) ||
-        assistantBotId() !== WILLY_BOT_ID
-      ) {
-        return null
-      }
-      const ledger = willyDelegation()
-      if (!ledger) {
-        return null
-      }
-      if (typeof update === 'boolean') {
-        await ledger.setEnabled(update)
-      } else if (typeof update === 'string') {
-        await ledger.revokeByOwner(update)
-      } else if (update !== undefined) {
-        throw new Error('Invalid delegation setting.')
-      }
-      const audit = readWillyAudit()
-      recoverProviderNotices(runtime, audit)
-      return { enabled: ledger.enabled(), grants: ledger.list(), audit }
+    'forkBots:listAsks',
+    async (event: IpcMainInvokeEvent, scope: unknown): Promise<AssistantAsk[]> => {
+      const matches = runtime && fromOwnerWindow(event) ? askScope(runtime, scope) : null
+      return runtime && matches
+        ? assistantAskReviews(runtime, (ask) => {
+            const exact = exactReview(ask.method)
+            return matches(ask) && (!exact || exact(ask, ask.fingerprint))
+          })
+        : []
     }
-  )
-  ipc.handle('forkBots:listAsks', (event: IpcMainInvokeEvent): AssistantAsk[] =>
-    fromMainFrame(event)
-      ? waitingAsks().filter((ask) => {
-          const exact = exactReview(ask.method)
-          return !exact || (isTrustedUIRenderer(event.sender) && exact(ask, ask.fingerprint))
-        })
-      : []
   )
   ipc.handle('forkBots:listActivity', (event: IpcMainInvokeEvent) =>
     fromMainFrame(event) ? readActivity().slice(0, 50) : []
@@ -192,23 +201,73 @@ export function registerAssistantAskHandlers(
       (error: unknown) => ({ ok: false as const, message: String(error) })
     )
   })
-  ipc.handle(
-    'forkBots:declineAsk',
-    (event: IpcMainInvokeEvent, args: unknown): Answer | Promise<Answer> => {
-      const id = askId(args)
-      if (!fromMainFrame(event) || !id) {
-        return { ok: false, message: 'Answer asks in the Orca window.' }
+  const answer = (
+    event: IpcMainInvokeEvent,
+    args: unknown,
+    choice: 'approve' | 'decline' | 'check'
+  ): Answer | Promise<Answer> => {
+    const id = askId(args)
+    if (
+      !runtime ||
+      !fromOwnerWindow(event) ||
+      !id ||
+      !args ||
+      typeof args !== 'object' ||
+      !('scope' in args)
+    ) {
+      return { ok: false, message: 'Answer requests in the Orca window.' }
+    }
+    const matches = askScope(runtime, args.scope)
+    const version = 'version' in args ? args.version : undefined
+    const matchesVersion = (row: AssistantAsk) => {
+      const exact = exactReview(row.method)
+      return version === row.fingerprint && (!exact || exact(row, version))
+    }
+    if (choice === 'check') {
+      const store = getActiveForkStore()
+      if (
+        !matches ||
+        typeof version !== 'string' ||
+        !markAskChecked(id, version, (row) => matches(row) && matchesVersion(row), store)
+      ) {
+        return { ok: false, message: 'This interrupted request is no longer available here.' }
       }
-      const review = readAsks().find((entry) => entry.id === id)
-      if (review && exactReview(review.method) && !isTrustedUIRenderer(event.sender)) {
-        return { ok: false, message: 'Decline the proposal in the main Orca window.' }
-      }
-      const ask = claimAsk(id, 'decline')
-      if (!ask) {
-        return { ok: false, message: 'That ask was already answered or has expired.' }
-      }
+      return store.flush().then(
+        (): Answer => ({ ok: true }),
+        (): Answer => ({
+          ok: false,
+          outcomeUnknown: true,
+          message:
+            'Orca could not save the check. Review the original destination before taking another action.'
+        })
+      )
+    }
+    if (choice === 'approve' && typeof version !== 'string') {
+      return { ok: false, message: 'Review the current request before approving it.' }
+    }
+    if (
+      choice === 'approve' &&
+      matches &&
+      readAsks().some((row) => row.id === id && matches(row) && unboundOutsideDraft(row))
+    ) {
+      return { ok: false, message: OUTSIDE_DRAFT_RECOVERY }
+    }
+    const ask =
+      matches &&
+      claimAsk(
+        id,
+        choice,
+        undefined,
+        undefined,
+        (row) =>
+          matches(row) && ((choice === 'decline' && version === undefined) || matchesVersion(row))
+      )
+    if (!ask) {
+      return { ok: false, message: 'This request is no longer available here.' }
+    }
+    notifyForkBotsChanged()
+    if (choice === 'decline') {
       noteAskInChat(ask, `Your owner declined ${ask.id}: ${ask.summary}. It was not done.`)
-      notifyForkBotsChanged()
       if (ask.method === SOUL_PROPOSAL_METHOD) {
         return recordSoulDecline(ask).then(() => ({ ok: true }))
       }
@@ -217,39 +276,33 @@ export function registerAssistantAskHandlers(
       }
       return { ok: true }
     }
+    const decision =
+      ask.method === SOUL_PROPOSAL_METHOD
+        ? applyApprovedSoul(runtime, ask)
+        : ask.method === DELEGATION_CONTROL_PROPOSAL
+          ? applyApprovedDelegationControl(ask)
+          : runApprovedAsk(ask, ownerCall(runtime))
+    return decision
+      .then((line): Answer => {
+        noteAskInChat(ask, line)
+        const ran = readAsks().find((entry) => entry.id === ask.id)
+        return ran?.status === 'done'
+          ? { ok: true }
+          : {
+              ok: false,
+              message: line,
+              ...(ran?.status === 'interrupted' && { outcomeUnknown: true })
+            }
+      })
+      .finally(notifyForkBotsChanged)
+  }
+  ipc.handle('forkBots:declineAsk', (event: IpcMainInvokeEvent, args: unknown) =>
+    answer(event, args, 'decline')
   )
-  // Approved once: the claim turns the ask from waiting to running before it runs.
-  ipc.handle(
-    'forkBots:approveAsk',
-    async (event: IpcMainInvokeEvent, args: unknown): Promise<Answer> => {
-      const id = askId(args)
-      if (!fromMainFrame(event) || !id || !runtime) {
-        return { ok: false, message: 'Answer asks in the Orca window.' }
-      }
-      const review = readAsks().find((entry) => entry.id === id)
-      const version =
-        typeof args === 'object' && args !== null && 'version' in args ? args.version : undefined
-      const exact = review && exactReview(review.method)
-      if (review && exact && (!isTrustedUIRenderer(event.sender) || !exact(review, version))) {
-        return { ok: false, message: 'Review the exact proposal in the main Orca window.' }
-      }
-      const ask = claimAsk(id, 'approve')
-      if (!ask) {
-        return { ok: false, message: 'That ask was already answered or has expired.' }
-      }
-      let line: string
-      if (ask.method === SOUL_PROPOSAL_METHOD) {
-        line = await applyApprovedSoul(runtime, ask)
-      } else if (ask.method === DELEGATION_CONTROL_PROPOSAL) {
-        line = await applyApprovedDelegationControl(ask)
-      } else {
-        line = await runApprovedAsk(ask, ownerCall(runtime))
-      }
-      noteAskInChat(ask, line)
-      notifyForkBotsChanged()
-      // The window hears a failed run too, not only the chat.
-      const ran = readAsks().find((entry) => entry.id === ask.id)
-      return ran?.status === 'failed' ? { ok: false, message: line } : { ok: true }
-    }
+  ipc.handle('forkBots:approveAsk', async (event: IpcMainInvokeEvent, args: unknown) =>
+    answer(event, args, 'approve')
+  )
+  ipc.handle('forkBots:markAskChecked', (event: IpcMainInvokeEvent, args: unknown) =>
+    answer(event, args, 'check')
   )
 }

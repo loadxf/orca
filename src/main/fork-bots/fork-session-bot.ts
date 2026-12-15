@@ -133,6 +133,11 @@ export function forkSessionBotsInstalled(): boolean {
   return active !== null
 }
 
+/** Host mail read for the same installation that resolved the bot. */
+export function forkSessionOrchestrationDb(): OrchestrationDb | null {
+  return active?.deps.db() ?? null
+}
+
 /** A bot's ongoing (Home) chat; null before the wiring is installed or when it has none. */
 export function forkBotHomeChat(botId: string): string | null {
   return active?.deps.bots().find((entry) => entry.id === botId)?.chatSessionId ?? null

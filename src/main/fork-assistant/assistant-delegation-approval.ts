@@ -52,6 +52,7 @@ export async function proposeDelegationControl(
     kind: 'bot-reach',
     summary,
     chatSessionId: caller.sessionId,
+    origin: { hostId: 'local', botId: caller.botId, sessionId: caller.sessionId },
     params: ControlReview.parse({
       change,
       version: ledger.policyVersion(),

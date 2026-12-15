@@ -1,6 +1,6 @@
 // Open conversations with queued sends always need delivery; opening also wakes leftover recovery.
 
-import { assistantProviderInputHooks } from '../../../fork-assistant/assistant-owner-input'
+import { assistantOutsideDeliveryHooks } from '../../../fork-assistant/assistant-outside-owner-context'
 import { isQueuedAgentJournalSubmission } from '../../../../shared/agent-session/requests/agent-session-queued-submission'
 import { hostStructuredAgentSessionCurrentWork } from '../observations/structured-agent-session-host-current-work'
 import { readHostStructuredAgentSessionWork } from '../observations/structured-agent-session-read-work'
@@ -157,7 +157,7 @@ export function createStructuredAgentSessionConversationDelivery(input: {
       ),
     logger: deps.logger,
     record: (sessionId) => deps.store.getRecord(sessionId),
-    ...assistantProviderInputHooks(deps.store),
+    ...assistantOutsideDeliveryHooks(deps.store, (id) => sessions.get(id)?.journal),
     holdClosedInput: async (sessionId, id, fence, cause) => {
       const session = sessions.get(sessionId)
       if (

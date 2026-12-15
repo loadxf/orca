@@ -3,6 +3,8 @@ import { activityInboxKind } from './activity-inbox'
 import type { ActivityInboxEntry } from './activity-inbox-entries'
 import type { Bot } from '../../../../../shared/bot-types'
 
+type AgentEntry = Extract<ActivityInboxEntry, { kind: 'agent' }>
+
 /**
  * Opened outcomes stay for this visit; the last opened agent or item stays until another opens. Agent rows
  * follow their pane and bot ownership; missing panes/items are marked gone. Access requests must stay live.
@@ -38,4 +40,27 @@ export function withOpenedEntry(
       ask: activityInboxKind(thread) === 'ask'
     }
   ]
+}
+
+export function retainOpenedActivityEntries(
+  entries: ActivityInboxEntry[],
+  opened: ActivityInboxEntry | null,
+  outcomes: Iterable<AgentEntry>,
+  threads: readonly AgentPaneThread[],
+  mirrored: ReadonlySet<string>,
+  botOfThread: (thread: AgentPaneThread) => Bot | null
+): ActivityInboxEntry[] {
+  let retained = entries
+  for (const outcome of outcomes) {
+    if (!mirrored.has(outcome.thread.paneKey)) {
+      retained = withOpenedEntry(retained, outcome, threads, botOfThread)
+    }
+  }
+  if (
+    opened?.kind === 'item' ||
+    (opened?.kind === 'agent' && mirrored.has(opened.thread.paneKey))
+  ) {
+    return retained
+  }
+  return withOpenedEntry(retained, opened, threads, botOfThread)
 }

@@ -66,7 +66,9 @@ export async function beginSubmissionHandover(
   let carried: StoppedHistoryDelivery | null = null
   const rideAlong = structuredAgentSessionRideAlong(ctx, submission, body)
   const outgoing = (): AgentJournalMessageItem =>
-    rideAlong.outgoing(carried ? withStoppedHistory(body, carried.messages) : body)
+    ctx.isolateInputHistory
+      ? body
+      : rideAlong.outgoing(carried ? withStoppedHistory(body, carried.messages) : body)
   let ownsChild = stillCurrent
   let closing: UnsentSendHold['cause'] | undefined
   let unwritten = false
@@ -89,9 +91,12 @@ export async function beginSubmissionHandover(
       clientMessageId,
       fence: ctx.fence,
       turnScope,
-      body
+      body,
+      ...(ctx.isolateInputHistory ? { omitStoppedHistory: true as const } : {})
     })
-    await rideAlong.claim(ctx.fence, turnScope)
+    if (!ctx.isolateInputHistory) {
+      await rideAlong.claim(ctx.fence, turnScope)
+    }
   } catch (error) {
     attempt?.end()
     release?.()
@@ -104,9 +109,12 @@ export async function beginSubmissionHandover(
       clientMessageId,
       fence,
       turnScope: AGENT_JOURNAL_THREAD_SCOPE,
-      body
+      body,
+      ...(ctx.isolateInputHistory ? { omitStoppedHistory: true as const } : {})
     })
-    await rideAlong.claim(fence, AGENT_JOURNAL_THREAD_SCOPE)
+    if (!ctx.isolateInputHistory) {
+      await rideAlong.claim(fence, AGENT_JOURNAL_THREAD_SCOPE)
+    }
     return outgoing()
   }
   // Preserve handover time so turn-open cannot re-anchor elapsed work.

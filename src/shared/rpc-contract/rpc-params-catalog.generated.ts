@@ -1426,6 +1426,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.create': BotCreate,
   'bots.createOffer': BotCreateOfferRequest,
   'bots.delete': BotDelete,
+  'bots.desktopReview.pending': null,
   'bots.fork.approveProjectJoin': ForkApproveProjectJoin,
   'bots.fork.assistantSettings': null,
   'bots.fork.chatPanes': BotChatsOwn,

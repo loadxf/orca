@@ -43,13 +43,17 @@ function DialogClose({ ...props }: React.ComponentProps<typeof DialogPrimitive.C
   return <DialogPrimitive.Close data-slot="dialog-close" {...props} />
 }
 
+const REDUCED_MOTION_CLASS = 'motion-reduce:animate-none!'
+
 function DialogOverlay({
   className,
   scrim = 'default',
+  respectReducedMotion = false,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Overlay> & {
   /** `dark` hides the app behind full-window media. */
   scrim?: 'default' | 'dark'
+  respectReducedMotion?: boolean
 }) {
   return (
     <DialogPrimitive.Overlay
@@ -57,6 +61,7 @@ function DialogOverlay({
       className={cn(
         'fixed inset-0 z-50 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0',
         scrim === 'dark' ? 'bg-black/80' : 'bg-black/55',
+        respectReducedMotion && REDUCED_MOTION_CLASS,
         className
       )}
       {...props}
@@ -85,6 +90,8 @@ const dialogContentVariants = cva('', {
       'opaque-panel': 'gap-0 bg-popover p-0',
       /** Trust, consent and provenance decisions: host-owned tokens a plugin theme cannot restyle. */
       security: SECURITY_SURFACE_CLASS,
+      /** An opaque trust surface keeps the draft distinct from the conversation behind it. */
+      'security-opaque': `${SECURITY_SURFACE_CLASS} bg-popover ${REDUCED_MOTION_CLASS}`,
       media: MEDIA_SURFACE_CLASS,
       /** `media` stepping through a set: focus can rest on the dialog, whose ring the content draws
        *  above the image (`group-focus-visible/media-gallery`), since a zoomed image covers its edges. */
@@ -174,6 +181,7 @@ function DialogContent({
     <DialogPortal data-slot="dialog-portal">
       <DialogOverlay
         className={overlayClassName}
+        respectReducedMotion={surface === 'security-opaque'}
         scrim={surface === 'media' || surface === 'media-gallery' ? 'dark' : 'default'}
       />
       <DialogPrimitive.Content

@@ -51,6 +51,7 @@ it.skipIf(process.platform !== 'win32')(
     const { rig, finishWillyTurn } = await scenario()
     try {
       const opened = await rig.workingSend()
+      await waitForOwnerChat(rig, opened)
       const before = activeProviderContext(rig.store.requireWritableRecord(WILLY)).head?.handle
         .nativeId
       expect(before).toBeTruthy()

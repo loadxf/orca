@@ -1,5 +1,5 @@
 import { claudeBotSessionOptions } from './claude-bot-session-options'
-import { usesAssistantProviderCredentials as assistantAppBound } from '../../../fork-assistant/assistant-owner-input'
+import { assistantProviderLaunchAppBound as assistantAppBound } from '../../../fork-assistant/assistant-owner-input'
 import { withSessionMcpToolsEnv } from '../../../mcp-servers/session-mcp-tools'
 import type { ClaudeAccountRecipe } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-acquired-account'
 import { prepareClaudeLaunchAccount, withClaudeLaunchAccountPin } from './claude-launch-account'

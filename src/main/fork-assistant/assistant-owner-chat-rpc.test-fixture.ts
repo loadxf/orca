@@ -49,7 +49,7 @@ import { COMPUTER_METHODS } from '../runtime/rpc/methods/computer/computer'
 import { WORKTREE_METHODS } from '../runtime/rpc/methods/workspaces/worktree'
 import { recordAssistantChatKind } from './assistant-chat-kind'
 import { writeAssistantLimits } from './assistant-limits'
-import { markAssistant } from './assistant-mark'
+import { assistantBotId, markAssistant } from './assistant-mark'
 import { assistantOwnerRpcHostFixture } from './assistant-owner-chat-host.test-fixture'
 
 export const WILLY = testOrcaSessionId('willy-owner-chat')
@@ -202,7 +202,7 @@ export function sendMessage(
   queued = false,
   fence = records.get(sessionId)?.lease.runtimeFence ?? 1,
   operationId: string = randomUUID(),
-  words?: string
+  text?: string
 ) {
   return structuredAgentSessionMessageSendMutation({
     sessionId,
@@ -212,7 +212,7 @@ export function sendMessage(
     body: {
       kind: 'message',
       role: 'user',
-      blocks: words === undefined ? ownerMessage.blocks : [{ type: 'text', text: words }]
+      blocks: text === undefined ? ownerMessage.blocks : [{ type: 'text', text }]
     }
   })
 }
@@ -261,17 +261,17 @@ export function call(
 export function assistantAskIpc() {
   const handlers = new Map<string, IpcHandleListener>()
   registerAssistantAskHandlers({ handle: (key, handler) => handlers.set(key, handler) }, runtime)
-  setTrustedUIRendererWebContentsId(TEST_RENDERER_ID)
   return (key: string, main: boolean, params: unknown, trusted = true) => {
     const mainFrame = {}
     const handler = handlers.get(`forkBots:${key}`)
     if (!handler) {
       throw new Error(`Missing handler: ${key}`)
     }
+    const id = trusted ? TEST_RENDERER_ID : TEST_RENDERER_ID + 1
     const frames = {
       sender: {
         mainFrame,
-        id: trusted ? TEST_RENDERER_ID : TEST_RENDERER_ID + 1,
+        id,
         isDestroyed: () => false,
         getType: () => 'window'
       },
@@ -279,6 +279,19 @@ export function assistantAskIpc() {
     }
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: these handlers only compare sender and main frame identity.
     const event = frames as Parameters<IpcHandleListener>[0]
-    return handler(event, params)
+    if (trusted) {
+      setTrustedUIRendererWebContentsId(id)
+    }
+    try {
+      const fields = typeof params === 'object' && params !== null ? params : {}
+      return handler(
+        event,
+        key === 'approveAsk' || key === 'declineAsk'
+          ? { scope: { hostId: 'local', botId: assistantBotId() }, ...fields }
+          : params
+      )
+    } finally {
+      clearTrustedUIRendererWebContentsId(id)
+    }
   }
 }

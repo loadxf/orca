@@ -2,6 +2,7 @@
 // Completion and prompt events are live-only; late subscribers receive no replay.
 
 import { chatTurnRunning, type ChatStateReader } from './chat-turn-running'
+import { wasOutsideAssistantOwnerInput } from '../../../fork-assistant/assistant-outside-owner-launch'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import type {
   AgentSessionTurnCompletion,
@@ -276,12 +277,16 @@ export class StructuredAgentSessionTurnCompletionFeed {
     turnId: string,
     outcome: AgentSessionTurnCompletion['outcome']
   ): AgentSessionTurnCompletion {
+    const inputItemId = state.latestRequest?.inputItemId
     return {
       scope: session.params.location,
       sessionId,
       turnId,
       outcome,
       completedAt: this.deps.now(),
+      ...(inputItemId && wasOutsideAssistantOwnerInput(sessionId, inputItemId)
+        ? { assistantOwnerInput: true as const }
+        : {}),
       // Include attention here: remote clients receive status and completion streams unordered.
       ...(state.summary.status === 'attention'
         ? {

@@ -61,6 +61,9 @@ function readLocalCards(): void {
   }
   localReading = callRuntimeRpc(ownBotHost().target, 'pairedServerAsks.list', {})
     .then((read) => {
+      if (localAgain || localListeners.size === 0) {
+        return
+      }
       localCards = PairedServerAskList.parse(read).cards
       localListeners.forEach((listener) => listener())
     })
@@ -89,6 +92,7 @@ function subscribeLocalCards(listener: () => void): () => void {
     if (localListeners.size === 0) {
       stopLocalNotices?.()
       stopLocalNotices = null
+      localCards = NO_CARDS
     }
   }
 }
@@ -96,6 +100,13 @@ function subscribeLocalCards(listener: () => void): () => void {
 const readLocalSnapshot = (): readonly PairedServerAskCard[] => localCards
 const readNoCards = (): readonly PairedServerAskCard[] => NO_CARDS
 const subscribeToNothing = (): (() => void) => () => {}
+
+/** Keep the receiving host's existing list current independently of any bot or chat pane. */
+export const watchIncomingPairedServerApprovals = (): (() => void) => subscribeLocalCards(() => {})
+
+export function useIncomingPairedServerApprovals(): readonly PairedServerAskCard[] {
+  return useSyncExternalStore(subscribeLocalCards, readLocalSnapshot, readLocalSnapshot)
+}
 
 /** The cards this computer holds for asks from one chat on a paired server (its root chat). */
 export function usePairedServerCardsForChat(

@@ -70,6 +70,7 @@ export async function queueSoulReview(
     kind: 'change-bot',
     summary: `Review ${bot.name}’s proposed SOUL.md`,
     chatSessionId: origin.actorSessionId,
+    origin: { hostId: 'local', botId: origin.actor, sessionId: origin.actorSessionId },
     params
   })
   await getActiveForkStore().flush()

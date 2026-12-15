@@ -1,11 +1,13 @@
 // Replace a chat's agent the chat outgrew: before a send's handover, or after an account switch.
 
 import type { AgentJournalSubmission } from '../../../../shared/agent-session/journal/agent-session-journal-types'
+import { agentJournalSubmissionKey } from '../../../../shared/agent-session/journal/agent-session-journal-item-key'
 import { assistantInputNeedsNewProvider } from '../../../fork-assistant/assistant-owner-input'
 import type { StructuredAgentSessionClientDelivery } from '../publication/subscribers/structured-agent-session-client-delivery'
 import type {
   StructuredAgentSessionHostDeps,
-  StructuredAgentSessionHostSession
+  StructuredAgentSessionHostSession,
+  StructuredAgentSessionProviderChild
 } from '../host/structured-agent-session-host-types'
 import {
   retireOutgrownStructuredAgentSessionChild,
@@ -17,8 +19,51 @@ import {
   structuredAgentSessionLaunchPermission,
   structuredAgentSessionInputCompilerPermission
 } from '../options/structured-agent-session-launch-permission'
+import { waitsForCodexTurnOptions } from '../options/structured-agent-session-message-options'
+import type { StructuredAgentSessionDeliveryLoopDeps } from './structured-agent-session-delivery-loop-deps'
 
 type RetirementDeps = Parameters<typeof retireOutgrownStructuredAgentSessionChild>[2]
+
+export async function providerHandoverReadiness(
+  deps: StructuredAgentSessionDeliveryLoopDeps,
+  input: {
+    sessionId: string
+    session: StructuredAgentSessionHostSession
+    child: StructuredAgentSessionProviderChild
+    next: AgentJournalSubmission
+    waited: boolean
+    clientMessageId: string
+  }
+): Promise<'ready' | 'continue' | 'stop'> {
+  const { sessionId, session, child, next, waited, clientMessageId } = input
+  const outside = await deps.outsideInputMode?.(sessionId, next)
+  if (
+    waited ||
+    outside === 'replace' ||
+    (outside !== undefined && next.clientMessageId !== clientMessageId)
+  ) {
+    await deps.retireOutgrownChild(sessionId, undefined, next)
+    if (session.child !== child) {
+      return 'continue'
+    }
+  }
+  if (
+    outside === 'replace' ||
+    (await deps.holdsForCleanProvider?.(sessionId, child, next, () =>
+      session.journal.reads.itemBody(agentJournalSubmissionKey(next.clientMessageId))
+    )) ||
+    (await waitsForCodexTurnOptions(
+      deps.record(sessionId),
+      session.journal,
+      next,
+      child,
+      deps.adapter
+    ))
+  ) {
+    return 'stop'
+  }
+  return 'ready'
+}
 
 type StructuredAgentSessionOutgrownRetirement = (
   sessionId: string,

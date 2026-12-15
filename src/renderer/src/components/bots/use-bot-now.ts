@@ -16,6 +16,7 @@ import { useBotChatTree } from './use-bot-chat-tree'
 import { useBotConnectorEntries, type BotConnectorEntry } from './bot-connector-entries'
 import { chatPaneKey } from '../../../../shared/agent-session/view/structured-agent-session-projection'
 import { usePairedServerAsks } from './use-paired-server-asks'
+import { useBotAssistantApprovalCount } from '../fork-assistant/AssistantApprovalService'
 
 export type BotNowView = BotNow<BotConnectorEntry, HostAccessRequest>
 export type BotNeedView = BotNeed<BotConnectorEntry, HostAccessRequest>
@@ -58,7 +59,9 @@ export function useBotNow(bot: Bot | null): BotNowView {
  *  the header's dot and its line's count all read this. */
 export function useBotNeedsYouCount(bot: Bot | null, now: Pick<BotNowView, 'needsYou'>): number {
   // The host's own count, sent with each items change: no surface reads the item list for it.
-  const count = botNeedsYouCount(now.needsYou, useListedBotItemsNeedingOwner(bot) ?? 0)
+  const count =
+    botNeedsYouCount(now.needsYou, useListedBotItemsNeedingOwner(bot) ?? 0) +
+    useBotAssistantApprovalCount(bot)
   // The sidebar row and Cmd+J say this number too, without reads of their own.
   usePublishBotNeedsYou(bot, count)
   return count

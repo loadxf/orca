@@ -7,10 +7,16 @@ import {
   registerReattachableProviderRelayAgent,
   beginProviderRelayRunAsk,
   forgetProviderRelayRunVerdict,
+  keptProviderRelay,
+  rememberKeptProviderRelay,
   noteProviderRelayRunVerdict,
   providerRelayRunUnknown
 } from './provider-relay-launch-inventory'
-import { dropListedProviderRelay } from './provider-relay-chat-drop'
+import {
+  dropListedProviderRelay,
+  retireKeptProviderForFreshContext
+} from './provider-relay-chat-drop'
+import { providerRelayChannel } from './provider-relay-channel'
 
 const ended = (chatKey: string, agent: string, unread: boolean): ProviderRelayInfo => ({
   relayId: `r-${chatKey}`,
@@ -23,6 +29,49 @@ const ended = (chatKey: string, agent: string, unread: boolean): ProviderRelayIn
   nextSeq: unread ? 9 : 5,
   ackedSeq: 4,
   pendingCount: 0
+})
+
+it('replaces only the recorded detached relay after its daemon proves exit', async () => {
+  const instance = 'fixture-fresh-context'
+  const live = { ...ended('legacy-outside', 'claude-fixture', false), exit: null }
+  let listing = [live, { ...ended('other-chat', 'claude-fixture', false), exit: null }]
+  const closed: unknown[] = []
+  const client = {
+    getDaemonIdentity: () => ({ providerRelay: true, launchNonce: instance, pid: 1 }),
+    onEvent: () => () => {},
+    onDisconnected: () => () => {},
+    request: async (type: string, payload: unknown) => {
+      if (type === 'relayClose') {
+        closed.push(payload)
+        listing = listing.filter(({ relayId }) => relayId !== live.relayId)
+      }
+      return type === 'relayList' ? { daemonInstance: instance, relays: listing } : {}
+    }
+  }
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: this fixture supplies the channel's daemon transport members.
+  const channel = providerRelayChannel(client as unknown as DaemonClient)
+  const record = {
+    sessionId: live.chatKey,
+    provider: 'claude',
+    location: { executionHostId: 'local' },
+    lastRunPlacement: {
+      fence: 1,
+      kind: 'relayed',
+      relayId: live.relayId,
+      daemon: { instance, pid: 1, startedAtMs: 1 },
+      agent: { hostId: 'local', pid: 7, processStartTimeMs: null, spawnToken: 'old-writer' }
+    }
+  }
+  rememberKeptProviderRelay(live.chatKey, { channel, info: live })
+  listing[0] = { ...live, nextSeq: live.nextSeq + 1 }
+  await expect(retireKeptProviderForFreshContext(record)).resolves.toBe('unread')
+  expect(closed).toEqual([])
+  expect(keptProviderRelay(live.chatKey)?.info.relayId).toBe(live.relayId)
+  listing[0] = live
+  await expect(retireKeptProviderForFreshContext(record)).resolves.toBe('retired')
+  expect(closed).toEqual([{ relayId: live.relayId }])
+  expect(keptProviderRelay(live.chatKey)).toBeUndefined()
+  expect(listing.map(({ chatKey }) => chatKey)).toEqual(['other-chat'])
 })
 
 describe('kept relays whose agent ended while no app was attached', () => {

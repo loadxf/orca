@@ -9,6 +9,9 @@ import { typedInOrcaByOwner } from '../bots/bot-typed-in-orca'
 import type { AgentSessionRecordStore } from '../runtime/agent-session/records/agent-session-record-store'
 import { willyDelegation, type WillyGrant } from './willy-delegation'
 import { ownerReceiptIncarnation } from './owner-receipt-incarnation'
+import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/agent-session-record'
+import { assistantChatTainted } from './assistant-always-allow'
+import { isolatesOutsideAssistantContext } from './assistant-outside-owner-launch'
 
 export type AssistantHandover = { workspaceId: string; instanceId: string; folderId: string }
 export type AssistantInputSend = {
@@ -188,4 +191,23 @@ export function releaseRefusedWillyMailInput(sessionId: string, operationId: str
   if (input.grant) {
     willyDelegation()?.releaseRefusedHandoff(input.grant, sessionId, operationId)
   }
+}
+
+export async function selectOutsideAssistantInput(
+  store: AssistantInputStore,
+  record: AgentSessionRecord,
+  submission: AgentJournalSubmission,
+  body: AgentJournalMessageItem
+): Promise<boolean> {
+  if (!isolatesOutsideAssistantContext(record) || body.typedBy?.by !== 'host') {
+    return false
+  }
+  await rememberReceiptedOwnerInput(store, record.sessionId, submission, body)
+  const send = recordedSend(store, record.sessionId, submission, body)
+  return (
+    !!send &&
+    !send.handover &&
+    !send.mail &&
+    (!!send.localOwner || !assistantChatTainted(record.sessionId))
+  )
 }

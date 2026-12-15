@@ -36,6 +36,7 @@ import {
 import { BotItemsFilterButton, BotItemsFilterChips } from './items/BotItemsFilter'
 import { BotItemsSection } from './items/BotItemsSection'
 import { AssistantAsksSection } from '../fork-assistant/AssistantAsksSection'
+import { useBotHasAssistantReview } from '../fork-assistant/AssistantApprovalService'
 import { AssistantActivitySection } from '../fork-assistant/AssistantActivitySection'
 import { AssistantLearnThis } from '../fork-assistant/AssistantLearnThis'
 import { BotItemsReadFailed } from './items/BotItemsReadFailed'
@@ -173,6 +174,7 @@ function BotActivityTab({ bot }: { bot: Bot }): React.JSX.Element {
   }, [read, now.needs, stoppedForSignIn])
   // The badge's count, unfiltered: the header's dot and line say what the Items tab says.
   const needsYou = useBotNeedsYouCount(bot, now)
+  const hasAssistantReview = useBotHasAssistantReview(bot)
   const hasConnectorNeed = now.needs.some((need) => need.kind === 'connector')
   const rowName = (row: BotAutomationCardRow): string =>
     row.kind === 'look-around'
@@ -228,7 +230,13 @@ function BotActivityTab({ bot }: { bot: Bot }): React.JSX.Element {
       <fieldset disabled={offline} className={`contents ${BOT_PANEL_STICKY_HEADER_CLEARANCE}`}>
         {read ? <BotItemsFilterChips filter={filter} onFilter={setFilter} /> : null}
         {read && items.refreshFailed ? <BotItemsReadFailed stale onRetry={items.retry} /> : null}
-        <AssistantAsksSection botId={bot.id} />
+        {bot.hostId === 'local' ? (
+          <AssistantAsksSection
+            key={bot.id}
+            scope={{ hostId: 'local', botId: bot.id }}
+            focusAfterAnswer={() => scroll.current?.focus({ preventScroll: true })}
+          />
+        ) : null}
         <AssistantLearnThis botId={bot.id} />
         <AssistantActivitySection botId={bot.id} />
         {/* Asks lead Needs you in every item-read state: loading, failed or empty. */}
@@ -243,6 +251,7 @@ function BotActivityTab({ bot }: { bot: Bot }): React.JSX.Element {
           onOpen={(item) => openItem(item.uid)}
           botRead={items}
           asks={asks}
+          hasAssistantReview={hasAssistantReview}
           offline={offline}
           focusFallback={scroll}
           scroller={scroll}

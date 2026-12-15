@@ -15,7 +15,7 @@ export function noteAskInChat(ask: AssistantAsk, text: string): void {
 
 export function runtimeAskAnnouncer(runtime: OrcaRuntimeService): AskAnnouncer {
   return (ask) => {
-    noteAskInChat(ask, `Waiting for your OK (${ask.id}): ${ask.summary}`)
+    noteAskInChat(ask, `Requested your approval (${ask.id}): ${ask.summary}`)
     // Quiet hours and the daily cap hold the banner and push back; the ask still waits in the list.
     if (!takeMessage()) {
       notifyForkBotsChanged()

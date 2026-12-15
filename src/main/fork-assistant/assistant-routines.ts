@@ -13,7 +13,7 @@ import { botMemoryDate } from '../../shared/bot-memory-lines'
 import { ROUTINE_DEFAULT_HOURS } from '../../shared/fork-assistant/assistant-asks'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { recordActivity } from './assistant-activity'
-import { waitingAsks } from './assistant-ask-store'
+import { assistantAskReviews } from './assistant-ask-review'
 import { takeMessage, takeRun } from './assistant-limits'
 import { assistantBotId } from './assistant-mark'
 import { runPrompt } from './assistant-review'
@@ -69,6 +69,7 @@ export function writeRoutines(value: unknown, store: ForkStore | null = activeSt
 
 /** What Orca hands the run: today's calendar, unread mail, the asks waiting. */
 async function gather(
+  runtime: OrcaRuntimeService,
   now: Date
 ): Promise<{ text: string; meetings: { title: string; start: string }[] }> {
   const parts: string[] = []
@@ -90,7 +91,16 @@ async function gather(
   } catch {
     parts.push('Calendar and mail: not available on this computer.')
   }
-  const asks = waitingAsks()
+  const id = assistantBotId()
+  const asks = id
+    ? (
+        await assistantAskReviews(
+          runtime,
+          (ask) => !ask.origin || ask.origin.botId === id,
+          'briefing'
+        )
+      ).filter((ask) => !ask.approvalUnavailable && !ask.decisionUnavailable)
+    : []
   parts.push(
     `Waiting for their OK:\n${asks.map((ask) => `- ${ask.summary}`).join('\n') || '- nothing'}`
   )
@@ -187,7 +197,7 @@ export async function assistantRoutineTick(
   if (dueNow.length === 0 && !prepOn) {
     return
   }
-  const { text, meetings } = await gather(now)
+  const { text, meetings } = await gather(runtime, now)
   for (const routine of dueNow) {
     markRun(store, `${routine}:${day}`, await runRoutine(runtime, routine, text), now)
   }

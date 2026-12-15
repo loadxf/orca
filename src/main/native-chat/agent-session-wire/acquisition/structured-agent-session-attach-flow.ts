@@ -82,6 +82,7 @@ export type AttachFlowInput = {
   ) => StructuredAgentSessionStartupProgress
   startupOptions?: Readonly<Record<string, string>>
   isolatedOwnerTaint?: number
+  prepareProviderContext?: (record: AgentSessionRecord) => Promise<AgentSessionRecord>
   launchPermissionMode?: (
     record: AgentSessionRecord
   ) => Promise<AgentChatPermissionChoice | undefined>

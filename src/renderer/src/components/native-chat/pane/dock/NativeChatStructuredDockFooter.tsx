@@ -1,5 +1,6 @@
 import type { RefObject } from 'react'
 import { WorkerChatNote } from '../../../fork-bots/WorkerChatNote'
+import { NativeChatAssistantAsks } from '../../../fork-assistant/AssistantAsksSection'
 import { BotServerOutageCard } from '@/components/bots/BotServerOutageCard'
 import { structuredAgentSessionDraftScopeKey } from '@/components/native-chat/drafts/native-chat-draft-scope'
 import { NativeChatComposer } from '../../composer/NativeChatComposer'
@@ -49,6 +50,12 @@ export function NativeChatStructuredDockFooter({
 }): React.JSX.Element {
   return (
     <>
+      {pane.isVisible && pane.target.kind === 'local' ? (
+        <NativeChatAssistantAsks
+          sessionId={pane.sessionId}
+          focusAfterAnswer={() => composerRef.current?.focus()}
+        />
+      ) : null}
       <NativeChatDockStandaloneJoinedCardSlot />
       {workerChat ? (
         <WorkerChatNote

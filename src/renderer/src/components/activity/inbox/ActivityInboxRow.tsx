@@ -3,6 +3,8 @@ import { useNow } from '@/lib/window-activity/use-now'
 import { formatShortTimeAgo } from '../../../../../shared/time-format/short-time-ago'
 import { useIntlLocale } from '@/i18n/use-translate'
 import { formatAbsoluteDate } from '../threads/activity-thread-presentation'
+import { DialogTrigger } from '@/components/ui/dialog'
+import { cn } from '@/lib/class-names'
 
 /**
  * One inbox row, for an agent, a bot or an access request: who, when, what they need or did, and where.
@@ -13,12 +15,15 @@ export function ActivityInboxRow({
   title,
   timestamp,
   line,
+  wrapLine,
   contextIcon,
   context,
   badge,
   selected,
   popupExpanded,
   popupControlsId,
+  dialogTrigger,
+  buttonClassName,
   onOpen
 }: {
   ref?: React.Ref<HTMLLIElement>
@@ -27,6 +32,7 @@ export function ActivityInboxRow({
   timestamp?: number
   /** Body text for every row: the whole inbox is what needs you, so no row needs a colour to say so. */
   line: string | null
+  wrapLine?: boolean
   contextIcon: React.ReactNode
   context: React.ReactNode
   /** A short tag by the time, for a row that stays until you act on it, unlike the read-once rest. */
@@ -36,51 +42,64 @@ export function ActivityInboxRow({
   /** Defined on bot-item rows that open an anchored quick-reply popover instead of switching workspaces. */
   popupExpanded?: boolean
   popupControlsId?: string
+  dialogTrigger?: boolean
+  buttonClassName?: string
   onOpen: (event: React.MouseEvent<HTMLButtonElement>) => void
 }): React.JSX.Element {
   const isPopupRow = popupExpanded !== undefined
-  return (
-    <li ref={ref} className="pb-0.5">
-      <button
-        type="button"
-        onClick={onOpen}
-        aria-current={selected ? 'true' : undefined}
-        aria-haspopup={isPopupRow ? 'dialog' : undefined}
-        aria-expanded={isPopupRow ? popupExpanded : undefined}
-        aria-controls={popupExpanded ? popupControlsId : undefined}
-        data-activity-inbox-item-row={isPopupRow ? 'true' : undefined}
-        data-worktree-card-surface="true"
-        data-worktree-card-active={selected ? 'primary' : undefined}
-        className="group relative flex w-full flex-col gap-1 rounded-lg border border-transparent px-1.5 py-1.5 text-left outline-none worktree-sidebar-card-hover focus-visible:ring-2 focus-visible:ring-ring/50"
-      >
-        <span className="flex min-w-0 items-start gap-1.5">
-          <span className="mt-0.5 inline-flex size-4 shrink-0 items-center justify-center">
-            {avatar}
-          </span>
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="flex min-w-0 items-start gap-2">
-              <span className="block min-w-0 flex-1 truncate text-[13px] font-semibold leading-5 text-foreground">
-                {title}
-              </span>
-              {badge ? (
-                <span className="mt-0.5 shrink-0 rounded-sm border border-border px-1 text-[10px] font-medium leading-4 text-muted-foreground">
-                  {badge}
-                </span>
-              ) : null}
-              {timestamp === undefined ? null : <RowTime timestamp={timestamp} />}
+  const button = (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-current={selected ? 'true' : undefined}
+      aria-haspopup={isPopupRow ? 'dialog' : undefined}
+      aria-expanded={isPopupRow ? popupExpanded : undefined}
+      aria-controls={popupExpanded ? popupControlsId : undefined}
+      data-activity-inbox-item-row={isPopupRow ? 'true' : undefined}
+      data-worktree-card-surface="true"
+      data-worktree-card-active={selected ? 'primary' : undefined}
+      className={cn(
+        'group relative flex w-full flex-col gap-1 rounded-lg border border-transparent px-1.5 py-1.5 text-left outline-none worktree-sidebar-card-hover focus-visible:ring-2 focus-visible:ring-ring/50',
+        buttonClassName
+      )}
+    >
+      <span className="flex min-w-0 items-start gap-1.5">
+        <span className="mt-0.5 inline-flex size-4 shrink-0 items-center justify-center">
+          {avatar}
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="flex min-w-0 items-start gap-2">
+            <span className="block min-w-0 flex-1 truncate text-[13px] font-semibold leading-5 text-foreground">
+              {title}
             </span>
-            {line ? (
-              <span className="line-clamp-2 min-w-0 break-words text-[13px] leading-5 text-foreground/80">
-                {line}
+            {badge ? (
+              <span className="mt-0.5 shrink-0 rounded-sm border border-border px-1 text-[10px] font-medium leading-4 text-muted-foreground">
+                {badge}
               </span>
             ) : null}
-            <span className="flex min-w-0 items-center gap-1.5 pt-0.5 text-[11px] text-muted-foreground">
-              <span className="inline-flex shrink-0 items-center">{contextIcon}</span>
-              <span className="truncate">{context}</span>
+            {timestamp === undefined ? null : <RowTime timestamp={timestamp} />}
+          </span>
+          {line ? (
+            <span
+              className={cn(
+                'min-w-0 break-words text-[13px] leading-5 text-foreground/80',
+                !wrapLine && 'line-clamp-2'
+              )}
+            >
+              {line}
             </span>
+          ) : null}
+          <span className="flex min-w-0 items-center gap-1.5 pt-0.5 text-[11px] text-muted-foreground">
+            <span className="inline-flex shrink-0 items-center">{contextIcon}</span>
+            <span className="truncate">{context}</span>
           </span>
         </span>
-      </button>
+      </span>
+    </button>
+  )
+  return (
+    <li ref={ref} className="pb-0.5">
+      {dialogTrigger ? <DialogTrigger asChild>{button}</DialogTrigger> : button}
     </li>
   )
 }

@@ -1043,8 +1043,10 @@
       "emptyBody": "Chats open on your computers show here, the latest first."
     },
     "needsMe": {
-      "emptyTitle": "Nothing needs you",
-      "emptyBody": "When a bot asks something or a chat waits on you, it shows here."
+      "desktopReview": "An approval needs review in desktop Orca.",
+      "desktopReviewMenuLabel": "{{label}}. An approval needs review in desktop Orca.",
+      "emptyTitle": "No requests available on this phone",
+      "emptyBody": "This list includes bot requests and chats waiting for your input."
     },
     "artifacts": {
       "noComputerTitle": "No computer connected",

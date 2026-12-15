@@ -7,6 +7,11 @@ export const SEND_QUEUED_CARD_SQL = `(CASE WHEN json_valid(payload_json) THEN js
 export const SEND_PLACE_ROW_SQL = `hidden=0 AND (kind IS NULL OR kind NOT IN ('tool-call','diff'))`
 /** The turn row a send was answered in, as the operation window reads it. */
 export const SEND_ANSWERED_TURN_SQL = `(CASE WHEN json_valid(payload_json) THEN json_extract(payload_json,'$.answeredInTurn.turnItemId') END)`
+export const ACCEPTED_HOST_MAIL_SQL = `current=1 AND dispatch_state='accepted'
+  AND (CASE WHEN json_valid(payload_json) THEN json_extract(payload_json,'$.origin') END)='host'
+  AND (CASE WHEN json_valid(payload_json) THEN json_extract(payload_json,'$.source.kind') END)='agent'
+  AND (admission_body_json IS NULL OR (CASE WHEN json_valid(admission_body_json)
+    THEN json_extract(admission_body_json,'$.from.orchestration.message') END)='mail-notice')`
 
 // No user_version change: older builds never name these indexes, and SQLite keeps them current on
 // every write. They let a window through one turn find its sends without visiting every send.
@@ -17,6 +22,9 @@ CREATE INDEX IF NOT EXISTS journal_submission_answered_turn
   ON journal_submission_attempts(session_id, epoch, ${SEND_ANSWERED_TURN_SQL}) WHERE current=1;
 CREATE INDEX IF NOT EXISTS journal_submission_provider_item
   ON journal_submission_attempts(session_id, epoch, provider_item_id) WHERE current=1;
+CREATE INDEX IF NOT EXISTS journal_submission_accepted_host_mail
+  ON journal_submission_attempts(session_id, epoch, submitted_sequence, ordinal)
+  WHERE ${ACCEPTED_HOST_MAIL_SQL};
 CREATE INDEX IF NOT EXISTS journal_items_send_place
   ON journal_items(session_id, epoch, sequence, item_id) WHERE ${SEND_PLACE_ROW_SQL};`
 

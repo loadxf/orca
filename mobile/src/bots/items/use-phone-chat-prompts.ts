@@ -13,7 +13,7 @@ const noSubscription = (): (() => void) => () => {}
 /** What a waiting chat's session asks, as its host's status feed says, and whether it waits at all. */
 export type PhoneChatPrompt = Pick<
   AgentSessionStatusSummary,
-  'awaitsApproval' | 'awaitsBlockingQuestion'
+  'awaitsApproval' | 'awaitsBlockingQuestion' | 'pendingApprovalIds'
 > & { own: boolean }
 
 // The waiting chats' prompts as `useChatPrompts` reads them: [session id, prompt] pairs.
@@ -23,6 +23,7 @@ const ChatPrompts = z.array(
     z.object({
       awaitsApproval: z.object({ tool: z.string(), input: z.string().optional() }).optional(),
       awaitsBlockingQuestion: z.object({ text: z.string() }).optional(),
+      pendingApprovalIds: z.array(z.string()).optional(),
       own: z.boolean()
     })
   ])
@@ -62,9 +63,9 @@ export function useChatPrompts(
         if (!status) {
           return []
         }
-        const { awaitsApproval, awaitsBlockingQuestion } = status
+        const { awaitsApproval, awaitsBlockingQuestion, pendingApprovalIds } = status
         const own = status.status === 'attention' || status.awaitsAnswer === true
-        return [[id, { awaitsApproval, awaitsBlockingQuestion, own }]]
+        return [[id, { awaitsApproval, awaitsBlockingQuestion, pendingApprovalIds, own }]]
       })
     )
   }, [feed, waiting])

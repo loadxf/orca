@@ -147,7 +147,11 @@ it.skipIf(process.platform !== 'win32').each(['desktop chat', 'owner comment'])(
       })
       const ask = waitingAsks().find(({ method }) => method === 'bots.fork.proposeSoul')!
       expect(
-        await assistantAskIpc()('approveAsk', true, { id: ask.id, version: ask.fingerprint })
+        await assistantAskIpc()('approveAsk', true, {
+          id: ask.id,
+          version: ask.fingerprint,
+          scope: { hostId: 'local', botId: recipient.id }
+        })
       ).toMatchObject({ ok: true })
       expect(await readFile(join(home, 'SOUL.md'), 'utf8')).toBe('Task instructions\n')
       expect(readWillyAudit()).toEqual(

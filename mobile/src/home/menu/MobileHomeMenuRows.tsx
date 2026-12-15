@@ -1,5 +1,5 @@
 import {
-  BellDot,
+  Bell,
   Bot,
   CalendarClock,
   FileText,
@@ -29,6 +29,7 @@ export type HomeMenuCounts = Readonly<{
 /** The menu's places, in the owner's order: what needs them first, then everything they run. */
 export function MobileHomeMenuRows(props: {
   counts: HomeMenuCounts
+  desktopReviewPending: boolean
   /** The page showing beside the menu. */
   selected: HomeMenuPage | null
   onOpen: (page: HomeMenuPage) => void
@@ -51,9 +52,10 @@ export function MobileHomeMenuRows(props: {
   return (
     <View>
       <MenuRow
-        icon={BellDot}
+        icon={Bell}
         title={t('home.menu.needsMe', 'Needs me')}
         badge={counts.needsMe}
+        desktopReviewPending={props.desktopReviewPending}
         selected={props.selected === 'needs-me'}
         onPress={() => props.onOpen('needs-me')}
       />
@@ -115,6 +117,7 @@ function MenuRow(props: {
   value?: string
   /** Something waits there: the needs-you count, in its orange. */
   badge?: number
+  desktopReviewPending?: boolean
   /** Its page shows beside the menu. */
   selected: boolean
   onPress: () => void
@@ -145,12 +148,23 @@ function MenuRow(props: {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={
+        props.desktopReviewPending
+          ? t(
+              'home.needsMe.desktopReviewMenuLabel',
+              '{{label}}. An approval needs review in desktop Orca.',
+              { label }
+            )
+          : label
+      }
       accessibilityState={{ selected: props.selected }}
       onPress={props.onPress}
       style={({ pressed }) => [styles.row, (pressed || props.selected) && styles.rowPressed]}
     >
-      <Icon size={22} strokeWidth={1.75} color={colors.textPrimary} />
+      <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Icon size={22} strokeWidth={1.75} color={colors.textPrimary} />
+        {props.desktopReviewPending ? <View style={styles.desktopReviewDot} /> : null}
+      </View>
       <Text style={styles.title} numberOfLines={1}>
         {props.title}
       </Text>
@@ -179,6 +193,15 @@ const stylesSheet = themedStyleSheet((colors) => ({
   rowPressed: { backgroundColor: colors.translucentFill },
   title: { ...type.field, flex: 1, color: colors.textPrimary },
   value: { ...type.rowValue, color: colors.textMuted, flexShrink: 1 },
+  desktopReviewDot: {
+    position: 'absolute',
+    top: -spacing.xs,
+    end: -spacing.xs,
+    width: spacing.sm,
+    height: spacing.sm,
+    borderRadius: radii.pill,
+    backgroundColor: colors.agentQuestionText
+  },
   badge: {
     minWidth: 22,
     height: 22,

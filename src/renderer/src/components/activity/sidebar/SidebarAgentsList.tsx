@@ -1,4 +1,4 @@
-import React, { useCallback, useRef } from 'react'
+import React, { useCallback, useRef, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { SidebarActivityBadge, useSidebarActivitySummary } from './sidebar-activity-badge'
@@ -6,14 +6,25 @@ import { activityThreadStatusId } from '@/components/activity/threads/activity-t
 import { agentListStatusNeedsYou } from '../../../../../shared/agent-status/presentation/agent-list-status'
 import { Input } from '@/components/ui/input'
 import { useAppStore } from '@/store'
+import { readBots, subscribeToBotChanges } from '@/lib/bot-catalog-snapshot'
+import { AccessEntryRow } from '../inbox/activity-inbox-entries'
+import { useActivityInboxBotSources } from '../inbox/ActivityInboxBotRows'
+import { SidebarActivityBotItems } from './SidebarActivityBotItems'
+import { terminalActivityApproval } from '../inbox/activity-inbox'
 import { useTranslate } from '@/i18n/use-translate'
 import { hasActivityThreadWorkspace } from '@/components/activity/thread-list/activity-thread-actions'
 import { useActivityThreadActionBindings } from '@/components/activity/thread-list/use-activity-thread-action-bindings'
 import { ActivityThreadListPane } from '@/components/activity/thread-list/activity-thread-list-pane'
 import { useAgentPaneThreads } from '@/components/activity/threads/use-agent-pane-threads'
+import type { AgentPaneThread } from '@/components/activity/threads/activity-thread-types'
 import { getFocusedAgentPaneKeyForWorktree } from '@/components/sidebar/workspace-card/activity/focused-agent-row-highlight'
 import '@/components/activity/thread-list/activity-thread-controls'
 import { ActivityThreadOptionsMenu } from '@/components/activity/thread-list/activity-thread-options-menu'
+import {
+  ActivityApprovalRows,
+  isApprovalMirror,
+  useActivityApprovals
+} from '../approvals/ActivityApprovalRows'
 import type {
   ActivityGroupBy,
   ThreadReadFilter
@@ -46,6 +57,17 @@ export default function SidebarAgentsList({
   ...listProps
 }: SidebarAgentsListProps): React.JSX.Element | null {
   useTranslation()
+  const t = useTranslate()
+  const approvals = useActivityApprovals()
+  const focusFallback = useRef<HTMLDivElement>(null)
+  const sources = useActivityInboxBotSources()
+  const { requests } = sources
+  const bots = useSyncExternalStore(subscribeToBotChanges, readBots)
+  const { providerSessions, workerDispatches } = approvals
+  const excludeThread = useCallback(
+    (thread: AgentPaneThread) => isApprovalMirror(thread, { providerSessions, workerDispatches }),
+    [providerSessions, workerDispatches]
+  )
   const showChildAgents = useAppStore((s) => s.agentsShowChildAgents)
   const selectedPaneKey = useAppStore((s) =>
     active && s.activeWorktreeId ? getFocusedAgentPaneKeyForWorktree(s, s.activeWorktreeId) : null
@@ -57,17 +79,19 @@ export default function SidebarAgentsList({
     groupBy: listProps.groupBy,
     selectedPaneKey,
     showChildAgents,
+    excludeThread,
     badgeOnly: !active
   })
   const { visibleThreads } = threads
 
-  const counts = { attention: 0, working: 0 }
+  const itemCount = sources.bots.reduce((count, source) => count + source.count, 0)
+  const counts = { attention: approvals.count + requests.length + itemCount, working: 0 }
   for (const thread of visibleThreads) {
     if (!thread.currentAgentState) {
       continue
     }
     const status = activityThreadStatusId(thread)
-    if (agentListStatusNeedsYou(status)) {
+    if (agentListStatusNeedsYou(status) || terminalActivityApproval(thread.currentAgentEntry)) {
       counts.attention += 1
     } else if (status === 'working' || status === 'monitoring') {
       counts.working += 1
@@ -85,11 +109,46 @@ export default function SidebarAgentsList({
     return badge
   }
 
+  const hasPriorityRows =
+    approvals.assistant.length > 0 || approvals.count + requests.length + itemCount > 0
   return (
-    <>
+    <div className="flex min-h-0 flex-1 flex-col">
       {badge}
-      <SidebarAgentsListBody {...listProps} threads={threads} />
-    </>
+      <div
+        ref={focusFallback}
+        role="group"
+        aria-label={t('dashboardPopout.bucket.attention', 'Needs You')}
+        tabIndex={-1}
+        className="shrink-0 outline-none"
+      >
+        {hasPriorityRows ? (
+          <ul
+            aria-label={t('fork.assistant.asks.title', 'Waiting for your OK')}
+            className="max-h-48 overflow-y-auto px-1.5 scrollbar-sleek"
+          >
+            <ActivityApprovalRows approvals={approvals} focusFallback={focusFallback} />
+            <SidebarActivityBotItems sources={sources.bots} />
+            {requests.map((request) => (
+              <AccessEntryRow
+                key={`${request.hostId}:${request.requestId}`}
+                entry={{
+                  kind: 'access',
+                  key: `${request.hostId}:${request.requestId}`,
+                  at: request.createdAt,
+                  request,
+                  bot:
+                    bots.find((bot) => bot.id === request.botId && bot.hostId === request.hostId) ??
+                    null
+                }}
+                selected={false}
+                onOpened={() => {}}
+              />
+            ))}
+          </ul>
+        ) : null}
+      </div>
+      <SidebarAgentsListBody {...listProps} threads={threads} hasPriorityRows={hasPriorityRows} />
+    </div>
   )
 }
 
@@ -102,9 +161,11 @@ function SidebarAgentsListBody({
   setQuery,
   optionsTarget,
   scrollTopRef,
-  threads
+  threads,
+  hasPriorityRows
 }: Omit<SidebarAgentsListProps, 'active' | 'badgeTarget' | 'badgeTooltipTarget'> & {
   threads: ReturnType<typeof useAgentPaneThreads>
+  hasPriorityRows: boolean
 }): React.JSX.Element {
   const t = useTranslate()
   // Subscribe here because the translated search row mounts conditionally.
@@ -218,6 +279,7 @@ function SidebarAgentsListBody({
         onClearCompleted={handleClearCompleted}
         visibleThreadGroups={visibleThreadGroups}
         visibleThreadCount={visibleThreads.length}
+        hideEmptyState={hasPriorityRows}
         selectedPaneKey={effectiveSelectedPaneKey}
         onSelectThread={selectThread}
         onJumpToWorkspace={jumpToWorkspace}

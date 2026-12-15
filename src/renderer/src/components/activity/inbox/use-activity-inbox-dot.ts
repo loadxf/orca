@@ -13,6 +13,10 @@ import {
   subscribeToBotsAndSeen
 } from './activity-inbox'
 import { useLiveAccessRequests } from './use-live-access-requests'
+import { useAssistantApprovals } from '@/components/fork-assistant/AssistantApprovalService'
+import { useProviderApprovals } from '../approvals/provider-approval-observation'
+import { useActivityWorkerApprovals } from '../approvals/activity-worker-approvals'
+import { useIncomingPairedServerApprovals } from '@/components/bots/use-paired-server-asks'
 
 // Same-turn heartbeats keep the epoch, so they never rerun the scan; turn and freshness changes bump it.
 const createAgentAttentionSelector = () =>
@@ -78,7 +82,14 @@ export function useActivityInboxAttention(): ActivityInboxAttention {
   )
   // A request is a to-do: it lights the dot until it is decided or expires.
   const access = useLiveAccessRequests().length > 0
-  return { agents, bots: botsEnabled && (botTasks || access) }
+  const assistantApprovals = useAssistantApprovals().some(({ phase }) => phase === 'waiting')
+  const providerApprovals = useProviderApprovals().length > 0
+  const workerApprovals = useActivityWorkerApprovals().length > 0
+  const pairedApprovals = useIncomingPairedServerApprovals().length > 0
+  return {
+    agents: agents || providerApprovals || workerApprovals,
+    bots: assistantApprovals || pairedApprovals || (botsEnabled && (botTasks || access))
+  }
 }
 
 /** The rail's dot: anything at all in the inbox. */

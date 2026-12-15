@@ -222,8 +222,10 @@ const FAILURE_SENTENCES = {
   chatClosed: (_context, _fact, _surface, say) => say('chatClosed'),
   unconfirmed: (_context, _fact, _surface, say) => say('unconfirmed'),
   hostRestarted: (_context, _fact, _surface, say) => say('hostRestarted'),
-  notDelivered: ({ retryControl }, _fact, _surface, say) =>
-    say(retryControl ? 'notDelivered' : 'notDeliveredSendAgain'),
+  notDelivered: ({ retryControl }, fact, _surface, say) =>
+    fact.detail?.audience === 'person'
+      ? fact.detail.text
+      : say(retryControl ? 'notDelivered' : 'notDeliveredSendAgain'),
   commandRefused: (context, fact, _surface, say) =>
     commandRefusedByReason(say, context, fact) ??
     say(context.retryControl ? 'commandRefused' : 'commandRefusedTryAgain'),

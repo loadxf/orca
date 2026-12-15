@@ -4,7 +4,6 @@ import {
   CONNECTOR_CLOUD_REPLY_CHOICES_FEATURE,
   CONNECTOR_CLOUD_SLACK_TOOLS_FEATURE
 } from '../../../../shared/connector-cloud-features'
-import type { ConnectorActErrorCode } from '../../../../shared/connector-action-contract'
 import { ConnectorAct } from '../../../../shared/rpc-contract/connectors/connector-params'
 import { botOfSession } from '../../../bots/bot-session-tabs'
 import {
@@ -24,23 +23,24 @@ import { botTurnFor } from '../../../bots/bot-turn-for'
 import { sessionCallerOf } from '../../orchestration/addressing/orchestration-caller-identity'
 import { noteBotRequestPost } from './orchestration/messaging/bot-request-outcome'
 import { connectorPostAttempts } from '../../../external-conversations/connector-post-attempts'
+import { notifyForkBotsChanged } from '../../../fork-bots/fork-bots-changed'
+import { isAssistantOutsideChat } from '../../../fork-assistant/assistant-chat-kind'
 import { orcaSignInServer } from '../../../bots/orca-sign-in-server'
 import {
-  hostNotSignedIn,
-  orcaCloudNeedsSignIn,
-  serverSignInSteps,
-  type OrcaSignInServer
-} from '../../../../shared/bots/host-orca-sign-in'
+  approvedOutsideConnector,
+  connectorDraftTransport,
+  outsideConnectorDraftRefusal
+} from '../../../fork-assistant/assistant-draft-connector'
+import { orcaCloudNeedsSignIn } from '../../../../shared/bots/host-orca-sign-in'
+import {
+  actFailure,
+  ConnectorActError,
+  connectorFailureMayHaveActed,
+  NO_CONNECTOR_EFFECT,
+  signedOutError
+} from './connector-act-errors'
 
-/** A refusal whose code the CLI reads and whose message a bot can act on. */
-export class ConnectorActError extends Error {
-  constructor(
-    readonly code: ConnectorActErrorCode,
-    message: string
-  ) {
-    super(message)
-  }
-}
+export { actFailure, ConnectorActError } from './connector-act-errors'
 
 /** `slack find --search` with no place searches the Slack workspace of the conversation the run
  *  answers (its id starts with the workspace); elsewhere the bot names one. */
@@ -55,70 +55,6 @@ function searchedWorkspace(key: { source: string; externalId: string } | undefin
   return `slack:${workspace}:workspace`
 }
 
-/** The host signed out of Orca, for the bot to relay: a headless server names itself and how it signs in. */
-function signedOutError(host: { server: OrcaSignInServer; botName: string }): ConnectorActError {
-  const steps = serverSignInSteps(host.server, host.botName, 'bot')
-  return new ConnectorActError(
-    'connector_not_connected',
-    steps
-      ? `${hostNotSignedIn(host.server)}, so it can't reach Orca Cloud. ${steps} Then try again.`
-      : `${hostNotSignedIn(host.server)}: sign in to Orca Cloud on this computer, then try again.`
-  )
-}
-
-/** A cloud failure in words; only an answer that never came is "didn't answer". */
-export function actFailure(
-  verb: string,
-  ref: string | undefined,
-  failure: { status: number | null; error: string | null; sessionRefused?: true },
-  host: { server: OrcaSignInServer; botName: string }
-): ConnectorActError {
-  // Signed out, or a sign-in the connector-token route still refused after the session refresh.
-  if (failure.sessionRefused || (failure.status === 401 && failure.error === 'signed_out')) {
-    return signedOutError(host)
-  }
-  if (failure.status === null || failure.status >= 500 || failure.status === 429) {
-    if (verb === 'set') {
-      return new ConnectorActError(
-        'connector_set_unknown',
-        `Orca Cloud didn't answer, so the change may have been made. Read ${ref ?? 'the issue'} before trying again.`
-      )
-    }
-    // A reply's files may have been queued too: a retry under new ids would post them twice.
-    if (verb === 'post' || verb === 'attach' || verb === 'reply') {
-      return new ConnectorActError(
-        'connector_post_unknown',
-        `Orca Cloud didn't answer, so the ${verb === 'post' ? 'post' : 'file'} may have gone. Read ${ref ?? (verb === 'reply' ? 'the thread that woke you' : 'the place')} before trying again.`
-      )
-    }
-    if (verb === 'canvas' || verb === 'list') {
-      return new ConnectorActError(
-        'connector_post_unknown',
-        `Orca Cloud didn't answer, so the ${verb} may have been created. Check ${ref ?? 'the channel'} before trying again.`
-      )
-    }
-    return new ConnectorActError(
-      'connector_unavailable',
-      verb === 'edit' || verb === 'delete'
-        ? `Orca Cloud didn't answer, so the ${verb} may have gone through. Read ${ref ?? 'the message'} before trying again.`
-        : "Orca Cloud didn't answer; nothing was done. Try again in a moment."
-    )
-  }
-  if (failure.status === 404 && failure.error === 'unknown_bot') {
-    return new ConnectorActError(
-      'bot_not_in_cloud',
-      "This bot isn't on Orca Cloud from this machine yet: connect it to Slack, Linear or GitHub, or wait a moment after connecting it."
-    )
-  }
-  const reason = failure.error ?? `HTTP ${failure.status}`
-  return failure.status === 400
-    ? new ConnectorActError(
-        'connector_invalid_request',
-        `Orca Cloud refused the request (${reason}).`
-      )
-    : new ConnectorActError('connector_refused', `Orca Cloud refused it (${reason}).`)
-}
-
 /** `turn`: the chat's running turn when the caller already read it, so it is not read again. */
 export async function actAsBot(
   params: z.infer<typeof ConnectorAct>,
@@ -131,14 +67,15 @@ export async function actAsBot(
   if (!bot) {
     throw new ConnectorActError(
       'not_a_bot_session',
-      "This isn't a bot's chat. Connector actions act as a bot: run them from a bot's chat or one of its automation runs."
+      "This isn't a bot's chat. Connector actions act as a bot: run them from a bot's chat or one of its automation runs.",
+      NO_CONNECTOR_EFFECT
     )
   }
   if (runtime.lookAround.botOfTidyUp(sessionId)) {
-    throw new ConnectorActError('look_around_reads_only', REPLY_ONLY_REFUSAL)
+    throw new ConnectorActError('look_around_reads_only', REPLY_ONLY_REFUSAL, NO_CONNECTOR_EFFECT)
   }
   if (runtime.lookAround.botOfLook(sessionId) && !lookAroundConnectorVerbAllowed(verb, args)) {
-    throw new ConnectorActError('look_around_reads_only', LOOK_AROUND_REFUSAL)
+    throw new ConnectorActError('look_around_reads_only', LOOK_AROUND_REFUSAL, NO_CONNECTOR_EFFECT)
   }
   const cloud = runtime.getConnectorCloud()
   const features = cloud?.cloudFeatures()
@@ -150,13 +87,15 @@ export async function actAsBot(
   if (!cloud || !features) {
     throw new ConnectorActError(
       'connector_not_connected',
-      "Orca isn't connected to Orca Cloud: sign in to Orca Cloud and connect a bot to Slack, Linear or GitHub, then try again."
+      "Orca isn't connected to Orca Cloud: sign in to Orca Cloud and connect a bot to Slack, Linear or GitHub, then try again.",
+      NO_CONNECTOR_EFFECT
     )
   }
   if (!features.has('actions' satisfies ConnectorCloudFeature)) {
     throw new ConnectorActError(
       'cloud_lacks_actions',
-      "Orca Cloud doesn't take connector actions yet. Update Orca and try again later."
+      "Orca Cloud doesn't take connector actions yet. Update Orca and try again later.",
+      NO_CONNECTOR_EFFECT
     )
   }
   if (verb === 'places' && !features.has('places' satisfies ConnectorCloudFeature)) {
@@ -223,15 +162,36 @@ export async function actAsBot(
     )
   }
   const signal = context.signal ?? new AbortController().signal
-  const target = runtime.getExternalConversationSeam()?.replyTarget(chatPaneKey(sessionId))
-  const conversation = target ? cloudConversation(target.key) : null
-  const place = verb === 'find' && args.search && !ref ? searchedWorkspace(target?.key) : ref
   const actsFor = await botTurnFor(
     runtime,
     sessionId,
     { verifiedSessionId: sessionCallerOf(context.orchestrationCaller)?.sessionId },
     turn
   )
+  const approvedDraft = approvedOutsideConnector.getStore()
+  if (approvedDraft && !(await approvedDraft.isLatest())) {
+    throw new ConnectorActError(
+      'connector_refused',
+      'The original request is no longer the latest in this chat. Check the thread before sending a reply.',
+      NO_CONNECTOR_EFFECT
+    )
+  }
+  const target = runtime.getExternalConversationSeam()?.replyTarget(chatPaneKey(sessionId))
+  const conversation = target ? cloudConversation(target.key) : null
+  const place = verb === 'find' && args.search && !ref ? searchedWorkspace(target?.key) : ref
+  if (approvedDraft) {
+    const refusal =
+      approvedDraft.sessionId !== sessionId || approvedDraft.botId !== bot.id || verb !== 'reply'
+        ? 'Orca could not verify the approved connector action.'
+        : outsideConnectorDraftRefusal(runtime, approvedDraft)
+    if (refusal || !conversation) {
+      throw new ConnectorActError(
+        'connector_refused',
+        refusal ?? 'The original connector thread is unavailable.',
+        NO_CONNECTOR_EFFECT
+      )
+    }
+  }
   // A post (its words, or a file and its comment) shows another Orca bot whom its turn acts for.
   // Any other verb says only owner: the cloud believes a host's other answer over its own record.
   const turnFor =
@@ -258,8 +218,16 @@ export async function actAsBot(
   const refused = intoThread
     ? connectorPostAttempts.attempted(chatPaneKey(sessionId), args.postId, target?.key.externalId)
     : () => {}
+  const refreshReview = intoThread && isAssistantOutsideChat(sessionId)
+  const postAccount =
+    refreshReview && args.postId && target?.answerDeliveryId ? cloud.signedInAccount() : null
+  if (refreshReview) {
+    notifyForkBotsChanged()
+  }
   const answer = await postConnectorAction(
-    slackPostTransport(cloud, params, context, bot.id),
+    approvedDraft && !params.expectedSender
+      ? connectorDraftTransport(cloud, approvedDraft.account)
+      : slackPostTransport(cloud, params, context, bot.id),
     {
       botId: bot.id,
       verb,
@@ -275,9 +243,28 @@ export async function actAsBot(
   // may have, so it stays counted.
   const certain = answer.ok
     ? !answer.value.ok && answer.value.refusal !== 'post_uncertain'
-    : answer.status !== null && answer.status < 500 && answer.error !== 'post_uncertain'
-  if (certain) {
+    : !connectorFailureMayHaveActed(answer)
+  if (certain && (!approvedDraft || cloud.signedInAccount() === approvedDraft.account)) {
     refused()
+  }
+  if (
+    postAccount &&
+    cloud.signedInAccount() === postAccount &&
+    args.postId &&
+    target?.answerDeliveryId &&
+    answer.ok &&
+    answer.value.ok &&
+    answer.value.result.queued !== true
+  ) {
+    connectorPostAttempts.confirmed(
+      chatPaneKey(sessionId),
+      args.postId,
+      postAccount,
+      target.answerDeliveryId
+    )
+  }
+  if (refreshReview) {
+    notifyForkBotsChanged()
   }
   if (!answer.ok) {
     throw actFailure(verb, ref, answer, {

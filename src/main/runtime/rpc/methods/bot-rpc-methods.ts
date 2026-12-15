@@ -15,6 +15,7 @@ import { BOT_CONNECTOR_OFFER_METHOD } from './bots-connector-offer'
 import { GOOGLE_SETUP_METHODS } from './bots-google-setup'
 import { GOOGLE_SETUP_SAVED_KEY_METHODS } from './bots-google-setup-saved-key'
 import { BOT_REQUEST_OUTCOME_METHOD } from './bots-request-outcome'
+import { BOT_DESKTOP_REVIEW_PENDING_METHOD } from './bots-desktop-review'
 import { WORKTREE_RELEASE_BOT_HOME_METHOD } from './bots-home-release'
 import { BOT_CREATE_OFFER_METHOD } from './bots-create-offer'
 import { BOT_OFFER_ANSWER_METHOD } from './bots-offer-answer'
@@ -55,6 +56,7 @@ export const BOT_RPC_METHODS = [
   ...GOOGLE_SETUP_METHODS,
   ...GOOGLE_SETUP_SAVED_KEY_METHODS,
   BOT_REQUEST_OUTCOME_METHOD,
+  BOT_DESKTOP_REVIEW_PENDING_METHOD,
   WORKTREE_RELEASE_BOT_HOME_METHOD,
   BOT_CREATE_OFFER_METHOD,
   BOT_OFFER_ANSWER_METHOD,

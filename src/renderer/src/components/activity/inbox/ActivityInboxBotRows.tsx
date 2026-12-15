@@ -1,6 +1,13 @@
 // The bot side of the inbox: which bots have items new to you, those items, and pending access requests.
 import { recomputeOn } from '@/lib/recompute-on'
-import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore
+} from 'react'
 import {
   readBotNeedsYouOthersLast,
   readBots,
@@ -57,25 +64,10 @@ export function useActivityInboxBotSources(): ActivityInboxBotSources {
   const botsKey = useSyncExternalStore(subscribeToBotsAndSeen, readBotsNeedingYouKey)
   // The bot list's identity too, so a renamed bot or a changed itemsStale reaches the rows.
   const allBots = useSyncExternalStore(subscribeToBotChanges, readBots)
-  // A bot stays read for this visit once it had something new, so opening its last item keeps the opened
-  // row visible until you open another row or leave Activity.
-  const [shown, setShown] = useState<Set<string>>(() => new Set())
-  const candidates = useMemo(
+  const bots = useMemo(
     () => recomputeOn([botsKey, allBots], () => readActivityInboxBots(botsEnabled)),
     [botsEnabled, botsKey, allBots]
   )
-  useEffect(() => {
-    setShown((previous) => {
-      const next = new Set(previous)
-      for (const { bot } of candidates) {
-        if (botHasNewNeedingYou(bot)) {
-          next.add(botRefKey(bot))
-        }
-      }
-      return next.size === previous.size ? previous : next
-    })
-  }, [candidates])
-  const bots = candidates.filter(({ bot }) => shown.has(botRefKey(bot)) || botHasNewNeedingYou(bot))
   const requests = useLiveAccessRequests()
   return { bots, requests: botsEnabled ? requests : NO_REQUESTS }
 }
@@ -86,6 +78,28 @@ export function useActivityInboxBotSources(): ActivityInboxBotSources {
  * its list has been read.
  */
 export type BotItemsNeedingYou = { items: BotItem[] | null; seen: number | null }
+
+export function useActivityInboxBotItems() {
+  const [itemsByBot, setItemsByBot] = useState<ReadonlyMap<string, BotItemsNeedingYou>>(
+    () => new Map()
+  )
+  const onItems = useCallback((key: string, value: BotItemsNeedingYou | undefined) => {
+    setItemsByBot((previous) => {
+      const current = previous.get(key)
+      if (current?.items === value?.items && current?.seen === value?.seen) {
+        return previous
+      }
+      const next = new Map(previous)
+      if (value) {
+        next.set(key, value)
+      } else {
+        next.delete(key)
+      }
+      return next
+    })
+  }, [])
+  return { itemsByBot, onItems }
+}
 
 /** Whether a listed item is new to you: someone else moved it after both the bot's and this item's seen mark. */
 export function isNewToYou(bot: BotRef, item: BotItem, seen: number | null): boolean {

@@ -15,6 +15,7 @@ import {
   assistantProviderInputCurrent,
   hasWillyTaskInput
 } from './assistant-owner-input'
+import { isolatesOutsideAssistantContext } from './assistant-outside-owner-launch'
 import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
 import { bindWillyDelegate, bindWillyOwnerRequest, willyAuthority } from './willy-owner-authority'
 import { WILLY_BOT_ID } from './willy-owner-identity'
@@ -216,9 +217,12 @@ export function resolveAssistantOwnerTurn(
         return
       }
       const store = host.deps.store
-      const bound = named.every((id) => typeof id !== 'string' || id === caller.sessionId)
-        ? assistantProviderInput(store, caller, turn.messages, turn.submissions)
-        : undefined
+      const record = store.getRecord(caller.sessionId)
+      const bound =
+        !(record && isolatesOutsideAssistantContext(record)) &&
+        named.every((id) => typeof id !== 'string' || id === caller.sessionId)
+          ? assistantProviderInput(store, caller, turn.messages, turn.submissions)
+          : undefined
       if (bound) {
         const current = () => assistantProviderInputCurrent(caller.sessionId, store, bound)
         if (bound.grant) {

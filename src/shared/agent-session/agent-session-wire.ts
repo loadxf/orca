@@ -259,6 +259,8 @@ export type AgentSessionStatusSummary = {
   /** The first prompt waiting on the person, when it is an approval; set only while `status` is
    *  'attention'. Older hosts omit it. */
   awaitsApproval?: AgentSessionAwaitedApproval
+  /** Journal identities of live approvals, including approvals queued behind a question. */
+  pendingApprovalIds?: readonly string[]
   /** The first prompt waiting on the person, when it is a question its turn stops for (Claude's
    *  AskUserQuestion): its text on one line. Set only while `status` is 'attention'. Older hosts omit it. */
   awaitsBlockingQuestion?: { text: string }

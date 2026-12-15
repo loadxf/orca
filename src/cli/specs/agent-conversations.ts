@@ -37,7 +37,8 @@ export const AGENT_CONVERSATION_COMMAND_SPECS: CommandSpec[] = [
     positionalArgs: ['id'],
     notes: [
       "Reads the conversation, not a terminal screen: a chat's history, or a terminal agent's own transcript. The agent need not be running, and reading never starts it.",
-      '--limit is the number of newest entries (default 20, at most 100).',
+      "Use your own Orca session ID for your chat. Access to another bot's chat depends on existing sharing permissions.",
+      '--limit returns the newest entries (default 20, at most 100). This is a bounded tail with no cursor. In JSON, result.limited means some content was omitted and an entry with shortened: true is incomplete. A chat read stops at its current /clear boundary.',
       'The output can start with a state for the latest turn this history records: `working` means it shows an unfinished turn, so its reply may not be there yet. A terminal agent that exited mid-turn may keep reading `working`; check `orca agent show`. No state means unknown, never done. `orca agent list` and `show` report the last state known to Orca, which may differ.',
       'A terminal agent can be read while Orca knows where its transcript is: while it is open, or asleep in a workspace. On Windows, a sleeping agent that ran in WSL can be read once its tab is reopened.'
     ],

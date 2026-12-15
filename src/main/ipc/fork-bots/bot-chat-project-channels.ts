@@ -9,6 +9,7 @@ export const FORK_BOTS_IPC_CHANNELS = [
   'forkBots:readSoul',
   'forkBots:declineAsk',
   'forkBots:approveAsk',
+  'forkBots:markAskChecked',
   'forkBots:listActivity',
   'forkBots:undoActivity',
   'forkBots:readAlwaysAllow',

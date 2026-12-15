@@ -3,6 +3,12 @@ import type {
   AgentJournalRenderItem,
   AgentJournalSubmission
 } from '../../../../shared/agent-session/journal/agent-session-journal-types'
+import { runApprovedOutsideConnector } from '../../../fork-assistant/assistant-draft-connector'
+import type { ReplyTarget } from '../../../external-conversations/external-conversation-types'
+import { ConnectorAct } from '../../../../shared/rpc-contract/connectors/connector-params'
+import { mapRuntimeError } from '../responses/rpc-response'
+import { classifyOutsideReplyFailure } from '../../../fork-assistant/assistant-owner-call'
+import { actFailure } from './connector-act-errors'
 
 const { postConnectorAction, journal } = vi.hoisted(() => {
   const journal: { items: unknown[]; submissions: unknown[]; actsFor: unknown[] } = {
@@ -94,21 +100,25 @@ function runningTurn(opener: unknown, sent: boolean, steered: unknown[] = []) {
     : []
 }
 
-function context(callerSessionId?: string) {
+function context(callerSessionId?: string, exactReply?: () => ReplyTarget) {
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: an action reaches the cloud reading only these runtime fields.
   return {
     runtime: {
       bots: { enabled: () => true },
+      servesWithoutWindow: () => false,
       lookAround: { botOfTidyUp: () => null, botOfLook: () => null },
       getConnectorCloud: () => ({
         cloudFeatures: () => new Set(['actions']),
-        status: () => 'ready'
+        status: () => 'ready',
+        signedInAccount: () => 'account'
       }),
       getExternalConversationSeam: () => ({
-        replyTarget: () => ({
-          key: { source: 'slack', externalId: 'T1:C1:1712.1:UBOT' },
-          turnId: 2
-        })
+        replyTarget:
+          exactReply ??
+          (() => ({
+            key: { source: 'slack', externalId: 'T1:C1:1712.1:UBOT' },
+            turnId: 2
+          }))
       }),
       getOrchestrationDb: () => ({
         getBotConversationActsFor: () => ({ actsFor: journal.actsFor }),
@@ -130,6 +140,89 @@ function context(callerSessionId?: string) {
       : {})
   } as unknown as Parameters<typeof CONNECTOR_ACT_METHOD.handler>[1]
 }
+
+it('refuses a changed thread or nested connector refusal and never sends a draft twice', async () => {
+  runningTurn(fromDana, false)
+  const conversation = { source: 'slack', externalId: 'T1:C1:1712.1:UBOT' } as const
+  const draft = {
+    sessionId: CHAT,
+    botId: 'bot-1',
+    account: 'account',
+    deliveryId: 'original-delivery',
+    conversation,
+    openedAt: 1
+  }
+  const exactTarget: ReplyTarget = {
+    key: conversation,
+    place: 'original thread',
+    bot: { kind: 'bot', botId: 'bot-1' },
+    turnId: null,
+    worktreeId: 'home'
+  }
+  let target = exactTarget
+  let latest = true
+  const ctx = context(undefined, () => target)
+  const approve = () =>
+    runApprovedOutsideConnector(
+      ctx.runtime,
+      draft,
+      'Approved text',
+      async () => latest,
+      async (_method, params) => {
+        try {
+          return {
+            ok: true,
+            result: await CONNECTOR_ACT_METHOD.handler(ConnectorAct.parse(params), ctx)
+          }
+        } catch (error) {
+          return { ok: false, ...mapRuntimeError('fixture', { runtimeId: 'local' }, error).error }
+        }
+      }
+    )
+  postConnectorAction.mockReset()
+  target = { ...target, key: { ...conversation, externalId: 'different-thread' } }
+  await expect(approve()).resolves.toMatchObject({ ok: false })
+  expect(postConnectorAction).not.toHaveBeenCalled()
+  target = exactTarget
+  latest = false
+  await expect(approve()).resolves.toMatchObject({ ok: false, preEffect: 'refused' })
+  expect(postConnectorAction).not.toHaveBeenCalled()
+  latest = true
+  postConnectorAction.mockResolvedValueOnce({ ok: false, status: 400, error: 'bad_request' })
+  await expect(approve()).resolves.toMatchObject({ ok: false, preEffect: 'refused' })
+  postConnectorAction.mockResolvedValueOnce({
+    ok: true,
+    value: { ok: false, refusal: 'not_connected', message: 'Connection unavailable' }
+  })
+  await expect(approve()).resolves.toMatchObject({ ok: false, preEffect: 'retry' })
+  postConnectorAction.mockResolvedValueOnce({
+    ok: true,
+    value: { ok: true, result: { queued: true } }
+  })
+  await expect(approve()).resolves.toMatchObject({
+    ok: true,
+    line: 'Orca queued the approved reply.'
+  })
+  await expect(approve()).resolves.toMatchObject({ ok: false })
+  expect(postConnectorAction).toHaveBeenCalledTimes(3)
+  const [first, second] = postConnectorAction.mock.calls
+  expect(first?.[1].args.postId).toMatch(/^assistant-draft-[0-9a-f]{64}$/)
+  expect(first?.[1].args.postId).toBe(second?.[1].args.postId)
+})
+
+it('keeps connector timeout and uncertain delivery errors unknown through the RPC envelope', () => {
+  for (const transport of [
+    { status: 408, error: 'timeout' },
+    { status: 400, error: 'post_uncertain' },
+    { status: null, error: null }
+  ]) {
+    const error = actFailure('reply', undefined, transport, { server: null, botName: 'Scout' })
+    const response = mapRuntimeError('fixture', { runtimeId: 'local' }, error)
+    expect(classifyOutsideReplyFailure({ ok: false, ...response.error })).toMatchObject({
+      uncertain: true
+    })
+  }
+})
 
 async function readSends(callerSessionId?: string): Promise<unknown> {
   return sends('read', callerSessionId)

@@ -1,7 +1,24 @@
 // Plan 5.2 and 17 (A19): an ask is a command the assistant made that waits for the owner's OK. Orca
 // keeps a copy of exactly what would be done; the assistant hears "queued for your owner".
 
-export type AssistantAskStatus = 'waiting' | 'running' | 'done' | 'failed' | 'declined' | 'stale'
+export type AssistantAskStatus =
+  | 'waiting'
+  | 'running'
+  | 'interrupted'
+  | 'checked'
+  | 'done'
+  | 'failed'
+  | 'declined'
+  | 'stale'
+
+export type AssistantAskOrigin = {
+  hostId: 'local'
+  botId: string
+  sessionId: string | null
+}
+
+/** A bot's Home inbox, or one exact chat on this installation. */
+export type AssistantAskScope = { hostId: 'local' } & ({ botId: string } | { sessionId: string })
 
 export type AssistantAsk = {
   id: string
@@ -14,14 +31,22 @@ export type AssistantAsk = {
   params: unknown
   /** What the target looked like when asked, for kinds whose target can change before approval. */
   snapshot?: unknown
-  /** The chat that asked; Orca's notice of the answer goes there. */
+  /** Where Orca writes notices. Older records also used this for Home routing. */
   chatSessionId: string | null
+  origin?: AssistantAskOrigin
+  draftTurn?: { epoch: string; turnId: string; sequence: number; destinationKey: string }
+  /** Host-supplied display context. The approval handler verifies the route and payload separately. */
+  draftReview?: { action: 'reply' | 'handoff'; destination: string }
   fingerprint: string
   createdAt: number
   status: AssistantAskStatus
   answeredAt?: number
   /** What happened when it ran, or why it did not. */
   outcome?: string
+  /** Desktop read projection. A draft without send proof can still be declined. */
+  approvalUnavailable?: string
+  /** No decision is safe while another claim owns the effect or its result is unknown. */
+  decisionUnavailable?: string
 }
 
 /** A line of the assistant's activity list (plan 5.6). */
@@ -30,6 +55,7 @@ export type AssistantActivity = {
   at: number
   /** What happened and why, in one line. */
   line: string
+  sourceKey?: string
   /** A file it changed, and what it held before (null: it didn't exist). `added`: the text it
    *  appended, the only thing undo removes; `afterHash`: the file right after a whole-file change,
    *  so undo refuses once anything else changed it. */
@@ -77,7 +103,26 @@ export type AssistantLimits = {
 }
 
 /** An answer to an ask from the window: whether Orca took it, and why not. */
-export type AssistantAskAnswer = { ok: true } | { ok: false; message: string }
+export type AssistantAskAnswer =
+  | { ok: true }
+  | { ok: false; message: string; outcomeUnknown?: true }
+
+export function askMatchesScope(
+  ask: AssistantAsk,
+  scope: { botId: string; sessionId?: string },
+  homeSessionId: string | null,
+  legacyBotId: string | null
+): boolean {
+  if (!ask.origin) {
+    return scope.sessionId === undefined && scope.botId === legacyBotId
+  }
+  if (ask.origin.hostId !== 'local' || ask.origin.botId !== scope.botId) {
+    return false
+  }
+  return (
+    scope.sessionId === undefined || scope.sessionId === (ask.origin.sessionId ?? homeSessionId)
+  )
+}
 
 /** Shortens text for an ask's one line, marking the cut so the owner knows to open the full call. */
 export function clipForOwner(text: string, limit: number): string {

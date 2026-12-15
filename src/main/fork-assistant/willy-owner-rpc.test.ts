@@ -37,6 +37,7 @@ import { DESKTOP_RPC_CALLER } from '../runtime/rpc/callers/rpc-caller-identity'
 import { markAssistant } from './assistant-mark'
 import { readWillyAudit } from './willy-owner-authority'
 import { WILLY_BOT_ID } from './willy-owner-identity'
+import { openPhoneReviewFixture } from './assistant-phone-review.test-fixture'
 import {
   WILLY,
   FOREMAN,
@@ -444,15 +445,41 @@ it('applies settings directly and requires the exact trusted approval for each S
       result: { heldForOwner: { askId: expect.any(String) } }
     })
     const ask = waitingAsks().find(({ method }) => method === 'bots.fork.proposeSoul')!
-    const exact = { id: ask.id, version: ask.fingerprint }
+    const exact = {
+      id: ask.id,
+      version: ask.fingerprint,
+      scope: { hostId: 'local', sessionId: WILLY }
+    }
+    const homeReview = { ...exact, scope: { hostId: 'local', botId: assistant.id } }
+    expect(await owner('listAsks', true, exact.scope)).toMatchObject([{ id: ask.id }])
+    expect(await owner('listAsks', true, homeReview.scope)).toMatchObject([{ id: ask.id }])
+    expect(await owner('listAsks', true, exact.scope, false)).toEqual([])
     expect(await readFile(path, 'utf8')).toBe('Before review\n')
     expect(await owner('approveAsk', false, exact)).toMatchObject({ ok: false })
     expect(await owner('approveAsk', true, exact, false)).toMatchObject({ ok: false })
     expect(await owner('approveAsk', true, { ...exact, version: 'wrong' })).toMatchObject({
       ok: false
     })
+    for (const scope of [
+      undefined,
+      { hostId: 'local', sessionId: FOREMAN },
+      { hostId: 'local', botId: recipient.id },
+      { hostId: 'runtime:elsewhere', sessionId: WILLY }
+    ]) {
+      expect(await owner('approveAsk', true, { ...exact, scope })).toMatchObject({ ok: false })
+    }
+    const phone = openPhoneReviewFixture()
+    expect(await phone.read()).toMatchObject({ ok: true, result: true })
+    expect(
+      await phone.server.request('forkBots:approveAsk', phone.owner.token, { params: exact })
+    ).toMatchObject({ ok: false })
     expect(await readFile(path, 'utf8')).toBe('Before review\n')
-    expect(await owner('approveAsk', true, exact)).toMatchObject({ ok: true })
+    const decisions = await Promise.all([
+      owner('approveAsk', true, exact),
+      owner('approveAsk', true, homeReview)
+    ])
+    expect(decisions).toEqual([{ ok: true }, { ok: false, message: expect.any(String) }])
+    expect(await phone.read()).toMatchObject({ ok: true, result: false })
     expect(await readFile(path, 'utf8')).toBe('Private test instructions\n')
     expect(await owner('approveAsk', true, exact)).toMatchObject({ ok: false })
   }

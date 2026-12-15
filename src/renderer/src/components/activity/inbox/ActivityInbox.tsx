@@ -1,7 +1,14 @@
 // Activity with the app rail on: one flat list of notifications, newest first, like Slack's Activity. Never a
 // monitor of what is running.
 import { recomputeOn } from '@/lib/recompute-on'
-import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore
+} from 'react'
 import { createPortal } from 'react-dom'
 import { useAppStore } from '@/store'
 import { selectBotsEnabled } from '@/lib/bots-enabled'
@@ -36,16 +43,21 @@ import {
 import { activityInboxKind, isActivityInboxToDo } from './activity-inbox'
 import { botOfWorkspace, isBotWorkspaceId } from './activity-inbox-bot-workspace'
 import { activityThreadStatusId } from '../threads/activity-thread-presentation'
-import { withOpenedEntry } from './activity-inbox-opened'
+import { retainOpenedActivityEntries } from './activity-inbox-opened'
 import {
   ActivityInboxBotItemsReader,
   isNewToYou,
-  useActivityInboxBotSources,
-  type BotItemsNeedingYou
+  useActivityInboxBotItems,
+  useActivityInboxBotSources
 } from './ActivityInboxBotRows'
 import { ActivityInboxEntryRow, type ActivityInboxEntry } from './activity-inbox-entries'
 import { ActivityInboxEmpty } from './ActivityInboxEmpty'
 import { ActivityInboxMarkAllRead } from './ActivityInboxMarkAllRead'
+import {
+  ActivityApprovalRows,
+  isApprovalMirror,
+  useActivityApprovals
+} from '../approvals/ActivityApprovalRows'
 
 type AgentEntry = Extract<ActivityInboxEntry, { kind: 'agent' }>
 type ItemEntry = Extract<ActivityInboxEntry, { kind: 'item' }>
@@ -57,13 +69,19 @@ const othersLastOf = (item: BotItem): number => parseBotItemEventId(item.othersL
 
 function agentEntriesOf(
   threads: readonly AgentPaneThread[],
-  bots: readonly Bot[]
-): { entries: AgentEntry[]; hiddenUnread: AgentPaneThread[] } {
+  bots: readonly Bot[],
+  mirrors: Parameters<typeof isApprovalMirror>[1]
+): { entries: AgentEntry[]; hiddenUnread: AgentPaneThread[]; mirrored: ReadonlySet<string> } {
   const state = useAppStore.getState()
   const entries: AgentEntry[] = []
   // A bot's unread finished turns: not listed, but Mark all read still clears them, as it did when they were.
   const hiddenUnread: AgentPaneThread[] = []
+  const mirrored = new Set<string>()
   for (const thread of threads) {
+    if (isApprovalMirror(thread, mirrors)) {
+      mirrored.add(thread.paneKey)
+      continue
+    }
     const kind = activityInboxKind(thread)
     // Read rows leave; an agent blocked on you is a to-do and stays until it is answered.
     const todo = kind !== null && isActivityInboxToDo(thread)
@@ -90,7 +108,7 @@ function agentEntriesOf(
       bot: botOfWorkspace(state, bots, thread.worktree)
     })
   }
-  return { entries, hiddenUnread }
+  return { entries, hiddenUnread, mirrored }
 }
 
 /** Highest event id among `items` (0 if none), to advance the bot's host cursor without covering unseen later events. */
@@ -112,6 +130,9 @@ export default function ActivityInbox({
   actionsTarget?: HTMLElement | null
 }): React.JSX.Element {
   const t = useTranslate()
+  const approvals = useActivityApprovals()
+  const focusFallback = useRef<HTMLDivElement>(null)
+  const { providerSessions, workerDispatches } = approvals
   const { storeData, allThreads } = useAllAgentPaneThreads()
   const allBots = useSyncExternalStore(subscribeToBotChanges, readBots)
   const botsEnabled = useAppStore(selectBotsEnabled)
@@ -127,7 +148,6 @@ export default function ActivityInbox({
   const [openedOutcomes, setOpenedOutcomes] = useState<ReadonlyMap<string, AgentEntry>>(
     () => new Map()
   )
-  const openedKey = opened?.key ?? null
   const activeWorktreeId = useAppStore((s) => s.activeWorktreeId)
   // Clear popover state when navigating to a different workspace so switching back never reopens a stale popover.
   if (popoverItem && popoverItem.worktreeId !== activeWorktreeId) {
@@ -140,30 +160,7 @@ export default function ActivityInbox({
       ? getFocusedAgentPaneKeyForWorktree(s, s.activeWorktreeId)
       : null
   )
-  const [itemsByBot, setItemsByBot] = useState<ReadonlyMap<string, BotItemsNeedingYou>>(
-    () => new Map()
-  )
-  const onItems = useCallback((key: string, value: BotItemsNeedingYou | undefined) => {
-    setItemsByBot((previous) => {
-      const current = previous.get(key)
-      if (
-        current === value ||
-        (current !== undefined &&
-          value !== undefined &&
-          current.items === value.items &&
-          current.seen === value.seen)
-      ) {
-        return previous
-      }
-      const next = new Map(previous)
-      if (value) {
-        next.set(key, value)
-      } else {
-        next.delete(key)
-      }
-      return next
-    })
-  }, [])
+  const { itemsByBot, onItems } = useActivityInboxBotItems()
 
   // Which bot a workspace belongs to reads its nesting and its host's status: recompute when either changes.
   const lineage = useAppStoreWithHostStatuses((s, statuses) =>
@@ -172,12 +169,25 @@ export default function ActivityInbox({
   const folders = useAppStore(selectFolderWorkspaces)
   const worktreeRows = useAppStore(selectWorktreesByRepo)
   const detectedRows = useAppStore(selectDetectedWorktreesByRepo)
-  const { entries: agentEntries, hiddenUnread } = useMemo(
+  const {
+    entries: agentEntries,
+    hiddenUnread,
+    mirrored
+  } = useMemo(
     () =>
       recomputeOn([lineage, folders, worktreeRows, detectedRows], () =>
-        agentEntriesOf(allThreads, bots)
+        agentEntriesOf(allThreads, bots, { providerSessions, workerDispatches })
       ),
-    [allThreads, bots, lineage, folders, worktreeRows, detectedRows]
+    [
+      allThreads,
+      bots,
+      lineage,
+      folders,
+      worktreeRows,
+      detectedRows,
+      providerSessions,
+      workerDispatches
+    ]
   )
   // Item rows only for bots the dot counts (live, unpaused, with items needing you).
   const countedBotsByKey = useMemo(
@@ -194,12 +204,9 @@ export default function ActivityInbox({
           if (!bot) {
             continue
           }
-          // An older host keeps no mark the inbox can read: its items are to-dos, listed until answered.
-          const todo = seen === null
           for (const item of items ?? []) {
             const key = itemEntryKey(bot, item)
-            // Seen items leave, except the one you have open: it stays until you open another or leave Activity.
-            if (!isNewToYou(bot, item, seen) && openedKey !== key) {
+            if (!isNewToYou(bot, item, seen) && opened?.key !== key) {
               continue
             }
             all.push({
@@ -208,7 +215,7 @@ export default function ActivityInbox({
               at: item.lastActivityAt,
               bot,
               item,
-              ...(todo ? { todo: true as const } : {})
+              ...(seen === null ? { todo: true as const } : {})
             })
           }
         }
@@ -225,16 +232,18 @@ export default function ActivityInbox({
         }
         const botOfThread = (thread: AgentPaneThread): Bot | null =>
           botOfWorkspace(useAppStore.getState(), bots, thread.worktree)
-        let retained = all
-        for (const outcome of openedOutcomes.values()) {
-          retained = withOpenedEntry(retained, outcome, allThreads, botOfThread)
-        }
-        return withOpenedEntry(retained, opened, allThreads, botOfThread).sort(
-          (a, b) => b.at - a.at
-        )
+        return retainOpenedActivityEntries(
+          all,
+          opened,
+          openedOutcomes.values(),
+          allThreads,
+          mirrored,
+          botOfThread
+        ).sort((a, b) => b.at - a.at)
       }),
     [
       agentEntries,
+      mirrored,
       itemsByBot,
       countedBotsByKey,
       seenVersion,
@@ -242,10 +251,12 @@ export default function ActivityInbox({
       bots,
       opened,
       openedOutcomes,
-      openedKey,
       allThreads
     ]
   )
+  if (popoverItemKey !== null && !entries.some((entry) => entry.key === popoverItemKey)) {
+    setPopoverItem(null)
+  }
 
   const agentThreads = useMemo(() => agentEntries.map((entry) => entry.thread), [agentEntries])
   // To-dos are left alone: an agent blocked on you stays unread until you open it or answer it.
@@ -278,7 +289,7 @@ export default function ActivityInbox({
           setOpenedOutcomes((previous) => new Map(previous).set(entry.key, entry))
         }
         markThreadRead(entry.thread)
-      } else if (entry.kind === 'item' && !entry.gone && !entry.todo) {
+      } else if (entry.kind === 'item' && !entry.gone) {
         noteBotItemSeen(entry.bot, entry.item.uid, othersLastOf(entry.item))
         const botState = itemsByBot.get(botRefKey(entry.bot))
         if (
@@ -322,7 +333,7 @@ export default function ActivityInbox({
           (entry): entry is ItemEntry =>
             entry.kind === 'item' &&
             !entry.gone &&
-            !entry.todo &&
+            itemsByBot.get(botRefKey(entry.bot))?.seen != null &&
             isNewToYou(entry.bot, entry.item, itemsByBot.get(botRefKey(entry.bot))?.seen ?? null)
         )
       ),
@@ -389,13 +400,20 @@ export default function ActivityInbox({
   }, [])
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-1.5 pb-2 scrollbar-sleek">
+    <div
+      ref={focusFallback}
+      role="group"
+      aria-label={t('appRail.activity', 'Activity')}
+      tabIndex={-1}
+      className="flex min-h-0 flex-1 flex-col overflow-y-auto px-1.5 pb-2 outline-none scrollbar-sleek"
+    >
       {actions}
       {sources.bots.map(({ bot }) => (
         <ActivityInboxBotItemsReader key={botRefKey(bot)} bot={bot} onItems={onItems} />
       ))}
-      {entries.length > 0 ? (
+      {entries.length > 0 || approvals.count > 0 || approvals.assistant.length > 0 ? (
         <ul aria-label={t('appRail.activity', 'Activity')}>
+          <ActivityApprovalRows approvals={approvals} focusFallback={focusFallback} />
           {entries.map((entry) => (
             <ActivityInboxEntryRow
               key={entry.key}

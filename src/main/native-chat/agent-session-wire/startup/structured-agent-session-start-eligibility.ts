@@ -12,6 +12,7 @@ import type { StructuredAgentSessionResumeOutcome } from './structured-agent-ses
 import { hostCanStartRecord } from '../providers/structured-agent-session-provider-support'
 import { agentJournalSubmissionKey } from '../../../../shared/agent-session/journal/agent-session-journal-item-key'
 import { usesAssistantProviderCredentials } from '../../../fork-assistant/assistant-owner-input'
+import { isolatesOutsideAssistantContext } from '../../../fork-assistant/assistant-outside-owner-launch'
 import { taintedOwnerOpening } from '../../../fork-assistant/willy-clean-provider-context'
 import {
   structuredAgentSessionResumeOperationId,
@@ -81,7 +82,9 @@ export async function structuredAgentSessionStartParams(
   const reads = context.sessions.get(sessionId)?.journal.reads
   const submission = startedFor ? await reads?.submission(startedFor) : undefined
   const input =
-    submission && usesAssistantProviderCredentials(record)
+    submission &&
+    usesAssistantProviderCredentials(record) &&
+    !isolatesOutsideAssistantContext(record)
       ? await reads?.itemBody(agentJournalSubmissionKey(submission.clientMessageId))
       : undefined
   const isolatedOwnerTaint =

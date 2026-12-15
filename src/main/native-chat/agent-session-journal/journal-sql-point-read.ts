@@ -92,6 +92,7 @@ function read(
     case 'prompt-item':
     case 'latest-task-list':
     case 'run-mentions':
+    case 'outside-reply-source':
     case 'turn-ran-since':
     case 'ended-turn-count':
     case 'send-fingerprints':
