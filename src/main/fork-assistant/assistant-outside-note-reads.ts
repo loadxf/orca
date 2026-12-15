@@ -12,6 +12,7 @@ import { WILLY_BOT_ID } from './willy-owner-identity'
 import { willyDelegation } from './willy-delegation'
 import { hasWillyTaskInput, retireWillyOwnerInput } from './assistant-owner-input'
 import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
+import { willyOrdinaryOperation } from './willy-ordinary-catalog'
 
 const EXTERNAL_DATA =
   /^(?:google|github|gitlab|linear|jira|bitbucket|browser|connector|webhooks|artifacts)\./
@@ -28,6 +29,7 @@ const HOSTED_PROVIDER_DATA = new Set([
 export function noteAssistantOutsideRead(request: RpcRequest, context: RpcContext): void {
   if (
     EXTERNAL_DATA.test(request.method) ||
+    willyOrdinaryOperation(request.method) === 'external' ||
     HOSTED_PROVIDER_DATA.has(request.method) ||
     request.method === 'orchestration.check'
   ) {

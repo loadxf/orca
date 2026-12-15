@@ -26,6 +26,9 @@ import {
 import { findLinksForSession } from '../../../external-conversations/external-conversation-links'
 import { runtimeChatHost } from '../../../external-conversations/external-conversation-chat'
 import { CONNECTOR_OFFER_NO_DIRECTIONS } from '../../../../shared/bots/connector-offer-directions'
+import { assertWillyBusinessEffectCurrent } from '../../../fork-assistant/willy-effect-context'
+import { willyAuthority } from '../../../fork-assistant/willy-owner-authority'
+import { forkCallerOf } from '../../../fork-bots/fork-caller'
 
 /** The bot whose own chat on this host asks; never one a paired device or a Look around names. */
 function offeringBot(
@@ -58,6 +61,7 @@ export async function postConnectorOffer(
   if (!host || !destination) {
     throw new InvalidArgumentError('Run this from your chat in Orca.')
   }
+  assertWillyBusinessEffectCurrent()
   return host.appendAgentStart(
     destination,
     {
@@ -133,7 +137,16 @@ export const BOT_CONNECTOR_OFFER_METHOD = defineMethod({
   name: 'bots.connector.offer',
   permission: 'workspace',
   params: BotConnectorOffer,
-  handler: async ({ callerSessionId, source, workspace }, { runtime, pairedDeviceId }) => {
+  handler: async ({ callerSessionId, source, workspace }, ctx) => {
+    const { runtime, pairedDeviceId } = ctx
+    const caller = forkCallerOf(ctx)
+    if (
+      caller.kind === 'bot' &&
+      willyAuthority(caller, 'bots.connector.offer') &&
+      caller.sessionId !== callerSessionId
+    ) {
+      throw new InvalidArgumentError('Offer this connection only in the current chat.')
+    }
     runtime.bots.assertEnabled()
     const bot = offeringBot(runtime, callerSessionId, pairedDeviceId)
     const signIn = signInOfferReply(

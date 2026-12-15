@@ -1,5 +1,9 @@
 import { hostQualifiedRepoSelector } from '../../workspaces/catalog/runtime-repo-selector'
-import { parseExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import {
+  LOCAL_EXECUTION_HOST_ID,
+  getRepoExecutionHostId,
+  parseExecutionHostId
+} from '../../../../shared/execution-host/execution-host'
 import type { AutomationService } from '../../../automations/automation-service'
 import type {
   Automation,
@@ -32,6 +36,12 @@ import type { Bot } from '../../../../shared/bot-types'
 import type { TriggerPeopleSearch } from '../../../automations/bot-trigger-people'
 import { NO_CLOUD_TRIGGERS } from '../../../automations/bot-trigger-people'
 import type { BotChatLookup, RuntimeAutomationTargetResolvers } from './runtime-automation-target'
+import {
+  assertLocalWillyAutomation,
+  assertLocalWillyAutomationUpdate,
+  deleteRuntimeAutomation,
+  runRuntimeAutomationNow
+} from './runtime-automation-local-mutations'
 
 export class RuntimeAutomationController {
   private service: AutomationService | null = null
@@ -157,6 +167,12 @@ export class RuntimeAutomationController {
     const { on: rules, bot: botTarget } = await botAutomationCreateRules(this, bot, input)
     const chosen = destination ?? input.destination
     return await this.webhooks.save(bot && { botId: bot.id }, rules, async (on, id) => {
+      assertLocalWillyAutomation(
+        store,
+        target.workspaceId,
+        target.repo ? getRepoExecutionHostId(target.repo) : LOCAL_EXECUTION_HOST_ID,
+        input.runContext?.hostId
+      )
       assertAutomationBotAtWrite(store, botTarget)
       const automation = createAutomation(
         {
@@ -268,8 +284,10 @@ export class RuntimeAutomationController {
     const owner = current.bot ? { botId: current.bot.botId, current } : null
     return await this.webhooks.save(owner, patch.on, async (on) => {
       // Checked with the write, so a pass that read it earlier never overwrites a newer edit.
-      beforeWrite?.(this.show(id))
-      assertBotPlacesUnchanged(this.show(id), options?.unchangedSince)
+      const latest = this.show(id)
+      assertLocalWillyAutomationUpdate(store, latest, patch, resolvedRepo)
+      beforeWrite?.(latest)
+      assertBotPlacesUnchanged(latest, options?.unchangedSince)
       assertAutomationBotAtWrite(store, updates.bot)
       const automation = updateAutomation(id, on ? { ...patch, on } : patch, {
         ...options,
@@ -285,30 +303,12 @@ export class RuntimeAutomationController {
     return BatchUpdate.updateRuntimeAutomations(this.store, entries)
   }
 
-  async delete(
-    id: string,
-    expectedOwner?: AutomationOwnerPrecondition
-  ): Promise<{ removed: boolean; id: string }> {
-    if (!this.store?.deleteAutomation) {
-      throw new Error('runtime_unavailable')
-    }
-    this.show(id)
-    this.store.deleteAutomation(id, expectedOwner ? { expectedOwner } : undefined)
-    await this.store.flushPendingOrThrowAsync?.({ drainToStableGeneration: false })
-    return { removed: true, id }
+  delete(id: string, expectedOwner?: AutomationOwnerPrecondition) {
+    return deleteRuntimeAutomation(this.store, () => this.show(id), expectedOwner)
   }
 
-  async runNow(id: string, expectedOwner?: AutomationOwnerPrecondition): Promise<AutomationRun> {
-    if (!this.service) {
-      throw new Error('runtime_unavailable')
-    }
-    const { runAutomationNowFenced } =
-      await import('../../../automations/dispatch/refused-manual-run')
-    return await runAutomationNowFenced({
-      automationId: id,
-      service: this.service,
-      fence: () => this.assertOwner(id, expectedOwner, 'execute')
-    })
+  runNow(id: string, expectedOwner?: AutomationOwnerPrecondition): Promise<AutomationRun> {
+    return runRuntimeAutomationNow(this.store, this.service, id, this, expectedOwner)
   }
 
   async runForEvent(id: string, event: AutomationRunEvent, gate?: EventRunOptions) {

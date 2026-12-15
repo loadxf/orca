@@ -16,6 +16,9 @@ import { refuseBotGroupRoomCard } from '../../../bots/bot-group-session-access'
 import { getStructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import { defineMethod, InvalidArgumentError } from '../core'
+import { assertWillyBusinessEffectCurrent } from '../../../fork-assistant/willy-effect-context'
+import { willyAuthority } from '../../../fork-assistant/willy-owner-authority'
+import { forkCallerOf } from '../../../fork-bots/fork-caller'
 
 function callingBot(
   runtime: OrcaRuntimeService,
@@ -42,6 +45,7 @@ async function writeCard(sessionId: string, body: AgentJournalPlainStatusItem, k
   if (!host || !destination) {
     throw new InvalidArgumentError('Run this from your chat in Orca.')
   }
+  assertWillyBusinessEffectCurrent()
   await host.appendAgentStart(
     destination,
     { body, messageId: `${kind}:${randomUUID()}` },
@@ -85,7 +89,16 @@ export const BOT_IMPORT_METHODS = [
     name: 'bots.import.done',
     permission: 'workspace',
     params: BotImportDoneCard,
-    handler: async ({ callerSessionId, done }, { runtime, pairedDeviceId }) => {
+    handler: async ({ callerSessionId, done }, ctx) => {
+      const { runtime, pairedDeviceId } = ctx
+      const caller = forkCallerOf(ctx)
+      if (
+        caller.kind === 'bot' &&
+        willyAuthority(caller, 'bots.import.done') &&
+        caller.sessionId !== callerSessionId
+      ) {
+        throw new InvalidArgumentError('Post this status only in the current chat.')
+      }
       const bot = callingBot(runtime, callerSessionId, pairedDeviceId)
       await writeCard(
         callerSessionId,

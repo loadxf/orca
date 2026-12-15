@@ -2,6 +2,7 @@
 // /clear lineage and writes its tombstone. From then on nothing opens, sends to, lists or adopts it;
 // its journal rows page out in the background. Workers it started, memory, items, connector threads
 // and the agent's own transcript stay.
+import { assertWillyBusinessEffectCurrent } from '../../fork-assistant/willy-effect-context'
 import type { AgentSessionRecord } from '../../../shared/agent-session/lifecycle/agent-session-record'
 import { isOrcaSessionId } from '../../../shared/agent-session/identity/orca-session-address'
 import { isBotGroupMemberSession } from '../../../shared/bots/bot-group'
@@ -152,9 +153,11 @@ export async function deleteOrcaChat(
   }
   let committed: Commit = 'reopened'
   for (let attempt = 0; attempt < STOP_ATTEMPTS && committed === 'reopened'; attempt++) {
+    assertWillyBusinessEffectCurrent()
     if (!(await stopChat(runtime, host, chat.records))) {
       return { outcome: 'refused', reason: 'unavailable' }
     }
+    assertWillyBusinessEffectCurrent()
     committed = await commitChatDeletion(host, chat.root, chat.records)
   }
   if (committed !== 'forgotten') {

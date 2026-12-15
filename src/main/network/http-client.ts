@@ -1,5 +1,6 @@
 import type { Session } from 'electron'
 import type { NetworkProxySettings } from '../../shared/network/network-proxy'
+import { currentWillyBusinessEffect } from '../fork-assistant/willy-effect-context'
 
 /** Desktop uses Chromium session/proxy state and user agent; headless hosts use Node/environment defaults.
  * Callers must consume or cancel response bodies: unread undici bodies can crash the process. */
@@ -28,7 +29,27 @@ export function setMainHttpClient(client: MainHttpClient | null): void {
 }
 
 export function getMainHttpClient(): MainHttpClient {
-  return current
+  const check = currentWillyBusinessEffect()
+  if (!check) {
+    return current
+  }
+  const client = current
+  const proxied = client.fetchThroughProxy?.bind(client)
+  return {
+    ...client,
+    fetch: (url, init) => {
+      check()
+      return client.fetch(url, init)
+    },
+    ...(proxied
+      ? {
+          fetchThroughProxy: (proxy, url, init) => {
+            check()
+            return proxied(proxy, url, init)
+          }
+        }
+      : {})
+  }
 }
 
 export function requirePartitionSession(partition: string, providerLabel: string): Session {

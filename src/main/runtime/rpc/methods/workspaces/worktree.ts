@@ -12,6 +12,11 @@ import { splitWorktreeId } from '../../../../../shared/worktree/id'
 import { buildCliWorkspaceProvenance } from '../../../../../shared/worktree/creation/cli-workspace-provenance'
 import { createWorktreeWithStartupAgent } from '../../../../agent-launch/startup-agent-worktree-create'
 import { defineMethod } from '../../core'
+import {
+  assertLocalWillyBusinessEffect,
+  currentWillyBusinessEffect
+} from '../../../../fork-assistant/willy-effect-context'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host/execution-host'
 import { buildManagedWorktreeCreateArgs, worktreeCreateRepoSelector } from './worktree-create-args'
 import { resolvePairedCallerHostId } from '../pairing/paired-caller-host-id'
 import { resolveRuntimeNavigationTarget } from '../../../../../shared/remote-runtime/session-graph/runtime-navigation'
@@ -216,6 +221,7 @@ export const WORKTREE_METHODS = [
     handler: async (params, context) => {
       const { runtime } = context
       if (runtime.ownsRecipeWorkspaceRemoval?.(params)) {
+        assertLocalWillyBusinessEffect('recipe')
         return runtime.removeRecipeWorkspace(params)
       }
       // Translate a paired client's runtime-local host spelling before host-qualified reads.
@@ -247,9 +253,11 @@ export const WORKTREE_METHODS = [
         resolvedHostId,
         params,
         (removal) => {
+          assertLocalWillyBusinessEffect(resolvedHostId ?? '')
           const options = {
             ...removal,
-            waitForBackgroundRemoval: waitsForWorktreeRemoval(context, params)
+            waitForBackgroundRemoval:
+              currentWillyBusinessEffect() !== undefined || waitsForWorktreeRemoval(context, params)
           }
           return params.approvedNestedWorktrees
             ? runtime.removeManagedWorktreeWithNested(
@@ -282,11 +290,10 @@ export const WORKTREE_METHODS = [
     permission: 'workspace',
     params: WorktreeForceDeleteBranch,
     handler: async (params, { runtime }) => {
-      const hostId = resolvePairedCallerHostId(
-        () => runtime.listRepos(),
-        params.worktree,
-        params.hostId
-      )
+      const hostId =
+        resolvePairedCallerHostId(() => runtime.listRepos(), params.worktree, params.hostId) ??
+        (currentWillyBusinessEffect() ? LOCAL_EXECUTION_HOST_ID : undefined)
+      assertLocalWillyBusinessEffect(hostId ?? '')
       return hostId
         ? runtime.forceDeletePreservedBranch(
             params.worktree,

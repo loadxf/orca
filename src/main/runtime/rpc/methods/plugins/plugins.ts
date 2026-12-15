@@ -1,4 +1,5 @@
 import { defineMethod, type RpcContext } from '../../core'
+import { assertWillyBusinessEffectCurrent } from '../../../../fork-assistant/willy-effect-context'
 import { assertPhoneIsOwner } from '../../../../fork-pairing/phone-owner-gate'
 import type { PluginFrameEntry } from '../../../../../shared/plugins/frames/plugin-frame-bridge'
 import { listPluginsForClients } from '../../../../plugins/discovery/plugin-client-list'
@@ -115,6 +116,7 @@ export const PLUGIN_METHODS = [
         throw new Error('Plugin enablement is not available on this runtime')
       }
       if (!params.enabled) {
+        assertWillyBusinessEffectCurrent()
         await applyEnablement(params.pluginKey, false)
         return listForRpc()
       }
@@ -198,6 +200,7 @@ export const PLUGIN_METHODS = [
       if (!setSystemEnabled) {
         throw new Error('Turning plugins on or off is not available on this runtime')
       }
+      assertWillyBusinessEffectCurrent()
       setSystemEnabled(params.enabled)
       // The settings listener's refresh only logs failures; awaiting a chained one surfaces them.
       await service.refresh()

@@ -8,7 +8,8 @@ import { advanceBotToolsEpoch } from '../../../bots/bot-tools-revision'
 import { botToolRelay } from '../../../bots/tool-relay/bot-tool-relay'
 import { defineMethod, InvalidArgumentError } from '../core'
 import { targetBot } from './bots-tools-target'
-import { isOwnerRpcCaller } from '../../../fork-pairing/owner-caller'
+import { ownerBusinessOnly } from './bots-caller-gates'
+import { assertWillyBusinessEffectCurrent } from '../../../fork-assistant/willy-effect-context'
 
 export const BOT_TOOLS_HOST_MCP_METHODS = [
   defineMethod({
@@ -16,11 +17,17 @@ export const BOT_TOOLS_HOST_MCP_METHODS = [
     permission: 'workspace',
     params: BotToolsSetHostMcpServers,
     handler: async (params, context) => {
-      if (!context.caller || !isOwnerRpcCaller(context.caller)) {
+      if (!context.caller) {
         throw new InvalidArgumentError('Change which servers a bot gets in Orca.')
       }
+      ownerBusinessOnly(
+        context,
+        'bots.tools.setHostMcpServers',
+        'Change which servers a bot gets in Orca.'
+      )
       let changed = false
       const bot = await context.runtime.bots.update(targetBot(params, context).id, (current) => {
+        assertWillyBusinessEffectCurrent()
         changed = (current.hostMcpServers === true) !== params.enabled
         return { hostMcpServers: params.enabled ? true : undefined }
       })

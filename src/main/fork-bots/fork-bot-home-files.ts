@@ -29,6 +29,7 @@ import {
 import { forkCallerOf, type ForkCaller } from './fork-caller'
 import { readBotMemoryAgentsOn } from './fork-memory-sharing'
 import { isLocalOwnerWindow } from '../fork-assistant/willy-owner-identity'
+import { assertWillyFileTarget } from './willy-file-target'
 import { FILE_REPLACE_WITH_UPLOAD_METHOD } from '../../shared/file-write/file-bytes-write'
 
 export { browseTargetInsideHome, resolveServerBrowseTarget }
@@ -72,6 +73,7 @@ async function assertNoAgentSoulWrite(
     return
   }
   const { worktree, executionHostId } = await ctx.runtime.resolveRuntimeFileTarget(selector)
+  await assertWillyFileTarget(method, params, ctx, executionHostId, worktree.path)
   if (executionHostId !== LOCAL_EXECUTION_HOST_ID) {
     return
   }

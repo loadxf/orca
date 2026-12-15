@@ -22,6 +22,7 @@ import {
   writeEncryptedCredential
 } from '../credentials/integration-credential-file'
 import { getSecretStore } from '../../shared/secure-storage/secret-store'
+import { assertWillyBusinessEffectCurrent } from '../fork-assistant/willy-effect-context'
 
 const ServiceReadinessSchema = lazyZodSchema(() =>
   z.object({
@@ -222,6 +223,7 @@ export async function hasGoogleAccount(email: string): Promise<boolean> {
 
 export async function removeGoogleAccount(email: string): Promise<void> {
   return inCredentialFileOrder(`${accountsDir()}.mutation`, async () => {
+    assertWillyBusinessEffectCurrent()
     await removeFile(accountPath(email))
   })
 }
@@ -275,6 +277,7 @@ export async function saveGoogleDefaultAccount(email: string): Promise<string> {
       throw new Error(`${email} isn't connected on this computer.`)
     }
     await mkdir(googleDir(), { recursive: true, mode: 0o700 })
+    assertWillyBusinessEffectCurrent()
     await writeEncryptedCredential(
       'Google',
       defaultAccountPath(),

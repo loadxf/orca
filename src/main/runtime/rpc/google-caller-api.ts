@@ -111,7 +111,8 @@ export async function googleMutationApiForCaller(
 ): Promise<GoogleApi> {
   const actor = forkCallerOf(context)
   assertWillyAuthorityCurrent(actor)
-  if (!willyAuthority(actor, method)) {
+  const proof = willyAuthority(actor, method)
+  if (!proof || proof.ordinary) {
     return googleApiForCaller(params, context)
   }
   const args = willyGoogleActionArgs(method, params)
@@ -150,9 +151,26 @@ export async function googleApiForCaller(
         gmailRefs.filter((ref) => ref !== undefined),
         () => callerGoogleAccounts(params, context)
       )
-  return googleApi(
-    await googleCallerAccount(linked ? { ...params, account: linked } : params, context)
+  const actor = forkCallerOf(context)
+  const proof = willyAuthority(actor)
+  const account = await googleCallerAccount(
+    linked ? { ...params, account: linked } : params,
+    context
   )
+  if (!proof?.ordinary) {
+    return googleApi(account)
+  }
+  const selected = await googleApi(account)
+  const beforeWrite = () => {
+    assertWillyAuthorityCurrent(actor)
+    const refused = readGoogleRefusal(context.runtime, params.botToken, context.pairedDeviceId)
+    if (refused) {
+      throw new InvalidArgumentError(refused)
+    }
+    assertGoogleBotAccount(params, context, selected.email)
+  }
+  beforeWrite()
+  return googleApi(selected.email, undefined, beforeWrite)
 }
 
 /** The connected accounts this caller may name: a bot limited to some sees only those. */

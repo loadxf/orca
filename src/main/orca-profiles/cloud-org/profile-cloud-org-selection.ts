@@ -3,6 +3,7 @@ import { OrcaCloudRequestError, selectOrcaCloudOrg } from '../cloud-auth/profile
 import { forceRefreshOrcaCloudSession } from '../cloud-session/profile-cloud-session-refresh'
 import type { ActiveOrcaProfileState } from '../profile-index-store'
 import type { OrcaProfileListState } from '../../../shared/orca-profiles/orca-profiles'
+import { assertWillyBusinessEffectCurrent } from '../../fork-assistant/willy-effect-context'
 import {
   beginCloudSessionRelink,
   commitCloudSessionRelink,
@@ -21,6 +22,7 @@ export async function selectCloudOrg(input: {
   if (!cloud || stored.status !== 'found') {
     return null
   }
+  assertWillyBusinessEffectCurrent()
   const ticket = beginCloudSessionRelink(profileId, input.userDataPath)
   let selected
   try {
@@ -38,6 +40,7 @@ export async function selectCloudOrg(input: {
     if (refreshed.status !== 'found') {
       throw error
     }
+    assertWillyBusinessEffectCurrent()
     selected = await selectOrcaCloudOrg(input.config, refreshed.session, input.orgId)
   }
   if (
@@ -47,6 +50,7 @@ export async function selectCloudOrg(input: {
   ) {
     throw new Error('orca_cloud_org_selection_identity_mismatch')
   }
+  assertWillyBusinessEffectCurrent()
   const list = commitCloudSessionRelink(profileId, input.userDataPath, ticket, selected)
   if (!list) {
     throw new Error('stale_cloud_session_mutation')

@@ -34,6 +34,7 @@ export const ProviderAccountReconciliation = lazyZodSchema(() =>
       .enum(['observed_persisted', 'staged_only', 'observed_absent'])
       .optional(),
     observedAt: z.number().finite().optional(),
+    noticeSessionId: z.string().min(1).max(256).optional(),
     installationTarget: z.enum(['unverified']).optional()
   })
 )

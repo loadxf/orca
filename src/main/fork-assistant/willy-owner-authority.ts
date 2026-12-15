@@ -16,6 +16,10 @@ import type { ProviderCheckOutcome } from '../../shared/rpc-contract/provider-ch
 import { isWillyEnrollmentMethod } from '../../shared/fork-assistant/willy-provider-enrollment'
 import { isWillyHostedSetupMethod } from '../../shared/fork-assistant/willy-hosted-setup'
 import type { ProviderAccountReconciliation } from '../../shared/fork-assistant/provider-account-reconciliation'
+import { permitsWillyOrdinaryOperation } from './willy-ordinary-operations'
+import { runWithWillyBusinessEffect } from './willy-effect-context'
+import { willyEffectDigest } from './willy-effect-digest'
+import { isWillyExactBusinessMethod } from '../../shared/fork-assistant/willy-exact-business-methods'
 
 const AUDIT = 'assistant.ownerAction'
 
@@ -31,6 +35,7 @@ type Admission = {
   grantId: string | null
   originSessionId?: string
   effect?: string
+  ordinary?: true
   use?: () => boolean
   grantExpiresAt?: number
   grantRevocation?: AbortSignal
@@ -38,15 +43,11 @@ type Admission = {
 
 const admissions = new WeakMap<ForkCaller, Admission>()
 
-function effectDigest(method: string, params: unknown): string {
-  return createHash('sha256')
-    .update(JSON.stringify([method, params]))
-    .digest('hex')
-}
-
 function admittedEffect(method: string, params: unknown): string | undefined {
-  const exact = willyIntegrationArgs(method, params)
-  return exact === undefined ? undefined : effectDigest(method, exact)
+  const exact =
+    willyIntegrationArgs(method, params) ??
+    (permitsWillyOrdinaryOperation(method, params) ? params : undefined)
+  return exact === undefined ? undefined : willyEffectDigest(method, exact)
 }
 
 export function bindWillyOwnerRequest(
@@ -62,12 +63,16 @@ export function bindWillyOwnerRequest(
     assistantBotId() === WILLY_BOT_ID &&
     willyBusinessRoute(method, params)
   ) {
+    const ordinary =
+      permitsWillyOrdinaryOperation(method, params) &&
+      willyIntegrationArgs(method, params) === undefined
     admissions.set(caller, {
       method,
       request,
       grantId: null,
       originSessionId: caller.sessionId,
-      effect: admittedEffect(method, params)
+      effect: admittedEffect(method, params),
+      ...(ordinary ? { ordinary: true } : {})
     })
   }
 }
@@ -110,6 +115,7 @@ export function bindWillyDelegate(
     grantExpiresAt: grant.expiresAt,
     grantRevocation: willyDelegation()?.revocationSignal(grant),
     effect: admittedEffect(method, params),
+    ...(isWillyExactBusinessMethod(method) ? { ordinary: true } : {}),
     use: () => willyDelegation()?.consume(grant, action) === true
   })
 }
@@ -130,7 +136,7 @@ export function claimWillyExternalEffect(
   if (!admission) {
     throw new Error('assistant_authority_expired: this effect requires a verified request.')
   }
-  const digest = effectDigest(method, effect)
+  const digest = willyEffectDigest(method, effect)
   if (admission.effect !== digest) {
     throw new Error('assistant_authority_mismatch: the effect differs from the admitted request.')
   }
@@ -254,13 +260,31 @@ export async function auditWillyAction<T>(
         'assistant_delegation_refused: that grant action was already used or revoked.'
       )
     }
-    const value = await invoke()
+    const value = admission.ordinary
+      ? await invokeOrdinaryEffect(caller, admission, invoke)
+      : await invoke()
     result = actionResult(admission.method, value)
     return value
   } finally {
     store.write(AUDIT, id, { ...event, result })
     await store.flush()
   }
+}
+
+function invokeOrdinaryEffect<T>(
+  caller: ForkCaller,
+  admission: Admission,
+  invoke: () => Promise<T>
+): Promise<T> {
+  if (
+    !admission.grantId &&
+    (!admission.effect || !admission.request.claimEffect?.(admission.effect))
+  ) {
+    throw new Error(
+      'assistant_authority_replay: that operation was already attempted in this request.'
+    )
+  }
+  return runWithWillyBusinessEffect(() => assertWillyAuthorityCurrent(caller), invoke)
 }
 
 export function readWillyAudit() {

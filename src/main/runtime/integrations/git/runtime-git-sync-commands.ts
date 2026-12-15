@@ -1,4 +1,5 @@
 import type { GitCommitAction } from '../../../../shared/git/commands/git-commit-action'
+import { assertLocalWillyBusinessEffect } from '../../../fork-assistant/willy-effect-context'
 import type {
   GitForkSyncExpectedUpstream,
   GitForkSyncResult
@@ -156,7 +157,9 @@ export class RuntimeGitSyncCommands {
     forceWithLease?: boolean
   ): Promise<{ ok: true }> {
     const target = await this.host.resolveRuntimeGitTarget(worktreeSelector)
+    assertLocalWillyBusinessEffect(target.executionHostId)
     const sync = await this.prepareRemoteSync(target, pushTarget)
+    assertLocalWillyBusinessEffect(target.executionHostId)
     await sync.provider.pushBranch(target.worktree.path, publish === true, sync.pushTarget, {
       forceWithLease: forceWithLease === true
     })

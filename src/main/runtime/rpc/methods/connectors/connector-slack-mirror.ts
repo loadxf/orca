@@ -6,7 +6,7 @@ import {
   ConnectorSlackMirrorStatus
 } from '../../../../../shared/rpc-contract/connectors/connector-params'
 import { defineMethod } from '../../core'
-import { ownerOnly } from '../bots-caller-gates'
+import { ownerBusinessOnly, ownerOnly } from '../bots-caller-gates'
 import type { OrcaRuntimeService } from '../../../orca-runtime'
 import type { SlackMirror } from '../../../../external-conversations/slack-mirror'
 
@@ -35,7 +35,7 @@ export const CONNECTOR_SLACK_MIRROR_METHODS = [
     permission: 'workspace',
     params: ConnectorSlackMirrorPost,
     handler: async (params, context) => {
-      ownerOnly(context, REFUSAL)
+      ownerBusinessOnly(context, 'connector.slackMirror.post', REFUSAL)
       const mirror = requireMirror(context.runtime)
       const { sessionId, itemId } = params
       const ok =

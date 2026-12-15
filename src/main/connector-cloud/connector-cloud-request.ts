@@ -2,6 +2,7 @@ import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { z } from 'zod'
 import { ConnectorErrorResponse } from '../../shared/connectors/connector-cloud-contract'
 import { cancelUnreadResponseBody } from '../lib/unread-response-body'
+import { assertWillyBusinessEffectCurrent } from '../fork-assistant/willy-effect-context'
 
 const DEFAULT_REQUEST_TIMEOUT_MS = 15_000
 
@@ -130,6 +131,7 @@ export async function requestConnector<TSchema extends z.ZodType>(
   request: ConnectorRequest,
   schema: TSchema
 ): Promise<ConnectorResult<z.infer<TSchema>>> {
+  assertWillyBusinessEffectCurrent()
   const timeout = AbortSignal.timeout(request.timeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS)
   let response: Response
   try {

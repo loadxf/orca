@@ -11,6 +11,7 @@ import { assertWslMoveRepoWritable } from '../../persistence/moving-wsl-projects
 import { teardownStops } from '../workspaces/removal/owned-session-teardown-policy'
 import { assertNoProjectWorktreeCreate } from '../../workspaces/creation/worktree-create-in-flight'
 import { releaseWorktreeCreatePreparationsForRepo } from '../../workspaces/creation/preparation/worktree-create-preparation-project-removal'
+import { assertLocalWillyBusinessEffect } from '../../fork-assistant/willy-effect-context'
 
 const PROJECT_TERMINAL_STOP_BUDGET_MS = 10_000
 
@@ -93,6 +94,7 @@ export class RuntimeRepositorySettingsController {
   async setBaseRef(repoSelector: string, baseRef: string): Promise<Repo> {
     const store = this.requireStore()
     const repo = await this.deps.resolveRepo(repoSelector)
+    assertLocalWillyBusinessEffect(getRepoExecutionHostId(repo))
     assertWslMoveRepoWritable(store, repo)
     if (isFolderRepo(repo)) {
       throw new Error('Folder mode does not support base refs.')
@@ -153,6 +155,7 @@ export class RuntimeRepositorySettingsController {
           .buildSetupAgentStartupHookSettings
       : null
     const write = (proven: Pick<Repo, 'folderUpgradeGitRootPath'>): Repo | null => {
+      assertLocalWillyBusinessEffect(getRepoExecutionHostId(repo))
       assertWslMoveRepoWritable(store, repo)
       // Why read here: the caller's copy of the row may predate a script another device just saved.
       const saved = store.getRepoForHost?.(repo.id, getRepoExecutionHostId(repo)) ?? repo
@@ -200,6 +203,7 @@ export class RuntimeRepositorySettingsController {
       throw new Error('runtime_unavailable')
     }
     const repo = typeof target === 'string' ? await this.deps.resolveRepo(target) : target
+    assertLocalWillyBusinessEffect(getRepoExecutionHostId(repo))
     assertWslMoveRepoWritable(store, repo)
     assertNoProjectWorktreeCreate(repo)
     // Host owns all shells; clients may stop only loaded workspaces or none. Bound teardown inside repo.rm timeout.
@@ -212,6 +216,7 @@ export class RuntimeRepositorySettingsController {
         })
     }
     await stopProjectTerminals(false)
+    assertLocalWillyBusinessEffect(getRepoExecutionHostId(repo))
     // Recheck both fences after stop awaits.
     assertWslMoveRepoWritable(store, repo)
     assertNoProjectWorktreeCreate(repo)

@@ -39,6 +39,10 @@ import {
 import { tellBotCardAnswer } from './bots-offer-answer'
 import { isOwnerRpcCaller } from '../../../fork-pairing/owner-caller'
 import { GOOGLE_SIGN_IN_METHODS } from './google-sign-in-methods'
+import { forkCallerOf } from '../../../fork-bots/fork-caller'
+import { willyAuthority } from '../../../fork-assistant/willy-owner-authority'
+import { assertWillyBusinessEffectCurrent } from '../../../fork-assistant/willy-effect-context'
+
 async function statusView(
   runtime: OrcaRuntimeService,
   connect: GoogleConnect
@@ -162,9 +166,15 @@ export const GOOGLE_METHODS = [
     permission: 'workspace',
     params: GoogleDisconnectParams,
     handler: async ({ botToken, account, revoke }, ctx) => {
-      refuseGoogleSettingsFromBot(botToken, ctx)
+      if (willyAuthority(forkCallerOf(ctx), 'google.disconnect')) {
+        await googleCallerAccount({ botToken, account }, ctx)
+      } else {
+        refuseGoogleSettingsFromBot(botToken, ctx)
+      }
       const connect = await requireGoogleConnect()
-      return connect.disconnect(await pickAccount(connect, account), revoke === true)
+      const selected = await pickAccount(connect, account)
+      assertWillyBusinessEffectCurrent()
+      return connect.disconnect(selected, revoke === true)
     }
   }),
   defineMethod({
@@ -179,7 +189,9 @@ export const GOOGLE_METHODS = [
       }
       // A bot limited to some accounts may only pick among them.
       await googleCallerAccount({ botToken, account }, ctx)
-      return { defaultAccount: await (await requireGoogleConnect()).setDefaultAccount(account) }
+      const connect = await requireGoogleConnect()
+      assertWillyBusinessEffectCurrent()
+      return { defaultAccount: await connect.setDefaultAccount(account) }
     }
   }),
   defineMethod({

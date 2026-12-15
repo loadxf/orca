@@ -10,6 +10,9 @@ import { WillyWebhookCall } from '../../shared/fork-assistant/willy-webhook-call
 import { WillyLinearComment } from '../../shared/fork-assistant/willy-linear-comment'
 import { willyEnrollmentArgs } from '../../shared/fork-assistant/willy-provider-enrollment'
 import { willyHostedSetupArgs } from '../../shared/fork-assistant/willy-hosted-setup'
+import { WILLY_EXACT_BUSINESS_METHODS } from '../../shared/fork-assistant/willy-exact-business-methods'
+import { explicitBusinessTarget, permitsWillyOrdinaryOperation } from './willy-ordinary-operations'
+import { willyEffectDigest } from './willy-effect-digest'
 
 type Scope = WillyDelegationScope[number]
 
@@ -60,9 +63,12 @@ const methods = {
   'room.newThread': 'bots.groups.newThread',
   'room.renameThread': 'bots.groups.renameThread',
   'computer.bot': 'computer.orcaBot'
-} as const satisfies Record<Scope['action'], string>
+} as const satisfies Record<Exclude<Scope['action'], 'business.effect'>, string>
 
-const delegatedMethods = new Set<string>(Object.values(methods))
+const delegatedMethods = new Set<string>([
+  ...Object.values(methods),
+  ...WILLY_EXACT_BUSINESS_METHODS
+])
 
 export function isWillyDelegatedMethod(method: string): boolean {
   return delegatedMethods.has(method)
@@ -73,6 +79,12 @@ function permits(scope: Scope, params: unknown): boolean {
     return false
   }
   switch (scope.action) {
+    case 'business.effect':
+      return (
+        permitsWillyOrdinaryOperation(scope.method, params) &&
+        explicitBusinessTarget(scope.method, params) &&
+        willyEffectDigest(scope.method, params) === scope.digest
+      )
     case 'bots.connect.start':
     case 'bots.slack.setUpApp':
     case 'bots.composio.connect':
@@ -189,7 +201,11 @@ export function willyDelegatedAction(
   method: string,
   params: unknown
 ): string | undefined {
-  const matched = scope.find((entry) => methods[entry.action] === method && permits(entry, params))
+  const matched = scope.find(
+    (entry) =>
+      (entry.action === 'business.effect' ? entry.method : methods[entry.action]) === method &&
+      permits(entry, params)
+  )
   if (!matched) {
     return undefined
   }

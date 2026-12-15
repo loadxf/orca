@@ -142,16 +142,17 @@ export const AUTOMATION_METHODS = [
     handler: async (params, context) => {
       refuseFromLookAround(params.callerSessionId, context)
       const actor = forkCallerOf(context)
-      const beforeWrite = willyAuthority(actor, 'automation.update')
+      const authority = willyAuthority(actor, 'automation.update')
+      const beforeWrite = authority
         ? (current: Automation) => {
             assertWillyAuthorityCurrent(actor)
             if (
               current.executionTargetType !== 'local' ||
               current.schedulerOwner !== 'local_host_service' ||
-              !current.bot ||
               current.on?.length ||
               current.once ||
-              current.sourceContext
+              current.sourceContext ||
+              (authority.grantId && !current.bot)
             ) {
               throw new InvalidArgumentError(
                 'Select an existing local bot schedule without event or account bindings.'

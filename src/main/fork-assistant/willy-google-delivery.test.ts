@@ -25,6 +25,7 @@ const event = 'named_event'
 
 vi.mock('../google/google-credential-store', async (original) => ({
   ...(await original<typeof googleCredentialStore>()),
+  readGoogleDefaultAccount: async () => ({ email: account }),
   readGoogleAccount: async (email: string) => ({
     email,
     sub: 'fixture-google-account',
@@ -32,7 +33,7 @@ vi.mock('../google/google-credential-store', async (original) => ({
     status: 'connected',
     accessToken: 'fixture-access-token',
     refreshToken: 'fixture-refresh-token',
-    expiresAt: Date.now() + 3_600_000,
+    expiresAt: Date.UTC(2100, 0, 1),
     grantedScopes: [],
     connectedAt: 0,
     services: []
@@ -43,7 +44,8 @@ const paths = {
   create: `/calendar/v3/calendars/${encodeURIComponent(calendar)}/events`,
   remove: `/calendar/v3/calendars/${encodeURIComponent(calendar)}/events/${event}`,
   share: `/drive/v3/files/${file}/permissions`,
-  comment: `/drive/v3/files/${file}/comments`
+  comment: `/drive/v3/files/${file}/comments`,
+  send: '/gmail/v1/users/me/drafts/send'
 }
 
 function provider() {
@@ -59,6 +61,7 @@ function provider() {
     const method = init?.method ?? 'GET'
     if (
       url.origin !== 'https://www.googleapis.com' &&
+      url.origin !== 'https://gmail.googleapis.com' &&
       url.origin !== 'https://docs.googleapis.com'
     ) {
       throw new Error('Unexpected fixture endpoint')
@@ -75,6 +78,9 @@ function provider() {
           { status: fake.permissionStatus }
         )
       }
+      if (url.pathname === paths.send) {
+        return Response.json({ id: 'sent-fixture', threadId: 'fixture-thread' })
+      }
       return method === 'DELETE'
         ? new Response(null, { status: 204 })
         : Response.json({ id: event })
@@ -84,6 +90,18 @@ function provider() {
     }
     if (url.pathname === paths.remove) {
       return Response.json({ id: event })
+    }
+    if (url.pathname === '/gmail/v1/users/me/drafts/fixture-draft') {
+      return Response.json({
+        id: 'fixture-draft',
+        message: {
+          id: 'fixture-message',
+          threadId: 'fixture-thread',
+          payload: {
+            headers: [{ name: 'To', value: guest }]
+          }
+        }
+      })
     }
     if (url.pathname === `/drive/v3/files/${file}`) {
       await fake.waitForFile()
@@ -122,6 +140,37 @@ afterEach(() => {
 describe.skipIf(process.platform !== 'win32')(
   'verified Google operations at the provider boundary',
   () => {
+    it('sends a verified named draft using the bot’s existing default account', async () => {
+      const fake = provider()
+      const { rig } = await scenario()
+      try {
+        enableGoogle(assistant.id)
+        const { token } = await botToolRelay.grant(assistant.id, {})
+        await ownerChat(rig)
+        const result = await localCall('google.gmail.send', {
+          ref: 'gmail:draft:fixture-draft',
+          botToken: token
+        })
+        expect(result, JSON.stringify(result)).toMatchObject({
+          ok: true,
+          result: { account, messageRef: 'gmail:msg:sent-fixture' }
+        })
+        expect(fake.writes).toMatchObject([
+          { method: 'POST', path: paths.send, body: '{"id":"fixture-draft"}' }
+        ])
+        expect(readAsks()).toHaveLength(0)
+        expect(readWillyAudit()).toContainEqual(
+          expect.objectContaining({
+            actor: assistant.id,
+            command: 'google.gmail.send',
+            result: 'succeeded'
+          })
+        )
+      } finally {
+        await rig.dispose()
+      }
+    })
+
     it.each([
       {
         action: 'google.calendar.create',

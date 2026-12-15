@@ -4,6 +4,12 @@ import type {
 } from './runtime-project-group-contract'
 export type { RuntimeProjectGroupDependencies } from './runtime-project-group-contract'
 import { projectGroupHookOwner } from '../../../shared/workspace-setup/hooks/workspace-hook-owner'
+import { assertGroupMutationHost } from './willy-project-group-target'
+import { getRepoExecutionHostId } from '../../../shared/execution-host/execution-host'
+import {
+  assertLocalWillyBusinessEffect,
+  currentWillyBusinessEffect
+} from '../../fork-assistant/willy-effect-context'
 import { getEffectiveSetupRunPolicy } from '../../workspace-hooks/effective-hook-config'
 import { getSetupConfig } from '../../../shared/workspace-setup/hooks/orca-hook-setup-config'
 import type { FolderWorkspaceCreateResult } from '../../../shared/folder-workspaces/folder-workspace-create'
@@ -100,6 +106,7 @@ export class RuntimeProjectGroupController {
     if (!store?.createProjectGroup) {
       throw new Error('runtime_unavailable')
     }
+    assertGroupMutationHost(store.getProjectGroups?.(), input.parentGroupId)
     const group = store.createProjectGroup({
       name: input.name,
       parentPath: input.parentPath ?? null,
@@ -116,6 +123,7 @@ export class RuntimeProjectGroupController {
     if (!store?.updateProjectGroup) {
       throw new Error('runtime_unavailable')
     }
+    assertGroupMutationHost(store.getProjectGroups?.(), groupId)
     const updated = store.updateProjectGroup(groupId, updates)
     if (updated) {
       this.deps.notifyReposChanged()
@@ -128,6 +136,7 @@ export class RuntimeProjectGroupController {
     if (!store?.deleteProjectGroup) {
       throw new Error('runtime_unavailable')
     }
+    assertGroupMutationHost(store.getProjectGroups?.(), groupId)
     const deleted = store.deleteProjectGroup(groupId)
     if (deleted) {
       this.deps.notifyReposChanged()
@@ -139,6 +148,12 @@ export class RuntimeProjectGroupController {
     const store = this.deps.getStore()
     if (!store?.updateProjectGroups) {
       throw new Error('runtime_unavailable')
+    }
+    if (currentWillyBusinessEffect()) {
+      const groups = store.getProjectGroups?.()
+      for (const mutation of mutations) {
+        assertGroupMutationHost(groups, mutation.groupId)
+      }
     }
     const updated = store.updateProjectGroups(mutations)
     if (updated?.length) {
@@ -158,6 +173,8 @@ export class RuntimeProjectGroupController {
       throw new Error('runtime_unavailable')
     }
     const repo = await this.deps.resolveRepo(repoSelector, connectionId)
+    assertLocalWillyBusinessEffect(getRepoExecutionHostId(repo))
+    assertGroupMutationHost(store.getProjectGroups?.(), groupId)
     assertWslMoveRepoWritable(store, repo)
     const moved = store.moveProjectToGroup(repo, groupId, order)
     if (!moved) {
@@ -203,12 +220,14 @@ export class RuntimeProjectGroupController {
     const { terminalImageViewerSupported: _viewer, ...createInput } = input
     const { createFolderWorkspaceWithPluginHooks } =
       await import('../../plugins/hooks/workspace-create-plugin-hook')
-    const workspace = await createFolderWorkspaceWithPluginHooks(createInput, (request) =>
-      createFolder({
+    assertGroupMutationHost(store.getProjectGroups?.(), input.projectGroupId)
+    const workspace = await createFolderWorkspaceWithPluginHooks(createInput, (request) => {
+      assertGroupMutationHost(store.getProjectGroups?.(), request.projectGroupId)
+      return createFolder({
         ...request,
         creatorProvenance: request.creatorProvenance ?? { kind: 'host' }
       })
-    )
+    })
     input.onWorkspaceCreated?.(`folder:${workspace.id}`)
     this.deps.notifyReposChanged()
     try {
@@ -276,6 +295,8 @@ export class RuntimeProjectGroupController {
       // The path check awaited; a twin added meanwhile must not receive this update.
       assertUniqueIdWhenRequired(store, folderWorkspaceId, options)
     }
+    const target = store.getFolderWorkspaces?.().find((entry) => entry.id === folderWorkspaceId)
+    assertLocalWillyBusinessEffect(target ? getRepoExecutionHostId(target) : '')
     const updated = store.updateFolderWorkspace(folderWorkspaceId, updates)
     if (updated) {
       this.deps.notifyReposChanged()

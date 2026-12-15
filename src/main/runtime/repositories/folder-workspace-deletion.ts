@@ -12,6 +12,8 @@ import {
   type FolderWorkspaceMutationOptions
 } from './folder-workspace-unique-id-mutation'
 import type { RuntimeProjectGroupDependencies } from './runtime-project-group-controller'
+import { getRepoExecutionHostId } from '../../../shared/execution-host/execution-host'
+import { assertLocalWillyBusinessEffect } from '../../fork-assistant/willy-effect-context'
 
 export type FolderWorkspaceDeleteOptions = FolderWorkspaceMutationOptions & {
   runHooks?: boolean
@@ -55,6 +57,7 @@ export async function deleteFolderWorkspaceRow(
   }
   assertUniqueIdWhenRequired(store, folderWorkspaceId, options)
   const workspace = store.getFolderWorkspaces?.().find((entry) => entry.id === folderWorkspaceId)
+  assertLocalWillyBusinessEffect(workspace ? getRepoExecutionHostId(workspace) : '')
   if (options.requireUniqueId && !workspace) {
     return { deleted: false }
   }
@@ -125,6 +128,7 @@ export async function deleteFolderWorkspaceRow(
         'Its terminals may already be stopped; nothing else was changed.'
       )
       refuseUnsavedDrafts()
+      assertLocalWillyBusinessEffect(getRepoExecutionHostId(workspace))
       // Fired here (timing unchanged) but awaited at the end: the delete may
       // only resolve after the purge has landed. `folder:<uuid>` ids parse to
       // no filesystem path, so the pretrust drop inside the purge skips here —

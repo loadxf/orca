@@ -1,4 +1,5 @@
 import { hostname } from 'node:os'
+import { assertWillyBusinessEffectCurrent } from '../../../../fork-assistant/willy-effect-context'
 import { defineMethod, type RpcContext } from '../../core'
 import {
   PluginCatalogAddParams,
@@ -120,6 +121,7 @@ export const PLUGIN_INSTALL_METHODS = [
     handler: async (params) => {
       const services = await requireInstallServices()
       assertPluginSystemEnabled(services.pluginService)
+      assertWillyBusinessEffectCurrent()
       const removed = await uninstallInstalledPlugin({
         pluginService: services.pluginService,
         store: services.store,

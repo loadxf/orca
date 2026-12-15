@@ -22,6 +22,8 @@ import { resolveOrcadFeatureRequirement, rpcMethodFeatureWait } from './startup/
 import { LazyRpcMethodLoader, type LazyRpcMethodGroup } from './lazy-rpc-method-group'
 import { assistantOwnerNeedsApproval } from '../../fork-assistant/assistant-owner-turn'
 import { invokeUnary } from './dispatch/invoke-unary'
+import { forkCallerOf } from '../../fork-bots/fork-caller'
+import { auditWillyAction } from '../../fork-assistant/willy-owner-authority'
 
 export type DispatcherOptions = {
   runtime: OrcaRuntimeService
@@ -180,7 +182,9 @@ export class RpcDispatcher {
       if (assistantOwnerNeedsApproval(context)) {
         throw new Error('This action needs approval in the Orca window.')
       }
-      const result = await method.handler(params, context, emit)
+      const result = await auditWillyAction(forkCallerOf(context), () =>
+        method.handler(params, context, emit)
+      )
       recordRuntimeFeatureInteraction(
         this.runtime,
         request.method,

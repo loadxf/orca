@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { assertWillyBusinessEffectCurrent } from '../fork-assistant/willy-effect-context'
 import type { ArtifactAccountTarget } from '../../shared/rpc-contract/artifacts/artifacts-params'
 import type { ArtifactCloudOptions } from '../../shared/artifacts/artifacts'
 import { ensureActiveOrcaProfile } from '../orca-profiles/profile-index-store'
@@ -148,6 +149,7 @@ function authContext(
     scope,
     assertCurrent,
     assertCanSend: () => {
+      assertWillyBusinessEffectCurrent()
       assertCurrent()
       if (sessionEnded()) {
         throw new Error(
@@ -158,6 +160,7 @@ function authContext(
     rateLimitReplay: {
       claim: allowance.claim,
       assertCanReplay: () => {
+        assertWillyBusinessEffectCurrent()
         assertCurrent()
         if (sessionEnded()) {
           throw new Error(

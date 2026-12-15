@@ -5,6 +5,7 @@
 import { getActiveForkStore } from '../fork-store/fork-store'
 import type { ForkCaller } from './fork-caller'
 import { readBotMemoryAgentsOn } from './fork-memory-sharing'
+import { willyAuthority } from '../fork-assistant/willy-owner-authority'
 
 export const FORK_NOT_YOUR_MEMORY = 'fork_not_your_memory'
 
@@ -18,7 +19,14 @@ export function forkMemoryChanger(
   if (caller.kind === 'owner') {
     return { kind: 'owner' }
   }
-  if (caller.kind === 'bot' && caller.botId === botId && (!caller.agent || agentsOn(botId))) {
+  if (
+    caller.kind === 'bot' &&
+    (willyAuthority(caller, 'bots.memory.edit') ||
+      willyAuthority(caller, 'bots.memory.forget') ||
+      willyAuthority(caller, 'bots.memory.undo') ||
+      willyAuthority(caller, 'bots.tidyUp.undo') ||
+      (caller.botId === botId && (!caller.agent || agentsOn(botId))))
+  ) {
     return { kind: 'bot', sessionId: caller.sessionId }
   }
   throw new Error(

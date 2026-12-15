@@ -16,6 +16,7 @@ import { PROVIDER_CHECK_OUTCOMES } from '../rpc-contract/provider-check-params'
 import { WillyEnrollmentScopes } from './willy-provider-enrollment'
 import { WillyHostedSetupScopes } from './willy-hosted-setup'
 import { ProviderAccountReconciliation } from './provider-account-reconciliation'
+import { WILLY_EXACT_BUSINESS_METHODS } from './willy-exact-business-methods'
 
 export const WillyDelegationScope = lazyZodSchema(() => {
   const botId = z.uuid()
@@ -48,6 +49,11 @@ export const WillyDelegationScope = lazyZodSchema(() => {
         WillyLinearCommentScope,
         ...WillyEnrollmentScopes,
         ...WillyHostedSetupScopes,
+        z.strictObject({
+          action: z.literal('business.effect'),
+          method: z.enum(WILLY_EXACT_BUSINESS_METHODS),
+          digest: z.string().regex(/^[a-f0-9]{64}$/)
+        }),
         z.strictObject({ action: z.literal('bot.launch'), botId }),
         z.strictObject({ action: z.literal('bot.soul'), botId }),
         z.strictObject({ action: z.literal('bot.pause'), botId, paused: z.boolean() }),
@@ -138,7 +144,7 @@ export const WillyAuditEntry = lazyZodSchema(() =>
     actorKind: z.enum(['bot', 'worker']).optional(),
     command: z
       .string()
-      .regex(/^[a-zA-Z.]+$/)
+      .regex(/^[a-zA-Z][a-zA-Z0-9.]*$/)
       .max(80),
     grantId: z.uuid().nullable(),
     ownerDecision: z.enum(['approved', 'declined']).optional(),

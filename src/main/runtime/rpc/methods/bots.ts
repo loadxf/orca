@@ -1,3 +1,4 @@
+import { assertWillyBusinessEffectCurrent } from '../../../fork-assistant/willy-effect-context'
 import {
   BotActivityRead,
   BotAvatarRead,
@@ -234,8 +235,10 @@ export const BOT_METHODS = [
         refuseUnsavedFolderDrafts(runtime.requireStore(), bot.folderWorkspaceId)
         // Listed first so a crash mid-delete still cleans up; nothing goes while the bot is here.
         await composioBotsOf(runtime).willDelete(bot.id)
+        assertWillyBusinessEffectCurrent()
         await forgetDeletedBotTools(runtime, bot)
       }
+      assertWillyBusinessEffectCurrent()
       const deleted = await runtime.bots.delete(params)
       if (bot) {
         releaseDeletedBotLinks(runtime, bot)

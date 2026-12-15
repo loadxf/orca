@@ -3,6 +3,7 @@
 import { mkdir } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { writeFileAtomicallyIfUnchanged } from '../filesystem/atomic-file-publication'
+import { assertWillyBusinessEffectCurrent } from '../fork-assistant/willy-effect-context'
 import { botToolDetail, type BotOwnTool, type BotToolServer } from '../../shared/bot-tools'
 import {
   advanceBotToolsEpoch,
@@ -137,8 +138,8 @@ function writeServers(
     }
   }
   // Publishes every value or throws having written none, so a refusal has nothing to roll back.
+  assertWillyBusinessEffectCurrent()
   changeBotToolCredentials(folder, added)
-  let written: boolean
   try {
     for (const [id, url] of signIns) {
       const entry = commitBotToolOAuth(folder, id, (current) =>
@@ -149,20 +150,19 @@ function writeServers(
       }
       created.push(id)
     }
-    written = writeFileAtomicallyIfUnchanged(
+    const written = writeFileAtomicallyIfUnchanged(
       botToolsPath(folder),
       snapshot.text,
       text,
       // Older files hold header values inline: an earlier copy is never kept beside it.
       { mode: 0o600, credential: true }
     )
+    if (!written) {
+      throw stale()
+    }
   } catch (error) {
     rollBack()
     throw error
-  }
-  if (!written) {
-    rollBack()
-    throw stale()
   }
   revokeBotToolSignIns(changeBotToolCredentials(folder, new Map(), removed))
   return true

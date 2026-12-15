@@ -1,4 +1,5 @@
 import { publishedLegacyChatPermissionMode } from '../../../../shared/agent-launch/permissions/agent-chat-permission-mode'
+import { assertWillyBusinessEffectCurrent } from '../../../fork-assistant/willy-effect-context'
 import { getClaudeAgentViewService } from '../../../claude/agent-view/agent-view-service'
 import { getAppEnvironment } from '../../../../shared/app-lifecycle/app-environment'
 import { isArtifactSharingEnabled } from '../../../../shared/artifacts/artifact-sharing-gate'
@@ -37,6 +38,7 @@ import { composeAgentLaunchProfile } from '../../../../shared/agent-launch/choic
 import { agentLaunchSettingsRollbackUpdates } from '../../terminal/launch/agent-launch-settings-rollback'
 import {
   projectRuntimeClientSettingsUpdateReply,
+  projectHostNotificationSettings,
   type RuntimeClientSettings,
   type RuntimeClientSettingsUpdate,
   type RuntimeHostDisplayLabelOverrides
@@ -44,7 +46,6 @@ import {
 import { normalizeNewTabMenuLayout } from '../../../../shared/new-tab-menu/new-tab-menu-layout'
 import { hostNativeChatDefaults } from '../../../../shared/native-chat/settings/native-chat-providers'
 import { getDefaultNotificationSettings } from '../../../../shared/notifications/notification-settings-defaults'
-import type { NotificationSettings } from '../../../../shared/notifications/notification-settings-types'
 import { projectSourceControlLaunchRecipes } from './runtime-client-source-control-ai-projection'
 import { projectHostOwnedSettings } from '../../../../shared/settings/host-owned-settings'
 
@@ -161,6 +162,7 @@ export class RuntimeClientSettingsController {
     const before = beforeSettings.agentStatusHooksEnabled !== false
     const { agentDefaultArgs, agentDefaultEnv, hostNotifications, ...otherUpdates } = updates
     // Legacy clients can select an agent or a shell, but cannot select None.
+    assertWillyBusinessEffectCurrent()
     this.store.updateSettings(
       {
         ...otherUpdates,
@@ -225,6 +227,7 @@ export class RuntimeClientSettingsController {
     }
     const applySettings = store.updateSettings.bind(store)
     const committed = await store.runDurableMutation(() => {
+      assertWillyBusinessEffectCurrent()
       const before = store.getSettings()
       const updates = agentLaunchSettingsMutationUpdates(before, mutation, process.platform)
       applySettings(updates, { notifyListeners: true })
@@ -321,11 +324,4 @@ export class RuntimeClientSettingsController {
     this.reconciliationTail = reconciliation.catch(() => {})
     return reconciliation
   }
-}
-
-function projectHostNotificationSettings(
-  settings: NotificationSettings = getDefaultNotificationSettings()
-): RuntimeClientSettings['hostNotifications'] {
-  const { enabled, agentTaskComplete, agentNeedsInput, terminalBell } = settings
-  return { enabled, agentTaskComplete, agentNeedsInput, terminalBell }
 }

@@ -30,6 +30,7 @@ import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import type { WillyDelegationView } from '../../../shared/fork-assistant/willy-delegation-scope'
 import { willyDelegation } from '../../fork-assistant/willy-delegation'
 import { readWillyAudit } from '../../fork-assistant/willy-owner-authority'
+import { recoverProviderNotices } from '../../runtime/rpc/methods/provider-reconciliation-notices'
 import { assistantBotId } from '../../fork-assistant/assistant-mark'
 import { WILLY_BOT_ID } from '../../fork-assistant/willy-owner-identity'
 import { isTrustedUIRenderer } from '../ui'
@@ -92,7 +93,9 @@ export function registerAssistantAskHandlers(
       } else if (update !== undefined) {
         throw new Error('Invalid delegation setting.')
       }
-      return { enabled: ledger.enabled(), grants: ledger.list(), audit: readWillyAudit() }
+      const audit = readWillyAudit()
+      recoverProviderNotices(runtime, audit)
+      return { enabled: ledger.enabled(), grants: ledger.list(), audit }
     }
   )
   ipc.handle('forkBots:listAsks', (event: IpcMainInvokeEvent): AssistantAsk[] =>

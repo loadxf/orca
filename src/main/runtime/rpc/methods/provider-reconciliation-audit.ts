@@ -1,16 +1,13 @@
 import { createHash } from 'node:crypto'
-import {
-  formatOrcaSessionAddress,
-  isOrcaSessionId
-} from '../../../../shared/agent-session/identity/orca-session-address'
+import { isOrcaSessionId } from '../../../../shared/agent-session/identity/orca-session-address'
 import {
   ProviderAccountIdentifier,
   type ProviderAccountReconciliation
 } from '../../../../shared/fork-assistant/provider-account-reconciliation'
 import type { ProviderCheckOutcome } from '../../../../shared/rpc-contract/provider-check-params'
-import { PROVIDER_RECONCILIATION_SENDER } from '../../orchestration/db/messages/message-orca-provenance'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import type { ProviderAccountObservation } from '../../provider-browser-check'
+import { deliverProviderNotice } from './provider-reconciliation-notices'
 
 type ReconciliationScope = {
   source?: string
@@ -63,10 +60,6 @@ export function providerReconciliationAudit(
   ) => Promise<void>
 ) {
   const db = originSessionId ? runtime.getOrchestrationDb() : undefined
-  const to =
-    originSessionId && isOrcaSessionId(originSessionId)
-      ? formatOrcaSessionAddress(originSessionId)
-      : undefined
   let observation: ProviderAccountObservation = { credential: 'not_attempted' }
   let observedAt: number | undefined
   let readAtCutoff: (() => Promise<ProviderAccountObservation | undefined>) | undefined
@@ -116,34 +109,22 @@ export function providerReconciliationAudit(
       account,
       phase,
       observedAt,
+      noticeSessionId:
+        originSessionId &&
+        isOrcaSessionId(originSessionId) &&
+        phase !== 'started' &&
+        observation.credential !== 'not_attempted' &&
+        (account === 'unverified' || account === 'mismatch' || target.installationTarget)
+          ? originSessionId
+          : undefined,
       ...(cutoff && !current && previous !== 'not_attempted' && previous !== 'unknown'
         ? { credential: 'unknown' as const, lastKnownCredential: previous }
         : {})
     } satisfies ProviderAccountReconciliation
     await save(result, outcome, entry)
-    if (
-      !db ||
-      !to ||
-      phase === 'started' ||
-      observation.credential === 'not_attempted' ||
-      (account !== 'unverified' && account !== 'mismatch' && !target.installationTarget)
-    ) {
-      return
+    if (db) {
+      deliverProviderNotice(runtime, db, entry)
     }
-    const id = `msg_pra_${createHash('sha256').update(`${flowId}:${account}`).digest('hex').slice(0, 24)}`
-    if (db.getMessageById(id)) {
-      return
-    }
-    const message = db.insertMessage({
-      id,
-      from: PROVIDER_RECONCILIATION_SENDER,
-      orcaAuthored: 'provider-reconciliation',
-      to,
-      subject: 'Review a provider enrollment',
-      body: `Orca recorded a ${target.provider} enrollment requiring reconciliation (${flowId}). Review the owner audit before taking further action.`,
-      type: 'status'
-    })
-    runtime.notifyMessageArrived(message.to_handle, message.type)
   }
   return { providerStarted, observe, record, checkAtCutoff }
 }

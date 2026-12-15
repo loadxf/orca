@@ -1,6 +1,8 @@
 # Willy's verified local requests
 
-Willy can use selected Orca operations while answering a request entered in his own chat in the local Orca window. A fresh local comment on one of Willy's items can also start a verified turn. An item comment with attachments, added skills, or an outside conversation answer does not confer authority. The authenticated socket, active input and isolated provider process must agree on the request.
+Willy can use ordinary Orca operations while answering a request entered in his own chat in the local Orca window. A fresh local comment on one of Willy's items can also start a verified turn. An item comment with attachments, added skills, or an outside conversation answer does not confer authority. The authenticated socket, active input and isolated provider process must agree on the request.
+
+For a supported operation, use its existing Orca command with normal arguments. The same request covers the ordinary local settings, repository, workspace, scheduling, memory and publishing operations listed in [the operation inventory](willy-owner-authority-gates.md). The host runs the operation using its existing resource and account checks and records Willy as the actor. When settings also carry launch trust, credentials, another host's routing, a new permission or approval of an owner input, use the corresponding trusted product flow.
 
 For model defaults, run `orca bot model set --bot <name-or-id> --model <model-id> --effort <effort>`. Pass either option or both. Orca checks the choices against the bot's model catalog and saves them for future chats. Use `orca bot propose-skill --bot <name-or-id> --skill <name> --file <SKILL.md>` to write a skill in its home. To change project membership or a project's skill switch, run `orca bot settings project <add|remove> --bot <bot> --project-id <id>` or `orca bot settings skill <enable|disable> --bot <bot> --repo-id <id> --skill <name>`.
 
@@ -15,6 +17,8 @@ To delegate one task, Willy supplies a JSON file with one to eight operations. E
 ```
 
 Each exact scope entry can run once for the task. Add `--owner-scope-file <file>` to `orca orchestration send --type handoff --to bot:<name> --chat new` or supply an existing local `--chat <id>`. For worker tasks, add the flag to a fresh local `orca orchestration worker-start`. A child worktree from a bot's folder needs `--worktree new-child --repo <repo>`.
+
+For the local methods listed under `business.effect` in the [operation inventory](willy-owner-authority-gates.md), a scope includes `action: "business.effect"`, the exact RPC `method`, and a lowercase SHA-256 `digest`. Hash UTF-8 JSON of `[method, validatedParams]`, with no whitespace outside strings, object keys sorted recursively in JavaScript key order, and array order unchanged. Use the parsed RPC values, including schema defaults, without transport metadata. For example, the digest input for `settings.update` setting `branchPrefix` to `none` is `["settings.update",{"branchPrefix":"none"}]`. File and repository scopes require `id:<id>` selectors. Folder scopes require `requireUniqueId: true`, and memory scopes require an explicit `botId`. The recipient runs the regular command. The scope is consumed on the first matching attempt, and different arguments or an expired task cannot use that scope.
 
 | Action                              | Other fields                            | Operation                                                                                |
 | ----------------------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------- |
@@ -64,7 +68,7 @@ Google mutations require the calling bot’s existing permission for the named a
 
 Provider content, including the response to a mutation, cannot authorize the next action. Orca invalidates the current verified integration authority when it returns external data. Use a fresh verified request for subsequent actions that depend on that data. A mismatched or revoked integration grant cannot fall through to a fresh operation in the same recipient turn.
 
-Other integration variants keep their existing approval or permission checks. They include Gmail draft sending, Calendar updates and responses, anchored Docs comments, Slack thread and file actions, Jira and Linear issue mutations outside the table, GitHub and GitLab changes, git pushes, webhook mutation and key controls, bot and skill publishing, and opaque tool relays. Artifact creation also refuses to replace an existing publication or resume different content.
+Direct verified requests can also use Gmail draft sending, standard Calendar and Docs writes, ordinary Slack messages and reactions, GitHub and GitLab mutations, Jira and Linear issue mutations, git pushes, webhook management and bot and skill publishing through the handler's existing account permissions. See the [operation inventory](willy-owner-authority-gates.md) for the exact list. The table above lists the supported grant variants and their extra binding fields. Opaque tool relays, staged Slack uploads and webhook key controls keep their existing trust checks. Artifact creation refuses to replace an existing publication or resume different content.
 
 ## Provider verification
 

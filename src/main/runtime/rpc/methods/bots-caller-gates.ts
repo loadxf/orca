@@ -3,12 +3,20 @@ import { InvalidArgumentError, type RpcContext } from '../core'
 import { isAgentRpcCaller } from '../callers/rpc-caller-identity'
 import { isOwnerRpcCaller } from '../../../fork-pairing/owner-caller'
 import type { BotItemOwnerActor } from '../../../bots/bot-items-input'
+import { forkCallerOf } from '../../../fork-bots/fork-caller'
+import { willyAuthority } from '../../../fork-assistant/willy-owner-authority'
 
 /** Buttons in the owner's Orca; an agent's CLI never presses them, nor a paired desktop or a phone
  *  not marked as the owner's (decision 40). */
 export function ownerOnly(context: Pick<RpcContext, 'caller'>, refusal: string): void {
   if (!isOwnerRpcCaller(context.caller)) {
     throw new InvalidArgumentError(refusal)
+  }
+}
+
+export function ownerBusinessOnly(context: RpcContext, method: string, refusal: string): void {
+  if (!willyAuthority(forkCallerOf(context), method)) {
+    ownerOnly(context, refusal)
   }
 }
 

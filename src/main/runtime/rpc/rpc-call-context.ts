@@ -36,6 +36,7 @@ import {
   willyBusinessRoute
 } from '../../fork-assistant/willy-business-routes'
 import { isWillyDelegatedMethod } from '../../fork-assistant/willy-delegated-action'
+import { willyOrdinaryOperation } from '../../fork-assistant/willy-ordinary-catalog'
 import { WILLY_BOT_ID } from '../../fork-assistant/willy-owner-identity'
 import { willyDelegation } from '../../fork-assistant/willy-delegation'
 import { hasWillyTaskInput } from '../../fork-assistant/assistant-owner-input'
@@ -122,10 +123,12 @@ export function guardedRpcCallContext(
       throw new Error('Finish provider enrollment in the browser on this computer.')
     }
   }
-  const scopedIntegrationTask =
+  const scopedTask =
     caller.kind === 'bot' &&
     context.localAgentSocket === true &&
-    isWillyIntegrationAction(request.method) &&
+    (isWillyIntegrationAction(request.method) ||
+      isWillyDelegatedMethod(request.method) ||
+      willyOrdinaryOperation(request.method) !== undefined) &&
     hasWillyTaskInput(caller)
   const candidate =
     caller.kind === 'bot' &&
@@ -135,7 +138,7 @@ export function guardedRpcCallContext(
         checksAssistantCodingRole(request.method, request.params, caller.botId))) ||
       (context.localAgentSocket === true &&
         isWillyDelegatedMethod(request.method) &&
-        (willyDelegation()?.forSession(caller.sessionId) !== undefined || scopedIntegrationTask)))
+        (willyDelegation()?.forSession(caller.sessionId) !== undefined || scopedTask)))
   if (!candidate) {
     assertAssistantSettingsCaller(request.method, request.params, context)
   }
@@ -167,24 +170,22 @@ export function guardedRpcCallContext(
     const proof = resolveAssistantOwnerTurn(request, context, params)
     if (proof) {
       return proof.then(() => {
+        if (scopedTask && !willyAuthority(caller, request.method)) {
+          throw new Error(
+            'assistant_delegation_refused: the operation is outside the current task scope.'
+          )
+        }
         if (waitForIntegrationAdmission && !willyAuthority(caller, request.method)) {
-          if (scopedIntegrationTask) {
-            throw new Error(
-              'assistant_delegation_refused: the integration action is outside the current task scope.'
-            )
-          }
           noteAssistantOutsideRead(request, context)
         }
         return finishAssistantGuards(request, context, true)
       })
     }
   }
+  if (scopedTask) {
+    throw new Error('assistant_delegation_refused: the task binding is no longer current.')
+  }
   if (waitForIntegrationAdmission) {
-    if (scopedIntegrationTask) {
-      throw new Error(
-        'assistant_delegation_refused: the integration task binding is no longer current.'
-      )
-    }
     noteAssistantOutsideRead(request, context)
   }
   return finishAssistantGuards(request, context, candidate)

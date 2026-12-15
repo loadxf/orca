@@ -17,6 +17,8 @@ import { willySlackPostArgs } from '../../shared/fork-assistant/willy-slack-acti
 import { WillyJiraComment } from '../../shared/fork-assistant/willy-jira-comment'
 import { WillyWebhookCall } from '../../shared/fork-assistant/willy-webhook-call'
 import { WillyLinearComment } from '../../shared/fork-assistant/willy-linear-comment'
+import { permitsWillyOrdinaryOperation } from './willy-ordinary-operations'
+import { willyOrdinaryOperation } from './willy-ordinary-catalog'
 import {
   isWillyEnrollmentMethod,
   willyEnrollmentArgs
@@ -105,6 +107,7 @@ const PROJECT_GROUP_FIELDS = new Set([
 
 export function isWillyIntegrationAction(method: string): boolean {
   return (
+    willyOrdinaryOperation(method) === 'external' ||
     isWillyGoogleAction(method) ||
     isWillyAccountSelection(method) ||
     isWillyArtifactAction(method) ||
@@ -147,6 +150,9 @@ export function willyIntegrationArgs(method: string, params: unknown) {
 }
 
 export function willyBusinessRoute(method: string, params: unknown): boolean {
+  if (permitsWillyOrdinaryOperation(method, params)) {
+    return true
+  }
   if (!LOCAL_BUSINESS_METHODS.has(method)) {
     return willyIntegrationArgs(method, params) !== undefined
   }

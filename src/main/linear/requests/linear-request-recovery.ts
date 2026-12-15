@@ -1,3 +1,4 @@
+import { assertWillyBusinessEffectCurrent } from '../../fork-assistant/willy-effect-context'
 import { setTimeout as delay } from 'node:timers/promises'
 import { startSpan, type ActiveSpan } from '../../observability/tracer'
 
@@ -119,6 +120,7 @@ export async function recoverLinearQuery<T>(
           : 'unknown'
   for (let attempt = 1; ; attempt++) {
     signal?.throwIfAborted()
+    assertWillyBusinessEffectCurrent()
     const kind = operation()
     const attemptStarted = performance.now()
     let span: ActiveSpan | undefined

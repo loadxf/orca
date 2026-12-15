@@ -7,6 +7,7 @@ import { DEFAULT_GIT_MAX_BUFFER } from '../git-exec-options'
 import { createAbortError } from './abort-error'
 import { launchProcessSpecOnWindowsWorker } from './process-spec-worker-launch'
 import type { ExecFileCaptureOptions } from './exec-file-capture'
+import { assertWillyBusinessEffectCurrent } from '../../../fork-assistant/willy-effect-context'
 
 const GIT_TERMINATION_BARRIER_FALLBACK_TIMEOUT_MS = 2_147_000_000
 
@@ -24,6 +25,7 @@ export async function execFileCaptureToTermination(
       env: options.env,
       cwd: typeof options.cwd === 'string' ? options.cwd : undefined
     })
+    assertWillyBusinessEffectCurrent()
   } catch (error) {
     options.onChildTerminated?.()
     throw error
