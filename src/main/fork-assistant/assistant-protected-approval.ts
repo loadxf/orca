@@ -3,7 +3,12 @@ import type { z } from 'zod'
 import type { AssistantAsk } from '../../shared/fork-assistant/assistant-asks'
 import type { WillyAuditEntry } from '../../shared/fork-assistant/willy-delegation-scope'
 import type { ForkStore } from '../fork-store/fork-store'
-import { ASK_CHECK_OUTCOME, ASK_NOT_SAVED, finishAsk } from './assistant-ask-store'
+import {
+  ASK_CHECK_OUTCOME,
+  ASK_NOT_SAVED,
+  finishAsk,
+  saveClaimedAskOutcome
+} from './assistant-ask-store'
 import { WILLY_ACTION_AUDIT } from './willy-grant-lifecycle-audit'
 
 type AuditEntry = z.output<typeof WillyAuditEntry>
@@ -36,13 +41,14 @@ export async function runProtectedApproval(
     applied = undefined
     audit('pending')
   }
-  const line =
-    applied === undefined ? ASK_CHECK_OUTCOME : applied ? messages.applied : messages.stale
-  finishAsk(
+  if (applied === undefined) {
+    finishAsk(ask.id, 'interrupted', ASK_CHECK_OUTCOME, store, false)
+    return ASK_CHECK_OUTCOME
+  }
+  return saveClaimedAskOutcome(
+    store,
     ask.id,
-    applied === undefined ? 'interrupted' : applied ? 'done' : 'failed',
-    line,
-    store
+    applied ? 'done' : 'failed',
+    applied ? messages.applied : messages.stale
   )
-  return line
 }

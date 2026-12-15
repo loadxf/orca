@@ -9,7 +9,8 @@ import {
   approvedSoulRevision,
   canonicalBotHome,
   saveApprovedBotSoul,
-  soulRequestHash
+  soulRequestHash,
+  UnpublishedBotSoulError
 } from '../bots/bot-approved-soul'
 import { getActiveForkStore } from '../fork-store/fork-store'
 import { readRegularFileVersion } from '../filesystem/scoped-atomic-file-replacement'
@@ -120,29 +121,36 @@ export function applyApprovedSoul(runtime: OrcaRuntimeService, ask: AssistantAsk
     },
     {
       applied: 'Your owner approved the reviewed SOUL.md and Orca saved that version.',
-      stale: 'SOUL.md changed before approval. Review a fresh draft.'
+      stale: 'Orca could not apply the reviewed SOUL.md. Review a fresh draft in Soul settings.'
     },
     async () => {
       const bot = runtime.bots.list().find(({ id: botId }) => botId === draft.botId)
-      if (!bot || (await canonicalBotHome(bot)) !== draft.home) {
+      if (!bot) {
         return false
       }
-      return saveApprovedBotSoul({
-        bot,
-        home: draft.home,
-        text: draft.soul,
-        expectedRevision: draft.revision,
-        matchesDisk: (bytes) => (bytes ? soulRequestHash(bytes) : null) === draft.baseline,
-        assertStillRegistered: () => {
-          if (
-            !runtime.bots
-              .list()
-              .some((entry) => entry.id === draft.botId && entry.folder === bot.folder)
-          ) {
-            throw new Error('The approved bot was removed or moved.')
+      try {
+        return await saveApprovedBotSoul({
+          bot,
+          home: draft.home,
+          text: draft.soul,
+          expectedRevision: draft.revision,
+          matchesDisk: (bytes) => (bytes ? soulRequestHash(bytes) : null) === draft.baseline,
+          assertStillRegistered: () => {
+            if (
+              !runtime.bots
+                .list()
+                .some((entry) => entry.id === draft.botId && entry.folder === bot.folder)
+            ) {
+              throw new Error('The approved bot was removed or moved.')
+            }
           }
+        })
+      } catch (error) {
+        if (error instanceof UnpublishedBotSoulError) {
+          return false
         }
-      })
+        throw error
+      }
     }
   )
 }

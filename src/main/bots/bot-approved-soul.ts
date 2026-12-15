@@ -174,6 +174,20 @@ export async function readApprovedBotSoul(botId: string | undefined): Promise<st
   return approved?.text ?? null
 }
 
+export class UnpublishedBotSoulError extends Error {
+  constructor(cause: unknown) {
+    super(cause instanceof Error ? cause.message : 'Could not validate the SOUL update.', { cause })
+  }
+}
+
+function requireBotSoulWriteStore(): ForkStore {
+  try {
+    return requireBotSoulStore()
+  } catch (error) {
+    throw new UnpublishedBotSoulError(error)
+  }
+}
+
 export function saveApprovedBotSoul(options: {
   bot: Bot
   home: string
@@ -183,19 +197,23 @@ export function saveApprovedBotSoul(options: {
   assertStillRegistered: () => void
 }): Promise<boolean> {
   const { bot, home, text, expectedRevision, matchesDisk, assertStillRegistered } = options
-  const store = requireBotSoulStore()
+  const store = requireBotSoulWriteStore()
   return runKeyedSerializedOperation(queues, bot.id, async () => {
-    if (requireBotSoulStore() !== store) {
-      throw new Error('The approved SOUL store changed. Retry in Soul settings.')
+    if (requireBotSoulWriteStore() !== store) {
+      throw new UnpublishedBotSoulError(
+        new Error('The approved SOUL store changed. Retry in Soul settings.')
+      )
     }
-    if (
-      (await canonicalBotHome(bot)) !== home ||
-      approvedSoulRevision(bot.id, store) !== expectedRevision
-    ) {
+    const homeOnDisk = await canonicalBotHome(bot).catch((error: unknown) => {
+      throw new UnpublishedBotSoulError(error)
+    })
+    if (homeOnDisk !== home || approvedSoulRevision(bot.id, store) !== expectedRevision) {
       return false
     }
     const path = join(home, 'SOUL.md')
-    const current = await readRegularFileVersion(path)
+    const current = await readRegularFileVersion(path).catch((error: unknown) => {
+      throw new UnpublishedBotSoulError(error)
+    })
     if (!matchesDisk(current?.bytes ?? null)) {
       return false
     }
@@ -217,7 +235,9 @@ export function saveApprovedBotSoul(options: {
         {
           stage: async (identity) => {
             store.write(KIND, bot.id, { approved, pending: { ...pending, identity } })
-            await store.flush()
+            await store.flush().catch((error: unknown) => {
+              throw new UnpublishedBotSoulError(error)
+            })
           },
           published: () => {
             published = true

@@ -45,8 +45,11 @@ export function readAsks(store: ForkStore = getActiveForkStore()): AssistantAsk[
     .map((record) => record.value)
     .filter(isAsk)
   return asks.map((ask) => {
-    if (ask.status !== 'running' || activeClaims.get(store)?.has(ask.id)) {
-      return ask
+    const active = activeClaims.get(store)?.has(ask.id)
+    if (ask.status !== 'running' || active) {
+      return active && ask.status !== 'running'
+        ? { ...ask, status: 'running', outcome: undefined }
+        : ask
     }
     const interrupted = { ...ask, status: 'interrupted' as const, outcome: ASK_CHECK_OUTCOME }
     store.write(ASK, ask.id, interrupted)
@@ -283,10 +286,41 @@ export function finishAsk(
 ): void {
   const ask = store.read(ASK, id)
   if (isAsk(ask) && ask.status === 'running' && activeClaims.get(store)?.delete(id)) {
-    store.write(ASK, id, { ...ask, status, outcome })
-    if (mayHaveActed && (status === 'done' || status === 'failed')) {
-      closeWaitingCopies(store, ask, 'An identical request was approved.')
-    }
-    recordActivity({ line: `You approved ${id}: ${status === 'done' ? 'done' : outcome}` }, store)
+    const finished = { ...ask, status, outcome }
+    store.write(ASK, id, finished)
+    recordAskOutcome(store, finished, mayHaveActed)
   }
+}
+
+export async function saveClaimedAskOutcome(
+  store: ForkStore,
+  id: string,
+  status: 'done' | 'failed' | 'interrupted',
+  outcome: string
+): Promise<string> {
+  const ask = store.read(ASK, id)
+  const claims = activeClaims.get(store)
+  if (!isAsk(ask) || ask.status !== 'running' || !claims?.has(id)) {
+    return ASK_CHECK_OUTCOME
+  }
+  // Keep equivalent decisions blocked while the terminal row is being saved.
+  store.write(ASK, id, { ...ask, status, outcome })
+  try {
+    await store.flush()
+  } catch {
+    status = 'interrupted'
+    outcome = ASK_CHECK_OUTCOME
+    store.write(ASK, id, { ...ask, status, outcome })
+  }
+  claims.delete(id)
+  recordAskOutcome(store, { ...ask, status, outcome }, true)
+  return outcome
+}
+
+function recordAskOutcome(store: ForkStore, ask: AssistantAsk, mayHaveActed: boolean): void {
+  if (mayHaveActed && (ask.status === 'done' || ask.status === 'failed')) {
+    closeWaitingCopies(store, ask, 'An identical request was approved.')
+  }
+  const result = ask.status === 'done' ? 'done' : ask.outcome
+  recordActivity({ line: `You approved ${ask.id}: ${result}` }, store)
 }
