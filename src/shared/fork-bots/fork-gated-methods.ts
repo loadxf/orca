@@ -1,3 +1,5 @@
+import { STATUS_SWEEP_RPC_METHODS } from './fork-status-sweep'
+
 /** Where an older CLI put a bot chat's caller token: in the params of gated commands only. The CLI
  *  now sends it on every call in the request envelope (`forkCallerToken`). */
 export const FORK_CALLER_TOKEN_PARAM = 'forkCallerToken'
@@ -46,6 +48,7 @@ export const FORK_GATED_RPC_METHODS: ReadonlySet<string> = new Set([
   'bots.fork.handoffChat',
   'bots.fork.finishChat',
   'bots.fork.unarchiveChat',
+  ...STATUS_SWEEP_RPC_METHODS,
   // The assistant's own settings: refused to any agent outright (assistant-own-settings-gate.ts).
   'bots.fork.assistantSettings',
   'bots.fork.setAssistantAlwaysAllow',

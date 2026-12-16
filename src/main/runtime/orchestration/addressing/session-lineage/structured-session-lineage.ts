@@ -36,30 +36,35 @@ export type AgentSessionRecordReader = {
   /** The chat whose provider handle chain names a native session id, from an index the store's
    *  commits keep; readers without it scan the records. */
   providerAliasOwner?: (nativeId: string) => string | null
+  /** Whether the chat has been archived and therefore refuses new sends and agent mail. */
+  isSessionArchived?: (sessionId: string) => boolean
 }
 
 /** Null until the agent-session host is installed; callers that must see records ensure it first. */
 export function readAgentSessionRecordStore(): AgentSessionRecordReader | null {
-  const store = getStructuredAgentSessionHost()?.deps.store
-  return store ? conversationRecordReader(store) : null
+  const host = getStructuredAgentSessionHost()
+  return host ? conversationRecordReader(host.deps.store, host.deps.isSessionArchived) : null
 }
 
-export function conversationRecordReader(store: {
-  getConversation: AgentSessionRecordReader['getRecord']
-  listConversations: AgentSessionRecordReader['listRecords']
-  isSessionUnreadable?: AgentSessionRecordReader['isSessionUnreadable']
-  getVisibleSessionTabIndex: NonNullable<AgentSessionRecordReader['getVisibleSessionTabIndex']>
-  isSessionInBackground?: AgentSessionRecordReader['isSessionInBackground']
-  senderIdentityRevision?: () => number
-  listVisibleSessionIds?: () => string[]
-  listClearedFrom?: (sessionId: string) => readonly string[]
-  isSessionTabRetired?: AgentSessionRecordReader['isSessionTabRetired']
-  lineageRevision?: AgentSessionRecordReader['lineageRevision']
-  onRecordsChanged?: AgentSessionRecordReader['onRecordsChanged']
-  conversationCount?: AgentSessionRecordReader['conversationCount']
-  recordStamp?: AgentSessionRecordReader['recordStamp']
-  providerAliasOwner?: AgentSessionRecordReader['providerAliasOwner']
-}): AgentSessionRecordReader {
+export function conversationRecordReader(
+  store: {
+    getConversation: AgentSessionRecordReader['getRecord']
+    listConversations: AgentSessionRecordReader['listRecords']
+    isSessionUnreadable?: AgentSessionRecordReader['isSessionUnreadable']
+    getVisibleSessionTabIndex: NonNullable<AgentSessionRecordReader['getVisibleSessionTabIndex']>
+    isSessionInBackground?: AgentSessionRecordReader['isSessionInBackground']
+    senderIdentityRevision?: () => number
+    listVisibleSessionIds?: () => string[]
+    listClearedFrom?: (sessionId: string) => readonly string[]
+    isSessionTabRetired?: AgentSessionRecordReader['isSessionTabRetired']
+    lineageRevision?: AgentSessionRecordReader['lineageRevision']
+    onRecordsChanged?: AgentSessionRecordReader['onRecordsChanged']
+    conversationCount?: AgentSessionRecordReader['conversationCount']
+    recordStamp?: AgentSessionRecordReader['recordStamp']
+    providerAliasOwner?: AgentSessionRecordReader['providerAliasOwner']
+  },
+  isSessionArchived?: AgentSessionRecordReader['isSessionArchived']
+): AgentSessionRecordReader {
   return {
     getRecord: store.getConversation,
     isSessionUnreadable: store.isSessionUnreadable,
@@ -76,12 +81,15 @@ export function conversationRecordReader(store: {
     ...(store.onRecordsChanged ? { onRecordsChanged: store.onRecordsChanged } : {}),
     ...(store.conversationCount ? { conversationCount: store.conversationCount } : {}),
     ...(store.recordStamp ? { recordStamp: store.recordStamp } : {}),
-    ...(store.providerAliasOwner ? { providerAliasOwner: store.providerAliasOwner } : {})
+    ...(store.providerAliasOwner ? { providerAliasOwner: store.providerAliasOwner } : {}),
+    ...(isSessionArchived ? { isSessionArchived } : {})
   }
 }
 
 /** The session a committed `/clear` continued this one in, if any. */
-export function clearedInto(record: AgentSessionConversationView): string | null {
+export function clearedInto(
+  record: Pick<AgentSessionConversationView, 'conversationCommand'>
+): string | null {
   const command = record.conversationCommand
   return command?.command === 'clear' && command.phase === 'committed'
     ? (command.replacementSessionId ?? null)

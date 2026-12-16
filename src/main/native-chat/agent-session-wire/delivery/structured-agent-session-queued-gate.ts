@@ -23,9 +23,10 @@ export type StructuredQueueGateInput = {
 }
 
 export function structuredQueueHold(
-  input: Pick<StructuredQueueGateInput, 'record' | 'work'>
+  input: Pick<StructuredQueueGateInput, 'record' | 'work'>,
+  isSessionArchived?: (sessionId: string) => boolean
 ): StructuredQueueHold | null {
-  if (!input.record || structuredAgentSessionSendBlock(input.record)) {
+  if (!input.record || structuredAgentSessionSendBlock(input.record, isSessionArchived)) {
     return 'blocked'
   }
   // Prompts outrank working because Send-now cannot override them.

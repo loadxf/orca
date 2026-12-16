@@ -94,6 +94,11 @@ import {
 } from '../fork-bots/fork-continue-with-model'
 import { ForkFileChat } from '../fork-bots/fork-file-chat-types'
 import { ForkApproveProjectJoin } from '../fork-bots/fork-project-join-card'
+import {
+  ForkStatusSweepPreviewParams,
+  ForkStatusSweepRunParams,
+  ForkStatusSweepStatusParams
+} from '../fork-bots/fork-status-sweep'
 import { MobileWebBundleChunkParamsSchema } from '../mobile-web-bundle/bundle-rpc-contract'
 import { MobileWebBundleLocaleCatalogParamsSchema } from '../mobile-web-bundle/locale-catalog-contract'
 import { OrcadMigrationBlobChunkRequestSchema } from '../orcad-migration/orcad-migration-blob-transfer'
@@ -1437,12 +1442,14 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.fork.fileChat': ForkFileChat,
   'bots.fork.finishChat': ForkFinishChatParams,
   'bots.fork.handoffChat': ForkHandoffChatParams,
+  'bots.fork.previewStatusSweep': ForkStatusSweepPreviewParams,
   'bots.fork.proposeDelegationControl': DelegationControlProposal,
   'bots.fork.proposeSkill': ForkProposeSkill,
   'bots.fork.proposeSoul': ForkProposeSoul,
   'bots.fork.readChatEarlier': ForkReadChatEarlierParams,
   'bots.fork.reviewAssistantChatsNow': null,
   'bots.fork.rewindChat': ForkRewindChatParams,
+  'bots.fork.runStatusSweep': ForkStatusSweepRunParams,
   'bots.fork.searchMemory': ForkSearchMemory,
   'bots.fork.setAssistantAlwaysAllow': AssistantSetAlwaysAllow,
   'bots.fork.setAssistantFollowUps': AssistantSetFollowUps,
@@ -1465,6 +1472,8 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.fork.setProjectMemorySharing': ForkSetProjectMemorySharing,
   'bots.fork.setProjectReportsTo': ForkSetProjectReportsTo,
   'bots.fork.settings': null,
+  'bots.fork.startStatusSweep': ForkStatusSweepRunParams,
+  'bots.fork.statusSweepStatus': ForkStatusSweepStatusParams,
   'bots.fork.switchChatModel': ForkSwitchChatModelParams,
   'bots.fork.unarchiveChat': ForkUnarchiveChatParams,
   'bots.github.setDefaultBot': BotGitHubDefaultBot,

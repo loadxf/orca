@@ -4,7 +4,10 @@ import { agentJournalSubmissionKey } from '../../../../shared/agent-session/jour
 
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import type { AgentSessionMutationEnvelope } from '../../../../shared/agent-session/agent-session-wire'
-import type { AgentSessionWireRefusal } from '../../../../shared/agent-session/failures/agent-session-wire-refusals'
+import {
+  refuseUnclassified,
+  type AgentSessionWireRefusal
+} from '../../../../shared/agent-session/failures/agent-session-wire-refusals'
 import { TUI_AGENT_DISPLAY_NAMES } from '../../../../shared/agent-launch/catalog/tui-agent-display-names'
 import { isTuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent-config'
 import type { AgentSessionFailureWordsContext } from '../../../../shared/agent-session/failures/agent-session-failure-words'
@@ -35,11 +38,31 @@ export function rewindInDoubt(record: AgentSessionRecord | null | undefined): bo
   return phase === 'prepared' || phase === 'provider-succeeded'
 }
 
+export const AGENT_SESSION_ARCHIVED_REFUSAL_MESSAGE =
+  'This chat is archived. Unarchive it before sending a message.'
+
+export function isArchivedSessionRefusal(refusal: AgentSessionWireRefusal): boolean {
+  return (
+    refusal.code === 'agent_session_operation_invalid' &&
+    refusal.message === AGENT_SESSION_ARCHIVED_REFUSAL_MESSAGE
+  )
+}
+
 export function structuredAgentSessionSendBlock(
-  record: AgentSessionRecord | null
+  record: AgentSessionRecord | null,
+  isSessionArchived?: (sessionId: string) => boolean
 ): { ok: false; refusal: AgentSessionWireRefusal } | null {
   if (rewindInDoubt(record)) {
     return rewindRefusal('outcome-unknown')
+  }
+  if (record && isSessionArchived?.(record.sessionId)) {
+    return {
+      ok: false,
+      refusal: refuseUnclassified(
+        'agent_session_operation_invalid',
+        AGENT_SESSION_ARCHIVED_REFUSAL_MESSAGE
+      )
+    }
   }
   return null
 }

@@ -27,6 +27,7 @@ import {
   isWillyHostedSetupMethod,
   willyHostedSetupArgs
 } from '../../shared/fork-assistant/willy-hosted-setup'
+import { STATUS_SWEEP_RPC_METHODS } from '../../shared/fork-bots/fork-status-sweep'
 
 export const WILLY_ASSISTANT_BUSINESS_SETTINGS: ReadonlySet<string> = new Set([
   'bots.fork.assistantSettings',
@@ -60,6 +61,7 @@ const LOCAL_BUSINESS_METHODS = new Set([
   'bots.fork.switchChatModel',
   'bots.fork.finishChat',
   'bots.fork.unarchiveChat',
+  ...STATUS_SWEEP_RPC_METHODS,
   'bots.fork.approveProjectJoin',
   'bots.groups.create',
   'bots.groups.update',

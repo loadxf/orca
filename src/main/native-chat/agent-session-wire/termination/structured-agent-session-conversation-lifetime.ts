@@ -1,10 +1,10 @@
 import {
   admitClosingStructuredAgentSession,
+  createCloseStructuredAgentSession,
   type StructuredAgentSessionCloseWork
 } from './structured-agent-session-close-work'
 import {
   createStructuredAgentSessionStopStartingChild,
-  cutClosingStructuredAgentSession,
   type StructuredAgentSessionConversationLifetimeHost
 } from './structured-agent-session-conversation-lifetime-host'
 import type { AgentSessionStartFailure } from '../startup/structured-agent-session-start-failure'
@@ -20,8 +20,7 @@ import {
   beginFinalizedStructuredAgentSessionClose,
   holdClosedStructuredAgentSessionSends,
   closeStructuredAgentSessionConversationUnderSerialize,
-  stopStructuredAgentSessionAgentUnderSerialize,
-  type StructuredAgentSessionCloseCause
+  stopStructuredAgentSessionAgentUnderSerialize
 } from './structured-agent-session-host-lifetime'
 
 import type { StructuredAgentSessionStopEnding } from './structured-agent-session-host-stop-event'
@@ -303,24 +302,12 @@ export function createStructuredAgentSessionConversationLifetime(
       })
     },
     /** Retain history and unsent text; a refused close cuts no handover or start. */
-    close: (
-      sessionId: string,
-      cause: StructuredAgentSessionCloseCause,
-      admit?: (work: StructuredAgentSessionCloseWork) => boolean
-    ) => {
-      if (!admit) {
-        cutClosingStructuredAgentSession(host, sessionId)
-      }
-      return serialize(sessionId, async () => {
-        if (admit) {
-          await admitClosingStructuredAgentSession(host, sessionId, admit)
-        }
-        readRefusals.forget(sessionId)
-        if (deps().store.selectWritableRecord(sessionId).kind !== 'unreadable') {
-          host.context().runtimeState.acquireAborts.abort(sessionId, 'closed while starting')
-        }
-        await holdStopClose(sessionId, () => stopClosedChat(host.context(), sessionId, cause))
-      })
-    }
+    close: createCloseStructuredAgentSession({
+      host,
+      isDisposed: () => disposed,
+      forgetReadRefusal: (id) => readRefusals.forget(id),
+      runStopClose: (id, cause) =>
+        holdStopClose(id, () => stopClosedChat(host.context(), id, cause))
+    })
   }
 }

@@ -190,7 +190,7 @@ export function willyProviderCompletion(caller: ForkCaller, method: string) {
 
 export function willyDeferredBusinessCompletion(
   caller: ForkCaller,
-  method: 'bots.tidyUp.now' | 'bots.composio.add'
+  method: 'bots.tidyUp.now' | 'bots.composio.add' | 'bots.fork.startStatusSweep'
 ) {
   const admission = willyAuthority(caller, method)
   return admission && caller.kind === 'bot' ? recordCompletion(caller, admission) : undefined
@@ -223,9 +223,10 @@ function actionResult(method: string, value: unknown): 'pending' | 'succeeded' |
     return 'succeeded'
   }
   if (
-    (method === 'bots.composio.add' || method === 'bots.tidyUp.now') &&
-    'state' in value &&
-    value.state === 'pending'
+    ((method === 'bots.composio.add' || method === 'bots.tidyUp.now') &&
+      'state' in value &&
+      value.state === 'pending') ||
+    (method === 'bots.fork.startStatusSweep' && 'status' in value && value.status === 'running')
   ) {
     return 'pending'
   }

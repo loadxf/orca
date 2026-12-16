@@ -61,7 +61,7 @@ export type StructuredSessionMailReach =
   | { kind: 'other-host' }
   /** The lineage names a session with no record, or loops: not being able to look, not an end. */
   | { kind: 'unverifiable'; reason: string }
-  | { kind: 'ended'; reason: 'closed' | 'worker-identity-lost' }
+  | { kind: 'ended'; reason: 'closed' | 'archived' | 'worker-identity-lost' }
 
 /** Whether mail to `record`'s conversation can reach the session that runs it now. */
 export function structuredSessionMailReach(
@@ -73,7 +73,8 @@ export function structuredSessionMailReach(
   return deriveStructuredSessionMailReach(
     resolveLineageRunningSession(store, record.sessionId),
     (id) => Boolean(addressableSessionParty(id, db, canonicalStore)),
-    sessionTabVisibility(store)
+    sessionTabVisibility(store),
+    store.isSessionArchived
   )
 }
 
@@ -140,7 +141,8 @@ export function structuredSessionMailReachWith(
   return deriveStructuredSessionMailReach(
     context.running(record.sessionId),
     context.addressable,
-    sessionTabVisibility(store)
+    sessionTabVisibility(store),
+    store.isSessionArchived
   )
 }
 
@@ -148,7 +150,8 @@ export function structuredSessionMailReachWith(
 export function deriveStructuredSessionMailReach(
   running: LineageRunningSession,
   addressable: (id: OrcaSessionId) => boolean,
-  visibility: () => { present: boolean; isListed: (id: string) => boolean } | undefined
+  visibility: () => { present: boolean; isListed: (id: string) => boolean } | undefined,
+  isArchived?: (id: string) => boolean
 ): StructuredSessionMailReach {
   if (running.kind === 'unverifiable') {
     return { kind: 'unverifiable', reason: running.reason }
@@ -160,6 +163,9 @@ export function deriveStructuredSessionMailReach(
   if (isOrcaSessionId(live.sessionId) && !addressable(live.sessionId)) {
     // Lost worker identity cannot act through the caller resolver and therefore cannot read mail.
     return { kind: 'ended', reason: 'worker-identity-lost' }
+  }
+  if (isArchived?.(live.sessionId)) {
+    return { kind: 'ended', reason: 'archived' }
   }
   const visible = visibility()
   if (visible?.present && !visible.isListed(live.sessionId)) {

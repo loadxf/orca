@@ -36,6 +36,10 @@ import { willyDelegation, willySubjectHash } from '../../../../fork-assistant/wi
 import { parseOrcaSessionAddress } from '../../../../../shared/agent-session/identity/orca-session-address'
 import { forkBotOfSession } from '../../../../fork-bots/fork-session-bot'
 import { BOT_ITEM_MAIL_SENDER } from '../../../../../shared/bots/bot-item-mail-sender'
+import {
+  bounceNotifierFor,
+  settleArchivedMailUndeliverable
+} from '../structured-mail/structured-mail-archived-bounce'
 
 export type StructuredMailAdmitStep = 'next' | 'park' | 'split'
 
@@ -237,6 +241,23 @@ export async function admitStructuredMailCard<TWaiter extends OrchestrationMessa
     }
   })
   switch (outcome.kind) {
+    case 'archived': {
+      releaseRefusedWillyMailInput(sessionId, operationId)
+      const notifyBounce = bounceNotifierFor({
+        notifyBounce: ctx.deps.notifyBounce,
+        redeliver: ctx.redeliver
+      })
+      settleArchivedMailUndeliverable({
+        db,
+        mailboxHandle,
+        sessionId,
+        members,
+        attempts,
+        isArchived: ctx.deps.host.isArchived,
+        notifyBounce
+      })
+      return 'next'
+    }
     case 'unattached':
     case 'refused':
       // Refused before admission (a full queue, a detached chat): retry on the session's next edge.

@@ -13,5 +13,7 @@ export function deletedCoordinatorChat(run: RunRow): string | undefined {
   if (!coordinator || !host) {
     return undefined
   }
-  return host.deps.store.getConversation(coordinator) ? undefined : coordinator
+  return !host.deps.store.getConversation(coordinator) || host.deps.isSessionArchived?.(coordinator)
+    ? coordinator
+    : undefined
 }

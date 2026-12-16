@@ -118,6 +118,8 @@ export type StructuredAgentSessionRuntimeDeps = StructuredAgentSessionTransportO
   hasOpenDispatch?: StructuredAgentSessionHostDeps['hasOpenDispatch']
   /** See `StructuredAgentSessionHostDeps.queuedAgentMessageOwed`. */
   queuedAgentMessageOwed?: StructuredAgentSessionHostDeps['queuedAgentMessageOwed']
+  /** See `StructuredAgentSessionHostDeps.isSessionArchived`. */
+  isSessionArchived?: StructuredAgentSessionHostDeps['isSessionArchived']
   resolveCodexAccountKind?: (home: string) => AgentSessionAccountKind | undefined
   /** Launch prep's sync for a probed home; see `CodexModelCatalogProbeDeps.prepareHome`. */
   prepareCodexCatalogProbeHome?: (homePath: string) => void | Promise<void>

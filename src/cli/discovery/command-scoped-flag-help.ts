@@ -12,10 +12,28 @@ const AGENT_ID_FLAG_HELP =
 const SKILLS_FORCE_FLAG_HELP =
   '--force                Replace skipped copies where possible, moving each to ~/.agents/.orca-skill-backups first.'
 
+const STATUS_SWEEP_SHARED_FLAG_HELP: Record<string, string> = {
+  kind: '--kind <bot|agent>     Filter to bot or agent chats; repeat for both (default: both)',
+  session:
+    '--session <id>         Restrict sweep to specific chat/session ID(s); repeat for several',
+  'dormant-hours':
+    '--dormant-hours <h>    Strict dormancy cutoff in hours: dormantMs > h (default: 12)'
+}
+
 const COMMAND_SCOPED_FLAG_HELP: Record<string, Record<string, string>> = {
   'bot create': {
     name: '--name <name>          Name for the proposed bot',
     agent: '--agent claude         Run the proposed bot on Claude Code (the default)'
+  },
+  'bot status-sweep preview': STATUS_SWEEP_SHARED_FLAG_HELP,
+  'bot status-sweep run': {
+    ...STATUS_SWEEP_SHARED_FLAG_HELP,
+    'timeout-seconds':
+      '--timeout-seconds <s>  Per-chat native review timeout in seconds (default: 180, max: 900)'
+  },
+  'bot status-sweep status': {
+    'run-id': '--run-id <id>          Tracked status sweep run ID (defaults to active/latest run)',
+    wait: '--wait                 Wait via bounded polls until the sweep completes and print its report'
   },
   'bot item add': {
     title: BOT_ITEM_TITLE_HELP,

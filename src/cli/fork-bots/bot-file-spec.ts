@@ -79,6 +79,46 @@ export const FORK_BOT_COMMAND_SPECS: CommandSpec[] = [
     notes: [
       'Writes skills/<name>/SKILL.md in that bot’s home. An assistant without verified authority asks your owner first.'
     ]
+  },
+  {
+    path: ['bot', 'status-sweep', 'preview'],
+    summary:
+      'Preview dormant nonarchived bot and agent chats eligible for a native Get Status sweep',
+    usage:
+      'orca bot status-sweep preview [--kind bot|agent]... [--session <id>]... [--dormant-hours <hours>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'kind', 'session', 'dormant-hours'],
+    repeatableFlags: ['kind', 'session'],
+    notes: [
+      'Read-only: dispatches no reviews and archives no chats.',
+      'Requires the owner or the assistant (Willy) invoking from a verified owner chat; outside chats, worker chats, and other bots are refused.',
+      'Default dormancy cutoff is strictly greater than 12 hours (dormantMs > 12h); exact 12h boundary is excluded.'
+    ]
+  },
+  {
+    path: ['bot', 'status-sweep', 'run'],
+    summary:
+      'Run native Get Status (Finalize review and confirmed autoarchive) across dormant nonarchived bot and agent chats',
+    usage:
+      'orca bot status-sweep run [--kind bot|agent]... [--session <id>]... [--dormant-hours <hours>] [--timeout-seconds <seconds>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'kind', 'session', 'dormant-hours', 'timeout-seconds'],
+    repeatableFlags: ['kind', 'session'],
+    notes: [
+      'Requires the owner or the assistant (Willy) invoking from a verified owner chat; outside chats, worker chats, and other bots are refused.',
+      'Rechecks every eligible chat immediately before dispatch and before archiving, deduplicates targets, and confirms archive state by readback before reporting confirmed_autoarchived.',
+      'JSON output reports per-chat outcomes (confirmed_autoarchived, reported_open_work, skipped, pending, failed), review evidence, archive readback confirmation, reconcilable inventory/run counts, and unavailable scopes.'
+    ]
+  },
+  {
+    path: ['bot', 'status-sweep', 'status'],
+    summary: 'Inspect or wait for a tracked Get Status sweep run and retrieve its final report',
+    usage: 'orca bot status-sweep status [--run-id <id>] [--wait] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'run-id', 'wait'],
+    booleanFlags: ['wait'],
+    notes: [
+      'Requires the owner or the assistant (Willy) invoking from a verified owner chat.',
+      'Defaults to the active or most recent sweep run when --run-id is omitted.',
+      'Pass --wait to block via bounded polls until the sweep completes and print the final report.'
+    ]
   }
 ]
 

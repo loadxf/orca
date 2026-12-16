@@ -13,14 +13,94 @@ export type StructuredAgentSessionCloseWork = {
   /** A replaced source grants no subject, even to an explicit release that joined the read. */
   sessionId: string | null
   state: 'idle' | 'busy' | 'unknown'
+  /** Journal reader bound inside `journal.readInOrder` when the conversation is open. */
+  reads?: JournalSqlReads
+}
+
+export type StructuredAgentSessionCloseAdmit = (
+  work: StructuredAgentSessionCloseWork
+) => boolean | Promise<boolean>
+
+export type StructuredAgentSessionCloseLaneOptions = {
+  /** Open the conversation at rest inside serialization so `admit` receives `work.reads`. */
+  openForAdmit?: boolean
+  /** Runs inside session serialization after stop+close completes without throwing. Return `false` to refuse commit without retiring the tab surface. */
+  afterStoppedInLane?: () => void | false
+}
+
+export function guardedCloseLaneOptions(
+  options: StructuredAgentSessionCloseLaneOptions,
+  canCommit: () => boolean,
+  onPostStopRefused?: () => void
+): StructuredAgentSessionCloseLaneOptions | undefined {
+  const { openForAdmit, afterStoppedInLane } = options
+  if (!openForAdmit && !afterStoppedInLane) {
+    return undefined
+  }
+  return {
+    ...(openForAdmit ? { openForAdmit: true } : {}),
+    ...(afterStoppedInLane
+      ? {
+          afterStoppedInLane: () => {
+            if (!canCommit()) {
+              return undefined
+            }
+            const result = afterStoppedInLane()
+            if (result === false) {
+              onPostStopRefused?.()
+            }
+            return result
+          }
+        }
+      : {})
+  }
+}
+
+export function createCloseStructuredAgentSession(args: {
+  host: StructuredAgentSessionConversationLifetimeHost
+  isDisposed: () => boolean
+  forgetReadRefusal: (sessionId: string) => void
+  runStopClose: (sessionId: string, cause: 'user-close' | 'evict') => Promise<void>
+}) {
+  return (
+    sessionId: string,
+    cause: 'user-close' | 'evict',
+    admit?: StructuredAgentSessionCloseAdmit,
+    options?: StructuredAgentSessionCloseLaneOptions
+  ) => {
+    if (!admit) {
+      cutClosingStructuredAgentSession(args.host, sessionId)
+    }
+    return args.host.serialize(sessionId, async () => {
+      if (admit) {
+        await admitClosingStructuredAgentSession(
+          args.host,
+          sessionId,
+          admit,
+          Boolean(options?.openForAdmit && !args.isDisposed())
+        )
+      }
+      args.forgetReadRefusal(sessionId)
+      const { deps, runtimeState } = args.host.context()
+      if (deps.store.selectWritableRecord(sessionId).kind !== 'unreadable') {
+        runtimeState.acquireAborts.abort(sessionId, 'closed while starting')
+      }
+      await args.runStopClose(sessionId, cause)
+      options?.afterStoppedInLane?.()
+    })
+  }
 }
 
 /** Caller holds host serialization; the resource decision and cut finish before the journal lane releases. */
 export async function admitClosingStructuredAgentSession(
   host: StructuredAgentSessionConversationLifetimeHost,
   sessionId: string,
-  admit: (work: StructuredAgentSessionCloseWork) => boolean
+  admit: StructuredAgentSessionCloseAdmit,
+  openForAdmit = false
 ): Promise<void> {
+  if (openForAdmit && !host.sessions.get(sessionId)) {
+    await host.open(sessionId)
+  }
   const session = host.sessions.get(sessionId)
   const child = session?.child
   const { runtimeState, deps } = host.context()
@@ -30,15 +110,20 @@ export async function admitClosingStructuredAgentSession(
     runtimeState.acquireAborts.has(sessionId) ||
     host.childWorkOpen(sessionId) ||
     (!!child && (child.phase === 'starting' || !!child.close))
-  const finish = (state: StructuredAgentSessionCloseWork['state']) =>
-    cutClosingStructuredAgentSession(
-      host,
-      sessionId,
-      () => admit({ sessionId: current() ? sessionId : null, state }) && current()
-    )
+  const finish = async (
+    state: StructuredAgentSessionCloseWork['state'],
+    reads?: JournalSqlReads
+  ) => {
+    const allowed = await admit({
+      sessionId: current() ? sessionId : null,
+      state,
+      ...(reads ? { reads } : {})
+    })
+    cutClosingStructuredAgentSession(host, sessionId, () => allowed && current())
+  }
   if (!session) {
     const record = deps.store.getConversation(sessionId)
-    finish(
+    await finish(
       !ownedWork() &&
         !runtimeState.hasPendingIngress(sessionId) &&
         record?.ownerObservation.claimStatus === 'released' &&
@@ -96,7 +181,7 @@ export async function admitClosingStructuredAgentSession(
         error
       })
     }
-    finish(state)
+    await finish(state, reads)
   }
   let ordered: Promise<void> | undefined
   try {
@@ -110,9 +195,5 @@ export async function admitClosingStructuredAgentSession(
       error
     })
   }
-  if (ordered) {
-    await ordered
-  } else {
-    finish('unknown')
-  }
+  await (ordered ?? finish('unknown'))
 }

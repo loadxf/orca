@@ -196,7 +196,7 @@ function acceptUnderSerialize(
             context.sessions.get(ctx.sessionId)?.child ? undefined : 'at-rest'
           ))
         const blocked =
-          structuredAgentSessionSendBlock(record) ??
+          structuredAgentSessionSendBlock(record, context.deps.isSessionArchived) ??
           (refusal ? { ok: false as const, refusal } : null)
         if (blocked) {
           return blocked

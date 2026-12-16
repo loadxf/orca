@@ -27,12 +27,20 @@ import { recordBotChatGrant } from '../fork-bots/fork-session-grants'
 import { onToolFreeAgent, recordAssistantChatKind } from '../fork-assistant/assistant-chat-kind'
 import { createBackgroundStructuredAgentSession } from '../runtime/rpc/methods/structured-agent-session-create-background'
 import { underBotChatLock } from './bot-chat-lock'
-import {
-  closeStructuredAgentSessionChild,
-  type StructuredAgentSessionCloseOutcome
-} from '../runtime/agent-session/lifecycle/structured-agent-session-close'
+import type { StructuredAgentSessionCloseOutcome } from '../runtime/agent-session/lifecycle/structured-agent-session-close'
 import type { BotController } from './bot-controller'
-import { closeReplacedBotChat, dropReplacedChatMail } from './bot-chat-replacement'
+import {
+  closeBotHomeForReset,
+  closeReplacedBotChat,
+  dropReplacedChatMail,
+  type BotChatCloseOptions,
+  type BotChatResetOptions
+} from './bot-chat-replacement'
+export {
+  BotChatCloseRefusedError,
+  closeBotSession,
+  type BotChatResetOptions
+} from './bot-chat-replacement'
 import { carryQueuedMessages, type QueuedCarryHost } from './bot-chat-queued-carry'
 import {
   assertBotRunWanted,
@@ -67,8 +75,11 @@ export type BotChatDependencies = {
   showTab: (bot: Bot, sessionId: string) => Promise<void>
   /** Stops the Chat and removes its tab; its history stays. A close that cannot be proven keeps the tab. */
   closeChat: (
-    sessionId: string
-  ) => Promise<Pick<StructuredAgentSessionCloseOutcome, 'stopped' | 'reason'>>
+    sessionId: string,
+    options?: BotChatCloseOptions
+  ) => Promise<
+    Pick<StructuredAgentSessionCloseOutcome, 'stopped' | 'refusedByAdmission' | 'reason'>
+  >
   /** Ends the mail a replaced Chat never read; its senders hear the bot started a new Chat. */
   dropUnreadMail: (bot: Bot, replacedSessionId: string | null) => Promise<void>
 }
@@ -88,18 +99,14 @@ export function botChatSessions(deps: BotChatDependencies) {
   }
 
   /** Retired first, so a failure leaves the bot pointing at its old Chat for the retry. */
-  const replace = async (host: BotChatHost, bot: Bot): Promise<string> => {
-    if (bot.chatSessionId && host.deps.store.getConversation(bot.chatSessionId)) {
-      const closed = await deps.closeChat(bot.chatSessionId)
-      if (!closed.stopped) {
-        throw new Error(`bot_chat_close_failed: ${closed.reason ?? 'unknown'}`)
-      }
-    }
+  const replace = async (host: BotChatHost, bot: Bot, options?: BotChatResetOptions) => {
+    const closedSessionId = await closeBotHomeForReset(host, bot, deps.closeChat, options)
     const sessionId = randomUUID()
     await deps.createChat(bot, sessionId)
     // Saved before anything else can fail, so the bot never loses a Chat it made.
     await deps.bots.setChatSession(bot.id, sessionId)
-    await carryQueuedMessages(host, bot.chatSessionId, sessionId)
+    options?.onHomeSwitched?.(sessionId)
+    await carryQueuedMessages(host, closedSessionId ?? bot.chatSessionId, sessionId)
     await deps.dropUnreadMail(bot, bot.chatSessionId)
     await nameNewHome(host, { ...bot, chatSessionId: sessionId }, bot.chatSessionId)
     return sessionId
@@ -134,8 +141,8 @@ export function botChatSessions(deps: BotChatDependencies) {
     underLock(botId, async (host, bot) => work(await shown(host, bot, await open(host, bot))))
 
   /** Starts a new Chat; the old conversation stops and leaves the tab bar but stays in history. */
-  const reset = (botId: string): Promise<string> =>
-    underLock(botId, async (host, bot) => shown(host, bot, await replace(host, bot)))
+  const reset = (botId: string, options?: BotChatResetOptions): Promise<string> =>
+    underLock(botId, async (host, bot) => shown(host, bot, await replace(host, bot, options)))
 
   const deliver = async (
     host: BotChatHost,
@@ -334,14 +341,6 @@ export async function startBotSession(
   return sessionId
 }
 
-/** Stops a bot's conversation and removes its tab; its history stays. */
-export function closeBotSession(
-  runtime: OrcaRuntimeService,
-  sessionId: string
-): ReturnType<typeof closeStructuredAgentSessionChild> {
-  return closeStructuredAgentSessionChild(sessionId, { runtime })
-}
-
 export function runtimeBotChats(runtime: OrcaRuntimeService) {
   return botChatSessions({
     bots: runtime.bots,
@@ -354,7 +353,7 @@ export function runtimeBotChats(runtime: OrcaRuntimeService) {
       })
     },
     showTab: (bot, sessionId) => showBotSessionTab(runtime, bot, sessionId),
-    closeChat: (sessionId) => closeReplacedBotChat(runtime, sessionId),
+    closeChat: (sessionId, options) => closeReplacedBotChat(runtime, sessionId, undefined, options),
     dropUnreadMail: (bot, replaced) => dropReplacedChatMail(runtime, bot.id, replaced)
   })
 }

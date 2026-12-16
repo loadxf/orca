@@ -54,6 +54,11 @@ import {
   LOCAL_ACCOUNT_ENROLL,
   LOCAL_ACCOUNT_ENROLL_STATUS
 } from '../../../shared/rpc-contract/accounts/local-account-enrollment-params'
+import { isStatusSweepRpcMethod } from '../../../shared/fork-bots/fork-status-sweep'
+import {
+  assertStatusSweepAuthorized,
+  runtimeStatusSweepDeps
+} from '../../fork-bots/fork-status-sweep-deps'
 
 /** A call's context. Handlers see the scope admission checked, which a pinned dispatcher sets for every call. */
 export function rpcCallContext(
@@ -227,6 +232,13 @@ function finishAssistantGuards(
   candidate: boolean
 ): RpcContext {
   const params = request.params
+  if (isStatusSweepRpcMethod(request.method)) {
+    assertStatusSweepAuthorized(
+      forkCallerOf(context),
+      runtimeStatusSweepDeps(context.runtime),
+      request.method
+    )
+  }
   if (
     request.method === LOCAL_ACCOUNT_ENROLL &&
     !willyAuthority(forkCallerOf(context), request.method)

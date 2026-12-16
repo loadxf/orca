@@ -24,6 +24,14 @@ import type {
   ForkChatEarlier,
   ForkRewindChatResult
 } from '../../../../shared/fork-bots/fork-chat-earlier'
+import {
+  ForkStatusSweepPreviewParams,
+  ForkStatusSweepRunParams,
+  ForkStatusSweepStatusParams,
+  type ForkStatusSweepPreviewResult,
+  type ForkStatusSweepRunResult,
+  type ForkStatusSweepRunState
+} from '../../../../shared/fork-bots/fork-status-sweep'
 import { readChatEarlier } from '../../../fork-bots/fork-chat-earlier'
 import { rewindChatInNewRecord } from '../../../fork-bots/fork-rewind-chat'
 import { forkCallerOf } from '../../../fork-bots/fork-caller'
@@ -35,6 +43,12 @@ import { switchChatModel } from '../../../fork-bots/fork-switch-model'
 import { handoffChatToBot } from '../../../fork-bots/fork-handoff-chat'
 import { finishChat } from '../../../fork-bots/fork-finish-chat'
 import { unarchiveChatSession } from '../../../fork-bots/fork-chat-archive'
+import { previewStatusSweep } from '../../../fork-bots/fork-status-sweep'
+import {
+  getStatusSweepRun,
+  runTrackedStatusSweep,
+  startStatusSweepRun
+} from '../../../fork-bots/fork-status-sweep-runs'
 import { defineMethod } from '../core'
 import { forkSettingsOf } from './fork-bots-settings-methods'
 import { assertForkReadsChat } from './fork-bots-read-access'
@@ -122,5 +136,33 @@ export const FORK_BOTS_CONTINUE_METHODS = [
     params: ForkUnarchiveChatParams,
     handler: (params, context): ForkUnarchiveChatResult =>
       unarchiveChatSession(forkCallerOf(context), params.sessionId)
+  }),
+  defineMethod({
+    name: 'bots.fork.previewStatusSweep',
+    permission: 'workspace',
+    params: ForkStatusSweepPreviewParams,
+    handler: (params, context): Promise<ForkStatusSweepPreviewResult> =>
+      previewStatusSweep(context.runtime, forkCallerOf(context), params)
+  }),
+  defineMethod({
+    name: 'bots.fork.runStatusSweep',
+    permission: 'workspace',
+    params: ForkStatusSweepRunParams,
+    handler: (params, context): Promise<ForkStatusSweepRunResult> =>
+      runTrackedStatusSweep(context.runtime, forkCallerOf(context), params)
+  }),
+  defineMethod({
+    name: 'bots.fork.startStatusSweep',
+    permission: 'workspace',
+    params: ForkStatusSweepRunParams,
+    handler: (params, context): ForkStatusSweepRunState =>
+      startStatusSweepRun(context.runtime, forkCallerOf(context), params)
+  }),
+  defineMethod({
+    name: 'bots.fork.statusSweepStatus',
+    permission: 'workspace',
+    params: ForkStatusSweepStatusParams,
+    handler: (params, context): Promise<ForkStatusSweepRunState> =>
+      getStatusSweepRun(context.runtime, forkCallerOf(context), params, undefined, context.signal)
   })
 ]
