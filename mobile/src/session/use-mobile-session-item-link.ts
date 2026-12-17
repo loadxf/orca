@@ -3,7 +3,7 @@ import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { useSessionRouteRequest } from './use-session-route-request'
 import { SESSION_PANE_INTENT_PARAM } from './session-pane-intent'
 import {
-  isMobileSessionBotItemsTarget,
+  parseMobileSessionBotItemsTarget,
   isMobileSessionBotSettingsTarget,
   parseMobileSessionAccessTarget,
   parseMobileSessionChatPanelTarget,
@@ -29,7 +29,7 @@ export function useMobileSessionItemLink(
   const [botSettings, setBotSettings] = useState(() =>
     isMobileSessionBotSettingsTarget(arrival?.value)
   )
-  const [botItems, setBotItems] = useState(() => isMobileSessionBotItemsTarget(arrival?.value))
+  const [botItems, setBotItems] = useState(() => parseMobileSessionBotItemsTarget(arrival?.value))
   const [chatPanel, setChatPanel] = useState(() =>
     parseMobileSessionChatPanelTarget(arrival?.value)
   )
@@ -45,7 +45,7 @@ export function useMobileSessionItemLink(
     setRequest({ pending: target, selection: target })
     setAccess(parseMobileSessionAccessTarget(arrival?.value))
     setBotSettings(isMobileSessionBotSettingsTarget(arrival?.value))
-    setBotItems(isMobileSessionBotItemsTarget(arrival?.value))
+    setBotItems(parseMobileSessionBotItemsTarget(arrival?.value))
     setChatPanel(parseMobileSessionChatPanelTarget(arrival?.value))
   }, [arrival])
   // An ask its chat never takes (gone, or never ready) ends, saying so, rather than firing much later.
@@ -103,7 +103,7 @@ export function useMobileSessionItemLink(
           }
         : null,
       botSettings: botSettings ? { opened: () => setBotSettings(false) } : null,
-      botItems: botItems ? { opened: () => setBotItems(false) } : null,
+      botItems: botItems ? { ...botItems, opened: () => setBotItems(null) } : null,
       chatPanel: chatPanelAsk,
       requestChatPanel: setChatPanel
     }

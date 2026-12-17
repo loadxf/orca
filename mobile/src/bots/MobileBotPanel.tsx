@@ -45,11 +45,13 @@ import { openBotItemWorker } from './items/bot-item-worker-open'
 import { useBotAccessDecisionSheet } from './MobileBotAccessDecision'
 import { useBotPanelAutomations } from './use-bot-panel-automations'
 import { useMobileBotChatDelete } from './MobileBotChatDelete'
+import { useFocusedItemReveal } from './items/use-focused-item-reveal'
 
 type PanelPage = 'settings' | `item:${string}` | `automation:${string}`
 
 export type BotPanelOpen =
-  | { tab: 'items' }
+  /** `focus`: the Needs you item whose card it scrolls to. */
+  | { tab: 'items'; focus?: string }
   | { item: string }
   | { access: string }
   /** Settings, on one of its pages, or on its list. */
@@ -127,6 +129,9 @@ export function MobileBotPanel(props: {
     }
   }
   const { open: openPage, forget } = pager
+  // Needs me's item: its card is scrolled into view, and kept there while the list above it loads.
+  const focus = props.open && 'tab' in props.open ? (props.open.focus ?? null) : null
+  const focused = useFocusedItemReveal(focus ? props.open : null)
   useEffect(() => {
     if (props.open && 'item' in props.open) {
       openPage(`item:${props.open.item}`)
@@ -228,39 +233,44 @@ export function MobileBotPanel(props: {
   if (tab === 'items') {
     body = (
       <ScrollView
+        ref={focused.scrollRef}
+        {...focused.scrollProps}
         style={styles.scroll}
         contentContainerStyle={
           selectedItems.length > 0 ? styles.scrollSelecting : styles.scrollContent
         }
         showsVerticalScrollIndicator={false}
       >
-        <MobileBotItemsTab
-          bot={bot}
-          items={items}
-          filter={filter}
-          onClearFilter={() => changeFilter(BOT_ITEM_NO_FILTER)}
-          staleDays={staleDays}
-          seenEventId={seenAtOpen ?? items.read?.seenEventId ?? 'e0'}
-          now={now}
-          online={props.online}
-          hostName={props.hostName}
-          selected={selected}
-          onSelected={setSelected}
-          onOpen={walk.open}
-          setSheet={setSheet}
-          after={after}
-          asks={asks}
-          askOpeners={{
-            chat: props.treeActions.openChat,
-            worker: openWorker,
-            access: review,
-            connector: showSettings
-          }}
-          client={props.client}
-          hostKey={props.hostKey}
-          hostId={props.hostId}
-          showToast={showToast}
-        />
+        <View ref={focused.contentRef}>
+          <MobileBotItemsTab
+            bot={bot}
+            items={items}
+            filter={filter}
+            onClearFilter={() => changeFilter(BOT_ITEM_NO_FILTER)}
+            staleDays={staleDays}
+            seenEventId={seenAtOpen ?? items.read?.seenEventId ?? 'e0'}
+            now={now}
+            online={props.online}
+            hostName={props.hostName}
+            selected={selected}
+            onSelected={setSelected}
+            onOpen={walk.open}
+            setSheet={setSheet}
+            after={after}
+            asks={asks}
+            askOpeners={{
+              chat: props.treeActions.openChat,
+              worker: openWorker,
+              access: review,
+              connector: showSettings
+            }}
+            client={props.client}
+            hostKey={props.hostKey}
+            hostId={props.hostId}
+            showToast={showToast}
+            focus={focus ? { uid: focus, reveal: focused.reveal } : null}
+          />
+        </View>
       </ScrollView>
     )
   } else if (tab === 'chats') {

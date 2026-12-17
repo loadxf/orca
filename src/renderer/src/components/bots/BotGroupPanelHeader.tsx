@@ -20,7 +20,7 @@ import type { Bot } from '../../../../shared/bot-types'
 import type { BotGroup } from '../../../../shared/bots/bot-group'
 import { BOT_GROUP_FACE_SLOT, botGroupFaces } from '../../../../shared/bots/bot-group-face-layout'
 import { BotAvatar } from './BotAvatar'
-import { startBotRowChat } from '../fork-bots/start-bot-row-chat'
+import { openBotRowChat } from '../fork-bots/open-bot-row-chat'
 import { BotGroupFaces } from './BotGroupFaces'
 import { botQuietLine } from './BotPanelHeader'
 
@@ -43,8 +43,8 @@ function MemberRow({ bot }: { bot: Bot }): React.JSX.Element {
     selectFolderWorkspaceOnHost(state, bot.folderWorkspaceId, bot.hostId)
   )
   return (
-    // A member opens on a new blank chat with it, as its sidebar row does, never its Home Chat.
-    <DropdownMenuItem onSelect={() => startBotRowChat(bot)}>
+    // A member opens on its latest chat, else its Home Chat, as its sidebar row does.
+    <DropdownMenuItem onSelect={() => openBotRowChat(bot)}>
       <BotAvatar bot={bot} className="size-7 shrink-0 rounded-full text-sm" />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[13px] leading-5">{bot.name}</span>

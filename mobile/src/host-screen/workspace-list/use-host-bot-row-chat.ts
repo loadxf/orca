@@ -2,13 +2,15 @@ import { useCallback } from 'react'
 import { chatPaneKey } from '../../../../src/shared/agent-session/view/chat-pane-address'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../src/shared/execution-host/execution-host'
 import type { MobileBotRowFacts } from '../../bots/host-bot-row-facts'
+import { askBotRowChat } from '../../bots/bot-row-chat'
 import { botPlaceClient } from '../../bots/use-open-bot-home'
 import { useStartBotChat } from '../../bots/use-start-bot-chat'
 import type { Worktree } from '../../worktree/workspace-list/workspace-list-types'
 import type { HostScreenController } from '../use-host-screen-controller'
 
-/** A bot's row on its computer's list starts a new chat with it, as Home's does; its chats listed under it open themselves. */
-export function useHostBotNewChat(
+/** A bot's row on its computer's list opens its latest chat, else its Home Chat, as Home's does; its
+ *  chats listed under it open themselves. */
+export function useHostBotRowChat(
   controller: Pick<HostScreenController, 'client' | 'connState' | 'hostId' | 'state' | 'actions'>
 ): (item: Worktree, facts: MobileBotRowFacts) => void {
   const start = useStartBotChat()
@@ -26,6 +28,7 @@ export function useHostBotNewChat(
             : null,
         hostLabel: facts.host?.label ?? hostName ?? '',
         botId: facts.botId,
+        ask: (scoped) => askBotRowChat(scoped, facts.botId),
         open: (sessionId) => openWorktreeSession(item, chatPaneKey(sessionId))
       })
     },

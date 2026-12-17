@@ -1,8 +1,12 @@
 import { useAppStore } from '@/store'
-import { botThreadOpenRevision } from '@/lib/agent-session/open/bot-thread-open-lifecycle'
+import {
+  botThreadOpenRevision,
+  windowNavigationRevision
+} from '@/lib/agent-session/open/bot-thread-open-lifecycle'
 
 /** Whether the user moved to another workspace, view or host, picked a workspace still being
- *  created, or opened a bot thread link, since a bot open was asked for. */
+ *  created, picked a tab or opened another chat, or opened a bot thread link, since a bot open was
+ *  asked for. */
 export type BotOpenIntent = {
   /** True once any such move happened, even if the window later came back. */
   moved: () => boolean
@@ -33,6 +37,7 @@ function workspaceKey(state: WorkspaceSelection): string {
 /**
  * Starts at the user's click and watches only workspace-level selection: a server's tab frames
  * change tabs inside a workspace, never which workspace is shown, so they can't count as a move.
+ * A tab the user picks inside the workspace counts through the window's navigation revision.
  */
 export function watchBotOpenIntent(
   store: {
@@ -43,6 +48,7 @@ export function watchBotOpenIntent(
   const asked = workspaceKey(store.getState())
   const links = botThreadOpenRevision()
   const linkOpened = (): boolean => botThreadOpenRevision() !== links
+  const navigations = windowNavigationRevision()
   let moved = false
   let unsubscribe: (() => void) | null = store.subscribe(() => {
     if (workspaceKey(store.getState()) !== asked) {
@@ -52,7 +58,7 @@ export function watchBotOpenIntent(
     }
   })
   return {
-    moved: () => moved || linkOpened(),
+    moved: () => moved || linkOpened() || windowNavigationRevision() !== navigations,
     linkOpened,
     stop: () => {
       unsubscribe?.()

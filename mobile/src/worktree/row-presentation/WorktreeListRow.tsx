@@ -80,8 +80,8 @@ type Props = {
   onTogglePin?: (item: Worktree) => void
   /** The computer's client, for an agent row's Finish. */
   client?: RpcClient | null
-  /** A bot's row: starts a new chat with the bot. */
-  onBotNewChat?: (item: Worktree, facts: MobileBotRowFacts) => void
+  /** A bot's row: opens its latest chat, else its Home Chat. */
+  onBotOpen?: (item: Worktree, facts: MobileBotRowFacts) => void
   /** A bot's row: its long-press options. */
   onBotOptions?: (item: Worktree, facts: MobileBotRowFacts) => void
 }
@@ -107,7 +107,7 @@ function WorktreeListRowComponent({
   pinned = false,
   onTogglePin,
   client = null,
-  onBotNewChat,
+  onBotOpen,
   onBotOptions
 }: Props) {
   const colors = useMobileColors()
@@ -189,11 +189,11 @@ function WorktreeListRowComponent({
         view={view}
         isReadOnly={isReadOnly}
         pairedHostId={pairedHostId}
-        // A bot's row starts a new chat with it; without a starter, it opens on its Home Chat.
+        // A bot's row opens its latest chat; without an opener, it opens on its Home Chat.
         onPress={() => {
           const chat = view.botFacts?.line.chatSessionId
-          if (onBotNewChat && view.botFacts) {
-            onBotNewChat(item, view.botFacts)
+          if (onBotOpen && view.botFacts) {
+            onBotOpen(item, view.botFacts)
           } else if (chat && onAgentPress) {
             onAgentPress(item, chatPaneKey(chat))
           } else {

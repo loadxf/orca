@@ -41,7 +41,9 @@ export function overlayBotChats(
         ...(chat.closed ? { closedAt: chat.lastActiveAt } : {}),
         ...(chat.preview ? { preview: chat.preview } : {}),
         tab: live.tabbed.has(chat.chatId),
-        ...(live.unseen.has(chat.chatId) ? { unseen: true } : {})
+        ...(live.unseen.has(chat.chatId) ? { unseen: true } : {}),
+        // Said of every chat, so a client tells a written chat from an older host's unmarked blank one.
+        empty: chat.empty
       }
     }),
     ...terminalRunChats(inputs.runs, inputs.automationById, live.rowByPaneKey)

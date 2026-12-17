@@ -4,9 +4,10 @@ import { useRouter } from 'expo-router'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import type { MobileHomeData } from '../use-mobile-home-data'
 import type { HomeBotRow } from './home-bot-rows'
+import { askBotRowChat } from '../../bots/bot-row-chat'
 import { useStartHomeBotChat, type StartableBot } from './use-start-home-bot-chat'
 
-/** Home's bot rows: a bot opens on a new blank chat, never its Home Chat; a room on its page. */
+/** Home's bot rows: a bot opens on its latest chat, else its Home Chat; a room on its page. */
 export function useHomeBotOpen(
   data: Pick<MobileHomeData, 'allClients' | 'hostStates'>,
   /** Home's page now (null for the menu): moving to another page drops a start still waiting. */
@@ -23,7 +24,7 @@ export function useHomeBotOpen(
     const row = queued.current
     queued.current = null
     if (row) {
-      void startBotChat(row)
+      void startBotChat(row, { ask: (client) => askBotRowChat(client, row.bot.id) })
     }
   }, [taps, startBotChat])
   return useCallback(

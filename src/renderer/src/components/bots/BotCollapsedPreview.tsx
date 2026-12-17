@@ -26,7 +26,7 @@ import { selectFrontTab } from '@/store/slices/tabs/active-tab-selection'
 import { BotAvatar } from './BotAvatar'
 import { BotHoverDetails, useBotRowDetails } from './BotHoverDetails'
 import { openBotFromSidebar, openBotHomePanelFromSidebar } from './BotRow'
-import { startBotRowChat } from '../fork-bots/start-bot-row-chat'
+import { openBotRowChat } from '../fork-bots/open-bot-row-chat'
 import { BotRowContextMenuContent } from './BotRowContextMenu'
 import { botSidebarEntryKey } from './bot-sidebar-entry-keys'
 import { BotPreviewEdge, BotPreviewPip } from './bot-preview-indicators'
@@ -196,12 +196,12 @@ export function BotCollapsedPreview({
   if (focusedKey !== null && !indexByKey.has(focusedKey)) {
     setFocusedFace(null)
   }
-  // A face opens a new blank chat with its bot, as the expanded row does, never its Home Chat.
+  // A face opens its bot's latest chat, else its Home Chat, as the expanded row does.
   const openChat = (bot: Bot): void => {
     setOpenCardKey(null)
     // As the row: a disconnected host's bot opens its page but can't start a chat.
     if (openBotFromSidebar(bot, onOpenBot) && readBotHostState(bot.hostId) !== 'offline') {
-      startBotRowChat(bot)
+      openBotRowChat(bot)
     }
   }
   const openHomePanel = (bot: Bot): void => {

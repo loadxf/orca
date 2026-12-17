@@ -10,7 +10,7 @@ import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import { botSessionStart } from './bot-sheet-operations'
 
 export type BotChatStart = {
-  /** The bot on its computer: one start at a time each. */
+  /** The bot on its computer: one ask of its host at a time each, which a repeated tap shares. */
   key: string
   /** Its computer's client scoped to where the bot runs; null unless connected now. */
   client: RpcClient | null
@@ -40,7 +40,7 @@ export function useStartBotChat(
   view?: string | null
 ): (start: BotChatStart) => Promise<boolean> {
   const t = useMobileTranslation()
-  const starting = useRef(new Set<string>())
+  const asking = useRef(new Map<string, Promise<string>>())
   const latest = useRef(0)
   useEffect(() => {
     latest.current += 1
@@ -62,9 +62,6 @@ export function useStartBotChat(
   )
   return useCallback(
     async ({ key, client, hostLabel, botId, agent, open, onStarted, ask, reportError }) => {
-      if (starting.current.has(key)) {
-        return false
-      }
       const say = reportError ?? ((message: string) => Alert.alert(message))
       if (!client) {
         triggerError()
@@ -80,17 +77,23 @@ export function useStartBotChat(
       // The owner tapped something else, or left this screen, while the host answered.
       const superseded = () =>
         attempt !== latest.current || !present.current.mounted || !present.current.focused
-      starting.current.add(key)
+      // A tap on a bot whose ask is still out waits on that ask, so only the newest tap opens.
+      let pending = asking.current.get(key)
+      if (!pending) {
+        const started = ask
+          ? ask(client)
+          : botSessionStart
+              .request(client, { botId, ...(agent ? { agent } : {}) }, START_OPTIONS)
+              .then((reply) => botSessionStart.interpret(reply).sessionId)
+        pending = started.finally(() => {
+          if (asking.current.get(key) === pending) {
+            asking.current.delete(key)
+          }
+        })
+        asking.current.set(key, pending)
+      }
       try {
-        const sessionId = ask
-          ? await ask(client)
-          : botSessionStart.interpret(
-              await botSessionStart.request(
-                client,
-                { botId, ...(agent ? { agent } : {}) },
-                START_OPTIONS
-              )
-            ).sessionId
+        const sessionId = await pending
         if (superseded()) {
           return false
         }
@@ -110,8 +113,6 @@ export function useStartBotChat(
           }
         }
         return false
-      } finally {
-        starting.current.delete(key)
       }
     },
     [t]

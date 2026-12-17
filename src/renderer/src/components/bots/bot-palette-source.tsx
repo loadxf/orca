@@ -19,8 +19,9 @@ import {
 import { preparePaletteQuery } from '../../../../shared/palette-match/palette-query'
 import { useNow } from '@/lib/window-activity/use-now'
 import { useTranslate } from '@/i18n/use-translate'
-import { startBotSession, useBotHomeWorkspaces, useBots, useBotsEnabled } from '@/lib/bot-catalog'
+import { useBotHomeWorkspaces, useBots, useBotsEnabled } from '@/lib/bot-catalog'
 import { startAndOpenBotChat } from './bot-session-open'
+import { botRowChatSessionId } from '../fork-bots/open-bot-row-chat'
 import { readBotWaits, subscribeToBotChanges } from '@/lib/bot-catalog-snapshot'
 import { openBotGroup } from '@/lib/bot-group-catalog'
 import { useBotGroups } from '@/lib/bot-group-list'
@@ -265,12 +266,12 @@ function botRow(
         <BotPaletteUpNext bot={bot} />
       </>
     ),
-    // A bot opens on a new blank chat, as its sidebar row does, never on its Home Chat.
+    // A bot opens on its latest chat, else its Home Chat, as its sidebar row does.
     onSelect: () => {
       const generation = currentBotPaletteGeneration()
       startAndOpenBotChat(
         bot,
-        () => startBotSession(bot, { agent: bot.agent }),
+        () => botRowChatSessionId(bot),
         (error) => toast.error(botErrorMessage(error)),
         (sessionId) => {
           // A palette opened or anything selected since: leave focus and the sidebar to that.

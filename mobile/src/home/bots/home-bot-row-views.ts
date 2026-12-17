@@ -80,6 +80,8 @@ export type HomeBotRow =
       line: BotRowLine | null
       /** `preview` lists what waits on the owner. */
       asking: boolean
+      /** Of `needsYou`, its items in Needs you that aren't stale or snoozed; absent while kept. */
+      itemsNeedingYou?: number
     })
   | (HomeRowBase & {
       kind: 'group'
@@ -240,6 +242,7 @@ export function botRow(
     }),
     ...(answer.assistantBotId === bot.id ? { assistant: true as const } : {}),
     needsYou,
+    itemsNeedingYou: answer.needsYou[bot.id] ?? 0,
     activityAt: Math.max(lineAt ?? 0, ...rows.map(agentRowTimeAt))
   }
 }
