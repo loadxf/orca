@@ -83,13 +83,16 @@ export function nativeChatActivityRowJoins(
   apart: (index: number) => { above?: boolean; below?: boolean } = () => ({})
 ): Map<number, NativeChatActivityJoin> {
   const marks = messages.map((_, index) => apart(index))
+  const draws = messages.map((message, index) => !hidden(index) && !rowDrawsNothing(message))
   // A row whose turn bar or diff draws counts even when it draws nothing else, so rows don't join across it.
-  const drawn = messages.flatMap((message, index) =>
-    marks[index]!.above || marks[index]!.below || (!hidden(index) && !rowDrawsNothing(message))
-      ? [index]
-      : []
+  const drawn = messages.flatMap((_, index) =>
+    marks[index]!.above || marks[index]!.below || draws[index] ? [index] : []
   )
   const edges = drawn.map((index) => {
+    // Its bar alone draws, which no row joins.
+    if (!draws[index]) {
+      return NO_EDGES
+    }
     const own = nativeChatActivityEdges(messages[index]!)
     return { top: own.top && !marks[index]!.above, bottom: own.bottom && !marks[index]!.below }
   })

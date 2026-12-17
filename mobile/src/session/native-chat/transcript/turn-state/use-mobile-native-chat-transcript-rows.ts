@@ -21,6 +21,10 @@ import {
   nativeChatWorkRunMember,
   nativeChatWorkRunSpans
 } from '../../../../../../src/shared/native-chat/transcript/folding/native-chat-work-run'
+import {
+  mobileRowFoldedIntoBotRequest,
+  useMobileBotRequestFoldCount
+} from '../bot-cards/mobile-bot-request-folded-mail'
 
 type TranscriptRows = {
   rows: readonly NativeChatMessage[]
@@ -153,6 +157,8 @@ export function useMobileNativeChatTranscriptRows({
   workRuns: MobileNativeChatWorkRuns
   /** Activity rows that touch another, past rows this projection hides. */
   activityJoins: ReadonlyMap<number, NativeChatActivityJoin>
+  /** Mail rows a bot-request card shows, which draw nothing. */
+  requestFolded: ReadonlySet<number>
 } {
   const fold = useMemo(
     () =>
@@ -194,17 +200,30 @@ export function useMobileNativeChatTranscriptRows({
         : NO_WORK_RUNS,
     [enabled, liveReasoningId, receipts, rows, turnKeys, undrawnRows]
   )
+  const requestFolds = useMobileBotRequestFoldCount()
+  // Read with the joins, so a held page draws each row's fold and margins from one snapshot.
+  const requestFolded = useMemo(
+    () =>
+      new Set(
+        requestFolds > 0
+          ? rows.flatMap((row, index) => (mobileRowFoldedIntoBotRequest(row) ? [index] : []))
+          : []
+      ),
+    [requestFolds, rows]
+  )
   const activityJoins = useMemo(() => {
     const barSides = enabled
       ? mobileNativeChatBarSides({ bars, quiet, active, activeTurnKey }, completedByTurn)
       : new Map<number, 'above' | 'below'>()
     return nativeChatActivityRowJoins(
       rows,
+      // A row drawn as nothing must not join: its margins would pull its neighbours onto each other.
       (index) =>
         fold.foldedRows.has(index) ||
         workRuns.joined.has(index) ||
         quiet?.ids.has(rows[index]!.id) === true ||
-        undrawnRows.has(index),
+        undrawnRows.has(index) ||
+        requestFolded.has(index),
       (index) => ({
         above: barSides.get(index) === 'above',
         below: barSides.get(index) === 'below' || turnDiffs.get(rows[index]!.id) !== undefined
@@ -218,10 +237,11 @@ export function useMobileNativeChatTranscriptRows({
     enabled,
     fold,
     quiet,
+    requestFolded,
     rows,
     turnDiffs,
     undrawnRows,
     workRuns
   ])
-  return { fold, trailingRunIndex, workRuns, activityJoins }
+  return { fold, trailingRunIndex, workRuns, activityJoins, requestFolded }
 }

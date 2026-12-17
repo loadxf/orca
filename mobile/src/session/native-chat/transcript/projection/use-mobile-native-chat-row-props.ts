@@ -28,6 +28,8 @@ export type MobileNativeChatTurnRow = {
   joinsWorkRun?: boolean
   /** The sides where this activity row touches another, which sit close. */
   activityJoin?: NativeChatActivityJoin
+  /** Mail a bot-request card shows, read with `activityJoin` so the two never disagree. */
+  foldedIntoRequest: boolean
   foldedAway?: boolean
   openReasoning?: ReadonlySet<string>
   mayStillGrow: boolean

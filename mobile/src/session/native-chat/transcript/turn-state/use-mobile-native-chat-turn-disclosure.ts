@@ -193,18 +193,19 @@ export function useMobileNativeChatTurnDisclosure({
       },
     [expandedReasoning, line]
   )
-  const { fold, trailingRunIndex, workRuns, activityJoins } = useMobileNativeChatTranscriptRows({
-    enabled,
-    rows,
-    turnKeys,
-    receipts,
-    undrawnRows: answers.undrawnRows,
-    completedByTurn,
-    expandedTurnKeys: expandedTurnIds,
-    liveReasoningId,
-    turnDiffs: summaries,
-    turnBars: { bars, quiet, active, activeTurnKey }
-  })
+  const { fold, trailingRunIndex, workRuns, activityJoins, requestFolded } =
+    useMobileNativeChatTranscriptRows({
+      enabled,
+      rows,
+      turnKeys,
+      receipts,
+      undrawnRows: answers.undrawnRows,
+      completedByTurn,
+      expandedTurnKeys: expandedTurnIds,
+      liveReasoningId,
+      turnDiffs: summaries,
+      turnBars: { bars, quiet, active, activeTurnKey }
+    })
   const presentation = useMemo(
     () => ({ rows, workRuns, turnKeys, receipts }),
     [rows, workRuns, turnKeys, receipts]
@@ -255,6 +256,7 @@ export function useMobileNativeChatTurnDisclosure({
           : {}),
         ...(workRuns.joined.has(index) ? { joinsWorkRun: true } : {}),
         ...(activityJoins.has(index) ? { activityJoin: activityJoins.get(index) } : {}),
+        foldedIntoRequest: requestFolded.has(index),
         mayStillGrow: !lineYields && message.id === latestAssistantId,
         reasoningIsLive: message.id === liveReasoningId,
         reasoningExpanded:
@@ -281,6 +283,7 @@ export function useMobileNativeChatTurnDisclosure({
       trailingRunIndex,
       workRuns,
       activityJoins,
+      requestFolded,
       fold,
       rows,
       latestAssistantId,
