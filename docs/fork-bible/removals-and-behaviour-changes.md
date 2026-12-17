@@ -247,10 +247,10 @@ Collected mechanically from the "Removals / upstream behaviour altered" part of 
 - **12.1 Willy's FAS-03 avatar (intermediate default)**: Deleted fork asset `resources/bot-avatars/assistant-orca.png`.
 
 - **12.2 Replace the selectable mascots with F01-F15 (fuzzy sea creatures)**: - 146 files deleted across area 12. Art: `src/shared/bot-mascots/{A1,B1,D1,E1,F1,G1,H1,H2,I1,J1,K2,L2,M1,N1,O1,P3,Q1,R3,S2,T1}`
-    each as `.svg`, `.webp`, `-rim.webp` (60 files); `mobile/assets/bot-mascots/<same 20>.webp` (20);
-    `src/renderer/src/assets/bot-mascot-cutouts/A1-cut.webp`, `E1-cut.webp`; outfit sheets
-    `src/shared/bot-mascots/outfits/{artist,detective,hard-hat,night-shift,party,reviewer,scientist,security,tie}`
-    as `.json` + `.webp`, plus `large/` (`.json` + `.webp`) and `small/` (`.webp`) variants (45 files).
+  each as `.svg`, `.webp`, `-rim.webp` (60 files); `mobile/assets/bot-mascots/<same 20>.webp` (20);
+  `src/renderer/src/assets/bot-mascot-cutouts/A1-cut.webp`, `E1-cut.webp`; outfit sheets
+  `src/shared/bot-mascots/outfits/{artist,detective,hard-hat,night-shift,party,reviewer,scientist,security,tie}`
+  as `.json` + `.webp`, plus `large/` (`.json` + `.webp`) and `small/` (`.webp`) variants (45 files).
   - Code: `bot-mascot-look.ts` (+test), `bot-outfit-art.ts` (+test), `BotMascotBitmapTile.tsx`,
     `BotAvatarOutfits.fixture.tsx`, `BotGroupTurn.outfit.test.tsx`, `BotPictureCarousel.test.tsx`,
     `BotPicturePicker.retired-mascot.test.tsx`, `src/renderer/src/components/icons/HangerIcon.tsx`,
@@ -304,4 +304,3 @@ Collected mechanically from the "Removals / upstream behaviour altered" part of 
 - **Feature 6: Mobile TestFlight / EAS build**: Stock builds still use `com.stably.orca.mobile`, because the env override is unset.
 
 - **Feature 8: Mobile web bundle budgets (ratchets)**: The upstream budget constants were raised.
-

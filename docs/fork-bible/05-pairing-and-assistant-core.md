@@ -15,6 +15,7 @@ Replay order: A01, A02, A03 (then 7a0753e2281 and its follow-ups), A04, A05, A06
 **Why**: Commit body and the file comment: "Whoever holds the link can use this Orca as its owner." A native dialog is used "so nothing running in the window's page can answer it" (Decision 40).
 
 **How**:
+
 - `src/main/fork-pairing/pairing-offer-approval.ts`: type `PairingOfferApproval` (returns null to allow, or an `{ available: false, reason, guidance }` result) and `withPairingOfferApproval(offers, approval, signal)`, which wraps upstream's `PairingOffersRpcContext.create`.
 - `src/main/fork-pairing/pairing-offer-window-approval.ts`: `windowPairingOfferApproval(getWindow)` builds the dialog through upstream's `confirmPluginAction` (`src/main/plugins/consent/plugin-action-confirmation.ts`). Message differs for `scope === 'mobile'`; an extra line is added when `params.grantDesktopControl`. Strings are `fork.pairing.windowApproval.*` in `src/renderer/src/i18n/fork-en.json`, read with `translateMain`.
 - Hook into upstream `src/main/runtime/rpc/server/runtime-rpc-request-admission.ts`: new field `pairingOfferApproval` and method `setPairingOfferApproval()`; where the class builds `pairingOffers` from `this.ownerPairingOffers()`, it is wrapped in `withPairingOfferApproval(...)`.
@@ -26,6 +27,7 @@ Replay order: A01, A02, A03 (then 7a0753e2281 and its follow-ups), A04, A05, A06
 **Commits**: `90be85cd0da`.
 
 Per-commit notes:
+
 - `90be85cd0da`: adds `pairing-offer-approval.ts` and `pairing-offer-window-approval.ts`, hooks `setPairingOfferApproval` into `runtime-rpc-request-admission.ts`, and installs the native dialog only on window hosts at startup.
 
 **Removals / upstream behaviour altered**: Upstream made pairing offers from any local caller without a prompt. Now that needs a click on window hosts.
@@ -41,6 +43,7 @@ Per-commit notes:
 **Why**: Commit body. The shared type comment adds that such a computer "held its credential, so it never counts as yours (decision 40)".
 
 **How**:
+
 - `src/shared/fork-pairing/phone-paired-through.ts`: type `PhonePairedThrough = { kind: 'added-by-computer' | 'link-from-computer-terminal'; computer: string }`.
 - `src/main/fork-pairing/phone-paired-through.ts`: `phonePairedThrough(phone, devices)` uses upstream `DeviceEntry.parentDeviceId` (added-by-computer) or `createdByDeviceId` (link from its terminal) and looks up the computer's name.
 - `src/main/ipc/mobile.ts`: the paired-device list adds `pairedThrough: phonePairedThrough(d, all)`.
@@ -51,6 +54,7 @@ Per-commit notes:
 **Commits**: `2849387d412`.
 
 Per-commit notes:
+
 - `2849387d412`: adds `phonePairedThrough` in main and shared, a `pairedThrough` field on the mobile device list, and `PhonePairedThroughNote.tsx` shown in both Mobile device lists.
 
 **Removals / upstream behaviour altered**: Device rows gain a note; nothing removed.
@@ -66,6 +70,7 @@ Per-commit notes:
 **Why**: Commit bodies 93260e67918 and 7a0753e2281. The second: "Owner-only checks failed for every paired desktop, so a desktop you use to reach this Orca lost its owner powers." The computer dialog text explains the risk: its link is in a file on that computer, so any program there could use it.
 
 **How**:
+
 - `src/main/fork-pairing/owner-rule.ts` (imports nothing of the runtime): module state `markedDevice`; `applyWindowOwnerRule(isMarkedDevice | null)`, `windowOwnerRuleOn()`, `isYourDevice(deviceId)`, `deviceTypedAsOwner(typedBy: AgentJournalTypedBy)`.
 - `src/main/fork-pairing/owner-caller.ts`: `isOwnerRpcCaller(caller)` and `pairedDeviceCountsAsOwner(caller)`. This is the single owner predicate the fork uses everywhere.
 - `src/main/fork-pairing/your-device-marks.ts` (renamed from `your-phone-marks.ts`): fork-store kind `'pairing.yourDevice'`, key = deviceId, value `{ markedAt }`; `isMarkedDevice`, `markYourDevice`.
@@ -79,6 +84,7 @@ Per-commit notes:
 **Commits**: `93260e67918` (phones), `7a0753e2281` (paired computers; renames phone files to device files), `13be16a91e0` (comment in the startup file), `a76106ab014` (test).
 
 Per-commit notes:
+
 - `13be16a91e0`: comment-only change in `main-process-runtime-launch.ts`, rewording the Decision 40 note from "a phone marked as yours" to "a phone or computer marked as yours".
 
 **Removals / upstream behaviour altered**: Upstream's owner check (`!isAgentRpcCaller`) is replaced on window hosts. Every paired desktop and unmarked phone loses owner powers there until marked.
@@ -100,6 +106,7 @@ Per-commit notes:
 **Commits**: `a592d9bf56b`.
 
 Per-commit notes:
+
 - `a592d9bf56b`: adds `orca-window-guard.ts`, wraps the sidecar calls in `computer.ts` with `guardOrcaWindow`, and raises the `computer.ts` count in `config/main-blocking-helper-baseline.txt`.
 
 **Removals / upstream behaviour altered**: The helper can no longer target Orca.
@@ -115,6 +122,7 @@ Per-commit notes:
 **Why**: Decision 33 (file comments): the mark lives in the fork store "so an upstream build opening this profile sees an ordinary bot". Look around off (ed04cdc8c1b): "the assistant does not use Look around (Claude Code and Codex only); its unasked work is schedules, which every provider runs."
 
 **How**:
+
 - `src/main/fork-assistant/assistant-mark.ts`: fork-store kind `'assistant'`, key `'bot'`, value `{ botId, createdAt }`; `assistantBotId(store?)`, `isAssistantBot(botId, store?)`, `markAssistant(store, botId)`. Every other assistant module asks these.
 - `src/main/fork-assistant/assistant-create.ts`: `ensureAssistant(host, store)` (single in-flight promise so two calls never make two), `AssistantHost` (`bots.enabled/create/update/endFirstRun/list`, `newBotAgent`). After create: `endFirstRun`, `update(lookAround: { ...LOOK_AROUND_DEFAULTS, on: false })`, `markAssistant`, `notifyForkBotsChanged()`. (`withDefaultPicture` is a later addition.)
 - `src/main/fork-assistant/assistant-startup.ts`: `startAssistant(runtime, store)` with `newBotAgent` from `hostBotAgentChoices(runtime).defaultAgent`; subscribes to `store.onSettingsChanged` (`botsEnabled === true`) and `onTeamFeatureBlockChanged(ORCA_CLOUD_TEAM_POLICY_FLAGS.bots, ...)`. Errors are logged, never thrown. (`aiVaultSearch`, `readCodexConfigServers`, `setOutsideTurnsRuntime` are later items.)
@@ -125,6 +133,7 @@ Per-commit notes:
 **Commits**: `89365c99298`, `ed04cdc8c1b` (Look around off).
 
 Per-commit notes:
+
 - `89365c99298`: adds `assistant-mark.ts`, `assistant-create.ts` and `assistant-startup.ts`, and calls `startAssistant` from `main-process-runtime-launch.ts` on non-orcad hosts to create the bot once.
 
 **Removals / upstream behaviour altered**: None; a new bot appears.
@@ -140,6 +149,7 @@ Per-commit notes:
 **Why**: Plan 5.1 / 5.4 (file comments).
 
 **How**:
+
 - `src/main/fork-assistant/ask-first-commands.ts`: `AskFirstKind` = `'send-outside' | 'shared-work' | 'delete' | 'change-bot' | 'bot-reach' | 'schedule' | 'project'`; `AskFirstCommand = { kind, when? }`; `ASK_FIRST_COMMANDS` (method to kind, `when` narrows e.g. "when the bot named is not the caller's own"); `ASK_FIRST_NAMESPACES` (`accounts: bot-reach`).
 - `src/main/fork-assistant/command-classification.ts`: `FREE_NAMESPACES`, `READ_COMMAND_NAME` (regex on the last name segment: `get|list|read|show|...`), `FREE_COMMANDS` (space-separated per namespace), `classifyCommand(method)` returning the ask-first entry, `{ kind: 'free' }` or `{ kind: 'unclassified' }`.
 
@@ -148,6 +158,7 @@ Per-commit notes:
 **Commits**: `548a4fca0fa`.
 
 Per-commit notes:
+
 - `548a4fca0fa`: adds `ask-first-commands.ts` and `command-classification.ts` with `classifyCommand`, plus a test that fails on any unclassified RPC method; no command's behaviour changes.
 
 **Removals / upstream behaviour altered**: None.
@@ -163,6 +174,7 @@ Per-commit notes:
 **Why**: Decision 33, plan 3.1, decision 36 (file comment).
 
 **How**:
+
 - `src/main/fork-assistant/assistant-settings-guard.ts`: `assertAssistantSettingsCaller(method, params, context, assistant = assistantBotId)`, constants `ASSISTANT_NOT_DELETABLE`, `ASSISTANT_OWNER_ONLY`, `GUARDED_KINDS`, `ITS_OWN_THINGS`. Called from `guardedRpcCallContext` (see section 12). On `main` it also short-circuits on `assistantOwnerUsesSharedRoute` / `assistantOwnerNeedsApproval` (area 14) and lets the assistant's own `bot-reach` calls through to the hold step.
 - `src/main/fork-bots/fork-bots-settings.ts` and `src/shared/fork-bots/fork-bots-settings-types.ts`: settings snapshot gains `assistantBotId: string | null`.
 - Renderer: `components/fork-assistant/use-is-assistant.ts`, `BotSettingsDeleteButton.tsx` (extracted from upstream `bots/settings-view/BotSettingsRoot.tsx`, hidden for the assistant), `AssistantReachNote.tsx`; `bots/BotRowContextMenu.tsx` drops Delete for it; i18n in `fork-en.json`.
@@ -173,6 +185,7 @@ Per-commit notes:
 **Commits**: `9e746c4984e`, `237c098bf8f` (refusal text), `09fb9d85647` (test).
 
 Per-commit notes:
+
 - `9e746c4984e`: adds `assistant-settings-guard.ts` called from `rpc-call-context.ts`, `assistantBotId` in the settings snapshot, and the renderer `BotSettingsDeleteButton.tsx`, `AssistantReachNote.tsx` and `use-is-assistant.ts`.
 
 **Removals / upstream behaviour altered**: The Delete button moved out of `BotSettingsRoot.tsx` into `BotSettingsDeleteButton.tsx`.
@@ -188,6 +201,7 @@ Per-commit notes:
 **Why**: Decision 35 and plan 8 (file comments): a chat in its home "is given its memory (the preamble is chosen by folder), so one started by anything else, such as `orca agent launch` into the folder, could read it."
 
 **How**:
+
 - `src/main/fork-assistant/assistant-home-launch.ts`: `assertAssistantHomeLaunch(bot, grant, orcaRun, isAssistant?)`, `ASSISTANT_HOME_CLOSED`. Called from upstream `src/main/bots/bot-structured-session-wiring.ts` on every launch and relaunch.
 - `src/main/fork-bots/fork-memory-sharing.ts`: in the sharing decision, `caller.kind !== 'owner' && isAssistantBot(botId)` refuses (one-way exception; the assistant reading others is a later item).
 - `src/main/bots/bot-session-mentions.ts`: a named chat of the assistant in a mention is not expanded.
@@ -212,6 +226,7 @@ Per-commit notes:
 **Why**: Plan 6.1 (file comment). Fixes 4c1ed266b5e and 87aab1dfc9f: plan 3.2 / 6.1, "its Home chat is the owner's"; the second fix made the orca-call check use the same rule as launch.
 
 **How**:
+
 - `src/main/fork-assistant/assistant-chat-kind.ts`: `AssistantChatKind`, fork-store kind `CHAT_KIND = 'assistant.chatKind'` (key sessionId), `recordAssistantChatKind` (write-once, assistant only), `recordedAssistantChatKind` (falls back to the chat a `/clear` continues via `createChatOrcaSessionIdResolver`), `isAssistantOutsideChat(sessionId, botOfChat, isHomeChat)`, `assertNotFromOutsideChat`, `outsideChatCandidates` (token's session, `orchestrationCompatibilityEvidence.agentSessionId`, `params.callerSessionId`; empty for the owner), `OUTSIDE_CHAT_REFUSAL`. (`onToolFreeAgent` is a later item, A35.)
 - d765fa8127c: upstream `startBotSession` in `src/main/bots/bot-chat-session.ts` takes `yours?: true` and calls `recordAssistantChatKind(sessionId, bot.id, input.yours ? 'yours' : 'outside')`. Callers that pass `yours`: the Home chat and owner side chat in `runtime/rpc/methods/bots.ts`, time-schedule runs in `bot-automation-sessions.ts`, `fork-bots/fork-continue-with-model.ts`, `fork-bots/fork-file-chat.ts`. This replaced 62e6fb5ef06's "record yours first, let the grant in `fork-session-grants.ts` record outside".
 - cc26afcd08e: moved `botWorkspaceSelector` and `botOnAgent` into new `src/main/bots/bot-chat-agent.ts` to keep `bot-chat-session.ts` under the file line cap. No behaviour change.
@@ -261,6 +276,7 @@ Per-commit notes:
 **Commits**: `d8afdcb54b2`.
 
 Per-commit notes:
+
 - `d8afdcb54b2`: adds `assistantRulesSection` in `assistant-rules.ts` and makes `bot-preamble.ts` insert that section for the assistant before its `## Tools` section.
 
 **Removals / upstream behaviour altered**: None removed. For the assistant only, an extra "You are the assistant" section is added to the preamble; upstream's Rules, including the generic worker rule, stay.
@@ -276,6 +292,7 @@ Per-commit notes:
 **Why**: Commit bodies. a2cdd2f4a04: the token went only on a hand-kept list of commands inside their params, and "A07 and A12 kept adding to that list".
 
 **How**:
+
 - `src/main/fork-assistant/assistant-not-coding.ts`: `REFUSED` set, `CODING_SCHEDULE_FIELDS` (`agentId`, `repo`, `workspace`, `workspaceMode`, `runContext`), `fromAssistant(request, context, assistantId)`, `checksAssistantCodingRole`, `assertAssistantNotCoding`, `ASSISTANT_NOT_CODING`. On `main` it is relaxed by area 14 for verified owner turns (`assistantOwnerTurn`, `assistantOwnerNeedsApproval`) and worker starts in its home (`startsWorkerElsewhere`).
 - Token in envelope (a2cdd2f4a04): `src/cli/runtime/fork-caller-token-params.ts` `withForkCallerToken(envelope)` reads `readInjectedForkCallerToken()`; `src/cli/runtime/client.ts` applies it to local calls only (never a paired host); `transport.ts` passes it; `src/shared/remote-runtime/rpc/runtime-rpc-envelope.ts` and `src/main/runtime/rpc/core.ts` add `forkCallerToken`; `fork-caller.ts` `resolveForkCaller(method, params, caller, envelopeToken)` reads the envelope first and still accepts `FORK_CALLER_TOKEN_PARAM` in params from an older CLI. The per-command list was removed from `fork-gated-methods.ts`.
 - The checkpoint, final shape in `src/main/runtime/rpc/rpc-call-context.ts` `guardedRpcCallContext`: `setForkCaller(...)`, then (later items) `assertAssistantOwnSettingsCaller`, `assertAssistantActsAsItself` (A21), `assertAssistantSettingsCaller` (A07), `assertNotFromOutsideChat` (A09), then `finishAssistantGuards`: `assertAssistantNotCoding` (A12), `assertMayReadAssistant` (A08), `assertMayTypeIntoAssistantChat` (A15). The owner-turn proof branch between them belongs to area 14.
@@ -285,6 +302,7 @@ Per-commit notes:
 **Commits**: `7a1f7637cca`, `a2cdd2f4a04`.
 
 Per-commit notes:
+
 - `7a1f7637cca`: adds `assistant-not-coding.ts` (`assertAssistantNotCoding`) called from `rpc-call-context.ts`, and lists the refused commands in `fork-gated-methods.ts` so they carried the chat token.
 
 **Removals / upstream behaviour altered**: The hand-kept token-param list in `fork-gated-methods.ts` is gone. The CLI envelope grows a field.
@@ -306,6 +324,7 @@ Per-commit notes:
 **Commits**: `79fb433f776`.
 
 Per-commit notes:
+
 - `79fb433f776`: adds `assistant-outside-routing.ts` with `connectorChatForAssistant` and calls it from `external-conversation-seam.ts` before a connector message is delivered to a chat.
 
 **Removals / upstream behaviour altered**: For the assistant only, the chosen chat is replaced.
@@ -327,6 +346,7 @@ Per-commit notes:
 **Commits**: `42d6e9a8c92`.
 
 Per-commit notes:
+
 - `42d6e9a8c92`: adds `assistant-event-owner.ts`, marks owner-sent mail `fromOwner` in `google-trigger-match.ts`, and makes `bot-automation-launch.ts` run non-owner events in a new chat.
 
 **Removals / upstream behaviour altered**: For the assistant, a schedule's chosen chat is ignored for non-owner events.
@@ -348,6 +368,7 @@ Per-commit notes:
 **Commits**: `ad40777e26a`.
 
 Per-commit notes:
+
 - `ad40777e26a`: adds `assistant-chat-inbox.ts`, calls `assertMayTypeIntoAssistantChat` from `rpc-call-context.ts`, and wraps both recipient paths of `bot-recipient.ts` with `withAssistantOutsideChat`.
 
 **Removals / upstream behaviour altered**: Non-owner sends into the assistant's own chats now fail.
@@ -369,6 +390,7 @@ Per-commit notes:
 **Commits**: `0a97895c6eb`.
 
 Per-commit notes:
+
 - `0a97895c6eb`: adds `assistant-outside-preamble.ts` and changes `bot-structured-session-wiring.ts` so an outside chat uses that preamble and never starts its turn context.
 
 **Removals / upstream behaviour altered**: For outside chats, upstream's bot preamble and turn context are not used.
@@ -384,6 +406,7 @@ Per-commit notes:
 **Why**: Plan 5.2 / 17.1 (file comments): return a plain result "so the model does not look for another way".
 
 **How**:
+
 - `src/shared/fork-assistant/assistant-asks.ts`: `AssistantAsk` (`id, method, kind, summary, params, snapshot?, chatSessionId, fingerprint, createdAt, status, answeredAt?, outcome?`), `AssistantAskStatus` (`waiting | running | done | failed | declined | stale`), `HeldForOwner`, `ASSISTANT_ASK_STALE_MS` (7 days), `ASSISTANT_ASK_DECLINE_MEMORY_MS` (1 day), `heldForOwnerMessage`, `AssistantAskAnswer`.
 - `src/main/fork-assistant/assistant-ask-store.ts`: fork-store kind `'assistant.ask'` keyed by id `ask-<8 hex>`; `askFingerprint` (sha256 of method + key-sorted params), `queueAsk`, `heldMessage`, `readAsks`, `waitingAsks` (marks stale), `claimAsk(id, 'approve'|'decline')` (once), `finishAsk`.
 - `src/main/fork-assistant/assistant-ask-hold.ts`: `holdsForOwner(method, rule)`, `askFirstRule(method)`, `AskFirstRule` (`summary`, `kind?`, `applies?`, `prepare?`, `snapshot?`, `recheck?`, `recipients?`, `run?`), `storedParams` (drops `botToken`, `callerSessionId`, `forkCallerToken`), `holdForOwner(request, context, announce, ...)`. Always-allow, explicit approval and the extra rule tables on `main` are area 06/14 additions.
@@ -398,6 +421,7 @@ Per-commit notes:
 **Commits**: `0ef91fdaecb`, `7838a9dde0b` (channel list), `38a129ff717` (cycle fix).
 
 Per-commit notes:
+
 - `0ef91fdaecb`: adds the ask store, `assistant-ask-hold.ts`, the announcer, the hold call in `dispatcher.ts`, the list and decline IPC handlers, and `AssistantAsksSection.tsx` in `BotActivityPanel.tsx`.
 
 **Removals / upstream behaviour altered**: The dispatcher can return a held result instead of running a command, for the assistant only.
@@ -419,6 +443,7 @@ Per-commit notes:
 **Commits**: `88b7c6d6edb`.
 
 Per-commit notes:
+
 - `88b7c6d6edb`: adds `assistant-ask-run.ts` and the `forkBots:approveAsk` IPC handler with its channel and preload entry, plus an Approve button in `AssistantAsksSection.tsx`.
 
 **Removals / upstream behaviour altered**: None.
@@ -440,6 +465,7 @@ Per-commit notes:
 **Commits**: `24a2fc723e1`.
 
 Per-commit notes:
+
 - `24a2fc723e1`: adds `assistant-acts-as.ts` with `assertAssistantActsAsItself`, called from `rpc-call-context.ts`, refusing params that name a bot or chat other than the assistant.
 
 **Removals / upstream behaviour altered**: None for other bots.

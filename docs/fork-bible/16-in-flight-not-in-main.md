@@ -13,6 +13,7 @@ Branches under active work keep moving after the snapshot: `111-willy-owner-auth
 A branch that is not an ancestor of `main` is **not shipped**. A replayer who rebuilds Orca Blue from `main` does not get any of it. Worktree state is shown only as clean or dirty, from `git -C <path> status --porcelain`.
 
 Summary:
+
 - 14 local `loadxf/*` branches and the 3 `origin/loadxf/*` refs have 0 commits ahead of `main`. One of the 14, `fix-win-codex-config-warning`, never had any commits.
 - 18 local `loadxf/*` branches carry commits that are not in `main`, plus `sync/upstream-20261213`. One of the 18 is `fork-bible-115` (this doc).
 - These worktrees were dirty: `111-willy-owner-authority`, `114-chat-owner-turn`, `fork-bible-115` (this doc), `upstream-sync-20261213`, and the main checkout (only `?? .orca/`, the worktree folder).
@@ -21,48 +22,49 @@ Summary:
 
 ## Inventory
 
-| Branch | Tip | Ahead | Behind | Worktree | State | Tree |
-| --- | --- | --- | --- | --- | --- | --- |
-| `loadxf/108-chat-tab-close` | `3ed7a04f146` | 3 | 0 | `B:/orca/.orca/worktrees/orca/108-chat-tab-close` | unmerged | clean |
-| `loadxf/111-willy-owner-authority` | `c4c0bce5797` | 12 | 0 | `B:/orca/.orca/worktrees/orca/111-willy-owner-authority` | unmerged, active | **dirty** |
-| `loadxf/114-turn-review` | `04de5b85bb4` | 5 | 0 | `.../114-turn-review` | unmerged, ancestor of 114-approval-review | clean |
-| `loadxf/114-approval-review` | `84ad81056cd` | 13 | 0 | `.../114-approval-review` | unmerged, ancestor of 114-chat-owner-turn | clean |
-| `loadxf/114-chat-owner-turn` | `b9823bcc40e` | 14 | 0 | `.../114-chat-owner-turn` | unmerged, top of the 114 stack, active | **dirty** |
-| `loadxf/114-inline-approvals` | `4bb507fbb85` | 2 | 0 | `.../114-inline-approvals` | unmerged, patch-equivalent copy in 114-approval-review | clean |
-| `loadxf/114-approval-activity` | `c7214efb473` | 1 | 0 | `.../114-approval-activity` | unmerged, patch-equivalent copy in 114-approval-review | clean |
-| `loadxf/114-chat-excerpts` | `3af64e623f9` | 1 | 0 | `.../114-chat-excerpts` | unmerged, patch-equivalent to `0cf62fe7e38` | clean |
-| `loadxf/fork-bible-115` | `dd9b40d0926` | 1 | 0 | `.../fork-bible-115` | unmerged, carries this bible | dirty (this rewrite) |
-| `loadxf/willy-get-status-sweeps` | `d023dda5cee` | 10 | 23 | `.../willy-get-status-sweeps` | unmerged, active | clean |
-| `loadxf/fix-chat-row-overlap` | `565c2aaf167` | 3 | 23 | `C:/Users/justi/orca/workspaces/orca/fix-chat-row-overlap` | unmerged | clean |
-| `loadxf/review-navigation-94` | `f76e3ffe988` | 2 | 23 | `C:/.../review-navigation-94` | unmerged, ancestor of local-orca-task-workspace | clean |
-| `loadxf/local-orca-task-workspace` | `bc0432181c7` | 4 | 23 | `C:/.../kelpie` | unmerged | clean |
-| `loadxf/review-project-room-picker-95` | `b1c9fb3f849` | 1 | 0 | `C:/.../review-project-room-picker-95` | unmerged, same tip as -96 | clean |
-| `loadxf/review-project-room-add-bots-96` | `b1c9fb3f849` | 1 | 0 | `C:/.../review-project-room-add-bots-96` | unmerged, ancestor of project-room-add-bots | clean |
-| `loadxf/project-room-add-bots` | `18748743baa` | 2 | 0 | `C:/.../project-room-add-bots` | unmerged | clean |
-| `loadxf/review-soul-approval-90` | `55c40294dbf` | 1 | 0 | `C:/.../review-soul-approval-90` (a **detached HEAD** at `ec142199855`, not at the branch tip) | unmerged, ancestor of soul-approval-card-89 | clean |
-| `loadxf/soul-approval-card-89` | `3b023dbefd6` | 4 | 0 | `C:/.../soul-approval-card-89` | unmerged | clean |
-| `sync/upstream-20261213` | `e1e64860c9b` | 116 | 23 | `C:/.../upstream-sync-20261213` | unmerged, active | **dirty** |
-| `main` | `223b48c0bf4` | 0 | 0 | `B:/orca` | reference | only `?? .orca/` |
-| `loadxf/bot-fencing-willy-combined-76` | `223b48c0bf4` | 0 | 0 | `C:/.../bot-fencing-willy-combined-76` | merged (tip = `main`) | clean |
-| `loadxf/bot-memory-fencing-72` | `5c9345c399a` | 0 | 7 | `C:/.../bot-memory-fencing-72` | merged | clean |
-| `loadxf/willy-owner-chat-parity` | `69bb0a50cd0` | 0 | 6 | `C:/.../willy-owner-chat-parity` | merged | clean |
-| `loadxf/native-avatar-compatibility-61` | `af224dde013` | 0 | 11 | `C:/.../native-avatar-compatibility-61` | merged | clean |
-| `loadxf/fix-win-codex-config-warning` | `50ddd4a950e` | 0 | 23 | `B:/orca/.orca/worktrees/orca/fix-win-codex-config-warning` | **empty, unstarted** (see below) | clean |
-| `loadxf/recents-avatars-willy-f16` | `29a686ea7dd` | 0 | 25 | `C:/.../recents-avatars-willy-f16` | merged | clean |
-| `loadxf/integrate-50-51-54` | `bd0d7b597b5` | 0 | 35 | `C:/.../integrate-50-51-54` | merged (same tip as pre-sync-test-ratchets) | clean |
-| `loadxf/pre-sync-test-ratchets` | `bd0d7b597b5` | 0 | 35 | `C:/.../pre-sync-test-ratchets` | merged | clean |
-| `loadxf/needs-me-cards` | `9d48fef984f` | 0 | 42 | `C:/.../needs-me-cards` | merged | clean |
-| `loadxf/fuzzy-sea-creature-avatars` | `31097d1ea13` | 0 | 43 | `C:/.../fuzzy-sea-creature-avatars` | merged | clean |
-| `loadxf/willy-fas-03-avatar` | `0f42e26b049` | 0 | 45 | `C:/.../willy-fas-03-avatar` | merged | clean |
-| `loadxf/mobile-round-dec06b` (+ `origin/`) | `8956ba1f300` | 0 | 47 | none | merged (PR #20) | n/a |
-| `loadxf/mobile-audit-dec06` (+ `origin/`) | `64fc8962adc` | 0 | 62 | none | merged (PR #19) | n/a |
-| `loadxf/mobile-fixes-dec05` (+ `origin/`) | `0a46cc106ae` | 0 | 84 | none | merged (PR #18) | n/a |
+| Branch                                     | Tip           | Ahead | Behind | Worktree                                                                                       | State                                                  | Tree                 |
+| ------------------------------------------ | ------------- | ----- | ------ | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------ | -------------------- |
+| `loadxf/108-chat-tab-close`                | `3ed7a04f146` | 3     | 0      | `B:/orca/.orca/worktrees/orca/108-chat-tab-close`                                              | unmerged                                               | clean                |
+| `loadxf/111-willy-owner-authority`         | `c4c0bce5797` | 12    | 0      | `B:/orca/.orca/worktrees/orca/111-willy-owner-authority`                                       | unmerged, active                                       | **dirty**            |
+| `loadxf/114-turn-review`                   | `04de5b85bb4` | 5     | 0      | `.../114-turn-review`                                                                          | unmerged, ancestor of 114-approval-review              | clean                |
+| `loadxf/114-approval-review`               | `84ad81056cd` | 13    | 0      | `.../114-approval-review`                                                                      | unmerged, ancestor of 114-chat-owner-turn              | clean                |
+| `loadxf/114-chat-owner-turn`               | `b9823bcc40e` | 14    | 0      | `.../114-chat-owner-turn`                                                                      | unmerged, top of the 114 stack, active                 | **dirty**            |
+| `loadxf/114-inline-approvals`              | `4bb507fbb85` | 2     | 0      | `.../114-inline-approvals`                                                                     | unmerged, patch-equivalent copy in 114-approval-review | clean                |
+| `loadxf/114-approval-activity`             | `c7214efb473` | 1     | 0      | `.../114-approval-activity`                                                                    | unmerged, patch-equivalent copy in 114-approval-review | clean                |
+| `loadxf/114-chat-excerpts`                 | `3af64e623f9` | 1     | 0      | `.../114-chat-excerpts`                                                                        | unmerged, patch-equivalent to `0cf62fe7e38`            | clean                |
+| `loadxf/fork-bible-115`                    | `dd9b40d0926` | 1     | 0      | `.../fork-bible-115`                                                                           | unmerged, carries this bible                           | dirty (this rewrite) |
+| `loadxf/willy-get-status-sweeps`           | `d023dda5cee` | 10    | 23     | `.../willy-get-status-sweeps`                                                                  | unmerged, active                                       | clean                |
+| `loadxf/fix-chat-row-overlap`              | `565c2aaf167` | 3     | 23     | `C:/Users/justi/orca/workspaces/orca/fix-chat-row-overlap`                                     | unmerged                                               | clean                |
+| `loadxf/review-navigation-94`              | `f76e3ffe988` | 2     | 23     | `C:/.../review-navigation-94`                                                                  | unmerged, ancestor of local-orca-task-workspace        | clean                |
+| `loadxf/local-orca-task-workspace`         | `bc0432181c7` | 4     | 23     | `C:/.../kelpie`                                                                                | unmerged                                               | clean                |
+| `loadxf/review-project-room-picker-95`     | `b1c9fb3f849` | 1     | 0      | `C:/.../review-project-room-picker-95`                                                         | unmerged, same tip as -96                              | clean                |
+| `loadxf/review-project-room-add-bots-96`   | `b1c9fb3f849` | 1     | 0      | `C:/.../review-project-room-add-bots-96`                                                       | unmerged, ancestor of project-room-add-bots            | clean                |
+| `loadxf/project-room-add-bots`             | `18748743baa` | 2     | 0      | `C:/.../project-room-add-bots`                                                                 | unmerged                                               | clean                |
+| `loadxf/review-soul-approval-90`           | `55c40294dbf` | 1     | 0      | `C:/.../review-soul-approval-90` (a **detached HEAD** at `ec142199855`, not at the branch tip) | unmerged, ancestor of soul-approval-card-89            | clean                |
+| `loadxf/soul-approval-card-89`             | `3b023dbefd6` | 4     | 0      | `C:/.../soul-approval-card-89`                                                                 | unmerged                                               | clean                |
+| `sync/upstream-20261213`                   | `e1e64860c9b` | 116   | 23     | `C:/.../upstream-sync-20261213`                                                                | unmerged, active                                       | **dirty**            |
+| `main`                                     | `223b48c0bf4` | 0     | 0      | `B:/orca`                                                                                      | reference                                              | only `?? .orca/`     |
+| `loadxf/bot-fencing-willy-combined-76`     | `223b48c0bf4` | 0     | 0      | `C:/.../bot-fencing-willy-combined-76`                                                         | merged (tip = `main`)                                  | clean                |
+| `loadxf/bot-memory-fencing-72`             | `5c9345c399a` | 0     | 7      | `C:/.../bot-memory-fencing-72`                                                                 | merged                                                 | clean                |
+| `loadxf/willy-owner-chat-parity`           | `69bb0a50cd0` | 0     | 6      | `C:/.../willy-owner-chat-parity`                                                               | merged                                                 | clean                |
+| `loadxf/native-avatar-compatibility-61`    | `af224dde013` | 0     | 11     | `C:/.../native-avatar-compatibility-61`                                                        | merged                                                 | clean                |
+| `loadxf/fix-win-codex-config-warning`      | `50ddd4a950e` | 0     | 23     | `B:/orca/.orca/worktrees/orca/fix-win-codex-config-warning`                                    | **empty, unstarted** (see below)                       | clean                |
+| `loadxf/recents-avatars-willy-f16`         | `29a686ea7dd` | 0     | 25     | `C:/.../recents-avatars-willy-f16`                                                             | merged                                                 | clean                |
+| `loadxf/integrate-50-51-54`                | `bd0d7b597b5` | 0     | 35     | `C:/.../integrate-50-51-54`                                                                    | merged (same tip as pre-sync-test-ratchets)            | clean                |
+| `loadxf/pre-sync-test-ratchets`            | `bd0d7b597b5` | 0     | 35     | `C:/.../pre-sync-test-ratchets`                                                                | merged                                                 | clean                |
+| `loadxf/needs-me-cards`                    | `9d48fef984f` | 0     | 42     | `C:/.../needs-me-cards`                                                                        | merged                                                 | clean                |
+| `loadxf/fuzzy-sea-creature-avatars`        | `31097d1ea13` | 0     | 43     | `C:/.../fuzzy-sea-creature-avatars`                                                            | merged                                                 | clean                |
+| `loadxf/willy-fas-03-avatar`               | `0f42e26b049` | 0     | 45     | `C:/.../willy-fas-03-avatar`                                                                   | merged                                                 | clean                |
+| `loadxf/mobile-round-dec06b` (+ `origin/`) | `8956ba1f300` | 0     | 47     | none                                                                                           | merged (PR #20)                                        | n/a                  |
+| `loadxf/mobile-audit-dec06` (+ `origin/`)  | `64fc8962adc` | 0     | 62     | none                                                                                           | merged (PR #19)                                        | n/a                  |
+| `loadxf/mobile-fixes-dec05` (+ `origin/`)  | `0a46cc106ae` | 0     | 84     | none                                                                                           | merged (PR #18)                                        | n/a                  |
 
 `C:/...` stands for `C:/Users/justi/orca/workspaces/orca`. A worktree at `C:/Users/justi/scratch-replay-115` appeared after the snapshot. It is not in the snapshot's `git worktree list`, so it is not covered here.
 
 ### Bases
 
 Two bases matter:
+
 - **`e3dcf67900e`** (2026-12-01) is the upstream commit last merged into `main`. It is the fork point used everywhere else in this bible.
 - **`50ddd4a950e`** is `origin/main` of `loadxf/orca` as it stood 23 commits ago. It is `git merge-base main sync/upstream-20261213`, the sync ledger's "fork base B".
 
@@ -79,6 +81,7 @@ No fork-side Windows Codex config warning fix exists anywhere in `B:/orca`. `git
 ## Stash
 
 `stash@{0}`, "On main: pre-merge working tree (carried into PR #15)", is commit `82256a82995`, made 2026-12-03 23:30 -0600. `git stash show --stat` reports 29 files (+213/-133). It holds an uncommitted working tree from just before the merge, and its message says the work was carried into PR #15:
+
 - Mobile: `README.md`, `app.config.js`, `app.json`, a `react-native-libsodium@1.7.0` patch with its lockfile, app-update sources, the chat-session actions sheet, `mobile-fork-chat-actions.ts`, mobile `en.json` and `mobile-theme.ts`.
 - Desktop renderer: `ChatFinishPill.tsx`, `ForkHandoffBotDialog.tsx`, `ForkSwitchModelDialog.tsx` and `web/main.tsx`. Two strings are removed from all 11 locale files and from `en-runtime-required.json`.
 - Shared: `fork-chat-actions.ts` and `fork-finish-chat.test.ts`.
@@ -116,6 +119,7 @@ To land the 114 work, merge only `114-chat-owner-turn`, which already contains e
 ## Per-branch detail
 
 ### `loadxf/108-chat-tab-close`: closing a chat tab only hides it
+
 - Commits:
   - `bae8d121953`: closing a bot's chat tab only hides it, with no prompt to stop the bot.
   - `6bd89f05a86`: closing any chat tab only hides it, and the agent keeps working.
@@ -128,6 +132,7 @@ To land the 114 work, merge only `114-chat-owner-turn`, which already contains e
 - Behaviour: a closed chat tab is hidden, not stopped.
 
 ### `loadxf/111-willy-owner-authority`: Willy owner-level authority
+
 - 12 commits ahead at the snapshot, tip `c4c0bce5797`. Oldest first:
   - `66c46240f4f`: Bind verified Willy requests to scoped bot actions.
   - `9d1919fd1b6`: Verify Willy task grants through delivery and settlement.
@@ -158,9 +163,11 @@ To land the 114 work, merge only `114-chat-owner-turn`, which already contains e
 - The worktree was dirty at the snapshot. That work is in no commit.
 
 ### The 114 stack: owner turns, inline approvals, Activity, chat excerpts
+
 The 114 branches are listed bottom to top.
 
 **`114-turn-review` (5).**
+
 - `d9680a9b334`: Give verified owner turns fresh context in outside assistant chats.
 - `0cf62fe7e38`: Guide bots to include sanitized chat excerpts.
 - `819995e9c1b`: Preserve outside reply proposals across verified owner turns.
@@ -168,6 +175,7 @@ The 114 branches are listed bottom to top.
 - `04de5b85bb4`: Isolate Antigravity continuity and ambiguity fixtures.
 
 **`114-approval-review` (13).** It adds 8 commits on top of `114-turn-review`:
+
 - `e1b44f3f6e3` Show assistant approvals in originating chats, and `d325de1edaa` Preserve verified outside reply routes and scoped asks. These are patch-equivalent to `114-inline-approvals` `bf486339ec6`/`4bb507fbb85`.
 - `edf166ab4cc` Surface pending approvals in Needs You and Activity. Patch-equivalent to `114-approval-activity` `c7214efb473`.
 - `63d21f31425`: Share authenticated assistant approval review across desktop surfaces.
@@ -177,12 +185,14 @@ The 114 branches are listed bottom to top.
 - `84ad81056cd` Supply the chat identity in the reconnect fixture. A one-line fixture fix for `9bff38ad369`.
 
 **`114-chat-owner-turn` (14).** It adds `b9823bcc40e` on top of `114-approval-review`: Make approval processing, review and outcomes clear across desktop surfaces (21 files, +567/-242).
+
 - `AssistantAsksSection.tsx`, `AssistantApprovalService.tsx` and `use-assistant-asks.ts` are reworked.
 - New `assistant-ask-copy.ts`.
 - Activity inbox rows and dot, `SidebarAgentsList.tsx`, `BotActivityPanel.tsx`, `BotItemsSection.tsx`, the structured dock footer and `fork-en.json` change.
 - Its worktree was dirty at the snapshot.
 
 **The "stuck tool-less bot chats" fix.** It exists in `d9680a9b334` and `dd8f21c0d66`, both included in `114-chat-owner-turn` (true at the snapshot time, 2026-12-15 10:18:54 UTC; that branch has kept moving since, so later commits on it may extend the fix).
+
 - The problem: on `main`, every outside chat of the assistant gets only `assistantOutsidePreamble`, with no memory, no turn context and the outside-chat fence. `rpc-call-context.ts` refuses its tool calls through `assertNotFromOutsideChat`. As a result, an owner who spoke in such a chat got a bot that could not act.
 - `d9680a9b334` (26 files, +642/-60) adds `assistant-outside-owner-launch.ts` (`outsideOwnerLaunch(record)`) and `assistant-outside-owner-context.ts` (`prepareOutsideAssistantProviderContext`).
   - In `bot-structured-session-wiring.ts`, a verified owner launch skips the outside preamble and the outside fence. It gets the normal `botSessionInstructions`, plus `owner.replyContext` appended when one is present.
@@ -195,11 +205,13 @@ The 114 branches are listed bottom to top.
   - It rewrites `assistant-antigravity-owner-chat.test.ts`.
 
 **Behaviour of the whole stack:**
+
 - Pending approvals show in the chat that raised them, in Needs You and in Activity, on desktop and phone. They are claimed exactly and survive reconnect.
 - A verified owner turn in an outside assistant chat gets fresh context, working tools and preserved reply proposals.
 - Bots are told to quote sanitized chat excerpts.
 
 ### `loadxf/willy-get-status-sweeps`: Get Status sweeps
+
 - 10 commits at the snapshot, tip `d023dda5cee`:
   - `d36bd94dabc`: CLI status-sweep preview and run workflow.
   - `1f7b005aadf`: review fixes F1-F7 and remote scope.
@@ -219,12 +231,14 @@ The 114 branches are listed bottom to top.
 - Based on `50ddd4a950e`.
 
 ### `loadxf/fix-chat-row-overlap`: overlapping activity rows in Orca Chat
+
 - Commits: `e617daaf309`, `20b314ccff1` and `565c2aaf167`.
 - What changes: folded bot-request mail and hidden bar-only rows stop joining activity rows, and both are folded from one snapshot.
 - Files: 7 (+343/-26), among them `native-chat-activity-rows.ts`, `mobile-bot-request-folded-mail.ts` and the mobile transcript row hooks.
 - Based on `50ddd4a950e`.
 
 ### `loadxf/review-navigation-94` and `loadxf/local-orca-task-workspace` (worktree `kelpie`)
+
 - `review-navigation-94`:
   - `44628a006c5`: a bot row opens its latest chat instead of a new blank one.
   - `f76e3ffe988`: Needs me opens each waiting item's card in Items.
@@ -239,6 +253,7 @@ The 114 branches are listed bottom to top.
 - Based on `50ddd4a950e`. The branch name does not describe its content.
 
 ### `loadxf/project-room-add-bots` and its review branches
+
 - `b1c9fb3f849`: Let the project room's member picker add bots to its project (9 files). Both `review-project-room-picker-95` and `review-project-room-add-bots-96` point at it.
 - `18748743baa`: makes the adds concurrent-safe, with phone and paired-web parity. With this commit the branch totals 29 files (+1167/-238).
 - Files:
@@ -248,16 +263,19 @@ The 114 branches are listed bottom to top.
 - Behaviour: adding a bot in a project room's member picker also assigns the bot to the project.
 
 ### `loadxf/review-soul-approval-90` and `loadxf/soul-approval-card-89`
+
 - `55c40294dbf` tells the owner where an ask waits, in both the receipt and the chat line. It touches `assistant-ask-announce.ts` and `assistant-ask-store.ts`.
 - `soul-approval-card-89` adds three test-only commits: `ec142199855`, `b80d5e8bc76` and `3b023dbefd6`.
 - The `review-soul-approval-90` worktree is a detached HEAD at `ec142199855`.
 - The live SOUL proposal flow is on `111-willy-owner-authority` (`bd9cec74b35`, `605f01b8881`).
 
 ### `loadxf/fork-bible-115`
+
 - `dd9b40d0926` "docs: Orca Blue fork bible [item 115]" adds this bible.
 - At the snapshot, this rewrite of section 16 and `appendix-c-fork-protection-map.md` were uncommitted in its worktree.
 
 ### `sync/upstream-20261213`: partial upstream sync
+
 - **Base:** `50ddd4a950e`, the ledger's fork base B and `git merge-base main sync/upstream-20261213`. It is 23 commits behind `main`. The last upstream already in `main` is `e3dcf67900e`. The empty `fix-win-codex-config-warning` branch plays no part in the sync.
 - **Target:** T is `907a322ad9f` (upstream, 2026-12-13). The range from `e3dcf67900e` is 5302 upstream commits in 3436 checkpoints.
 - **Applied so far:** at the snapshot tip `e1e64860c9b` (116 ahead, 23 behind), checkpoints CP0001-CP0028 are applied, with CP0020 split into A/B.
@@ -278,41 +296,42 @@ The 114 branches are listed bottom to top.
 
 ## Willy-tracker titles mapped
 
-| Tracker title | Where | Evidence |
-| --- | --- | --- |
-| Willy default avatar FAS-03 | in main | `willy-fas-03-avatar` (`0f42e26b049`) merged via `cb55d001a81` |
-| 15 fuzzy sea creature avatars | in main | `fuzzy-sea-creature-avatars` merged via `cb55d001a81` |
-| Needs Me question/answer cards | in main | `needs-me-cards` merged via `2b8a795787c` |
-| Recents avatar size fix + missing Foreman avatar + Willy as 16th mascot | in main | `recents-avatars-willy-f16` via `c2348adc283` (F16: `449edb0ab6c`, `c8370feaa2f`), plus `native-avatar-compatibility-61` via `80b58afa958` |
-| fork_agent_not_fenceable on new bots / bot memory fencing | in main | `bot-memory-fencing-72` (`fa695b47d40`, `a0a1feb4ce0`), merged with parity in `2581f86fa68` |
-| Willy parity with Foreman | in main | `willy-owner-chat-parity` (`17c643c361f`, `1b366b313c7`, `886b3fad459`, `69bb0a50cd0`) plus `b9c8f803322`, `223b48c0bf4` |
-| SOUL.md approval card fix and live soul proposal flow | not in main | card fix on `review-soul-approval-90`/`soul-approval-card-89`; proposal flow on `111-willy-owner-authority` |
-| overlapping activity rows in Orca Chat | not in main | `fix-chat-row-overlap` |
-| advisory slop-killer CI check (`slop_scan.py --changed`, `slop_ast.py --changed`) | **not found** | no branch, commit or file mentions `slop_scan`/`slop_ast` (finding from the previous inventory; see Unverified) |
-| Windows Codex config warning fix | **not started** | `fix-win-codex-config-warning` is an empty branch created 2026-12-14 22:16 -0600 from `origin/main` `50ddd4a950e`, with 0 commits. No fork fix exists. Upstream's `e3834cc22b4` (#46103, not Windows-specific) is already in `main`. |
-| chat tab close | not in main | `108-chat-tab-close` |
-| Get Status sweeps | not in main | `willy-get-status-sweeps` |
-| project-room add-bots from chat picker | not in main | `project-room-add-bots` (+ review-95/96) |
-| open most recent active chat from the bot list | not in main | `review-navigation-94` `44628a006c5`, extended by `abbc76ccef9` |
-| open matching Needs Me card from an issue | not in main | `review-navigation-94` `f76e3ffe988`, extended by `bc0432181c7` |
-| Willy owner-level authority | not in main | `111-willy-owner-authority` (12 commits, dirty worktree) |
-| stuck tool-less bot chats | not in main | `d9680a9b334` and `dd8f21c0d66` on `114-chat-owner-turn` at the 2026-12-15 10:18:54 UTC snapshot (see the 114 section) |
-| inline approval buttons | not in main | `e1b44f3f6e3`, `63d21f31425` and `b9823bcc40e` on `114-chat-owner-turn` (originally `114-inline-approvals`) |
+| Tracker title                                                                     | Where           | Evidence                                                                                                                                                                                                                             |
+| --------------------------------------------------------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Willy default avatar FAS-03                                                       | in main         | `willy-fas-03-avatar` (`0f42e26b049`) merged via `cb55d001a81`                                                                                                                                                                       |
+| 15 fuzzy sea creature avatars                                                     | in main         | `fuzzy-sea-creature-avatars` merged via `cb55d001a81`                                                                                                                                                                                |
+| Needs Me question/answer cards                                                    | in main         | `needs-me-cards` merged via `2b8a795787c`                                                                                                                                                                                            |
+| Recents avatar size fix + missing Foreman avatar + Willy as 16th mascot           | in main         | `recents-avatars-willy-f16` via `c2348adc283` (F16: `449edb0ab6c`, `c8370feaa2f`), plus `native-avatar-compatibility-61` via `80b58afa958`                                                                                           |
+| fork_agent_not_fenceable on new bots / bot memory fencing                         | in main         | `bot-memory-fencing-72` (`fa695b47d40`, `a0a1feb4ce0`), merged with parity in `2581f86fa68`                                                                                                                                          |
+| Willy parity with Foreman                                                         | in main         | `willy-owner-chat-parity` (`17c643c361f`, `1b366b313c7`, `886b3fad459`, `69bb0a50cd0`) plus `b9c8f803322`, `223b48c0bf4`                                                                                                             |
+| SOUL.md approval card fix and live soul proposal flow                             | not in main     | card fix on `review-soul-approval-90`/`soul-approval-card-89`; proposal flow on `111-willy-owner-authority`                                                                                                                          |
+| overlapping activity rows in Orca Chat                                            | not in main     | `fix-chat-row-overlap`                                                                                                                                                                                                               |
+| advisory slop-killer CI check (`slop_scan.py --changed`, `slop_ast.py --changed`) | **not found**   | no branch, commit or file mentions `slop_scan`/`slop_ast` (finding from the previous inventory; see Unverified)                                                                                                                      |
+| Windows Codex config warning fix                                                  | **not started** | `fix-win-codex-config-warning` is an empty branch created 2026-12-14 22:16 -0600 from `origin/main` `50ddd4a950e`, with 0 commits. No fork fix exists. Upstream's `e3834cc22b4` (#46103, not Windows-specific) is already in `main`. |
+| chat tab close                                                                    | not in main     | `108-chat-tab-close`                                                                                                                                                                                                                 |
+| Get Status sweeps                                                                 | not in main     | `willy-get-status-sweeps`                                                                                                                                                                                                            |
+| project-room add-bots from chat picker                                            | not in main     | `project-room-add-bots` (+ review-95/96)                                                                                                                                                                                             |
+| open most recent active chat from the bot list                                    | not in main     | `review-navigation-94` `44628a006c5`, extended by `abbc76ccef9`                                                                                                                                                                      |
+| open matching Needs Me card from an issue                                         | not in main     | `review-navigation-94` `f76e3ffe988`, extended by `bc0432181c7`                                                                                                                                                                      |
+| Willy owner-level authority                                                       | not in main     | `111-willy-owner-authority` (12 commits, dirty worktree)                                                                                                                                                                             |
+| stuck tool-less bot chats                                                         | not in main     | `d9680a9b334` and `dd8f21c0d66` on `114-chat-owner-turn` at the 2026-12-15 10:18:54 UTC snapshot (see the 114 section)                                                                                                               |
+| inline approval buttons                                                           | not in main     | `e1b44f3f6e3`, `63d21f31425` and `b9823bcc40e` on `114-chat-owner-turn` (originally `114-inline-approvals`)                                                                                                                          |
 
 ## Files changed only by merges
 
 Five paths differ between `e3dcf67900e` and `main`, but no non-merge commit touches them.
+
 - All five were changed in the conflict resolution of `6ff8c322748` ("Merge upstream stablyai/orca main (e3dcf67900e) into the bots-first fork"), which is inside PR #3 (`37e548305cc`).
 - `git show --remerge-diff 6ff8c322748` covers 22 files (+42/-578); these 5 paths are the merge-only part of it (+22/-7).
 - The later merges `37e548305cc`, `30b8de5c29c` and `40ba32097ae` only carried these changes forward.
 
-| Path | Change | Recorded reason |
-| --- | --- | --- |
-| `src/main/bots/bot-mail-chat.performance.test.ts` | Control 3 expects `botHomeMailSession` to keep the same Home when the bot's agent changes to `codex`. | "a Home on another provider is kept (B48)", plan 5.7 |
-| `src/main/startup/main-process-ready.ts` | After `initializeReadyFoundation()`, lazily imports `../fork-store/fork-store` and calls `loadActiveForkStore(...)`. | moved here because the upstream file it lived in hit its 300-line cap |
-| `src/renderer/src/components/native-chat/usage/NativeChatUsageLimitCard.tsx` | Renders `{actions?.continueWithModel}` in the `tools` slot. | upstream deleted `NativeChatUsageLimitRow` |
-| `src/renderer/src/components/native-chat/usage/native-chat-usage-limit-actions-context.ts` | Adds optional `continueWithModel?: ReactNode` to `UsageLimitActions`. | same, plan 5.7 |
-| `src/shared/bots/bot-sidebar-tree.test.ts` | Adds an `orphan` workspace and expects the tabless `elsewhere` chat to be listed. | "the sidebar tree lists a tabless chat (B08)" |
+| Path                                                                                       | Change                                                                                                               | Recorded reason                                                       |
+| ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `src/main/bots/bot-mail-chat.performance.test.ts`                                          | Control 3 expects `botHomeMailSession` to keep the same Home when the bot's agent changes to `codex`.                | "a Home on another provider is kept (B48)", plan 5.7                  |
+| `src/main/startup/main-process-ready.ts`                                                   | After `initializeReadyFoundation()`, lazily imports `../fork-store/fork-store` and calls `loadActiveForkStore(...)`. | moved here because the upstream file it lived in hit its 300-line cap |
+| `src/renderer/src/components/native-chat/usage/NativeChatUsageLimitCard.tsx`               | Renders `{actions?.continueWithModel}` in the `tools` slot.                                                          | upstream deleted `NativeChatUsageLimitRow`                            |
+| `src/renderer/src/components/native-chat/usage/native-chat-usage-limit-actions-context.ts` | Adds optional `continueWithModel?: ReactNode` to `UsageLimitActions`.                                                | same, plan 5.7                                                        |
+| `src/shared/bots/bot-sidebar-tree.test.ts`                                                 | Adds an `orphan` workspace and expects the tabless `elsewhere` chat to be listed.                                    | "the sidebar tree lists a tabless chat (B08)"                         |
 
 When merging upstream, a replayer must re-create these edits by hand.
 

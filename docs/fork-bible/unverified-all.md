@@ -125,4 +125,3 @@ Collected mechanically from each section file's `## Unverified` part, unedited. 
 ## [17. Merges and upstream sync](17-merges-and-upstream-sync.md)
 
 - What the retained fork behaviour is for each skipped checkpoint on `sync/upstream-20261213`, apart from what is quoted above. The 98k-line ledger was read only at its head and in the `CP0028` commit.
-

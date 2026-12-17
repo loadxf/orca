@@ -15,6 +15,7 @@ Plan references in code comments ("Plan 7.4", "Plan 9.2", "decision A3", "P12") 
 **Why**: Commit message: "Decision A3: the assistant's own chats (not its agents) pass the fork's sharing rule for every bot, a bot set to share with no bots included; no other bot gains anything."
 
 **How**:
+
 - `src/main/fork-bots/fork-memory-sharing.ts`, `forkMayReadBot(...)`: after the existing guard that protects the assistant's own memory from others, insert:
   `if (caller.kind === 'bot' && !caller.agent && isAssistantBot(caller.botId, store)) return true`.
   Order matters: the assistant-protection check stays first, so other bots still cannot read the assistant.
@@ -26,6 +27,7 @@ Plan references in code comments ("Plan 7.4", "Plan 9.2", "decision A3", "P12") 
 **Commits**: `66d1268fda0`.
 
 Per-commit notes:
+
 - `66d1268fda0`: added the assistant bypass to `forkMayReadBot` in `fork-memory-sharing.ts`, the "Your assistant reads this bot" line in `ForkBotMemorySharing.tsx`, and new cases in `assistant-reads.test.ts`.
 
 **Removals / upstream behaviour altered**: None upstream; changes the fork's own sharing rule.
@@ -41,6 +43,7 @@ Per-commit notes:
 **Why**: Commit message and `assistant-search.ts` header: the assistant reads every bot's chats (A36), so it may search them.
 
 **How**:
+
 - New `src/main/fork-assistant/assistant-search.ts`, `assertMaySearchSessions(context)`: returns when `forkCallerOf(context)` is a non-agent bot whose `botId === assistantBotId()`; otherwise calls `assertForkAppRead(context, 'Search across chat history')`.
 - Upstream hook: `src/main/runtime/rpc/methods/history/ai-vault.ts`, the search method handler. The fork had replaced upstream's handler guard with `assertForkAppRead(...)` (area 04/06); this commit swaps it for `assertMaySearchSessions(context)` and drops the `assertForkAppRead` import.
 - `src/main/fork-assistant/assistant-startup.ts`, `startAssistant`: the `ensure()` closure now chains `.then((bot) => bot && store.getSettings().aiVaultSearch === undefined ? runtime.setSessionSearchEnabled(true) : undefined)` after `ensureAssistant(...)`.
@@ -50,6 +53,7 @@ Per-commit notes:
 **Commits**: `a6a09b4aa7f`.
 
 Per-commit notes:
+
 - `a6a09b4aa7f`: added `assistant-search.ts` with `assertMaySearchSessions`, swapped it into the `ai-vault.ts` search handler, and made `startAssistant` switch session search on when the setting was never set.
 
 **Removals / upstream behaviour altered**: Upstream's session search default (off until the owner enables it) is flipped on once, only when the assistant exists and the setting was never touched.
@@ -65,6 +69,7 @@ Per-commit notes:
 **Why**: Commit message: "The read already existed (bots.fork.settings returns every project's bots, leader, hierarchy and instructions to any caller); only a command was missing."
 
 **How**:
+
 - New `src/cli/fork-bots/project-bots.ts`, `FORK_PROJECT_HANDLERS['project bots']`: calls `bots.fork.settings`, `project.list` and `bots.list` in parallel, joins them, filters by `--project` (lowercased name or id), prints via `printResult` with a `describe()` text form.
 - `src/cli/fork-bots/bot-file-spec.ts`: new `FORK_PROJECT_COMMAND_SPECS` (path `['project','bots']`, `allowedFlags: [...GLOBAL_FLAGS, 'project']`).
 - Upstream hooks: `src/cli/specs/project.ts` spreads `...FORK_PROJECT_COMMAND_SPECS` at the end of `PROJECT_COMMAND_SPECS`; `src/cli/dispatch/handler-group-manifest.ts` adds group `{ name: 'fork-project', keys: ['project bots'], load: ... FORK_PROJECT_HANDLERS }` after the upstream `project` group.
@@ -74,6 +79,7 @@ Per-commit notes:
 **Commits**: `5eda9aa5733`.
 
 Per-commit notes:
+
 - `5eda9aa5733`: added the `project-bots.ts` CLI handler and its spec, spread the spec into `cli/specs/project.ts`, and registered a `fork-project` group in `handler-group-manifest.ts`.
 
 **Removals / upstream behaviour altered**: None.
@@ -89,6 +95,7 @@ Per-commit notes:
 **Why**: Commit message; code comment "Plan 3.3 (A39): the assistant's profile of its owner, loaded with its memory."
 
 **How**:
+
 - `src/main/bots/bot-preamble.ts`: `BotHomeFiles` gains `user?: string | null`; `readBotHomeFiles` also reads `USER.md`; `buildBotPreamble` input gains `user`, and when `assistantRulesSection(...)` is non-null it inserts `assistantUserSection(input.user ?? null)` between the MEMORY.md section and `rules`.
 - `src/main/fork-assistant/assistant-rules.ts`: new `assistantUserSection(user)` (label `USER_LABEL`, body via `fenceQuotedText`, placeholder "(empty: start it as you learn about your owner)"); the "Learn as you go" rule line now mentions `USER.md`.
 
@@ -97,6 +104,7 @@ Per-commit notes:
 **Commits**: `a7c7fc81bb9`.
 
 Per-commit notes:
+
 - `a7c7fc81bb9`: made `bot-preamble.ts` read `USER.md` and place `assistantUserSection` after MEMORY.md for the assistant only, updated `assistant-rules.ts`, and added `assistant-user-profile.test.ts`.
 
 **Removals / upstream behaviour altered**: `buildBotPreamble` / `readBotHomeFiles` are upstream bot code; they read one extra file for every bot (ignored unless the bot is the assistant).
@@ -112,6 +120,7 @@ Per-commit notes:
 **Why**: Commit message; `assistant-limits.ts` header "what keeps the assistant's unasked work in bounds".
 
 **How**:
+
 - New `src/main/fork-assistant/assistant-limits.ts`. Fork-store kinds: `assistant.limits` (key `settings`) and `assistant.counts` (key `<Y-M-D local>:<kind>`, only today's kept; older keys deleted in `used()`). `DEFAULT_ASSISTANT_LIMITS = { level: 'messages', quietFrom: 22, quietUntil: 7, messagesPerDay: 10, routineRunsPerDay: 24, reviewRunsPerDay: 6 }`. Functions: `readAssistantLimits` (validates each field, hours 0-23, counts 0-1000, falls back to defaults), `writeAssistantLimits` (writes then rewrites the validated read), `inQuietHours`, `takeRun('routine'|'review')`, `assertAssistantRoutineRun(botId, assistantId)`, `takeMessage()`. With no fork store, `takeRun`/`takeMessage` return true.
 - Type `AssistantLimits` in `src/shared/fork-assistant/assistant-asks.ts`.
 - Upstream hook: `src/main/automations/bot-automation-launch.ts`, `createBotAutomationDispatcher`'s returned launcher, first line: `assertAssistantRoutineRun(target.bot.id, assistantBotId())`.
@@ -124,6 +133,7 @@ Per-commit notes:
 **Commits**: `31409a2ada7`; field fix `ca6c41d0d62` (panel re-reads what was kept after an out-of-range value; an empty field is not saved); web-client fix `17286434d12` (feature 16).
 
 Per-commit notes:
+
 - `31409a2ada7`: added `assistant-limits.ts` and its test, the first-line check in `bot-automation-launch.ts`, the banner gate in `assistant-ask-announce.ts`, the limits IPC and preload methods, and the `AssistantLimits.tsx` panel.
 - `ca6c41d0d62`: changed `AssistantLimits.tsx` to re-read what the host kept after an out-of-range value and skip saving an empty field; its routine-hour half is described in section 12.
 - `17286434d12`: made `AssistantLimits.tsx`, `AssistantAlwaysAllow.tsx`, `AssistantRoutines.tsx` and `AssistantLearnThis.tsx` treat an `undefined` answer from the web client's fallback proxy as nothing saved.
@@ -141,6 +151,7 @@ Per-commit notes:
 **Why**: Commit message; `assistant-review-queue.ts` header "no turn is reviewed twice".
 
 **How**:
+
 - New `src/main/fork-assistant/assistant-review-queue.ts`. Fork-store kinds: `assistant.review.queue` (key sessionId, value `{ botId, lastTurnAt }`), `REVIEW_MARKER = 'assistant.review.marker'` (sessionId -> ms), `REVIEW_RUNS = 'assistant.review.run'` (review run sessionIds -> start ms). Functions: `noteFinishedTurn(sessionId, completedAt, store, botOfChat = forkBotOfSession)`, `markReviewRun`, `isReviewRun`, `isQueuedForReview`, `chatsToReview` (queued chats with `lastTurnAt > marker`, oldest first), `markChatsReviewed`, `markReviewed`.
 - `src/main/fork-assistant/assistant-outside-turns.ts`, `onCompletion`: on any `completion` event, first skips background runs (`runtime.lookAround.botOfLook(id) !== null || runtime.lookAround.botOfTidyUp(id) !== null`, added by `e9daf5ee9c8`), then calls `noteFinishedTurn(...)` regardless of outcome, then the existing success-only outside-chat handling.
 - Upstream hook: `src/main/bots/bot-structured-session-wiring.ts`, `botStructuredSessionWiring(...).resolveSessionInstructions`: calls `watchAssistantOutsideTurns()` at the top for every bot session (previously only outside chats started it).
@@ -150,6 +161,7 @@ Per-commit notes:
 **Commits**: `c2b21d9ad02`; marker semantics reworked by `66c43a8961d` (feature 9); background runs excluded by `e9daf5ee9c8`.
 
 Per-commit notes:
+
 - `c2b21d9ad02`: added `assistant-review-queue.ts` and its test, called `noteFinishedTurn` from `onCompletion` in `assistant-outside-turns.ts`, and started the turn watcher from `bot-structured-session-wiring.ts` for every bot chat.
 
 **Removals / upstream behaviour altered**: None.
@@ -165,6 +177,7 @@ Per-commit notes:
 **Why**: Commit message; header of `assistant-review-excerpts.ts`: what a run may write depends on its sort.
 
 **How**:
+
 - New `src/main/fork-assistant/assistant-review-excerpts.ts`: types `ReviewSort`, `ReviewRun { key, sort, lines, ownerWords, until, closedBotName? }`, `ChatForReview`; `EXCERPT_LIMITS = { lineChars: 300, chatLines: 40, runLines: 300 }`; `excerptChat(chat)`; `reviewRuns(chats)`.
 - Final turn sorting (after `e9daf5ee9c8`): `turnSorts` marks a turn `yours` only when every user message in it is the owner's (`ownersMessage`: body has no `from`, `origin` or `memorySource` field, the same test Tidy-up's `otherTurns` uses); any other message makes it `bots`. Only `message` rows with role `user`/`assistant` are quoted (reasoning and system rows dropped); failed `tool-call` rows add a "command X failed (exit N)" line. Text via `nativeChatProseToMarkdown`.
 - `reviewRuns` groups by key (`closed:<botId>` per closed bot), stops at `runLines`, and records `until[sessionId]` as the chat's `lastTurnAt`, or one ms before the first line that did not fit (`66c43a8961d`).
@@ -174,6 +187,7 @@ Per-commit notes:
 **Commits**: `dde72f006e1`; closed-bot name added in `d70a5fcdc02`; owner-only crediting, answer-only quoting and Tidy-up as owner's chat in `e9daf5ee9c8`; `until` bookkeeping in `66c43a8961d`.
 
 Per-commit notes:
+
 - `dde72f006e1`: added `assistant-review-excerpts.ts` with `excerptChat`, `reviewRuns` and the `EXCERPT_LIMITS` bounds, plus its test file; at this commit the first user message decided a turn's sort.
 
 **Removals / upstream behaviour altered**: `e9daf5ee9c8` also changes `src/main/bots/bot-automation-sessions.ts`: `runtimeBotAutomationSessions(runtime, options)` gains `yours?: true`, and `src/main/bots/bot-memory-tidy-up-runtime.ts`'s `runtimeTidyUpRunner` passes `{ refuseDuringShutdown: true, yours: true }` so the assistant's Tidy-up chat is the owner's, not an outside chat.
@@ -189,6 +203,7 @@ Per-commit notes:
 **Why**: Commit message; `assistant-review.ts` header.
 
 **How**:
+
 - New `src/main/fork-assistant/assistant-review.ts`:
   - `readReviewDraft(text)`: regex `BLOCK`; SKILL names must match `^[a-z0-9][a-z0-9-]{0,63}$`; returns null when no block.
   - `coveredByOwner(line, ownerWords)`: at least 60% of the line's 4+-char words appear in the owner's words.
@@ -207,11 +222,13 @@ Per-commit notes:
 **Commits**: `31b8d6736f2`; tick module and local day `3fa8e228098`; gate `a7ee98a5e57`; run limit `a38b06acfa8`; dedupe `b6004bf9f3f`; undo records `3c8b3d12180`.
 
 Per-commit notes:
+
 - `31b8d6736f2`: added `assistant-review.ts` and its test, the minute-tick hook in `bot-look-around-runtime.ts`, the tool-free preamble for review runs, the `forkBots:reviewNow` IPC and the Review chats now button.
 
 **Removals / upstream behaviour altered**: The bots minute tick now also runs the assistant's work.
 
 **Gotchas**:
+
 - `runPrompt` waited forever before `a38b06acfa8`, which could latch `reviewing` for good. It now races `ASSISTANT_RUN_LIMIT_MS = 4 * 60_000`.
 - `3fa8e228098`: "done tonight" used the UTC date while the window used local hours; all keys now use `botMemoryDate(now)` (local). The night is persisted so a restart inside the window does not run the review again.
 - `b6004bf9f3f`: appends moved to `src/main/fork-assistant/assistant-review-lines.ts`, `appendLines(path, lines, why)`, which skips lines already present (compared without bullet and leading date) and records `undo.added`. Commit says the move was needed because `assistant-review.ts` "is at its line cap" (max-lines lint).
@@ -249,6 +266,7 @@ Per-commit notes:
 **Commits**: `da5b98aec2e`; `e24a15fdc87`; `a38b06acfa8`; `0f085f52546`.
 
 Per-commit notes:
+
 - `da5b98aec2e`: added `assistant-review-changes.ts` with `proposeReviewChanges` and its test, and called it from `reviewNow` in `assistant-review.ts` after stage one writes.
 
 **Removals / upstream behaviour altered**: None.
@@ -270,6 +288,7 @@ Per-commit notes:
 **Commits**: `8544555a7f8`; `a38b06acfa8`.
 
 Per-commit notes:
+
 - `8544555a7f8`: added the fourth sample review to `checkAssistantProvider` and exported `runReview` and `readReviewDraft` from `assistant-review.ts` so the check can use them.
 
 **Removals / upstream behaviour altered**: None.
@@ -285,6 +304,7 @@ Per-commit notes:
 **Why**: Header of `assistant-routines.ts`: "A stranger's text in a mail or an invitation never reaches a chat with a shell this way."
 
 **How**:
+
 - New `src/main/fork-assistant/assistant-routines.ts`: `GATHER_ROUTINES`, `RoutineSettings`, fork-store `assistant.routines` (key `settings`) and `ROUTINES_DONE = 'assistant.routines.done'` (keys `<routine>:<local day>` and `prep:<start>:<title>`, value `true` or `{ failedAt }`). `readRoutines`/`writeRoutines`, `gather(now)` (uses `googleApi`, `listCalendarEvents`, `searchGmail`, `waitingAsks`), `due`, `mayRun`, `markRun`, `runRoutine` (prompt says no tools, inputs fenced; `runPrompt`; `writeInChat(..., 'assistant-routine')`; `runtimeBotOwnerNotice(runtime).notify` if `takeMessage()`), `assistantRoutineTick(runtime, now)`.
 - `ROUTINE_DEFAULT_HOURS` and `typedHour` in `src/shared/fork-assistant/assistant-asks.ts` (`ca6c41d0d62`).
 - IPC `forkBots:readRoutines`/`forkBots:writeRoutines`, preload `readRoutines`/`writeRoutines`; UI `src/renderer/src/components/fork-assistant/AssistantRoutines.tsx` mounted in `BotSettingsRoot.tsx`; keys `fork.assistant.routines.*`.
@@ -295,6 +315,7 @@ Per-commit notes:
 **Commits**: `e303841ccd2`; `3fa8e228098` (local day; all-day events skipped for prep); `a38b06acfa8` (mark done after the run; a failure is retried after `RETRY_MS` = 15 min); `0e559a1d00b` (`PREP_RETRY_MS` = 3 min so a failed prep retries inside its window); `ca6c41d0d62` (no saved hour shows the default; only a whole hour 0-23 is saved; before, an empty field saved `Number('')` = midnight).
 
 Per-commit notes:
+
 - `ca6c41d0d62`: added `ROUTINE_DEFAULT_HOURS` and `typedHour` to `assistant-asks.ts`, so `AssistantRoutines.tsx` shows the default hour and saves only a whole hour from 0 to 23.
 
 **Removals / upstream behaviour altered**: None.
@@ -316,6 +337,7 @@ Per-commit notes:
 **Commits**: `ee87027833a`; `5f3bba7103a` fixes the English catalog to match the switch copy ("one run a day, not two"), which had failed the localization check.
 
 Per-commit notes:
+
 - `ee87027833a`: added `assistant-follow-ups.ts`, the `followUpsOn`/`setFollowUps` IPC and preload methods, and the follow-up switch in `AssistantRoutines.tsx` with its catalog key.
 - `5f3bba7103a`: changed only `fork-en.json`, updating the `fork.assistant.routines.followUps` text to say one run a day so the localization check passes.
 
@@ -338,6 +360,7 @@ Per-commit notes:
 **Commits**: `7358ee73f3c`.
 
 Per-commit notes:
+
 - `7358ee73f3c`: added `assistant-routine-notice.ts` with `noticeNewRoutines` and called it from `assistantTick` in `assistant-tick.ts` on every scheduler minute tick.
 
 **Removals / upstream behaviour altered**: None.
@@ -359,6 +382,7 @@ Per-commit notes:
 **Commits**: `d20ee0c4db9`; web-client fix `17286434d12`.
 
 Per-commit notes:
+
 - `d20ee0c4db9`: added `assistant-learn-this.ts` and `AssistantLearnThis.tsx`, the `forkBots:learnThis` IPC and preload method, and mounted the button in `BotActivityPanel.tsx`.
 
 **Removals / upstream behaviour altered**: `BotActivityPanel.tsx` (upstream) gains one child.
@@ -380,6 +404,7 @@ Per-commit notes:
 **Commits**: `b83810f08c9`; `a01431f6021` (any folder name, case-insensitive; a name clash archives beside it; one failure skips only that skill).
 
 Per-commit notes:
+
 - `b83810f08c9`: added `assistant-skill-curator.ts` and its test, counted skill use in `onCompletion` of `assistant-outside-turns.ts`, and called `curateSkills` after the nightly review in `assistant-review.ts`.
 
 **Removals / upstream behaviour altered**: None.
@@ -401,6 +426,7 @@ Per-commit notes:
 **Commits**: `cff14888460`. The `whole` per-bot flag on `main` came from `37eb8c4c856` (another area, "memory search shares only what a bot's memory read shares").
 
 Per-commit notes:
+
 - `cff14888460`: added `assistant-memory-search.ts` and its test, the `bots.fork.searchMemory` RPC with `ForkSearchMemory` params, its read-guard entry, and the `bot memory search` CLI handler and spec.
 
 **Removals / upstream behaviour altered**: None.
@@ -416,6 +442,7 @@ Per-commit notes:
 **Why**: Commit messages: (a) "a sender writing `orchestration reply --id X --from Y` redirected the approved reply"; (b) "Mail counted as the owner's on a DMARC pass, which any sender allowed on the owner's domain gets"; (c) letting SENT+INBOX through "made the owner's self-CC'd, BCC'd and list-echoed outgoing mail start ordinary Gmail automations on every bot", and self-mail has no DMARC result.
 
 **How**:
+
 - `assistant-outside-turns.ts`: `DeliveredMail`, `lastDeliveredMail(items)` using upstream `orchestrationMailNotice(item.body.from)`; `replyRoute(sessionId, mail)`; `actOnOutsideForm(..., mail: DeliveredMail | null)` (`09033517262`).
 - `assistant-event-owner.ts`: `mailIsOwnersOwn` requires `mail.labelIds.includes('SENT')`; `eventIsOwners` compares `event.actorId` (calendar) with the account (`ed84cf5cb0c`).
 - Upstream Google files: `google-calendar-changes.ts` `UpcomingEvent.organizerEmail`; `google-trigger-match.ts` `calendarRunEvent` sets `actorId`; `google-gmail-changes.ts` `ignoredMail(labelIds)` lets `SENT` through only with `INBOX` and `newMailOf` sets `senderVerified` true for `SENT` (`1f72c58dc36`); `google-trigger-match.ts` new `sentMailReaches(target, mail)` and `gmailRuleMatches(rule, mail, labelIds, target?)`; `google-trigger-checker.ts` passes `target`.
@@ -450,11 +477,11 @@ Per-commit notes:
 
 ## 20. Smaller fixes in this area
 
-| Commit | Fix |
-| --- | --- |
+| Commit        | Fix                                                                                                                                                                                                                                                                                                                |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `17286434d12` | Web client: `window.api.forkBots` is an always-truthy fallback proxy that answers `undefined`, so `?.` did not short-circuit. `AssistantAlwaysAllow.tsx`, `AssistantLearnThis.tsx`, `AssistantLimits.tsx`, `AssistantRoutines.tsx` treat `undefined` as nothing saved / "use the Orca window" (catalog key added). |
-| `12f98b7639b` | Nightly prune drops unused tool passes; full description in section 21. |
-| `970bf477885` | Changed-code gate fixes; full description in section 22. |
+| `12f98b7639b` | Nightly prune drops unused tool passes; full description in section 21.                                                                                                                                                                                                                                            |
+| `970bf477885` | Changed-code gate fixes; full description in section 22.                                                                                                                                                                                                                                                           |
 
 ---
 
@@ -465,6 +492,7 @@ Per-commit notes:
 **Why**: Commit `12f98b7639b`: "a pass the assistant never used stayed in the fork store for good". The same message records a known limit left as is: the approval note still goes to the Home chat, because the relay does not learn which chat made the call.
 
 **How**:
+
 - `src/main/fork-assistant/assistant-tool-hold.ts`: the private constant `PASS` became exported `TOOL_PASS = 'assistant.toolPass'` (fork-store record kind; key = `askFingerprint(RELAY_TOOL_CALL, params)`, value = approval time in ms). `TOOL_PASS_MS = 30 * 60_000` was already exported. Written by the `RELAY_TOOL_CALL` rule's `run` in `TOOL_ASK_RULES`.
 - `src/main/fork-assistant/assistant-record-pruning.ts` `pruneAssistantRecords(store, liveSessions, now, ...)`: adds `store.prune(TOOL_PASS, ({ value }) => typeof value === 'number' && now - value < TOOL_PASS_MS)` (keeps only fresh numeric passes); the header comment lists the new record kind.
 - Final shape on `main`: the pass check in `assistant-tool-hold.ts` was later renamed `takePass` -> `hasFreshPass` (deletes stale passes, and `answerHeldToolCall` deletes used ones for whole batches) by `408e92013ad` (area-wide audit fix, not in this area's list); the prune line is unchanged.
@@ -486,6 +514,7 @@ Per-commit notes:
 **Why**: The gate is `config/scripts/preflight/changed-checks/check-changed-code-quality.mjs` (`pnpm check:code-quality:changed`; CI step `changed-code-quality` in `.github/workflows/pr.yml`). It runs the oxlint scans in `OXLINT_SCANS` (including the anti-slop JS plugins and `config/oxlint-code-quality-casting.json`) plus ast-grep and fails on findings that touch added lines. Rules met here: `anti-slop/no-reflect-get` (error in `config/oxlint-anti-slop.json`) and `typescript/consistent-type-assertions` (no `as` casts without a `SAFETY:` suppression). Why those rules exist: Reason not recorded.
 
 **How** (commit `970bf477885`):
+
 - `src/main/fork-assistant/assistant-ask-hold.ts` `takesBotId(method)`: was `Reflect.get(schema, 'shape')` plus object checks; now imports `ZodObject` from `zod` and returns `schema instanceof ZodObject && 'botId' in schema.shape`, where `schema` is looked up in `RPC_PARAMS_BY_METHOD` (`src/shared/rpc-contract/rpc-params-catalog.generated`).
 - `src/main/fork-assistant/assistant-tool-hold.ts` `metaArgsOf`: the named call was found with `entries.find(...)` and read as `named[1] as string`; it became a `flatMap` yielding `{ key, name }` so no cast is needed.
 - Final shape on `main`: `takesBotId` is as above. `metaArgsOf` was later rewritten by `408e92013ad` (it now collects names into a `string[]` and sets `opaque`); the cast-free form survives, the `flatMap` does not.
@@ -495,6 +524,7 @@ Per-commit notes:
 **Commits**: `970bf477885`.
 
 Per-commit notes:
+
 - `970bf477885`: rewrote `takesBotId` in `assistant-ask-hold.ts` to use `ZodObject` and `metaArgsOf` in `assistant-tool-hold.ts` to drop a string cast, with no behaviour change.
 
 **Removals / upstream behaviour altered**: None.

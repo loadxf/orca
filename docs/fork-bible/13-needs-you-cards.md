@@ -23,6 +23,7 @@ own comment path (pending store, request id, question id), so both views update 
 question is refused, and the answer moves the item to In progress and mails the bot."
 
 **How**:
+
 - Shared logic `src/shared/bots/bot-item-needs-you-card.ts`:
   - `botItemNoteNeedsYou(note)` -> `BotItemNoteNeedsYou[]` (`{ uid, moveId? }`, last move per item in the note).
   - `botItemNoteCanAsk(noteId)`: only host note ids `w<n>` (bot write) / `m<n>` (mailed change) carry cards.
@@ -56,6 +57,7 @@ question is refused, and the answer moves the item to In progress and mails the 
   your owner clicks ... without them your owner only gets Go ahead and Hold off").
 
 Behaviour rules (code at `main`):
+
 - `botItemNoteNeedsYou(note)` walks `note.entries` in order; for each entry with `event === 'status'` and
   `to === 'needs_you'` it deletes then re-inserts the uid in a `Map`, so the result has one entry per item, ordered
   by that item's last move, carrying `moveId` only when the entry has `eventId`.
@@ -105,6 +107,7 @@ Behaviour rules (code at `main`):
   judgment") and Hold off ("Don't continue until I reply").
 
 Per-commit notes:
+
 - `bef3dcff6a4`: adds the shared card logic file, the desktop chat and Items cards, fallback replies, the
   `no_options` advice, the note `eventId` field and the CLI and preamble text telling bots to pass options.
 
@@ -128,6 +131,7 @@ page; phone gets the same cards in Items, groups and chat.
 **Why**: Commit `7804c64f925`: "so a second device or a stale card can't record a second answer or wake the bot twice."
 
 **How**:
+
 - `src/main/bots/bot-items-owner.ts` (`BotItemsOwner`): the reply path computes `current` (the item's
   `questionEvent` while `needs_you`) and, for a Needs you with no question, `move` from new private
   `lastNeedsYouMove(uid)` (SQL over `item_events`, `kind = 'status'` and `json_extract(data,'$.to') = 'needs_you'`,
@@ -147,6 +151,7 @@ page; phone gets the same cards in Items, groups and chat.
 - An answer with no `questionEventId` skips step 5 entirely, which is the older-client path.
 
 Per-commit notes:
+
 - `7804c64f925`: makes the host refuse an answer naming a question or move that no longer waits, keeps move ids in
   folded and bulk notes, reads chat cards back to the move, and adds the first phone cards.
 - Phone (first version): `mobile/src/bots/items/MobileBotItemNeedsYouAnswers.tsx` and
@@ -181,6 +186,7 @@ item's new note gets a card.
 `MobileBotItemPage.tsx`, `mobile/src/bots/bot-item-open.ts`.
 
 Behaviour rules (code at `main`):
+
 - `BotItemAnswerContext` (`mobile/src/bots/bot-item-open.ts`) carries a `BotItemAnswerHost`: `{ client: RpcClient |
   null, hostKey, hostId, hostName, bot?: { id, name }, reads(botId) => number, open?(botId, uid), online,
   showToast(message) }`. `bot` is the chat's bot for notes that name no owner; `reads` is a per-bot counter that
@@ -207,6 +213,7 @@ Behaviour rules (code at `main`):
   `botGroupRoomOrder(messages)`.
 
 Per-commit notes:
+
 - `648cf7a9f1d`: replaces the two earlier phone card files with one `MobileBotItemNeedsYouCard` shared by Items,
   group Items and chat notes, splits `MobileBotGroupRoomPosts` out of the room, and routes answers through each item's host.
 

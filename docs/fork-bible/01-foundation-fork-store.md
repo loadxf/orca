@@ -13,6 +13,7 @@ Replay order: F01, then F02, then F03 (store, then its fixes), then the quit/ret
 **Why**: From the commit message: "Fork copy lives under the `fork` namespace in fork-en.json so syncing upstream's en.json never conflicts with it." The catalog checks and extraction checks treat it as part of en.json, and `--fix` writes fork keys there.
 
 **How**:
+
 - New `src/renderer/src/i18n/fork-en.json` with the shape `{ "fork": { ... } }`. Any other top-level key is an error.
 - `src/renderer/src/i18n/i18n.ts`: `import forkEnglish from './fork-en.json'`. `englishResources: enRuntimeRequired` becomes `englishResources: { ...enRuntimeRequired, ...forkEnglish }`. The merge is shallow, and that is safe because the fork file holds only `fork`.
 - `src/main/i18n/main-i18n.ts`: `import forkEnglish from '../../renderer/src/i18n/fork-en.json'`. The `createOrcaI18n` argument changes from `englishResources: {}` to `englishResources: forkEnglish`. The code comment says plural forms need the fork copy as a resource.
@@ -33,11 +34,13 @@ Replay order: F01, then F02, then F03 (store, then its fixes), then the quit/ret
 **Commits**: `74a0a479f71`
 
 Per-commit notes:
+
 - `74a0a479f71`: adds `fork-en.json` and `fork-english-catalog.mjs`, merges the fork catalog into English resources in `i18n.ts` and `main-i18n.ts`, and makes the catalog and extraction checks read the merged catalog.
 
 **Removals / upstream behaviour altered**: Main-process English resources were `{}` and are now the fork catalog. Upstream English copy is unchanged.
 
 **Gotchas**:
+
 - Never add `fork` to `en.json`. The merge throws if you do.
 - Mobile has its own catalog (`mobile/src/i18n/locales/en.json`). F01 does not cover it, and fork mobile copy was added straight into the mobile `en.json` (for example in `5947defbca1`, area 09).
 - `i18n.ts` and `main-i18n.ts` are small upstream files. Re-apply the one-line resource change after upstream rewrites them.
@@ -51,6 +54,7 @@ Per-commit notes:
 **Why**: From the commit message: every fork commit carries exactly one bracketed plan id at the end of its subject. The fix commit adds that a default of `main` checked zero commits when run on `main`. It also says the check "stays out of CI".
 
 **How**:
+
 - `config/scripts/git/fork-commit-ids/check-fork-commit-ids.mjs` exports `upstreamBase()`, `commitIdProblem(message)` and `main(argv)`.
 - The id regex is `[A-Z][0-9]{1,2}[a-z]?` in brackets (for example `F01`, `B07a`, `R1d`).
 - The base comes from the first of these that is set:
@@ -64,12 +68,14 @@ Per-commit notes:
 **Tests**: None. To check it by hand, run `pnpm check:fork-commits` on a branch with an upstream remote.
 
 **Commits**:
+
 - `8add302bbfe`: adds `check-fork-commit-ids.mjs` and the `check:fork-commits` script in `package.json`; the first version compared against `main` (or `--base` / `ORCA_FORK_BASE`) by default.
 - `679315f33d9` (area 15 list) changes the default to the upstream branch and adds `upstreamBase()`.
 
 **Removals / upstream behaviour altered**: None.
 
 **Gotchas**:
+
 - Many commits on `main` have no id: upstream cherry-picks, and later fork commits such as `56b1ca6d6fd`, `5d7510473d9` and most area-15 commits. Run on `main`, the check fails. It is a convention aid, not a gate.
 
 ### F02a: The check defaults to the upstream branch, not `main` (`679315f33d9`)
@@ -79,6 +85,7 @@ Per-commit notes:
 **Why**: From the commit message: "With `--base=main` as the default, running the check on `main` compared main with itself, checked zero commits and always passed." The message also records that the check "stays out of CI".
 
 **How** (all in `config/scripts/git/fork-commit-ids/check-fork-commit-ids.mjs`):
+
 - New private helpers `refExists(ref)` (`git rev-parse --verify --quiet <ref>^{commit}`, false on error) and `remoteUrl(remote)` (`git remote get-url`, empty string on error), and the constant `UPSTREAM_REPO = /stablyai\/orca(\.git)?$/i`.
 - New export `upstreamBase()`: lists `git remote`, tries a remote named `upstream` first, then any remote whose name or URL matches `UPSTREAM_REPO`; for each it returns the first existing `refs/remotes/<remote>/main` or `.../master`, else `null`.
 - `parseArgs(argv)`: the default base changes from `process.env.ORCA_FORK_BASE ?? 'main'` to `?? null`, then `options.base ??= upstreamBase()`. A still-null base throws an error naming the fix (`git remote add upstream https://github.com/stablyai/orca.git && git fetch upstream`, or `--base=<the upstream commit the fork follows>`). The unknown-option message now says "default: the upstream branch".
@@ -101,6 +108,7 @@ Per-commit notes:
 **Why**: From the commit message: the file "sits in the profile folder, so deleting the profile or Orca's data removes it and upstream builds never drop its fields." The fixes keep the stored project list small (it had held base64 icons), stop concurrent transfers from losing data, and let a project moved into a closed profile be found again.
 
 **How**:
+
 - `src/main/fork-store/fork-store.ts`
   - File path: `forkStoreFile(profileId, userDataPath)` is `getOrcaProfileDirectory(profileId)/orca-fork.json`.
   - Document shape, `FORK_STORE_VERSION = 1`:
@@ -140,12 +148,14 @@ Per-commit notes:
   - Quit, `src/main/core-desktop/desktop-core-shutdown.ts` `beginDesktopCoreShutdown`. This was added by the later fixes; see the next section.
 
 **Tests**: `src/main/fork-store/fork-store.test.ts` covers:
+
 - record rules and re-keying
 - identity-only projects
 - two concurrent carries into one profile
 - carrying on out of a closed profile
 
 **Commits**:
+
 - `a4e9ae62898`: the store, the carry, and both hooks.
 - `a02c918957f`: adds `projectIdentity()`, so the store keeps only identity fields instead of whole project records with icons.
 - `b0042f082ed`: serializes carries through the module-level `carrying` promise chain in `fork-store-project-carry.ts`, because two transfers into one closed profile each loaded and saved its whole store and overwrote the other's records; adds the concurrent-carry test.
@@ -154,6 +164,7 @@ Per-commit notes:
 **Removals / upstream behaviour altered**: A profile transfer now does extra async work before it returns or relaunches. Upstream's transfer result is unchanged.
 
 **Gotchas**:
+
 - `orca-profile-action-handlers.ts` and `main-process-ready.ts` are upstream hot spots. Expect to re-place the hooks after each upstream sync.
 - The store is per process. Switching profile relaunches Orca, so there is never a second active store.
 - `followProjects` must run against current projects before each read, which is why callers use `getActiveForkStoreFor`. A plain `getActiveForkStore()` read can see stale project ids.
@@ -167,6 +178,7 @@ Per-commit notes:
 **Why**: From the commit messages: "A failed fork-store save was silent (an unhandled rejection, no retry) while the RPC had already answered ok, and nothing flushed it at quit." The second fix says the quit save was "skipped when [the profile save] rejected", and that failed saves were "retried every 5 seconds forever".
 
 **How**:
+
 - `fork-store.ts`:
   - Constants: `SAVE_RETRY_MS = 5_000`, `SAVE_RETRY_MAX_MS = 5 * 60_000` and `SAVE_RETRIES = 10`.
   - `scheduleSave` and `retryLater()`. The delay is `min(5s * 2^(n-1), 5min)`, and the timer is `unref`'d.
@@ -175,26 +187,28 @@ Per-commit notes:
 - `desktop-core-shutdown.ts`: `{ name: 'fork-store', promise: storeFlush.catch(() => undefined).then(() => flushActiveForkStore()) }` is appended to the flush list after `state`.
 - New `src/main/fork-assistant/assistant-record-pruning.ts`, `pruneAssistantRecords(store, automationIds, now, chatExists)`. It prunes these kinds:
 
-  | Kind | Records dropped |
-  |---|---|
-  | `ROUTINES_DONE` | marks older than 7 days |
-  | `TOOL_PASS` | entries past `TOOL_PASS_MS` |
-  | `REVIEW_RUNS` | runs older than 30 days |
-  | `REVIEW_MARKER` | markers older than 90 days that are not queued |
-  | `ROUTINES_KNOWN` | routines no longer live (only when the automation list is non-empty) |
-  | `CHAT_KIND` and `NEED_ANSWERED` | chats that no longer exist (only when `forkSessionBotsInstalled()`) |
+  | Kind                            | Records dropped                                                      |
+  | ------------------------------- | -------------------------------------------------------------------- |
+  | `ROUTINES_DONE`                 | marks older than 7 days                                              |
+  | `TOOL_PASS`                     | entries past `TOOL_PASS_MS`                                          |
+  | `REVIEW_RUNS`                   | runs older than 30 days                                              |
+  | `REVIEW_MARKER`                 | markers older than 90 days that are not queued                       |
+  | `ROUTINES_KNOWN`                | routines no longer live (only when the automation list is non-empty) |
+  | `CHAT_KIND` and `NEED_ANSWERED` | chats that no longer exist (only when `forkSessionBotsInstalled()`)  |
 
   It is called from `assistant-review-night.ts`. The commit exports these kind constants from the assistant files: `assistant-chat-kind.ts`, `assistant-outside-turns.ts`, `assistant-review-queue.ts`, `assistant-routine-notice.ts` and `assistant-routines.ts`. The assistant itself is another area's.
 
 **Tests**: `src/main/fork-assistant/assistant-record-pruning.test.ts`. The retry and backoff logic has no test.
 
 **Commits**:
+
 - `56b1ca6d6fd`: adds retry, the quit flush and pruning.
 - `5d7510473d9`: decouples the quit flush from a failed profile save and adds the retry backoff and cap.
 
 **Removals / upstream behaviour altered**: Upstream's shutdown flush list gains one entry. No upstream entry changed.
 
 **Gotchas**:
+
 - The shutdown entry must chain on `storeFlush.catch(...)`, not on `storeFlush` alone, or a failed profile save skips the fork save. That bug is what `5d7510473d9` fixed.
 - These two commits have no item id in their subjects (see F02).
 

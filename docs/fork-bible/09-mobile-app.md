@@ -15,12 +15,14 @@ Replay order: apply the features below top to bottom. The menu (§5) is the base
 **Why**: PR #2: "The device can report no top inset in this posture. Both native screens and the web shell need the same top clearance." 2752edff6be: "the rounded corner cut the back button."
 
 **How**:
+
 - `mobile/modules/orca-window-controls-inset/ios/OrcaWindowControlsInsetSubscriber.swift`: `WindowControlsInsetProbe.windowControlsTopInset(of:)` now starts from `window.safeAreaInsets.top`, takes the max with the iOS 26 `edgeInsets(for: .safeArea(cornerAdaptation: .vertical)).top`, and, if `isOpenPortraitDuo(window)`, with `duoPortraitTopInset` (20). It returns the excess over the system top. `isOpenPortraitDuo` is compiled only under `#if canImport(UIKit, _version: 9127.0.85)` (iOS 27.1 SDK) and checked with `#available(iOS 27.1, *)`. It requires portrait bounds, a non-empty `window.reservedRegions(kind: .division, options: .includeInactive)` (a fold), and an occlusion rect that fills a side inset of width >= 60 from the top or bottom screen edge.
 - `mobile/modules/orca-reserved-regions/ios/OrcaReservedRegionsModule.swift`: the snapshot's `windowSafeAreaInsets.top` gets the same max with `duoPortraitTopInset` (20), through the static `hasPortraitStatusColumn(bounds:insets:occlusions:)`. `hasFoldDivision` and `occlusions` are computed once and reused in `ReservedRegionsSnapshot`. Keep both constants in sync. This module feeds web pages, the other feeds the native root.
 - `mobile/src/layout/top-chrome-space.ts`: `topChromeSpace()` now returns the exported type `TopChromeSpace = { left, right, top, minHeight }`. A side equal to 0 becomes `STRIP_CORNER_CLEARANCE` (20), `top` is `STRIP_TOP_CLEARANCE` (`spacing.lg`), and `minHeight = topInset + top`. The new `topChromeSpaceAcross(frame, area, topInset, occlusions)` (added in 63b62c5073b) handles a header spanning only part of the screen, such as a sidebar or drawer. It counts only occlusions that overlap `area` by more than 1 pt.
 - `mobile/src/layout/use-top-chrome-space.ts`: `useTopChromeSpace({ acrossArea })` reads `useSafeAreaFrame()` and picks between the two functions.
 
 Per-commit notes:
+
 - `3aadd51b0b3`: first landing on the Assistant branch; adds `duoPortraitTopInset` (20 pt) to both Swift files, `OrcaWindowControlsInsetSubscriber.swift` and `OrcaReservedRegionsModule.swift`, so an open portrait Duo keeps a top inset.
 - `7fee2e94ca2`: reverts `3aadd51b0b3` on the Assistant branch byte for byte, because the same Swift patch is tracked on its own branch `loadxf/iphone-duo-top-edge`.
 - `8b3297e61ed`: the identical Swift patch on `loadxf/iphone-duo-top-edge`, merged by PR #2; this is the one copy to replay for the 20 pt Duo top inset.
@@ -42,6 +44,7 @@ Per-commit notes:
 **Why**: PR #15 lists it among the owner's 13 issues: "right-aligned status, Finish, green unread dot instead of the bell, unread counts, one tappable height".
 
 **How**:
+
 - `mobile/src/bots/mobile-bot-row-condition.ts`: `mobileBotRowCondition({ dot, paused, needsYou, agents, workersWorking?, now })` returns a `ChatConditionStatus | null` in this order: `null` when `paused` or `dot === null` (a down host or a kept copy says nothing); `'needs-you'` when `needsYou > 0` or `dot === 'permission'`; `'working'` when `dot === 'working'` or `workersWorking > 0`; `'done'` when the bot's home has no agent rows; otherwise the condition of its newest agent row (largest `agentRowTimeAt`) through `agentRowChatCondition(latest, agents, now)`, so the desktop's verdict beats the phone's clock (that last step is the final shape from later area-08 work). `unreadAgentThreadCount(agents)` counts rows whose `activity?.unread === true`.
 - `mobile/src/agents/presentation/ThreadLeadingMark.tsx`: `ThreadLeadingMark({ state, unread, workingMode? })` draws `AgentStateDot` only for the live states `working | monitoring | blocked | waiting | permission` (`isLiveThreadState`; `working` with `workingMode === 'monitoring'` draws `monitoring`); otherwise a green `ThreadUnreadDot` (screen-reader label `agents.list.unread`) when `unread`, else an empty slot of `AGENT_STATE_DOT_SIZE` so every row's text starts at the same edge. Done/Resolve are read on the right, never in this slot.
 - `mobile/src/fork-bots/MobileUnreadCountBubble.tsx`: `MobileUnreadCountBubble({ count })` renders nothing at `count <= 0`, else a 16 pt `accentBlue` pill showing the number (`99+` above 99), labelled `fork.bots.unreadChats_one/_other`. Bot rows pass `unreadAgentThreadCount` of the bot home's agents (0 when the host is down, in `MobileBotHomeRow.tsx`; Home's rows get `unreadChats` from `home-bot-row-views.ts`), and `WorktreeAgentList.tsx` uses the same count for workspaces.
@@ -55,6 +58,7 @@ Per-commit notes:
 **Commits**: `81050bf0eaf`.
 
 Per-commit notes:
+
 - `81050bf0eaf`: rewrites the bot, workspace and agent rows to share one tappable height, right-aligned status, a green unread dot replacing the bell, and blue unread counts on bots and workspaces.
 
 **Removals / upstream behaviour altered**: The bell icon for unread is replaced by a dot. Upstream row heights varied.
@@ -88,6 +92,7 @@ Per-commit notes:
 **Why**: PR #15: "Switch provider (renamed) lists live providers and models and switches in place or to another provider; Handoff lists bots only and opens the new chat; refusals show inside the sheet." f5a1d0afcf0: "The saved-only read could still hold the built-in seed (GPT-5.6 ...), so the phone listed models the computer no longer offers." eb55751e3b2: "A computer still starting can answer with no providers." e5286cd69e5: the error text read the global translator during render, "which the React Compiler hazard check refuses".
 
 **How**:
+
 - `mobile/src/fork-bots/fork-chat-menu-actions.ts`: `forkChatMenuActions(...)` builds the sheet's leading actions. `chatPanelActions(...)` builds the same list for the in-chat panel.
 - `mobile/src/fork-bots/workspace-row-chat-session.ts`: `workspaceRowChatSessionId(...)` picks the chat a workspace row acts on.
 - Sheet wiring: `mobile/src/agents/use-agent-list-row-actions.tsx`, `mobile/src/host-screen/host-screen-overlays.tsx`, `use-host-screen-state.ts`, `workspace-actions/use-workspace-row-menu-actions.ts`. The "hand off to an agent" key is dropped from all 11 locale catalogs, and new keys go in `en-runtime-required.json`.
@@ -98,6 +103,7 @@ Per-commit notes:
 - Desktop dependency: the methods above must be on the phone's allowlist in `src/main/runtime/rpc/server/runtime-rpc-mobile-bot-methods.ts` (`MOBILE_BOT_RPC_METHODS`) and are implemented in the bots area (02/03/14). `agentSession.modelCatalog` is upstream.
 
 Per-commit notes:
+
 - `6f5d0a90d27`: adds `forkChatMenuActions` and `workspaceRowChatSessionId`, puts Switch provider, Handoff to bot and Finish first in workspace, agent and Agents-tab long-press sheets, and removes "Hand off to an agent" from all 11 locales.
 - `49853cf45da`: maps the `fork_memory_not_shared` refusal in `use-mobile-structured-read-error.ts` and `mobile-fork-chat-actions.ts` to an English sentence explaining where Willy's chat opens and how to mark the phone.
 - `1b3b2cb178a`: in `MobileChatSessionActionsSheet.tsx` the Switch provider and Handoff rows pass `navigates` instead of `accessory="chevron"`, which `ListRow` had printed as the word.
@@ -115,6 +121,7 @@ Per-commit notes:
 ## 5. Claude-style main menu replaces Home's tabs
 
 **What**: Home is one menu. Its final shape on `main`: a bar holding the sidebar/menu and Search buttons, with no "Orca" title row; a search over bots and chats; rows for Needs me (orange count), Bots, Projects, Tasks, Scheduled, Artifacts and Computers; then Recents (single lines with the bot's face or agent mark, an orange needs-you dot or blue unread dot) and View all. Settings (round, left) and a dark New chat button (right) sit at its foot. Each row opens its page over the menu, sliding in from the right, with Back, Android Back and a left-edge swipe returning to the menu. Pages:
+
 - Needs me: bots with something waiting, then chats outside the bots that wait. A bot worker's wait counts once, under its bot.
 - Bots and Scheduled: the old Bots and Automations tabs.
 - Projects: the old Agents list, grouped by project.
@@ -127,6 +134,7 @@ Feed, Agents, Usage and Automations tabs, the tab bar and Feed's sections are go
 **Why**: PR #17 ("Redesigns the phone app around a Claude-style menu"). 708e2ee09b3: "The menu loses its grouped cards and tiles for the Claude app's plain list". 15aa96cc701 and PR #20 items 4 and 18 (owner feedback). b9e2ea904f3: Needs me "counted and listed them twice". 37081a07d32: computer actions moved "so Home has room for the menu drawer's wiring under its line limit". 93a688289b7: on a closed Duo the title bar "held only the 'Orca' title".
 
 **How**:
+
 - `mobile/src/home/MobileHomeScreen.tsx` hosts `MobileHomeMenu` and the open `MobileHomeMenuPage`. Motion comes from `mobile/src/home/home-motion.ts` (`HOME_EASE_OUT`).
 - `mobile/src/home/menu/`: `MobileHomeMenu.tsx`, `MobileHomeMenuBar.tsx` (`useMenuBarButtons`), `MobileHomeMenuRows.tsx`, `MobileHomeMenuSearchResults.tsx`, `use-home-menu-search.ts`, `MobileHomeRecentChats.tsx`, `recent-chats.ts`, `MobileHomeMenuPage.tsx` (type `HomeMenuPage`, edge swipe), `MobileHomeMenuPageContent.tsx`, `MobileHomeNeedsMePage.tsx`, `needs-me.ts` (`needsMeChats`, `botWaitingChat`), `MobileHomeChatsPage.tsx` (View all), `MobileHomeComputersPage.tsx`, `use-home-tasks-open.tsx` (`useHomeTasksOpen(connectedHosts)`), `menu-list-styles.ts`, `artifacts/MobileHomeArtifactsPage.tsx` and `artifacts/mobile-artifacts-read.ts`.
 - Behaviour rules (read at `main`):
@@ -148,6 +156,7 @@ Feed, Agents, Usage and Automations tabs, the tab bar and Feed's sections are go
 **Tests**: `mobile/src/home/pages/home-usage-cards.test.ts`. It was not unchanged: at the fork point it was `mobile/src/home/tabs/home-usage-cards.test.ts` with 102 lines. `adeb26c56e8` (upstream PR #54977, "automatically render all desktop usage providers in Home Usage tab", landed on `main` on 2026-12-02 and is not one of this area's commits) expanded it, and `441d22c3550` then moved it to `home/pages/`. On `main` it has 327 lines. `mobile/src/home/menu/recent-chats.test.ts` was added later by `a038db99b92` (§17).
 
 Per-commit notes:
+
 - `2334704ca10`: adds `mobile/src/home/menu/` (menu, bar, rows, search results, recents, page host, Needs me, Chats, Computers, Artifacts pages) and deletes the Feed tab, tab bar and tab icons, so Home opens on the menu.
 - `a10b5053660`: gives the Bots page its empty state when no bot exists anywhere, drops the Computers page's repeated title heading, and adds the 24 pt left-edge swipe back in `MobileHomeMenuPage.tsx`.
 
@@ -184,6 +193,7 @@ Per-commit notes:
 **Why**: f85d0cde98d: replaces leaving the chat for Home (the first version, e5f6778eab5, left the chat for the menu). 29e79389220 and 454ec83e134 fix review findings ("leave an invisible drawer catching every touch"). c5ffc78b01b: "a pick in the drawer can close the chat". 9a2e0f0a978: "it no longer runs under the side status column".
 
 **How**:
+
 - Route `mobile/app/menu.tsx` exports `MobileMenuDrawer`. In `mobile/app/_layout.tsx` the `menu` screen is registered with `presentation: 'transparentModal'`, `animation: 'none'` and a transparent `contentStyle`. The `usage` screen is registered too.
 - `mobile/src/home/menu/MobileMenuDrawer.tsx`: draws in a RN `Modal` with reanimated slide. Constants: `OPEN_MS 280`, `CLOSE_MS 220`, `DRAWER_SHARE 0.86`, `DRAWER_MAX_WIDTH 420`, `DRAWER_MIN_FOLD_WIDTH 300`, `SWIPE_CLOSE_SHARE 0.3`, `SWIPE_CLOSE_VELOCITY 600`. It reads `useWindowSafeAreaInsets()` because a modal is outside `SideSafeArea`, and `useFoldSplit()`. Its query param `panel` selects the bots-only panel (§12).
 - `mobile/src/home/menu/home-menu-bridge.ts`: a module store, because Home owns every computer's connection. `publishHomeMenuData(data | null)`, `useHomeMenuData`, `useKeepHomeReading` (a reader count, so Home keeps reading while the drawer or Settings > Usage shows its data), and `requestHomeMenuIntent(intent)` with `HomeMenuIntent` = `page | chat | bot | session | new-chat | tasks`. `mobile/src/home/use-mobile-home-data.ts` publishes and withdraws on unmount. `mobile/src/home/usage/MobileUsageScreen.tsx` borrows the data.
@@ -209,6 +219,7 @@ Per-commit notes:
 **Why**: bfb8ffa8672 ("so nothing runs across the crease"). 786e9dad920. c08076c3163: the screen "fell back to the Home Chat". PR #19: "New bot chats land reliably".
 
 **How**:
+
 - `mobile/src/home/menu/home-panes.ts`: `useHomePanes()` returns `{ menuWidth, gap } | null`. It uses `useFoldSplit()` (vertical fold with `start >= MENU_PANE_MIN_WIDTH` (300) and `size - end >= PAGE_PANE_MIN_WIDTH` (320)), else `useResponsiveLayout().isWideLayout` gives width 360. Every page component takes a pane flag (Chats, Computers, NeedsMe, Artifacts, Bots, Projects, Scheduled).
 - Session sidebar (786e9dad920): `mobile/src/session/tabs/MobileSessionSidebar.tsx`, `MobileSessionSidebarStage.tsx`, `MobileSessionSidebarTabs.tsx`, `mobile-session-tabs-sheet-sections.ts` (Main section), `mobile-session-tabs.ts`, `use-mobile-session-sidebar.ts`, `mobile/src/terminal/session/inventory/mobile-terminal-records.ts`, `mobile/app/h/_layout.tsx`. Deleted: `MobileSessionOtherWorkspaces.tsx`, `mobile-session-other-workspaces.ts` (both upstream).
 - Desktop dependency (786e9dad920): the host marks chats. `src/main/runtime/session-lifecycle/projection/mobile-session-chat-roles.ts` exports `withoutBackgroundRunTabs`, `withChatRoleMarks` and `projectTabsWithChatRoles`, which wraps the existing `projectTabsWithBotHomePins`. It is called from `OrcaRuntimeWithPruneMobileSessionTabGroupLayout` in `prune-mobile-session-tab-group-layout.ts` with `getExistingOrchestrationDb()` and `this.lookAround`. The wire contract `RuntimeMobileSessionAgentTab` in `src/shared/remote-runtime/session-graph/runtime-mobile-session-tab-contracts.ts` gains optional `worker?: true` and `botHome?: true` ("Old hosts omit it"). The same file's `listedWorking`/`childNeedsYou` come from other areas. This rides the existing mobile session tabs stream. There is no new RPC method.
@@ -231,6 +242,7 @@ Per-commit notes:
 **Why**: 63b62c5073b ("as Apple and Claude do on the iPhone Duo"). b366be2ab3d, 9313da986b7, 8799c8161fa (PR #20 items 2, 13, 21). c615ac4f0e7: a stale onPress meant "Back in a bot group during dictation left the room". 5c656efcfb0: "no page bar ... ever claimed the closed iPhone Duo's side column, and no page leave guard ever registered", because the web shell's HostStack "never provides the focused-route key IsFocusedContext is computed from".
 
 **How** (native):
+
 - `mobile/src/layout/side-rail.tsx`: `SideRailProvider`, `useSideRailStrip`, `useHasSideRail`, `useSideRailContent(node)`. Stacking is through `markSideRailFocused(owner)` / `isSideRailFocusedLast(owner)`.
 - `mobile/src/components/nav-bar/`: `nav-bar-rail-context.ts` (`NavBarRailContext`, `NavBarRailHookContext` defaulting to `useBarOwnButtons`, `NavBarRailCollectorContext`, `setRailPressAnchor`/`railPressAnchor` for menus beside the button), `nav-bar-rail.tsx` (`useNavBarRail`, which moves a bar's leading/trailing buttons into the column, adds the main-menu button if `holdsSidebarButton` is false, and routes `/menu`), `nav-bar-rail-order.ts` (`railTopOrder`, `holdsSidebarButton`, keyed on lucide `PanelLeft*` icons), `nav-bar-rail-page.tsx` (`usePageNavBarRail`, the web-shell page variant), `page-bar-rail-claims.ts` (`createPageBarRailClaims(post)`: the newest-mounted claim holds the column), and `page-leave-guards.ts` (`usePageLeaveGuard`, `leavePageThroughGuards`). `NavBar.tsx`, `SheetHeader.tsx`, `NavBarButton.tsx` (`NavBarButtonInRailContext`), `PullDownMenu.tsx`, `pull-down-menu-placement.ts` and `PageTitle.tsx` consume them.
 - Hook point into upstream: `mobile/app/_layout.tsx` wraps `SideSafeArea` + `Stack` + `BotLinkRouter` in `<NavBarRailHookContext value={useNavBarRail}>`. `mobile/app/_layout.web.tsx` is also touched.
@@ -241,6 +253,7 @@ Per-commit notes:
 - c615ac4f0e7: `nav-bar-rail-page.tsx`'s collector updates the same entry in place when a button's shape is unchanged, so the described bar always points at the newest `onPress`.
 
 **How** (web shell bridge; the page runs in a WebView and cannot draw in the side inset):
+
 - Capability `headerRail` (chat route only, optional grant): `mobile/src/mobile-web-shell/bridge/native-capabilities/bridge-header-rail.ts`. It defines `BRIDGE_HEADER_RAIL_GRANT = 'headerRail'`, notifies `header-rail-claim` and `header-rail-new-chat` (page to shell), the frame `headerRailPress` (shell to page), and buttons `back | menu | more | tabs | newChat | bar | bots` with a zod anchor schema. Page side: `mobile/src/session/use-session-header-rail.web.ts` (native file `use-session-header-rail.ts` draws nothing) and `bridge/client-state/bridge-client-header-rail.ts` (`createBridgeClientHeaderRail`), wired in `bridge-rpc-client.ts`, `bridge-client-inbound-frames.ts`, `bridge-client-notifications.ts` and `bridge-rpc-client-contract.ts`. Shell side: `mobile/src/mobile-web-shell/header-rail/use-shell-header-rail.tsx` (`useShellHeaderRail`, `usePublishedShellHeaderRail`), `host-bridge/bridge-host-rail-claims.ts` (`createBridgeHostRailClaims`; the claim is owner-checked, cleared on reload and resent on init), `bridge-host.ts`, `bridge-host-contract.ts`, `bridge-page-readers.ts`, `host-streams/bridge-host-notify.ts`, `native-capabilities/use-shell-native-verbs.ts`, `page-document/use-mobile-web-shell-bridge.ts`, `bridge-latest-callbacks.ts`, `MobileWebShellScreen.tsx`. Protocol: `bridge-envelope.ts`, `bridge-notify-envelope.ts`, `bridge-notify-grants.ts`, `page-lifecycle/bridge-app-resumed.ts`, `page-geometry/bridge-page-geometry.ts`, `page-geometry/page-fold-division.ts`.
 - Capability `pageBarRail` (every route, optional grant): `bridge/native-capabilities/bridge-page-bar-rail.ts` defines `BRIDGE_PAGE_BAR_RAIL_GRANT = 'pageBarRail'`, notifies `page-bar-rail-claim` and `page-bar-rail-new-chat`, and has the icon allowlist `PAGE_BAR_RAIL_ICON_NAMES`. A button with another icon stays in the page bar. Presses come back on the `headerRailPress` frame with button `bar` and the button's `id`. The shell draws it with `header-rail/MobilePageBarRail.tsx` and `header-rail/page-bar-rail-icons.ts`.
 - Both grants are added to `MOBILE_WEB_SHELL_GRANTS` in `mobile/src/mobile-web-shell/routing/page-route-policy.ts`. In `config/scripts/build/mobile-web-app/mobile-web-page-routes.mjs`, `headerRail` goes in the chat route's `optionalGrants` and `PAGE_BAR_RAIL_GRANT` is appended to every route's `optionalGrants`.
@@ -263,6 +276,7 @@ Per-commit notes:
 **Why**: 862cd201fd4 ("The fold uses the desktop's projects-section key, so it follows the desktop"). PR #19 and PR #20 items 7, 8, 19.
 
 **How**:
+
 - `mobile/src/host-screen/workspace-list/host-projects-section.ts`: `withProjectsSection(projectSections, collapsedGroups, search)` prepends a header section keyed `PROJECTS_SECTION_GROUP_KEY` (from `src/shared/sidebar-list/sections/group-keys.ts`, shared with the desktop) and drops the projects when folded and not searching. `Section` (`mobile/src/worktree/workspace-list/workspace-list-types.ts`) gains `projectsHeader`.
 - `host-section-header.tsx`, `host-workspace-list.tsx`, `use-host-list-sections.ts`, `mobile/src/bots/MobileBotsSectionHeader.tsx`, `mobile/src/components/list/ListGroup.tsx`, `section-header-styles.ts`.
 - Fold all: `mobile/src/components/list/FoldAllButton.tsx`, `mobile/src/host-screen/workspace-list/use-host-fold-all.ts` (`useHostFoldAll`), `mobile/src/host-screen/view-settings/use-host-view-settings.ts` (batch write), `mobile/src/home/pages/use-project-list-collapsed.ts` (`useProjectListCollapsed` gains a set-many using `projectListGroupKey`), `host-screen-secondary-styles.ts`, `PageTitle.tsx`.
@@ -282,6 +296,7 @@ Per-commit notes:
 ## 11. Computer settings on the phone
 
 **What**: Settings > Computers opens each paired computer's settings:
+
 - Enable bots, and each bot's settings: projects, reports-to, memory sharing, agent rules, linked skills, plugins, editable SOUL.md and mute.
 - Project bot settings and the default computer.
 - MCP servers.
@@ -294,6 +309,7 @@ Plugin writes need the owner's marked phone. The desktop refuses to relay owner-
 **Why**: 745e3993286. `src/main/fork-pairing/phone-owner-gate.ts` header: plugin switches "can start code on the computer", and "a relayed owner-only command, which a windowless server takes as the owner's because it cannot tell who sent it". 1581bca6a9f: "gated on a shell grant so older apps do not show a dead link."
 
 **How** (phone):
+
 - Routes `mobile/app/computer-settings.tsx`, `computer-plugins.tsx`, `computer-projects.tsx`, registered in `mobile/app/_layout.tsx`.
 - `mobile/src/settings/computer/`: `SettingsComputersSection.tsx` (in `settings-menu-screen.tsx`), `ComputerSettingsScreen.tsx`, `ComputerBotsSection.tsx`, `ComputerProjectsScreen.tsx`, `ComputerProjectSubPages.tsx`, `ComputerProjectBotsPage.tsx`, `ComputerPluginsScreen.tsx`, `ComputerPluginApproval.tsx`, `ComputerNotFound.tsx`, `computer-settings-operations.ts`, `use-computer-settings.ts`. Shared: `mobile/src/settings/use-settings-host-read.ts`, `SettingsReadPending.tsx`.
 - Bot settings: `mobile/src/bots/fork-settings/` (`use-fork-bot-settings.ts`, `use-fork-bot-agent-settings.tsx`, `fork-bot-settings-operations.ts`, `use-fork-local-projects.ts`, `MobileForkBotProjectsPages.tsx`, `MobileForkBotSwitchPages.tsx`, `MobileForkBotMemorySharingPage.tsx`, `MobileForkSavedTextPage.tsx`), `soul-memory/MobileBotSoulEditPage.tsx`, `use-bot-mute-notifications.tsx`, `MobileBotPanel.tsx`, `MobileBotSettingsTab.tsx`.
@@ -303,14 +319,14 @@ Plugin writes need the owner's marked phone. The desktop refuses to relay owner-
 
 **How** (desktop RPC dependencies, phone file -> desktop file):
 
-| RPC method | Phone caller | Desktop |
-|---|---|---|
-| `plugins.list`, `plugins.setEnabled`, `plugins.setSystemEnabled` | `ComputerPluginsScreen.tsx` / `computer-settings-operations.ts` | `src/main/runtime/rpc/methods/plugins/plugins.ts`; the setters call `assertPhoneIsOwner(context, method)`; allowlisted in `runtime-rpc-mobile-paired-desktop-methods.ts` |
-| `plugins.getSystemEnabled` (new, `permission: 'workspace'`, `params: null`) | same | `plugins.ts`; catalog entry `'plugins.getSystemEnabled': null` in `src/shared/rpc-contract/rpc-params-catalog.generated.ts` |
-| `ui.setWorkspaceNotificationMuted` | `mobile/src/host-screen/workspace-actions/use-workspace-notification-mutes.ts` | allowlisted in `runtime-rpc-mobile-paired-desktop-methods.ts` (the handler is in another area) |
-| `bots.fork.claudePlugins`, `bots.fork.setBotAgentRules`, `setBotClaudePlugin`, `setBotCodexPlugins`, `setBotMemoryAgents`, `setBotMemorySharing`, `setBotProject`, `setBotReportsTo`, `setBotSkill`, `setDefaultComputer`, `setProjectBots`, `setProjectComputer`, `setProjectInstructions`, `setProjectLeader`, `setProjectMemorySharing`, `setProjectReportsTo` | `mobile/src/bots/fork-settings/fork-bot-settings-operations.ts`, `computer-settings-operations.ts` | allowlisted in `src/main/runtime/rpc/server/runtime-rpc-mobile-bot-methods.ts` (`MOBILE_BOT_RPC_METHODS`); handlers belong to areas 03/04 |
-| `settings.get`, `settings.update`, `worktree.set`, `accounts.list` | settings screens | upstream |
-| any `FORK_GATED_RPC_METHODS` member relayed by a phone | n/a | `src/main/runtime/rpc/server/runtime-rpc-websocket-dispatch.ts` calls `phoneRelayOwnerRefusal(request.method, socket.device.deviceId)` and replies `runtime_error` with the refusal |
+| RPC method                                                                                                                                                                                                                                                                                                                                                        | Phone caller                                                                                       | Desktop                                                                                                                                                                             |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `plugins.list`, `plugins.setEnabled`, `plugins.setSystemEnabled`                                                                                                                                                                                                                                                                                                  | `ComputerPluginsScreen.tsx` / `computer-settings-operations.ts`                                    | `src/main/runtime/rpc/methods/plugins/plugins.ts`; the setters call `assertPhoneIsOwner(context, method)`; allowlisted in `runtime-rpc-mobile-paired-desktop-methods.ts`            |
+| `plugins.getSystemEnabled` (new, `permission: 'workspace'`, `params: null`)                                                                                                                                                                                                                                                                                       | same                                                                                               | `plugins.ts`; catalog entry `'plugins.getSystemEnabled': null` in `src/shared/rpc-contract/rpc-params-catalog.generated.ts`                                                         |
+| `ui.setWorkspaceNotificationMuted`                                                                                                                                                                                                                                                                                                                                | `mobile/src/host-screen/workspace-actions/use-workspace-notification-mutes.ts`                     | allowlisted in `runtime-rpc-mobile-paired-desktop-methods.ts` (the handler is in another area)                                                                                      |
+| `bots.fork.claudePlugins`, `bots.fork.setBotAgentRules`, `setBotClaudePlugin`, `setBotCodexPlugins`, `setBotMemoryAgents`, `setBotMemorySharing`, `setBotProject`, `setBotReportsTo`, `setBotSkill`, `setDefaultComputer`, `setProjectBots`, `setProjectComputer`, `setProjectInstructions`, `setProjectLeader`, `setProjectMemorySharing`, `setProjectReportsTo` | `mobile/src/bots/fork-settings/fork-bot-settings-operations.ts`, `computer-settings-operations.ts` | allowlisted in `src/main/runtime/rpc/server/runtime-rpc-mobile-bot-methods.ts` (`MOBILE_BOT_RPC_METHODS`); handlers belong to areas 03/04                                           |
+| `settings.get`, `settings.update`, `worktree.set`, `accounts.list`                                                                                                                                                                                                                                                                                                | settings screens                                                                                   | upstream                                                                                                                                                                            |
+| any `FORK_GATED_RPC_METHODS` member relayed by a phone                                                                                                                                                                                                                                                                                                            | n/a                                                                                                | `src/main/runtime/rpc/server/runtime-rpc-websocket-dispatch.ts` calls `phoneRelayOwnerRefusal(request.method, socket.device.deviceId)` and replies `runtime_error` with the refusal |
 
 - `src/main/fork-pairing/phone-owner-gate.ts`: `assertPhoneIsOwner(context, method)` returns early for non-`mobile` caller scopes. It throws `${FORK_OWNER_ONLY}: <method> is the owner's; use the Orca window, or mark this phone as yours there (Settings → Mobile).` when `scope.delegated === true` (a phone registered by a paired computer) or `!isOwnerRpcCaller(context.caller)`. `phoneRelayOwnerRefusal(method, deviceId)` returns null unless `FORK_GATED_RPC_METHODS` (`src/shared/fork-bots/fork-gated-methods`) has the method and `isOwnerRpcCaller({ kind: 'paired-device', deviceId })` is false.
 - `src/shared/plugins/plugin-enabled-status.ts`: `isPluginEnabled` moved from the renderer's `plugin-status-presentation.ts` so the phone can share it. `PluginsSettingsSection.tsx` imports the new path.
@@ -340,6 +356,7 @@ Files: `mobile/src/home/menu/menu-drawer-panel.ts` (`MENU_BOTS_PANEL = 'bots'`, 
 **Commits**: `ed3b8f7c098`.
 
 Per-commit notes:
+
 - `ed3b8f7c098`: adds `MobileMenuBotsPanel`, `menu-drawer-panel.ts` and `home-bots-notice.ts`, makes the drawer read `panel`, and adds the `bots` button to the chat's ⋯ menu and the web-shell header rail.
 
 **Removals / upstream behaviour altered**: None.
@@ -355,6 +372,7 @@ Per-commit notes:
 **Why**: PR #20 items 15 and 16 (owner feedback). Reason beyond that not recorded.
 
 **How**:
+
 - `mobile/src/session/tabs/MobileSessionSidebarPlaces.tsx`: `MobileSessionSidebarPlaces({ controller, sidebar, onOpenPanel })`. Panels are typed `ActivePanel = 'sourceControl' | 'files' | 'pr' | null` (`mobile/src/session/session-panel-host.ts`). The PR state colours the Source control icon via `prStateIcon` / `prStateColor`.
 - `mobile/src/session/tabs/MobileSessionSidebar.tsx` swaps the list for the panel.
 - `mobile/src/session/lazy-session-panel-content.ts` (`LazySessionPanelContent`, a `React.lazy` import).
@@ -378,6 +396,7 @@ Per-commit notes:
 **Why**: PR #20 item 22 (owner feedback); "Background push timing needs the fork's own push gateway" (not verified).
 
 **How**:
+
 - `mobile/src/notifications/foreground-delivery/live-socket-alert.ts`: `watchSocketAlertResume()` (AppState watcher; frames read within `RESUME_BURST_MS = 1_000` of returning from background count as buffered, not live), `isLiveForegroundSocketAlert()` and `providerNotificationIdentifier(...)` (a sha256-based identifier shared with the provider copy).
 - `mobile/src/notifications/foreground-delivery/push-receive.ts`: `claimForegroundPush` returns `'first' | 'repeat' | 'elsewhere'`. `claimSubject` dedupes a mirrored desktop's `[executionHost, id]` wrapper (`producerNotificationId`) against another host's copy within `SUBJECT_CLAIM_MS = 120_000`. `shouldShowList` stays true for an iOS `repeat`.
 - `mobile/src/notifications/mobile-notifications.ts`: `recentNotifications` becomes module-level (shared across hosts). `present(event, live)` uses `isLiveForegroundSocketAlert()` for live frames.
@@ -388,6 +407,7 @@ Per-commit notes:
 **Commits**: `8d718f8278e`.
 
 Per-commit notes:
+
 - `8d718f8278e`: adds `live-socket-alert.ts`, makes `claimForegroundPush` drop the later push copy, and moves the desktop notification subscription from Home's connections hook into `host-entry-opener.ts`.
 
 **Removals / upstream behaviour altered**: Upstream subscribed to desktop notifications only while Home was mounted, and it showed socket alerts only when push was unavailable.
@@ -402,12 +422,12 @@ Per-commit notes:
 
 **How**, the full set added by this area:
 
-| Grant | Kind | Defined in | Page check | Fallback |
-|---|---|---|---|---|
-| `menuDrawer` | always-on shell grant (`BRIDGE_SHELL_GRANTS`) | `bridge/protocol/bridge-frame-fields.ts` | `src/session/use-menu-drawer-grant.web.ts` | chat keeps Back |
-| `computerSettings` | always-on shell grant | same | `src/host-screen/use-computer-settings-grant.web.ts` | no Computer settings entry |
-| `headerRail` | route-declared optional grant (chat route) | `bridge/native-capabilities/bridge-header-rail.ts` | `src/session/use-session-header-rail.web.ts` | buttons stay in the page header |
-| `pageBarRail` | optional grant on every route | `bridge/native-capabilities/bridge-page-bar-rail.ts` | `nav-bar-rail-page.tsx` | buttons stay in the page bar |
+| Grant              | Kind                                          | Defined in                                           | Page check                                           | Fallback                        |
+| ------------------ | --------------------------------------------- | ---------------------------------------------------- | ---------------------------------------------------- | ------------------------------- |
+| `menuDrawer`       | always-on shell grant (`BRIDGE_SHELL_GRANTS`) | `bridge/protocol/bridge-frame-fields.ts`             | `src/session/use-menu-drawer-grant.web.ts`           | chat keeps Back                 |
+| `computerSettings` | always-on shell grant                         | same                                                 | `src/host-screen/use-computer-settings-grant.web.ts` | no Computer settings entry      |
+| `headerRail`       | route-declared optional grant (chat route)    | `bridge/native-capabilities/bridge-header-rail.ts`   | `src/session/use-session-header-rail.web.ts`         | buttons stay in the page header |
+| `pageBarRail`      | optional grant on every route                 | `bridge/native-capabilities/bridge-page-bar-rail.ts` | `nav-bar-rail-page.tsx`                              | buttons stay in the page bar    |
 
 - Each `.web.ts` override is listed in `mobile/web-entry/web-overrides.json` with a `reason`, which is required by the web build.
 - `config/scripts/build/mobile-web-app/mobile-web-page-routes.mjs` declares `headerRail` and `pageBarRail` in route `optionalGrants`. `mobile/src/mobile-web-shell/routing/page-route-policy.ts` lists both in `MOBILE_WEB_SHELL_GRANTS`.
@@ -430,6 +450,7 @@ Per-commit notes:
 **Why**: `bd1734a1fc8`: "Always allow, What powers it, Quiet hours and limits and Routines now work on the phone through new bots.fork assistant methods. Only the desktop window or the owner marked, directly paired phone may call them".
 
 **How**:
+
 - `mobile/src/bots/assistant-settings/assistant-settings-operations.ts`: zod schema for the settings (`PhoneAssistantSettings`, `PhoneAssistantLimits`, `PhoneProviderCheck`). `readAssistantSettings` calls `bots.fork.assistantSettings` and treats `isMobileMethodUnavailableError` as "host too old". `sendAssistantSetting` sends one of `bots.fork.setAssistantAlwaysAllow`, `setAssistantToolFreeAgent`, `setAssistantLimits`, `setAssistantRoutines`, `setAssistantFollowUps` (type `AssistantSettingChange`). `runAssistantProviderCheck` calls `bots.fork.checkAssistantProvider`, and `runAssistantReviewNow` calls `bots.fork.reviewAssistantChatsNow`. All are built with `defineRpcOperation` / `bindDeferredRpcOperation`.
 - `use-mobile-assistant-settings.tsx`: `useMobileAssistantSettings(...)` returns a `SettingsFeature` plus `isAssistant`. It holds the read, the save (`AssistantSettingSave`, which answers whether the computer took the change) and the provider-check run, so leaving a page loses neither. Every page takes `AssistantSettingsPageProps` (`client`, `settings`, `save`, `locked`, `banner`, `onBack`, `showToast`, `providerCheck`).
 - Pages: `MobileAssistantAlwaysAllowPage`, `MobileAssistantPowersPage`, `MobileAssistantLimitsPage` (uses `MobileAssistantNumberPage` for each number), `MobileAssistantRoutinesPage`.
@@ -454,6 +475,7 @@ Per-commit notes:
 **Why**: `a038db99b92` commit message. The worker rule needs "a durable worker flag the host now sets on agent rows (read-only lookups; owned worker terminals only)".
 
 **How**:
+
 - `mobile/src/home/menu/recent-chats.ts`: `recentChatRows(input, query)` builds the agent list with `showWorkers: false` and then drops rows where `isWorkerAgent(row.entry.agent)` (`mobile/src/agents/agent-list-rows.ts`) is true, newest first. `needs-me.ts` uses the same rule.
 - Bot rows start chats: `mobile/src/bots/use-start-bot-chat.ts` (`useStartBotChat`, which calls `botSessionStart` from `bot-sheet-operations.ts`, RPC `bots.session.start`), `mobile/src/home/bots/use-start-home-bot-chat.ts` (`useStartHomeBotChat`), `use-home-bot-open.ts` (`useHomeBotOpen`), `mobile/src/host-screen/workspace-list/use-host-bot-new-chat.ts` (`useHostBotNewChat`), wired into `host-workspace-list.tsx`, `MobileHomeMenuPageContent.tsx` and `WorktreeListRow.tsx`. `use-new-chat.ts` was slimmed to reuse them.
 - Projects folds: `mobile/src/agents/agent-list-preferences.ts` (`projectListGroupKey(groupBy, sectionKey)`, `loadProjectListCollapsed`, `saveProjectListCollapsed`) and `mobile/src/home/pages/use-project-list-collapsed.ts` (`useProjectListCollapsed(groupBy, searching)`), used by `MobileHomeProjectsPage.tsx` and `MobileHomeSectionHeading.tsx`. `d9ca4d61c70` (§10) later added collapse-all on top of these.
@@ -476,6 +498,7 @@ Per-commit notes:
 **Why**: `def910903f2` commit message. Reason for dropping Home Chat as the default not recorded beyond that.
 
 **How**:
+
 - `mobile/src/bots/MobileBotOptionsSheet.tsx`: `MobileBotOptionsSheet`, types `BotOptionsTarget` and `BotHomeOpener`. Mute uses `useWorkspaceNotificationMutes` (RPC `ui.setWorkspaceNotificationMuted`, §11). Items opens over the bot's home via `mobileSessionBotItemsTarget()` (`mobile/src/session/mobile-session-item-target.ts`).
 - Openers: `mobile/src/home/bots/use-home-bot-options.tsx` (`useHomeBotOptions`) and `mobile/src/host-screen/workspace-list/use-host-bot-options.tsx` (`useHostBotOptions`). `mobile/src/components/list/long-press-accessibility.ts` (`longPressAccessibility(onLongPress, label)`) gives the rows a screen-reader action.
 - Changed: `MobileHomeBotRow.tsx`, `MobileHomeFrozenAssistant.tsx`, `MobileHomeNeedsMePage.tsx`, `MobileHomeBotsPage.tsx` (update rows split into `MobileHomeBotsUpdateRows.tsx`), `host-bots-read.ts`, `use-start-bot-chat.ts`, `use-mobile-session-bot.tsx`, `use-mobile-session-item-link.ts`.
@@ -504,6 +527,7 @@ Files: `mobile/src/home/new-chat/MobileNewChatPanel.tsx` and `use-new-chat.ts` c
 **Tests**: None.
 
 Per-commit notes:
+
 - `5947defbca1`: creates `MobileNewChatPanel.tsx` and `use-new-chat.ts`, swaps the menu bar's Settings and New chat for Cancel and Start chat, and starts the chat through `bots.session.start`.
 
 **Commits**: `5947defbca1`. Restyled by `787c0dd03fb` and `af45c5c71d1` (§6); start path moved into shared hooks by `a038db99b92` (§17).
@@ -521,6 +545,7 @@ Per-commit notes:
 **Why**: `db9efe7bf23` commit message. Reason not recorded beyond it.
 
 **How**:
+
 - `mobile/src/fork-bots/MobileSwitchProviderBody.tsx`: `SwitchProviderBody`, an RN `FlatList` of models under segmented icon tabs (`MobileSegmentedControl.tsx` gains icon support). A landscape phone scrolls the tabs.
 - `MobileForkChatActionBodies.tsx` loses the old list. `MobileChatSessionActionsSheet.tsx` drives the pages and Back. `host-screen-overlays.tsx` and `MobileNativeChatSessionOptionPickers.tsx` open it.
 - Full height: `mobile/src/components/bottom-drawer/BottomDrawer.tsx` and `mounted-bottom-drawer.tsx` (`MountedBottomDrawer`, `MountedBottomDrawerProps`) take a full-height option.
@@ -560,6 +585,7 @@ Per-commit notes:
 **Why**: `8322182ab96` and `cd33f5c11a0` commit messages. `1e890f7554f`: "The badge added in bff026dadf7 imports CircleDashed and TriangleAlert, which the mock lacked."
 
 **How**:
+
 - `mobile/src/fork-bots/MobileChatConditionBadge.tsx`: icon-only badge with `accessibilityLabel` from `mobileChatConditionLabel`. `mobile/src/bots/MobileBotWorkerRow.tsx` and `mobile/src/agents/MobileAgentListRows.tsx` drop the printed word. Desktop half (`ChatConditionBadge.tsx`, `BotChatTreeWorkerRow.tsx`) is in area 08.
 - Drawer rows: `mobile/src/session/tabs/MobileSessionSidebarRow.tsx` (leading unread dot, right side with state), `MobileSessionSidebarTabs.tsx`, `MobileSessionSidebar.tsx`.
 - Test fix: `mobile/src/bots/MobileBotChatRows.test.tsx` adds `CircleDashed` and `TriangleAlert` to its lucide mock.
@@ -581,6 +607,7 @@ Per-commit notes:
 **Why**: `03536431957`, `e2f7d99fb1e`, `633637ad771` commit messages. Suggested replies: `3f9a7b6d5d4` and its review fix `643ced5a836` ("Each computer writes the suggestions for its own chats, so the switch lives on it", comment in `native-chat-settings-screen.tsx`).
 
 **How**:
+
 - Status: `mobile/src/agents/agent-row-chat-condition.ts` (`agentRowChatCondition(agent, rows, now)`, using `chatConditionWithChildWork` and `classifyAgentDotCondition` from `src/shared/fork-bots/chat-condition-status.ts` and `agentRowsChildWork` / `listedChildWork` / `mergeChatChildWork` from `src/shared/fork-bots/chat-child-work.ts`). Also `mobile-bot-row-condition.ts`, `mobile-fork-chat-context.tsx`, `MobileHomeRecentChats.tsx` (`RECENT_CHATS_SHOWN = 10`), `MobileHomeMenuSearchResults.tsx`, `mobile-session-last-tabs.ts`, `use-mobile-session-tab-summaries.ts`, `WorktreeAgentRow.tsx`. The host's verdict comes over `runtime-mobile-session-tab-contracts.ts` (area 08 §12).
 - Get status: `mobile/src/fork-bots/fork-chat-status-prompt.ts` (`forkChatStatusPrompt(t, goal)`, catalog `fork.getStatus.prompt` / `fork.getStatus.goal`; `sendForkChatStatusCheck(send, t, goal)` sends with its own empty `queued` inputs). It is shown in `MobileChatSessionActionsSheet.tsx` (`fork.getStatus.menuItem`) and wired in `MobileNativeChatComposerModeRow.tsx` (`getStatus`, toast `fork.getStatus.failed`, hidden when `workerChat`), `MobileNativeChatComposer.tsx` and `MobileNativeChatSessionOptionPickers.tsx`.
 - Suggested replies: `mobile/src/session/native-chat/agent-session/mobile-structured-subscribe-asks.ts` (`mobileStructuredSubscribeAsks(client)` checks the host's advertised `AGENT_SESSION_SUGGESTED_REPLIES_RUNTIME_CAPABILITY` and text-append capabilities before the stream opens). `composer/suggested-replies/mobile-suggested-reply-store.ts` is a module store of offers keyed by session (`MAX_OFFERS = 64`; only `origin === 'orca'` suggestions; `usePublishMobileSuggestedReply`, `useMobileSuggestedReply`). `use-mobile-suggested-reply-prefill.ts` (`useMobileSuggestedReplyPrefill`) fills an empty box and takes back only untouched text, and `MobileSuggestedReplyHint.tsx` shows the line with Clear. Wired into `MobileNativeChatDraftComposer.tsx`, `use-mobile-structured-agent-state.ts`, `mobile-native-chat-draft-store.ts` (an untouched suggestion is never saved as a draft) and `mobile-native-chat-in-flight-sends.ts`.
@@ -603,6 +630,7 @@ Per-commit notes:
 **Why**: `b66098a5f5a` (owner items 3, 5), `25e5bb76341` (items 1, 14; CSS keyframes "so WebKit resumes them"), `4edcfec3fc8` (items 11, 12).
 
 **How**:
+
 - Options sheet: `mobile/src/fork-bots/use-chat-options-sheet.tsx` (`useChatOptionsSheet`, `ChatOptionsTarget`, `asChatOptionsTarget`; it builds on `forkChatMenuActions` / `chatPanelActions` from `fork-chat-menu-actions.ts`) replaces the deleted `use-finalize-chat-sheet.tsx`. In the drawer, `mobile/src/home/menu/use-menu-drawer-option-sheets.tsx` (`useMenuDrawerOptionSheets`) hands the sheet's picks through `home-menu-bridge.ts`. Also `use-agent-list-row-actions.tsx`, `MobileBotChatRows.tsx`, `use-home-bot-options.tsx`, `recent-chats.ts`, `MobileSessionSidebarTabs.tsx`, `mobile-worker-auto-close.ts` (`isMobileWorkerChat`, `useMobileWorkerChat`), `bottom-drawer-modal-host.tsx`, `mobile-session-item-target.ts`, `use-mobile-native-chat-picker-presentation.ts` (now under `session/native-chat/input/session-options/`), `WorktreeAgentRow.tsx`, `WorktreeListRow.tsx`.
 - Motion: `mobile/src/components/motion/use-working-motion.web.ts` (`useWorkingRingRotation`, `useWorkingPulse`, `useWorkingSweep`, CSS keyframes) with the keyframes added to `config/scripts/build/mobile-web-app/mobile-web-app-page-styles.mjs`. `LoadingSpinner.tsx`, `MobileChatConditionBadge.tsx`, `MobileSlackMirrorItem.tsx`. The status moves to `mobile/src/fork-bots/MobileChatProjectFooter.tsx` out of `MobileNativeChatComposerModeRow.tsx`.
 - Continuity: `mobile/src/session/native-chat/MobileNativeChatChainedOverlay.tsx` wraps the chat overlay (used from `MobileSessionActiveContent.tsx`). `transcript/message-actions/use-mobile-native-chat-chain.ts` (`useMobileNativeChatChain`, `MobileNativeChatRedoContext`, `placeMobileChatMove`) reads earlier records with RPC `bots.fork.readChatEarlier` and goes back with `bots.fork.rewindChat`, using `chatAgentGoesBackInPlace`, `chatRowResendText`, `latestChatReplyId` from `src/shared/fork-bots/fork-chat-redo.ts`. `MobileNativeChatResponseActions.tsx` (Copy via `MobileSourceCopyButton`, Retry `fork.messageActions.retry`), `MobileNativeChatRewindButton.tsx`, `MobileNativeChatMessageMeta.tsx`, `MobileBotGroupTurns.tsx`. Both methods are on `MOBILE_BOT_RPC_METHODS`, and the host side is in area 08 §18.
@@ -624,6 +652,7 @@ Per-commit notes:
 **Why**: `194f96e74a4`, owner item 17.
 
 **How**:
+
 - `mobile/src/theme/mobile-density-scale.ts`: `MobileDensity = 'compact' | 'normal' | 'comfortable'`, storage key `MOBILE_DENSITY_KEY = 'orca:uiDensity'`, scale 0.75 / 1 / 1.25, row steps -8 / 0 / +8 pt. Exports `parseMobileDensity`, `getMobileDensity`, `applyMobileDensity`, `subscribeMobileDensity`, `buildAtDensity`, `dense(base)` (vertical padding and gaps) and `denseRow(base)` (row min height, never under the 44 pt touch target).
 - `mobile/src/theme/mobile-density.ts`: `startMobileDensity()` reads AsyncStorage (awaited with appearance and language in `mobile/app/_layout.tsx`, so the splash covers the first frame). `setMobileDensity()` persists through the mirrored-storage queue (normal stores `null`). A pick made in an open chat page comes back via `subscribeMirroredKey`.
 - `mobile/src/theme/themed-styles.ts` rebuilds style factories per density. Consumers: `ListRow.tsx`, `home-list-styles.ts`, `menu-list-styles.ts`, `MobileAgentListRows.tsx`, `MobileBotHomeRow.tsx`, `MobileSessionSidebarRow.tsx`, `worktree-list-row-styles.ts`.

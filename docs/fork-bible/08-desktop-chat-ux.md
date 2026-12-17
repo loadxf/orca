@@ -39,6 +39,7 @@ lost its agent." `e113d6a58b7`: "Willy showed no status when none of its chats w
 icon-only with the word as tooltip).
 
 **How**:
+
 - `src/shared/fork-bots/chat-condition-status.ts`: `ChatConditionStatus`, `classifyBotChatCondition`
   (reads `BotChatTreeChat` fields `live`, `running`, `runningTotal`, `finished`, `failedTotal`, `closed`,
   `turnDone`, `lastActiveAt`; precedence needs-you > resolve (issue / failed running worker) > working >
@@ -86,6 +87,7 @@ word kept as the tooltip and what a screen reader says. Rows that printed 'Needs
 the same icon drop the word too." Why icons alone were preferred: Reason not recorded.
 
 **How**:
+
 - `src/renderer/src/components/fork-bots/ChatConditionBadge.tsx` `ChatConditionBadge`: drops the
   visible `<span>{label}</span>` and the `textClass`/`gap-1 whitespace-nowrap` text styling; icons grow
   one step (`sm`: `size-4`, `xs`: `size-3.5`). The status `<span>` gets `role="img"`,
@@ -120,6 +122,7 @@ separated from the other bots by a rule.
 "Willy leads with its 'Assistant' label and sits apart from the other bots, as in every other bot list".
 
 **How**:
+
 - `src/main/fork-assistant/assistant-create.ts`: `ASSISTANT_NAME = 'Willy'` (was `'Assistant'`).
   `assistant-read-guard.ts` and `ask-first-commands.ts` adjusted for the name.
 - `src/renderer/src/components/fork-assistant/AssistantNameTag.tsx` (`AssistantNameTag`), used by
@@ -134,6 +137,7 @@ separated from the other bots by a rule.
   (`bg-worktree-sidebar-section-divider`) inside the entry's frame so it moves with the row while dragged.
 
 **Per-commit notes**:
+
 - `6f5f94822ae`: adds the `AssistantNameTag` component and the `fork.assistant.nameTag` string, mounts it in
   seven desktop bot lists (`BotGroupMemberRow`, `BotGroupReplyPicker`, `BotGroupRow`, `BotRow`,
   `BotSearchResultRow`, `HandToBotFlow`, `BotItemsFilter`), adds a `nameTag` slot to `BotPickList`, and
@@ -260,6 +264,7 @@ Handoff to bot moves the chat to another bot with a note; the new chat opens. Ty
 cache "instead of waiting on every model listing".
 
 **How**:
+
 - Shared types, `src/shared/fork-bots/fork-chat-actions.ts`:
   - `ForkSwitchChatModelParams = {sessionId (8-128 chars), agent?: one of BOT_AGENTS, launch?: BotLaunchSchema,
     query?: string 1-120}`.
@@ -356,6 +361,7 @@ or a rewind target, and it is refused on busy or queued chats.
 second pick is dropped. `ead92ecf08d`: "no prompt is left in the composer and no rewind error appears".
 
 **How**:
+
 - Shared, `fork-chat-actions.ts`:
   - `ForkFinishChatParams` and `ForkUnarchiveChatParams` are both `{sessionId}`. `ForkFinishChatResult` is
     `{outcome: 'still-open', sessionId, items: string[], reply}` or `{outcome: 'archived', sessionId}`.
@@ -420,6 +426,7 @@ second pick is dropped. `ead92ecf08d`: "no prompt is left in the composer and no
 - Phone long-press: area 09.
 
 **Per-commit notes**:
+
 - `39f6c5740f9`: deletes the unused `tooltip` string ("Review this chat for open items, update memory, and
   archive if complete") beside `action: "Finalize Chat"` in `fork-en.json`, since the pill that showed it is gone.
 
@@ -476,6 +483,7 @@ on `StructuredAgentSessionHostDeps` (`structured-agent-session-host-types.ts`), 
 background run like a retired tab (no row).
 
 **Per-commit notes**:
+
 - `fd25a633b1a`: the host's `isBotBackgroundRun` check now returns true when `botOfLook`, `botOfTidyUp` or
   `isReviewRun(sessionId)` matches, and the status feed hides a non-child session when `store.isSessionTabRetired(sessionId)` or the new
   `deps().backgroundRun?.(sessionId) === true`, so such runs never get an agent row.
@@ -496,6 +504,7 @@ Only the desktop window or the owner-marked, directly paired phone may call thes
 **Why**: `bd1734a1fc8` body; PR #19 "An invariant test runs through the real dispatcher".
 
 **How**:
+
 - Gate, `src/main/fork-assistant/assistant-own-settings-gate.ts`. `ASSISTANT_OWN_SETTINGS_METHODS` holds eight
   names: `bots.fork.assistantSettings`, `setAssistantAlwaysAllow`, `setAssistantToolFreeAgent`,
   `setAssistantLimits`, `setAssistantRoutines`, `setAssistantFollowUps`, `checkAssistantProvider`,
@@ -506,7 +515,7 @@ Only the desktop window or the owner-marked, directly paired phone may call thes
   - from a marked phone: `windowOwnerRuleOn()`, `caller.kind === 'paired-device'`, `caller.agent !== true`,
     `callerScope.kind === 'mobile'`, `callerScope.delegated !== true`, and `isYourDevice(caller.deviceId)`
     (`fork-pairing/owner-rule`).
-  So relayed phones, paired computers, agents and windowless hosts (`orca serve`, orcad) are refused.
+    So relayed phones, paired computers, agents and windowless hosts (`orca serve`, orcad) are refused.
 - Call order: `guardedRpcCallContext` in `rpc-call-context.ts` runs `assertLookAroundMayCall`, then
   `setForkCaller`, then `assertAssistantOwnSettingsCaller`; only after that come `assertAssistantActsAsItself`
   and the ask-first hold, so an agent's call is refused rather than queued for approval. The names are also
@@ -704,6 +713,7 @@ are more visible, project groups get more space above than rows get between.
 `main.css` guide colours.
 
 **Per-commit notes**:
+
 - `c1c5a7fae75`: this commit sets the grouped card offset so that workspaces sit one tree step
   (`GROUPED_CARD_TITLE_HEADER_LABEL_OFFSET = PROJECT_GROUP_HEADER_INDENT + 3`) inside the header, lowers `--worktree-lineage-title-center` from 19px to 15px for title-only
   cards, raises the guide mix from 22% to 30%, hides `identityInMeta` when the identity equals `trim(ws.title)`,
@@ -738,6 +748,7 @@ suppressed. Worker chats, bot background runs, Orca/agent-sent turns and failed/
 **Why**: `3f9a7b6d5d4`, `643ced5a836` bodies.
 
 **How**:
+
 - Settings, `src/shared/native-chat/settings/native-chat-suggested-replies.ts`; host-owned keys added to
   `host-owned-settings.ts` (with defaults) and `global-settings-base.ts`:
   - `nativeChatSuggestNextMessage: boolean`, default `false`.
@@ -829,6 +840,7 @@ suppressed. Worker chats, bot background runs, Orca/agent-sent turns and failed/
 - Phone composer, store and Computers > Chat settings: area 09.
 
 **Per-commit notes**:
+
 - `3f9a7b6d5d4`: adds the off-by-default Suggest next message host setting and model picker; the host runs a
   timed, cancellable text-generation request after a clean turn and publishes an Orca-marked reply on the
   prompt-suggestion channel, and desktop and phone composers fill an empty box with a Clear hint.
@@ -928,6 +940,7 @@ one-shot "ask on open" channel, and two mount points.
     {revealInSidebar: false})`.
 
 **Per-commit notes**:
+
 - `8956ba1f300`: replaces the static imports of `ForkHandoffBotDialog` and `ForkSwitchModelDialog` in
   `ForkChatRowMenuItems.tsx` with `lazyWithRetry` imports inside `React.Suspense`, because pulling them into the
   lazy workspace-card menu chunk made its first open slow; `worktree-card-agent-row-menu.test.tsx` now counts
@@ -971,6 +984,7 @@ Copy, Edit (go back and resend) and Retry on the latest reply, desktop and mobil
 **Why**: `4edcfec3fc8` (PR #20 items 11, 12). `a7e8ecb216d`: React Compiler rules.
 
 **How**:
+
 - Chain store, `src/main/fork-bots/fork-chat-continuation.ts`: fork-store kind `chat-continued-from` holds
   `ChatContinuation = {from, at, switched?: ForkModelSwitch, cut?: string}`, written by
   `recordChatContinuation(store, id, from, note)`. `readChatChain` walks links oldest first up to
@@ -1042,6 +1056,7 @@ Copy, Edit (go back and resend) and Retry on the latest reply, desktop and mobil
   (`use-mobile-native-chat-chain.ts` and others): area 09.
 
 **Per-commit notes**:
+
 - `4edcfec3fc8`: a provider switch now continues in a new record whose earlier rows show above a "Changed to"
   divider while a hidden seed rides the next turn instead of a takeover turn; adds Edit and Retry, a new-record
   rewind for agents that cannot go back in place, and the `readChatEarlier` and `rewindChat` RPCs.
@@ -1067,6 +1082,7 @@ chats while text keeps its size; persisted, follows into the mobile web shell, a
 **Why**: `194f96e74a4` (PR #20 item 17).
 
 **How**:
+
 - Setting, `src/shared/app-lifecycle/appearance/ui-density.ts`: `UiDensity = 'compact' | 'normal' |
   'comfortable'`; optional settings key `uiDensity?` (added to `global-settings-base.ts`; absent means normal).
   `normalizeUiDensity(value)` returns `'compact'` or `'comfortable'` when given exactly that, else `'normal'`.
@@ -1099,6 +1115,7 @@ chats while text keeps its size; persisted, follows into the mobile web shell, a
 - Mobile app and mobile web shell (applied before first render there): area 09.
 
 **Per-commit notes**:
+
 - `194f96e74a4`: adds the optional density setting to global settings, with its normaliser and scale table
   (`uiDensity`, `normalizeUiDensity`, `UI_DENSITY_SCALE`), the
   `useUiDensity` hook that sets `data-density` and `--density-scale` on the root, the scoped `--spacing` rescale

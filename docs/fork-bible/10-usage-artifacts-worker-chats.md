@@ -10,23 +10,25 @@ Replay order: §1 (upstream cherry-picks; or skip them if the base already conta
 
 **This is upstream code, not fork work.** All five commits are `git cherry-pick -x` of stablyai/orca PRs, authored upstream (Jinjing, Kelvin Amoaba), carried in the fork under different SHAs. Verified with `git log upstream/main --grep="#<n>"`: each exists in `upstream/main`, none is an ancestor of the fork point `e3dcf67900e`.
 
-| Fork SHA | Upstream SHA on `upstream/main` | PR | Subject |
-|---|---|---|---|
-| `0f5d1295f19` | `352560478e3` | #54351 | clarify Antigravity usage checking is off by default (copy only, 11 locales + `AntigravityUsageNoticeRow.tsx`) |
-| `ae306c9ff0c` | `8ab71e14123` | #54408 | enable Antigravity usage tracking by default |
-| `b9ad9cdd578` | `c118f8a3667` | #54524 | guard usage polling on stored credentials and hidden status item |
-| `adeb26c56e8` | `e6d56eda6b9` | #54977 | mobile Home Usage renders all desktop usage providers |
-| `c64464fa39e` | `89e214cfd94` | #55247 | Usage menu switcher and quiet session restarts |
+| Fork SHA      | Upstream SHA on `upstream/main` | PR     | Subject                                                                                                        |
+| ------------- | ------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------- |
+| `0f5d1295f19` | `352560478e3`                   | #54351 | clarify Antigravity usage checking is off by default (copy only, 11 locales + `AntigravityUsageNoticeRow.tsx`) |
+| `ae306c9ff0c` | `8ab71e14123`                   | #54408 | enable Antigravity usage tracking by default                                                                   |
+| `b9ad9cdd578` | `c118f8a3667`                   | #54524 | guard usage polling on stored credentials and hidden status item                                               |
+| `adeb26c56e8` | `e6d56eda6b9`                   | #54977 | mobile Home Usage renders all desktop usage providers                                                          |
+| `c64464fa39e` | `89e214cfd94`                   | #55247 | Usage menu switcher and quiet session restarts                                                                 |
 
 **Why**: From the upstream messages: #54408, "Antigravity's updated Terms of Service explicitly support reading usage via unmodified `agy -p /usage` with structured output, so the opt-in gate and disclaimer flow are no longer needed." #55247: saved accounts did not appear in the Usage popover, switching left stale bars, and switching with idle terminals raised a blocking modal. #54977: labels such as "5小时" truncated. Why the fork took them early rather than waiting for a merge: Reason not recorded.
 
 **How** (summary; the upstream PRs are authoritative):
+
 - #54408 deletes `AntigravityUsageSetting.tsx`, `AntigravityUsageDisclaimerDialog.tsx`, `AntigravityUsageMenu.tsx`, `AntigravityUsageNoticeRow.tsx` (+ fixture), `status-bar-provider-visibility.test.ts`; removes the `antigravityUsageEnabled` global setting (`global-settings-types.ts`, `default-global-settings.ts`, `client-settings-params.ts`); moves status-bar UI fields into new `src/shared/rpc-contract/client-ui/client-ui-status-bar-params.ts`; adds the one-shot default flag `_antigravityStatusBarDefaultRestored` (`persisted-ui-state-types.ts`, `status-bar-defaults.ts` table of `[flag, provider]` pairs).
 - #54524 adds `src/main/rate-limits/providers/antigravity/antigravity-usage-credential-gate.ts`, macOS keychain presence in `native-macos-credentials.ts`, and tightens `agy-credential-presence.ts` (Linux requires confirmed credentials when `secret-tool` is missing).
 - #54977 adds `mobile/src/accounts/usage/usage-window-rows.ts` and `MobileHomeUsageMeter.tsx`; `home-usage-cards.ts` builds one card per provider.
 - #55247 adds `service-antigravity-accounts.ts`, `antigravity-account-usage.ts`, `AntigravitySwitcherMenu.tsx`, `account-switch-prompt.ts`, `account-switch-toasts.ts`; `rateLimits` gains an Antigravity per-account target (`rate-limit-types.ts`, `antigravityTarget` in mobile snapshots).
 
 Per-commit notes:
+
 - `0f5d1295f19`: rewords one string in `AntigravityUsageNoticeRow.tsx` and the matching key in 11 renderer locale files to say Antigravity usage checking is off by default.
 - `ae306c9ff0c`: turns Antigravity usage tracking on by default, deleting the opt-in setting, disclaimer dialog, usage menu and notice row across 55 files.
 - `b9ad9cdd578`: adds the credential gate, macOS keychain presence check and hidden-status-item guard so Antigravity usage is polled only with stored credentials.
@@ -40,6 +42,7 @@ Per-commit notes:
 **Removals / upstream behaviour altered**: Relative to the fork point, the opt-in setting `antigravityUsageEnabled` and its disclaimer UI are removed, but that matches later upstream. No fork-specific change, with one exception: comparing `git show e6d56eda6b9` and `git show adeb26c56e8` shows the two are identical except one import in `adeb26c56e8`: in `mobile/src/home/tabs/MobileHomeUsageTab.tsx` upstream moves `hasRenderableUsage` out of a grouped import into its own `import { hasRenderableUsage } from '../../accounts/usage/usage-selectors'` line, and the fork's cherry-pick neither removes it from the grouped import nor adds that line.
 
 **Gotchas**:
+
 - On a fresh upstream base at or after `89e214cfd94`, skip all five: they are already there. On an older base, cherry-pick in the table order.
 - These files differ from `upstream/main` today. That is later upstream work (e.g. #55766, #57452, #61094, #63369, #67739 on `AntigravitySwitcherMenu.tsx`, `service-antigravity-accounts.ts`, `antigravity-usage-credential-gate.ts`); `git log e3dcf67900e..main` shows only the cherry-pick touching them on the fork side. Take upstream's version on merge.
 - Fork commits later in this area (§2, §4) edit the same files (`service-state.ts`, `status-bar-defaults.ts`, `client-ui-status-bar-params.ts`, `MobileHomeUsageTab.tsx`), so apply them after these.
@@ -51,6 +54,7 @@ Per-commit notes:
 **Why**: Commit `4586b42da2a`: read the DeepSeek balance "through the DeepSeek Harness sign-in, falling back to DEEPSEEK_API_KEY on the official endpoint"; "balance-only handling is scoped to readings with no usage windows so other providers are unchanged."
 
 **How**:
+
 - Fetcher `src/main/rate-limits/providers/dsh/`:
   - `dsh-usage-credentials.ts` `readDshUsageCredentials()` reads DSH's local credential file under `getDshHome()` (from upstream `src/main/dsh/hook-settings.ts`), YAML-parsed with zod. It reads only two entries: the account record `deepseek-account-platform/default` (a `grant` with `payload.token` and `issuer`, origin `https://platform.deepseek.com`) and the ref `DEEPSEEK_API_KEY`. The secret stays in that file / env var; nothing is stored by Orca.
   - `dsh-usage-fetcher.ts` `fetchDshRateLimits()`: signed-in account → platform wallet endpoint; else API key → `GET https://api.deepseek.com/user/balance`. Unavailable → error text "DeepSeek usage is unavailable. Sign in to DeepSeek Harness (`dsh`) or set DEEPSEEK_API_KEY, then refresh usage."
@@ -75,11 +79,13 @@ Per-commit notes:
 **Why**: Commit `3f6e7bc363a` states the behaviour only. Reason not recorded beyond that.
 
 **How**:
-- `src/shared/fork-bots/chat-usage-summary.ts`: `chatAgentUsageSlot(agent)` maps agent id → `RateLimitState` slot (`claude|codex|antigravity|grok|cursor|kimi`, else null); `chatUsageSummary(limits)` joins session/weekly/monthly windows as `formatWindowLabel(windowMinutes) + round(usedPercent)%` with ` · `.
+
+- `src/shared/fork-bots/chat-usage-summary.ts`: `chatAgentUsageSlot(agent)` maps agent id → `RateLimitState` slot (`claude|codex|antigravity|grok|cursor|kimi`, else null); `chatUsageSummary(limits)` joins session/weekly/monthly windows as `formatWindowLabel(windowMinutes) + round(usedPercent)%` with `·`.
 - Desktop: `NativeChatComposerDetails.tsx` `useChatUsageSummary()` reads `useForkChatComposerContext()`, only for `target.kind === 'local'` (a remote host's usage is not read here), from `state.rateLimits[slot]`; label key `usageLabel` "{{provider}} usage {{summary}}" in `fork-en.json`.
 - Mobile: `mobile/src/fork-bots/use-mobile-chat-usage-summary.ts` `useMobileChatUsageSummary`, rendered in `MobileChatProjectFooter.tsx`; agent passed via `mobile-fork-chat-context.tsx`; copy in `mobile/src/i18n/locales/en.json`.
 
 Per-commit notes:
+
 - `3f6e7bc363a`: adds `chat-usage-summary.ts` and renders the chat provider's usage windows after the project line under the composer on desktop and phone.
 
 **Tests**: None added.
@@ -97,6 +103,7 @@ Per-commit notes:
 **Why**: Commit `98c59287ac2`: Home stays mounted under Settings and keeps each computer's usage stream, so it publishes its computers, states and totals for the screen, which reads the streamed usage from the query cache. Why move it at all: Reason not recorded.
 
 **How**:
+
 - Route `mobile/app/usage.tsx` (default export `MobileUsageScreen`), registered in `mobile/app/_layout.tsx` as `<Stack.Screen name="usage" options={{ headerShown: false }} />`.
 - `mobile/src/settings/mobile-settings-menu-items.ts`: item `id: 'usage'`, label `settings.menuItems.usage`, `onPress: () => push('/usage')`.
 - `mobile/src/home/usage/home-usage-facts.ts`: `publishHomeUsageFacts({ hosts, connectedHosts, hostStates, hostLastConnected, stats })` / `useHomeUsageFacts()`, a small module store; `MobileHomeScreen.tsx` publishes from a `useEffect`.
@@ -117,6 +124,7 @@ Per-commit notes:
 **Why**: Commit `25dff57c807`: the shared `artifacts.list` also accepts an API URL and a token, "which a phone has no reason to send"; `mobileList` takes only a cursor. `1bb2a174505`: send only the fields the phone lists rather than whatever the cloud reply holds.
 
 **How**:
+
 - `src/shared/rpc-contract/artifacts/artifacts-params.ts`: `MobileListOptions` (`cursor` optional); catalog entry in `rpc-params-catalog.generated.ts` (regenerate, don't hand-edit).
 - `src/main/runtime/rpc/methods/artifacts/artifacts.ts`: `defineMethod({ name: 'artifacts.mobileList', permission: 'workspace', params: MobileListOptions })` calling `runtime.listArtifacts({ cursor })`, then mapping each item to `{ artifact: { slug, title, originalFileName, updatedAt }, shareUrl }`.
 - Allowed for phones in `runtime-rpc-mobile-paired-desktop-methods.ts`.
@@ -153,6 +161,7 @@ Per-commit notes:
 **Why**: Commit `ed6567022f0` states the feature. `0a46cc106ae`: the first version ran synchronous SQLite and fs reads on main, "which the main-blocking ratchets reject", so the scan moved to the existing foreign SQLite reader worker.
 
 **How**:
+
 - Row parsing `src/main/artifacts/chat-artifacts/chat-artifact-publish-result.ts`: `readChatArtifactPublish(sessionId, payloadJson)` accepts a journal `tool-call` row named `Artifact` whose output head starts `Published|Republished|Created|Updated`, extracts only links matching `https://claude.ai/(code/)?artifact/<8-64 id chars>`, title from `input.title` or the file name; `newestDistinctChatArtifacts()` dedupes.
 - Worker reader `src/main/foreign-sqlite-readers/readers/chat-published-artifacts.ts`: incremental scan of `journal_items` (`kind = 'tool-call'`, `rowid > last`), restarts if the journal was rebuilt/rewound (identity mark of the last row), looks up chat name via `json_extract(record_json, '$.conversationName')`. Request kind `chatPublishedArtifacts` in `foreign-sqlite-reader-protocol.ts`, dispatched in `foreign-sqlite-reader-dispatch.ts`, client in `foreign-sqlite-reader-client.ts`, reply validation in `chat-published-artifacts-result.ts` (`ChatArtifactIndexState`, `ChatArtifactListing`).
 - Main side `chat-published-artifact-index.ts`: `listChatPublishedArtifacts(dbPath = journalDomainDatabasePath(getProfileUserDataPath()))` keeps `state` across worker idle restarts and coalesces concurrent calls (`inFlight`). `artifacts.ts` `readChatArtifactsForPhone()` lazy-imports it, never throws (returns `[]`), and the handler uses `Promise.allSettled` so the reply carries `chatArtifacts` on `ok`, non-ok and `failed` (`message: 'Orca Cloud artifacts could not be listed.'`). Chat artifacts ride the first page only.
@@ -175,6 +184,7 @@ Per-commit notes:
 **Why**: Commit `42c2a9701d6`; code comment: "A worker's chat is driven by its bot or parent agent, so the person gets no composer there."
 
 **How**:
+
 - Desktop: `src/renderer/src/components/fork-bots/WorkerChatNote.tsx` `WorkerChatNote`; `NativeChatStructuredSession.tsx` computes `workerChat` and passes it to `NativeChatStructuredDockFooter.tsx`, which renders the note instead of the composer. `NativeChatResolvedView.tsx` (terminal-backed chat view) hides the composer when `selectVisibleAgentOrchestration(s)[paneKey] !== undefined`.
 - Mobile: `mobile/src/fork-bots/MobileWorkerChatNote.tsx`, used in `MobileNativeChatView.tsx`; `mobile-worker-auto-close.ts` `isMobileWorkerChat`.
 - Copy: `fork-en.json`, mobile `en.json`.
@@ -194,6 +204,7 @@ Per-commit notes:
 **Why**: `8f3c467dde1`: a worker "takes its instructions from the bot that runs it, not from a person"; the host's worker record "outlives the dispatch and a restart". `f12d5f76b9f` (from an adversarial review): background runs still got a row while their agent ran because the check sat behind the "agent not running" gate; `threadGoal` must be refused; reads and the fixed Continue must be allowed; a person's send must never create the orchestration database.
 
 **How**:
+
 - `src/main/runtime/orchestration/workers/worker-chat-read-only.ts`: `SENDS_WORDS` = `agentSession.send`, `agentSession.queuedMessageSend`, `agentSession.queuedMessageUpdate`, `agentSession.conversationCommand`, `agentSession.threadGoal`, `agentSession.rewind`. `assertNotTypingIntoWorker(request, context, isWorker)` skips agent callers (`isAgentRpcCaller`) and `continuesAfterUsageLimit(params)` (single text block equal to `NATIVE_CHAT_USAGE_LIMIT_CONTINUE_MESSAGE` with `usageLimitContinuationOfTurnItemId`), uses `namedSessions(params)` from `assistant-chat-inbox.ts` (exported for this), throws `WORKER_CHAT_REFUSAL` ("worker_chat_read_only: ...").
 - Hook: `src/main/runtime/rpc/rpc-call-context.ts` `finishAssistantGuards()` calls it after the assistant guards, with `isWorker = resolveStructuredWorkerIdentityForSession(sessionId, context.runtime.getExistingOrchestrationDb()) !== null` (existing DB only).
 - RPC `orchestration.workerAutoClose` (upstream method in `worker-keep-open.ts`) now also returns `worker: boolean` when called with `sessionId`. Shared reader `readWorkerChatReply()` in `src/shared/orchestration/workers/worker-auto-close.ts`. Clients: renderer `useHostWorkerChat(target, sessionId)` in `src/renderer/src/runtime/agent-orchestration/worker-auto-close.ts` (`NativeChatStructuredSession` uses `useHostWorkerChat(...) || liveWorker`); mobile `useMobileWorkerChatKnown` in `mobile-worker-auto-close.ts`.
@@ -214,6 +225,7 @@ Per-commit notes:
 **Why**: From the commit message: "Recents, All chats and menu search leave out workers, using a durable worker flag the host now sets on agent rows (read-only lookups; owned worker terminals only)." Code comments add that the reads must be read-only because "a listing must never register a released worker again", and that a user's own terminal handed a Dispatch, or a new process in a settled worker's pane, is not a worker.
 
 **How**:
+
 - Contract: `src/shared/worktree/catalog/runtime-worktree-contracts.ts`, type `RuntimeWorktreeAgentRow`, gains optional `worker?: true` after `parentPaneKey`. Old hosts omit it, so clients must treat absence as "not known to be a worker".
 - New read-only identity lookup: `src/main/runtime/orchestration/terminal-authority/structured-sessions/structured-worker-identity-read.ts` exports `readStructuredWorkerIdentityForSession(sessionId, db)`. It mirrors upstream's `resolveStructuredWorkerIdentityForSession` but never registers: it checks `structuredWorkerIdentities.getBySessionId(sessionId)`, then the canonical root (`canonicalOrcaSessionId` when `isOrcaSessionId`), then the durable row via `db.getWorkerTerminalResourceByProcessIncarnation(structuredWorkerProcessIncarnation(root))`, converted with `structuredWorkerIdentityFromRow` without adding it to the registry.
 - New store query: `src/main/runtime/orchestration/db/worker-terminal/worker-terminal-resource-store.ts` adds `getWorkerTerminalResourceByPaneKey(paneKey)` (newest row on the pane by `updated_at`, because the pane key follows a terminal across a handle remint), listed in `WorkerTerminalResourceStoreMethods` and attached in `attachWorkerTerminalResourceStore`.
@@ -256,11 +268,13 @@ Per-commit notes:
 **Why**: Commit `6cf66411866` (plan items 10 and 9).
 
 **How**:
+
 - `src/main/fork-assistant/assistant-worker-fence.ts`: `ASSISTANT_WORKER_HOME_ONLY`; `startsWorkerElsewhere(params)` (flags `on`, `terminal`, `crossStoreParent`, `adoptTaskId`, or `worktree` `new-child`/`new-top-level`); `assistantStarting(forkCaller, callerSession, bots)` returns the home workspace (null for owner or verified owner turn); `followsUpOwnWorkerChat`; `assertAssistantWorkerPlacement` throws `OrchestrationError('forbidden', ...)`. Called from `local-worker-start-dispatch.ts` `createLocalWorkerStartDispatch`.
 - `assistant-not-coding.ts`: removes `orchestration.workerStart` from the refused list, adds `agent.launchReplay`, `terminal.createAgentSession`, `terminal.ensureAgentSession`, `orchestration.federationAttachStart`, `terminal.split`, `agentTeams.prepareLaunch`, `agentTeams.tmuxCompat`; refuses any `TYPES_INTO_CHAT` method naming a non-assistant session; checks `startsWorkerElsewhere` before routing. `TYPES_INTO_CHAT` exported from `assistant-chat-inbox.ts`. Rules text in `assistant-rules.ts` rewritten accordingly.
 - Phone open: `src/main/bots/bot-chat-caller-tab.ts` `showBotChatToCaller(context, bot, sessionId)` (paired-device, non-agent callers only; republishes via `showBotSessionTab` if needed; never fails the call), used in `bots.ts` and `bots-kickoff.ts`. `apply-mobile-session-tab-navigation.ts` awaits delivery of the created tab with `CREATED_TAB_DELIVERY_BUDGET_MS = 2_000`; `session-tabs-change-publication.ts` returns the delivery promise. Mobile: `use-mobile-structured-session-opening.ts` outcome `'unreachable'` with `retriesUnreachable`; `use-notification-pane-navigation.ts` retries.
 
 Per-commit notes:
+
 - `6cf66411866`: adds `assistant-worker-fence.ts`, lets Willy start keep-open worker chats only in its home, fences chat-typing commands, and delivers new bot chat tabs to the calling phone before the reply.
 
 **Tests**: `src/main/fork-assistant/assistant-not-coding.test.ts`.
