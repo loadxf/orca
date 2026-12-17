@@ -101,12 +101,16 @@ function closeWaitingCopies(store: ForkStore, ask: AssistantAsk, outcome: string
   }
 }
 
+/** Where the owner answers an ask: the assistant's Home in the right sidebar lists every waiting ask
+ *  with Approve and Decline. The chat holds only a line, so each notice names this place and the ask. */
+export const ASK_ANSWER_PLACE = `in Orca: open the assistant's Home in the right sidebar and press Approve or Decline under "Waiting for your OK"`
+
 export function heldMessage({ ask, repeat }: QueuedAsk): string {
   if (repeat === 'declined') {
     return `Not done: your owner declined this (${ask.id}) in the last day. Don't do it another way; ask them in chat if it still matters.`
   }
   if (repeat === 'waiting') {
-    return `Not done yet: this is already waiting for your owner's OK as ${ask.id}. Don't retry it or do it another way.`
+    return `Not done yet: this is already waiting for your owner's OK as ${ask.id}. Your owner answers it ${ASK_ANSWER_PLACE}. Don't retry it or do it another way.`
   }
   if (repeat === 'running') {
     return `Your owner already approved ${ask.id}. Orca is handling it. Don't retry it.`
@@ -114,7 +118,7 @@ export function heldMessage({ ask, repeat }: QueuedAsk): string {
   if (repeat === 'interrupted') {
     return `${ASK_CHECK_OUTCOME} Do not repeat ${ask.id} or do it another way.`
   }
-  return `Not done yet: your owner approves this first. Orca queued it as ${ask.id} ("${ask.summary}") and will note their answer in this chat. Don't retry it or do it another way.`
+  return `Not done yet: your owner approves this first. Orca queued it as ${ask.id} ("${ask.summary}"). Your owner answers it ${ASK_ANSWER_PLACE}. Orca will note their answer in this chat. Don't retry it or do it another way.`
 }
 
 /** Stores a new ask, or returns the waiting or recently declined one for the same thing. */
