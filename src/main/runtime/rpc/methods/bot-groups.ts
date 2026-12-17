@@ -11,7 +11,9 @@ import {
 } from '../../../../shared/bots/bot-group'
 import { runtimeBotGroups } from '../../../bots/bot-group-runtime'
 import { defineMethod, type RpcContext } from '../core'
-import { forkProjectRoomEdit } from '../../../fork-bots/fork-project-room-guard'
+import { forkProjectRoomDelete } from '../../../fork-bots/fork-project-room-guard'
+import { forkProjectRoomUpdate } from '../../../fork-bots/fork-project-room-update'
+import { withProjectRooms } from '../../../fork-bots/fork-project-room-listing'
 import { pairedDeviceCountsAsOwner } from '../../../fork-pairing/owner-caller'
 import { forkCallerOf } from '../../../fork-bots/fork-caller'
 import {
@@ -69,7 +71,9 @@ export const BOT_GROUP_METHODS = [
     permission: 'workspace',
     params: null,
     handler: (_params, { runtime }) => ({
-      groups: runtime.bots.enabled() ? runtimeBotGroups(runtime).store.listing() : []
+      groups: runtime.bots.enabled()
+        ? withProjectRooms(runtime, runtimeBotGroups(runtime).store.listing())
+        : []
     })
   }),
   defineMethod({
@@ -89,8 +93,10 @@ export const BOT_GROUP_METHODS = [
     handler: async (params, context) => {
       const beforeEffect = localGroupMutation(context, 'bots.groups.update', params.groupId)
       assertRemoteRosterCaller(context, params.remoteBots)
-      forkProjectRoomEdit(context.runtime, { kind: 'update', ...params })
-      return { group: await runtimeBotGroups(context.runtime).update(params, beforeEffect) }
+      const projectRoom = await forkProjectRoomUpdate(context, params, beforeEffect)
+      return {
+        group: projectRoom ?? (await runtimeBotGroups(context.runtime).update(params, beforeEffect))
+      }
     }
   }),
   defineMethod({
@@ -175,7 +181,7 @@ export const BOT_GROUP_METHODS = [
     params: BotGroupDelete,
     handler: async (params, context) => {
       const beforeEffect = localGroupMutation(context, 'bots.groups.delete', params.groupId)
-      forkProjectRoomEdit(context.runtime, { kind: 'delete', groupId: params.groupId })
+      forkProjectRoomDelete(context.runtime, params.groupId)
       await runtimeBotGroups(context.runtime).delete(params.groupId, beforeEffect)
       return { deleted: true }
     }

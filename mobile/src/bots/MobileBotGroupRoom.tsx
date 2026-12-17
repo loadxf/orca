@@ -1,6 +1,7 @@
 import { botFailureMessage } from './bot-failure-message'
 import { MobileBotGroupTranscript } from './MobileBotGroupTranscript'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
+import { botGroupRepliesName } from './bot-group-replies-name'
 import { MobileBotGroupReader } from './MobileBotGroupTurns'
 import { useCallback, useMemo, useState } from 'react'
 import { Keyboard, Pressable, Text, View } from 'react-native'
@@ -129,6 +130,7 @@ export function MobileBotGroupRoom({
       hostCapabilities?.includes(BOTS_GROUP_ATTACHMENTS_RUNTIME_CAPABILITY) === true,
       setError
     )
+  const replies = t('bots.groups.repliesValue', 'Replies: {{value0}}', { value0: audience })
   const dictation = useMobileBotGroupDictation({
     client,
     connected,
@@ -289,14 +291,10 @@ export function MobileBotGroupRoom({
               // The row's free width, so a long name truncates on the +'s line instead of wrapping.
               <View style={styles.repliesSlot}>
                 <ModelPill
-                  primary={t('bots.groups.repliesValue', 'Replies: {{value0}}', {
-                    value0: audience
-                  })}
+                  primary={replies}
                   warning={false}
-                  accessibleName={t('bots.groups.repliesValue', 'Replies: {{value0}}', {
-                    value0: audience
-                  })}
-                  disabled={!group || !connected}
+                  accessibleName={botGroupRepliesName(t, audience, Boolean(group?.projectRoom))}
+                  disabled={!group || !connected || group.projectRoom !== undefined}
                   onPress={() => {
                     setMenu('replies')
                     // The tap kept the field focused, so the sheet closes the keyboard itself.
@@ -350,7 +348,8 @@ export function MobileBotGroupRoom({
             onPress: () => void startThread()
           },
           onManageMembers: () => setMenu('members'),
-          onDelete: group && connected ? () => setMenu('delete') : null
+          // A project's room goes when its project has no bots, not by hand.
+          onDelete: group && connected && !group.projectRoom ? () => setMenu('delete') : null
         })}
         onClose={() => setMenu(null)}
       />

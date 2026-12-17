@@ -1,5 +1,5 @@
 import { botErrorText } from './bot-presentation'
-import { translate } from '@/i18n/i18n'
+import { forkRefusalText } from '../fork-bots/use-fork-bots-settings'
 import { botRefKey } from '@/lib/bot-hosts'
 import { callBotGroupRpc } from '@/lib/bot-group-rpc'
 import { useTranslate } from '@/i18n/use-translate'
@@ -16,7 +16,6 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useBots } from '@/lib/bot-catalog'
-import { openBotGroup } from '@/lib/bot-group-catalog'
 import { refreshBotGroups } from '@/lib/bot-group-list'
 import type { BotGroup } from '../../../../shared/bots/bot-group'
 import type { Bot } from '../../../../shared/bot-types'
@@ -35,34 +34,44 @@ import {
 import {
   BOT_GROUP_NAME_MAX_LENGTH,
   botGroupMissing,
-  botGroupNameSuggestion,
   botGroupPickOrder,
-  botGroupUnchanged
+  botGroupUnchanged,
+  projectRoomPick
 } from '../../../../shared/bots/bot-group-pick'
 import { useBotGroupDelete } from './use-bot-group-delete'
-import { toast } from 'sonner'
+import { missingText, openCreatedGroup, suggestGroupName } from './bot-group-members-dialog-copy'
+import {
+  BotGroupProjectRoomAdds,
+  BotGroupProjectRoomNotes,
+  IN_PROJECT_NOTE_ID,
+  useProjectLabel
+} from './BotGroupProjectRoomNotes'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
-import { useIsForkProjectRoom } from '../fork-bots/use-fork-project-rooms'
-import { ForkProjectRoomMembersNote } from '../fork-bots/ForkProjectRoomMembersNote'
+import { MAX_PROJECT_BOTS } from '../../../../shared/fork-bots/fork-bots-settings-types'
 
 type MembersDialogProps = { group?: BotGroup; onClose: () => void }
 
-/** A project's room (fork) has no member controls of its own: its project's settings set them. */
+/** A project's room (fork) takes bots from here as additions to its project; its project's settings
+ *  remove them. Its host says it is one (`group.projectRoom`), whichever computer's window this is. */
 export function BotGroupMembersDialog(props: MembersDialogProps): React.JSX.Element {
-  const projectRoom = useIsForkProjectRoom(props.group?.id)
-  return props.group && projectRoom ? (
-    <ForkProjectRoomMembersNote group={props.group} onClose={props.onClose} />
-  ) : (
-    <GroupMembersDialog {...props} />
-  )
+  // A room's draft is judged against the room it was made from: a live refresh of the room never
+  // moves the draft's baseline or revision, so a member removed meanwhile is not taken back.
+  const [opened] = useState(props.group)
+  return <GroupMembersDialog {...props} group={opened?.projectRoom ? opened : props.group} />
 }
 
 function GroupMembersDialog({ group, onClose }: MembersDialogProps): React.JSX.Element {
   const t = useTranslate()
   const listedBots = useBots()
+  const projectRoom = group?.projectRoom !== undefined
+  const project = useProjectLabel(group?.projectRoom?.projectName ?? null)
   // A room on this computer can also hold bots on paired computers; a paired server's room holds
-  // only that server's bots. A paired web window's bots all live on its one server.
-  const canMix = !isPairedWebClientWindow() && (!group || group.hostId === LOCAL_EXECUTION_HOST_ID)
+  // only that server's bots. A paired web window's bots all live on its one server. A project's
+  // room holds this computer's bots only.
+  const canMix =
+    !projectRoom &&
+    !isPairedWebClientWindow() &&
+    (!group || group.hostId === LOCAL_EXECUTION_HOST_ID)
   // In a room here, a remote member whose computer isn't listed now still shows, so it can be
   // removed. Elsewhere (another computer's room, a paired web window) the remote roster isn't shown.
   const allBots = useMemo(
@@ -117,8 +126,12 @@ function GroupMembersDialog({ group, onClose }: MembersDialogProps): React.JSX.E
   const elsewhere = (bot: Bot) =>
     canMix ? !mixable(bot.hostId) : pickHost !== null && bot.hostId !== pickHost
   const someElsewhere = shownBots.some(elsewhere)
+  const { added, full } = projectRoomPick(savedKeys, selected, MAX_PROJECT_BOTS)
   const toggle = (bot: Bot) => {
     const key = botRefKey(bot)
+    if (projectRoom && (savedKeys.includes(key) || (full && !selected.includes(key)))) {
+      return
+    }
     const on = selected.includes(key)
     setSelected(on ? selected.filter((x) => x !== key) : [...selected, key])
     setPopped(on ? null : key)
@@ -126,6 +139,7 @@ function GroupMembersDialog({ group, onClose }: MembersDialogProps): React.JSX.E
   const renderMember = (bot: Bot, hostLabel?: string) => {
     const key = botRefKey(bot)
     const unavailable = elsewhere(bot)
+    const locked = projectRoom && savedKeys.includes(key)
     return (
       <BotGroupMemberRow
         key={key}
@@ -133,8 +147,13 @@ function GroupMembersDialog({ group, onClose }: MembersDialogProps): React.JSX.E
         purpose={purposes.get(key) ?? null}
         on={!unavailable && selected.includes(key)}
         pop={!unavailable && popped === key}
-        disabled={saving || unavailable}
-        describedBy={unavailable ? 'bot-group-same-computer' : undefined}
+        disabled={
+          saving || unavailable || locked || (projectRoom && full && !selected.includes(key))
+        }
+        describedBy={
+          unavailable ? 'bot-group-same-computer' : locked ? IN_PROJECT_NOTE_ID : undefined
+        }
+        lockedLabel={locked ? t('fork.bots.projectRoom.inProject', 'In project') : undefined}
         showHost={group !== undefined && manyHosts}
         hostLabel={hostLabel}
         compact={!group}
@@ -157,7 +176,8 @@ function GroupMembersDialog({ group, onClose }: MembersDialogProps): React.JSX.E
           ? remoteRoster(order, allBots, group)
           : undefined
       const roster = {
-        name: name.trim(),
+        // A room's name goes only when it was edited, so a rename made elsewhere is not undone.
+        ...(!projectRoom || name.trim() !== group?.name ? { name: name.trim() } : {}),
         botIds: local.map((bot) => bot.id),
         // Sent only where a room spans computers, so a same-computer room's call is as before.
         ...(spans && remoteBots ? { remoteBots } : {})
@@ -173,7 +193,7 @@ function GroupMembersDialog({ group, onClose }: MembersDialogProps): React.JSX.E
         openCreatedGroup(saved)
       }
     } catch (error) {
-      setError(botErrorText(error))
+      setError(forkRefusalText(error) ?? botErrorText(error))
       setSaving(false)
     }
   }
@@ -221,9 +241,13 @@ function GroupMembersDialog({ group, onClose }: MembersDialogProps): React.JSX.E
               : t('bots.groups.newGroup', 'New group')}
           </DialogTitle>
           {group ? (
-            <DialogDescription>
-              {t('bots.groups.dialogDescription', 'Bots in a group share one room.')}
-            </DialogDescription>
+            projectRoom ? (
+              <BotGroupProjectRoomNotes project={project} />
+            ) : (
+              <DialogDescription>
+                {t('bots.groups.dialogDescription', 'Bots in a group share one room.')}
+              </DialogDescription>
+            )
           ) : null}
         </DialogHeader>
         {group ? (
@@ -318,99 +342,62 @@ function GroupMembersDialog({ group, onClose }: MembersDialogProps): React.JSX.E
             </p>
           ) : null}
         </div>
-        {removedDefault ? (
-          <p className="text-xs text-muted-foreground">
-            {t(
-              'bots.groups.removingDefault',
-              'Removing {{name}} changes Replies to Only when mentioned.',
-              { name: defaultName }
-            )}
-          </p>
-        ) : null}
-        {error ? (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        ) : null}
-        <DialogFooter
+        {/* In an edit the notes, error and buttons stay in view while a long list scrolls. */}
+        <div
           className={
-            group ? 'items-center' : 'shrink-0 flex-row flex-wrap items-center justify-end'
+            group ? 'sticky bottom-0 z-10 grid gap-2 bg-(--dialog-surface) pt-2' : 'contents'
           }
         >
-          {group ? (
-            <Button
-              variant="ghost-destructive"
-              size="sm"
-              className="mr-auto"
-              disabled={saving}
-              onClick={() =>
-                void deleteGroup(group).then((deleted) => {
-                  if (deleted) {
-                    onClose()
-                  }
-                })
-              }
-            >
-              {t('bots.groups.deleteGroup', 'Delete group')}
-            </Button>
+          {removedDefault ? (
+            <p className="text-xs text-muted-foreground">
+              {t(
+                'bots.groups.removingDefault',
+                'Removing {{name}} changes Replies to Only when mentioned.',
+                { name: defaultName }
+              )}
+            </p>
           ) : null}
-          {missing ? (
-            <span className="mr-auto text-xs text-muted-foreground">{missing}</span>
+          {projectRoom ? (
+            <BotGroupProjectRoomAdds project={project} added={added.length} full={full} />
           ) : null}
-          {group ? (
-            actions
-          ) : (
-            <div className="ml-auto flex max-w-full items-center gap-2">{actions}</div>
-          )}
-        </DialogFooter>
+          {error ? (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          ) : null}
+          <DialogFooter
+            className={
+              group ? 'items-center' : 'shrink-0 flex-row flex-wrap items-center justify-end'
+            }
+          >
+            {group && !projectRoom ? (
+              <Button
+                variant="ghost-destructive"
+                size="sm"
+                className="mr-auto"
+                disabled={saving}
+                onClick={() =>
+                  void deleteGroup(group).then((deleted) => {
+                    if (deleted) {
+                      onClose()
+                    }
+                  })
+                }
+              >
+                {t('bots.groups.deleteGroup', 'Delete group')}
+              </Button>
+            ) : null}
+            {missing ? (
+              <span className="mr-auto text-xs text-muted-foreground">{missing}</span>
+            ) : null}
+            {group ? (
+              actions
+            ) : (
+              <div className="ml-auto flex max-w-full items-center gap-2">{actions}</div>
+            )}
+          </DialogFooter>
+        </div>
       </DialogContent>
     </Dialog>
   )
-}
-
-/** Opens a group just made. It exists now, so a failed open is a toast with Retry: pressing
- *  Create again would make a second group. */
-function openCreatedGroup(group: BotGroup): void {
-  void openBotGroup(group).catch((error: unknown) =>
-    toast.error(
-      translate('bots.groups.createdNotOpened', 'Created “{{name}}”, but couldn’t open it.', {
-        name: group.name
-      }),
-      {
-        id: `bot-group-open:${group.id}`,
-        description: botErrorText(error),
-        // Time to read which computer and reach Retry.
-        duration: 10000,
-        action: {
-          label: translate('bots.groups.retryOpen', 'Retry'),
-          onClick: () => openCreatedGroup(group)
-        }
-      }
-    )
-  )
-}
-
-/** The shared suggestion, in this client's words. */
-export function suggestGroupName(names: readonly string[]): string | null {
-  const suggestion = botGroupNameSuggestion(names)
-  if (!suggestion) {
-    return null
-  }
-  const text =
-    suggestion.key === 'suggestTwo'
-      ? translate('bots.groups.suggestTwo', '{{a}} & {{b}}', suggestion.values)
-      : suggestion.key === 'suggestThree'
-        ? translate('bots.groups.suggestThree', '{{a}}, {{b}} & {{c}}', suggestion.values)
-        : translate('bots.groups.suggestMore', '{{a}}, {{b}} & {{count}} more', suggestion.values)
-  return text.slice(0, BOT_GROUP_NAME_MAX_LENGTH)
-}
-
-function missingText(missing: ReturnType<typeof botGroupMissing>): string | null {
-  return missing === 'pickTwo'
-    ? translate('bots.groups.pickTwo', 'Pick 2 or more bots')
-    : missing === 'pickOne'
-      ? translate('bots.groups.pickOne', 'Pick a bot')
-      : missing === 'nameIt'
-        ? translate('bots.groups.nameIt', 'Name the group')
-        : null
 }

@@ -17,6 +17,11 @@ export function readProjectRooms(store: ForkStore): ForkProjectRoom[] {
   })
 }
 
+/** The project a group is the room of, or null for any other group. */
+export function projectRoomOf(store: ForkStore, groupId: string): ForkProjectRoom | null {
+  return readProjectRooms(store).find((room) => room.groupId === groupId) ?? null
+}
+
 export function writeProjectRoom(store: ForkStore, room: ForkProjectRoom): void {
   store.write(PROJECT_ROOM_KIND, room.projectId, { groupId: room.groupId }, room.projectId)
 }

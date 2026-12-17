@@ -98,6 +98,45 @@ async function syncProjectRoom(
   })
 }
 
+// One project's room is brought in step one pass at a time, so two passes never race to update the same
+// group. Different projects do not wait on each other.
+const projectChains = new Map<string, Promise<void>>()
+
+function inProjectOrder(projectId: string, work: () => Promise<void>): Promise<void> {
+  const result = (projectChains.get(projectId) ?? Promise.resolve()).then(work)
+  const tail = result.catch(() => undefined)
+  projectChains.set(projectId, tail)
+  void tail.then(() => {
+    if (projectChains.get(projectId) === tail) {
+      projectChains.delete(projectId)
+    }
+  })
+  return result
+}
+
+/** Brings one project's room in step with its settings now, and says if it could not. Unlike the
+ *  background pass, a failure is the caller's: it must not report the room as updated. */
+export function syncProjectRoomNow(groups: BotGroupRuntime, projectId: string): Promise<void> {
+  const settings = forkSettingsIfReady(groups.runtime)
+  if (!settings) {
+    return Promise.reject(new Error('Project settings are not ready yet.'))
+  }
+  return syncInOrder(groups, settings.store, settings.catalog, projectId)
+}
+
+/** The room is read when its turn comes, so a pass that waited behind another sees the room that one made. */
+function syncInOrder(
+  groups: BotGroupRuntime,
+  store: ForkStore,
+  catalog: ForkBotsHost,
+  projectId: string
+): Promise<void> {
+  return inProjectOrder(projectId, () => {
+    const room = readProjectRooms(store).find((entry) => entry.projectId === projectId)
+    return syncProjectRoom(groups, store, catalog, projectId, room?.groupId ?? null)
+  })
+}
+
 /** Every project that has bots or a room, once. One project's failure does not stop the others. */
 async function syncProjectRooms(groups: BotGroupRuntime): Promise<void> {
   const settings = forkSettingsIfReady(groups.runtime)
@@ -115,7 +154,7 @@ async function syncProjectRooms(groups: BotGroupRuntime): Promise<void> {
   ])
   for (const projectId of projectIds) {
     try {
-      await syncProjectRoom(groups, store, catalog, projectId, rooms.get(projectId) ?? null)
+      await syncInOrder(groups, store, catalog, projectId)
     } catch (error) {
       console.warn('[fork-project-rooms] could not bring a project room in step', projectId, error)
     }

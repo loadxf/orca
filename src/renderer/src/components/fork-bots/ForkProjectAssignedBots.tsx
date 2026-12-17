@@ -6,7 +6,7 @@ import { Checkbox } from '../ui/checkbox'
 import { BotAvatar } from '../bots/BotAvatar'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
 import { MAX_PROJECT_BOTS } from '../../../../shared/fork-bots/fork-bots-settings-types'
-import { currentForkBotsSettings, writeForkBotsSetting } from './use-fork-bots-settings'
+import { writeForkBotsSetting } from './use-fork-bots-settings'
 
 type Toggle = { botId: string; on: boolean }
 
@@ -26,9 +26,10 @@ export function ForkProjectAssignedBots({
 }): React.JSX.Element {
   const t = useTranslate()
   const bots = useHostBots(LOCAL_EXECUTION_HOST_ID)
-  // Toggles not yet answered show on top of the host's list. Writes go in order, each applying its
-  // toggle to the list the host last answered, so one that failed is not sent again by the next.
-  // Only bots this computer still has are sent. Kept per project: the page can switch projects.
+  // Toggles not yet answered show on top of the host's list. Each toggle goes to the host as that one
+  // bot's change, which the host applies to the list it holds: a change made elsewhere meanwhile, such
+  // as a bot added from the project's room, is kept, and one that failed is not sent again by the
+  // next. Kept per project: the page can switch projects.
   const [queue, setQueue] = useState<{ projectId: string; toggles: readonly Toggle[] }>({
     projectId,
     toggles: []
@@ -45,11 +46,9 @@ export function ForkProjectAssignedBots({
       toggles: [...(latest.projectId === projectId ? latest.toggles : []), entry]
     }))
     writes.current = writes.current
-      .then(() => {
-        const answered = currentForkBotsSettings()?.projects[projectId]?.botIds ?? assigned
-        const botIds = withToggles(answered, [entry]).filter((id) => live.has(id))
-        return writeForkBotsSetting('bots.fork.setProjectBots', { projectId, botIds })
-      })
+      .then(() =>
+        writeForkBotsSetting('bots.fork.setBotProject', { botId, projectId, assigned: on })
+      )
       .finally(() =>
         setQueue((latest) =>
           latest.projectId === projectId

@@ -15,7 +15,6 @@ import {
 import { toast } from 'sonner'
 import { BotAvatar } from './BotAvatar'
 import { AssistantNameTag } from '../fork-assistant/AssistantNameTag'
-import { useIsForkProjectRoom } from '../fork-bots/use-fork-project-rooms'
 
 export function BotGroupReplyPicker({
   group,
@@ -33,7 +32,7 @@ export function BotGroupReplyPicker({
   )
   const mode = group.replyMode
   // A project's room (fork): its leader answers, as the project's settings say.
-  const projectRoom = useIsForkProjectRoom(group.id)
+  const projectRoom = group.projectRoom !== undefined
   const label = formatBotGroupAudience(
     botGroupDraftAudience(draft, group, bots),
     group,

@@ -1,4 +1,5 @@
-import { botFailureMessage, botFailureOutdatedPeer } from './bot-failure-message'
+import { botFailureOutdatedPeer } from './bot-failure-message'
+import { botGroupRefusalText } from './bot-group-refusal'
 import { HostUpdateNotice } from '../host-update-notice/HostUpdateNotice'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { useState } from 'react'
@@ -23,8 +24,10 @@ import {
   botGroupMissing,
   botGroupNameSuggestion,
   botGroupPickOrder,
-  botGroupUnchanged
+  botGroupUnchanged,
+  projectRoomPick
 } from '../../../src/shared/bots/bot-group-pick'
+import { MAX_PROJECT_BOTS } from '../../../src/shared/fork-bots/fork-bots-settings-types'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
 import { useThemedStyles } from '../theme/themed-styles'
 
@@ -89,7 +92,15 @@ export function MobileBotGroupMembers({
       picked.map((bot) => bot.id)
     )
   const defaultId = group?.replyMode.kind === 'bot' ? group.replyMode.botId : null
+  // A project's room: its bots are the project's, so this only adds, and an add is the project's.
+  const projectRoom = group?.projectRoom
+  const projectLabel = projectRoom?.projectName || t('bots.groups.thisProject', 'this project')
+  const { added, full } = projectRoomPick(savedIds, selected, MAX_PROJECT_BOTS)
+  const locked = (id: string) => projectRoom !== undefined && savedIds.includes(id)
   const toggle = (id: string) => {
+    if (locked(id) || (full && projectRoom !== undefined && !selected.includes(id))) {
+      return
+    }
     setSelected((current) =>
       current.includes(id) ? current.filter((x) => x !== id) : [...current, id]
     )
@@ -106,14 +117,15 @@ export function MobileBotGroupMembers({
             await groupUpdate.request(client, {
               groupId: group.id,
               revision: group.revision,
-              name: name.trim(),
+              // A room's name is left out when unchanged: it is the room's own, and renamed apart.
+              ...(!projectRoom || name.trim() !== group.name ? { name: name.trim() } : {}),
               botIds
             })
           )
         : groupCreate.interpret(await groupCreate.request(client, { name: name.trim(), botIds }))
       onSaved(result.group)
     } catch (error) {
-      setError(botFailureMessage(error) ?? String(error))
+      setError(botGroupRefusalText(error, t))
       setOutdatedPeer(botFailureOutdatedPeer(error))
       setBusy(false)
     }
@@ -189,8 +201,26 @@ export function MobileBotGroupMembers({
               key={bot.id}
               title={bot.name}
               emphasis="content"
-              subtitle={purposes.get(bot.id)}
+              // A member the project holds says so, beside its purpose when it has one.
+              subtitle={
+                purposes.get(bot.id) ??
+                (locked(bot.id) ? t('bots.groups.inProject', 'In project') : undefined)
+              }
               subtitleLines={1}
+              subtitleNote={
+                locked(bot.id) && purposes.get(bot.id)
+                  ? { text: t('bots.groups.inProject', 'In project'), color: colors.textMuted }
+                  : undefined
+              }
+              accessibilityLabel={
+                locked(bot.id)
+                  ? t(
+                      'bots.groups.inProjectLabel',
+                      '{{name}}, already in the project. Remove it in Project Settings, under Bots.',
+                      { name: bot.name }
+                    )
+                  : undefined
+              }
               leading={
                 <MobileBotAvatar avatar={mobileBotAvatarSource(bot)} size={LIST_FACE_SLOT} />
               }
@@ -203,7 +233,7 @@ export function MobileBotGroupMembers({
               }
               checked={checked}
               accessibilityRole="checkbox"
-              disabled={busy}
+              disabled={busy || locked(bot.id) || (projectRoom !== undefined && full && !checked)}
               onPress={() => toggle(bot.id)}
             />
           )
@@ -234,6 +264,28 @@ export function MobileBotGroupMembers({
             )}
           </SettingsNote>
         </View>
+      ) : null}
+      {projectRoom ? (
+        <SettingsNote>
+          {added.length > 0
+            ? t(
+                'bots.groups.projectRoomAdds',
+                'Bots you add here are added to {{project}} for the whole project, not only this room. Remove bots or change who answers in Project Settings.',
+                { project: projectLabel }
+              )
+            : t(
+                'bots.groups.projectRoomNote',
+                'This is the room for {{project}}. Add bots here to add them to the whole project. Remove bots or change who answers in Project Settings.',
+                { project: projectLabel }
+              )}
+        </SettingsNote>
+      ) : null}
+      {projectRoom && full ? (
+        <SettingsNote>
+          {t('bots.groups.projectRoomFull', 'A project holds at most {{count}} bots.', {
+            count: MAX_PROJECT_BOTS
+          })}
+        </SettingsNote>
       ) : null}
       {missing ? <SettingsNote>{missing}</SettingsNote> : null}
       {defaultId && !selected.includes(defaultId) ? (

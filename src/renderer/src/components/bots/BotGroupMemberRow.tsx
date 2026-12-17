@@ -21,6 +21,7 @@ export function BotGroupMemberRow({
   hostLabel,
   compact,
   describedBy,
+  lockedLabel,
   onToggle
 }: {
   bot: Bot
@@ -34,6 +35,8 @@ export function BotGroupMemberRow({
   compact: boolean
   /** Why it can't be picked. */
   describedBy?: string
+  /** Shown instead of the computer: a member the room's project holds, which this cannot remove. */
+  lockedLabel?: string
   onToggle: () => void
 }): React.JSX.Element {
   return (
@@ -58,7 +61,13 @@ export function BotGroupMemberRow({
       on={on}
       pop={pop}
       indicator={compact ? 'checkbox' : 'badge'}
-      trailing={showHost ? <MemberHost hostId={bot.hostId} /> : null}
+      trailing={
+        lockedLabel ? (
+          <span className="shrink-0 text-xs text-muted-foreground">{lockedLabel}</span>
+        ) : showHost ? (
+          <MemberHost hostId={bot.hostId} />
+        ) : null
+      }
     />
   )
 }
