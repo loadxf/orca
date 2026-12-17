@@ -1,5 +1,4 @@
 import { editorContentIsReferenced } from '@/store/slices/editor/tabs/workspace-editor-files'
-import { createNonSecureContextUuid as createBrowserUuid } from '../../../../../../shared/identifiers/non-secure-context-uuid'
 import type { Tab } from '../../../../../../shared/workspace-layout/tab-groups/tab-types'
 import { useAppStore } from '../../../../store/index'
 import { needsSavePromptOnClose } from '@/store/slices/editor/buffers/editor-buffer-close-rule'
@@ -8,8 +7,6 @@ import { runAfterEditorFramesFlush } from '../../../../components/editor/save/fl
 import { closeTerminalTab } from '../../../../components/terminal/tab-lifecycle/terminal-tab-actions'
 import { closeWorkspaceBrowserTab } from '@/lib/browser/workspace/workspace-browser-tab-close'
 import { isEditorTabContentType } from '@/store/slices/editor/tabs/editor-tab-content-type'
-import { admitStructuredAgentSession } from '@/lib/agent-session/structured-agent-session-busy'
-import { useRunningTerminalCloseConfirmStore } from '@/store/slices/tabs/closing/running-terminal-close-confirm'
 import { isBotChatTab } from '@/components/bots/bot-workspace'
 
 export function createWorkspaceTabCloseCommands({
@@ -51,51 +48,12 @@ export function createWorkspaceTabCloseCommands({
     }
     const whenEmptied = opts?.whenEmptied ?? null
     if (item.contentType === 'agent-session') {
-      const close = () => {
-        const state = useAppStore.getState()
-        // Checked when the close runs, not only when it was asked for: a hostless Home locks once this
-        // app's records arrive, which can land while admission or a confirmation is still pending.
-        const live = state.unifiedTabsByWorktree[worktreeId]?.find((tab) => tab.id === item.id)
-        if (isBotChatTab(live ?? item, state)) {
-          return
-        }
-        if (state.closeUnifiedTab(item.id)) {
-          whenEmptied?.()
-        }
-      }
-      if (
-        !opts?.skipRunningProcessConfirm &&
-        useAppStore.getState().settings?.skipCloseTerminalWithRunningProcessConfirm !== true
-      ) {
-        void admitStructuredAgentSession(
-          worktreeId,
-          item,
-          'close',
-          (busy, attempt) =>
-            new Promise<void>((resolve) => {
-              const confirmed = () => {
-                try {
-                  if (attempt.current()) {
-                    close()
-                  }
-                } finally {
-                  resolve()
-                }
-              }
-              if (!busy) {
-                return confirmed()
-              }
-              useRunningTerminalCloseConfirmStore.getState().requestRunningTerminalCloseConfirm({
-                // Consent belongs to this attempt; a reused tab ID must not inherit its dialog.
-                terminalTabId: createBrowserUuid(),
-                copyKind: 'chat-agent',
-                onConfirm: confirmed,
-                onCancel: resolve
-              })
-            })
-        )
-      } else {
-        close()
+      // A closed chat only hides: main keeps its agent working, so nothing asks to stop it.
+      const state = useAppStore.getState()
+      // The live tab, not the caller's copy: a hostless Home locks once this app's records arrive.
+      const live = state.unifiedTabsByWorktree[worktreeId]?.find((tab) => tab.id === item.id)
+      if (!isBotChatTab(live ?? item, state) && state.closeUnifiedTab(item.id)) {
+        whenEmptied?.()
       }
       return
     }

@@ -4,6 +4,7 @@ import { hasStructuredAgentSessionLaunchCancellationTombstone } from '@/lib/agen
 import { markStructuredAgentSessionLaunchCancelled } from '@/lib/agent-session/launch/structured-agent-session-launch-cancel'
 import { forgetUnlistedCreatedChat } from '@/lib/agent-session/launch/pane/structured-agent-session-unlisted-created-chats'
 import { discardStructuredAgentSessionChatSends } from '@/lib/agent-session/launch/structured-agent-session-staged-prompt'
+import { dismissStructuredAgentSessionLaunchTab } from '@/lib/agent-session/launch/structured-agent-session-launch-dismissal'
 import { cancelPendingBotThreadChatClose } from '@/lib/agent-session/open/bot-thread-open-lifecycle'
 import { stopStructuredAgentSessionSends } from '@/components/native-chat/session/structured/delivery/structured-agent-session-message-sender'
 import {
@@ -15,6 +16,7 @@ import {
   recordWebSessionCloseIntent
 } from '../../web-session-tabs-sync/closing/web-session-close-intent'
 import type { WebSessionIntentOwner } from '../../web-session-tabs-sync/identity/web-session-intent-owner'
+import { hideChatOnOlderHost } from '../../web-session-tabs-sync/closing/older-host-hidden-chats'
 import { captureWebSessionIntentOwner } from '../../web-session-tabs-sync/identity/web-runtime-session-environment'
 import { forgetDirectlyOpenedChat } from '../../web-session-tabs-sync/tracking/directly-opened-chat-tabs'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
@@ -71,6 +73,8 @@ export function beginStructuredAgentSessionTabClose(args: {
   sessionId: string
   tabId?: string
   provisional: boolean
+  /** A person closed a launch still under way: it runs on, and its host keeps the chat hidden. */
+  keepsLaunch?: boolean
   layoutOwner: StructuredLaunchSlotOwner
   onError?: (error: unknown) => void
   /** Main dropped the tab before the host answered: a host still listing the chat shows it again. */
@@ -85,7 +89,10 @@ export function beginStructuredAgentSessionTabClose(args: {
     forgetDirectlyOpenedChat(args.target.environmentId, args.worktreeId, args.sessionId)
   }
   forgetUnlistedCreatedChat(args.worktreeId, args.sessionId)
-  if (args.provisional) {
+  if (args.keepsLaunch) {
+    // Its opening message rides with the create, so nothing unsent is withdrawn.
+    dismissStructuredAgentSessionLaunchTab(args.sessionId)
+  } else if (args.provisional) {
     markStructuredAgentSessionLaunchCancelled(
       args.worktreeId,
       args.sessionId,
@@ -104,7 +111,12 @@ export function beginStructuredAgentSessionTabClose(args: {
   const hostTabId = resolveStructuredSessionHostTabId(args.sessionId, args.tabId)
   // Hold close intent until a host frame omits the chat; pre-close frames would otherwise reappend it.
   recordWebSessionCloseIntent(intentOwner, args.worktreeId, hostTabId, Date.now())
-  void retireStructuredAgentSessionTab({ ...args, hostTabId }).then((hostTabClosed) => {
+  void retireStructuredAgentSessionTab({
+    ...args,
+    hostTabId,
+    dismiss: args.keepsLaunch === true,
+    hideHere: () => hideChatOnOlderHost(intentOwner, args.worktreeId, args.sessionId, hostTabId)
+  }).then((hostTabClosed) => {
     if (!hostTabClosed) {
       // The host may still have the chat: let its list show it again.
       clearWebSessionCloseIntent(intentOwner, args.worktreeId, hostTabId)

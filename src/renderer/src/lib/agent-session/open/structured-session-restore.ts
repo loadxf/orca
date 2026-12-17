@@ -19,6 +19,7 @@ import { runtimeTargetForOwnerEnvironment } from '@/runtime/rpc/targets/runtime-
 import { toRuntimeWorktreeSelector } from '@/runtime/rpc/targets/runtime-worktree-selector'
 import { refreshLocalStructuredSessionWorktreeTabs } from '@/runtime/local-structured-session-tabs-sync/inventory-refresh'
 import { isRuntimeCompatBlockError } from '@/runtime/rpc/compatibility/runtime-protocol-compat'
+import { releaseChatHiddenOnOlderHost } from '@/runtime/web-session-tabs-sync/closing/older-host-hidden-chats'
 
 export const STRUCTURED_SESSION_RESTORE_TIMEOUT_MS = 5_000
 
@@ -103,6 +104,22 @@ export async function revealStructuredSession(target: {
     return unreachableOpenFailure(error)
   }
   if (result?.ok === true) {
+    if (
+      host.kind === 'environment' &&
+      releaseChatHiddenOnOlderHost(host.environmentId, target.worktreeId, target.sessionId)
+    ) {
+      // The host never stopped listing it, so no new frame comes: apply the current one again.
+      // Lazy, like the tab close's re-read: frame application stays out of this module's graph.
+      await import('@/runtime/web-session-tabs-sync/inventory/web-runtime-session-snapshot')
+        .then(({ refreshWebRuntimeSessionTabsSnapshot }) =>
+          refreshWebRuntimeSessionTabsSnapshot(host.environmentId, target.worktreeId, {
+            acceptCurrentSnapshot: true
+          })
+        )
+        .catch((error: unknown) =>
+          console.warn('[structured-agent-session] re-reading a reopened chat failed', error)
+        )
+    }
     return { sessionId: result.sessionId, worktreeId: result.workspaceId, agent: result.agent }
   }
   // Distinguish a missing record from an existing record the host cannot open; only the first means gone.

@@ -36,8 +36,7 @@ import {
 } from '../../../../../native-chat/conversation-adoption/structured-agent-cli-source'
 import type { StructuredAgentId } from '../../../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import { resolveUncommittedStructuredCreate } from './structured-agent-session-precommit-refusal'
-import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../../../shared/workspace-layout/layout-owner-switch'
-import { structuredAgentSessionClosedBeforeCreate } from './structured-agent-session-close-before-create'
+import { structuredAgentSessionCreateWithholdsTab } from './structured-agent-session-close-before-create'
 import type { ChatTabPlacement } from '../../../../session-tabs/chat/agent-session-tab-layout'
 
 export type PreparedStructuredAgentSessionCreate = {
@@ -194,16 +193,13 @@ export async function commitStructuredAgentSessionCreate(args: {
         : {}),
       ...(tab
         ? {
-            // A chat closed while it was being made gets no tab to show before main closes it.
+            // A chat closed while it was being made gets no tab to show before main closes or hides it.
             publishTab: () => {
               const sessionId = prepared.attachParams.envelope.sessionId
               const tableId =
                 prepared.attachParams.surfaceTabId ?? structuredAgentSessionTabId(sessionId)
               args.capture?.({ tableId, presentation: { raw: null, saved: [] } })
-              if (
-                ORCA_LAYOUT_OWNER_IS_MAIN &&
-                structuredAgentSessionClosedBeforeCreate(sessionId)
-              ) {
+              if (structuredAgentSessionCreateWithholdsTab(sessionId)) {
                 return Promise.resolve()
               }
               return args.runtime.publishStructuredAgentSessionTab({
@@ -233,11 +229,8 @@ export async function commitStructuredAgentSessionCreate(args: {
     prepared.attachParams.surfaceTabId ??
     structuredAgentSessionTabId(result.value.sessionId)
   args.capture?.({ tableId: surfaceTabId, presentation: { raw: null, saved: [] } })
-  // A chat closed while it was being made gets no tab to show before main closes it.
-  if (
-    ORCA_LAYOUT_OWNER_IS_MAIN &&
-    structuredAgentSessionClosedBeforeCreate(result.value.sessionId)
-  ) {
+  // A chat closed while it was being made gets no tab to show before main closes or hides it.
+  if (structuredAgentSessionCreateWithholdsTab(result.value.sessionId)) {
     return result
   }
   try {

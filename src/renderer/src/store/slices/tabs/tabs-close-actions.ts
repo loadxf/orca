@@ -16,10 +16,7 @@ import { pickNextActiveTab, sanitizeRecentTabIds } from './tab-selection-history
 import { dedupeTabOrder } from '../../../../../shared/workspace-layout/tab-groups/tab-order'
 import { buildActiveSurfacePatch } from './tabs-surface'
 import { beginStructuredAgentSessionTabClose } from '@/runtime/native-chat/tab-retirement/structured-agent-session-tab-retirement'
-import {
-  hasStructuredAgentSessionLaunchCancellationTombstone,
-  shouldRetainStructuredAgentSessionLaunchTab
-} from '@/lib/agent-session/launch/structured-agent-session-launch-registry'
+import { getStructuredAgentSessionLaunchLifecycle } from '@/lib/agent-session/launch/structured-agent-session-launch-registry'
 import { clearWebSessionFocusIntentIfMatches } from '@/runtime/web-session-tabs-sync/navigation/web-session-focus-intent'
 import { ownsGlobalSelection } from '../../workspaces/selection/global-selection-owner'
 import {
@@ -85,9 +82,11 @@ export function createTabsCloseActions(
           (other) => other.executionHostId === tab.executionHostId
         )
       if (tab.contentType === 'agent-session' && !retainedChatView) {
-        const provisional =
-          shouldRetainStructuredAgentSessionLaunchTab(worktreeId, tab.entityId) ||
-          hasStructuredAgentSessionLaunchCancellationTombstone(worktreeId, tab.entityId)
+        const lifecycle = getStructuredAgentSessionLaunchLifecycle(worktreeId, tab.entityId)
+        // Closing a tab never stops its chat, even one whose create has not answered yet; a failed
+        // or cancelled launch is still cleaned up.
+        const keepsLaunch = lifecycle === 'pending' || lifecycle === 'visibility-unknown'
+        const provisional = keepsLaunch || lifecycle === 'failed' || lifecycle === 'cancelled'
         const target = structuredAgentSessionTargetForTab(state, tab)
         if (!tab.executionHostId || !target) {
           retireStructuredAgentSessionReadOwner(tab.entityId, null, tab.executionHostId ?? '')
@@ -106,6 +105,7 @@ export function createTabsCloseActions(
             sessionId: tab.entityId,
             tabId: tab.id,
             provisional,
+            keepsLaunch,
             layoutOwner: state,
             // Switch point: main's frames draw this machine's chats, so main opens it again.
             ...(ORCA_LAYOUT_OWNER_IS_MAIN &&

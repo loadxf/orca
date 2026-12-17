@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { useAppStore } from '@/store'
+import { useRunningTerminalCloseConfirmStore } from '@/store/slices/tabs/closing/running-terminal-close-confirm'
+import { getDefaultSettings } from '../../../../../../shared/orca-profiles/constants'
 import { publishBots, setBotHostListing } from '@/lib/bot-catalog-snapshot'
 import { makeFolderWorkspace } from '@/store/folder-workspaces/folder-workspace.test-fixture'
 import { makeTestBot } from '../../../../../../shared/bots/bot.test-fixture'
@@ -60,4 +62,84 @@ describe('closing a hostless Home', () => {
     })
     expect(openTabIds()).toEqual([])
   })
+})
+
+const OTHER = 'folder:other'
+
+function chatTab(id: string, worktreeId: string, groupId = 'group'): Tab {
+  return { ...home, id, entityId: `${id}-chat`, worktreeId, groupId, label: id }
+}
+
+const closePrompt = () => useRunningTerminalCloseConfirmStore.getState().runningTerminalCloseConfirm
+const tabIdsIn = (worktreeId: string): string[] =>
+  (useAppStore.getState().unifiedTabsByWorktree[worktreeId] ?? []).map((tab) => tab.id)
+
+// A hostless chat proves no idle host, so it reads as busy, as a working agent's would. Closing a
+// busy chat used to ask "Stop the agent in this chat?" unless a bot owned it; main now keeps every
+// closed chat working in the background, so no chat tab close asks.
+describe('closing a busy chat tab', () => {
+  const initial = useAppStore.getState()
+
+  function seed(skipCloseTerminalWithRunningProcessConfirm: boolean): void {
+    setBotHostListing({ hosts: [{ hostId: 'local', state: 'live' }], updateNeeded: [] })
+    publishBots([bot], { threadReplies: false, webhooks: false }, 'local')
+    const side = chatTab('side', HOME)
+    const lone = chatTab('lone', HOME, 'lone-group')
+    const plain = chatTab('plain', OTHER)
+    const plainLast = chatTab('plain-last', OTHER, 'last-group')
+    useAppStore.setState({
+      settings: {
+        ...getDefaultSettings('/fixture-home'),
+        skipCloseTerminalWithRunningProcessConfirm
+      },
+      unifiedTabsByWorktree: { [HOME]: [home, side, lone], [OTHER]: [plain, plainLast] },
+      groupsByWorktree: {
+        [HOME]: [
+          { id: 'group', worktreeId: HOME, activeTabId: 'side', tabOrder: ['home', 'side'] },
+          { id: 'lone-group', worktreeId: HOME, activeTabId: 'lone', tabOrder: ['lone'] }
+        ],
+        [OTHER]: [
+          { id: 'group', worktreeId: OTHER, activeTabId: 'plain', tabOrder: ['plain'] },
+          {
+            id: 'last-group',
+            worktreeId: OTHER,
+            activeTabId: 'plain-last',
+            tabOrder: ['plain-last']
+          }
+        ]
+      },
+      folderWorkspaces: [makeFolderWorkspace({ id: 'home' }), makeFolderWorkspace({ id: 'other' })]
+    })
+  }
+
+  function close(worktreeId: string, tabId: string): void {
+    const groupTabs = useAppStore.getState().unifiedTabsByWorktree[worktreeId]!
+    createWorkspaceTabCloseCommands({ worktreeId, groupTabs }).closeItem(tabId)
+  }
+
+  afterEach(() => {
+    useRunningTerminalCloseConfirmStore.getState().dismissRunningTerminalClose()
+    setBotHostListing({ hosts: [], updateNeeded: [] })
+    useAppStore.setState(initial, true)
+  })
+
+  const cases = [
+    ["a bot's chat", HOME, 'side', ['home', 'lone']],
+    ["a bot's last chat in its group", HOME, 'lone', ['home', 'side']],
+    ['a chat no bot owns', OTHER, 'plain', ['plain-last']],
+    ['the last chat in a workspace group', OTHER, 'plain-last', ['plain']]
+  ] as const
+  it.each(
+    cases.flatMap(([which, ...rest]) =>
+      [false, true].map((skip) => [which, skip, ...rest] as const)
+    )
+  )(
+    'removes %s at once, without asking to stop it (skip preference %s)',
+    (_which, skipPreference, worktreeId, tabId, left) => {
+      seed(skipPreference)
+      close(worktreeId, tabId)
+      expect(tabIdsIn(worktreeId)).toEqual(left)
+      expect(closePrompt()).toBeNull()
+    }
+  )
 })

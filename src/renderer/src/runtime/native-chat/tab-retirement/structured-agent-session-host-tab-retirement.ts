@@ -9,6 +9,8 @@ import { forgetStructuredSessionSelection } from '@/lib/agent-session/options/st
 import { closeStructuredAgentSession } from '../requests/structured-agent-session-close'
 import { withLocalSessionTabCloseOwner } from '../../web-session-tabs-sync/closing/local-session-tab-close-owner'
 import { callRuntimeRpc } from '../../rpc/calls/runtime-rpc-call'
+import { runtimeEnvironmentSupportsCapability } from '../../rpc/compatibility/runtime-capability-proof'
+import { STRUCTURED_AGENT_SESSION_TAB_CLOSE_KEEPS_RUNNING_RUNTIME_CAPABILITY } from '../../../../../shared/agent-session/capabilities/structured-agent-session-surface-capabilities'
 import { toRuntimeWorktreeSelector } from '../../rpc/targets/runtime-worktree-selector'
 
 const inFlightRetirements = new Map<string, Promise<boolean>>()
@@ -45,7 +47,11 @@ export function retireStructuredAgentSessionTab(args: {
   sessionId: string
   hostTabId?: string
   provisional?: boolean
+  /** A person closed a provisional tab: the host hides the chat, even one its create has yet to make. */
+  dismiss?: boolean
   onError?: (error: unknown) => void
+  /** Called instead of closing on a paired host too old to keep a closed chat running. */
+  hideHere?: () => void
 }): Promise<boolean> {
   retireStructuredAgentSessionReadOwner(args.sessionId, args.target)
   forgetStructuredSessionSelection(args.sessionId, args.target)
@@ -64,6 +70,27 @@ export function retireStructuredAgentSessionTab(args: {
       return false
     }
   }
+  const hostKeepsClosedChats = (): Promise<boolean> =>
+    args.target.kind === 'local'
+      ? Promise.resolve(true)
+      : runtimeEnvironmentSupportsCapability(
+          args.target.environmentId,
+          STRUCTURED_AGENT_SESSION_TAB_CLOSE_KEEPS_RUNNING_RUNTIME_CAPABILITY
+        )
+  const dismissSession = async (): Promise<boolean> => {
+    try {
+      if (!(await hostKeepsClosedChats())) {
+        // An older host would stop the launch: hide it in this window and send nothing.
+        args.hideHere?.()
+        return true
+      }
+      await closeStructuredAgentSession(args.target, args.sessionId, { dismiss: true })
+      return true
+    } catch (error) {
+      reportRetirementError(error, args.onError)
+      return false
+    }
+  }
   // Why: main echoes the host tab id it was asked to close, never this window's tab id.
   const closeHostTab = () =>
     withLocalSessionTabCloseOwner(args.worktreeId, hostTabId, () =>
@@ -74,20 +101,27 @@ export function retireStructuredAgentSessionTab(args: {
       })
     )
   const run = async (): Promise<boolean> => {
+    // A launch's tab may close before its create lands: agentSession.close fences that create too.
+    if (args.provisional && args.dismiss) {
+      return dismissSession()
+    }
     // Provisional local launches may never have published a snapshot row; agentSession.close fences creates and retires any landed tab.
     if (args.provisional && args.target.kind === 'local') {
       return closeSession()
     }
     try {
+      if (!args.provisional && !(await hostKeepsClosedChats())) {
+        // An older host stops a chat whose tab closes: hide it in this window and send nothing.
+        args.hideHere?.()
+        return true
+      }
       const outcome = await closeHostTab()
       return !isRefusedTabClose(outcome)
     } catch (error) {
       if (hasRuntimeRpcErrorCode(error, 'tab_not_found')) {
-        // Paired non-provisional absence means this tab id is already retired (or reopened under a new id); never close the conversation blindly.
-        if (args.target.kind === 'environment' && !args.provisional) {
-          return true
-        }
-        return closeSession()
+        // Published absence means this tab id is already retired (or reopened under a new id), and
+        // a tab close never stops a chat; only a cancelled launch is closed here.
+        return args.provisional ? closeSession() : true
       }
       reportRetirementError(error, args.onError)
       return false
